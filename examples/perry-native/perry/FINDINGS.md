@@ -2560,3 +2560,106 @@ compile. The `yaml` import adds 73 modules; `r61-serve.sh`'s cap is now 2300.
   `new_error_init.rs`, `type_analysis/predicates.rs`, ...). Wall 37 fixed the
   two the crash went through; the rest can still confuse a builtin parent with
   a same-named class.
+
+## The twelve-dollar-server ladder
+
+A second application on the ladder, and a better AOT target than the scaffold:
+`examples/twelve-dollar-server` is API-only, so it opens no view, compiles no
+template, and needs none of the `views-manifest.ts` scaffolding rung 09
+carries. `perry/ladder/01-api.ts` drives health, feed, show, create, the 401 on
+a missing bearer token, like, a repeat like through the composite primary key,
+and a 404 — nine assertions, one `[01]` line each.
+
+State as of 2026-11-12: it compiles and links clean and dies in
+`Trails.initialize()`.
+
+|                                        |                                                     |
+| -------------------------------------- | --------------------------------------------------- |
+| Oracle (`node perry/ladder/01-api.ts`) | 8/8, `[01] api=ok`                                  |
+| Compile                                | `RC=0`, 778s, 2210 modules, 216,343,432-byte binary |
+| Run                                    | `RC=1` after 1341 init lines                        |
+
+### The graph is framework breadth, not app size
+
+2210 modules for an app of 19 files. Two probes bracket where they come from:
+506 modules to touch `activesupport` at all, 1244 to touch `activerecord` with
+four models. `config/application.ts` imports `@blazetrails/trailties/all`, and
+collection walks `activerecord`'s postgresql OID adapters on an app that is
+SQLite-only. That is the lever if compile time starts to matter, and it is a
+trails question, not a perry one.
+
+### Wall A — nokogiri's searchable cycle (fixed upstream)
+
+Died at init 571 with `TypeError: Cannot convert undefined or null to object`
+in `rbModAppendFeatures` ← `include`, last init line
+`packages_nokogiri_lib_xml_node_set_ts`: `node-set.ts` ends with
+`include(NodeSet, Searchable)` and `Searchable`'s namespace was still
+half-built inside an 8-module import cycle.
+
+Fixed in trails #10028, which lifts `searchable` out of the cycle by resolving
+`NodeSet` and `XPathContext` through the existing `XML` namespace registry
+instead of importing them. Init went 571 → 1332.
+
+Note for whoever reads the branch history: this fix had been reverted out of
+framework source by `906e445419` into
+`examples/perry-native/perry/framework-scaffolding.patch`, so the wall
+reappeared on a branch that had already cleared it once. After #10027, #10028
+and #10040 landed, only that patch's `rack-session/lib/cookie.ts` block is
+still live; the other eleven blocks are superseded.
+
+### Wall B — unbounded recursion in `Trails.initialize()` (OPEN)
+
+```
+RangeError: Maximum call stack size exceeded
+    at inherited / at get / at get / at inherited   (repeating)
+```
+
+Init reaches `examples_twelve_dollar_server_config_environment_ts`, the last
+module and the same terminal line as rung 09's successful run, so all 1341
+modules initialised. The failure is inside the `Trails.initialize()` that
+`config/environment.ts` awaits, in production, where `eagerLoad` instantiates
+every autoloaded constant. An `inherited` hook reads a static getter whose
+evaluation re-enters class registration.
+
+Three hypotheses are dead, each by measurement, each matching the Node oracle
+exactly under Perry:
+
+- `CurrentAttributes` with static attribute accessors (`probes/current-attrs.ts`,
+  506 modules). Native and oracle agree down to `subclass userId=undefined`.
+- Composite primary key with `belongsTo`/`hasMany` over four model classes
+  (`probes/composite-pk.ts`, 1244 modules). Native printed
+  `primaryKey=["usr_id","pst_id"]` correctly and then failed identically to the
+  oracle on `ConnectionNotDefined`.
+- The controller chain — `ActionController.API` subclass, `include` of a
+  Concern-shaped object, `rescueFrom`, a leaf subclass calling a `classMethods`
+  helper (`probes/controller-chain.ts`, 1014 modules). Both sides fail
+  identically; the probe is invalid rather than informative, because its
+  `beforeAction` names a method the class does not provide. It needs fixing
+  before it can rule the path out.
+
+Suspicion, unevidenced: activerecord's lazily generated relation-delegate
+subclasses, where `inherited` mints a per-class subclass through a getter that
+re-enters `inherited`. That fits the frame shape and nothing more.
+
+The next step is symbols, not another hypothesis. Every frame is `<anonymous>`
+because `fn_info` names are only emitted under `PERRY_KEEP_SYMBOLS=1`; one
+build with it names the recursion site and ends the guessing.
+
+### Two tooling defects found on the way
+
+**`check-dist-fresh.sh` was blind to every trailties change.** It reported
+"dist freshness OK" immediately after the autoloadLib fix was applied, because
+`dist-src-hash.sh` hashed `$d/src` and trailties moved to `lib/` in RFC 0223
+(#9897). The dist genuinely lacked the fix. Both scripts now hash `src` and
+`lib`. This is the Wall 29 hazard again: the oracle and the compiler reading
+different files with nothing looking wrong, and this time the gate built to
+prevent it had silently stopped working.
+
+Its coverage is still only `ruby-compat`, `rack`, `tse-compiler`, `trailties`.
+i18n, nokogiri and rack-session compile straight from `lib/`, so the gate's
+silence says nothing about them.
+
+**`trails-tsc-views build-autoload --cwd <dir>` resolves `config/database.*`
+from `process.cwd()`**, not from the directory it is given, and fails with
+`No such file - <repo-root>/config/database.*`. Run it from inside the app
+directory instead. Worth filing.
