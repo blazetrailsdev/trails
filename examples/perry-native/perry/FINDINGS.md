@@ -2637,13 +2637,56 @@ exactly under Perry:
   `beforeAction` names a method the class does not provide. It needs fixing
   before it can rule the path out.
 
-Suspicion, unevidenced: activerecord's lazily generated relation-delegate
-subclasses, where `inherited` mints a per-class subclass through a getter that
-re-enters `inherited`. That fits the frame shape and nothing more.
+That earlier suspicion (activerecord's relation-delegate subclasses) was
+wrong. gdb named the real site.
 
-The next step is symbols, not another hypothesis. Every frame is `<anonymous>`
-because `fn_info` names are only emitted under `PERRY_KEEP_SYMBOLS=1`; one
-build with it names the recursion site and ends the guessing.
+**Root cause: a static read that reaches a Proxy `get` trap resolves against
+the wrong receiver, so a prototype-chain walk does not ascend.**
+
+`PERRY_KEEP_SYMBOLS=1` does NOT add file:line to a JS stack -- it adds ELF
+symbols. Note also that `get` and `inherited` in the stack above ARE the
+function names; `(<anonymous>)` is the missing location, not a missing name.
+The way to a located stack is gdb on `js_stack_overflow`, which the
+symbol-bearing binary resolves:
+
+```
+#20 perry_fn_packages_activemodel_lib_validations_ts.inherited$this
+#19 js_object_get_field_slow
+#18 ...::ic_miss::get_field_miss
+#17 ...::has_property::closure_dynamic_prop_by_key
+#16 ...::get_field_by_name::class_value_get_field
+#15 ...::class_value::constructor_property_get
+#14 ...::class_value::class_prototype_get
+#13 ...::get_field_by_name::class_value_get_field      <- the pair repeats,
+#12 ...::class_value::constructor_property_get            the lookup bounces
+#11 ...::class_value::class_prototype_get                 instead of ascending
+#10 perry_runtime::proxy::get::proxy_get_with_receiver_impl
+#9  perry_runtime::proxy::call_trap
+#8  perry_fn_packages_activerecord_dist_base_js____obj_method_get_93
+#7  perry_runtime::object::property_ops::reflect::js_reflect_get_impl
+#6  perry_closure_packages_activemodel_lib_validations_ts
+#1  perry_fn_packages_activemodel_lib_validations_ts.inherited$this
+```
+
+`activemodel/lib/validations.ts:116-127` installs a lazy `_validators`
+accessor. On a miss it calls `inherited.call(Object.getPrototypeOf(this), this)`
+(line 123), and `inherited` (line 403) reads `this._validators` on the parent.
+Termination depends entirely on each step ascending one link. The read reaches
+activerecord `Base`'s Proxy `get` trap, the trap's `Reflect.get` resolves with
+the wrong receiver, `Object.getPrototypeOf(this)` keeps yielding the same
+class, and the accessor recurses forever.
+
+This is the third case in the family of `aa69722b2` (a static read reaching a
+Proxy in the constructor chain passes the class as receiver) and `cef27a740`
+(a fused method call reaching a prototype-chain Proxy passes the instance as
+receiver), both already on the fork.
+
+**`probes/proxy-proto-walk.ts` is a 1-module reproducer**: a `Proxy` over a
+class, two subclasses, and a lazy static accessor that walks up with
+`Object.getPrototypeOf`. Node prints
+`walk:Leaf->Mid | walk:Mid->Root | walk:Root->` and terminates; the native
+binary recurses with the same `get` / `lift` / `get` signature as the
+application.
 
 ### Two tooling defects found on the way
 
