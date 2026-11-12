@@ -198,6 +198,9 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../../packages/rack
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:../../packages/rackup
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
@@ -208,9 +211,15 @@ importers:
         specifier: ^13.0.3
         version: 13.0.3
     devDependencies:
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../../packages/trails-tsc
       '@types/node':
         specifier: ^25.3.5
         version: 25.3.5
+      tsx:
+        specifier: ^4.20.0
+        version: 4.21.0
 
   examples/twitter-clone:
     dependencies:

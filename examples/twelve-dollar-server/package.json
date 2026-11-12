@@ -15,9 +15,12 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
-    "better-sqlite3": "^13.0.3"
+    "better-sqlite3": "^13.0.3",
+    "@blazetrails/rackup": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^25.3.5"
+    "@types/node": "^25.3.5",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "tsx": "^4.20.0"
   }
 }
