@@ -1,0 +1,1060 @@
+import { Nodes } from "@blazetrails/arel";
+import { hasKey, toI } from "@blazetrails/ruby-compat";
+import type { TouchAllArgs } from "./timestamp.js";
+import { Notifications, isPlainObject as _isPlainObject } from "@blazetrails/activesupport";
+import type { Base } from "./base.js";
+import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
+import type { FutureResult, Complete } from "./future-result.js";
+import type { FindEachOptions, Relation } from "./relation.js";
+import type { Result } from "./result.js";
+import type {
+  AssociationSpec,
+  ExceptSkip,
+  JoinSpec,
+  UnscopeArg,
+} from "./relation/query-methods.js";
+import type { SumBlock } from "./relation/calculations.js";
+
+export const QUERYING_METHODS = [
+  "find",
+  "findBy",
+  "findByBang",
+  "take",
+  "takeBang",
+  "sole",
+  "findSoleBy",
+  "first",
+  "firstBang",
+  "last",
+  "lastBang",
+  "second",
+  "secondBang",
+  "third",
+  "thirdBang",
+  "fourth",
+  "fourthBang",
+  "fifth",
+  "fifthBang",
+  "fortyTwo",
+  "fortyTwoBang",
+  "thirdToLast",
+  "thirdToLastBang",
+  "secondToLast",
+  "secondToLastBang",
+  "isExists",
+  "isAny",
+  "isMany",
+  "isNone",
+  "isOne",
+  "firstOrCreate",
+  "firstOrCreateBang",
+  "firstOrInitialize",
+  "findOrCreateBy",
+  "findOrCreateByBang",
+  "findOrInitializeBy",
+  "createOrFindBy",
+  "createOrFindByBang",
+  "destroy",
+  "destroyAll",
+  "delete",
+  "deleteAll",
+  "updateAll",
+  "touchAll",
+  "destroyBy",
+  "deleteBy",
+  "findEach",
+  "findInBatches",
+  "inBatches",
+  "select",
+  "reselect",
+  "order",
+  "regroup",
+  "inOrderOf",
+  "reorder",
+  "group",
+  "limit",
+  "offset",
+  "joins",
+  "leftJoins",
+  "leftOuterJoins",
+  "where",
+  "rewhere",
+  "invertWhere",
+  "preload",
+  "extractAssociated",
+  "eagerLoad",
+  "includes",
+  "from",
+  "lock",
+  "readonly",
+  "and",
+  "or",
+  "annotate",
+  "optimizerHints",
+  "extending",
+  "having",
+  "createWith",
+  "distinct",
+  "references",
+  "none",
+  "unscope",
+  "merge",
+  "except",
+  "only",
+  "count",
+  "average",
+  "minimum",
+  "maximum",
+  "sum",
+  "calculate",
+  "pluck",
+  "pick",
+  "ids",
+  "asyncIds",
+  "strictLoading",
+  "excluding",
+  "without",
+  "with",
+  "withRecursive",
+  "asyncCount",
+  "asyncAverage",
+  "asyncMinimum",
+  "asyncMaximum",
+  "asyncSum",
+  "asyncPluck",
+  "asyncPick",
+  "insert",
+  "insertAll",
+  "insertBang",
+  "insertAllBang",
+  "upsert",
+  "upsertAll",
+] as const;
+
+export async function findBySql<T extends typeof Base>(
+  this: T,
+  sql: string | [string, ...unknown[]],
+  binds: unknown[] = [],
+  {
+    preparable = null,
+    allowRetry = false,
+  }: { preparable?: boolean | null; allowRetry?: boolean } = {},
+  block?: (record: InstanceType<T>) => void,
+): Promise<InstanceType<T>[]> {
+  const result = await this.withConnection(
+    (c) =>
+      _queryBySql.call(this, c, sql, binds, {
+        preparable,
+        allowRetry,
+      }) as Promise<Result>,
+  );
+  return _loadFromSql.call<T, [Result, typeof block], InstanceType<T>[]>(this, result, block);
+}
+
+export async function asyncFindBySql<T extends typeof Base>(
+  this: T,
+  sql: string | [string, ...unknown[]],
+  binds: unknown[] = [],
+  {
+    preparable = null,
+    allowRetry = false,
+  }: { preparable?: boolean | null; allowRetry?: boolean } = {},
+  block?: (record: InstanceType<T>) => void,
+): Promise<InstanceType<T>[]> {
+  return this.withConnection(
+    (c) =>
+      _queryBySql.call(this, c, sql, binds, {
+        preparable,
+        allowRetry,
+        async: true,
+      }) as Promise<Result>,
+  ).then((result) =>
+    _loadFromSql.call<T, [Result, typeof block], InstanceType<T>[]>(this, result, block),
+  );
+}
+
+export async function countBySql(
+  this: typeof Base,
+  sql: string | [string, ...unknown[]],
+): Promise<number | bigint> {
+  return this.withConnection(async (c) => {
+    return toI(await c.selectValue(this.sanitizeSql(sql) as string, `${this.name} Count`));
+  });
+}
+
+export function asyncCountBySql(
+  this: typeof Base,
+  sql: string | [string, ...unknown[]],
+): Promise<number | bigint> {
+  return this.withConnection((c) => {
+    return c
+      .selectValue(this.sanitizeSql(sql) as string, `${this.name} Count`, undefined, {
+        async: true,
+      })
+      .then((value) => toI(value));
+  });
+}
+
+/** @internal */
+export function _queryBySql(
+  this: typeof Base,
+  connection: DatabaseAdapter,
+  sql: unknown,
+  binds: unknown[] = [],
+  {
+    preparable = null,
+    async = false,
+    allowRetry = false,
+  }: { preparable?: boolean | null; async?: boolean; allowRetry?: boolean } = {},
+): Promise<Result> | FutureResult | Complete {
+  return connection.selectAll(this.sanitizeSql(sql as string), `${this.name} Load`, binds, {
+    preparable,
+    async,
+    allowRetry,
+  });
+}
+
+/** @internal */
+export function _loadFromSql<T extends typeof Base>(
+  this: T,
+  resultSet: Result,
+  block?: (record: InstanceType<T>) => void,
+): InstanceType<T>[] {
+  if (resultSet.isEmpty()) return [];
+
+  let columnTypes = resultSet.columnTypes as Record<
+    string,
+    { deserialize(value: unknown): unknown }
+  >;
+
+  if (Object.keys(columnTypes).length !== 0) {
+    const attributeTypes = this.attributeTypes();
+    columnTypes = Object.fromEntries(
+      Object.entries(columnTypes).filter(([k]) => !hasKey(attributeTypes, k)),
+    );
+  }
+
+  const messageBus = Notifications.instrumenter;
+
+  const payload = { record_count: resultSet.length, class_name: this.name };
+
+  return messageBus.instrument("instantiation.active_record", payload, () => {
+    if (resultSet.includesColumn(this.inheritanceColumn)) {
+      return resultSet.indexedRows.map((record) => this.instantiate(record, columnTypes, block));
+    } else {
+      return resultSet.indexedRows.map((record) =>
+        this.instantiateInstanceOf(this, record, columnTypes, block),
+      );
+    }
+  });
+}
+
+export function from<T extends typeof Base>(
+  this: T,
+  source: string | Relation<any, boolean> | import("@blazetrails/arel").ArelNode,
+  subqueryName?: string,
+): Relation<InstanceType<T>> {
+  return this.all().from(source, subqueryName);
+}
+
+export function select<T extends typeof Base>(
+  this: T,
+  ...columns: (string | import("@blazetrails/arel").ArelNode | Record<string, unknown>)[]
+): Relation<InstanceType<T>> {
+  return this.all().select(...columns);
+}
+
+export function order<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<Relation<InstanceType<T>>["order"]>
+): Relation<InstanceType<T>> {
+  return this.all().order(...args);
+}
+
+export function group<T extends typeof Base>(
+  this: T,
+  ...columns: (string | import("@blazetrails/arel").ArelNode)[]
+): Relation<InstanceType<T>, true> {
+  return this.all().group(...columns);
+}
+
+export function limit<T extends typeof Base>(
+  this: T,
+  value: number | string | null,
+): Relation<InstanceType<T>> {
+  return this.all().limit(value);
+}
+
+export function offset<T extends typeof Base>(
+  this: T,
+  value: number | string | null,
+): Relation<InstanceType<T>> {
+  return this.all().offset(value);
+}
+
+export function distinct<T extends typeof Base>(this: T): Relation<InstanceType<T>> {
+  return this.all().distinct();
+}
+
+export function joins<T extends typeof Base>(
+  this: T,
+  ...nodes: import("@blazetrails/arel").Nodes.Join[]
+): Relation<InstanceType<T>>;
+export function joins<T extends typeof Base>(
+  this: T,
+  specArray: JoinSpec[],
+): Relation<InstanceType<T>>;
+export function joins<T extends typeof Base>(
+  this: T,
+  hashSpec: Record<string, AssociationSpec | AssociationSpec[]>,
+): Relation<InstanceType<T>>;
+export function joins<T extends typeof Base>(
+  this: T,
+  ...args: Array<JoinSpec>
+): Relation<InstanceType<T>>;
+export function joins<T extends typeof Base>(
+  this: T,
+  ...args: Array<JoinSpec>
+): Relation<InstanceType<T>> {
+  const relation = this.all();
+  if (args.length === 1 && Array.isArray(args[0])) {
+    return relation.joins(args[0]);
+  }
+  if (args.length === 1 && _isPlainObject(args[0])) {
+    return relation.joins(args[0]);
+  }
+  if (args.length === 0 || typeof args[0] === "string" || args[0] === undefined) {
+    return relation.joins(...(args as Array<string>));
+  }
+  return relation.joins(...(args as import("@blazetrails/arel").Nodes.Join[]));
+}
+
+export function optimizerHints<T extends typeof Base>(
+  this: T,
+  ...hints: string[]
+): Relation<InstanceType<T>> {
+  return this.all().optimizerHints(...hints);
+}
+
+export function leftJoins<T extends typeof Base>(
+  this: T,
+  ...args: Array<AssociationSpec | AssociationSpec[]>
+): Relation<InstanceType<T>> {
+  return this.all().leftJoins(...args);
+}
+
+export function leftOuterJoins<T extends typeof Base>(
+  this: T,
+  ...args: Array<AssociationSpec | AssociationSpec[]>
+): Relation<InstanceType<T>> {
+  return this.all().leftOuterJoins(...args);
+}
+
+export function none<T extends typeof Base>(this: T): Relation<InstanceType<T>> {
+  return this.all().none();
+}
+
+export function insert<T extends typeof Base>(
+  this: T,
+  record: Record<string, unknown>,
+  options?: Parameters<Relation<InstanceType<T>>["insert"]>[1],
+): Promise<Result> {
+  return this.all().insert(record, options);
+}
+
+export function insertBang<T extends typeof Base>(
+  this: T,
+  record: Record<string, unknown>,
+  options?: Parameters<Relation<InstanceType<T>>["insertBang"]>[1],
+): Promise<Result> {
+  return this.all().insertBang(record, options);
+}
+
+export function insertAll<T extends typeof Base>(
+  this: T,
+  records: Record<string, unknown>[],
+  options?: Parameters<Relation<InstanceType<T>>["insertAll"]>[1],
+): Promise<Result> {
+  return this.all().insertAll(records, options);
+}
+
+export function insertAllBang<T extends typeof Base>(
+  this: T,
+  records: Record<string, unknown>[],
+  options?: Parameters<Relation<InstanceType<T>>["insertAllBang"]>[1],
+): Promise<Result> {
+  return this.all().insertAllBang(records, options);
+}
+
+export function upsert<T extends typeof Base>(
+  this: T,
+  attrs: Record<string, unknown>,
+  options?: Parameters<Relation<InstanceType<T>>["upsert"]>[1],
+): Promise<Result> {
+  return this.all().upsert(attrs, options);
+}
+
+export function upsertAll<T extends typeof Base>(
+  this: T,
+  records: Record<string, unknown>[],
+  options?: Parameters<Relation<InstanceType<T>>["upsertAll"]>[1],
+): Promise<Result> {
+  return this.all().upsertAll(records, options);
+}
+
+export async function touchAll<T extends typeof Base>(
+  this: T,
+  ...args: TouchAllArgs
+): Promise<number> {
+  return this.all().touchAll(...args);
+}
+
+export async function updateAll<T extends typeof Base>(
+  this: T,
+  updates: Record<string, unknown> | string | [string, ...unknown[]],
+): Promise<number> {
+  return this.all().updateAll(updates);
+}
+
+export async function deleteAll<T extends typeof Base>(this: T): Promise<number> {
+  return this.all().deleteAll();
+}
+
+export function destroy<T extends typeof Base>(
+  this: T,
+  id: unknown,
+): Promise<InstanceType<T> | InstanceType<T>[]> {
+  return this.all().destroy(id);
+}
+
+export function destroyAll<T extends typeof Base>(this: T): Promise<InstanceType<T>[]> {
+  return this.all().destroyAll();
+}
+
+export function destroyBy<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+): Promise<InstanceType<T>[]> {
+  return this.all().where(conditions).destroyAll();
+}
+
+export function deleteBy<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+): Promise<number> {
+  return this.all().where(conditions).deleteAll();
+}
+
+export function second<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().second();
+}
+
+export function secondBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().secondBang();
+}
+
+export function third<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().third();
+}
+
+export function thirdBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().thirdBang();
+}
+
+export function fourth<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().fourth();
+}
+
+export function fourthBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().fourthBang();
+}
+
+export function fifth<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().fifth();
+}
+
+export function fifthBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().fifthBang();
+}
+
+export function fortyTwo<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().fortyTwo();
+}
+
+export function fortyTwoBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().fortyTwoBang();
+}
+
+export function secondToLast<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().secondToLast();
+}
+
+export function secondToLastBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().secondToLastBang();
+}
+
+export function thirdToLast<T extends typeof Base>(this: T): Promise<InstanceType<T> | null> {
+  return this.all().thirdToLast();
+}
+
+export function thirdToLastBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().thirdToLastBang();
+}
+
+export function count<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["count"]>
+): ReturnType<ReturnType<T["all"]>["count"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.count(...args) as ReturnType<ReturnType<T["all"]>["count"]>;
+}
+
+export function minimum<T extends typeof Base>(
+  this: T,
+  column: Parameters<ReturnType<T["all"]>["minimum"]>[0],
+): ReturnType<ReturnType<T["all"]>["minimum"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.minimum(column) as ReturnType<ReturnType<T["all"]>["minimum"]>;
+}
+
+export function maximum<T extends typeof Base, K extends keyof InstanceType<T> & string>(
+  this: T,
+  column: K,
+): Promise<InstanceType<T>[K] | null>;
+export function maximum<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): Promise<unknown>;
+export function maximum<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): Promise<unknown> {
+  return this.all().maximum(column);
+}
+
+export function average<T extends typeof Base>(
+  this: T,
+  column: Parameters<ReturnType<T["all"]>["average"]>[0],
+): ReturnType<ReturnType<T["all"]>["average"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.average(column) as ReturnType<ReturnType<T["all"]>["average"]>;
+}
+
+export function sum<T extends typeof Base>(this: T, block: SumBlock): Promise<number | bigint>;
+export function sum<T extends typeof Base>(
+  this: T,
+  initialValue: number,
+  block: SumBlock,
+): Promise<number | bigint>;
+export function sum<T extends typeof Base>(
+  this: T,
+  column?: string | import("@blazetrails/arel").ArelNode | number,
+): Promise<number | bigint | Map<unknown, number | bigint>>;
+export function sum<T extends typeof Base>(
+  this: T,
+  column?: string | import("@blazetrails/arel").ArelNode | number | SumBlock,
+  block?: SumBlock,
+): Promise<number | bigint | Map<unknown, number | bigint>> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return (
+    rel.sum as (
+      c?: unknown,
+      b?: unknown,
+    ) => Promise<number | bigint | Map<unknown, number | bigint>>
+  )(column, block);
+}
+
+export function pluck<T extends typeof Base>(
+  this: T,
+  ...columns: Parameters<ReturnType<T["all"]>["pluck"]>
+): ReturnType<ReturnType<T["all"]>["pluck"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.pluck(...columns) as ReturnType<ReturnType<T["all"]>["pluck"]>;
+}
+
+export function ids<T extends typeof Base>(this: T): Promise<unknown[]> | unknown[] {
+  return this.all().ids();
+}
+
+export function pick<T extends typeof Base>(
+  this: T,
+  ...columns: Parameters<ReturnType<T["all"]>["pick"]>
+): ReturnType<ReturnType<T["all"]>["pick"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.pick(...columns) as ReturnType<ReturnType<T["all"]>["pick"]>;
+}
+
+export function first<T extends typeof Base>(this: T): Promise<InstanceType<T> | null>;
+export function first<T extends typeof Base>(this: T, n: number): Promise<InstanceType<T>[]>;
+export function first<T extends typeof Base>(
+  this: T,
+  n?: number,
+): Promise<InstanceType<T> | InstanceType<T>[] | null> {
+  return n === undefined ? this.all().first() : this.all().first(n);
+}
+
+export function firstBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().firstBang();
+}
+
+export function last<T extends typeof Base>(this: T): Promise<InstanceType<T> | null>;
+export function last<T extends typeof Base>(this: T, n: number): Promise<InstanceType<T>[]>;
+export function last<T extends typeof Base>(
+  this: T,
+  n?: number,
+): Promise<InstanceType<T> | InstanceType<T>[] | null> {
+  return n === undefined ? this.all().last() : this.all().last(n);
+}
+
+export function lastBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().lastBang();
+}
+
+export function take<T extends typeof Base>(this: T): Promise<InstanceType<T> | null>;
+export function take<T extends typeof Base>(this: T, n: number): Promise<InstanceType<T>[]>;
+export function take<T extends typeof Base>(
+  this: T,
+  n?: number,
+): Promise<InstanceType<T> | InstanceType<T>[] | null> {
+  return n === undefined ? this.all().take() : this.all().take(n);
+}
+
+export function takeBang<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().takeBang();
+}
+
+export function sole<T extends typeof Base>(this: T): Promise<InstanceType<T>> {
+  return this.all().sole();
+}
+
+export async function isExists<T extends typeof Base>(
+  this: T,
+  idOrConditions?: unknown,
+): Promise<boolean> {
+  return this.all().isExists(idOrConditions);
+}
+
+export function findOrCreateBy<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+  block?: (r: InstanceType<T>) => void,
+): Promise<InstanceType<T> | undefined> {
+  return this.all().findOrCreateBy(conditions, block);
+}
+
+export function findOrCreateByBang<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+  block?: (r: InstanceType<T>) => void,
+): Promise<InstanceType<T> | undefined> {
+  return this.all().findOrCreateByBang(conditions, block);
+}
+
+export function findOrInitializeBy<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+  block?: (r: InstanceType<T>) => void,
+): Promise<InstanceType<T>> {
+  return this.all().findOrInitializeBy(conditions, block);
+}
+
+export function isAny<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["isAny"]>
+): Promise<boolean> {
+  return this.all().isAny(...args);
+}
+
+export function isMany<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["isMany"]>
+): Promise<boolean> {
+  return this.all().isMany(...args);
+}
+
+export function isOne<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["isOne"]>
+): Promise<boolean> {
+  return this.all().isOne(...args);
+}
+
+export function isNone<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["isNone"]>
+): Promise<boolean> {
+  return this.all().isNone(...args);
+}
+
+export function firstOrCreate<T extends typeof Base>(
+  this: T,
+  attributes?: Parameters<ReturnType<T["all"]>["firstOrCreate"]>[0],
+  block?: Parameters<ReturnType<T["all"]>["firstOrCreate"]>[1],
+): ReturnType<ReturnType<T["all"]>["firstOrCreate"]> {
+  return this.all().firstOrCreate(attributes, block) as ReturnType<
+    ReturnType<T["all"]>["firstOrCreate"]
+  >;
+}
+
+export function firstOrCreateBang<T extends typeof Base>(
+  this: T,
+  attributes?: Parameters<ReturnType<T["all"]>["firstOrCreateBang"]>[0],
+  block?: Parameters<ReturnType<T["all"]>["firstOrCreateBang"]>[1],
+): ReturnType<ReturnType<T["all"]>["firstOrCreateBang"]> {
+  return this.all().firstOrCreateBang(attributes, block) as ReturnType<
+    ReturnType<T["all"]>["firstOrCreateBang"]
+  >;
+}
+
+export function firstOrInitialize<T extends typeof Base>(
+  this: T,
+  attributes?: Parameters<ReturnType<T["all"]>["firstOrInitialize"]>[0],
+  block?: Parameters<ReturnType<T["all"]>["firstOrInitialize"]>[1],
+): ReturnType<ReturnType<T["all"]>["firstOrInitialize"]> {
+  return this.all().firstOrInitialize(attributes, block) as ReturnType<
+    ReturnType<T["all"]>["firstOrInitialize"]
+  >;
+}
+
+export function findEach<T extends typeof Base>(
+  this: T,
+  opts: FindEachOptions,
+  block: (record: InstanceType<T>) => void | Promise<void>,
+): Promise<null>;
+export function findEach<T extends typeof Base>(
+  this: T,
+  opts?: FindEachOptions,
+): AsyncGenerator<InstanceType<T>> & { size(): Promise<number> };
+export function findEach<T extends typeof Base>(
+  this: T,
+  opts?: FindEachOptions,
+  block?: (record: InstanceType<T>) => void | Promise<void>,
+): (AsyncGenerator<InstanceType<T>> & { size(): Promise<number> }) | Promise<null> {
+  return (this.all() as any).findEach(opts, block);
+}
+
+export function findInBatches<T extends typeof Base>(
+  this: T,
+  opts: FindEachOptions,
+  block: (batch: InstanceType<T>[]) => void | Promise<void>,
+): Promise<null>;
+export function findInBatches<T extends typeof Base>(
+  this: T,
+  opts?: FindEachOptions,
+): AsyncGenerator<InstanceType<T>[]> & { size(): Promise<number> };
+export function findInBatches<T extends typeof Base>(
+  this: T,
+  opts?: FindEachOptions,
+  block?: (batch: InstanceType<T>[]) => void | Promise<void>,
+): (AsyncGenerator<InstanceType<T>[]> & { size(): Promise<number> }) | Promise<null> {
+  return (this.all() as any).findInBatches(opts, block);
+}
+
+export function inBatches<T extends typeof Base>(
+  this: T,
+  opts: Parameters<ReturnType<T["all"]>["inBatches"]>[0],
+  block: (relation: any) => void | Promise<void>,
+): Promise<null>;
+export function inBatches<T extends typeof Base>(
+  this: T,
+  opts?: Parameters<ReturnType<T["all"]>["inBatches"]>[0],
+): ReturnType<ReturnType<T["all"]>["inBatches"]>;
+export function inBatches<T extends typeof Base>(
+  this: T,
+  opts?: Parameters<ReturnType<T["all"]>["inBatches"]>[0],
+  block?: (relation: any) => void | Promise<void>,
+): ReturnType<ReturnType<T["all"]>["inBatches"]> | Promise<null> {
+  return (this.all() as any).inBatches(opts, block);
+}
+
+export function includes<T extends typeof Base>(
+  this: T,
+  ...associations: AssociationSpec[]
+): Relation<InstanceType<T>> {
+  return this.all().includes(...associations);
+}
+
+export function preload<T extends typeof Base>(
+  this: T,
+  ...associations: AssociationSpec[]
+): Relation<InstanceType<T>> {
+  return this.all().preload(...associations);
+}
+
+export function eagerLoad<T extends typeof Base>(
+  this: T,
+  ...associations: AssociationSpec[]
+): Relation<InstanceType<T>> {
+  return this.all().eagerLoad(...associations);
+}
+
+export function references<T extends typeof Base>(
+  this: T,
+  ...tables: string[]
+): Relation<InstanceType<T>> {
+  return this.all().references(...tables);
+}
+
+export function extending<T extends typeof Base, M extends Record<string, (...args: any[]) => any>>(
+  this: T,
+  mod: M,
+): Relation<InstanceType<T>> & M;
+export function extending<T extends typeof Base>(this: T, mod: object): Relation<InstanceType<T>>;
+export function extending<T extends typeof Base>(
+  this: T,
+  block: (mod: Record<string, unknown>) => void,
+): Relation<InstanceType<T>>;
+export function extending<T extends typeof Base>(this: T): Relation<InstanceType<T>>;
+export function extending<T extends typeof Base>(
+  this: T,
+  mod?: Record<string, (...args: any[]) => any> | object | ((mod: Record<string, unknown>) => void),
+): Relation<InstanceType<T>> {
+  return mod
+    ? this.all().extending(mod as Record<string, (...args: any[]) => any>)
+    : this.all().extending();
+}
+
+export function unscope<T extends typeof Base, A extends UnscopeArg[]>(
+  this: T,
+  ...args: A
+): Relation<InstanceType<T>, UnscopeArg extends A[number] ? boolean : false> {
+  return this.all().unscope(...args);
+}
+
+export function reselect<T extends typeof Base>(
+  this: T,
+  ...columns: Parameters<Relation<InstanceType<T>>["reselect"]>
+): Relation<InstanceType<T>> {
+  return this.all().reselect(...columns);
+}
+
+export function reorder<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<Relation<InstanceType<T>>["reorder"]>
+): Relation<InstanceType<T>> {
+  return this.all().reorder(...args);
+}
+
+export function rewhere<T extends typeof Base>(
+  this: T,
+  conditions: Record<string, unknown>,
+): Relation<InstanceType<T>> {
+  return this.all().rewhere(conditions);
+}
+
+export function regroup<T extends typeof Base>(
+  this: T,
+  ...columns: string[]
+): Relation<InstanceType<T>, true> {
+  return this.all().regroup(...columns);
+}
+
+export function having<T extends typeof Base>(
+  this: T,
+  condition: string | import("@blazetrails/arel").Nodes.SqlLiteral,
+  ...binds: unknown[]
+): Relation<InstanceType<T>>;
+export function having<T extends typeof Base>(
+  this: T,
+  condition: Record<string, unknown>,
+): Relation<InstanceType<T>>;
+export function having<T extends typeof Base>(
+  this: T,
+  condition: import("@blazetrails/arel").Nodes.Node,
+): Relation<InstanceType<T>>;
+export function having<T extends typeof Base>(
+  this: T,
+  condition:
+    | string
+    | Record<string, unknown>
+    | import("@blazetrails/arel").Nodes.Node
+    | import("@blazetrails/arel").Nodes.SqlLiteral,
+  ...binds: unknown[]
+): Relation<InstanceType<T>> {
+  if (typeof condition === "string" || condition instanceof Nodes.SqlLiteral) {
+    return this.all().having(condition, ...binds);
+  }
+  return this.all().having(condition as Record<string, unknown>);
+}
+
+export function lock<T extends typeof Base>(
+  this: T,
+  clause?: string | Nodes.SqlLiteral | boolean,
+): Relation<InstanceType<T>> {
+  return this.all().lock(clause);
+}
+
+export function readonly<T extends typeof Base>(
+  this: T,
+  value?: boolean,
+): Relation<InstanceType<T>> {
+  return this.all().readonly(value);
+}
+
+function withCte<T extends typeof Base>(
+  this: T,
+  ...ctes: Parameters<Relation<InstanceType<T>>["with"]>
+): Relation<InstanceType<T>> {
+  return this.all().with(...ctes);
+}
+
+export function withRecursive<T extends typeof Base>(
+  this: T,
+  ...ctes: Parameters<Relation<InstanceType<T>>["withRecursive"]>
+): Relation<InstanceType<T>> {
+  return this.all().withRecursive(...ctes);
+}
+
+export function annotate<T extends typeof Base>(
+  this: T,
+  ...comments: string[]
+): Relation<InstanceType<T>> {
+  return this.all().annotate(...comments);
+}
+
+export function excluding<T extends typeof Base>(
+  this: T,
+  ...records: unknown[]
+): Relation<InstanceType<T>> {
+  return this.all().excluding(...records);
+}
+
+export function or<T extends typeof Base>(
+  this: T,
+  other: Relation<InstanceType<T>>,
+): Relation<InstanceType<T>> {
+  return this.all().or(other);
+}
+
+export function and<T extends typeof Base>(
+  this: T,
+  other: Relation<InstanceType<T>>,
+): Relation<InstanceType<T>> {
+  return this.all().and(other);
+}
+
+export function inOrderOf<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+  values: unknown[],
+  filter?: boolean,
+): Relation<InstanceType<T>> {
+  return this.all().inOrderOf(column, values, filter);
+}
+
+export function strictLoading<T extends typeof Base>(
+  this: T,
+  value?: boolean,
+): Relation<InstanceType<T>> {
+  return this.all().strictLoading(value);
+}
+
+export function createWith<T extends typeof Base>(
+  this: T,
+  attrs: Record<string, unknown> | null,
+): Relation<InstanceType<T>> {
+  return this.all().createWith(attrs);
+}
+
+export function invertWhere<T extends typeof Base>(this: T): Relation<InstanceType<T>> {
+  return this.all().invertWhere();
+}
+
+export function without<T extends typeof Base>(
+  this: T,
+  ...records: unknown[]
+): Relation<InstanceType<T>> {
+  return this.all().without(...records);
+}
+
+export function only<T extends typeof Base, A extends ExceptSkip[]>(
+  this: T,
+  ...types: A
+): Relation<InstanceType<T>, string extends A[number] ? boolean : false> {
+  return this.all().only(...types);
+}
+
+export function merge<T extends typeof Base, U extends Base, H extends boolean>(
+  this: T,
+  other: Relation<U, H>,
+): Relation<InstanceType<T>, [H] extends [true] ? true : false | H> {
+  return this.all().merge(other);
+}
+
+export function asyncIds<T extends typeof Base>(this: T): Promise<unknown[]> {
+  return this.all().asyncIds();
+}
+
+export function extractAssociated<T extends typeof Base>(this: T, name: string): Promise<Base[]> {
+  return this.all().extractAssociated(name);
+}
+
+export function except<T extends typeof Base, A extends ExceptSkip[]>(
+  this: T,
+  ...skips: A
+): Relation<InstanceType<T>, string extends A[number] ? boolean : false> {
+  return this.all().except(...skips);
+}
+
+export function calculate<T extends typeof Base>(
+  this: T,
+  operation: "count" | "sum" | "average" | "minimum" | "maximum",
+  column?: Parameters<Relation<InstanceType<T>>["calculate"]>[1],
+): ReturnType<Relation<InstanceType<T>>["calculate"]> {
+  const rel = this.all();
+  return rel.calculate(operation, column);
+}
+
+export function asyncCount<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["asyncCount"]>
+): ReturnType<ReturnType<T["all"]>["asyncCount"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.asyncCount(...args) as ReturnType<ReturnType<T["all"]>["asyncCount"]>;
+}
+
+export function asyncAverage<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): ReturnType<Relation<InstanceType<T>>["asyncAverage"]> {
+  return this.all().asyncAverage(column);
+}
+
+export function asyncMinimum<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): ReturnType<Relation<InstanceType<T>>["asyncMinimum"]> {
+  return this.all().asyncMinimum(column);
+}
+
+export function asyncMaximum<T extends typeof Base>(
+  this: T,
+  column: string | import("@blazetrails/arel").ArelNode,
+): ReturnType<Relation<InstanceType<T>>["asyncMaximum"]> {
+  return this.all().asyncMaximum(column);
+}
+
+export function asyncSum<T extends typeof Base>(
+  this: T,
+  identityOrColumn?: Parameters<Relation<InstanceType<T>>["asyncSum"]>[0],
+): ReturnType<Relation<InstanceType<T>>["asyncSum"]> {
+  return this.all().asyncSum(identityOrColumn);
+}
+
+export function asyncPluck<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["asyncPluck"]>
+): ReturnType<ReturnType<T["all"]>["asyncPluck"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.asyncPluck(...args) as ReturnType<ReturnType<T["all"]>["asyncPluck"]>;
+}
+
+export function asyncPick<T extends typeof Base>(
+  this: T,
+  ...args: Parameters<ReturnType<T["all"]>["asyncPick"]>
+): ReturnType<ReturnType<T["all"]>["asyncPick"]> {
+  const rel = this.all() as ReturnType<T["all"]>;
+  return rel.asyncPick(...args) as ReturnType<ReturnType<T["all"]>["asyncPick"]>;
+}
+
+export { withCte as with };

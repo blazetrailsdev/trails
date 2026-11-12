@@ -3,6 +3,7 @@ set -euo pipefail
 THOR_ONLY_RE='^(packages/thor/|vendor/thor/|scripts/parity/unported-files/thor\.ts$|scripts/api-compare/call-mismatches-(exclude|unreviewed)/thor/)'
 ACTIONCABLE_ONLY_RE='^(packages/actioncable/|scripts/parity/unported-files/actioncable\.ts$)'
 files="${1:-}"
+if [ "$files" = - ]; then files=$(cat); fi
 scoped_only() {
   if [ -n "$files" ] && ! grep -qvE "$2" <<<"$files"; then
     echo "$1=true"
@@ -14,14 +15,14 @@ scoped_only thor_only "$THOR_ONLY_RE"
 scoped_only actioncable_only "$ACTIONCABLE_ONLY_RE"
 infra="${2:-}"
 ar_re="${3:-}"
-AR_SCOPE_RE='^packages/(activestorage|solid-queue|solid-cable|activerecord-cli|trails-tsc)/'
+AR_SCOPE_RE='^packages/(activestorage|solid-queue|solid-cable|solid-cache|activerecord-cli|trails-tsc)/'
 AR_FOUNDATION_RE='^packages/(ruby-compat|i18n|msgpack|tzinfo|nokogiri)/'
 UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk)$'
 ar_scope=""
 sqlite_only=false
 unit_packages=""
 if [ -z "$infra" ] && ! grep -qE '^(scripts/ci/(scoped-only\.sh|unit-packages\.mjs)$|eslint/|eslint\.config\.mjs$|vendor/)' <<<"$files"; then
-  unit_packages=$(node "$(dirname "${BASH_SOURCE[0]}")/unit-packages.mjs" "$files" | { grep -E "$UNIT_RE" || true; } | tr '\n' ' ' | sed 's/ $//')
+  unit_packages=$(node "$(dirname "${BASH_SOURCE[0]}")/unit-packages.mjs" - <<<"$files" | { grep -E "$UNIT_RE" || true; } | tr '\n' ' ' | sed 's/ $//')
   [ -n "$unit_packages" ] || unit_packages=none
   if [ -n "$ar_re" ]; then
     ar_files=$(grep -E "$ar_re" <<<"$files" || true)

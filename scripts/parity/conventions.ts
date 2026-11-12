@@ -594,8 +594,10 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Se
 export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set<string>([
   "abstractcontroller",
   "actioncontroller",
+  "actiondispatch",
   "actionview",
   "activemodel",
+  "activerecord",
   "activerecord-test-support",
   "activesupport",
   "arel",
@@ -1016,17 +1018,20 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "dispatches to a named method for `+duration` — the unary `+` coerces " +
       "through `valueOf()` to a number — so a ported `identity()` method would " +
       "be inert dead code no caller can reach (unlike `-@` → `negate`, which is " +
-      "called from `minus()` via `other.negate()`). Scoped to duration.rb so it " +
-      "can't silence a genuine `+@` gap elsewhere.",
+      "called from `minus()` via `other.negate()`). Date::Infinity#+@ " +
+      "(`def +@() self.class.new(+d) end`, date's lib/date.rb:33) is the same " +
+      "operator in the same situation, and nothing in date.rb calls it by name. " +
+      "Scoped to duration.rb and date.rb so it can't silence a genuine `+@` gap " +
+      "elsewhere.",
     names: ["+@"],
-    rubyFiles: ["duration.rb"],
+    rubyFiles: ["duration.rb", "date.rb"],
   },
   {
     reason:
       "`config` / `config_file` / `read_config` are the memoized read of " +
       "test/config.yml; trails ships no config.yml — the `connections:` hash " +
       "is expressed directly as the CONNECTIONS table in " +
-      "packages/activerecord/src/support/connection.ts and the sub-setting " +
+      "packages/activerecord/test/support/connection.ts and the sub-setting " +
       "readers in config.ts — so there is no file to locate, copy from " +
       "config.example.yml, or parse. Scoped to config.rb, the only Ruby file " +
       "in the tree that defines these names. `expand_config` is NOT skipped: " +

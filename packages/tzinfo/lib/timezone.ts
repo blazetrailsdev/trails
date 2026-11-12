@@ -19,10 +19,15 @@ import {
   tzdataIsdstFlips,
   tzdataOffsetInstant,
 } from "@blazetrails/date";
-import { Rational } from "@blazetrails/ruby-compat";
-import { TimezonePeriod } from "./timezone-period.js";
+import { Rational, rbModName } from "@blazetrails/ruby-compat";
+import { OffsetTimezonePeriod } from "./offset-timezone-period.js";
+import { TimezoneOffset } from "./timezone-offset.js";
+import type { TimezonePeriod } from "./timezone-period.js";
+import { TransitionsTimezonePeriod } from "./transitions-timezone-period.js";
 import { TimezoneTransition } from "./timezone-transition.js";
-import type { ConstantOffsetDataTimezoneInfo } from "./data-sources/constant-offset-data-timezone-info.js";
+import { ConstantOffsetDataTimezoneInfo } from "./data-sources/constant-offset-data-timezone-info.js";
+import { DataTimezoneInfo } from "./data-sources/data-timezone-info.js";
+import type { TimezoneInfo } from "./data-sources/timezone-info.js";
 
 export class AmbiguousTime extends Error {
   override name = "AmbiguousTime";
@@ -355,6 +360,12 @@ const TZDB_NAMES: readonly string[] = [
 
 const loadedTimezoneIdentifiers = new Set<string>();
 
+/** @perf 190x — CONVERGEABLE tzinfo-timezone-reads-the-data-source */
+const _periodsCache = new Map<string, TimezonePeriod[]>();
+
+/** @perf 1.7x — CONVERGEABLE tzinfo-timezone-reads-the-data-source */
+const _offsetPeriodsCache = new Map<string, OffsetTimezonePeriod>();
+
 export class Timezone {
   static all(): Timezone[] {
     return [...new Set([...Intl.supportedValuesOf("timeZone"), ...TZDB_NAMES])]
@@ -375,13 +386,13 @@ export class Timezone {
       }
       loadedTimezoneIdentifiers.add(identifier);
     }
-    return new Timezone(identifier);
+    return new DataTimezoneInfo(identifier).createTimezone();
   }
 
   readonly identifier: string;
-  readonly info: ConstantOffsetDataTimezoneInfo | null;
+  readonly info: TimezoneInfo | null;
 
-  constructor(name: string, info: ConstantOffsetDataTimezoneInfo | null = null) {
+  constructor(name: string, info: TimezoneInfo | null = null) {
     this.identifier = name;
     this.info = info;
   }
@@ -421,8 +432,13 @@ export class Timezone {
     return `${prefix}${rest.reverse().join(", ")}`;
   }
 
+  inspect(): string {
+    return `#<${rbModName(this.constructor)}: ${this.identifier}>`;
+  }
+
   abbr(time: Date | Temporal.Instant): string {
-    if (this.info) return this.info.constantOffset.abbreviation;
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo)
+      return this.info.constantOffset.abbreviation;
     const fixed = fixedZoneAbbreviations.get(this.identifier);
     if (fixed !== undefined) return fixed;
     const interval = zoneInterval(this.identifier, toDate(time));
@@ -437,13 +453,17 @@ export class Timezone {
     return result;
   }
 
+  /** @inventedArm if — CONVERGEABLE data-timezone-delegates-periods-to-info */
   observedUtcOffset(time: Date | Temporal.Instant): number {
-    if (this.info) return this.info.constantOffset.observedUtcOffset;
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo)
+      return this.info.constantOffset.observedUtcOffset;
     return getZoneInfo(this.identifier, toDate(time)).utcOffsetSeconds;
   }
 
+  /** @inventedArm if — CONVERGEABLE data-timezone-delegates-periods-to-info */
   isDst(time: Date | Temporal.Instant | Time): boolean {
-    if (this.info) return this.info.constantOffset.stdOffset !== 0;
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo)
+      return this.info.constantOffset.stdOffset !== 0;
     return tzdataIsdst(this.identifier, Math.floor(toDate(time).getTime() / 1000));
   }
 
@@ -451,60 +471,64 @@ export class Timezone {
     return this.identifier;
   }
 
+  /** @inventedArm if — CONVERGEABLE data-timezone-delegates-periods-to-info */
   periodForUtc(time: Time): TimezonePeriod {
-    const d = toDate(time);
-    const observed = this.observedUtcOffset(d);
-    const dst = this.isDst(d);
-    if (this.info) {
-      const offset = this.info.constantOffset;
-      return new TimezonePeriod(offset.abbreviation, observed, dst, offset.baseUtcOffset);
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo)
+      return new OffsetTimezonePeriod(this.info.constantOffset);
+    const constant = _offsetPeriodsCache.get(this.identifier);
+    if (constant) return constant;
+    const at = Math.floor(toDate(time).getTime() / 1000);
+    let cached = _periodsCache.get(this.identifier);
+    if (!cached) _periodsCache.set(this.identifier, (cached = []));
+    for (const period of cached) {
+      const start = period.startTransition?.timestampValue ?? -Infinity;
+      const end = period.endTransition?.timestampValue ?? Infinity;
+      if (start <= at && at < end) return period;
     }
-    const at = Math.floor(d.getTime() / 1000);
+    const [initialBase, baseInstants, bases] = tzdataBaseOffsets(this.identifier) ?? [null, [], []];
+    const offsetAt = (seconds: number): TimezoneOffset => {
+      const d = new Date(seconds * 1000);
+      const observed = this.observedUtcOffset(d);
+      let i = 0;
+      while (i < baseInstants.length && baseInstants[i] <= seconds) i++;
+      const base = (i === 0 ? initialBase : bases[i - 1]) ?? observed;
+      return new TimezoneOffset(base, observed - base, this.abbr(d));
+    };
     const flips = tzdataIsdstFlips(this.identifier);
     let flipIndex = 0;
     while (flipIndex < flips.length && flips[flipIndex] <= at) flipIndex++;
-    const lastFlip = flips[flipIndex - 1];
-    const [initialBase, baseInstants, bases] = tzdataBaseOffsets(this.identifier) ?? [
-      observed,
-      [],
-      [],
-    ];
     let baseIndex = 0;
     while (baseIndex < baseInstants.length && baseInstants[baseIndex] <= at) baseIndex++;
-    const base = baseIndex === 0 ? initialBase : bases[baseIndex - 1];
-    const periodAt = (seconds: number) =>
-      this.periodForUtc(Time.at(new Rational(seconds * 1000, 1000)).getutc());
-    const zoned = () =>
-      Temporal.Instant.fromEpochMilliseconds(at * 1000 + 1).toZonedDateTimeISO(this.identifier);
-    const period: TimezonePeriod = new TimezonePeriod(this.abbr(d), observed, dst, base, () => {
-      const previous = zoned().getTimeZoneTransition("previous");
-      const next = zoned().getTimeZoneTransition("next");
-      const starts = [
-        lastFlip,
-        baseInstants[baseIndex - 1],
-        previous && previous.epochMilliseconds / 1000,
-      ];
-      const ends = [
-        flips[flipIndex],
-        baseInstants[baseIndex],
-        next && next.epochMilliseconds / 1000,
-      ];
-      const start = Math.max(...starts.filter((s): s is number => s != null));
-      const end = Math.min(...ends.filter((e): e is number => e != null));
-      return [
-        Number.isFinite(start)
-          ? new TimezoneTransition(period.offset, periodAt(start - 1).offset, start)
-          : null,
-        Number.isFinite(end)
-          ? new TimezoneTransition(periodAt(end).offset, period.offset, end)
-          : null,
-      ];
-    });
+    const zoned = Temporal.Instant.fromEpochMilliseconds(at * 1000 + 1).toZonedDateTimeISO(
+      this.identifier,
+    );
+    const previous = zoned.getTimeZoneTransition("previous");
+    const next = zoned.getTimeZoneTransition("next");
+    const starts = [
+      flips[flipIndex - 1],
+      baseInstants[baseIndex - 1],
+      previous && previous.epochMilliseconds / 1000,
+    ];
+    const ends = [flips[flipIndex], baseInstants[baseIndex], next && next.epochMilliseconds / 1000];
+    const start = Math.max(...starts.filter((s): s is number => s != null));
+    const end = Math.min(...ends.filter((e): e is number => e != null));
+    const offset = offsetAt(at);
+    if (!Number.isFinite(start) && !Number.isFinite(end)) {
+      const period = new OffsetTimezonePeriod(offset);
+      _offsetPeriodsCache.set(this.identifier, period);
+      return period;
+    }
+    const period = new TransitionsTimezonePeriod(
+      Number.isFinite(start) ? new TimezoneTransition(offset, offsetAt(start - 1), start) : null,
+      Number.isFinite(end) ? new TimezoneTransition(offsetAt(end), offset, end) : null,
+    );
+    cached.push(period);
     return period;
   }
 
+  /** @inventedArm if — CONVERGEABLE data-timezone-delegates-periods-to-info */
   periodsForLocal(time: Time): TimezonePeriod[] {
-    if (this.info) return [this.periodForUtc(time)];
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo) return [this.periodForUtc(time)];
     const localMs = ignoringOffset(time).getTime();
     const DAY = 86_400_000;
     const around = [
@@ -549,7 +573,8 @@ export class Timezone {
   }
 
   utcToLocal(time: Time): Time {
-    if (this.info) return time.getlocal(this.info.constantOffset.observedUtcOffset);
+    if (this.info instanceof ConstantOffsetDataTimezoneInfo)
+      return time.getlocal(this.info.constantOffset.observedUtcOffset);
     return time.getlocal(this.identifier);
   }
 

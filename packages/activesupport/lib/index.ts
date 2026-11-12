@@ -210,11 +210,15 @@ export {
   compactBlankBang,
   valuesAt,
   toXml,
-  fromXml,
-  fromTrustedXml,
 } from "./hash-utils.js";
 
-export { XMLConverter, DisallowedType, DISALLOWED_TYPES } from "./core-ext/hash/conversions.js";
+export {
+  fromXml,
+  fromTrustedXml,
+  XMLConverter,
+  DisallowedType,
+  DISALLOWED_TYPES,
+} from "./core-ext/hash/conversions.js";
 
 export {
   asJson,
@@ -275,6 +279,7 @@ export { BigDecimal, toD } from "./core-ext/big-decimal/conversions.js";
 export { toF, toI } from "./core-ext/string/conversions.js";
 export { endsWith, startsWith } from "./core-ext/string/starts-ends-with.js";
 export {
+  threadCattrAccessor,
   threadMattrAccessor,
   threadMattrKey,
 } from "./core-ext/module/attribute-accessors-per-thread.js";

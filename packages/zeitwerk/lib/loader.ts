@@ -1,4 +1,5 @@
 import { _generations, _installResolveHook, autoloadGet } from "./core-ext/kernel.js";
+import { Internal } from "./internal.js";
 import {
   File,
   LOADED_FEATURES,
@@ -7,6 +8,8 @@ import {
   NameError as RubyNameError,
   SecureRandom,
   constGet,
+  extend,
+  type Extended,
   getFs,
   include,
   rbInspect,
@@ -46,6 +49,11 @@ export interface Loader
     Included<typeof Config>,
     Included<typeof EagerLoad> {
   tag: string;
+  __onFileAutoloaded: Loader["onFileAutoloaded"];
+  __onDirAutoloaded: Loader["onDirAutoloaded"];
+  __onNamespaceLoaded: Loader["onNamespaceLoaded"];
+  __isIgnores: Loader["isIgnores"];
+  __roots: Loader["roots"];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -79,10 +87,21 @@ export class Loader {
   /** @internal */ onUnloadCallbacks: Record<string, ((...args: never[]) => unknown)[]>;
 
   /** @internal */ autoloads: Record<string, Cref>;
+  /** @internal */ inceptions: Map<string>;
   /** @internal */ autoloadedDirs: string[];
   /** @internal */ toUnload: Record<string, Cref>;
   /** @internal */ namespaceDirs: Map<string[]>;
   /** @internal */ shadowedFiles: Set<string>;
+  declare static internal: Extended<typeof Internal>["internal"];
+  static {
+    extend(this, Internal);
+    this.internal("autoloads");
+    this.internal("inceptions");
+    this.internal("autoloadedDirs");
+    this.internal("toUnload");
+    this.internal("namespaceDirs");
+    this.internal("shadowedFiles");
+  }
   /** @internal */ _setup: boolean;
   /** @internal */ _eagerLoaded: boolean;
   /** @internal */ mutex: Mutex;
@@ -115,6 +134,7 @@ export class Loader {
     this.onUnloadCallbacks = {};
 
     this.autoloads = {};
+    this.inceptions = new Map();
     this.autoloadedDirs = [];
     this.toUnload = {};
     this.namespaceDirs = new Map();
@@ -197,6 +217,7 @@ export class Loader {
       this.namespaceDirs.clear();
       this.shadowedFiles.clear();
 
+      this.unregisterInceptions();
       this.unregisterExplicitNamespaces();
 
       Registry.onUnload(this);
@@ -220,8 +241,8 @@ export class Loader {
     this._manifestConstants = null;
     this._manifestChildren = null;
     this._manifestRows = {};
-    await this.recomputeIgnoredPaths();
-    await this.recomputeCollapseDirs();
+    this.recomputeIgnoredPaths();
+    this.recomputeCollapseDirs();
     await this.setup();
   }
 
@@ -323,6 +344,7 @@ export class Loader {
   }
 
   unregister(): void {
+    this.unregisterInceptions();
     this.unregisterExplicitNamespaces();
     Registry.unregisterLoader(this);
   }
@@ -330,6 +352,9 @@ export class Loader {
   /** @internal */
   isShadowedFile(file: string): boolean {
     return this.shadowedFiles.has(file);
+  }
+  static {
+    this.internal("isShadowedFile");
   }
 
   static async eagerLoadAll(): Promise<void> {
@@ -520,7 +545,7 @@ export class Loader {
 
   /** @internal */
   private async autoloadFile(cref: Cref, file: string): Promise<void> {
-    const autoloadPath = cref.isAutoload();
+    const autoloadPath = cref.isAutoload() ?? Registry.Inceptions.isRegistered(cref);
     if (autoloadPath != null) {
       if (await this.isRuby(autoloadPath)) {
         this.shadowedFiles.add(file);
@@ -577,23 +602,43 @@ export class Loader {
 
     this.autoloads[abspath] = cref;
     Registry.registerAutoload(this, abspath);
+
+    if (cref.isAutoload() == null) this.registerInception(cref, abspath);
   }
 
   /** @internal */
   private isAutoloadPathSetByMeFor(cref: Cref): string | null {
     const autoloadPath = cref.isAutoload();
-    if (autoloadPath != null && Object.hasOwn(this.autoloads, autoloadPath)) return autoloadPath;
-    return null;
+    if (autoloadPath != null) {
+      if (Object.hasOwn(this.autoloads, autoloadPath)) return autoloadPath;
+      return null;
+    } else {
+      return this.inceptions.get(cref);
+    }
   }
 
   /** @internal */
   private registerExplicitNamespace(cref: Cref): void {
-    Registry.ExplicitNamespaces.register(cref, this);
+    Registry.ExplicitNamespaces.__register(cref, this);
   }
 
   /** @internal */
   private unregisterExplicitNamespaces(): void {
-    Registry.ExplicitNamespaces.unregisterLoader(this);
+    Registry.ExplicitNamespaces.__unregisterLoader(this);
+  }
+
+  /** @internal */
+  private registerInception(cref: Cref, abspath: string): void {
+    this.inceptions.set(cref, abspath);
+    Registry.Inceptions.register(cref, abspath);
+  }
+
+  /** @internal */
+  private unregisterInceptions(): void {
+    this.inceptions.eachKey((cref) => {
+      Registry.Inceptions.unregister(cref);
+    });
+    this.inceptions.clear();
   }
 
   /** @internal */
@@ -603,9 +648,9 @@ export class Loader {
 
       for (const loader of Registry.loaders) {
         if (loader === this) continue;
-        if (loader.isIgnores(dir)) continue;
+        if (loader.__isIgnores(dir)) continue;
 
-        for (const rootDir of Object.keys(loader.roots)) {
+        for (const rootDir of Object.keys(loader.__roots)) {
           if (this.isIgnores(rootDir)) continue;
 
           const rootDirSlash = `${rootDir}/`;

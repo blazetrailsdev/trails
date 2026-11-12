@@ -32,7 +32,7 @@ export interface PackageEntry {
    * only where that file defines real methods a trails file ports:
    * `active_record.rb` defines the `ActiveRecord` module's `def self.` methods
    * and `singleton_class.attr_*` config seats, ported in
-   * `packages/activerecord/src/active-record.ts`. Without it the file is only
+   * `packages/activerecord/lib/active-record.ts`. Without it the file is only
    * scanned for its class, module and constant declarations.
    */
   libEntryFile?: string;
@@ -115,14 +115,14 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "activerecord",
         libPath: "activerecord/lib/active_record",
         // The `def self.` methods on the `ActiveRecord` module are ported in
-        // `packages/activerecord/src/active-record.ts`.
+        // `packages/activerecord/lib/active-record.ts`.
         libEntryFile: "activerecord/lib/active_record.rb",
         testPath: "activerecord/test/cases",
       },
       {
         // Rails' test-support helpers (`test/support/*.rb`) — DDL/schema-dump/
         // connection helpers our suite ports into
-        // `packages/activerecord/src/support/`. A pseudo-package rather than a
+        // `packages/activerecord/test/support/`. A pseudo-package rather than a
         // second root on `activerecord` because api-compare keys one lib dir
         // per package. No `testPath`: these are helpers, not test cases.
         name: "activerecord-test-support",
@@ -392,7 +392,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         // The driver gem `Mysql2Adapter` calls into; its ports live in
-        // `packages/activerecord/src/mysql2/`.
+        // `packages/activerecord/lib/mysql2/`.
         name: "mysql2",
         libPath: "lib/mysql2",
         libEntryFile: "lib/mysql2.rb",
@@ -426,7 +426,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         // The driver-layer gem `SQLite3Adapter` calls into
         // (`sqlite3_adapter.rb:838-844` reaches `::SQLite3::Pragmas`); its
-        // ports live in `packages/activerecord/src/sqlite/`.
+        // ports live in `packages/activerecord/lib/sqlite/`.
         name: "sqlite3",
         libPath: "lib/sqlite3",
       },
@@ -885,12 +885,10 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "solid-cache",
         libPath: "lib/solid_cache",
+        libEntryFile: "lib/solid_cache.rb",
         testPath: "test",
-        compareApi: false,
-        apiExcludedReason: "no packages/solid-cache exists yet.",
-        compareTests: false,
-        testsExcludedReason:
-          "no packages/solid-cache exists yet; enrolled by solid-cache-package-skeleton.",
+        compareApi: true,
+        compareTests: true,
       },
     ],
   },
@@ -1057,6 +1055,46 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "mime-types",
+    origin: {
+      type: "git",
+      url: "https://github.com/mime-types/ruby-mime-types.git",
+      ref: "v3.5.1",
+    },
+    packages: [
+      {
+        name: "mime-types",
+        libPath: "lib/mime",
+        compareApi: false,
+        apiExcludedReason:
+          "read-anchor only: packages/mini-mime/test/support/mime-types.ts ports the MIME::Types calls test_full_parity_with_mime_types makes; the gem is not ported.",
+        compareTests: false,
+        testsExcludedReason: "read-anchor only: the gem is not ported.",
+      },
+    ],
+  },
+  {
+    name: "mime-types-data",
+    origin: {
+      type: "git",
+      url: "https://github.com/mime-types/mime-types-data.git",
+      // The release mini_mime v1.1.5's lib/db was rebuilt from (CHANGELOG,
+      // 08-08-2023), so test_full_parity_with_mime_types compares like with like.
+      ref: "v3.2023.0808",
+    },
+    packages: [
+      {
+        name: "mime-types-data",
+        libPath: "data",
+        compareApi: false,
+        apiExcludedReason:
+          "data only: read by packages/mini-mime/test/support/mime-types.ts for test_full_parity_with_mime_types; the gem has no Ruby surface to port.",
+        compareTests: false,
+        testsExcludedReason: "data only: the gem ships no tests trails ports.",
+      },
+    ],
+  },
+  {
     name: "net-smtp",
     origin: {
       type: "git",
@@ -1071,6 +1109,93 @@ export const SOURCES: readonly UpstreamSource[] = [
         testPath: "test",
         compareApi: true,
         compareTests: true,
+      },
+    ],
+  },
+  {
+    name: "turbo-rails",
+    origin: {
+      type: "git",
+      url: "https://github.com/hotwired/turbo-rails.git",
+      ref: "v2.0.23",
+    },
+    packages: [
+      {
+        name: "turbo-rails",
+        libPath: "lib/turbo",
+        libEntryFile: "lib/turbo-rails.rb",
+        extraLibPaths: [
+          "app/channels/turbo",
+          "app/controllers/turbo",
+          "app/controllers/concerns/turbo",
+          "app/helpers/turbo",
+          "app/jobs/turbo",
+          "app/models/turbo",
+          "app/models/concerns/turbo",
+        ],
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/turbo-rails does not exist yet; story turbo-rails-package-helpers-and-turbo-stream-format creates it and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/turbo-rails does not exist yet; story turbo-rails-package-helpers-and-turbo-stream-format creates it and enrolls it.",
+      },
+    ],
+  },
+  {
+    name: "stimulus-rails",
+    origin: {
+      type: "git",
+      url: "https://github.com/hotwired/stimulus-rails.git",
+      ref: "v1.3.4",
+    },
+    packages: [
+      {
+        name: "stimulus-rails",
+        libPath: "lib/stimulus",
+        libEntryFile: "lib/stimulus-rails.rb",
+        extraLibPaths: ["lib/generators/stimulus"],
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/stimulus-rails does not exist yet; story stimulus-rails-package-and-install creates it and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/stimulus-rails does not exist yet; story stimulus-rails-package-and-install creates it and enrolls it.",
+      },
+    ],
+  },
+  {
+    name: "vite_ruby",
+    origin: {
+      type: "git",
+      url: "https://github.com/ElMassimo/vite_ruby.git",
+      ref: "vite_ruby@3.11.1",
+    },
+    packages: [
+      {
+        name: "vite-ruby",
+        libPath: "vite_ruby/lib/vite_ruby",
+        libEntryFile: "vite_ruby/lib/vite_ruby.rb",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/vite-ruby does not exist yet; story vite-ruby-core-package creates it and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "The monorepo's one test/ dir covers both gems; story vite-ruby-core-package splits it per package and enrolls it.",
+      },
+      {
+        name: "vite-rails",
+        libPath: "vite_rails/lib/vite_rails",
+        libEntryFile: "vite_rails/lib/vite_rails.rb",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/vite-rails does not exist yet; story vite-rails-package-and-tag-helpers creates it and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "The monorepo's one test/ dir covers both gems; story vite-ruby-core-package splits it per package and enrolls it.",
       },
     ],
   },
@@ -1128,12 +1253,13 @@ export const VENDOR_DIR = dirname(fileURLToPath(import.meta.url));
 /**
  * The version directory a source's clone lives under, derived from its ref:
  * `v8.0.2` stays `v8.0.2`, and MRI's underscore tag `v3_3_11` becomes
- * `v3.3.11`. The lockfile keeps the verbatim ref as the fetch input; the
+ * `v3.3.11`, and a monorepo's `<gem>@<version>` tag (`vite_ruby@3.11.1`)
+ * becomes `v3.11.1`. The lockfile keeps the verbatim ref as the fetch input; the
  * directory is the normalized spelling a human reads (RFC 0159, Open
  * question 1).
  */
 export function versionDir(ref: string): string {
-  return ref.replaceAll("_", ".");
+  return ref.replace(/^[\w-]+@/, "v").replaceAll("_", ".");
 }
 
 /**

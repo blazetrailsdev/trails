@@ -1,0 +1,2512 @@
+import type { Duration } from "@blazetrails/activesupport";
+import {
+  type Hash,
+  block as rbBlock,
+  fetch,
+  hasKey,
+  hashAref,
+  rbDeclareIvar,
+  rbModName,
+} from "@blazetrails/ruby-compat";
+import { Temporal } from "@blazetrails/date";
+import { NotImplementedError } from "./errors.js";
+import "./i18n.js";
+import type { Identification } from "@blazetrails/globalid";
+import { Transaction as _UserTransaction } from "./transaction.js";
+import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
+
+import {
+  ArgumentError,
+  AttributeMethods as AMAttributeMethods,
+  AttributeMethodPattern,
+  type AttributeMethodsClassHalf,
+  AttributeRegistration,
+  deferringToAssignment,
+  type AttributeRegistrationClassHalf,
+  Dirty as AMDirty,
+  JSONSerializer,
+  Model,
+  ValueType,
+  ValidationsCallbacks,
+} from "@blazetrails/activemodel";
+import { Table, Nodes } from "@blazetrails/arel";
+import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
+import { Relation } from "./relation.js";
+import "./relation.js";
+import { DelegateCache } from "./relation/delegation.js";
+import { ActiveRecord } from "./namespaces.js";
+import { _registerBase as _registerBaseWithQueryCache } from "./query-cache.js";
+import { _registerBase as _registerBaseWithSchemaMigration } from "./schema-migration.js";
+import { _registerBase as _registerBaseWithInternalMetadata } from "./internal-metadata.js";
+import { _registerBase as _registerBaseWithSchemaDumper } from "./schema-dumper.js";
+import { _registerBase as _registerBaseWithAsynchronousQueriesTracker } from "./asynchronous-queries-tracker.js";
+import { _registerBase as _registerBaseWithDatabaseStatements } from "./connection-adapters/abstract/database-statements.js";
+import {
+  discriminateClassForRecord as _discriminateClassForRecord,
+  stiName,
+  polymorphicName as inheritancePolymorphicName,
+  computeType as inheritanceComputeType,
+  isFinderNeedsTypeCondition,
+  typeCondition,
+  primaryAbstractClass,
+  stiClassFor,
+  polymorphicClassFor,
+  baseClass as _inheritanceBaseClass,
+  isBaseClass as _isBaseClass,
+  ensureProperType as _ensureProperType,
+  subclassFromAttributes as _subclassFromAttributes,
+  findStiClass as _findStiClass,
+  isDescendsFromActiveRecord as _isDescendsFromActiveRecord,
+  usingSingleTableInheritance as _usingSingleTableInheritance,
+} from "./inheritance.js";
+import {
+  AutosaveAssociation,
+  computePrimaryKey as _computePrimaryKey,
+  _ensureNoDuplicateErrors as _autosaveEnsureNoDuplicateErrors,
+  _registerAssociationBuilderExtension,
+} from "./autosave-association.js";
+import { Association as AssociationBuilder } from "./associations/builder/association.js";
+import {
+  isValid as validationsIsValid,
+  defaultValidationContext,
+  type ValidationContextArg,
+} from "./validations.js";
+import * as _Validations from "./validations.js";
+import { ClassMethods as _AssociatedClassMethods } from "./validations/associated.js";
+import { ClassMethods as _UniquenessClassMethods } from "./validations/uniqueness.js";
+import { ClassMethods as _PresenceClassMethods } from "./validations/presence.js";
+import { ClassMethods as _AbsenceClassMethods } from "./validations/absence.js";
+import { ClassMethods as _LengthClassMethods } from "./validations/length.js";
+import { ClassMethods as _NumericalityClassMethods } from "./validations/numericality.js";
+import {
+  EncryptableRecord as _EncryptableRecord,
+  encrypts as _encrypts,
+  deterministicEncryptedAttributes as _deterministicEncryptedAttributes,
+  isEncryptedAttribute as _isEncryptedAttribute,
+  ciphertextFor as _ciphertextFor,
+  encrypt as _encrypt,
+  decrypt as _decrypt,
+  cantModifyEncryptedAttributesWhenFrozen as _cantModifyEncryptedAttributesWhenFrozen,
+  sourceAttributeFromPreservedAttribute as _sourceAttributeFromPreservedAttribute,
+} from "./encryption/encryptable-record.js";
+import type { EncryptsOptions } from "./encryption.js";
+import * as CounterCache from "./counter-cache.js";
+import * as ReadonlyAttributes from "./readonly-attributes.js";
+import {
+  defineAttribute as _defineAttribute,
+  _defaultAttributes as _arDefaultAttributes,
+  resolveTypeName as _resolveTypeName,
+  resetDefaultAttributes as _resetDefaultAttributes,
+} from "./attributes.js";
+import * as Timestamp from "./timestamp.js";
+import * as _TouchLater from "./touch-later.js";
+import { Association as AssociationInstance } from "./associations/association.js";
+import { ConnectionHandler } from "./connection-adapters/abstract/connection-handler.js";
+
+import * as ConnectionHandling from "./connection-handling.js";
+import type { DatabaseConfig } from "./database-configurations/database-config.js";
+import type { IndexedRow } from "./result.js";
+import * as ModelSchema from "./model-schema.js";
+import {
+  type ClassMethods,
+  createOrUpdate as callbacksCreateOrUpdate,
+  destroy as callbacksDestroy,
+  _createRecord as callbacksCreateRecord,
+  _updateRecord as callbacksUpdateRecord,
+} from "./callbacks.js";
+import {
+  Access,
+  type PermittedAttributes,
+  assertAssignedSynchronously,
+  type DirtyOptions,
+} from "@blazetrails/activemodel";
+import * as Inheritance from "./inheritance.js";
+import * as SignedId from "./signed-id.js";
+import {
+  signedId as _signedId,
+  findSigned as _findSigned,
+  findSignedBang as _findSignedBang,
+} from "./signed-id.js";
+import {
+  TokenFor as _TokenFor,
+  generatesTokenFor as _generatesTokenFor,
+  generateTokenFor as _generateTokenFor,
+  findByTokenFor as _findByTokenFor,
+  findByTokenForBang as _findByTokenForBang,
+} from "./token-for.js";
+import type { TokenDefinitionsHash as _TokenDefinitionsHash } from "./token-for.js";
+import type { MessageVerifier as _MessageVerifier } from "@blazetrails/activesupport/message-verifier";
+import {
+  DescendantsTracker,
+  ReloadedClassesFiltering,
+  camelize,
+  type CallbackChain,
+} from "@blazetrails/activesupport";
+import * as LockingOptimistic from "./locking/optimistic.js";
+import * as LockingPessimistic from "./locking/pessimistic.js";
+import {
+  hookAttributeType as tzHookAttributeType,
+  TimeZoneConversion as _TimeZoneConversion,
+} from "./attribute-methods/time-zone-conversion.js";
+import * as Translation from "./translation.js";
+import * as Sanitization from "./sanitization.js";
+import * as Serialization from "./serialization.js";
+import * as Querying from "./querying.js";
+import * as QueryCacheClassMethods from "./query-cache.js";
+import {
+  include,
+  extend,
+  classAttribute,
+  benchmark as benchmarkable,
+  type Logger,
+  runLoadHooks,
+  type HashWithIndifferentAccess,
+} from "@blazetrails/activesupport";
+import {
+  isRespondTo as _isRespondTo,
+  respondToMissing as _respondToMissing,
+  methodMissing as _methodMissing,
+  hasAttribute as _hasAttribute,
+  _hasAttribute as _privateHasAttribute,
+  attributePresent as _attributePresent,
+  attributeNames as _attributeNames,
+  attributes as _attributes,
+  accessedFields as _accessedFields,
+  attributesForCreate as _attributesForCreate,
+  attributesForUpdate as _attributesForUpdate,
+  ClassMethods as AttributeMethodsClassMethods,
+  isAttributeMethod as _isAttributeMethod,
+  defineAttributeMethods as _defineAttributeMethods,
+  aliasAttribute as _aliasAttribute,
+  undefineAttributeMethods as _undefineAttributeMethods,
+  initializeGeneratedModules as _initializeGeneratedModules,
+  generatedAttributeMethods as _generatedAttributeMethods,
+  GeneratedAttributeMethods,
+  generateAliasAttributes as _generateAliasAttributes,
+  eagerlyGenerateAliasAttributeMethods as _eagerlyGenerateAliasAttributeMethods,
+  generateAliasAttributeMethods as _generateAliasAttributeMethods,
+  aliasAttributeMethodDefinition as _aliasAttributeMethodDefinition,
+  attributesWithValues as _attributesWithValues,
+  formatForInspect as _formatForInspect,
+  pkAttribute as _pkAttribute,
+  readAttributeBeforeTypeCast as _readAttributeBeforeTypeCast,
+  readAttributeForDatabase as _readAttributeForDatabase,
+  attributesBeforeTypeCast as _attributesBeforeTypeCast,
+  attributesForDatabase as _attributesForDatabase,
+  attributeBeforeTypeCast as _attributeBeforeTypeCast,
+  attributeForDatabase as _attributeForDatabase,
+  isSavedChangeToAttribute as _isSavedChangeToAttribute,
+  savedChangeToAttribute as _savedChangeToAttribute,
+  attributeBeforeLastSave as _attributeBeforeLastSave,
+  isWillSaveChangeToAttribute as _isWillSaveChangeToAttribute,
+  attributeChangeToBeSaved as _attributeChangeToBeSaved,
+  attributeInDatabase as _attributeInDatabase,
+  attributeNamesForPartialUpdates as _attributeNamesForPartialUpdates,
+  attributeNamesForPartialInserts as _attributeNamesForPartialInserts,
+  isSavedChanges as _isSavedChanges,
+  get as _get,
+  set as _set,
+  attributeForInspect as _attributeForInspect,
+} from "./attribute-methods.js";
+import * as Normalization from "./normalization.js";
+import type { NormalizesArgs } from "./normalization.js";
+import * as Marshalling from "./marshalling.js";
+import {
+  toKey as _toKey,
+  PrimaryKey as _PrimaryKey,
+  getPrimaryKeyAttr as _getPrimaryKeyAttr,
+  getPrimaryKey as _getPrimaryKey,
+  resetPrimaryKey as _resetPrimaryKey,
+  quotedPrimaryKey as _quotedPrimaryKey,
+  setPrimaryKeyAttr as _setPrimaryKeyAttr,
+  isInstanceMethodAlreadyImplemented as _pkIsInstanceMethodAlreadyImplemented,
+  isDangerousAttributeMethod as _pkIsDangerousAttributeMethod,
+  isCompositePrimaryKey as _isCompositePrimaryKey,
+} from "./attribute-methods/primary-key.js";
+import "./attribute-methods/composite-primary-key.js";
+import {
+  defineMethodAttribute as _defineMethodAttribute,
+  Read as _Read,
+} from "./attribute-methods/read.js";
+import {
+  setDefineMethodAttribute as _setDefineMethodAttribute,
+  writeAttribute as _writeAttributeMethod,
+  _writeAttribute as _writeAttributeLowLevel,
+  Write as _Write,
+} from "./attribute-methods/write.js";
+import {
+  BeforeTypeCast as _BeforeTypeCast,
+  attributeCameFromUser as _attributeCameFromUser,
+} from "./attribute-methods/before-type-cast.js";
+import { Query as _Query } from "./attribute-methods/query.js";
+import {
+  Serialization as _AttrSerialization,
+  type SerializeOptions,
+} from "./attribute-methods/serialization.js";
+import {
+  toParam as _toParam,
+  Integration as _Integration,
+  ClassMethods as _IntegrationClassMethods,
+  cacheKey as _cacheKey,
+  cacheKeyWithVersion as _cacheKeyWithVersion,
+  cacheVersion as _cacheVersion,
+  collectionCacheKey as _collectionCacheKey,
+  canUseFastCacheVersion as _canUseFastCacheVersion,
+  rawTimestampToCacheVersion as _rawTimestampToCacheVersion,
+} from "./integration.js";
+import { noTouching as _noTouchingBlock, isNoTouching as _isNoTouching } from "./no-touching.js";
+import * as _NoTouching from "./no-touching.js";
+import * as _Transactions from "./transactions.js";
+import * as _Callbacks from "./callbacks.js";
+import { suppress as _suppressBlock } from "./suppressor.js";
+import * as _Suppressor from "./suppressor.js";
+import {
+  inspect as _inspect,
+  equals as _equals,
+  eql as _eql,
+  compare as _compare,
+  hash as _hash,
+  isPresent as _isPresent,
+  isBlank as _isBlank,
+} from "./core.js";
+import * as _Core from "./core.js";
+import { Dirty as _Dirty } from "./attribute-methods/dirty.js";
+import * as _DirtyModule from "./attribute-methods/dirty.js";
+import * as _Persistence from "./persistence.js";
+import * as _EnumModule from "./enum.js";
+import {
+  collectingQueriesForExplain as _collectingQueriesForExplain,
+  execExplain as _execExplain,
+  renderBind as _renderBind,
+  buildExplainClause as _buildExplainClause,
+} from "./explain.js";
+import * as DelegatedType from "./delegated-type.js";
+import * as _Reflection from "./reflection.js";
+import "./associations/belongs-to-association.js";
+import "./associations/belongs-to-polymorphic-association.js";
+import "./associations/has-many-association.js";
+import "./associations/has-many-through-association.js";
+import "./associations/has-one-association.js";
+import "./associations/has-one-through-association.js";
+import "./associations/join-dependency.js";
+import type { WhereChain } from "./relation/query-methods.js";
+import {
+  ScopeRegistry,
+  scopeRegistry as _scopeRegistry,
+  setCurrentScope as _setCurrentScope,
+  globalCurrentScope as _globalCurrentScope,
+  setGlobalCurrentScope as _setGlobalCurrentScope,
+  populateWithCurrentScopeAttributes as _populateWithCurrentScopeAttributes,
+} from "./scoping.js";
+import {
+  transaction as _transaction,
+  withTransactionReturningStatus as _withTransactionReturningStatus,
+  committedBang as _committedBang,
+  rolledbackBang as _rolledbackBang,
+  isTriggerTransactionalCallbacks as _isTriggerTransactionalCallbacks,
+  addToTransaction as _addToTransaction,
+  hasTransactionalCallbacks as _hasTransactionalCallbacks,
+  _newRecordBeforeLastCommit as _txNewRecordBeforeLastCommit,
+  _triggerDestroyCallback as _txTriggerDestroyCallback,
+  clearTransactionRecordState as _clearTransactionRecordState,
+  _committedAlreadyCalled as _txCommittedAlreadyCalled,
+  _triggerUpdateCallback as _txTriggerUpdateCallback,
+  rememberTransactionRecordState as _rememberTransactionRecordState,
+  restoreTransactionRecordState as _restoreTransactionRecordState,
+  isTransactionIncludeAnyAction as _isTransactionIncludeAnyAction,
+  beforeCommit as _beforeCommit,
+  afterCommit as _afterCommit,
+  afterRollback as _afterRollback,
+  setCallback as _txSetCallback,
+  afterSaveCommit as _afterSaveCommit,
+  afterCreateCommit as _afterCreateCommit,
+  afterUpdateCommit as _afterUpdateCommit,
+  afterDestroyCommit as _afterDestroyCommit,
+} from "./transactions.js";
+
+import {
+  isIgnoreDefaultScope,
+  defaultScope as _defaultScope,
+  isScopeAttributes as _isScopeAttributes,
+  unscoped as _unscoped,
+} from "./scoping/default.js";
+import * as NamedScoping from "./scoping/named.js";
+import {
+  Associations as _Associations,
+  isAssociationCached as _isAssociationCached,
+  associationInstanceGet as _associationInstanceGet,
+  association as _association,
+  associationInstanceSet as _associationInstanceSet,
+} from "./associations.js";
+import * as _AttributeAssignment from "./attribute-assignment.js";
+import * as _NestedAttributes from "./nested-attributes.js";
+import {
+  hasSecureToken as _hasSecureToken,
+  generateUniqueSecureToken as _generateUniqueSecureToken,
+} from "./secure-token.js";
+import {
+  authenticateBy as _authenticateBy,
+  hasSecurePassword as _hasSecurePassword,
+} from "./secure-password.js";
+import { ClassMethods as _AggregationsClassMethods } from "./aggregations.js";
+import {
+  ClassMethods as _StoreClassMethods,
+  localStoredAttributes as _localStoredAttributes,
+  storedAttributes as _storedAttributes,
+  readStoreAttribute as _readStoreAttribute,
+  writeStoreAttribute as _writeStoreAttribute,
+  storeAccessorFor as _storeAccessorFor,
+} from "./store.js";
+import { DynamicMatchers } from "./dynamic-matchers.js";
+
+export type PrimaryKeyScalar = string | number | bigint | null | undefined;
+
+export type PrimaryKeyValue = PrimaryKeyScalar | PrimaryKeyScalar[];
+
+function beforeOrAroundCallbackSources(
+  proto: object,
+  event: string,
+): { sources: string[]; opaque: boolean } {
+  const chain = (proto as Record<string, CallbackChain | undefined>)[
+    `_${camelize(event, false)}Callbacks`
+  ];
+  if (!chain) return { sources: [], opaque: false };
+  const sources: string[] = [];
+  let opaque = false;
+  for (const e of chain.entries) {
+    if (e.kind !== "before" && e.kind !== "around") continue;
+    if (typeof e.filter !== "function") {
+      opaque = true;
+      continue;
+    }
+    const src = e.filter.toString();
+    if (src.includes("[native code]")) opaque = true;
+    else sources.push(src);
+  }
+  return { sources, opaque };
+}
+
+function referencesAssociationName(sources: string[], name: string): boolean {
+  const pattern = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  return sources.some((src) => pattern.test(src));
+}
+
+function expandCallbackSourcesWithHelpers(
+  sources: string[],
+  ctor: typeof Base,
+  record?: InstanceType<typeof Base>,
+): string[] {
+  const methods = new Map<string, string>();
+  if (record) {
+    for (const key of Object.getOwnPropertyNames(record)) {
+      if (key === "constructor" || methods.has(key)) continue;
+      const desc = Object.getOwnPropertyDescriptor(record, key);
+      if (typeof desc?.value === "function") methods.set(key, desc.value.toString());
+    }
+  }
+  for (
+    let proto = ctor.prototype;
+    proto && proto !== Base.prototype;
+    proto = Object.getPrototypeOf(proto)
+  ) {
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (key === "constructor" || methods.has(key)) continue;
+      const desc = Object.getOwnPropertyDescriptor(proto, key);
+      if (typeof desc?.value === "function") methods.set(key, desc.value.toString());
+    }
+  }
+  const result = [...sources];
+  const seen = new Set<string>();
+  const queue = [...sources];
+  while (queue.length > 0) {
+    const src = queue.pop()!;
+    for (const [name, body] of methods) {
+      if (seen.has(name)) continue;
+      if (new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(src)) {
+        seen.add(name);
+        result.push(body);
+        queue.push(body);
+      }
+    }
+  }
+  return result;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class Base extends Model {
+  declare static includeRootInJson: boolean | string;
+
+  declare static beforeValidation: (typeof ValidationsCallbacks.ClassMethods)["beforeValidation"];
+  declare static afterValidation: (typeof ValidationsCallbacks.ClassMethods)["afterValidation"];
+
+  declare static normalizes: (...args: NormalizesArgs) => void;
+  declare static normalizeValueFor: (name: string, value: unknown) => unknown;
+  declare static normalizedAttributes: Set<string>;
+  declare static isNormalizedAttributes: boolean;
+
+  declare static lookupAncestors: typeof Translation.lookupAncestors;
+
+  declare static sanitizeSql: typeof Sanitization.ClassMethods.sanitizeSql;
+  declare static sanitizeSqlArray: typeof Sanitization.ClassMethods.sanitizeSqlArray;
+  declare static sanitizeSqlLike: typeof Sanitization.sanitizeSqlLike;
+  declare static sanitizeSqlForConditions: typeof Sanitization.ClassMethods.sanitizeSqlForConditions;
+  declare static sanitizeSqlForAssignment: typeof Sanitization.ClassMethods.sanitizeSqlForAssignment;
+  declare static sanitizeSqlForOrder: typeof Sanitization.ClassMethods.sanitizeSqlForOrder;
+  declare static sanitizeSqlHashForAssignment: typeof Sanitization.ClassMethods.sanitizeSqlHashForAssignment;
+  declare static disallowRawSqlBang: typeof Sanitization.disallowRawSqlBang;
+
+  declare static belongsTo: typeof _Associations.belongsTo;
+  declare static hasOne: typeof _Associations.hasOne;
+  declare static hasMany: typeof _Associations.hasMany;
+  declare static hasAndBelongsToMany: typeof _Associations.hasAndBelongsToMany;
+
+  static _tableName: string | null = null;
+  declare static _primaryKey?: string | string[] | null;
+  static _compositePrimaryKey = false;
+
+  declare static filterAttributes: (string | RegExp | ((key: string, value: unknown) => unknown))[];
+
+  declare static inspectionFilter: typeof _Core.ClassMethods.inspectionFilter;
+
+  declare static automaticScopeInversing: boolean;
+  declare static automaticallyInvertPluralAssociations: boolean;
+  declare static hasManyInversing: boolean;
+  static paramDelimiter = "_";
+  declare static cacheVersioning: boolean;
+  declare static cacheTimestampFormat: "usec" | "number";
+  declare static collectionCacheVersioning: boolean;
+  static _protectedEnvironments: string[] = ["production"];
+
+  declare static timeZoneAwareAttributes: boolean;
+
+  declare static skipTimeZoneConversionForAttributes: string[];
+
+  declare static timeZoneAwareTypes: string[];
+
+  static get protectedEnvironments(): string[] {
+    return ModelSchema.protectedEnvironments.call(this);
+  }
+
+  static set protectedEnvironments(envs: string[]) {
+    ModelSchema.protectedEnvironments.call(this, envs);
+  }
+
+  declare static abstractClass: boolean;
+  declare static isAbstractClass: () => boolean;
+
+  declare static signedIdVerifier: _MessageVerifier;
+
+  declare static signedIdVerifierSecret:
+    | string
+    | (() => string | null | undefined)
+    | null
+    | undefined;
+  declare static isSignedIdVerifierSecret: boolean;
+
+  declare static connectionClass: boolean;
+
+  static isConnectionClass = _Core.isConnectionClass;
+
+  static asynchronousQueriesSession = _Core.asynchronousQueriesSession;
+
+  static asynchronousQueriesTracker = _Core.asynchronousQueriesTracker;
+
+  static currentPreventingWrites = _Core.currentPreventingWrites;
+
+  static currentRole = _Core.currentRole;
+
+  static currentShard = _Core.currentShard;
+
+  static connectionClassForSelf(): typeof Base {
+    let klass: typeof Base = this;
+    while (klass !== Base) {
+      if (klass.isConnectionClass()) return klass;
+      const parent = Object.getPrototypeOf(klass);
+      if (!parent || parent === Function.prototype) break;
+      klass = parent;
+    }
+    return Base;
+  }
+
+  declare static tableNamePrefix: string;
+  declare static isTableNamePrefix: boolean;
+
+  declare static tableNameSuffix: string;
+  declare static isTableNameSuffix: boolean;
+
+  static get tableName(): string | null {
+    return ModelSchema.tableName.call(this);
+  }
+
+  static set tableName(name: string | null) {
+    ModelSchema.setTableName.call(this, name);
+  }
+
+  static get primaryKey(): string | string[] {
+    return _getPrimaryKeyAttr.call(this) as string | string[];
+  }
+
+  static set primaryKey(key: string | string[]) {
+    _setPrimaryKeyAttr.call(this, key);
+  }
+
+  declare static lockingColumn: string;
+
+  declare static lockOptimistically: boolean;
+
+  declare static lockingEnabled: boolean;
+
+  static isCompositePrimaryKey = _isCompositePrimaryKey;
+
+  static _buildPkWhere(idValue: unknown): string {
+    return ModelSchema.buildPkWhere.call(this, idValue);
+  }
+
+  static _buildPkWhereNode(idValue: unknown): Nodes.Node | Nodes.SqlLiteral {
+    return ModelSchema.buildPkWhereNode.call(this, idValue);
+  }
+
+  static _buildQueryConstraintsWhereNode(
+    constraints: Record<string, unknown>,
+  ): InstanceType<typeof Nodes.Node> {
+    return ModelSchema.buildWhereNodeFromConstraints.call(this, constraints);
+  }
+
+  /** @internal */
+  static hookAttributeType(name: string, type: ValueType): ValueType {
+    const tzType = tzHookAttributeType.call(this, name, type);
+    return LockingOptimistic.hookAttributeType.call(
+      this,
+      (attribute, castType) =>
+        AttributeRegistration.ClassMethods.hookAttributeType.call(this as any, attribute, castType),
+      name,
+      tzType,
+    );
+  }
+
+  static typeForAttribute(name: string, block?: () => ValueType): ValueType | null {
+    ModelSchema.loadSchema.call(this);
+    const resolved = this.attributeAliases?.[name] ?? name;
+    if (block) {
+      return fetch(this.attributeTypes(), resolved, rbBlock(block));
+    }
+    return hashAref(this.attributeTypes(), resolved) as ValueType | null;
+  }
+
+  declare static readonly arelTable: Table;
+
+  static typeCaster = _Core.typeCaster;
+
+  declare static readonly predicateBuilder: import("./relation/predicate-builder.js").PredicateBuilder;
+
+  static async loadSchema(this: typeof Base): Promise<void> {
+    const state = this as unknown as { _schemaLoadPromise?: Promise<void> };
+    if (Object.hasOwn(this, "_schemaLoadPromise") && state._schemaLoadPromise) {
+      const held = state._schemaLoadPromise;
+      try {
+        return await held;
+      } catch {
+        if (state._schemaLoadPromise === held) state._schemaLoadPromise = undefined;
+        return await this.loadSchema();
+      }
+    }
+    const promise = (state._schemaLoadPromise = ModelSchema.loadSchemaFromAdapter.call(this));
+    try {
+      await promise;
+    } finally {
+      if (!ModelSchema.isSchemaLoaded.call(this as never) && state._schemaLoadPromise === promise) {
+        state._schemaLoadPromise = undefined;
+      }
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
+   */
+  static ensureSchemaLoaded(this: typeof Base): Promise<void> {
+    return this.loadSchema();
+  }
+
+  declare static connectionHandler: ConnectionHandler;
+
+  static async establishConnection(
+    configOrEnv?:
+      | string
+      | DatabaseConfig
+      | {
+          adapter?: string;
+          url?: string;
+          database?: string;
+          host?: string;
+          port?: number | string;
+          username?: string;
+          password?: string;
+          [key: string]: unknown;
+        },
+  ): Promise<ConnectionPool> {
+    return ConnectionHandling.establishConnection.call(this, configOrEnv);
+  }
+
+  declare static connectsTo: typeof ConnectionHandling.connectsTo;
+  declare static connectedTo: typeof ConnectionHandling.connectedTo;
+  declare static connectedToMany: typeof ConnectionHandling.connectedToMany;
+  declare static connectedToAllShards: typeof ConnectionHandling.connectedToAllShards;
+  declare static connectingTo: typeof ConnectionHandling.connectingTo;
+  declare static isConnectedTo: typeof ConnectionHandling.isConnectedTo;
+  declare static whilePreventingWrites: typeof ConnectionHandling.whilePreventingWrites;
+  declare static prohibitShardSwapping: typeof ConnectionHandling.prohibitShardSwapping;
+  declare static isShardSwappingProhibited: typeof ConnectionHandling.isShardSwappingProhibited;
+  declare static clearQueryCachesForCurrentThread: typeof ConnectionHandling.clearQueryCachesForCurrentThread;
+  declare static cache: typeof QueryCacheClassMethods.ClassMethods.cache;
+  declare static uncached: typeof QueryCacheClassMethods.ClassMethods.uncached;
+  declare static leaseConnection: typeof ConnectionHandling.leaseConnection;
+  declare static releaseConnection: typeof ConnectionHandling.releaseConnection;
+  declare static withConnection: typeof ConnectionHandling.withConnection;
+  declare static connectionPool: typeof ConnectionHandling.connectionPool;
+  declare static retrieveConnection: typeof ConnectionHandling.retrieveConnection;
+  declare static connectionDbConfig: typeof ConnectionHandling.connectionDbConfig;
+  static get connectionSpecificationName(): string {
+    return ConnectionHandling.connectionSpecificationName.call(this);
+  }
+  static set connectionSpecificationName(name: string | null) {
+    this._connectionSpecificationName = name;
+  }
+  declare static _connectionSpecificationName?: string | null;
+  declare static _shardKeys?: string[];
+  declare static isConnected: typeof ConnectionHandling.isConnected;
+  declare static readonly connection: Promise<DatabaseAdapter | null>;
+  declare static isPrimaryClass: typeof ConnectionHandling.isPrimaryClass;
+  declare static adapterClass: typeof ConnectionHandling.adapterClass;
+  declare static removeConnection: typeof ConnectionHandling.removeConnection;
+  declare static schemaCache: typeof ConnectionHandling.schemaCache;
+  declare static clearCacheBang: typeof ConnectionHandling.clearCacheBang;
+  declare static shardKeys: typeof ConnectionHandling.shardKeys;
+  declare static isSharded: typeof ConnectionHandling.isSharded;
+  /** @internal */
+  declare static withRoleAndShard: typeof ConnectionHandling.withRoleAndShard;
+  /** @internal */
+  declare static appendToConnectedToStack: typeof ConnectionHandling.appendToConnectedToStack;
+  /** @internal */
+  declare static resolveConfigForConnection: typeof ConnectionHandling.resolveConfigForConnection;
+
+  declare static attribute: AttributeRegistrationClassHalf["attribute"];
+  declare static decorateAttributes: AttributeRegistrationClassHalf["decorateAttributes"];
+  declare static attributeTypes: AttributeRegistrationClassHalf["attributeTypes"];
+  /** @internal */
+  declare static pendingAttributeModifications: AttributeRegistrationClassHalf["pendingAttributeModifications"];
+  /** @internal */
+  declare static resetDefaultAttributesBang: AttributeRegistrationClassHalf["resetDefaultAttributesBang"];
+  /** @internal */
+  declare static resolveAttributeName: AttributeRegistrationClassHalf["resolveAttributeName"];
+
+  declare static attributeAliases: Record<string, string>;
+  declare static isAttributeAliases: boolean;
+  declare static attributeMethodPatterns: AttributeMethodPattern[];
+  declare static isAttributeMethodPatterns: boolean;
+  declare static attributeMethodPrefix: AttributeMethodsClassHalf["attributeMethodPrefix"];
+  declare static attributeMethodSuffix: AttributeMethodsClassHalf["attributeMethodSuffix"];
+  declare static attributeMethodAffix: AttributeMethodsClassHalf["attributeMethodAffix"];
+  declare static generateAliasAttributeMethods: AttributeMethodsClassHalf["generateAliasAttributeMethods"];
+  declare static isAttributeAlias: AttributeMethodsClassHalf["isAttributeAlias"];
+  declare static attributeAlias: AttributeMethodsClassHalf["attributeAlias"];
+  declare static defineAttributeMethod: AttributeMethodsClassHalf["defineAttributeMethod"];
+  declare static defineAttributeMethodPattern: AttributeMethodsClassHalf["defineAttributeMethodPattern"];
+  declare static isInstanceMethodAlreadyImplemented: AttributeMethodsClassHalf["isInstanceMethodAlreadyImplemented"];
+  declare static isDangerousAttributeMethod: (methodName: string) => boolean;
+  /** @internal */
+  declare static _aliasesByAttributeName: Hash<string, string[]>;
+  /** @internal */
+  declare static generatedAttributeMethods: typeof _generatedAttributeMethods;
+  /** @internal */
+  declare static attributeMethodPatternsCache: AttributeMethodsClassHalf["attributeMethodPatternsCache"];
+  /** @internal */
+  declare static attributeMethodPatternsMatching: AttributeMethodsClassHalf["attributeMethodPatternsMatching"];
+  /** @internal */
+  declare static defineProxyCall: AttributeMethodsClassHalf["defineProxyCall"];
+  /** @internal */
+  declare static buildMangledName: AttributeMethodsClassHalf["buildMangledName"];
+  /** @internal */
+  declare static defineCall: AttributeMethodsClassHalf["defineCall"];
+
+  declare static defineAttribute: typeof _defineAttribute;
+  declare static initializeGeneratedModules: typeof _initializeGeneratedModules;
+  declare static generatedAssociationMethods: typeof _Core.generatedAssociationMethods;
+  /** @internal */
+  declare static _generatedAttributeMethods?: GeneratedAttributeMethods;
+  declare static defineAttributeMethods: typeof _defineAttributeMethods;
+  declare static undefineAttributeMethods: typeof _undefineAttributeMethods;
+  declare static aliasAttribute: typeof _aliasAttribute;
+  declare static generateAliasAttributes: typeof _generateAliasAttributes;
+  declare static _defaultAttributes: typeof _arDefaultAttributes;
+  /** @internal */
+  declare static resolveTypeName: typeof _resolveTypeName;
+  /** @internal */
+  declare static resetDefaultAttributes: typeof _resetDefaultAttributes;
+  /** @internal */
+  declare static reloadSchemaFromCache: (recursive?: boolean) => void;
+
+  declare static columnNames: typeof ModelSchema.columnNames;
+  declare static columnsHash: typeof ModelSchema.columnsHash;
+  declare static contentColumns: typeof ModelSchema.contentColumns;
+  declare static quotedTableName: typeof ModelSchema.quotedTableName;
+  declare static resetTableName: typeof ModelSchema.resetTableName;
+  declare static fullTableNamePrefix: typeof ModelSchema.fullTableNamePrefix;
+  declare static fullTableNameSuffix: typeof ModelSchema.fullTableNameSuffix;
+  declare static resetSequenceName: typeof ModelSchema.resetSequenceName;
+  declare static isPrefetchPrimaryKey: typeof ModelSchema.isPrefetchPrimaryKey;
+  declare static nextSequenceValue: typeof ModelSchema.nextSequenceValue;
+  declare static attributesBuilder: typeof ModelSchema.attributesBuilder;
+  declare static columns: typeof ModelSchema.columns;
+  declare static yamlEncoder: typeof ModelSchema.yamlEncoder;
+  declare static columnForAttribute: typeof ModelSchema.columnForAttribute;
+  declare static symbolColumnToString: typeof ModelSchema.symbolColumnToString;
+  declare static resetColumnInformation: typeof ModelSchema.resetColumnInformation;
+  declare static _returningColumnsForInsert: typeof ModelSchema._returningColumnsForInsert;
+  declare static loadSchemaBang: typeof ModelSchema.loadSchemaBang;
+
+  static get inheritanceColumn(): string | null {
+    return ModelSchema.inheritanceColumn.call(this);
+  }
+
+  static set inheritanceColumn(col: string | null) {
+    ModelSchema.inheritanceColumn.call(this, col);
+  }
+
+  static get baseClass(): typeof Base {
+    return _inheritanceBaseClass.call(this);
+  }
+
+  /** @internal */
+  static computeType(typeName: string): typeof Base {
+    return inheritanceComputeType(this, typeName);
+  }
+
+  static isFinderNeedsTypeCondition(): boolean {
+    return isFinderNeedsTypeCondition(this);
+  }
+
+  static isBaseClass(): boolean {
+    return _isBaseClass(this);
+  }
+
+  static primaryAbstractClass(): void {
+    primaryAbstractClass(this);
+  }
+
+  declare static isApplicationRecordClass: typeof _Core.isApplicationRecordClass;
+
+  static stiClassFor(typeName: string): typeof Base {
+    return stiClassFor(this, typeName);
+  }
+
+  static polymorphicClassFor(name: string): typeof Base {
+    return polymorphicClassFor(this, name);
+  }
+
+  declare static readonly subclasses: (typeof Base)[];
+
+  static get descendants(): (typeof Base)[] {
+    const subclasses = DescendantsTracker.rejectBang(this.subclasses as never) as (typeof Base)[];
+    return subclasses.concat(subclasses.flatMap((klass) => klass.descendants));
+  }
+
+  declare static logger: Logger | null | undefined;
+  declare static isLogger: boolean;
+
+  static benchmark = benchmarkable;
+
+  declare static touchAttributesWithTime: typeof Timestamp.touchAttributesWithTime;
+  declare static timestampAttributesForCreateInModel: typeof Timestamp.timestampAttributesForCreateInModel;
+  declare static timestampAttributesForUpdateInModel: typeof Timestamp.timestampAttributesForUpdateInModel;
+  declare static allTimestampAttributesInModel: typeof Timestamp.allTimestampAttributesInModel;
+  declare static currentTimeFromProperTimezone: typeof Timestamp.currentTimeFromProperTimezone;
+  /** @internal */
+  declare static _updateRecord: typeof _Persistence._updateRecord;
+  /** @internal */
+  declare static _deleteRecord: typeof _Persistence._deleteRecord;
+  /** @internal */
+  declare static timestampAttributesForCreate: typeof Timestamp.timestampAttributesForCreate;
+  /** @internal */
+  declare static timestampAttributesForUpdate: typeof Timestamp.timestampAttributesForUpdate;
+
+  declare static recordTimestamps: boolean;
+
+  declare static partialUpdates: boolean;
+  declare static partialInserts: boolean;
+
+  static async noTouching<R>(fn: () => R | Promise<R>): Promise<R> {
+    return _noTouchingBlock(this, fn);
+  }
+
+  declare isNoTouching: () => boolean;
+
+  static _sequenceName: string | null | Promise<string | null> = null;
+
+  static get sequenceName(): Promise<string | null> {
+    return ModelSchema.sequenceName.call(this);
+  }
+
+  static set sequenceName(name: string | null) {
+    ModelSchema.setSequenceName.call(this, name);
+  }
+
+  static _ignoredColumns: string[] = [];
+
+  static get ignoredColumns(): string[] {
+    return ModelSchema.ignoredColumns.call(this);
+  }
+
+  static set ignoredColumns(columns: string[]) {
+    ModelSchema.setIgnoredColumns.call(this, columns);
+  }
+
+  static _suppressAbstractCheck = false;
+
+  declare static _suppressStiNewDispatch?: unknown;
+
+  declare static attrReadonly: typeof ReadonlyAttributes.attrReadonly;
+  declare static isReadonlyAttribute: typeof ReadonlyAttributes.isReadonlyAttribute;
+
+  static get readonlyAttributes(): string[] {
+    return ReadonlyAttributes.readonlyAttributes.call(this);
+  }
+
+  declare static nestedAttributesOptions: Record<
+    string,
+    import("./nested-attributes.js").NestedAttributeOptions
+  >;
+  declare static readonly isNestedAttributesOptions: boolean;
+
+  static acceptsNestedAttributesFor = _NestedAttributes.acceptsNestedAttributesFor;
+
+  declare static tokenDefinitions: _TokenDefinitionsHash;
+
+  declare static generatedTokenVerifier: _MessageVerifier | null;
+
+  declare static encrypts: (...args: Array<string | EncryptsOptions>) => void;
+  declare static deterministicEncryptedAttributes: () => string[] | undefined;
+
+  static async suppress<R>(fn: () => R | Promise<R>): Promise<R> {
+    return _suppressBlock(this, fn);
+  }
+
+  declare static encryptedAttributes: Set<string> | undefined;
+  /** @internal */
+  declare static _deterministicEncryptedAttributes: string[] | undefined;
+  declare static readonly isEncryptedAttributes: boolean;
+  declare static _attrReadonly: string[];
+  declare static _isAttrReadonly: boolean;
+  declare static defaultScopes: import("./scoping/default.js").DefaultScope[];
+  declare static defaultScopeOverride: boolean | null;
+  declare static _reflections: Record<string, _Reflection.AssociationReflection>;
+  declare static _isReflections: boolean;
+  declare static aggregateReflections: Record<string, _Reflection.AggregateReflection>;
+  declare static isAggregateReflections: boolean;
+  declare static _reflectOnAssociation: typeof _Reflection.ClassMethods._reflectOnAssociation;
+  declare static reflections: typeof _Reflection.ClassMethods.reflections;
+  declare static normalizedReflections: typeof _Reflection.ClassMethods.normalizedReflections;
+  declare static reflectOnAssociation: typeof _Reflection.ClassMethods.reflectOnAssociation;
+  declare static reflectOnAllAssociations: typeof _Reflection.ClassMethods.reflectOnAllAssociations;
+  declare static reflectOnAllAggregations: typeof _Reflection.ClassMethods.reflectOnAllAggregations;
+  declare static reflectOnAggregation: typeof _Reflection.ClassMethods.reflectOnAggregation;
+  declare static reflectOnAllAutosaveAssociations: typeof _Reflection.ClassMethods.reflectOnAllAutosaveAssociations;
+
+  declare static validates: typeof Model.validates;
+  declare static validatesAssociated: typeof _Validations.validatesAssociated;
+
+  declare static definedEnums: Record<
+    string,
+    HashWithIndifferentAccess<number | string | boolean | null>
+  >;
+  declare static isDefinedEnums: boolean;
+
+  declare static enum: typeof _EnumModule.enum;
+
+  /** @internal */
+  declare static _enum: typeof _EnumModule._enum;
+  /** @internal */
+  declare static _enumMethodsModule: typeof _EnumModule._enumMethodsModule;
+  /** @internal */
+  declare static detectEnumConflictBang: typeof _EnumModule.detectEnumConflictBang;
+  /** @internal */
+  declare static raiseConflictError: typeof _EnumModule.raiseConflictError;
+  /** @internal */
+  declare static assertValidEnumDefinitionValues: typeof _EnumModule.assertValidEnumDefinitionValues;
+  /** @internal */
+  declare static assertValidEnumOptions: typeof _EnumModule.assertValidEnumOptions;
+  /** @internal */
+  declare static detectNegativeEnumConditionsBang: typeof _EnumModule.detectNegativeEnumConditionsBang;
+
+  declare static collectingQueriesForExplain: typeof _collectingQueriesForExplain;
+
+  declare static execExplain: typeof _execExplain;
+
+  /** @internal */
+  declare static renderBind: typeof _renderBind;
+
+  /** @internal */
+  declare static buildExplainClause: typeof _buildExplainClause;
+
+  declare static delegatedType: typeof DelegatedType.delegatedType;
+
+  /** @internal */
+  declare static defineDelegatedTypeMethods: typeof DelegatedType.defineDelegatedTypeMethods;
+
+  declare static store: typeof _StoreClassMethods.store;
+
+  declare static storeAccessor: typeof _StoreClassMethods.storeAccessor;
+
+  declare static _storeAccessorsModule: typeof _StoreClassMethods._storeAccessorsModule;
+
+  static hasSecurePassword = _hasSecurePassword;
+
+  static authenticateBy = _authenticateBy;
+
+  static hasSecureToken = _hasSecureToken;
+
+  static generateUniqueSecureToken = _generateUniqueSecureToken;
+
+  static generatesTokenFor = _generatesTokenFor;
+
+  static findByTokenFor = _findByTokenFor;
+
+  static findByTokenForBang = _findByTokenForBang;
+
+  declare static defaultColumnSerializer: unknown;
+
+  declare static serialize: (attribute: string, options?: SerializeOptions) => void;
+
+  declare static localStoredAttributes: typeof _localStoredAttributes;
+
+  declare static composedOf: typeof _AggregationsClassMethods.composedOf;
+
+  static storedAttributes = _storedAttributes;
+
+  declare static defaultScope: typeof _defaultScope;
+  declare static unscoped: typeof _unscoped;
+
+  /** @internal */
+  static _allForPreload(): any {
+    return this.defaultScoped();
+  }
+
+  /** @internal */
+  static relation(): any {
+    const relation = Relation.create(this);
+
+    if (isFinderNeedsTypeCondition(this) && !isIgnoreDefaultScope.call(this)) {
+      if (this.inheritanceColumn === null) return relation;
+      return relation.whereBang(typeCondition(this));
+    } else {
+      return relation;
+    }
+  }
+
+  declare static scope: typeof NamedScoping.scope;
+  declare static scopeForAssociation: typeof NamedScoping.scopeForAssociation;
+  declare static defaultScoped: typeof NamedScoping.defaultScoped;
+  declare static defaultExtensions: typeof NamedScoping.defaultExtensions;
+
+  static currentScope(skipInheritedScope = false): any | null {
+    return ScopeRegistry.currentScope(this, skipInheritedScope);
+  }
+
+  static setCurrentScope = _setCurrentScope;
+
+  static globalCurrentScope = _globalCurrentScope;
+
+  static setGlobalCurrentScope = _setGlobalCurrentScope;
+
+  static scopeRegistry = _scopeRegistry;
+
+  static isScopeAttributes = _isScopeAttributes;
+
+  declare static find: {
+    <T extends typeof Base>(
+      this: T,
+      ids: [unknown, ...unknown[]],
+    ): Promise<InstanceType<T> | InstanceType<T>[]>;
+    <T extends typeof Base>(this: T, id: unknown): Promise<InstanceType<T>>;
+    <T extends typeof Base>(
+      this: T,
+      id: unknown,
+      ...ids: [unknown, ...unknown[]]
+    ): Promise<InstanceType<T>[]>;
+  };
+
+  declare static findBy: <T extends typeof Base>(
+    this: T,
+    arg: Record<string, unknown> | Map<unknown, unknown> | string,
+    ...args: unknown[]
+  ) => Promise<InstanceType<T> | null>;
+
+  declare static initializeFindByCache: typeof _Core.initializeFindByCache;
+  declare static cachedFindByStatement: typeof _Core.cachedFindByStatement;
+  declare static _findByStatementCache?: ReturnType<typeof _Core.initializeFindByCache>;
+
+  declare static configurations: typeof _Core.configurations;
+
+  declare static findByBang: <T extends typeof Base>(
+    this: T,
+    arg: Record<string, unknown> | Map<unknown, unknown> | string,
+    ...args: unknown[]
+  ) => Promise<InstanceType<T>>;
+
+  static async findSoleBy<T extends typeof Base>(
+    this: T,
+    ...conditions: unknown[]
+  ): Promise<InstanceType<T>> {
+    return (this.all().where as any)(...conditions).sole();
+  }
+
+  static all<T extends typeof Base>(
+    this: T,
+    options?: { allQueries?: boolean | null },
+  ): Relation<InstanceType<T>> {
+    const scope = this.currentScope();
+    if (scope) {
+      if (scope._model === this) {
+        return scope.clone();
+      }
+      return this.relation().mergeBang(scope);
+    }
+    return this.defaultScoped({ allQueries: options?.allQueries });
+  }
+
+  static where<T extends typeof Base>(this: T): WhereChain<Relation<InstanceType<T>>>;
+  static where<T extends typeof Base>(
+    this: T,
+    conditions: Record<string, unknown>,
+  ): Relation<InstanceType<T>>;
+  static where<T extends typeof Base>(
+    this: T,
+    conditions: Map<unknown, unknown>,
+  ): Relation<InstanceType<T>>;
+  static where<T extends typeof Base>(
+    this: T,
+    sql: string | Nodes.SqlLiteral,
+    ...binds: unknown[]
+  ): Relation<InstanceType<T>>;
+  static where<T extends typeof Base>(this: T, conditions: unknown[]): Relation<InstanceType<T>>;
+  static where<T extends typeof Base>(this: T, node: Nodes.Node): Relation<InstanceType<T>>;
+  static where<T extends typeof Base>(
+    this: T,
+    conditionsOrSql?:
+      | Record<string, unknown>
+      | Map<unknown, unknown>
+      | string
+      | string[]
+      | unknown[]
+      | Nodes.Node
+      | Nodes.SqlLiteral,
+    ...rest: unknown[]
+  ): Relation<InstanceType<T>> | WhereChain<Relation<InstanceType<T>>> {
+    const all: {
+      where(...args: unknown[]): Relation<InstanceType<T>> | WhereChain<Relation<InstanceType<T>>>;
+    } = this.all();
+    return all.where(conditionsOrSql, ...rest);
+  }
+
+  declare static update: typeof _Persistence.ClassMethods.update;
+  declare static updateBang: typeof _Persistence.ClassMethods.updateBang;
+  declare static queryConstraintsList: typeof _Persistence.queryConstraintsList;
+
+  static createOrFindBy<T extends typeof Base>(
+    this: T,
+    conditions: Record<string, unknown>,
+    block?: (r: InstanceType<T>) => void,
+  ): Promise<InstanceType<T> | undefined> {
+    return this.all().createOrFindBy(conditions, block);
+  }
+
+  static createOrFindByBang<T extends typeof Base>(
+    this: T,
+    conditions: Record<string, unknown>,
+    block?: (r: InstanceType<T>) => void,
+  ): Promise<InstanceType<T> | undefined> {
+    return this.all().createOrFindByBang(conditions, block);
+  }
+
+  declare static build: {
+    <T extends typeof Base>(
+      this: T,
+      attributes: Record<string, unknown>[],
+      block?: (record: InstanceType<T>) => void,
+    ): InstanceType<T>[];
+    <T extends typeof Base>(
+      this: T,
+      attributes?: Record<string, unknown> | PermittedAttributes,
+      block?: (record: InstanceType<T>) => void,
+    ): InstanceType<T>;
+  };
+
+  static async create<T extends typeof Base>(
+    this: T,
+    attrs: Record<string, unknown>[],
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T>[]>;
+  static async create<T extends typeof Base>(
+    this: T,
+    attrs?: Record<string, unknown> | PermittedAttributes,
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T>>;
+  static async create<T extends typeof Base>(
+    this: T,
+    attrs: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T> | InstanceType<T>[]> {
+    return _Persistence.create.call(this, attrs, block);
+  }
+
+  static async createBang<T extends typeof Base>(
+    this: T,
+    attrs: Record<string, unknown>[],
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T>[]>;
+  static async createBang<T extends typeof Base>(
+    this: T,
+    attrs?: Record<string, unknown> | PermittedAttributes,
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T>>;
+  static async createBang<T extends typeof Base>(
+    this: T,
+    attrs: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
+    block?: (record: InstanceType<T>) => void | Promise<void>,
+  ): Promise<InstanceType<T> | InstanceType<T>[]> {
+    return _Persistence.createBang.call(this, attrs, block);
+  }
+
+  static instantiate<T extends typeof Base>(
+    this: T,
+    attributes: Record<string, unknown> | IndexedRow,
+    columnTypes?: Record<string, unknown>,
+    block?: (record: InstanceType<T>) => void,
+  ): InstanceType<T> {
+    return _Persistence.instantiate.call(this, attributes, columnTypes, block);
+  }
+
+  /** @internal */
+  static instantiateInstanceOf = _Persistence.instantiateInstanceOf;
+
+  declare static findBySql: typeof Querying.findBySql;
+  declare static asyncFindBySql: typeof Querying.asyncFindBySql;
+  declare static countBySql: typeof Querying.countBySql;
+  declare static asyncCountBySql: typeof Querying.asyncCountBySql;
+  declare static from: typeof Querying.from;
+  declare static select: typeof Querying.select;
+  declare static order: typeof Querying.order;
+  declare static group: typeof Querying.group;
+  declare static limit: typeof Querying.limit;
+  declare static offset: typeof Querying.offset;
+  declare static distinct: typeof Querying.distinct;
+  declare static joins: typeof Querying.joins;
+  declare static optimizerHints: typeof Querying.optimizerHints;
+  declare static leftJoins: typeof Querying.leftJoins;
+  declare static leftOuterJoins: typeof Querying.leftOuterJoins;
+  declare static none: typeof Querying.none;
+  declare static insert: typeof Querying.insert;
+  declare static insertBang: typeof Querying.insertBang;
+  declare static insertAll: typeof Querying.insertAll;
+  declare static insertAllBang: typeof Querying.insertAllBang;
+  declare static upsert: typeof Querying.upsert;
+  declare static upsertAll: typeof Querying.upsertAll;
+  declare static touchAll: typeof Querying.touchAll;
+  declare static updateAll: typeof Querying.updateAll;
+  declare static deleteAll: typeof Querying.deleteAll;
+  declare static destroy: typeof Querying.destroy;
+  declare static destroyAll: typeof Querying.destroyAll;
+  declare static destroyBy: typeof Querying.destroyBy;
+  declare static deleteBy: typeof Querying.deleteBy;
+  declare static second: typeof Querying.second;
+  declare static secondBang: typeof Querying.secondBang;
+  declare static third: typeof Querying.third;
+  declare static thirdBang: typeof Querying.thirdBang;
+  declare static fourth: typeof Querying.fourth;
+  declare static fourthBang: typeof Querying.fourthBang;
+  declare static fifth: typeof Querying.fifth;
+  declare static fifthBang: typeof Querying.fifthBang;
+  declare static fortyTwo: typeof Querying.fortyTwo;
+  declare static fortyTwoBang: typeof Querying.fortyTwoBang;
+  declare static secondToLast: typeof Querying.secondToLast;
+  declare static secondToLastBang: typeof Querying.secondToLastBang;
+  declare static thirdToLast: typeof Querying.thirdToLast;
+  declare static thirdToLastBang: typeof Querying.thirdToLastBang;
+
+  declare static count: typeof Querying.count;
+  declare static minimum: typeof Querying.minimum;
+  declare static maximum: typeof Querying.maximum;
+  declare static average: typeof Querying.average;
+  declare static sum: typeof Querying.sum;
+  declare static pluck: typeof Querying.pluck;
+  declare static ids: typeof Querying.ids;
+  declare static pick: typeof Querying.pick;
+  declare static first: typeof Querying.first;
+  declare static firstBang: typeof Querying.firstBang;
+  declare static last: typeof Querying.last;
+  declare static lastBang: typeof Querying.lastBang;
+  declare static take: typeof Querying.take;
+  declare static takeBang: typeof Querying.takeBang;
+  declare static sole: typeof Querying.sole;
+  declare static isExists: typeof Querying.isExists;
+  declare static findOrCreateBy: typeof Querying.findOrCreateBy;
+  declare static findOrCreateByBang: typeof Querying.findOrCreateByBang;
+  declare static findOrInitializeBy: typeof Querying.findOrInitializeBy;
+  declare static isAny: typeof Querying.isAny;
+  declare static isMany: typeof Querying.isMany;
+  declare static isOne: typeof Querying.isOne;
+  declare static isNone: typeof Querying.isNone;
+  declare static firstOrCreate: typeof Querying.firstOrCreate;
+  declare static firstOrCreateBang: typeof Querying.firstOrCreateBang;
+  declare static firstOrInitialize: typeof Querying.firstOrInitialize;
+  declare static findEach: typeof Querying.findEach;
+  declare static findInBatches: typeof Querying.findInBatches;
+  declare static inBatches: typeof Querying.inBatches;
+  declare static includes: typeof Querying.includes;
+  declare static preload: typeof Querying.preload;
+  declare static eagerLoad: typeof Querying.eagerLoad;
+  declare static references: typeof Querying.references;
+  declare static extending: typeof Querying.extending;
+  declare static unscope: typeof Querying.unscope;
+  declare static reselect: typeof Querying.reselect;
+  declare static reorder: typeof Querying.reorder;
+  declare static rewhere: typeof Querying.rewhere;
+  declare static regroup: typeof Querying.regroup;
+  declare static having: typeof Querying.having;
+  declare static lock: typeof Querying.lock;
+  declare static readonly: typeof Querying.readonly;
+  declare static with: typeof Querying.with;
+  declare static withRecursive: typeof Querying.withRecursive;
+  declare static annotate: typeof Querying.annotate;
+  declare static excluding: typeof Querying.excluding;
+  declare static or: typeof Querying.or;
+  declare static and: typeof Querying.and;
+  declare static inOrderOf: typeof Querying.inOrderOf;
+  declare static strictLoading: typeof Querying.strictLoading;
+  declare static createWith: typeof Querying.createWith;
+  declare static invertWhere: typeof Querying.invertWhere;
+  declare static without: typeof Querying.without;
+  declare static only: typeof Querying.only;
+  declare static merge: typeof Querying.merge;
+  declare static asyncIds: typeof Querying.asyncIds;
+  declare static extractAssociated: typeof Querying.extractAssociated;
+  declare static except: typeof Querying.except;
+  declare static calculate: typeof Querying.calculate;
+  declare static asyncCount: typeof Querying.asyncCount;
+  declare static asyncAverage: typeof Querying.asyncAverage;
+  declare static asyncMinimum: typeof Querying.asyncMinimum;
+  declare static asyncMaximum: typeof Querying.asyncMaximum;
+  declare static asyncSum: typeof Querying.asyncSum;
+  declare static asyncPluck: typeof Querying.asyncPluck;
+  declare static asyncPick: typeof Querying.asyncPick;
+  /** @internal */
+  declare static _queryBySql: typeof Querying._queryBySql;
+  /** @internal */
+  declare static _loadFromSql: typeof Querying._loadFromSql;
+
+  declare static incrementCounter: typeof CounterCache.incrementCounter;
+  declare static decrementCounter: typeof CounterCache.decrementCounter;
+  declare static updateCounters: typeof CounterCache.updateCounters;
+  declare static resetCounters: typeof CounterCache.resetCounters;
+  declare static isCounterCacheColumn: typeof CounterCache.isCounterCacheColumn;
+  declare static _counterCacheColumns: string[];
+  declare static _isCounterCacheColumns: boolean;
+  declare static counterCachedAssociationNames: string[];
+  declare static isCounterCachedAssociationNames: boolean;
+
+  /** @noRailsEquivalent PERMANENT */
+  static allocate<T extends typeof Base>(this: T): InstanceType<T> {
+    const previous = _Core._allocation.klass;
+    _Core._allocation.klass = this;
+    try {
+      return new this() as InstanceType<T>;
+    } finally {
+      _Core._allocation.klass = previous;
+    }
+  }
+
+  _newRecord = true;
+  _destroyed = false;
+  _readonly = false;
+  _previouslyNewRecord = false;
+
+  /**
+   * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.2/activerecord/lib/active_record/inheritance.rb:56-78
+   * @inlinedFrom ActiveRecord::Core#initialize rails/v8.0.2/activerecord/lib/active_record/core.rb:471-482
+   * @inlinedFrom ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84
+   * @inventedArm if — PERMANENT
+   */
+  constructor(
+    attributes: Record<string, unknown> | Map<string, unknown> | PermittedAttributes | null = {},
+    initBlock?: (record: Base) => void,
+  ) {
+    const allocating = _Core._allocation.klass === new.target;
+    if (allocating) _Core._allocation.klass = null;
+    if (!allocating) {
+      const klass = new.target;
+      if ((klass.isAbstractClass() || klass === Base) && !klass._suppressAbstractCheck) {
+        // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/inheritance.rb:58
+        throw new NotImplementedError(
+          `${rbModName(klass)} is an abstract class and cannot be instantiated.`,
+        );
+      }
+
+      if (klass._suppressStiNewDispatch !== klass) {
+        let subclass: typeof Base | null = null;
+        if (klass._hasAttribute(klass.inheritanceColumn as string)) {
+          subclass = klass.subclassFromAttributes(attributes);
+
+          let scopeAttributes;
+          if (
+            subclass == null &&
+            (scopeAttributes = klass.currentScope()?.scopeForCreate()) != null
+          ) {
+            subclass = klass.subclassFromAttributes(scopeAttributes);
+          }
+
+          if (subclass == null && klass.isBaseClass()) {
+            subclass = klass.subclassFromAttributes(klass.columnDefaults);
+          }
+        }
+
+        if (subclass != null && subclass !== klass) {
+          return new subclass(attributes, initBlock);
+        }
+      }
+    }
+    super(null);
+
+    if (!allocating) {
+      this._newRecord = true;
+      this._attributes = new.target._defaultAttributes().deepDup();
+    }
+
+    this.initInternals();
+    if (!allocating) this.initializeInternalsCallback();
+
+    if (attributes != null) this.assignAttributes(attributes);
+
+    if (!allocating) {
+      const deferred = deferringToAssignment(this, async () => {
+        await initBlock?.(this);
+        this._runInitializeCallbacks();
+      });
+      if (!deferred) {
+        initBlock?.(this);
+        if (!deferringToAssignment(this, () => this._runInitializeCallbacks())) {
+          this._runInitializeCallbacks();
+        }
+      }
+    }
+  }
+
+  /** @internal */
+  declare initInternals: () => void;
+  declare initializeInternalsCallback: () => void;
+  /** @internal */
+  declare _runInitializeCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runFindCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runTouchCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runSaveCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runCreateCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runUpdateCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runDestroyCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runBeforeCommitCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runCommitCallbacks: (block?: () => unknown) => unknown;
+  /** @internal */
+  declare _runRollbackCallbacks: (block?: () => unknown) => unknown;
+
+  declare isNewRecord: typeof _Persistence.isNewRecord;
+  declare isPersisted: typeof _Persistence.isPersisted;
+  declare isDestroyed: typeof _Persistence.isDestroyed;
+  declare isPreviouslyNewRecord: typeof _Persistence.isPreviouslyNewRecord;
+  declare isPreviouslyPersisted: typeof _Persistence.isPreviouslyPersisted;
+
+  declare isReadonly: typeof _Core.isReadonly;
+  declare readonlyBang: typeof _Core.readonlyBang;
+  declare isStrictLoading: typeof _Core.isStrictLoading;
+  declare strictLoadingBang: typeof _Core.strictLoadingBang;
+  declare strictLoadingMode: typeof _Core.strictLoadingMode;
+  declare isStrictLoadingAll: typeof _Core.isStrictLoadingAll;
+  declare isStrictLoadingNPlusOneOnly: typeof _Core.isStrictLoadingNPlusOneOnly;
+  declare isFrozen: typeof _Core.isFrozen;
+  declare freeze: () => this;
+
+  declare cacheKey: () => string;
+  declare cacheKeyWithVersion: () => string;
+  declare cacheVersion: () => string | null;
+
+  static toParam(): string;
+  static toParam(methodName: string): void;
+  static toParam(methodName?: string): string | void {
+    return _IntegrationClassMethods.toParam.call(this, methodName);
+  }
+
+  declare static collectionCacheKey: typeof _collectionCacheKey;
+
+  declare writeAttribute: typeof _writeAttributeMethod;
+
+  declare id: PrimaryKeyValue;
+
+  declare static validatesUniquenessOf: typeof _Validations.validatesUniquenessOf;
+
+  _touchRecord: boolean | null = null;
+  declare recordTimestamps: boolean;
+
+  /** @internal */
+  private async _preloadBelongsToForDestroyCallbacks(): Promise<void> {
+    const ctor = this.constructor;
+    if (typeof this.association !== "function") return;
+    const { sources, opaque } = beforeOrAroundCallbackSources(ctor.prototype, "destroy");
+    if (!opaque && sources.length === 0) return;
+    const expanded = opaque ? sources : expandCallbackSourcesWithHelpers(sources, ctor, this);
+    const useSavepoint = ctor.currentTransaction().isOpen();
+    for (const ref of ctor.reflectOnAllAssociations("belongsTo")) {
+      if (!opaque && !referencesAssociationName(expanded, ref.name)) continue;
+      let assoc: any;
+      try {
+        assoc = this.association(ref.name);
+        if (!assoc || assoc.isLoaded()) continue;
+        if (useSavepoint) {
+          await _transaction(ctor, () => assoc.loadTarget(), { requiresNew: true });
+        } else {
+          await assoc.loadTarget();
+        }
+      } catch {
+        assoc?.setTarget?.(null);
+      }
+    }
+  }
+
+  static async delete(id: unknown): Promise<number> {
+    if (id === null || id === undefined || (Array.isArray(id) && id.length === 0)) {
+      return 0;
+    }
+    const pk = this.primaryKey;
+    if (Array.isArray(pk)) {
+      if (!Array.isArray(id)) {
+        throw new ArgumentError(
+          `${this.name}.delete expects a tuple (or array of tuples) matching the composite primary key [${pk.join(", ")}]`,
+        );
+      }
+      const arr = id as unknown[];
+      const tuples: unknown[][] = Array.isArray(arr[0]) ? (arr as unknown[][]) : [arr];
+      for (const tuple of tuples) {
+        if (!Array.isArray(tuple) || tuple.length !== pk.length) {
+          throw new ArgumentError(
+            `${this.name}.delete tuple length ${Array.isArray(tuple) ? tuple.length : "<scalar>"} does not match composite primary key arity ${pk.length}`,
+          );
+        }
+      }
+      return this.all()
+        .where(new Map([[pk, tuples]]))
+        .deleteAll();
+    }
+    return this.all()
+      .where({ [pk]: id as unknown })
+      .deleteAll();
+  }
+
+  declare lockBang: typeof LockingPessimistic.lockBang;
+  declare withLock: typeof LockingPessimistic.withLock;
+
+  declare toParam: () => string | null;
+
+  declare inspect: () => string;
+  declare prettyPrint: typeof _Core.prettyPrint;
+  declare attributeForInspect: (attrName: string) => string | _Core.InspectionMask;
+
+  declare toGlobalId: typeof Identification.toGlobalId;
+  declare toGid: typeof Identification.toGid;
+  declare toGidParam: typeof Identification.toGidParam;
+  declare toSignedGlobalId: typeof Identification.toSignedGlobalId;
+  declare toSgid: typeof Identification.toSgid;
+  declare toSgidParam: typeof Identification.toSgidParam;
+
+  declare touch: typeof _Persistence.touch;
+  declare touchLater: typeof _TouchLater.touchLater;
+  declare beforeCommittedBang: typeof _TouchLater.beforeCommittedBang;
+
+  declare hasAttribute: (attrName: string) => boolean;
+  declare attributePresent: (attrName: string) => boolean;
+  declare readAttributeBeforeTypeCast: (attrName: string) => unknown;
+  declare readAttributeForDatabase: (attrName: string) => unknown;
+  declare attributes: Record<string, unknown>;
+  declare attributesBeforeTypeCast: () => Record<string, unknown> | Hash<string, unknown>;
+  declare attributesForDatabase: () => Record<string, unknown> | Hash<string, unknown>;
+  declare typeForAttribute: (name: string, block?: () => ValueType) => ValueType | null;
+  declare columnForAttribute: (name: string) => any;
+  declare toKey: () => unknown[] | null;
+  declare accessedFields: () => string[];
+  declare queryAttribute: (attrName: string) => boolean;
+  declare _queryAttribute: (attrName: string) => boolean;
+  declare readAttribute: (attrName: string, block?: (name: string) => unknown) => unknown;
+  declare get: (attrName: string) => unknown;
+  declare set: (attrName: string, value: unknown) => void;
+  /** @internal */
+  declare _readAttribute: (attrName: string, block?: (name: string) => unknown) => unknown;
+  declare _writeAttribute: (attrName: string, value: unknown) => void;
+  declare readStoreAttribute: (storeAttribute: string, key: string) => unknown;
+  declare writeStoreAttribute: (storeAttribute: string, key: string, value: unknown) => void;
+  /** @internal */
+  declare storeAccessorFor: (storeAttribute: string) => typeof import("./store.js").HashAccessor;
+
+  attributeNames(): string[] {
+    return _attributeNames.call(this as any);
+  }
+
+  static override isAttributeMethod(attribute: string): boolean {
+    return AttributeMethodsClassMethods.isAttributeMethod.call(this, attribute);
+  }
+
+  static attributeNames(): string[] {
+    return AttributeMethodsClassMethods.attributeNames.call(this);
+  }
+
+  /** @internal */
+  static _hasAttribute(attrName: string): boolean {
+    return AttributeMethodsClassMethods._hasAttribute.call(this as never, attrName);
+  }
+
+  static get columnDefaults(): Record<string, unknown> {
+    return ModelSchema.columnDefaults.call(this);
+  }
+
+  declare static strictLoadingByDefault: boolean;
+
+  declare static strictLoadingMode: _Core.StrictLoadingMode;
+
+  declare static storeFullStiClass: boolean;
+
+  declare static storeFullClassName: boolean;
+
+  declare static runCommitCallbacksOnFirstSavedInstancesInTransaction: boolean;
+
+  declare static defaultConnectionHandler: ConnectionHandler;
+  declare static isDefaultConnectionHandler: () => boolean;
+  declare static defaultRole: string;
+  declare static isDefaultRole: boolean;
+  declare static defaultShard: string;
+  declare static isDefaultShard: () => boolean;
+
+  declare static belongsToRequiredByDefault: boolean | null | undefined;
+
+  declare static enumerateColumnsInSelectStatements: boolean;
+
+  declare static shardSelector: unknown;
+
+  declare static attributesForInspect: ":all" | string[];
+  declare static isAttributesForInspect: () => boolean;
+
+  declare static _destroyAssociationAsyncJob: unknown;
+  declare static _isDestroyAssociationAsyncJob: boolean;
+
+  declare static destroyAssociationAsyncJob:
+    | string
+    | (abstract new (...args: never[]) => unknown)
+    | null;
+  declare destroyAssociationAsyncJob: string | (abstract new (...args: never[]) => unknown) | null;
+  /** @internal */
+  declare _afterCommitJobs: Array<[unknown, Record<string, unknown>]>;
+
+  declare static destroyAssociationAsyncBatchSize: number | null;
+
+  declare static primaryKeyPrefixType: string | null | undefined;
+  declare static isPrimaryKeyPrefixType: boolean;
+
+  static getPrimaryKey = _getPrimaryKey;
+
+  static resetPrimaryKey = _resetPrimaryKey;
+
+  static quotedPrimaryKey = _quotedPrimaryKey;
+
+  declare static implicitOrderColumn: string | null | undefined;
+  declare static isImplicitOrderColumn: boolean;
+
+  declare static pluralizeTableNames: boolean;
+
+  declare static schemaMigrationsTableName: string;
+  declare static isSchemaMigrationsTableName: boolean;
+
+  declare static internalMetadataTableName: string;
+  declare static isInternalMetadataTableName: boolean;
+
+  declare static immutableStringsByDefault: boolean | null | undefined;
+  declare static isImmutableStringsByDefault: boolean;
+
+  static isDescendsFromActiveRecord = _isDescendsFromActiveRecord;
+
+  /** @internal */
+  static discriminateClassForRecord = _discriminateClassForRecord;
+
+  /** @internal */
+  static usingSingleTableInheritance = _usingSingleTableInheritance;
+
+  /** @internal */
+  static findStiClass = _findStiClass;
+
+  /** @internal */
+  static subclassFromAttributes = _subclassFromAttributes;
+
+  /** @internal */
+  static generateAssociationWriter = _NestedAttributes.generateAssociationWriter;
+
+  static generateRelationMethod = DelegateCache.generateRelationMethod;
+
+  /** @internal */
+  static generatedRelationMethods = DelegateCache.generatedRelationMethods;
+
+  static polymorphicName(): string {
+    return inheritancePolymorphicName(this);
+  }
+
+  static stiName(): string | null {
+    return stiName(this);
+  }
+
+  signedId(options?: {
+    purpose?: string;
+    expiresIn?: number | Duration;
+    expiresAt?: Temporal.Instant;
+  }): string {
+    return _signedId(this, options);
+  }
+
+  static async findSigned<T extends typeof Base>(
+    this: T,
+    signedId: string,
+    options?: { purpose?: string },
+  ): Promise<InstanceType<T> | null> {
+    return _findSigned.call<
+      T,
+      [string, { purpose?: string } | undefined],
+      Promise<InstanceType<T> | null>
+    >(this, signedId, options);
+  }
+
+  static async findSignedBang<T extends typeof Base>(
+    this: T,
+    signedId: string,
+    options?: { purpose?: string },
+  ): Promise<InstanceType<T>> {
+    return _findSignedBang.call<
+      T,
+      [string, { purpose?: string } | undefined],
+      Promise<InstanceType<T>>
+    >(this, signedId, options);
+  }
+
+  static combineSignedIdPurposes(purpose?: string): string {
+    return SignedId.combineSignedIdPurposes(this, purpose);
+  }
+
+  declare equals: (other: unknown) => boolean;
+  declare encodeWith: (coder: Record<string, unknown>) => void;
+  declare isAssociationCached: (name: string) => boolean;
+
+  declare eql: (comparisonObject: unknown) => boolean;
+
+  declare compare: (other: unknown) => number | undefined;
+
+  declare hash: () => unknown;
+
+  async transaction<R>(
+    fn: (tx: any) => Promise<R>,
+    options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
+  ): Promise<R | undefined> {
+    return this.constructor.transaction(fn, options);
+  }
+
+  static transaction<R>(
+    this: typeof Base,
+    fn: (tx: any) => Promise<R> | R,
+    options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
+  ): Promise<R | undefined> {
+    return _transaction(this, fn, options);
+  }
+
+  static currentTransaction(this: typeof Base): _UserTransaction {
+    return (
+      this.connectionPool().activeConnection?.currentTransaction()?.userTransaction ??
+      _UserTransaction.NULL_TRANSACTION
+    );
+  }
+
+  declare static afterInitialize: ClassMethods["afterInitialize"];
+
+  declare static afterFind: ClassMethods["afterFind"];
+
+  declare static afterTouch: ClassMethods["afterTouch"];
+
+  declare static beforeSave: ClassMethods["beforeSave"];
+
+  declare static beforeCreate: ClassMethods["beforeCreate"];
+
+  declare static beforeUpdate: ClassMethods["beforeUpdate"];
+
+  declare static beforeDestroy: ClassMethods["beforeDestroy"];
+
+  declare static afterSave: ClassMethods["afterSave"];
+
+  declare static afterCreate: ClassMethods["afterCreate"];
+
+  declare static afterUpdate: ClassMethods["afterUpdate"];
+
+  declare static afterDestroy: ClassMethods["afterDestroy"];
+
+  declare static aroundSave: ClassMethods["aroundSave"];
+
+  declare static aroundCreate: ClassMethods["aroundCreate"];
+
+  declare static aroundUpdate: ClassMethods["aroundUpdate"];
+
+  declare static aroundDestroy: ClassMethods["aroundDestroy"];
+
+  static beforeCommit = _beforeCommit;
+
+  static afterCommit = _afterCommit;
+
+  static afterSaveCommit = _afterSaveCommit;
+
+  static afterCreateCommit = _afterCreateCommit;
+
+  static afterUpdateCommit = _afterUpdateCommit;
+
+  static afterDestroyCommit = _afterDestroyCommit;
+
+  static afterRollback = _afterRollback;
+
+  static override setCallback = _txSetCallback;
+
+  override async isValid(context?: ValidationContextArg): Promise<boolean> {
+    const effectiveContext =
+      context ?? this._validationContext ?? defaultValidationContext.call(this);
+    const output = await validationsIsValid.call(this, effectiveContext);
+    return this.errors.isEmpty() && output;
+  }
+
+  declare isPresent: () => boolean;
+  declare isBlank: () => boolean;
+
+  static async tableExists(): Promise<boolean> {
+    return ModelSchema.tableExists.call(this);
+  }
+
+  declare static inspect: typeof _Core.ClassMethods.inspect;
+
+  static hasAttribute(attrName: string): boolean {
+    attrName = String(attrName);
+    attrName = this.attributeAliases[attrName] ?? attrName;
+    return hasKey(this.attributeTypes(), attrName);
+  }
+
+  generateTokenFor(purpose: string): string {
+    return _generateTokenFor.call(this, purpose);
+  }
+}
+
+ActiveRecord.Base = Base;
+rbDeclareIvar({ prototype: Base }, "@attribute_names", "_attributeNames");
+rbDeclareIvar({ prototype: Base }, "@generated_relation_methods", "_generatedRelationMethods");
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface Base
+  extends
+    AutosaveAssociation,
+    JSONSerializer,
+    AMDirty,
+    Pick<ThisParameterType<typeof Timestamp.initInternals>, "allTimestampAttributesInModel"> {
+  constructor: typeof Base;
+  _touchAttrNames: Set<string> | null;
+  _skipDirtyTracking: boolean | null;
+  /** @internal */
+  strictLoadedAssociations: OmitThisParameter<typeof _Persistence.strictLoadedAssociations>;
+  /** @internal */
+  _findRecord: OmitThisParameter<typeof _Persistence._findRecord>;
+  /** @internal */
+  _inMemoryQueryConstraintsHash: OmitThisParameter<
+    typeof _Persistence._inMemoryQueryConstraintsHash
+  >;
+  /** @internal */
+  isApplyScoping: OmitThisParameter<typeof _Persistence.isApplyScoping>;
+  /** @internal */
+  destroyAssociations: OmitThisParameter<typeof _Persistence.destroyAssociations>;
+  /** @internal */
+  destroyRow: OmitThisParameter<typeof _Persistence.destroyRow>;
+  /** @internal */
+  _deleteRow: OmitThisParameter<typeof _Persistence._deleteRow>;
+  /** @internal */
+  _touchRow: OmitThisParameter<typeof _Persistence._touchRow>;
+  /** @internal */
+  _updateRow: OmitThisParameter<typeof _Persistence._updateRow>;
+  /** @internal */
+  _queryConstraintsHash: OmitThisParameter<typeof _Persistence._queryConstraintsHash>;
+  /** @internal */
+  verifyReadonlyAttribute: OmitThisParameter<typeof _Persistence.verifyReadonlyAttribute>;
+  /** @internal */
+  _raiseRecordNotDestroyed: OmitThisParameter<typeof _Persistence._raiseRecordNotDestroyed>;
+  /** @internal */
+  _raiseReadonlyRecordError: OmitThisParameter<typeof _Persistence._raiseReadonlyRecordError>;
+  /** @internal */
+  _raiseRecordNotTouchedError: OmitThisParameter<typeof _Persistence._raiseRecordNotTouchedError>;
+  /** @internal */
+  attribute: OmitThisParameter<typeof _Read.attribute>;
+  /** @internal */
+  attributesWithValues: OmitThisParameter<
+    typeof import("./attribute-methods.js").attributesWithValues
+  >;
+  /** @internal */
+  attributesForCreate: OmitThisParameter<
+    typeof import("./attribute-methods.js").attributesForCreate
+  >;
+  /** @internal */
+  attributesForUpdate: OmitThisParameter<
+    typeof import("./attribute-methods.js").attributesForUpdate
+  >;
+  /** @internal */
+  _hasAttribute: OmitThisParameter<typeof import("./attribute-methods.js")._hasAttribute>;
+  isPrimaryKeyValuesPresent: _PrimaryKey["isPrimaryKeyValuesPresent"];
+  /** @internal */
+  timestampAttributesForUpdateInModel: OmitThisParameter<
+    typeof Timestamp.timestampAttributesForUpdateInModel
+  >;
+  /** @internal */
+  currentTimeFromProperTimezone: OmitThisParameter<typeof Timestamp.currentTimeFromProperTimezone>;
+  /** @internal */
+  _primaryKey?: string | string[] | null;
+  /** @internal */
+  _triggerUpdateCallback: boolean | null;
+  /** @internal */
+  _triggerDestroyCallback: boolean | null;
+  /** @internal */
+  _associationDestroyException?: unknown;
+  normalizeAttribute(name: string): void;
+  /** @internal */
+  normalizeChangedInPlaceAttributes(): void;
+
+  /** @internal */
+  _strictLoading: boolean;
+  /** @internal */
+  _strictLoadingMode?: _Core.StrictLoadingMode;
+  /** @internal */
+  _associationCache: Map<string, AssociationInstance>;
+  association(name: string): AssociationInstance;
+  initWithAttributes(
+    attributes: unknown,
+    newRecord?: boolean,
+    block?: (record: this) => void,
+  ): this;
+  readonly savedChanges: Hash<string, [unknown, unknown]>;
+  readonly hasChangesToSave: boolean;
+  readonly changesToSave: HashWithIndifferentAccess<[unknown, unknown]>;
+  readonly changedAttributeNamesToSave: string[];
+  readonly attributesInDatabase: HashWithIndifferentAccess<unknown>;
+  readonly idInDatabase: unknown;
+  isSavedChanges(): boolean;
+  isSavedChangeToAttribute(attr: string | string[], options?: DirtyOptions): boolean;
+  attributeBeforeLastSave(attr: string): unknown;
+  isWillSaveChangeToAttribute(attr: string, options?: DirtyOptions): boolean;
+  attributeChangeToBeSaved(attr: string): [unknown, unknown] | null;
+  attributeInDatabase(attr: string): unknown;
+  readAttributeForValidation(attribute: string): unknown;
+  validate(context?: ValidationContextArg): Promise<boolean>;
+  customValidationContext(): boolean;
+  increment(attribute: string, by?: number): this;
+  decrement(attribute: string, by?: number): this;
+  toggle(attribute: string): this;
+  incrementBang(
+    attribute: string,
+    by?: number,
+    options?: { touch?: boolean | string | string[] },
+  ): Promise<this>;
+  decrementBang(
+    attribute: string,
+    by?: number,
+    options?: { touch?: boolean | string | string[] },
+  ): Promise<this>;
+  toggleBang(attribute: string): Promise<boolean | undefined>;
+  save(
+    options?: { validate?: boolean; touch?: boolean },
+    block?: (record: this) => void,
+  ): Promise<boolean | undefined>;
+  /** @internal */
+  createOrUpdate(touch?: boolean, block?: (record: any) => void): Promise<boolean>;
+  saveBang(
+    options?: { validate?: boolean; touch?: boolean },
+    block?: (record: this) => void,
+  ): Promise<true | undefined>;
+  destroy(): Promise<this | false>;
+  destroyBang(): Promise<this>;
+  update(attrs: Record<string, unknown> | PermittedAttributes): Promise<boolean | undefined>;
+  updateBang(attrs: Record<string, unknown> | PermittedAttributes): Promise<true | undefined>;
+  delete(): Promise<this>;
+  reload(options?: { lock?: boolean | string; unscoped?: boolean }): Promise<this>;
+  initializeDup(other: unknown): void;
+  /** @internal */
+  committedBang(options?: { shouldRunCallbacks?: boolean }): Promise<void>;
+  /** @internal */
+  rolledbackBang(options?: {
+    forceRestoreState?: boolean;
+    shouldRunCallbacks?: boolean;
+  }): Promise<void>;
+  /** @internal */
+  isTriggerTransactionalCallbacks(): boolean;
+  /** @internal */
+  withTransactionReturningStatus<T>(fn: () => Promise<T>): Promise<T>;
+  /** @internal */
+  addToTransaction(ensureFinalize?: boolean): Promise<void>;
+  /** @internal */
+  hasTransactionalCallbacks(): boolean;
+  /** @internal */
+  _createRecord(attributeNames?: string[], block?: (record: this) => void): Promise<unknown>;
+  /** @internal */
+  _updateRecord(attributeNames?: string[], block?: (record: this) => void): Promise<unknown>;
+  slice(...keys: string[]): HashWithIndifferentAccess<unknown>;
+  valuesAt(...keys: string[]): unknown[];
+  assignAttributes(
+    attrs: Record<string, unknown> | Map<string, unknown> | PermittedAttributes,
+  ): void;
+  setAttributes(
+    attrs: Record<string, unknown> | Map<string, unknown> | PermittedAttributes,
+  ): Promise<void> | void;
+  updateAttribute(name: string, value: unknown): Promise<boolean | undefined>;
+  updateAttributeBang(name: string, value: unknown): Promise<true | undefined>;
+  updateColumn(name: string, value: unknown): Promise<boolean>;
+  updateColumns(attributes: Record<string, unknown> | Map<string, unknown>): Promise<boolean>;
+  clone(): this;
+  becomes<K extends typeof Base>(klass: K): InstanceType<K>;
+  becomesBang<K extends typeof Base>(klass: K): InstanceType<K>;
+  /** @internal */
+  isEncryptedAttribute(attributeName: string): boolean;
+  /** @internal */
+  ciphertextFor(attributeName: string): unknown;
+  /** @internal */
+  encrypt(): Promise<void>;
+  /** @internal */
+  decrypt(): Promise<void>;
+  /** @internal */
+  cantModifyEncryptedAttributesWhenFrozen(): void;
+}
+
+extend(Base, ConnectionHandling.ConnectionHandling);
+extend(Base, Inheritance.ClassMethods);
+extend(Base, LockingOptimistic.ClassMethods);
+extend(Base, SignedId.ClassMethods);
+extend(Base, _Persistence.ClassMethods);
+extend(Base, _Core.ClassMethods);
+include(Base, _Core.Core);
+include(Base, _Persistence.Persistence);
+include(Base, Inheritance.Inheritance);
+include(Base, ActiveRecord.Scoping);
+include(Base, _Integration);
+include(Base, SignedId.SignedId);
+extend(Base, QueryCacheClassMethods.ClassMethods);
+
+Object.defineProperty(Base, "connection", {
+  get() {
+    return ConnectionHandling.connection.call(this);
+  },
+  configurable: true,
+  enumerable: false,
+});
+
+extend(Base, ReloadedClassesFiltering);
+extend(Base, { collectionCacheKey: _collectionCacheKey });
+extend(Base, { find: _Core.find, findBy: _Core.findBy, findByBang: _Core.findByBang });
+extend(Base, { configurations: _Core.configurations });
+extend(Base, { isApplicationRecordClass: _Core.isApplicationRecordClass });
+Base.configurations({});
+extend(Base, {
+  initializeFindByCache: _Core.initializeFindByCache,
+  cachedFindByStatement: _Core.cachedFindByStatement,
+});
+extend(Base, DynamicMatchers);
+extend(Base, Querying);
+Object.setPrototypeOf(
+  Base,
+  new Proxy(Object.getPrototypeOf(Base) as object, {
+    get(target, prop, receiver: typeof Base & typeof DynamicMatchers) {
+      const value = Reflect.get(target, prop, receiver);
+      if (
+        value !== undefined ||
+        typeof prop === "symbol" ||
+        Reflect.has(target, prop) ||
+        !(receiver === Base || Object.prototype.isPrototypeOf.call(Base, receiver))
+      ) {
+        return value;
+      }
+      if (receiver.respondToMissing(prop, false)) {
+        return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
+      }
+      return value;
+    },
+  }),
+);
+extend(Base, { build: _Persistence.build });
+extend(Base, {
+  _updateRecord: _Persistence._updateRecord,
+  _deleteRecord: _Persistence._deleteRecord,
+});
+extend(Base, {
+  belongsTo: _Associations.belongsTo,
+  hasOne: _Associations.hasOne,
+  hasMany: _Associations.hasMany,
+  hasAndBelongsToMany: _Associations.hasAndBelongsToMany,
+});
+extend(Base, Translation.Translation);
+extend(Base, Sanitization.ClassMethods);
+include(Base, ReadonlyAttributes.ReadonlyAttributes);
+extend(Base, ReadonlyAttributes.ClassMethods);
+include(Base, CounterCache.CounterCache);
+extend(Base, CounterCache.ClassMethods);
+{
+  const superUpdateCounters = CounterCache.updateCounters;
+  extend(Base, {
+    updateCounters(this: typeof Base, id: unknown, counters: CounterCache.CounterCacheCounters) {
+      return LockingOptimistic.updateCounters.call(
+        this,
+        (cid, ccounters) => superUpdateCounters.call(this, cid, ccounters),
+        id,
+        counters,
+      );
+    },
+  });
+}
+extend(Base, NamedScoping.ClassMethods);
+extend(Base, _AssociatedClassMethods);
+extend(Base, _UniquenessClassMethods);
+extend(Base, _PresenceClassMethods);
+extend(Base, _AbsenceClassMethods);
+extend(Base, _LengthClassMethods);
+extend(Base, _NumericalityClassMethods);
+include(Base, LockingOptimistic.Optimistic);
+include(Base, _Callbacks.Callbacks);
+include(Base, _Transactions.Transactions);
+extend(Base, Normalization.ClassMethods);
+include(Base, Normalization.Normalization);
+include(Base, Marshalling.Methods);
+extend(Base, _EnumModule.Enum);
+extend(Base, DelegatedType);
+extend(Base, {
+  collectingQueriesForExplain: _collectingQueriesForExplain,
+  execExplain: _execExplain,
+  renderBind: _renderBind,
+  buildExplainClause: _buildExplainClause,
+});
+extend(Base, _Reflection.ClassMethods);
+include(Base, _Reflection.Reflection);
+classAttribute.call(Base, "defaultScopes", {
+  instanceWriter: false,
+  instancePredicate: false,
+  default: [],
+});
+classAttribute.call(Base, "defaultScopeOverride", {
+  instanceWriter: false,
+  instancePredicate: false,
+  default: null,
+});
+include(Base, _EncryptableRecord);
+extend(Base, {
+  encrypts: _encrypts,
+  deterministicEncryptedAttributes: _deterministicEncryptedAttributes,
+  sourceAttributeFromPreservedAttribute: _sourceAttributeFromPreservedAttribute,
+});
+include(Base, {
+  isEncryptedAttribute: _isEncryptedAttribute,
+  ciphertextFor: _ciphertextFor,
+  encrypt: _encrypt,
+  decrypt: _decrypt,
+  cantModifyEncryptedAttributesWhenFrozen: _cantModifyEncryptedAttributesWhenFrozen,
+});
+include(Base, _TokenFor);
+extend(Base, {
+  defaultScope: _defaultScope,
+  unscoped: _unscoped,
+});
+extend(Base, ModelSchema.ClassMethods);
+include(Base, AttributeRegistration);
+include(Base, AMAttributeMethods.AttributeMethods);
+
+extend(Base, {
+  defineAttribute: _defineAttribute,
+  defineAttributeMethods: _defineAttributeMethods,
+  undefineAttributeMethods: _undefineAttributeMethods,
+  aliasAttribute: _aliasAttribute,
+  initializeGeneratedModules: _initializeGeneratedModules,
+  generatedAttributeMethods: _generatedAttributeMethods,
+  generatedAssociationMethods: _Core.generatedAssociationMethods,
+  generateAliasAttributes: _generateAliasAttributes,
+  eagerlyGenerateAliasAttributeMethods: _eagerlyGenerateAliasAttributeMethods,
+  generateAliasAttributeMethods: _generateAliasAttributeMethods,
+  aliasAttributeMethodDefinition: _aliasAttributeMethodDefinition,
+  _defaultAttributes: _arDefaultAttributes,
+  resolveTypeName: _resolveTypeName,
+  resetDefaultAttributes: _resetDefaultAttributes,
+  reloadSchemaFromCache: Timestamp.reloadSchemaFromCache,
+});
+extend(Base, {
+  touchAttributesWithTime: Timestamp.touchAttributesWithTime,
+  timestampAttributesForCreateInModel: Timestamp.timestampAttributesForCreateInModel,
+  timestampAttributesForUpdateInModel: Timestamp.timestampAttributesForUpdateInModel,
+  allTimestampAttributesInModel: Timestamp.allTimestampAttributesInModel,
+  currentTimeFromProperTimezone: Timestamp.currentTimeFromProperTimezone,
+  timestampAttributesForCreate: Timestamp.timestampAttributesForCreate,
+  timestampAttributesForUpdate: Timestamp.timestampAttributesForUpdate,
+});
+extend(Base, { isDangerousAttributeMethod: _pkIsDangerousAttributeMethod });
+extend(Base, { isInstanceMethodAlreadyImplemented: _pkIsInstanceMethodAlreadyImplemented });
+extend(Base, {
+  defineMethodAttribute: _defineMethodAttribute,
+  setDefineMethodAttribute: _setDefineMethodAttribute,
+});
+extend(Base, {
+  resolveConfigForConnection: ConnectionHandling.resolveConfigForConnection,
+  localStoredAttributes: _localStoredAttributes,
+});
+
+extend(Base, _StoreClassMethods);
+extend(Base, _AggregationsClassMethods);
+
+include(Base, {
+  writeAttribute: _writeAttributeMethod,
+  isNewRecord: _Persistence.isNewRecord,
+  isPersisted: _Persistence.isPersisted,
+  isDestroyed: _Persistence.isDestroyed,
+  isPreviouslyNewRecord: _Persistence.isPreviouslyNewRecord,
+  isPreviouslyPersisted: _Persistence.isPreviouslyPersisted,
+  increment: _Persistence.increment,
+  decrement: _Persistence.decrement,
+  toggle: _Persistence.toggle,
+  decrementBang: _Persistence.decrementBang,
+  toggleBang: _Persistence.toggleBang,
+  destroyBang: _Persistence.destroyBang,
+  update: _Persistence.update,
+  updateBang: _Persistence.updateBang,
+  delete: _Persistence.delete,
+  _updateRow: _Persistence._updateRow,
+  slice: Access.prototype.slice,
+  valuesAt: Access.prototype.valuesAt,
+  updateAttribute: _Persistence.updateAttribute,
+  updateAttributeBang: _Persistence.updateAttributeBang,
+  updateColumn: _Persistence.updateColumn,
+  updateColumns: _Persistence.updateColumns,
+  clone: _Core.clone,
+  becomes: _Persistence.becomes,
+  becomesBang: _Persistence.becomesBang,
+  inspect: _inspect,
+  prettyPrint: _Core.prettyPrint,
+  attributeForInspect: _attributeForInspect,
+  equals: _equals,
+  eql: _eql,
+  compare: _compare,
+  hash: _hash,
+  isPresent: _isPresent,
+  isBlank: _isBlank,
+  isReadonly: _Core.isReadonly,
+  readonlyBang: _Core.readonlyBang,
+  isStrictLoading: _Core.isStrictLoading,
+  strictLoadingBang: _Core.strictLoadingBang,
+  strictLoadingMode: _Core.strictLoadingMode,
+  isStrictLoadingAll: _Core.isStrictLoadingAll,
+  isStrictLoadingNPlusOneOnly: _Core.isStrictLoadingNPlusOneOnly,
+  isFrozen: _Core.isFrozen,
+  freeze: _Core.freeze,
+  isNoTouching: _isNoTouching,
+  toParam: _toParam,
+  cacheKey: _cacheKey,
+  cacheKeyWithVersion: _cacheKeyWithVersion,
+  cacheVersion: _cacheVersion,
+  readAttributeBeforeTypeCast: _readAttributeBeforeTypeCast,
+  isRespondTo: _isRespondTo,
+  respondToMissing: _respondToMissing,
+  methodMissing: _methodMissing,
+  hasAttribute: _hasAttribute,
+  attributePresent: _attributePresent,
+  accessedFields: _accessedFields,
+  get: _get,
+  set: _set,
+  _writeAttribute: _writeAttributeLowLevel,
+  "attribute=": _writeAttributeLowLevel,
+  toKey: _toKey,
+  readStoreAttribute: _readStoreAttribute,
+  writeStoreAttribute: _writeStoreAttribute,
+  storeAccessorFor: _storeAccessorFor,
+});
+include(Base, _Read);
+include(Base, _Write);
+include(Base, _BeforeTypeCast);
+include(Base, _Query);
+include(Base, _PrimaryKey);
+include(Base, ModelSchema.ModelSchema);
+include(Base, _TimeZoneConversion);
+include(Base, { initAttributes: _Core.initAttributes });
+include(Base, AMDirty);
+include(Base, _Dirty);
+include(Base, _AttrSerialization);
+include(Base, JSONSerializer);
+Base.includeRootInJson = false;
+include(Base, { serializableHash: Serialization.serializableHash });
+include(Base, LockingPessimistic.Pessimistic);
+include(Base, Timestamp.Timestamp);
+include(Base, ActiveRecord.Associations);
+include(Base, _TouchLater.TouchLater);
+include(Base, _NoTouching.NoTouching);
+include(Base, _AttributeAssignment.AttributeAssignment);
+include(Base, AutosaveAssociation);
+extend(Base, { loadSchemaBang: CounterCache.loadSchemaBang });
+extend(Base, { loadSchemaBang: _EncryptableRecord.loadSchemaBang });
+_registerAssociationBuilderExtension(AssociationBuilder.extensions);
+include(Base, _NestedAttributes.NestedAttributes);
+include(Base, { association: _association });
+include(Base, _Validations.Validations);
+include(Base, {
+  attributeNamesForSerialization: Serialization.attributeNamesForSerialization,
+});
+include(Base, {
+  initWith: _Core.initWith,
+  initWithAttributes: _Core.initWithAttributes,
+  encodeWith: _Core.encodeWith,
+  fullInspect: _Core.fullInspect,
+  isCustomInspectMethodDefined: _Core.isCustomInspectMethodDefined,
+  inspectionFilter: _Core.inspectionFilter,
+  inspectWithAttributes: _Core.inspectWithAttributes,
+  attributesForInspect: _Core.attributesForInspect,
+  allAttributesForInspect: _Core.allAttributesForInspect,
+  strictLoadedAssociations: _Persistence.strictLoadedAssociations,
+  _findRecord: _Persistence._findRecord,
+  _inMemoryQueryConstraintsHash: _Persistence._inMemoryQueryConstraintsHash,
+  isApplyScoping: _Persistence.isApplyScoping,
+  destroyAssociations: _Persistence.destroyAssociations,
+  _deleteRow: _Persistence._deleteRow,
+  verifyReadonlyAttribute: _Persistence.verifyReadonlyAttribute,
+  _raiseRecordNotDestroyed: _Persistence._raiseRecordNotDestroyed,
+  _raiseReadonlyRecordError: _Persistence._raiseReadonlyRecordError,
+  _raiseRecordNotTouchedError: _Persistence._raiseRecordNotTouchedError,
+  _inheritanceColumn: ModelSchema._inheritanceColumn,
+  ensureProperType: _ensureProperType,
+  populateWithCurrentScopeAttributes: _populateWithCurrentScopeAttributes,
+  canUseFastCacheVersion: _canUseFastCacheVersion,
+  rawTimestampToCacheVersion: _rawTimestampToCacheVersion,
+  defaultValidationContext,
+  raiseValidationError: _Validations.raiseValidationError,
+  performValidations: _Validations.performValidations,
+  _hasAttribute: _privateHasAttribute,
+  isAttributeMethod: _isAttributeMethod,
+  attributesWithValues: _attributesWithValues,
+  attributesForCreate: _attributesForCreate,
+  attributesForUpdate: _attributesForUpdate,
+  formatForInspect: _formatForInspect,
+  pkAttribute: _pkAttribute,
+  readAttributeForDatabase: _readAttributeForDatabase,
+  attributesBeforeTypeCast: _attributesBeforeTypeCast,
+  attributesForDatabase: _attributesForDatabase,
+  attributeBeforeTypeCast: _attributeBeforeTypeCast,
+  attributeForDatabase: _attributeForDatabase,
+  attributeCameFromUser: _attributeCameFromUser,
+  isSavedChangeToAttribute: _isSavedChangeToAttribute,
+  isWillSaveChangeToAttribute: _isWillSaveChangeToAttribute,
+  savedChangeToAttribute: _savedChangeToAttribute,
+  attributeBeforeLastSave: _attributeBeforeLastSave,
+  attributeChangeToBeSaved: _attributeChangeToBeSaved,
+  attributeInDatabase: _attributeInDatabase,
+  attributeNamesForPartialUpdates: _attributeNamesForPartialUpdates,
+  attributeNamesForPartialInserts: _attributeNamesForPartialInserts,
+  isSavedChanges: _isSavedChanges,
+  hasDeferTouchAttrs(this: Base) {
+    return _TouchLater.hasDeferTouchAttrs(this);
+  },
+  _foreignKeysEqual: CounterCache._foreignKeysEqual,
+  isAssociationCached: _isAssociationCached,
+  associationInstanceGet: _associationInstanceGet,
+  associationInstanceSet: _associationInstanceSet,
+  computePrimaryKey: _computePrimaryKey,
+  _ensureNoDuplicateErrors: _autosaveEnsureNoDuplicateErrors,
+  committedBang: _committedBang,
+  rolledbackBang: _rolledbackBang,
+  isTriggerTransactionalCallbacks: _isTriggerTransactionalCallbacks,
+  withTransactionReturningStatus: _withTransactionReturningStatus,
+  addToTransaction: _addToTransaction,
+  hasTransactionalCallbacks: _hasTransactionalCallbacks,
+  _newRecordBeforeLastCommit: _txNewRecordBeforeLastCommit,
+  _committedAlreadyCalled: _txCommittedAlreadyCalled,
+  _triggerUpdateCallback: _txTriggerUpdateCallback,
+  _triggerDestroyCallback: _txTriggerDestroyCallback,
+  clearTransactionRecordState: _clearTransactionRecordState,
+  rememberTransactionRecordState: _rememberTransactionRecordState,
+  restoreTransactionRecordState: _restoreTransactionRecordState,
+  isTransactionIncludeAnyAction: _isTransactionIncludeAnyAction,
+  surreptitiouslyTouch: _TouchLater.surreptitiouslyTouch,
+  touchDeferredAttributes: _TouchLater.touchDeferredAttributes,
+});
+
+for (const [name, fn] of [
+  [
+    "save",
+    function (
+      this: Base,
+      options?: { validate?: boolean; touch?: boolean },
+      block?: (record: Base) => void,
+    ): Promise<boolean | undefined> {
+      return _Suppressor.save.call(this, () =>
+        _Transactions.save.call(this, () =>
+          _Validations.save.call(this, options, () => _Persistence.save.call(this, options, block)),
+        ),
+      ) as Promise<boolean | undefined>;
+    },
+  ],
+  [
+    "saveBang",
+    function (
+      this: Base,
+      options?: { validate?: boolean; touch?: boolean },
+      block?: (record: Base) => void,
+    ): Promise<true | undefined> {
+      return _Suppressor.saveBang.call(this, () =>
+        _Transactions.saveBang.call(this, () =>
+          _Validations.saveBang.call(this, options, () =>
+            _Persistence.saveBang.call(this, options, block),
+          ),
+        ),
+      ) as Promise<true | undefined>;
+    },
+  ],
+  [
+    "createOrUpdate",
+    function (this: Base, touch = true, block?: (record: Base) => void): Promise<boolean> {
+      return Timestamp.createOrUpdate.call(this, touch, () =>
+        callbacksCreateOrUpdate.call(this, () => _Persistence.createOrUpdate.call(this, block)),
+      );
+    },
+  ],
+  [
+    "_createRecord",
+    function (
+      this: Base,
+      attributeNames?: string[],
+      block?: (record: Base) => void,
+    ): Promise<boolean> {
+      return Timestamp._createRecord.call(this, () =>
+        callbacksCreateRecord.call(this, attributeNames, block),
+      ) as Promise<boolean>;
+    },
+  ],
+  [
+    "destroy",
+    function (this: Base): Promise<unknown> {
+      return _Transactions.destroy.call(this, async () => {
+        await this["_preloadBelongsToForDestroyCallbacks"]();
+        return callbacksDestroy.call(this, () => _Persistence.destroy.call(this));
+      });
+    },
+  ],
+  [
+    "_touchRow",
+    function (this: Base, attributeNames: string[], time: unknown): Promise<number> {
+      return _DirtyModule._touchRow.call(
+        this,
+        attributeNames,
+        time,
+        (dirtyNames: string[], dirtyTime: unknown) =>
+          LockingOptimistic._touchRow.call(
+            this,
+            dirtyNames,
+            dirtyTime,
+            (lockNames: string[], lockTime: unknown) =>
+              _Persistence._touchRow.call(this, lockNames, lockTime as any),
+          ) as Promise<number>,
+      );
+    },
+  ],
+  [
+    "destroyRow",
+    function (this: Base): Promise<number> {
+      return Promise.resolve(
+        LockingOptimistic.destroyRow.call(this, () =>
+          CounterCache.destroyRow.call(this, () => _Persistence.destroyRow.call(this)),
+        ),
+      );
+    },
+  ],
+  [
+    "_queryConstraintsHash",
+    function (this: Base): Record<string, unknown> {
+      return LockingOptimistic._queryConstraintsHash.call(this, () =>
+        _Persistence._queryConstraintsHash.call(this),
+      );
+    },
+  ],
+  [
+    "_updateRow",
+    function (this: Base, attributeNames: string[], attemptedAction = "update"): Promise<number> {
+      return LockingOptimistic._updateRow.call(
+        this,
+        attributeNames,
+        attemptedAction,
+        (names: string[], action: string) => _Persistence._updateRow.call(this, names, action),
+      );
+    },
+  ],
+  [
+    "_updateRecord",
+    function (
+      this: Base,
+      attributeNames?: string[],
+      block?: (record: Base) => void,
+    ): Promise<unknown> {
+      return Timestamp._updateRecord.call(this, () =>
+        callbacksUpdateRecord.call(this, attributeNames, block),
+      );
+    },
+  ],
+] as const) {
+  Object.defineProperty(Base.prototype, name, {
+    value: fn,
+    configurable: true,
+    writable: true,
+    enumerable: false,
+  });
+}
+
+{
+  Object.defineProperty(Base.prototype, "attributes", {
+    get(this: Base): Record<string, unknown> {
+      return _attributes.call(this as unknown as ThisParameterType<typeof _attributes>);
+    },
+    set(this: Base, attrs: Record<string, unknown>) {
+      assertAssignedSynchronously(this.setAttributes(attrs), "attributes=");
+    },
+    configurable: true,
+    enumerable: false,
+  });
+}
+
+import "@blazetrails/globalid/wire";
+
+import { type LocatorModel as _LocatorModel } from "@blazetrails/globalid";
+type _ARBaseUnscopedWire =
+  typeof Base extends Pick<Required<_LocatorModel>, "unscoped"> ? true : never;
+const _arBaseUnscopedWire: _ARBaseUnscopedWire = true;
+void _arBaseUnscopedWire;
+
+runLoadHooks("active_record", Base);
+
+Table.engine = {
+  withConnection<T>(block: (connection: DatabaseAdapter) => T): T {
+    return Base.connectionPool().withConnectionSync(block);
+  },
+};
+
+_registerBaseWithQueryCache(Base);
+_registerBaseWithSchemaMigration(Base);
+_registerBaseWithInternalMetadata(Base);
+_registerBaseWithSchemaDumper(Base);
+_registerBaseWithAsynchronousQueriesTracker(Base);
+_registerBaseWithDatabaseStatements(Base);

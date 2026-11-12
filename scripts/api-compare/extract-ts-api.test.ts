@@ -3728,7 +3728,7 @@ describe("extractFromProgram — include() detection", () => {
   });
 
   it("captures shorthand-property and callable-RHS object members", () => {
-    // Mirrors packages/activerecord/src/locking/pessimistic.ts — bug
+    // Mirrors packages/activerecord/lib/locking/pessimistic.ts — bug
     // flagged in PR #961 review.
     const info = extractFromFiles("/p", {
       "pessimistic.ts": `
@@ -6217,13 +6217,12 @@ describe("sub-package de-overlap", () => {
 
   it("maps activerecord's src/support to the activerecord-test-support package", () => {
     expect(overlappingSubDirs("activerecord")).toEqual([
-      packageSrcDir("activerecord-test-support"),
       packageSrcDir("mysql2"),
       packageSrcDir("pg"),
       packageSrcDir("sqlite3"),
     ]);
     expect(packageSrcDir("activerecord-test-support")).toBe(
-      path.join(packageSrcDir("activerecord"), "support"),
+      path.join(path.dirname(packageSrcDir("activerecord")), "test", "support"),
     );
   });
 
@@ -6666,6 +6665,23 @@ describe("typed merge! credit", () => {
     expect(forms(`Object.assign(h, o);`).has("merge!@typed")).toBe(true);
     expect(forms(`Object.assign(h);`).has("merge!@typed")).toBe(false);
     expect(forms(`Object.assign(h, xs);`).has("merge!@typed")).toBe(false);
+  });
+});
+
+describe("typed first credit", () => {
+  const forms = (body: string): Set<string> =>
+    nativeForms(
+      extractFromFiles("/p", {
+        "foo.ts": `class Container extends Array<string> {}
+        export class Foo {
+          m(c: Container, h: { 0: string }) { ${body} }
+        }`,
+      }).classes["foo.ts:Foo"].instanceMethods.find((m) => m.name === "m")!,
+    );
+
+  it("credits first@typed on a class extending Array", () => {
+    expect(forms(`return c[0] ?? null;`).has("first@typed")).toBe(true);
+    expect(forms(`return h[0] ?? null;`).has("first@typed")).toBe(false);
   });
 });
 
@@ -7503,7 +7519,7 @@ describe("callArgs", () => {
 });
 
 describe("declaringFile (RFC 0126)", () => {
-  const SRC = "/repo/packages/activerecord/src";
+  const SRC = "/repo/packages/activerecord/lib";
 
   // Only `getSourceFile().fileName` and which declaration is picked matter, so
   // a stub says exactly what the checker would hand back.
@@ -8335,6 +8351,52 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     expect(seats("flash")).toEqual([]);
   });
 
+  it("credits a top-level delegate on a plain-object module", () => {
+    const info = extractFromFiles("/p", {
+      "through-association.ts": `
+        import { delegate } from "@blazetrails/activesupport";
+        export const ThroughAssociation = { transaction() {} };
+        delegate.call(ThroughAssociation, "sourceReflection", { to: "reflection" });
+      `,
+    });
+    const mod = info.modules["through-association.ts:ThroughAssociation"];
+    expect(mod.instanceMethods.map((m) => m.name)).toContain("sourceReflection");
+  });
+
+  it("does not credit a delegate on a class or an imported receiver as a plain-object module", () => {
+    const info = extractFromFiles("/p", {
+      "host.ts": `
+        import { delegate } from "@blazetrails/activesupport";
+        import { Other as Local } from "./other.js";
+        export class Klass {}
+        delegate.call(Klass, "fromClass", { to: "target" });
+        delegate.call(Local, "fromImport", { to: "target" });
+      `,
+    });
+    const names = Object.values(info.modules)
+      .concat(Object.values(info.classes))
+      .flatMap((e) => e.instanceMethods.map((m) => m.name));
+    expect(names).not.toContain("fromClass");
+    expect(names).not.toContain("fromImport");
+  });
+
+  it("credits a nested module's alias seated in a class static block", () => {
+    const info = extractFromFiles("/p", {
+      "compatibility.ts": `
+        export class V6_0 {
+          static TableDefinition: Record<string, unknown> = {
+            references(this: object, ...args: unknown[]) { return args; },
+          };
+          static {
+            V6_0.TableDefinition.belongsTo = V6_0.TableDefinition.references;
+          }
+        }
+      `,
+    });
+    const mod = info.modules["compatibility.ts:V6_0.TableDefinition"];
+    expect(mod.instanceMethods.find((m) => m.name === "belongsTo")?.aliasOf).toBe("references");
+  });
+
   it("seats a cattrAccessor inside an onLoad block on the hook's module", () => {
     const info = extractFromFiles("/p", {
       "form-helper.ts": `
@@ -8665,6 +8727,25 @@ describe("staticClassExpressions", () => {
     expect(nested.name).toBe("ENCODER");
     expect(nested.cls.members.map((member) => member.name?.getText())).toEqual(["shouldMultipart"]);
   });
+
+  it("hosts the class expression branch of a conditional static initializer", () => {
+    const [cls] = ts
+      .createSourceFile(
+        "virtual.ts",
+        "class Db { static PReadFile = cond ? File : class PReadFile { readline() {} pread() {} }; }",
+        ts.ScriptTarget.Latest,
+        true,
+      )
+      .statements.filter(ts.isClassDeclaration);
+    const [nested, ...rest] = staticClassExpressions(cls, "Db");
+    expect(rest).toEqual([]);
+    expect(nested.seat).toBe("Db.PReadFile");
+    expect(nested.conditional).toBe(true);
+    expect(nested.cls.members.map((member) => member.name?.getText())).toEqual([
+      "readline",
+      "pread",
+    ]);
+  });
 });
 
 describe("extractClass — @inlinedFrom on a constructor", () => {
@@ -8699,6 +8780,41 @@ describe("extractClass — @inlinedFrom on a constructor", () => {
       undefined,
       ["ActiveModel::API"],
     ]);
+  });
+});
+
+describe("extractClass — @inlinedFrom on a static async new", () => {
+  const api = "ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84";
+
+  const NEW =
+    "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.2/activerecord/lib/active_record/inheritance.rb:56-78";
+
+  it("folds static new into a protected constructor at its new this(...) call", () => {
+    const info = extractFromSource(
+      `class Foo {\n  protected constructor() { this.a(); }\n  /**\n   * @inlinedFrom ${NEW}\n   * @inlinedFrom ${api}\n   */\n  static async new() { this.pre(); const obj = new this(); await obj.post(1); return obj; }\n}`,
+    );
+    const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.inlinedFrom?.map((t) => t.module)).toEqual([
+      "ActiveRecord::Inheritance::ClassMethods",
+      "ActiveModel::API",
+    ]);
+    expect(ctor.callSeq).toEqual(["pre", "a", "post"]);
+    expect(ctor.callArgs?.map((c) => c.name)).toEqual(["pre", "a", "post"]);
+    expect(ctor.calls).not.toContain("constructor");
+    const staticNew = info.classMethods.find((m) => m.name === "new")!;
+    expect([staticNew.inlinedFrom, staticNew.calls, staticNew.callSeq]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("leaves a public constructor and its static new apart", () => {
+    const info = extractFromSource(
+      `class Foo {\n  constructor() {}\n  /** @inlinedFrom ${api} */\n  static async new() { return new this(); }\n}`,
+    );
+    expect(info.instanceMethods.find((m) => m.name === "constructor")!.inlinedFrom).toBeUndefined();
+    expect(info.classMethods.find((m) => m.name === "new")!.inlinedFrom).toHaveLength(1);
   });
 });
 
@@ -8833,5 +8949,127 @@ describe("@perf and the privates lane (RFC 0218)", () => {
     ]);
     expect([underscored, aliasRows]).toEqual([2, 1]);
     expect(intrnl).toBe(population.length - underscored + aliasRows);
+  });
+});
+
+describe("object-literal modules and Struct.new constants", () => {
+  it("credits an exported literal cast to the interface that types it", () => {
+    // mail/mail.ts: `export const Mail: MailConstants = { … } as unknown as MailConstants`
+    const info = extractFromFiles("/p", {
+      "mail.ts": `
+        export interface MailConstants { defaults(): unknown; randomTag(): string }
+        export const Mail: MailConstants = {
+          defaults() { return null; },
+          randomTag(): string { return ""; },
+        } as unknown as MailConstants;
+      `,
+    });
+    const mod = info.modules["mail.ts:Mail"];
+    expect(mod.objectLiteral).toBe(true);
+    expect(mod.instanceMethods.map((m) => [m.name, m.bodyless])).toEqual([
+      ["defaults", undefined],
+      ["randomTag", undefined],
+    ]);
+  });
+
+  it("leaves a cast namespace literal with no bodies alone", () => {
+    // activerecord/lib/namespaces.ts: `export const ActiveRecord = { name, loadPath } as AutoloadModule & …`
+    const info = extractFromFiles("/p", {
+      "namespaces.ts": `
+        const loadPath = { a: 1 };
+        export const ActiveRecord = { name: "ActiveRecord", loadPath } as { name: string };
+      `,
+    });
+    expect(info.modules["namespaces.ts:ActiveRecord"]).toBeUndefined();
+  });
+
+  it("leaves an `as const` section literal alone", () => {
+    // activerecord/lib/relation/calculations.ts: CalculationsPublicInstanceMethods
+    const info = extractFromFiles("/p", {
+      "calculations.ts": `export const Section = { pick(): void {} } as const;`,
+    });
+    expect(info.modules["calculations.ts:Section"]).toBeUndefined();
+  });
+
+  it("credits the literal of extend({ ... }, Mod) and its data properties", () => {
+    // mail/parsers/content-type-parser.ts over content_type_parser.rb:9-10
+    const info = extractFromFiles("/p", {
+      "content-type-parser.ts": `
+        declare function extend<T>(obj: T, ...mods: object[]): T;
+        const ParserTools = {};
+        export const ContentTypeParser = extend(
+          {
+            _transKeys: [0, 1],
+            start: 1,
+            ContentTypeStruct: [0],
+            parse(data: string): unknown { return data; },
+          },
+          ParserTools,
+        );
+      `,
+    });
+    const mod = info.modules["content-type-parser.ts:ContentTypeParser"];
+    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["_transKeys", "start", "parse"]);
+  });
+
+  it("does not credit a plain literal's data properties", () => {
+    // ruby-compat/lib/repl-adapter.ts: `HelperMethod = { helperMethods: {}, register() {} }`
+    const info = extractFromFiles("/p", {
+      "repl-adapter.ts": `export const HelperMethod = { helperMethods: {}, register(): void {} };`,
+    });
+    expect(info.modules["repl-adapter.ts:HelperMethod"].instanceMethods.map((m) => m.name)).toEqual(
+      ["register"],
+    );
+  });
+
+  it("does not make a literal of data alone a module", () => {
+    const info = extractFromFiles("/p", {
+      "state.ts": `export const State = { loaders: [] as string[], count: 0 };`,
+    });
+    expect(info.modules["state.ts:State"]).toBeUndefined();
+  });
+
+  it("does not credit a string-valued data property as an accessor slot", () => {
+    // activerecord/lib/sqlite/better-sqlite3.ts: `name: "better-sqlite3"` is a driver tag, not state
+    const info = extractFromFiles("/p", {
+      "driver.ts": `
+        declare function extend<T>(obj: T, ...mods: object[]): T;
+        export const Driver = extend({ name: "x", open(): void {} }, {});
+      `,
+    });
+    expect(info.modules["driver.ts:Driver"].instanceMethods.map((m) => m.name)).toEqual(["open"]);
+  });
+
+  it("credits an exported alias of a same-file literal", () => {
+    // rake/file-utils-ext.ts: `export const FileUtilsExt = fileUtilsExt as …`
+    const info = extractFromFiles("/p", {
+      "file-utils-ext.ts": `
+        interface Commands { rm(): void }
+        const fileUtilsExt = {
+          verboseFlag: false,
+          rakeOutputMessage(message: string): void {},
+        };
+        export const FileUtilsExt = fileUtilsExt as typeof fileUtilsExt & Commands;
+      `,
+    });
+    const mod = info.modules["file-utils-ext.ts:FileUtilsExt"];
+    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["verboseFlag", "rakeOutputMessage"]);
+  });
+
+  it("credits a Struct.new constant's members and initialize", () => {
+    // mail/parsers/content_type_parser.rb:13
+    const info = extractFromFiles("/p", {
+      "content-type-parser.ts": `
+        declare const Struct: { new: (...names: string[]) => unknown };
+        const ContentTypeStruct = Struct.new("mainType", "subType");
+        export const X = { parse(): unknown { return ContentTypeStruct; } };
+      `,
+    });
+    const cls = info.classes["content-type-parser.ts:ContentTypeStruct"];
+    expect(cls.instanceMethods.map((m) => [m.name, m.params.map((p) => p.kind)])).toEqual([
+      ["mainType", []],
+      ["subType", []],
+      ["constructor", ["optional", "optional"]],
+    ]);
   });
 });

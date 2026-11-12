@@ -9,6 +9,7 @@ export { Base64 } from "./encodings/base64.js";
 export { QuotedPrintable } from "./encodings/quoted-printable.js";
 export { UnixToUnix } from "./encodings/unix-to-unix.js";
 export { Utilities } from "./utilities.js";
+export { CheckDeliveryParams } from "./check-delivery-params.js";
 export { Field } from "./field.js";
 export { FieldList } from "./field-list.js";
 export { Header } from "./header.js";
@@ -86,6 +87,10 @@ export { FileDelivery } from "./network/delivery-methods/file-delivery.js";
 export { SMTPConnection } from "./network/delivery-methods/smtp-connection.js";
 export { TestMailer } from "./network/delivery-methods/test-mailer.js";
 export { LoggerDelivery } from "./network/delivery-methods/logger-delivery.js";
+export { Retriever } from "./network/retriever-methods/base.js";
+export { TestRetriever } from "./network/retriever-methods/test-retriever.js";
+export { IMAP } from "./network/retriever-methods/imap.js";
+export { POP3 } from "./network/retriever-methods/pop3.js";
 export { Envelope } from "./envelope.js";
 export { Body } from "./body.js";
 export { PartsList } from "./parts-list.js";
@@ -95,3 +100,11 @@ export { Chars } from "./multibyte/chars.js";
 export { Unicode } from "./multibyte/unicode.js";
 import "./parsers.js";
 export { YAML } from "./yaml.js";
+export {
+  Matchers,
+  AnyAttachmentMatcher,
+  AttachmentFilenameMatcher,
+  AttachmentMimeTypeMatcher,
+} from "./matchers/attachment-matchers.js";
+export { HasSentEmailMatcher, haveSentEmail } from "./matchers/has-sent-mail.js";
+export { VERSION } from "./version.js";

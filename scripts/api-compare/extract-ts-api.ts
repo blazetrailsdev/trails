@@ -313,7 +313,7 @@ export function foreignManifestMessage(
  * { Math as MathMixin }` must still record `Math`. But a NAMESPACE import
  * (`import * as Querying from "./querying.js"`) aliases to the MODULE symbol,
  * whose `name` is TypeScript's quoted absolute path for the module
- * (`"/mnt/.../packages/activerecord/src/querying"`). That is not a name, it is
+ * (`"/mnt/.../packages/activerecord/lib/querying"`). That is not a name, it is
  * a machine-local path: it never resolves in `tsByShort`, and — because the
  * extracted manifest is published to the cross-worktree shared cache — it
  * leaks one worktree's absolute paths into every sibling worktree's run
@@ -760,6 +760,7 @@ export function extractFromProgram(
           fileHasClassOrModule = true;
           for (const nested of staticClassExpressions(node, classInfo.name)) {
             const nestedInfo = extractClass(nested.cls, checker, relPath, srcDir, nested.name);
+            if (nestedInfo && nested.conditional) nestedInfo.conditionalSeat = true;
             if (nestedInfo) info.classes[`${relPath}:${nested.seat}`] = nestedInfo;
           }
           for (const nested of staticModuleInstances(node, classInfo.name)) {
@@ -1016,6 +1017,7 @@ export function extractFromProgram(
           fileHasClassOrModule = true;
           for (const nested of staticClassExpressions(cls, seat)) {
             const nestedInfo = extractClass(nested.cls, checker, relPath, srcDir, nested.name);
+            if (nestedInfo && nested.conditional) nestedInfo.conditionalSeat = true;
             if (nestedInfo) info.classes[`${relPath}:${nested.seat}`] = nestedInfo;
           }
         }
@@ -1030,12 +1032,17 @@ export function extractFromProgram(
           attributeReceivers ??= new Set(
             collectClassAttributeCalls(sourceFile).map((call) => call.receiver),
           );
-          const literal = attributeReceivers.has(decl.name.text)
-            ? unwrapAssertions(decl.initializer)
-            : decl.initializer;
+          const moduleLiteral =
+            extendModuleLiteral(decl.initializer) ??
+            sameFileLiteralAlias(decl.initializer, checker);
+          const literal =
+            moduleLiteral ??
+            (attributeReceivers.has(decl.name.text) || moduleLiteralCast(decl.initializer)
+              ? unwrapAssertions(decl.initializer)
+              : decl.initializer);
           const objectLiteral = ts.isObjectLiteralExpression(literal);
           const methods = ts.isObjectLiteralExpression(literal)
-            ? harvestObjectLiteralMethods(literal, checker, relPath)
+            ? harvestObjectLiteralMethods(literal, checker, relPath, moduleLiteral !== undefined)
             : isDefineModuleCall(unwrapAssertions(decl.initializer))
               ? (unwrapAssertions(decl.initializer) as ts.CallExpression).arguments
                   .map(unwrapAssertions)
@@ -1097,6 +1104,13 @@ export function extractFromProgram(
         }
       }
     });
+
+    for (const struct of structConstants(sourceFile, relPath)) {
+      const key = `${relPath}:${struct.name}`;
+      if (info.classes[key]) continue;
+      info.classes[key] = struct;
+      fileHasClassOrModule = true;
+    }
 
     // Extract members from mixin functions that return a class (constructor type).
     // e.g., `export function Attributes<T>(Base: T) { class M { constructor(); get attributes() {} } return M; }`
@@ -1251,15 +1265,15 @@ export function extractFromProgram(
     // `ClassMethods.tasks = ClassMethods.commands;` — Ruby's
     // `alias_method :tasks, :commands` on a plain-object module whose literal
     // types the alias with a placeholder slot.
-    for (const statement of sourceFile.statements) {
+    for (const statement of [...sourceFile.statements, ...staticBlockStatements]) {
       const expr = ts.isExpressionStatement(statement) ? statement.expression : undefined;
       if (!expr || !ts.isBinaryExpression(expr)) continue;
       if (expr.operatorToken.kind !== ts.SyntaxKind.EqualsToken) continue;
       const { left, right } = expr;
       if (!ts.isPropertyAccessExpression(left) || !ts.isPropertyAccessExpression(right)) continue;
-      if (!ts.isIdentifier(left.expression) || !ts.isIdentifier(right.expression)) continue;
-      if (left.expression.text !== right.expression.text) continue;
-      const mod = info.modules[`${relPath}:${left.expression.text}`];
+      const receiver = identifierChain(left.expression);
+      if (receiver === undefined || receiver !== identifierChain(right.expression)) continue;
+      const mod = info.modules[`${relPath}:${receiver}`];
       if (!mod) continue;
       for (const list of [mod.instanceMethods, mod.classMethods]) {
         const original = list.find((m) => m.name === right.name.text && !m.bodyless);
@@ -3931,6 +3945,28 @@ function prototypeReceiver(expr: ts.Expression): string | undefined {
     : undefined;
 }
 
+/** `A` or `A.B.C` for an identifier or a chain of identifier property reads. */
+function identifierChain(expr: ts.Expression): string | undefined {
+  if (ts.isIdentifier(expr)) return expr.text;
+  if (!ts.isPropertyAccessExpression(expr)) return undefined;
+  const head = identifierChain(expr.expression);
+  return head === undefined ? undefined : `${head}.${expr.name.text}`;
+}
+
+/** `NAME` when this file declares `const NAME = { … }`, a plain-object module. */
+function sameFileObjectModule(name: string, sourceFile: ts.SourceFile): string | undefined {
+  for (const statement of sourceFile.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const decl of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || decl.name.text !== name) continue;
+      return decl.initializer !== undefined && ts.isObjectLiteralExpression(decl.initializer)
+        ? name
+        : undefined;
+    }
+  }
+  return undefined;
+}
+
 /** A same-file `const NAME = ["a", "b"] as const`'s strings, for a `...NAME` macro argument. */
 function sameFileConstStrings(name: string, sourceFile: ts.SourceFile): string[] | undefined {
   for (const statement of sourceFile.statements) {
@@ -3947,7 +3983,8 @@ function sameFileConstStrings(name: string, sourceFile: ts.SourceFile): string[]
 }
 
 /**
- * `delegate.call(Klass.prototype, "m", …, { to: "target" })` at a file's top level —
+ * `delegate.call(Klass.prototype, "m", …, { to: "target" })`, or
+ * `delegate.call(PlainModule, …)` for a plain-object module, at a file's top level —
  * Ruby's `delegate :m, to: :target` in a class module's body
  * (`core_ext/module/delegation.rb:171`), which defines instance readers only.
  */
@@ -3956,7 +3993,12 @@ function readPrototypeDelegateCall(
   sourceFile: ts.SourceFile,
 ): ClassAttributeCall | null {
   const [recv, ...rest] = node.arguments;
-  const receiver = recv !== undefined ? prototypeReceiver(recv) : undefined;
+  const receiver =
+    recv === undefined
+      ? undefined
+      : ts.isIdentifier(recv)
+        ? sameFileObjectModule(recv.text, sourceFile)
+        : prototypeReceiver(recv);
   if (receiver === undefined || enclosingEntity(node) !== undefined) return null;
   const opts = rest.at(-1);
   const options = opts !== undefined && ts.isObjectLiteralExpression(opts) ? opts : undefined;
@@ -4274,6 +4316,113 @@ function isUnsetSlot(expr: ts.Expression): boolean {
   return (ts.isIdentifier(e) && e.text === "undefined") || e.kind === ts.SyntaxKind.NullKeyword;
 }
 
+/**
+ * `const ContentTypeStruct = Struct.new("mainType", "subType")`, ruby-compat's
+ * `Struct.new` (MRI `rb_struct_s_def`), as the class it answers: one accessor
+ * per member, both halves (`Struct.new` defines `main_type` and `main_type=`),
+ * and an `initialize` taking each member optionally
+ * (mail/parsers/content_type_parser.rb:13). A `class X extends Struct.new(...)`
+ * is a class declaration and is read by `extractClass`.
+ */
+export function structConstants(sourceFile: ts.SourceFile, file: string): ClassInfo[] {
+  const out: ClassInfo[] = [];
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+      const call = unwrapAssertions(decl.initializer);
+      if (
+        !ts.isCallExpression(call) ||
+        !ts.isPropertyAccessExpression(call.expression) ||
+        !ts.isIdentifier(call.expression.expression) ||
+        call.expression.expression.text !== "Struct" ||
+        call.expression.name.text !== "new" ||
+        call.arguments.length === 0 ||
+        !call.arguments.every(ts.isStringLiteralLike)
+      ) {
+        continue;
+      }
+      const line = sourceFile.getLineAndCharacterOfPosition(decl.getStart()).line + 1;
+      const names = call.arguments.map((a) => (a as ts.StringLiteralLike).text);
+      out.push({
+        name: decl.name.text,
+        file,
+        includes: [],
+        extends: [],
+        instanceMethods: [
+          ...names.map((name) => ({ name, visibility: "public" as const, params: [], line, file })),
+          {
+            name: "constructor",
+            visibility: "public" as const,
+            params: names.map((name) => ({ name, kind: "optional" as const })),
+            line,
+            file,
+          },
+        ],
+        classMethods: [],
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The object literal of `extend({ ... }, Mod)`, a Ruby module's singleton
+ * methods built inline and extended with another module (ruby-compat's
+ * `extend`, which answers its first argument): `ContentTypeParser =
+ * extend({ parse() {} }, ParserTools)` is `module ContentTypeParser; extend
+ * Mail::ParserTools` (mail/parsers/content_type_parser.rb:9-10).
+ */
+export function extendModuleLiteral(init: ts.Expression): ts.ObjectLiteralExpression | undefined {
+  const call = unwrapAssertions(init);
+  if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return undefined;
+  if (call.expression.text !== "extend" || call.arguments.length < 2) return undefined;
+  const literal = unwrapAssertions(call.arguments[0]);
+  return ts.isObjectLiteralExpression(literal) ? literal : undefined;
+}
+
+/**
+ * The object literal an exported const re-seats under the module's name,
+ * `export const FileUtilsExt = fileUtilsExt as typeof fileUtilsExt & Commands`
+ * (rake/file-utils-ext.ts), where `fileUtilsExt` is a same-file `const` bound
+ * to the literal holding `module FileUtilsExt`'s bodies (rake/file_utils_ext.rb).
+ */
+function sameFileLiteralAlias(
+  init: ts.Expression,
+  checker: ts.TypeChecker,
+): ts.ObjectLiteralExpression | undefined {
+  const ref = unwrapAssertions(init);
+  if (!ts.isIdentifier(ref)) return undefined;
+  const decl = checker.getSymbolAtLocation(ref)?.valueDeclaration;
+  if (!decl || !ts.isVariableDeclaration(decl) || !decl.initializer) return undefined;
+  if (decl.getSourceFile() !== init.getSourceFile()) return undefined;
+  const literal = unwrapAssertions(decl.initializer);
+  return ts.isObjectLiteralExpression(literal) ? literal : undefined;
+}
+
+/**
+ * Whether an exported const is an object literal cast to the interface that
+ * types it, `export const Mail: MailConstants = { new() {} } as unknown as
+ * MailConstants` (mail/mail.ts): the literal holds the bodies of the module's
+ * singleton methods (mail/mail.rb), so they are credited off the literal and
+ * not off the interface the cast names.
+ */
+function moduleLiteralCast(init: ts.Expression): boolean {
+  const literal = unwrapAssertions(init);
+  return (
+    ts.isAsExpression(init) &&
+    !ts.isConstTypeReference(init.type) &&
+    ts.isObjectLiteralExpression(literal) &&
+    literal.properties.some(
+      (p) =>
+        ts.isMethodDeclaration(p) ||
+        ts.isAccessor(p) ||
+        (ts.isPropertyAssignment(p) &&
+          (ts.isFunctionExpression(p.initializer) || ts.isArrowFunction(p.initializer))),
+    )
+  );
+}
+
 function unwrapAssertions(expr: ts.Expression): ts.Expression {
   let cur = expr;
   while (ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) cur = cur.expression;
@@ -4484,6 +4633,7 @@ export function harvestObjectLiteralMethods(
   obj: ts.ObjectLiteralExpression,
   checker: ts.TypeChecker,
   file: string,
+  dataSlots = false,
 ): MethodInfo[] {
   const out: MethodInfo[] = [];
   const slots = new Set<string>();
@@ -4570,6 +4720,15 @@ export function harvestObjectLiteralMethods(
         // `controller: undefined as T | undefined` — a module's `attr_accessor`
         // slot, credited as a class field is (see the PropertyDeclaration arm).
         // A holder with no methods (`{ klass: null }`) is state, not a module.
+        mname = prop.name.text;
+        slots.add(mname);
+      } else if (
+        dataSlots &&
+        !/^[A-Z]/.test(prop.name.text) &&
+        !ts.isStringLiteralLike(unwrapAssertions(init)) &&
+        checker.getNonNullableType(checker.getTypeAtLocation(prop.name)).getCallSignatures()
+          .length === 0
+      ) {
         mname = prop.name.text;
         slots.add(mname);
       } else {
@@ -4930,8 +5089,8 @@ export function staticModuleInstances(
 export function staticClassExpressions(
   node: ts.ClassDeclaration | ts.ClassExpression,
   seat: string,
-): { seat: string; cls: ts.ClassExpression; name?: string }[] {
-  const found: { seat: string; cls: ts.ClassExpression; name?: string }[] = [];
+): { seat: string; cls: ts.ClassExpression; name?: string; conditional?: true }[] {
+  const found: { seat: string; cls: ts.ClassExpression; name?: string; conditional?: true }[] = [];
   for (const member of node.members) {
     if (!ts.isPropertyDeclaration(member) || !ts.isIdentifier(member.name)) continue;
     if (!member.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)) continue;
@@ -4942,10 +5101,33 @@ export function staticClassExpressions(
       found.push({ seat: nestedSeat, cls: instantiated, name: member.name.text });
       continue;
     }
-    if (!init || !ts.isClassExpression(init) || !init.name) continue;
-    found.push({ seat: nestedSeat, cls: init }, ...staticClassExpressions(init, nestedSeat));
+    const cls = init && conditionalClassExpression(init);
+    if (!cls || !cls.name) continue;
+    const conditional = cls !== unwrapParens(init) ? { conditional: true as const } : {};
+    found.push(
+      { seat: nestedSeat, cls, ...conditional },
+      ...staticClassExpressions(cls, nestedSeat),
+    );
   }
   return found;
+}
+
+/**
+ * The class expression of an initializer, or of a branch of a conditional
+ * one: Ruby's `Name = cond ? Other : Class.new { ... }` (mini_mime's
+ * `PReadFile`), where Ruby defines whichever arm the guard picks.
+ */
+function unwrapParens(init: ts.Expression): ts.Expression {
+  let expr = init;
+  while (ts.isParenthesizedExpression(expr)) expr = expr.expression;
+  return expr;
+}
+
+function conditionalClassExpression(init: ts.Expression): ts.ClassExpression | undefined {
+  const expr = unwrapParens(init);
+  if (ts.isClassExpression(expr)) return expr;
+  if (!ts.isConditionalExpression(expr)) return undefined;
+  return conditionalClassExpression(expr.whenTrue) ?? conditionalClassExpression(expr.whenFalse);
 }
 
 /**
@@ -4970,6 +5152,51 @@ export function constClassExpression(
   const init = decl.initializer;
   if (!init || !ts.isClassExpression(init) || !init.name) return undefined;
   return { seat: decl.name.text, cls: init };
+}
+
+/**
+ * RFC 0234 § Design 2(a): where `initialize` does async work, the class keeps
+ * the synchronous part in a `protected` constructor and the rest in
+ * `static async new`, which builds the object with `new this(...)`. The two
+ * together are Ruby's `ClassMethods#new` then `initialize`, so a `static new`
+ * carrying `@inlinedFrom` tags beside a non-public constructor hands its tags and
+ * body to the constructor, which the call gates and `parity:api:inlined` pair
+ * with `initialize`. The constructor's own body is spliced in where `static new`
+ * calls `new this(...)`, so what runs before it is the head of the chain, as a
+ * `ClassMethods#new` segment is, and what runs after it is the tail, and the
+ * `new this(...)` itself is dropped. The `static new` member keeps no body of
+ * its own to compare.
+ */
+export function foldStaticNewIntoConstructor(
+  instanceMethods: MethodInfo[],
+  classMethods: MethodInfo[],
+): void {
+  const staticNew = classMethods.find((m) => m.name === "new" && m.inlinedFrom !== undefined);
+  const ctor = instanceMethods.find((m) => m.name === "constructor");
+  if (staticNew === undefined || ctor === undefined || ctor.visibility === "public") return;
+  const tags = staticNew.inlinedFrom!;
+  ctor.inlinedFrom = [
+    ...tags.filter((tag) => tag.hook === "new"),
+    ...(ctor.inlinedFrom ?? []),
+    ...tags.filter((tag) => tag.hook !== "new"),
+  ];
+  const splice = <T>(outer: T[] | undefined, inner: T[] | undefined, isNew: (x: T) => boolean) => {
+    if (outer === undefined) return inner;
+    const at = outer.findIndex(isNew);
+    if (at < 0) return [...outer, ...(inner ?? [])];
+    return [...outer.slice(0, at), ...(inner ?? []), ...outer.slice(at + 1)];
+  };
+  if (staticNew.calls !== undefined) {
+    const own = new Set(ctor.calls ?? []);
+    const added = staticNew.calls.filter((c) => c !== "constructor" || own.has(c));
+    ctor.calls = [...new Set([...own, ...added])].sort();
+  }
+  ctor.callSeq = splice(staticNew.callSeq, ctor.callSeq, (c) => c === "constructor");
+  ctor.callArgs = splice(staticNew.callArgs, ctor.callArgs, (c) => c.name === "constructor");
+  ctor.skeleton = splice(staticNew.skeleton, ctor.skeleton, (t) => t.startsWith("new:"));
+  for (const key of ["inlinedFrom", "calls", "callSeq", "callArgs", "skeleton"] as const) {
+    delete staticNew[key];
+  }
 }
 
 export function extractClass(
@@ -5250,6 +5477,8 @@ export function extractClass(
     const merged = new Set([...(method.calls ?? []), ...helperCalls]);
     method.calls = [...merged].sort();
   }
+
+  foldStaticNewIntoConstructor(instanceMethods, classMethods);
 
   const noRailsEquivalent = noRailsEquivalentReason(node);
 
@@ -8117,6 +8346,9 @@ function checkerProvenKind(expr: ts.Expression): "sized" | "object" | undefined 
     parts.map((t): "sized" | "object" | undefined => {
       if (t.flags & ts.TypeFlags.StringLike) return "sized";
       if (checker.isArrayType(t) || checker.isTupleType(t)) return "sized";
+      if ((t.getSymbol()?.flags ?? 0) & ts.SymbolFlags.Class && checker.isArrayLikeType(t)) {
+        return "sized";
+      }
       if (!(t.flags & ts.TypeFlags.Object) || t.getCallSignatures().length > 0) return undefined;
       const sym = t.getSymbol();
       if (sym === undefined) return "object";

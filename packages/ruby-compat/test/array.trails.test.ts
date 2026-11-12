@@ -16,6 +16,7 @@ import {
   arySlice,
   compact,
   compactBang,
+  uniqBang,
   first,
   isIntersect,
   last,
@@ -312,6 +313,22 @@ describe("Array#to_h", () => {
   it("raises ArgumentError for a pair of the wrong length", () => {
     expect(() => toH([["a", 1, 2]])).toThrow("wrong array length at 0 (expected 2, was 3)");
   });
+
+  it("builds the Hash from the pairs the block answers", () => {
+    const hash = toH(["a", "bb"], (s) => [s, s.length]);
+    expect([...hash]).toEqual([
+      ["a", 1],
+      ["bb", 2],
+    ]);
+    expect(() => toH(["a"], () => "x" as unknown as [string, string])).toThrow(
+      "wrong element type String at 0 (expected array)",
+    );
+  });
+
+  it("toA answers a Map's pairs and a Set's elements", () => {
+    expect(toA(new Map([["a", 1]]))).toEqual([["a", 1]]);
+    expect(toA(new Set(["asc", "desc"]))).toEqual(["asc", "desc"]);
+  });
 });
 
 describe("Array#reject", () => {
@@ -365,6 +382,13 @@ describe("Array#compact and Array#uniq", () => {
     expect(compactBang(ary)).toBe(ary);
     expect(ary).toEqual([1, 2, 3]);
     expect(compactBang(ary)).toBeNull();
+  });
+
+  it("uniq! dedups in place and answers nil when nothing was removed", () => {
+    const ary = [1, 2, 1, 3, 2];
+    expect(uniqBang(ary)).toBe(ary);
+    expect(ary).toEqual([1, 2, 3]);
+    expect(uniqBang(ary)).toBeNull();
   });
 
   it("dedups by eql?, not identity, keeping the first of each", () => {

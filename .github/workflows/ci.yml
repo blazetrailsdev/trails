@@ -121,8 +121,8 @@ jobs:
           ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
           INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|sync-stats|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|api-compare|test-compare|fixtures-compare|schema-compare|parity)/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|strip-asany|ci-suite-coverage|deprecated-manifest-diff|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
-          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|solid-cable|solid-queue|trails-tsc|tzinfo|vitest-matchers)/'
-          DB_ADAPTER_RE='^(packages/activerecord/src/(adapters/(postgresql|abstract-mysql-adapter)|connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
+          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|solid-cable|solid-cache|solid-queue|trails-tsc|tzinfo|vitest-matchers)/'
+          DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
           AV_PKGS_RE='^packages/(actionview|activesupport|date|vitest-matchers)/'
           TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|date|did-you-mean|thor|trails-tsc|vitest-matchers)/'
@@ -161,7 +161,7 @@ jobs:
           # tsconfig changes also land here: typed rules resolve their program
           # from it, so a project-shape change can move results in files the
           # diff never touched.
-          LINT_ALL_RE='^(eslint\.config\.mjs$|eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/src/support/stubbed-ddl-methods\.ts$)'
+          LINT_ALL_RE='^(eslint\.config\.mjs$|eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
           LINTABLE_RE='\.(m|c)?(t|j)sx?$'
           COMPARISON_RE='^(packages/|scripts/((api|test|fixtures|schema)-compare/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|deprecated-manifest-diff)\.ts$)|vendor/|docs/ruby-ts-conventions\.md$|eslint/rails-deprecated-methods\.json$)'
           is_additive_registration() {
@@ -312,7 +312,7 @@ jobs:
                   set_gate guides_affected       "$GUIDES_PKGS_RE" "$GUIDES_EXCL_RE"
                   set_gate website_affected      "$WEBSITE_PKGS_RE"
                   set_gate comparison_affected   "$COMPARISON_RE" '^packages/website/'
-                  bash scripts/ci/scoped-only.sh "$files" "$(grep -E "$INFRA_RE" <<<"$infra_files" || true)" "$AR_PKGS_RE" >> "$GITHUB_OUTPUT"
+                  bash scripts/ci/scoped-only.sh - "$(grep -E "$INFRA_RE" <<<"$infra_files" || true)" "$AR_PKGS_RE" <<<"$files" >> "$GITHUB_OUTPUT"
                 fi
                 ;;
             esac
@@ -372,7 +372,7 @@ jobs:
           unit_runs_on=$hosted
           unit_shards='[1, 2]'
           postgres_shards='[1, 2, 3]'
-          maria_shards='[1, 2]'
+          maria_shards='[1, 2, 3]'
           if [ -n "$AR_SCOPE" ]; then
             sqlite_shards='[1]'
             postgres_shards='[1]'
@@ -477,6 +477,36 @@ jobs:
       - name: ESLint violation counts
         if: ${{ github.event_name == 'pull_request' && matrix.shard == 'rest' }}
         run: pnpm parity:lint:counts:ci
+  promise-counts:
+    name: Promise finding counts (${{ matrix.shard }})
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: activerecord
+            filter: --only activerecord
+          - shard: action-and-support
+            filter: --only actionpack,actionview,activesupport,trailties
+          - shard: rest
+            filter: --except activerecord,actionpack,actionview,activesupport,trailties
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Promise finding counts
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
+          FILTER: ${{ matrix.filter }}
+        run: |
+          set -euo pipefail
+          read -r flag list <<<"$FILTER"
+          pnpm exec tsx -e "import('./scripts/parity/promise-count.ts').then((m) => m.main(['--changed', 'HEAD^1', '$flag', '$list'])).then(console.log)"
   # Consolidated sub-minute PR/push preflight checks. Each of prettier,
   # docs-AR-freeze, and pr-attribution does a few seconds of independent shell
   # work; GitHub bills every job rounded UP to a whole minute, so running them
@@ -1016,6 +1046,8 @@ jobs:
           command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           { magick -version 2>/dev/null || convert -version; } | head -1
       - run: pnpm build
+      - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/mini-mime')
+        run: pnpm vendor:fetch --source mime-types-data
       - if: (needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/activejob')) && matrix.shard == 1
         env:
           AJ_ADAPTER: test
@@ -1183,20 +1215,25 @@ jobs:
       needs.changes.outputs.actioncable_only == 'true')
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
       - run: pnpm build
       - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true'
-        run: pnpm vitest run packages/trailties packages/thor
-      - if: needs.changes.outputs.actioncable_only == 'true'
+        run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - if: needs.changes.outputs.actioncable_only == 'true' && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/actioncable/lib/*.ts')
-      - if: needs.changes.outputs.thor_only == 'true'
+      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
         run: pnpm vitest run packages/thor
-      - if: needs.changes.outputs.thor_only == 'true'
+      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/thor/lib/*.ts')
@@ -1214,6 +1251,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
       - run: pnpm build
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
 
@@ -1343,7 +1381,7 @@ jobs:
       # lack of AR setupFiles is what reproduces the TDZ entry order.
       # scripts/mixin-declaration-drift.test.ts rides the same gate for the same
       # reason: it guards the declaration-merged interfaces in
-      # packages/activerecord/src/connection-adapters/, so the PR that can
+      # packages/activerecord/lib/connection-adapters/, so the PR that can
       # introduce the drift is exactly the PR unit_tests_affected does not
       # fire on. Running it here costs one extra file in a job that is already
       # running, rather than pulling the whole ~10.5k-test unit job onto every
@@ -1356,7 +1394,7 @@ jobs:
       - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.changes.outputs.ar_scope == ''
-        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: needs.changes.outputs.ar_scope != ''
         env:
           AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
@@ -1400,7 +1438,7 @@ jobs:
       # is excluded: it owns no `inMemoryDb()` guards, so it has nothing this
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/2
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/2
         env:
           ARCONN: sqlite3_mem
 
@@ -1695,7 +1733,7 @@ jobs:
           PGUSER: rails
           PG_TEST_URL: postgres://rails@localhost:5432/activerecord_unittest
       - if: needs.changes.outputs.ar_scope == ''
-        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           ARCONN: postgresql
           PGHOST: localhost
@@ -1844,7 +1882,7 @@ jobs:
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -1884,10 +1922,10 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'run-db-adapters'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # 2-way file-level shard (RFC 0028 shard-ar-adapter-suites) — see the
+    # 3-way file-level shard (RFC 0028 shard-ar-adapter-suites) — see the
     # postgres-tests job above for the rationale. Each matrix leg gets its own
     # fresh MariaDB service container; the `needs` graph keys on the job id, so
-    # the `ci` aggregator sees one merged result for both legs.
+    # the `ci` aggregator sees one merged result for every leg.
     strategy:
       fail-fast: false
       matrix:
@@ -1934,7 +1972,7 @@ jobs:
           MYSQL_PORT: "3306"
           MYSQL_TEST_URL: mysql://rails@localhost:3306/activerecord_unittest
       - if: needs.changes.outputs.ar_scope == ''
-        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -1995,7 +2033,7 @@ jobs:
             GRANT ALL PRIVILEGES ON *.* TO 'rails'@'localhost';
             FLUSH PRIVILEGES;"
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -2123,7 +2161,7 @@ jobs:
           test-names-manifest after ruby-tests: pnpm exec tsx scripts/build-rails-test-names-manifest.ts
           rails-private after privates-manifest: pnpm exec eslint --no-inline-config --config eslint/rails-private-jsdoc.config.mjs packages
           method-order after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/arel/lib packages/activemodel/lib
-          test-names after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/actionview/test packages/arel/test packages/date/test packages/did-you-mean/test packages/globalid/test packages/i18n/test --max-warnings 0
+          test-names after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/actionview/test packages/arel/test packages/date/test packages/did-you-mean/test packages/globalid/test packages/i18n/test --rule '@typescript-eslint/no-floating-promises: off' --rule 'blazetrails/constructor-creates-no-promise: off' --max-warnings 0
           dep-lint after ruby-api: pnpm exec tsx scripts/api-compare/lint-deps.ts
           detached-jsdoc: pnpm exec tsx scripts/api-compare/lint-detached-jsdoc-tags.ts
           test-compare after ruby-tests: pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts --gates --check
@@ -2736,6 +2774,7 @@ jobs:
       - changes
       - build-and-typecheck
       - lint
+      - promise-counts
       - preflight
       - guides-typecheck
       - leaf-tests
@@ -2798,6 +2837,7 @@ jobs:
           SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem')) }}
           MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared')) }}
           DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') }}
+          PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' }}
           GUIDES_UNLABELLED: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-guides') }}
         run: |
           set -euo pipefail
@@ -2850,9 +2890,9 @@ jobs:
                   fi
                   ;;
                 postgres-tests|maria-tests)
-                  # Both are `--shard` matrices (3-way and 2-way); GitHub collapses the
+                  # Both are `--shard` matrices (both 3-way); GitHub collapses the
                   # legs into a single result under the job id here, so these
-                  # two names cover all five legs — do NOT add per-leg names
+                  # two names cover all six legs — do NOT add per-leg names
                   # (they don't exist in the `needs` context).
                   if [ "$AR_AFFECTED" = "false" ] || \
                      [ "$SQLITE_ONLY" = "true" ] || \
@@ -2903,6 +2943,11 @@ jobs:
                      [ "$TSE_COMPILER_AFFECTED" = "false" ] && \
                      { [ "$AR_AFFECTED" = "false" ] || [ "$AR_SCOPED_DX" = "true" ]; } && \
                      { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }; then
+                    continue
+                  fi
+                  ;;
+                promise-counts)
+                  if [ "$PROMISE_COUNTS_NOT_REQUIRED" = "true" ]; then
                     continue
                   fi
                   ;;

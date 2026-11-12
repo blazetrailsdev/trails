@@ -10,12 +10,16 @@
   "references": [
     { "path": "../actionpack" },
     { "path": "../actionview" },
+    { "path": "../activemodel" },
     { "path": "../activerecord" },
     { "path": "../activestorage" },
     { "path": "../activesupport" },
     { "path": "../globalid" },
     { "path": "../html-sanitizer" },
     { "path": "../nokogiri" },
-    { "path": "../ruby-compat" }
+    { "path": "../rake" },
+    { "path": "../ruby-compat" },
+    { "path": "../thor" },
+    { "path": "../trailties" }
   ]
 }

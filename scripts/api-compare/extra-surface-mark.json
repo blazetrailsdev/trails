@@ -7,21 +7,21 @@
   },
   "actiondispatch": {
     "novel": 0,
-    "total": 7,
+    "total": 6,
     "noCounterpartFiles": 0,
     "allowed": 39
   },
   "actionview": {
     "novel": 0,
-    "total": 16,
+    "total": 15,
     "noCounterpartFiles": 0,
-    "allowed": 12
+    "allowed": 14
   },
   "i18n": {
     "novel": 0,
     "total": 0,
     "noCounterpartFiles": 0,
-    "allowed": 10
+    "allowed": 11
   },
   "ruby-compat": {
     "novel": 0,

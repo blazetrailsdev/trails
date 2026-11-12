@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "../../../lib/cache/memory-store.js";
 import { cacheInstrumentationBehavior } from "../behaviors/cache-instrumentation-behavior.js";
+import { cacheLoggingBehavior } from "../behaviors/cache-logging-behavior.js";
 import { cacheStoreBehavior } from "../behaviors/cache-store-behavior.js";
 import { cacheDeleteMatchedBehavior } from "../behaviors/cache-delete-matched-behavior.js";
 import { cacheIncrementDecrementBehavior } from "../behaviors/cache-increment-decrement-behavior.js";
 import { cacheStoreCoderBehavior } from "../behaviors/cache-store-coder-behavior.js";
+import { cacheStoreVersionBehavior } from "../behaviors/cache-store-version-behavior.js";
 import { cacheStoreCompressionBehavior } from "../behaviors/cache-store-compression-behavior.js";
 import { cacheStoreSerializerBehavior } from "../behaviors/cache-store-serializer-behavior.js";
 import type { StoreOptions } from "../../../lib/cache/store.js";
@@ -108,6 +110,8 @@ describe("MemoryStoreTest", () => {
 
   cacheStoreBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
 
+  cacheStoreVersionBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
+
   cacheStoreCoderBehavior({ lookupStore: (options?: StoreOptions) => new MemoryStore(options) });
 
   cacheStoreCompressionBehavior({
@@ -128,6 +132,10 @@ describe("MemoryStoreTest", () => {
   cacheInstrumentationBehavior({
     lookupStore: (options?: StoreOptions) => new MemoryStore(options),
     storeName: "MemoryStore",
+  });
+
+  cacheLoggingBehavior({
+    lookupStore: (options?: StoreOptions) => new MemoryStore(options),
   });
 });
 

@@ -1,8 +1,0 @@
-export const otherPostFixtureData = {
-  second_welcome: {
-    author_id: 1,
-    title: "Welcome to the another weblog",
-    body: "It's really nice today",
-    legacy_comments_count: 1,
-  },
-};

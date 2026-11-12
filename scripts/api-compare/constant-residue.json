@@ -37,17 +37,25 @@
     }
   },
   "actionmailbox": {
-    "rows": 14,
+    "rows": 25,
     "excluded": ["base-controller.ts::BaseController"],
     "unwalked": [
       "callbacks.ts::Callbacks",
       "gem-version.ts::VERSION",
+      "inbound-email/incineratable.ts::Incineratable",
       "inbound-email/routable.ts::Routable",
+      "ingresses/mailgun/inbound-emails-controller.ts::InboundEmailsController.Authenticator",
+      "ingresses/mandrill/inbound-emails-controller.ts::InboundEmailsController.Authenticator",
       "relayer.ts::Relayer.Result",
       "router.ts::Router.RoutingError",
       "routing.ts::Routing"
     ],
-    "residue": {}
+    "residue": {
+      "action-mailbox/inbound-emails-controller.ts::InboundEmailsController": "Trails::Conductor::ActionMailbox::InboundEmailsController",
+      "action-mailbox/inbound-emails/sources-controller.ts::SourcesController": "Trails::Conductor::ActionMailbox::InboundEmails::SourcesController",
+      "action-mailbox/incinerates-controller.ts::IncineratesController": "Trails::Conductor::ActionMailbox::IncineratesController",
+      "action-mailbox/reroutes-controller.ts::ReroutesController": "Trails::Conductor::ActionMailbox::ReroutesController"
+    }
   },
   "actionmailer": {
     "rows": 31,
@@ -80,7 +88,7 @@
     }
   },
   "actionpack": {
-    "rows": 325,
+    "rows": 331,
     "excluded": [
       "action-dispatch/http/request.ts::MissingController",
       "action-dispatch/journey/scanner.ts::Scanner",
@@ -126,6 +134,12 @@
       "action-controller/metal/helpers.ts::ClassMethods",
       "action-controller/metal/helpers.ts::Helpers",
       "action-controller/metal/http-authentication.ts::HttpAuthentication",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Basic",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Basic.ControllerMethods",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Digest",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Digest.ControllerMethods",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Token",
+      "action-controller/metal/http-authentication.ts::HttpAuthentication.Token.ControllerMethods",
       "action-controller/metal/implicit-render.ts::ImplicitRender",
       "action-controller/metal/instrumentation.ts::ClassMethods",
       "action-controller/metal/live.ts::ClassMethods",
@@ -287,10 +301,28 @@
     }
   },
   "actiontext": {
-    "rows": 1,
+    "rows": 17,
     "excluded": [],
     "unwalked": [],
-    "residue": { "gem-version.ts::VERSION": "ActionText::VERSION" }
+    "residue": {
+      "attachable.ts::Attachable": "ActionText::Attachable",
+      "attachables/content-attachment.ts::ContentAttachment": "ActionText::Attachables::ContentAttachment",
+      "attachables/missing-attachable.ts::MissingAttachable": "ActionText::Attachables::MissingAttachable",
+      "attachables/remote-image.ts::RemoteImage": "ActionText::Attachables::RemoteImage",
+      "attachment-gallery.ts::AttachmentGallery": "ActionText::AttachmentGallery",
+      "attachment.ts::Attachment": "ActionText::Attachment",
+      "attachments/caching.ts::Caching": "ActionText::Attachments::Caching",
+      "attachments/minification.ts::Minification": "ActionText::Attachments::Minification",
+      "attachments/trix-conversion.ts::TrixConversion": "ActionText::Attachments::TrixConversion",
+      "content-helper.ts::ContentHelper": "ActionText::ContentHelper",
+      "content.ts::Content": "ActionText::Content",
+      "fragment.ts::Fragment": "ActionText::Fragment",
+      "gem-version.ts::VERSION": "ActionText::VERSION",
+      "html-conversion.ts::HtmlConversion": "ActionText::HtmlConversion",
+      "plain-text-conversion.ts::PlainTextConversion": "ActionText::PlainTextConversion",
+      "rendering.ts::Rendering": "ActionText::Rendering",
+      "trix-attachment.ts::TrixAttachment": "ActionText::TrixAttachment"
+    }
   },
   "actionview": {
     "rows": 168,
@@ -333,7 +365,6 @@
       "record-identifier.ts::RecordIdentifier",
       "rendering.ts::ClassMethods",
       "rendering.ts::Rendering",
-      "routing-url-for.ts::RoutingUrlFor",
       "template/sources.ts::Sources",
       "test-case.ts::Behavior"
     ],
@@ -799,7 +830,7 @@
     }
   },
   "activesupport": {
-    "rows": 171,
+    "rows": 172,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
@@ -858,6 +889,7 @@
       "concern.ts::Concern",
       "concurrency/null-lock.ts::NullLock",
       "configurable.ts::Configurable",
+      "configurable.ts::Configurable.ClassMethods",
       "deep-mergeable.ts::DeepMergeable",
       "delegation.ts::Delegation",
       "dependencies.ts::Dependencies",
@@ -1020,9 +1052,9 @@
     }
   },
   "i18n": {
-    "rows": 27,
+    "rows": 28,
     "excluded": [],
-    "unwalked": ["locale.ts::Locale"],
+    "unwalked": ["backend/transliterator.ts::Transliterator", "locale.ts::Locale"],
     "residue": {
       "backend/key-value.ts::SubtreeProxy": "I18n::Backend::KeyValue::SubtreeProxy",
       "backend/transliterator.ts::HashTransliterator": "I18n::Backend::Transliterator::HashTransliterator",
@@ -1043,19 +1075,15 @@
     }
   },
   "mail": {
-    "rows": 105,
+    "rows": 130,
     "excluded": ["multibyte/encoding-error.ts::EncodingError"],
     "unwalked": [
-      "encodings.ts::Encodings",
       "field.ts::Field.FieldError",
       "field.ts::Field.IncompleteParseError",
       "field.ts::Field.NilParseError",
       "field.ts::Field.ParseError",
       "field.ts::Field.SyntaxError",
       "multibyte.ts::EncodingError",
-      "multibyte.ts::Multibyte",
-      "multibyte/unicode.ts::Unicode",
-      "parser-tools.ts::ParserTools",
       "parsers/address-lists-parser.ts::AddressListsParser",
       "parsers/content-disposition-parser.ts::ContentDispositionParser",
       "parsers/content-location-parser.ts::ContentLocationParser",
@@ -1065,14 +1093,18 @@
       "parsers/envelope-from-parser.ts::EnvelopeFromParser",
       "parsers/message-ids-parser.ts::MessageIdsParser",
       "parsers/mime-version-parser.ts::MimeVersionParser",
-      "parsers/received-parser.ts::ReceivedParser",
-      "utilities.ts::Utilities"
+      "parsers/received-parser.ts::ReceivedParser"
     ],
     "residue": {
       "encodings.ts::UnknownEncodingType": "Mail::UnknownEncodingType",
       "encodings/7bit.ts::SevenBit": "Mail::Encodings::SevenBit",
       "encodings/8bit.ts::EightBit": "Mail::Encodings::EightBit",
       "fields/common-address-field.ts::AddressContainer": "Mail::AddressContainer",
+      "matchers/attachment-matchers.ts::AnyAttachmentMatcher": "Mail::Matchers::AnyAttachmentMatcher",
+      "matchers/attachment-matchers.ts::AttachmentFilenameMatcher": "Mail::Matchers::AttachmentFilenameMatcher",
+      "matchers/attachment-matchers.ts::AttachmentMimeTypeMatcher": "Mail::Matchers::AttachmentMimeTypeMatcher",
+      "matchers/attachment-matchers.ts::Matchers": "Mail::Matchers",
+      "matchers/has-sent-mail.ts::HasSentEmailMatcher": "Mail::Matchers::HasSentEmailMatcher",
       "network/delivery-methods/exim.ts::Exim": "Mail::Exim",
       "network/delivery-methods/file-delivery.ts::FileDelivery": "Mail::FileDelivery",
       "network/delivery-methods/logger-delivery.ts::LoggerDelivery": "Mail::LoggerDelivery",
@@ -1081,6 +1113,11 @@
       "network/delivery-methods/smtp-connection.ts::SMTPConnection": "Mail::SMTPConnection",
       "network/delivery-methods/smtp.ts::SMTP": "Mail::SMTP",
       "network/delivery-methods/test-mailer.ts::TestMailer": "Mail::TestMailer",
+      "network/retriever-methods/base.ts::Retriever": "Mail::Retriever",
+      "network/retriever-methods/imap.ts::IMAP": "Mail::IMAP",
+      "network/retriever-methods/pop3.ts::POP3": "Mail::POP3",
+      "network/retriever-methods/test-retriever.ts::TestRetriever": "Mail::TestRetriever",
+      "version.ts::VERSION": "Mail::VERSION",
       "yaml.ts::YAML": "Mail::YAML"
     }
   },
@@ -1247,6 +1284,7 @@
     "unwalked": [],
     "residue": {}
   },
+  "solid-cache": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "solid-queue": {
     "rows": 61,
     "excluded": [
@@ -1460,32 +1498,41 @@
     }
   },
   "tzinfo": {
-    "rows": 9,
+    "rows": 16,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "country.ts::InvalidCountryCode": "TZInfo::InvalidCountryCode",
       "data-sources/constant-offset-data-timezone-info.ts::ConstantOffsetDataTimezoneInfo": "TZInfo::DataSources::ConstantOffsetDataTimezoneInfo",
+      "data-sources/data-timezone-info.ts::DataTimezoneInfo": "TZInfo::DataSources::DataTimezoneInfo",
+      "data-sources/timezone-info.ts::TimezoneInfo": "TZInfo::DataSources::TimezoneInfo",
+      "data-timezone.ts::DataTimezone": "TZInfo::DataTimezone",
+      "info-timezone.ts::InfoTimezone": "TZInfo::InfoTimezone",
+      "offset-timezone-period.ts::OffsetTimezonePeriod": "TZInfo::OffsetTimezonePeriod",
+      "timestamp.ts::Timestamp": "TZInfo::Timestamp",
       "timezone-offset.ts::TimezoneOffset": "TZInfo::TimezoneOffset",
       "timezone-period.ts::TimezonePeriod": "TZInfo::TimezonePeriod",
       "timezone-transition.ts::TimezoneTransition": "TZInfo::TimezoneTransition",
       "timezone.ts::AmbiguousTime": "TZInfo::AmbiguousTime",
       "timezone.ts::InvalidTimezoneIdentifier": "TZInfo::InvalidTimezoneIdentifier",
       "timezone.ts::PeriodNotFound": "TZInfo::PeriodNotFound",
-      "timezone.ts::Timezone": "TZInfo::Timezone"
+      "timezone.ts::Timezone": "TZInfo::Timezone",
+      "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod"
     }
   },
   "zeitwerk": {
-    "rows": 16,
+    "rows": 18,
     "excluded": [],
     "unwalked": [
+      "internal.ts::Internal",
       "loader/callbacks.ts::Callbacks",
       "loader/config.ts::Config",
       "loader/eager-load.ts::EagerLoad",
       "loader/helpers.ts::Helpers",
       "real-mod-name.ts::RealModName",
       "registry.ts::Registry",
-      "registry/explicit-namespaces.ts::ExplicitNamespaces"
+      "registry/explicit-namespaces.ts::ExplicitNamespaces",
+      "registry/inceptions.ts::Inceptions"
     ],
     "residue": {}
   }

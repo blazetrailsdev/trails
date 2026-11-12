@@ -14,6 +14,7 @@ import {
   underscore,
   type Callbacks as ActiveSupportCallbacks,
   type Configuration,
+  type BenchmarkLogger,
   type EventPayload,
   type Included,
   runLoadHooks,
@@ -43,6 +44,7 @@ import {
   type DeliveryMethodsClass,
 } from "./delivery-methods.js";
 import { Callbacks } from "./callbacks.js";
+import { FormBuilder, type ClassMethods as FormBuilderClassMethods } from "./form-builder.js";
 import { ActionMailer } from "./namespaces.js";
 import {
   Parameterized,
@@ -63,6 +65,11 @@ type Interceptor = Parameters<typeof Mail.registerInterceptor>[0];
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the `interface Base` below.
 export class Base extends AbstractController.Base {
+  static PROTECTED_IVARS: readonly string[] = [
+    ...AbstractController.DEFAULT_PROTECTED_INSTANCE_VARIABLES,
+    "_actionHasLayout",
+  ];
+
   declare static NullMail: typeof NullMail;
   declare static helper: (...args: unknown[]) => void;
   declare static prependViewPath: OmitThisParameter<
@@ -94,6 +101,8 @@ export class Base extends AbstractController.Base {
   declare static assetHost: string | undefined;
   declare static assetsDir: string | undefined;
   declare static config: () => Configuration;
+  declare static configure: (block: (config: Configuration) => void) => void;
+  declare static logger: BenchmarkLogger | null;
   declare static viewPaths: {
     (paths: ActionView.ViewPathsInput): void;
     (): ActionView.PathSet;
@@ -104,6 +113,8 @@ export class Base extends AbstractController.Base {
   declare static unregisterPreviewInterceptors: typeof PreviewsClassMethods.unregisterPreviewInterceptors;
   declare static registerPreviewInterceptor: typeof PreviewsClassMethods.registerPreviewInterceptor;
   declare static unregisterPreviewInterceptor: typeof PreviewsClassMethods.unregisterPreviewInterceptor;
+  declare static defaultFormBuilder: typeof FormBuilderClassMethods.defaultFormBuilder;
+  declare static _defaultFormBuilder: unknown;
 
   /** @internal */
   protected static _mailerName?: string;
@@ -548,6 +559,24 @@ export class Base extends AbstractController.Base {
     const part = new Mail.Part(response);
     container.addPart(part);
   }
+
+  /** @internal */
+  protected instrumentPayload(key: unknown): { mailer: string; key: unknown } {
+    return {
+      mailer: this.mailerName(),
+      key: key,
+    };
+  }
+
+  /** @internal */
+  protected instrumentName(): string {
+    return "action_mailer";
+  }
+
+  /** @internal */
+  protected _protectedIvars(): readonly string[] {
+    return Base.PROTECTED_IVARS;
+  }
 }
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- `include Rescuable` (`action_mailer/base.rb:480`). */
@@ -595,6 +624,7 @@ include(Base, QueuedDelivery);
 include(Base, Rescuable);
 include(Base, Parameterized);
 include(Base, Previews);
+include(Base, FormBuilder);
 Base.abstractBang();
 
 include(Base, AbstractController.Rendering);

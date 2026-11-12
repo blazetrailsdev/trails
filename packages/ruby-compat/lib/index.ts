@@ -131,6 +131,7 @@ export {
   writerSpelling,
   rbModDefineMethod,
   rbModMethodDefined,
+  rbSeatSuper,
   rtest,
   isNil,
   rbCBasicObject,
@@ -254,6 +255,7 @@ export {
   product,
   union,
   uniq,
+  uniqBang,
   unpack,
   unpack1,
   rbAryFetch,
@@ -285,7 +287,9 @@ export {
   include,
   prepend,
   rbCallSuper,
+  rbModAppendFeatures,
   included,
+  inherited,
   prepended,
   includedModules,
   isModuleIncluded,
@@ -404,7 +408,14 @@ export type {
   StdStream,
   WriteStream,
 } from "./process-adapter.js";
-export { Method, iseqLocationSetup, rbCheckArity, rbObjMethod, rbObjMethods } from "./method.js";
+export {
+  Method,
+  iseqLocationSetup,
+  rbCheckArity,
+  rbIseqParameters,
+  rbObjMethod,
+  rbObjMethods,
+} from "./method.js";
 export { rbRegInitStr, rbRegMatchP, rbRegSUnion, rbRegToS, regexpEscape } from "./regexp.js";
 export { Pathname } from "./pathname.js";
 export { Range } from "./range.js";

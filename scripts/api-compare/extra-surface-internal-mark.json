@@ -6,7 +6,7 @@
   "actionpackversion": 0,
   "actionview": 399,
   "activemodel": 238,
-  "activerecord": 2144,
+  "activerecord": 2130,
   "arel": 288,
   "bcrypt": 2,
   "builder": 4,
@@ -15,7 +15,7 @@
   "et-orbi": 25,
   "fugit": 24,
   "globalid": 35,
-  "i18n": 87,
+  "i18n": 88,
   "marcel": 0,
   "mini-magick": 3,
   "raabro": 0,
@@ -26,5 +26,5 @@
   "rails-dom-testing": 25,
   "ruby-compat": 806,
   "thor": 180,
-  "zeitwerk": 59
+  "zeitwerk": 62
 }

@@ -306,6 +306,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
       '@blazetrails/mail':
         specifier: workspace:*
         version: link:../mail
@@ -325,6 +328,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/actionmailer:
     dependencies:
@@ -426,6 +432,9 @@ importers:
       '@blazetrails/actionview':
         specifier: workspace:*
         version: link:../actionview
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
@@ -444,13 +453,22 @@ importers:
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../rake
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
-    devDependencies:
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
+    devDependencies:
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
 
   packages/actionview:
     dependencies:
@@ -1096,6 +1114,18 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/solid-cache:
+    dependencies:
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+
   packages/solid-queue:
     dependencies:
       '@blazetrails/activejob':
@@ -1122,6 +1152,9 @@ importers:
       '@blazetrails/globalid':
         specifier: workspace:*
         version: link:../globalid
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../rake
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
@@ -1493,6 +1526,9 @@ importers:
       '@blazetrails/solid-cable':
         specifier: workspace:*
         version: link:../../packages/solid-cable
+      '@blazetrails/solid-cache':
+        specifier: workspace:*
+        version: link:../../packages/solid-cache
       '@blazetrails/solid-queue':
         specifier: workspace:*
         version: link:../../packages/solid-queue

@@ -421,6 +421,7 @@ class TestExtractor
     ActionController::API
     ActionController::Metal
     ApplicationController
+    ActionMailer::Base
   ].freeze
 
   def process_class(node)
@@ -429,10 +430,11 @@ class TestExtractor
 
     @describe_stack.push(name)
     @class_stack.push(name)
-    # A class whose superclass is a controller base, or a class this file
-    # already defined as one, is not a test case: Minitest never runs its
-    # `def test_*`, which are controller actions (`LiveTestController#test_action`,
-    # actionpack/test/controller/render_test.rb:980). Decided by the superclass
+    # A class whose superclass is a controller or mailer base, or a class this
+    # file already defined as one, is not a test case: Minitest never runs its
+    # `def test_*`, which are actions (`LiveTestController#test_action`,
+    # actionpack/test/controller/render_test.rb:980; `TestHelperMailer#test_parameter_args`,
+    # actionmailer/test/test_helper_test.rb:27). Decided by the superclass
     # the file shows, never by the class name: `TestErrorsInController <
     # ActionDispatch::IntegrationTest` (dispatch/routing_test.rb) is a test case.
     superclass = const_name(node[2])
@@ -2675,12 +2677,19 @@ class TestExtractor
 
   def extract_first_string(args)
     return nil unless args.is_a?(Array)
-    traverse_for_string(args)
+    unescape_name_quotes(traverse_for_string(args))
   end
 
   def extract_string_from_arg_paren(args)
     return nil unless args.is_a?(Array)
-    traverse_for_string(args)
+    unescape_name_quotes(traverse_for_string(args))
+  end
+
+  def unescape_name_quotes(name)
+    return name unless name&.include?("\\'")
+    unescaped = name.gsub("\\'", "'")
+    @interpolated_names[unescaped] = @interpolated_names.delete(name).gsub("\\'", "'") if @interpolated_names&.key?(name)
+    unescaped
   end
 
   def traverse_for_string(node)
