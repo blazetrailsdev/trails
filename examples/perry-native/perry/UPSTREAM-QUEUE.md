@@ -57,10 +57,22 @@ plain and callers pass registers raw.
 `8bfb521d4` a class expression nested in a same-named class declaration gets its own class
 `4a70c0d4e` `new` on an imported class with a spread argument keeps the spread
 
-### PR 3 — Proxy receivers (2 commits)
+### PR 3 — Proxy receivers (3 commits)
 
 `cef27a740` a fused method call that reaches a prototype-chain Proxy passes the instance as receiver
 `aa69722b2` a static read that reaches a Proxy in the constructor chain passes the class as receiver
+`039392344` leave the inherited-receiver override cleared across a Proxy get trap
+
+Submit all three together and in this order: the third fixes a defect in the
+second, and the two look nearly identical in a diff while being distinct in
+effect. `aa69722b2` got WHICH receiver the trap is handed right and left the
+override armed WHILE the trap ran, so a nested read inside trap-invoked user
+code bound the outer receiver and a prototype walk never ascended.
+
+This is the only commit in the queue that ships its own regression fixture,
+`test-files/test_gap_proxy_nested_read_receiver.ts` — which means it also hits
+the rename blocker below, and the path moves to
+`tests/fixtures/programs/` on submission.
 
 ### PR 4 — runtime semantics (3 commits)
 
