@@ -85,7 +85,7 @@ export class AttributeMethodPattern {
       : new RegExp(`^(?:${regexpEscape(this.prefix)})(.*)(?:${regexpEscape(this.suffix)})$`);
     const target = `${prefix}${this.camelJoined ? "Attribute" : "attribute"}`;
     this.proxyTarget = this.suffix.endsWith("?")
-      ? `is${upcaseFirst(target)}${this.suffix.slice(0, -1)}`
+      ? `is${camelize(`${target}${this.suffix.slice(0, -1)}`)}`
       : `${target}${this.suffix}${bang ? "Bang" : ""}`;
   }
 

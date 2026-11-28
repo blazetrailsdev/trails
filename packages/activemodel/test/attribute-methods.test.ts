@@ -449,7 +449,7 @@ describe("AttributeMethodsTest", () => {
 
     x: unknown;
 
-    private isAttribute_changed(_name: string): string {
+    private isAttributeChanged(_name: string): string {
       return ":model_1";
     }
   }
