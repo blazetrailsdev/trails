@@ -51,10 +51,10 @@ export class Cluster {
 
   /** @noRailsEquivalent PERMANENT */
   async run(): Promise<void> {
-    if (this.options.pidfile != null) await this.writePid();
+    if (this.options.pidfile != null) await this.#writePid();
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
-    for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
+    for (let index = 0; index < count; index++) this.workers.push(this.#spawnWorker(index));
     trap("USR1", () => this.#handOff(this.phasedRestart()));
     trap("USR2", () => this.#handOff(this.restart()));
     trap("TERM", () => this.#handOff(this.stop()));
@@ -70,8 +70,7 @@ export class Cluster {
     });
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  spawnWorker(index: number): Worker {
+  #spawnWorker(index: number): Worker {
     let listened!: () => void;
     let exited!: () => void;
     const worker: Worker = {
@@ -85,13 +84,12 @@ export class Cluster {
       exited();
       if (worker.stopping || this.stopping) return;
       stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
-      if (this.workers[index] === worker) this.workers[index] = this.spawnWorker(index);
+      if (this.workers[index] === worker) this.workers[index] = this.#spawnWorker(index);
     });
     return worker;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async stopWorker(worker: Worker): Promise<void> {
+  async #stopWorker(worker: Worker): Promise<void> {
     worker.stopping = true;
     try {
       Process.kill("TERM", worker.pid);
@@ -108,10 +106,10 @@ export class Cluster {
         for (let index = 0; index < this.workers.length; index++) {
           if (this.stopping) return;
           const old = this.workers[index]!;
-          const replacement = this.spawnWorker(index);
+          const replacement = this.#spawnWorker(index);
           this.workers[index] = replacement;
           await replacement.listening;
-          await this.stopWorker(old);
+          await this.#stopWorker(old);
         }
       } finally {
         this.#restarting = null;
@@ -124,9 +122,10 @@ export class Cluster {
     return (this.#restarting ??= (async () => {
       try {
         const old = this.workers.splice(0);
-        await Promise.all(old.map((worker) => this.stopWorker(worker!)));
+        await Promise.all(old.map((worker) => this.#stopWorker(worker!)));
         if (this.stopping) return;
-        for (let index = 0; index < old.length; index++) this.workers.push(this.spawnWorker(index));
+        for (let index = 0; index < old.length; index++)
+          this.workers.push(this.#spawnWorker(index));
         await Promise.all(this.workers.map((worker) => worker!.listening));
       } finally {
         this.#restarting = null;
@@ -139,14 +138,13 @@ export class Cluster {
     return (this.#stopped ??= (async () => {
       this.stopping = true;
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
-      await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker!)));
+      await Promise.all(this.workers.splice(0).map((worker) => this.#stopWorker(worker!)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
       this.#onStopped();
     })());
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  async writePid(): Promise<void> {
+  async #writePid(): Promise<void> {
     const pidfile = this.options.pidfile!;
     await File.writeAsync(pidfile, `${Process.pid}`);
   }
