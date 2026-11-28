@@ -2,6 +2,7 @@ import { getChildProcess, type WaitStatus } from "./child-process-adapter.js";
 import { children, terminated } from "./fork-children.js";
 import { IO, pipeWriterDup, type PipeIO } from "./io.js";
 import { env as processEnv } from "./process-adapter.js";
+import { NotImplementedError } from "./not-implemented-error.js";
 
 const FORK_ENV = "RUBY_COMPAT_FORK";
 
@@ -45,7 +46,7 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
  * `Kernel#fork` (`rb_f_fork`, `vendor/ruby/v3.3.11/process.c:4375`) as a
  * `node:cluster` worker, which shares this process's listening socket.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
+ * @noRailsEquivalent PERMANENT
  */
 export function rbClusterFork(
   entry: string,
@@ -53,7 +54,10 @@ export function rbClusterFork(
   listening: () => void,
   exit: (status: WaitStatus) => void,
 ): number {
-  return getChildProcess().clusterFork!(
+  const adapter = getChildProcess();
+  if (adapter.clusterFork === undefined)
+    throw new NotImplementedError("fork() function is unimplemented on this machine");
+  return adapter.clusterFork(
     entry,
     { ...processEnv, [FORK_ENV]: JSON.stringify(payload ?? null) },
     listening,

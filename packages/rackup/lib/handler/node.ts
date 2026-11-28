@@ -1,5 +1,6 @@
 import {
   EOFError,
+  exit,
   getHttpAsync,
   stderr,
   stdout,
@@ -10,7 +11,6 @@ import {
   Thread,
   rbObjAsString,
   rbProcCall,
-  exit,
   trap,
 } from "@blazetrails/ruby-compat";
 import type { HttpRequest, HttpResponse, HttpServer, HttpSocket } from "@blazetrails/ruby-compat";
