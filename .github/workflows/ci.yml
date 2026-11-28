@@ -1176,6 +1176,9 @@ jobs:
       # independently: a failure in one leaf no longer skips the others, so a
       # multi-leaf PR surfaces all failures in one run instead of discovering
       # them one re-run at a time. The job still fails if any step fails.
+      - name: Build rackup
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
+        run: pnpm --filter "@blazetrails/rackup..." build
       - name: Rack tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
         run: pnpm vitest run packages/rack packages/rack-cors packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache
