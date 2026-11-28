@@ -28,6 +28,7 @@ import {
   rbObjIvarSet,
   rbDeclareIvar,
   TopLevel,
+  rbClassNewInstance,
 } from "@blazetrails/ruby-compat";
 import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import { Body } from "./body.js";
@@ -161,7 +162,7 @@ export class Message {
       const klass = Configuration.instance().lookupDeliveryMethod(method) as new (
         settings: Record<string, unknown>,
       ) => unknown;
-      return (this._deliveryMethod = new klass(settings));
+      return (this._deliveryMethod = rbClassNewInstance(klass, settings));
     }
   }
 

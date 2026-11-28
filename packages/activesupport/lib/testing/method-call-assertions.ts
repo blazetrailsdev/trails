@@ -239,7 +239,7 @@ export function assertCalledOnInstanceOf<T>(
     methodName,
     inherited.get
       ? { configurable: true, get: stubbed, set: inherited.set }
-      : { configurable: true, writable: true, value: stubbed },
+      : { configurable: true, enumerable: true, writable: true, value: stubbed },
   );
   rbClearMethodCache();
   const ensure = () => {
@@ -283,19 +283,14 @@ export function assertNotCalledOnInstanceOf<T>(
 }
 
 /** @internal */
-export function stubAnyInstance<T>(
+export function stubAnyInstance<T, R extends void | Promise<void> = void>(
   klass: { new (...args: any[]): T },
   { instance = new klass() }: { instance?: T } = {},
-  block?: (instance: T) => void,
-): void {
-  const holder = klass as unknown as { new: unknown };
-  const original = holder.new;
-  holder.new = () => instance;
-  try {
-    block?.(instance);
-  } finally {
-    holder.new = original;
-  }
+  block?: (instance: T) => R,
+): R {
+  return stub(klass as { new (...args: any[]): T } & { new: unknown }, "new", instance, [], () =>
+    block?.(instance),
+  ) as R;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -324,7 +319,7 @@ export function stub<T extends object, R extends void | Promise<void> = void>(
     name,
     inherited?.get
       ? { configurable: true, get: () => stubbed(), set: inherited.set }
-      : { configurable: true, writable: true, value: stubbed },
+      : { configurable: true, enumerable: true, writable: true, value: stubbed },
   );
   const restore = () => {
     if (original) Object.defineProperty(object, name, original);

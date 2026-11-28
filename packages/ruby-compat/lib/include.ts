@@ -1934,6 +1934,10 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * @noRailsEquivalent PERMANENT
  */
 export function rbClassNewInstance<T>(klass: { prototype: T }, ...args: unknown[]): T {
+  const stubbed = Object.getOwnPropertyDescriptor(klass, "new");
+  if (stubbed?.enumerable && typeof stubbed.value === "function") {
+    return stubbed.value.apply(klass, args) as T;
+  }
   if ((klass as unknown) === Hash) return new Hash() as T;
   if (klass === rbCString) return "" as T;
   if (klass === rbCClass) return class {} as T;
