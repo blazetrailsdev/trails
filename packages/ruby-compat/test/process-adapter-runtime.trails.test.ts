@@ -51,3 +51,37 @@ describe("runtime", () => {
     },
   );
 });
+
+describe("node stdio", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+  });
+
+  it("writes stdout and stderr blocking, as Ruby's fd 1 and 2 are, so exit drops no output", () => {
+    const setBlocking = vi.fn();
+    const stream = (s: object) =>
+      new Proxy(s, {
+        get: (target, key) =>
+          key === "_handle" ? { setBlocking } : Reflect.get(target, key, target),
+      });
+    const stdout = stream(realProcess.stdout);
+    const stderr = stream(realProcess.stderr);
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) =>
+          key === "stdout"
+            ? stdout
+            : key === "stderr"
+              ? stderr
+              : key === "versions"
+                ? { node: "26.0.0" }
+                : Reflect.get(target, key, target),
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    getProcessAdapter();
+    expect(setBlocking.mock.calls).toEqual([[true], [true]]);
+  });
+});
