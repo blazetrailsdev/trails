@@ -44,9 +44,9 @@ describe("JSON serialization with an include: is sync or awaited", () => {
       const rooted = await comment.asJson({ only: ["body"], include: "post" });
       const rootKey = Object.keys(rooted)[0];
       expect(Object.keys(rooted).length).toBe(1);
-      expect((rooted[rootKey] as { post: { title: string } }).post.title).toBe(
-        "Welcome to the weblog",
-      );
+      expect(
+        ((rooted as Record<string, unknown>)[rootKey] as { post: { title: string } }).post.title,
+      ).toBe("Welcome to the weblog");
     } finally {
       Comment.includeRootInJson = false;
     }

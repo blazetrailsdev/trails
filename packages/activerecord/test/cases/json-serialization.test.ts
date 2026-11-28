@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { assertNotRespondTo } from "@blazetrails/activesupport/testing/assertions";
 import { Base } from "../../lib/index.js";
+import type { SerializeOptions } from "@blazetrails/activemodel";
 
 import { Contact, ContactSti } from "../models/contact.js";
 import { Author } from "../models/author.js";
@@ -113,12 +114,12 @@ describe("JsonSerializationTest", () => {
     (contact as unknown as { favoriteQuote: () => string }).favoriteQuote = () =>
       "Constraints are liberating";
 
-    expect(JSON.stringify(contact.asJson({ only: "name", methods: "label" }))).toMatch(
+    expect(JSON.stringify(contact.asJson({ only: "name", methods: "label" as string }))).toMatch(
       /"label":"Has cheezburger"/,
     );
 
     const methodsJson = JSON.stringify(
-      contact.asJson({ only: "name", methods: ["label", "favorite_quote"] }),
+      contact.asJson({ only: "name", methods: ["label", "favorite_quote"] as string[] }),
     );
     expect(methodsJson).toMatch(/"label":"Has cheezburger"/);
     expect(methodsJson).toMatch(/"favorite_quote":"Constraints are liberating"/);
@@ -129,7 +130,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, Object.freeze({ only: ["name"] }));
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, Object.freeze({ only: ["name"] }));
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -143,7 +148,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, { only: ["name"] });
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, { only: ["name"] });
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -157,7 +166,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, { except: ["age"] });
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, { except: ["age"] });
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -183,7 +196,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base, options?: unknown) {
-      return Base.prototype.serializableHash.call(this, {
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, {
         except: ["age"],
         ...((options as Record<string, unknown>) ?? {}),
       });
@@ -300,7 +317,7 @@ describe("DatabaseConnectedJsonEncodingTest", () => {
     (david as unknown as { favoriteQuote: () => string }).favoriteQuote = () =>
       "Constraints are liberating";
     const json = JSON.stringify(
-      await david.asJson({ include: "posts", methods: ["favorite_quote"] }),
+      await david.asJson({ include: "posts", methods: ["favorite_quote"] as string[] }),
     );
 
     assertNotRespondTo((await david.posts.first())!, "favoriteQuote");

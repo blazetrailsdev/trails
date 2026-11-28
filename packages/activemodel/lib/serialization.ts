@@ -332,12 +332,16 @@ function rubyArray(value: string | string[] | null | undefined): string[] {
 type MemberFn = (...args: never[]) => unknown;
 
 type DataKeys<M> = {
-  [K in keyof M]-?: M[K] extends MemberFn ? never : M[K] extends PromiseLike<unknown> ? never : K;
+  [K in keyof M]-?: M[K] extends MemberFn
+    ? never
+    : [Extract<M[K], PromiseLike<unknown>>] extends [never]
+      ? K
+      : never;
 }[keyof M] &
   string;
 
 type ThenableKeys<M> = {
-  [K in keyof M]-?: M[K] extends PromiseLike<unknown> ? K : never;
+  [K in keyof M]-?: [Extract<M[K], PromiseLike<unknown>>] extends [never] ? never : K;
 }[keyof M] &
   string;
 
