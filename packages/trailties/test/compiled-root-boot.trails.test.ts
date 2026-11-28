@@ -182,5 +182,9 @@ describe("a compiled root boots from trails build's entry", () => {
     expect(entry).toBeLessThan(order.indexOf("setup_once_autoloader"));
     expect(entry).toBeLessThan(order.indexOf("load_config_initializers"));
     expect(entry).toBeLessThan(order.indexOf("setup_main_autoloader"));
+    const initializer = IAppEntry.instance()
+      .initializers.tsort()
+      .find((i) => i.name === "load_compiled_entry")!;
+    expect(initializer.belongsTo("assets")).toBe(true);
   });
 });

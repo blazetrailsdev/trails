@@ -50,7 +50,7 @@ include(Bootstrap, Initializable);
 Bootstrap.initializer("load_environment_hook", { group: "all" }, function () {});
 
 /** @noRailsEquivalent PERMANENT */
-Bootstrap.initializer<BootstrapHost>("load_compiled_entry", async function () {
+Bootstrap.initializer<BootstrapHost>("load_compiled_entry", { group: "all" }, async function () {
   const root = this.config.root?.toString();
   const entry = `${root}/.trails/entry.generated.js`;
   if (
