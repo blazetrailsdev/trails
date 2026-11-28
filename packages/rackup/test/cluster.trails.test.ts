@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { createServer } from "node:net";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { Process, setEnv } from "@blazetrails/ruby-compat";
+import { Cluster } from "../lib/cluster.js";
+
+const entry = `${import.meta.dirname}/fixtures/cluster-worker.mjs`;
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
+async function servingPids(port: number, requests = 40): Promise<Set<string>> {
+  const pids = new Set<string>();
+  for (let i = 0; i < requests; i++) {
+    const res = await fetch(`http://127.0.0.1:${port}/`, { headers: { connection: "close" } });
+    pids.add(await res.text());
+  }
+  return pids;
+}
+
+async function until(check: () => boolean): Promise<void> {
+  while (!check()) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+function livePids(cluster: Cluster): number[] {
+  return cluster.workers.map((worker) => worker!.pid);
+}
+
+describe("Cluster", () => {
+  it("forks workers on one socket, re-forks an exited one, restarts on USR1 and USR2, and drains on TERM", async () => {
+    const port = await freePort();
+    setEnv("PORT", String(port));
+    const pidfile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cluster-")), "server.pid");
+    const cluster = new Cluster(entry, { workers: 2, pidfile });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 2);
+    await Promise.all(cluster.workers.map((worker) => worker!.listening));
+
+    expect(fs.readFileSync(pidfile, "utf8")).toEqual(String(Process.pid));
+    const first = livePids(cluster);
+    expect(await servingPids(port)).toEqual(new Set(first.map(String)));
+
+    Process.kill("KILL", first[0]);
+    await until(() => cluster.workers[0]!.pid !== first[0]);
+    await cluster.workers[0]!.listening;
+    expect(livePids(cluster)[1]).toEqual(first[1]);
+
+    const beforePhased = livePids(cluster);
+    await cluster.phasedRestart();
+    expect(livePids(cluster).some((pid) => beforePhased.includes(pid))).toBe(false);
+    expect(await servingPids(port)).toEqual(new Set(livePids(cluster).map(String)));
+
+    const beforeRestart = livePids(cluster);
+    await cluster.restart();
+    expect(livePids(cluster)).toHaveLength(2);
+    expect(livePids(cluster).some((pid) => beforeRestart.includes(pid))).toBe(false);
+
+    await cluster.stop();
+    await running;
+    expect(cluster.workers).toHaveLength(0);
+    expect(fs.existsSync(pidfile)).toBe(false);
+  }, 30000);
+});
