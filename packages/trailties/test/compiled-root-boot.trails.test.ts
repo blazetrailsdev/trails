@@ -4,6 +4,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Open3 } from "@blazetrails/ruby-compat/open3";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { describe, expect, it } from "vitest";
+import { Application } from "../lib/application.js";
 
 const record = "(globalThis.__stacks ??= []).push(new Error().stack);\nexport {};\n";
 
@@ -169,4 +170,21 @@ describe("a compiled root boots from trails build's entry", () => {
       cleanup();
     }
   }, 120_000);
+
+  it("loads the compiled entry before setup_main_autoloader and load_config_initializers", () => {
+    class IAppEntry extends Application {}
+    Application.register(IAppEntry);
+    const order = IAppEntry.instance()
+      .initializers.tsort()
+      .map((i) => i.name);
+    const entry = order.indexOf("load_compiled_entry");
+    expect(entry).toBeGreaterThanOrEqual(0);
+    expect(entry).toBeLessThan(order.indexOf("setup_once_autoloader"));
+    expect(entry).toBeLessThan(order.indexOf("load_config_initializers"));
+    expect(entry).toBeLessThan(order.indexOf("setup_main_autoloader"));
+    const initializer = IAppEntry.instance()
+      .initializers.tsort()
+      .find((i) => i.name === "load_compiled_entry")!;
+    expect(initializer.belongsTo("assets")).toBe(true);
+  });
 });

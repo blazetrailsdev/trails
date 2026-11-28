@@ -154,6 +154,7 @@ describe("Bootstrap", () => {
   describe("initializer order", () => {
     const expected = [
       "load_environment_hook",
+      "load_compiled_entry",
       "initialize_logger",
       "initialize_cache",
       "setup_once_autoloader",
