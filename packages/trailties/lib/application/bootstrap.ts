@@ -13,6 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Runtime } from "@blazetrails/rack";
 import { File } from "@blazetrails/ruby-compat/file";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import { STDERR } from "@blazetrails/ruby-compat/io";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
@@ -47,6 +48,21 @@ export const Bootstrap = {} as InitializableClass;
 include(Bootstrap, Initializable);
 
 Bootstrap.initializer("load_environment_hook", { group: "all" }, function () {});
+
+/** @noRailsEquivalent PERMANENT */
+Bootstrap.initializer<BootstrapHost>("load_compiled_entry", async function () {
+  const root = this.config.root?.toString();
+  const entry = `${root}/.trails/entry.generated.js`;
+  if (
+    root != null &&
+    !(await File.isExistAsync(`${root}/config.ts`)) &&
+    (await File.isExistAsync(`${root}/config.js`)) &&
+    (await File.isExistAsync(entry)) &&
+    (await File.mtimeAsync(entry)) >= (await File.mtimeAsync(`${root}/config.js`))
+  ) {
+    await import(getPath().pathToFileURL!(entry).href);
+  }
+});
 
 Bootstrap.initializer<BootstrapHost>("initialize_logger", { group: "all" }, async function () {
   TopLevel.Trails!.logger ??=
