@@ -671,6 +671,18 @@ describe("body call capture", () => {
     expect(m.calls).toContain("constructor");
   });
 
+  it("credits rbClassNewInstance(klass, ...) as Ruby's klass.new", () => {
+    const cls = extractFromSource(
+      `class Foo {
+        build(klass) {
+          return rbClassNewInstance(klass, this.settings);
+        }
+      }`,
+    );
+    const m = cls.instanceMethods.find((x) => x.name === "build")!;
+    expect(m.calls).toContain("constructor");
+  });
+
   it("credits `new` off any receiver, as the Ruby extractor records `x.new`", () => {
     const cls = extractFromSource(
       `class Foo {

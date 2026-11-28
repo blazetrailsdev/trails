@@ -8572,6 +8572,14 @@ function collectCalls(
         negated.push(callee.text, resolve(callee.text));
         const kernel = KERNEL_CALLEES.get(resolve(callee.text));
         if (kernel !== undefined) called.push(kernel);
+        // `rbClassNewInstance(klass, ...)` is Ruby's `klass.new(...)`, as `new klass(...)` is;
+        // `rbClassNewInstance(this, ...)` is the point `foldStaticNewIntoConstructor` splices at.
+        if (
+          resolve(callee.text) === "rbClassNewInstance" &&
+          n.arguments[0]?.kind !== ts.SyntaxKind.ThisKeyword
+        ) {
+          called.push("constructor");
+        }
         if (!skipHoistedClosures && isSuspensionTimer(callee.text, n, promiseSettlers)) {
           names.add(`${NATIVE_FORM_PREFIX}timer`);
         }
