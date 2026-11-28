@@ -44,6 +44,12 @@ export interface ChildProcessAdapter {
     message: (message: unknown) => void,
     exit: (status: WaitStatus) => void,
   ): number;
+  clusterFork?(
+    entry: string,
+    env: Record<string, string | undefined>,
+    listening: () => void,
+    exit: (status: WaitStatus) => void,
+  ): number;
   spawnSync(cmd: string, args: string[], options?: SpawnSyncOptions): SpawnSyncResult;
   /**
    * Runs the child with the parent's stdio and resolves once it is waited for.
@@ -243,8 +249,25 @@ function spawnChild(
   });
 }
 
-function wrap(cp: NodeChildProcess): ChildProcessAdapter {
+type NodeCluster = {
+  setupPrimary(settings: { exec: string; args: string[] }): void;
+  fork(env: Record<string, string | undefined>): {
+    process: { pid?: number };
+    on(event: "listening", listener: () => void): void;
+    on(event: "exit", listener: (code: number | null, signal: string | null) => void): void;
+  };
+};
+
+function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter {
   return {
+    clusterFork(entry, env, listening, exit) {
+      cluster!.setupPrimary({ exec: entry, args: [] });
+      const worker = cluster!.fork(env);
+      const pid = worker.process.pid!;
+      worker.on("listening", listening);
+      worker.on("exit", (code, signal) => exit({ pid, status: code, signal }));
+      return pid;
+    },
     fork(entry, env, message, exit) {
       const child = cp.fork(entry, [], { env, stdio: ["inherit", "inherit", "inherit", "ipc"] });
       const pid = child.pid!;
@@ -451,7 +474,10 @@ function tryAutoRegisterNode(): boolean {
     }
     const req = syncBuiltinLoader();
     if (!req) return false;
-    registry.set("node", wrap(req("node:child_process") as NodeChildProcess));
+    registry.set(
+      "node",
+      wrap(req("node:child_process") as NodeChildProcess, req("node:cluster") as NodeCluster),
+    );
     return true;
   } catch {
     return false;

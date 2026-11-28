@@ -1239,7 +1239,7 @@
   },
   "rackup": {
     "rows": 6,
-    "excluded": [],
+    "excluded": ["cluster.ts::Cluster"],
     "unwalked": [],
     "residue": {
       "server.ts::Options": "Rackup::Server::Options",
