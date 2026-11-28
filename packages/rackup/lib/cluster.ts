@@ -20,7 +20,7 @@ interface Worker {
   index: number;
   pid: number;
   stopping: boolean;
-  listening: Promise<void>;
+  listening: Promise<boolean>;
   exited: Promise<void>;
 }
 
@@ -55,11 +55,11 @@ export class Cluster {
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
     for (let index = 0; index < count; index++) this.workers.push(this.#spawnWorker(index));
+    const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
     trap("USR1", () => this.#handOff(this.phasedRestart()));
     trap("USR2", () => this.#handOff(this.restart()));
     trap("TERM", () => this.#handOff(this.stop()));
-    await Promise.all(this.workers.map((worker) => worker!.listening));
-    await new Promise<void>((resolve) => (this.#onStopped = resolve));
+    await stopped;
   }
 
   #onStopped: () => void = () => {};
@@ -71,21 +71,35 @@ export class Cluster {
   }
 
   #spawnWorker(index: number): Worker {
-    let listened!: () => void;
+    let listened!: (value: boolean) => void;
+    let listenedOnce = false;
     let exited!: () => void;
     const worker: Worker = {
       index,
       pid: 0,
       stopping: false,
-      listening: new Promise<void>((resolve) => (listened = resolve)),
+      listening: new Promise<boolean>((resolve) => (listened = resolve)),
       exited: new Promise<void>((resolve) => (exited = resolve)),
     };
-    worker.pid = rbClusterFork(this.entry, { rackupClusterWorker: index }, listened, () => {
-      exited();
-      if (worker.stopping || this.stopping) return;
-      stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
-      if (this.workers[index] === worker) this.workers[index] = this.#spawnWorker(index);
-    });
+    worker.pid = rbClusterFork(
+      this.entry,
+      { rackupClusterWorker: index },
+      () => {
+        listenedOnce = true;
+        listened(true);
+      },
+      () => {
+        listened(false);
+        exited();
+        if (worker.stopping || this.stopping) return;
+        if (!listenedOnce) {
+          STDERR.write(`* Worker ${index} (PID: ${worker.pid}) exited before listening\n`);
+          return;
+        }
+        stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
+        if (this.workers[index] === worker) this.workers[index] = this.#spawnWorker(index);
+      },
+    );
     return worker;
   }
 
@@ -108,7 +122,10 @@ export class Cluster {
           const old = this.workers[index]!;
           const replacement = this.#spawnWorker(index);
           this.workers[index] = replacement;
-          await replacement.listening;
+          if (!(await replacement.listening)) {
+            if (this.workers[index] === replacement) this.workers[index] = old;
+            return;
+          }
           await this.#stopWorker(old);
         }
       } finally {
