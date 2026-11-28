@@ -1,4 +1,4 @@
-import { getChildProcess } from "./child-process-adapter.js";
+import { getChildProcess, type WaitStatus } from "./child-process-adapter.js";
 import { children, terminated } from "./fork-children.js";
 import { IO, pipeWriterDup, type PipeIO } from "./io.js";
 import { env as processEnv } from "./process-adapter.js";
@@ -39,6 +39,26 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
   );
   children.add(pid);
   return pid;
+}
+
+/**
+ * `Kernel#fork` (`rb_f_fork`, `vendor/ruby/v3.3.11/process.c:4375`) as a
+ * `node:cluster` worker, which shares this process's listening socket.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
+ */
+export function rbClusterFork(
+  entry: string,
+  payload: unknown,
+  listening: () => void,
+  exit: (status: WaitStatus) => void,
+): number {
+  return getChildProcess().clusterFork!(
+    entry,
+    { ...processEnv, [FORK_ENV]: JSON.stringify(payload ?? null) },
+    listening,
+    exit,
+  );
 }
 
 /**

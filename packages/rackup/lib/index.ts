@@ -4,9 +4,11 @@ import { Handler } from "./handler.js";
 import { Lobster } from "./lobster.js";
 import { Server } from "./server.js";
 import { Stream } from "./stream.js";
+import { Cluster } from "./cluster.js";
 
 export { VERSION } from "./version.js";
-export { Handler, Lobster, Server, Stream };
+export { Cluster, Handler, Lobster, Server, Stream };
+export type { ClusterOptions } from "./cluster.js";
 export type { ServerOptions } from "./server.js";
 
 const Rackup = { name: "Rackup", VERSION, Handler, Lobster, Server, Stream };
