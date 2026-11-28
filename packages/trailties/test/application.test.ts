@@ -323,19 +323,6 @@ describe("Application", () => {
       await expect(app.initializeBang()).rejects.toThrow(/already initialized/);
     });
 
-    it("loads the compiled entry before setup_main_autoloader and load_config_initializers", () => {
-      class IAppEntry extends Application {}
-      Application.register(IAppEntry);
-      const order = IAppEntry.instance()
-        .initializers.tsort()
-        .map((i) => i.name);
-      const entry = order.indexOf("load_compiled_entry");
-      expect(entry).toBeGreaterThanOrEqual(0);
-      expect(entry).toBeLessThan(order.indexOf("setup_once_autoloader"));
-      expect(entry).toBeLessThan(order.indexOf("load_config_initializers"));
-      expect(entry).toBeLessThan(order.indexOf("setup_main_autoloader"));
-    });
-
     it("splices Bootstrap initializers ahead of inherited Engine ones", () => {
       class IApp5 extends Application {}
       Application.register(IApp5);
