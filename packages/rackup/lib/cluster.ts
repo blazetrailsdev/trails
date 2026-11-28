@@ -51,26 +51,28 @@ export class Cluster {
 
   /** @noRailsEquivalent PERMANENT */
   async run(): Promise<void> {
-    if (this.options.pidfile != null) await this.#writePid();
+    if (this.options.pidfile != null) await File.writeAsync(this.options.pidfile, `${Process.pid}`);
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
-    for (let index = 0; index < count; index++) this.workers.push(this.#spawnWorker(index));
+    for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
-    trap("USR1", () => this.#handOff(this.phasedRestart()));
-    trap("USR2", () => this.#handOff(this.restart()));
-    trap("TERM", () => this.#handOff(this.stop()));
+    const handOff = (work: Promise<void>): void => {
+      work.catch((error: unknown) => {
+        STDERR.write(
+          `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+        );
+      });
+    };
+    trap("USR1", () => handOff(this.phasedRestart()));
+    trap("USR2", () => handOff(this.restart()));
+    trap("TERM", () => handOff(this.stop()));
     await stopped;
   }
 
   #onStopped: () => void = () => {};
 
-  #handOff(work: Promise<void>): void {
-    work.catch((error: unknown) => {
-      STDERR.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
-    });
-  }
-
-  #spawnWorker(index: number): Worker {
+  /** @noRailsEquivalent PERMANENT */
+  spawnWorker(index: number): Worker {
     let listened!: (value: boolean) => void;
     let listenedOnce = false;
     let exited!: () => void;
@@ -97,13 +99,14 @@ export class Cluster {
           return;
         }
         stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
-        if (this.workers[index] === worker) this.workers[index] = this.#spawnWorker(index);
+        if (this.workers[index] === worker) this.workers[index] = this.spawnWorker(index);
       },
     );
     return worker;
   }
 
-  async #stopWorker(worker: Worker): Promise<void> {
+  /** @noRailsEquivalent PERMANENT */
+  async stopWorker(worker: Worker): Promise<void> {
     worker.stopping = true;
     try {
       Process.kill("TERM", worker.pid);
@@ -120,13 +123,13 @@ export class Cluster {
         for (let index = 0; index < this.workers.length; index++) {
           if (this.stopping) return;
           const old = this.workers[index]!;
-          const replacement = this.#spawnWorker(index);
+          const replacement = this.spawnWorker(index);
           this.workers[index] = replacement;
           if (!(await replacement.listening)) {
             if (this.workers[index] === replacement) this.workers[index] = old;
             return;
           }
-          await this.#stopWorker(old);
+          await this.stopWorker(old);
         }
       } finally {
         this.#restarting = null;
@@ -139,10 +142,9 @@ export class Cluster {
     return (this.#restarting ??= (async () => {
       try {
         const old = this.workers.splice(0);
-        await Promise.all(old.map((worker) => this.#stopWorker(worker!)));
+        await Promise.all(old.map((worker) => this.stopWorker(worker!)));
         if (this.stopping) return;
-        for (let index = 0; index < old.length; index++)
-          this.workers.push(this.#spawnWorker(index));
+        for (let index = 0; index < old.length; index++) this.workers.push(this.spawnWorker(index));
         await Promise.all(this.workers.map((worker) => worker!.listening));
       } finally {
         this.#restarting = null;
@@ -155,14 +157,9 @@ export class Cluster {
     return (this.#stopped ??= (async () => {
       this.stopping = true;
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
-      await Promise.all(this.workers.splice(0).map((worker) => this.#stopWorker(worker!)));
+      await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker!)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
       this.#onStopped();
     })());
-  }
-
-  async #writePid(): Promise<void> {
-    const pidfile = this.options.pidfile!;
-    await File.writeAsync(pidfile, `${Process.pid}`);
   }
 }
