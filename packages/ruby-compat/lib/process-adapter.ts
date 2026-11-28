@@ -726,6 +726,7 @@ interface NodeStream {
   rows?: number;
   readableEnded?: boolean;
   destroyed?: boolean;
+  _handle?: { setBlocking?(blocking: boolean): unknown } | null;
   pause?(): void;
   setRawMode?(mode: boolean): unknown;
   once(event: string, handler: (...args: unknown[]) => void): void;
@@ -915,6 +916,8 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     };
   };
   const windowsConsole = proc.platform === "win32" ? consoleMode() : null;
+  proc.stdout._handle?.setBlocking?.(true);
+  proc.stderr._handle?.setBlocking?.(true);
   return {
     envSnapshot: () => ({ ...proc.env }),
     argvSnapshot: () => [...proc.argv],
