@@ -1,5 +1,6 @@
 import {
   EOFError,
+  exit,
   getHttpAsync,
   stderr,
   stdout,
@@ -10,6 +11,7 @@ import {
   Thread,
   rbObjAsString,
   rbProcCall,
+  trap,
 } from "@blazetrails/ruby-compat";
 import type { HttpRequest, HttpResponse, HttpServer, HttpSocket } from "@blazetrails/ruby-compat";
 import {
@@ -34,6 +36,7 @@ import {
 } from "@blazetrails/rack";
 import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrails/rack";
 import { Handler } from "../handler.js";
+import { Cluster } from "../cluster.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -161,6 +164,19 @@ export class Node {
       });
     });
     Node.server = server;
+    if (Cluster.workerIndex() !== null) {
+      trap("TERM", () => {
+        Node.shutdown().then(
+          () => exit(),
+          (error: unknown) => {
+            stderr.write(
+              `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+            );
+            exit(false);
+          },
+        );
+      });
+    }
     const host = options.Host ?? "localhost";
     return new Promise<HttpServer>((resolve, reject) => {
       server.once("error", reject);

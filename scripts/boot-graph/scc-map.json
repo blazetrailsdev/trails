@@ -1437,6 +1437,10 @@
       "module": "include.js",
       "scc": 2
     },
+    "rbClusterFork": {
+      "module": "kernel-fork.js",
+      "scc": null
+    },
     "rbCModule": {
       "module": "include.js",
       "scc": 2
