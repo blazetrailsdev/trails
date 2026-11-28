@@ -714,7 +714,7 @@ describe("AttrNames.defineAttributeAccessorMethod (attribute_methods.rb:577-589)
     expect(pattern.match(pattern.methodName("A"))?.attrName).toBe("a");
     expect(pattern.match(pattern.methodName("Title"))?.attrName).toBe("title");
     expect(pattern.methodName("title")).toBe("hasTitle");
-    expect(pattern.match("hasTitle")?.proxyTarget).toBe("attribute?");
+    expect(pattern.match("hasTitle")?.proxyTarget).toBe("isAttribute");
 
     class Topic {
       declare static attributeMethodSuffix: AttributesClassHalf["attributeMethodSuffix"];
@@ -727,7 +727,7 @@ describe("AttrNames.defineAttributeAccessorMethod (attribute_methods.rb:577-589)
       get hasBody(): string {
         return "own";
       }
-      "attribute?"(_name: string): string {
+      isAttribute(_name: string): string {
         return "generated";
       }
     }

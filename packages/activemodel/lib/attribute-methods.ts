@@ -83,9 +83,10 @@ export class AttributeMethodPattern {
           `^has(?:${regexpEscape(upcaseFirst(this.prefix))})(.*)(?:${regexpEscape(this.suffix.slice(0, -1))})$`,
         )
       : new RegExp(`^(?:${regexpEscape(this.prefix)})(.*)(?:${regexpEscape(this.suffix)})$`);
-    this.proxyTarget = `${prefix}${this.camelJoined ? "Attribute" : "attribute"}${this.suffix}${
-      bang ? "Bang" : ""
-    }`;
+    const target = `${prefix}${this.camelJoined ? "Attribute" : "attribute"}`;
+    this.proxyTarget = this.suffix.endsWith("?")
+      ? `is${upcaseFirst(target)}${this.suffix.slice(0, -1)}`
+      : `${target}${this.suffix}${bang ? "Bang" : ""}`;
   }
 
   match(methodName: string): AttributeMethod | null {
