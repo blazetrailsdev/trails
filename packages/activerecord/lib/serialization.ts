@@ -1,10 +1,5 @@
 import { serializableHash as amSerializableHash } from "@blazetrails/activemodel";
-import type {
-  SerializeOptions,
-  Serialized,
-  SerializedJson,
-  TypedSerializeOptions,
-} from "@blazetrails/activemodel";
+import type { SerializeOptions, Serialized, TypedSerializeOptions } from "@blazetrails/activemodel";
 import type { Base } from "./base.js";
 import { kernelArray } from "@blazetrails/activesupport";
 import { ActiveRecord } from "./namespaces.js";
@@ -33,7 +28,6 @@ type SerializationBase = Omit<Base, "id">;
 
 type Wide<X> = X extends readonly (infer E)[] ? Wide<E> : string extends X ? true : never;
 
-/** @noRailsEquivalent PERMANENT */
 export type CheckedSerializeOptions<M, O> = [
   | Wide<O extends { only?: infer V } ? V : never>
   | Wide<O extends { except?: infer V } ? V : never>
@@ -53,27 +47,8 @@ type Thenable<T> = {
 type Typed<M, O, T> =
   O extends TypedSerializeOptions<M, SerializationBase> ? T : Record<string, unknown>;
 
-/** @noRailsEquivalent PERMANENT */
 export type SerializedRecord<M, O> = Typed<
   M,
   O,
   Serialized<M, O, SerializationBase> & Thenable<Serialized<M, O, SerializationBase>>
->;
-
-type Rooted<O, J> = O extends { root: infer R }
-  ? R extends string
-    ? string extends R
-      ? Record<string, unknown>
-      : { [K in R]: J }
-    : R extends false | null | undefined
-      ? J
-      : Record<string, unknown>
-  : J;
-
-/** @noRailsEquivalent PERMANENT */
-export type SerializedRecordJson<M, O> = Typed<
-  M,
-  Omit<O, "root">,
-  Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>> &
-    Thenable<Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>>>
 >;

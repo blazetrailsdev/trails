@@ -18,7 +18,7 @@ class Post extends Base {
 describe("typed serializableHash / asJson", () => {
   it("types only: without as const", () => {
     expectTypeOf((post: Post) => {
-      expectTypeOf(post.asJson({ only: ["id"] })).toExtend<{ id: number }>();
+      expectTypeOf(post.serializableHash({ only: ["id"] })).toExtend<{ id: number }>();
       expectTypeOf(post.serializableHash({ only: ["id", "title"] })).toExtend<{
         id: number;
         title: string;
@@ -37,7 +37,7 @@ describe("typed serializableHash / asJson", () => {
   it("rejects a misspelled only: key", () => {
     expectTypeOf((post: Post) => {
       // @ts-expect-error "idd" is not an attribute of Post
-      post.asJson({ only: ["idd"] });
+      post.serializableHash({ only: ["idd"] });
       // @ts-expect-error "idd" is not an attribute of Post
       post.serializableHash({ only: "idd" });
     }).toBeFunction();
@@ -47,13 +47,6 @@ describe("typed serializableHash / asJson", () => {
     expectTypeOf((post: Post) => {
       const only: string[] = ["id"];
       expectTypeOf(post.serializableHash({ only })).toEqualTypeOf<Record<string, unknown>>();
-    }).toBeFunction();
-  });
-
-  it("wraps the result under a string root", () => {
-    expectTypeOf(async (post: Post) => {
-      const json = await post.asJson({ root: "post", only: ["id"] });
-      expectTypeOf(json).toEqualTypeOf<{ post: { id: number } }>();
     }).toBeFunction();
   });
 });
