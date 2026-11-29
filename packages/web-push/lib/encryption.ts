@@ -28,7 +28,7 @@ export const Encryption = {
 
     const groupName = "prime256v1";
     const hash = "SHA256";
-    const salt = SecureRandom.randomBytes(16);
+    const salt = SecureRandom.bytes(16);
 
     const server = OpenSSL.PKey.EC.generate(groupName);
     const serverPublicKeyBn = server.publicKey!.toBn();
