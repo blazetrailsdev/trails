@@ -1693,7 +1693,11 @@ positional of `set!`, `array!`, `call` or `cache!` holds a function. Its
 `method_missing` is a Proxy spliced into the prototype chain, and the key it
 receives keeps the template's spelling verbatim (`json.created_at(…)` emits
 `"created_at"`), because the name is JSON wire data, not a Ruby identifier.
-Ruled by the operator on 2026-11-29.
+Every Jbuilder DSL method is async and every call is awaited, blocks
+included (`await json.author(async () => { await json.name("David") })`),
+because a partial render or an association read inside any block is async;
+`Jbuilder.new`'s yielding `initialize` is `static async new`
+(§ "Every promise has an owner"). Ruled by the operator on 2026-11-29.
 
 ## `inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)
 

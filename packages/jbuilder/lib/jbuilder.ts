@@ -10,6 +10,7 @@ import {
   toA,
   TopLevel,
   constSet,
+  rbClassNewInstance,
 } from "@blazetrails/ruby-compat";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { isStruct } from "@blazetrails/ruby-compat/struct";
@@ -48,37 +49,44 @@ export class Jbuilder {
   protected _ignoreNil: boolean;
   protected _deepFormatKeys: boolean;
 
-  constructor(
-    ...args: [JbuilderOptions?, ((json: Jbuilder) => unknown)?] | [((json: Jbuilder) => unknown)?]
-  ) {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (json: Jbuilder) => unknown) : undefined;
-    const {
-      keyFormatter = Jbuilder._keyFormatter,
-      ignoreNil = Jbuilder._ignoreNil,
-      deepFormatKeys = Jbuilder._deepFormatKeys,
-    } = (args[0] as JbuilderOptions | undefined) ?? {};
+  protected constructor({
+    keyFormatter = Jbuilder._keyFormatter,
+    ignoreNil = Jbuilder._ignoreNil,
+    deepFormatKeys = Jbuilder._deepFormatKeys,
+  }: JbuilderOptions = {}) {
     this._attributes = {};
     this._keyFormatter = keyFormatter;
     this._ignoreNil = ignoreNil;
     this._deepFormatKeys = deepFormatKeys;
-
-    if (block) block(this);
   }
 
-  static encode(...args: ConstructorParameters<typeof Jbuilder>): string {
-    return new this(...args).targetBang();
+  static async new<T extends Jbuilder>(
+    this: { prototype: T },
+    ...args: [JbuilderOptions?, ((json: T) => unknown)?] | [((json: T) => unknown)?]
+  ): Promise<T> {
+    const block =
+      typeof args.at(-1) === "function" ? (args.pop() as (json: T) => unknown) : undefined;
+    const json = rbClassNewInstance<T>(this, ...args);
+
+    if (block) await block(json);
+    return json;
   }
 
-  setBang(key: unknown, ...args: unknown[]): unknown {
+  static async encode(
+    ...args: [JbuilderOptions?, ((json: Jbuilder) => unknown)?] | [((json: Jbuilder) => unknown)?]
+  ): Promise<string> {
+    return (await this.new(...(args as []))).targetBang();
+  }
+
+  async setBang(key: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const value = args.length > 0 ? args.shift() : BLANK;
     let result: unknown;
     if (block) {
       if (!this._isBlank(value)) {
-        result = this._scope(() => this.arrayBang(value, block));
+        result = await this._scope(() => this.arrayBang(value, block));
       } else {
-        result = this._mergeBlock(key, () => block(this as never));
+        result = await this._mergeBlock(key, () => block(this as never));
       }
     } else if (args.length === 0) {
       if (value instanceof Jbuilder) {
@@ -87,15 +95,15 @@ export class Jbuilder {
         result = this._formatKeys(value);
       }
     } else if (this._isCollection(value)) {
-      result = this._scope(() => this.arrayBang(value, ...args));
+      result = await this._scope(() => this.arrayBang(value, ...args));
     } else {
-      result = this._mergeBlock(key, () => this._extract(value, args));
+      result = await this._mergeBlock(key, () => this._extract(value, args));
     }
 
     return this._setValue(key, result);
   }
 
-  keyFormatBang(...args: unknown[]): KeyFormatter {
+  async keyFormatBang(...args: unknown[]): Promise<KeyFormatter> {
     return (this._keyFormatter = new KeyFormatter(...args));
   }
 
@@ -103,7 +111,7 @@ export class Jbuilder {
     return (Jbuilder._keyFormatter = new KeyFormatter(...args));
   }
 
-  ignoreNilBang(value = true): boolean {
+  async ignoreNilBang(value = true): Promise<boolean> {
     return (this._ignoreNil = value);
   }
 
@@ -111,7 +119,7 @@ export class Jbuilder {
     return (Jbuilder._ignoreNil = value);
   }
 
-  deepFormatKeysBang(value = true): boolean {
+  async deepFormatKeysBang(value = true): Promise<boolean> {
     return (this._deepFormatKeys = value);
   }
 
@@ -119,14 +127,14 @@ export class Jbuilder {
     return (Jbuilder._deepFormatKeys = value);
   }
 
-  childBang(block: (json: this) => unknown): unknown[] {
+  async childBang(block: (json: this) => unknown): Promise<unknown[]> {
     if (!Array.isArray(this._attributes)) this._attributes = [];
     const attributes = this._attributes;
-    attributes.push(this._scope(() => block(this)));
+    attributes.push(await this._scope(() => block(this)));
     return attributes;
   }
 
-  arrayBang(...args: unknown[]): unknown {
+  async arrayBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const collection = args.length > 0 ? args.shift() : [];
     const attributes = args;
@@ -134,9 +142,9 @@ export class Jbuilder {
     if (collection == null) {
       array = [];
     } else if (block) {
-      array = this._mapCollection(collection, block);
+      array = await this._mapCollection(collection, block);
     } else if (attributes.length > 0) {
-      array = this._mapCollection(collection, (element: unknown) =>
+      array = await this._mapCollection(collection, (element: unknown) =>
         this._extract(element, attributes),
       );
     } else {
@@ -146,32 +154,32 @@ export class Jbuilder {
     return (this._attributes = this._mergeValues(this._attributes, array) as Attributes);
   }
 
-  extractBang(object: unknown, ...attributes: unknown[]): void {
-    this._extract(object, attributes);
+  async extractBang(object: unknown, ...attributes: unknown[]): Promise<void> {
+    await this._extract(object, attributes);
   }
 
-  call(object: unknown, ...args: unknown[]): unknown {
+  async call(object: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     if (block) {
-      return this.arrayBang(object, block);
+      return await this.arrayBang(object, block);
     } else {
-      return this._extract(object, args);
+      return await this._extract(object, args);
     }
   }
 
-  nilBang(): null {
+  async nilBang(): Promise<null> {
     return (this._attributes = null);
   }
 
-  nullBang(): null {
-    return this.nilBang();
+  async nullBang(): Promise<null> {
+    return await this.nilBang();
   }
 
   attributesBang(): Attributes {
     return this._attributes;
   }
 
-  mergeBang(object: unknown): unknown {
+  async mergeBang(object: unknown): Promise<unknown> {
     const hashOrArray = object instanceof Jbuilder ? object.attributesBang() : object;
     return (this._attributes = this._mergeValues(
       this._attributes,
@@ -184,12 +192,12 @@ export class Jbuilder {
   }
 
   /** @internal */
-  methodMissing(name: string, ...args: unknown[]): unknown {
-    return this.setBang(name, ...args);
+  async methodMissing(name: string, ...args: unknown[]): Promise<unknown> {
+    return await this.setBang(name, ...args);
   }
 
   /** @internal */
-  protected _extract(object: unknown, attributes: unknown[]): void {
+  protected async _extract(object: unknown, attributes: unknown[]): Promise<void> {
     if (isPlainObject(object)) {
       this._extractHashValues(object, attributes);
     } else {
@@ -210,14 +218,14 @@ export class Jbuilder {
   }
 
   /** @internal */
-  protected _mergeBlock(key: unknown, block: () => unknown): unknown {
+  protected async _mergeBlock(key: unknown, block: () => unknown): Promise<unknown> {
     const currentValue = this._isBlank()
       ? BLANK
       : Object.hasOwn(this._attributes as object, this._key(key))
         ? (this._attributes as Record<string, unknown>)[this._key(key)]
         : BLANK;
     if (currentValue == null) throw NullError.build(key);
-    const newValue = this._scope(block);
+    const newValue = await this._scope(block);
     return this._mergeValues(currentValue, newValue);
   }
 
@@ -274,14 +282,17 @@ export class Jbuilder {
   }
 
   /** @internal */
-  protected _mapCollection(collection: unknown, block: Block): unknown[] {
-    return (collection as { map(fn: (element: unknown) => unknown): unknown[] })
-      .map((element: unknown) => this._scope(() => block(element as never)))
-      .filter((element) => element !== BLANK);
+  protected async _mapCollection(collection: unknown, block: Block): Promise<unknown[]> {
+    const scopes = (collection as { map(fn: (element: unknown) => unknown): unknown[] }).map(
+      (element: unknown) => () => this._scope(() => block(element as never)),
+    ) as (() => Promise<Attributes>)[];
+    const results: unknown[] = [];
+    for (const scope of scopes) results.push(await scope());
+    return results.filter((element) => element !== BLANK);
   }
 
   /** @internal */
-  protected _scope(block: () => unknown): Attributes {
+  protected async _scope(block: () => unknown): Promise<Attributes> {
     const [parentAttributes, parentFormatter, parentDeepFormatKeys] = [
       this._attributes,
       this._keyFormatter,
@@ -289,7 +300,7 @@ export class Jbuilder {
     ];
     this._attributes = BLANK;
     try {
-      block();
+      await block();
       return this._attributes;
     } finally {
       [this._attributes, this._keyFormatter, this._deepFormatKeys] = [

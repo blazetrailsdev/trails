@@ -9,8 +9,8 @@ import { Jbuilder } from "../lib/jbuilder.js";
 type Json = Jbuilder;
 type Result = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const jbuild = (...args: ConstructorParameters<typeof Jbuilder>): Result =>
-  new Jbuilder(...args).attributesBang();
+const jbuild = async (...args: Parameters<typeof Jbuilder.new>): Promise<Result> =>
+  (await Jbuilder.new(...(args as []))).attributesBang();
 
 const Comment = Struct.new("content", "id");
 
@@ -67,79 +67,79 @@ describe("JbuilderTest", () => {
     Jbuilder._keyFormatter = null;
   });
 
-  it("single key", () => {
-    const result = jbuild((json: Json) => {
-      json.content("hello");
+  it("single key", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.content("hello");
     });
 
     expect(result["content"]).toEqual("hello");
   });
 
-  it("single key with false value", () => {
-    const result = jbuild((json: Json) => {
-      json.content(false);
+  it("single key with false value", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.content(false);
     });
 
     expect(result["content"]).toEqual(false);
   });
 
-  it("single key with nil value", () => {
-    const result = jbuild((json: Json) => {
-      json.content(null);
+  it("single key with nil value", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.content(null);
     });
 
     expect(Object.hasOwn(result, "content")).toBeTruthy();
     expect(result["content"]).toBeNull();
   });
 
-  it("multiple keys", () => {
-    const result = jbuild((json: Json) => {
-      json.title("hello");
-      json.content("world");
+  it("multiple keys", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.title("hello");
+      await json.content("world");
     });
 
     expect(result["title"]).toEqual("hello");
     expect(result["content"]).toEqual("world");
   });
 
-  it("extracting from object", () => {
+  it("extracting from object", async () => {
     const person = new (Struct.new("name", "age"))("David", 32);
 
-    const result = jbuild((json: Json) => {
-      json.extractBang(person, "name", "age");
+    const result = await jbuild(async (json: Json) => {
+      await json.extractBang(person, "name", "age");
     });
 
     expect(result["name"]).toEqual("David");
     expect(result["age"]).toEqual(32);
   });
 
-  it("extracting from object using call style", () => {
+  it("extracting from object using call style", async () => {
     const person = new (Struct.new("name", "age"))("David", 32);
 
-    const result = jbuild((json: Json) => {
-      json.call(person, "name", "age");
+    const result = await jbuild(async (json: Json) => {
+      await json.call(person, "name", "age");
     });
 
     expect(result["name"]).toEqual("David");
     expect(result["age"]).toEqual(32);
   });
 
-  it("extracting from hash", () => {
+  it("extracting from hash", async () => {
     const person = { name: "Jim", age: 34 };
 
-    const result = jbuild((json: Json) => {
-      json.extractBang(person, "name", "age");
+    const result = await jbuild(async (json: Json) => {
+      await json.extractBang(person, "name", "age");
     });
 
     expect(result["name"]).toEqual("Jim");
     expect(result["age"]).toEqual(34);
   });
 
-  it("nesting single child with block", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.name("David");
-        json.age(32);
+  it("nesting single child with block", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.name("David");
+        await json.age(32);
       });
     });
 
@@ -147,24 +147,24 @@ describe("JbuilderTest", () => {
     expect(result["author"]["age"]).toEqual(32);
   });
 
-  it("empty block handling", () => {
-    const result = jbuild((json: Json) => {
-      json.foo("bar");
-      json.author(() => {});
+  it("empty block handling", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.foo("bar");
+      await json.author(async () => {});
     });
 
     expect(result["foo"]).toEqual("bar");
     expect(!Object.hasOwn(result, "author")).toBeTruthy();
   });
 
-  it("blocks are additive", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.name("David");
+  it("blocks are additive", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.name("David");
       });
 
-      json.author(() => {
-        json.age(32);
+      await json.author(async () => {
+        await json.age(32);
       });
     });
 
@@ -172,17 +172,17 @@ describe("JbuilderTest", () => {
     expect(result["author"]["age"]).toEqual(32);
   });
 
-  it("nested blocks are additive", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.name(() => {
-          json.first("David");
+  it("nested blocks are additive", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.name(async () => {
+          await json.first("David");
         });
       });
 
-      json.author(() => {
-        json.name(() => {
-          json.last("Heinemeier Hansson");
+      await json.author(async () => {
+        await json.name(async () => {
+          await json.last("Heinemeier Hansson");
         });
       });
     });
@@ -191,62 +191,62 @@ describe("JbuilderTest", () => {
     expect(result["author"]["name"]["last"]).toEqual("Heinemeier Hansson");
   });
 
-  it("support merge! method", () => {
-    const result = jbuild((json: Json) => {
-      json.mergeBang({ foo: "bar" });
+  it("support merge! method", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.mergeBang({ foo: "bar" });
     });
 
     expect(result["foo"]).toEqual("bar");
   });
 
-  it("support merge! method in a block", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.mergeBang({ name: "Pavel" });
+  it("support merge! method in a block", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.mergeBang({ name: "Pavel" });
       });
     });
 
     expect(result["author"]["name"]).toEqual("Pavel");
   });
 
-  it("support merge! method with Jbuilder instance", () => {
-    const obj = jbuild((json: Json) => {
-      json.foo("bar");
+  it("support merge! method with Jbuilder instance", async () => {
+    const obj = await jbuild(async (json: Json) => {
+      await json.foo("bar");
     });
 
-    const result = jbuild((json: Json) => {
-      json.mergeBang(obj);
+    const result = await jbuild(async (json: Json) => {
+      await json.mergeBang(obj);
     });
 
     expect(result["foo"]).toEqual("bar");
   });
 
-  it("blocks are additive via extract syntax", () => {
+  it("blocks are additive via extract syntax", async () => {
     const person = new Person("Pavel", 27);
 
-    const result = jbuild((json: Json) => {
-      json.author(person, "age");
-      json.author(person, "name");
+    const result = await jbuild(async (json: Json) => {
+      await json.author(person, "age");
+      await json.author(person, "name");
     });
 
     expect(result["author"]["name"]).toEqual("Pavel");
     expect(result["author"]["age"]).toEqual(27);
   });
 
-  it("arrays are additive", () => {
-    const result = jbuild((json: Json) => {
-      json.arrayBang(["foo"]);
-      json.arrayBang(["bar"]);
+  it("arrays are additive", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(["foo"]);
+      await json.arrayBang(["bar"]);
     });
 
     expect(result).toEqual(["foo", "bar"]);
   });
 
-  it("nesting multiple children with block", () => {
-    const result = jbuild((json: Json) => {
-      json.comments(() => {
-        json.childBang(() => json.content("hello"));
-        json.childBang(() => json.content("world"));
+  it("nesting multiple children with block", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(async () => {
+        await json.childBang(async () => await json.content("hello"));
+        await json.childBang(async () => await json.content("world"));
       });
     });
 
@@ -254,22 +254,22 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("nesting single child with inline extract", () => {
+  it("nesting single child with inline extract", async () => {
     const person = new Person("David", 32);
 
-    const result = jbuild((json: Json) => {
-      json.author(person, "name", "age");
+    const result = await jbuild(async (json: Json) => {
+      await json.author(person, "name", "age");
     });
 
     expect(result["author"]["name"]).toEqual("David");
     expect(result["author"]["age"]).toEqual(32);
   });
 
-  it("nesting multiple children from array", () => {
+  it("nesting multiple children from array", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.comments(comments, "content");
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(comments, "content");
     });
 
     expect(Object.keys(result["comments"][0])).toEqual(["content"]);
@@ -277,24 +277,24 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("nesting multiple children from array when child array is empty", () => {
+  it("nesting multiple children from array when child array is empty", async () => {
     const comments: unknown[] = [];
 
-    const result = jbuild((json: Json) => {
-      json.name("Parent");
-      json.comments(comments, "content");
+    const result = await jbuild(async (json: Json) => {
+      await json.name("Parent");
+      await json.comments(comments, "content");
     });
 
     expect(result["name"]).toEqual("Parent");
     expect(result["comments"]).toEqual([]);
   });
 
-  it("nesting multiple children from array with inline loop", () => {
+  it("nesting multiple children from array with inline loop", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.comments(comments, (comment: Result) => {
-        json.content(comment.content);
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(comments, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
@@ -303,21 +303,21 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("handles nil-collections as empty arrays", () => {
-    const result = jbuild((json: Json) => {
-      json.comments(null, (comment: Result) => {
-        json.content(comment.content);
+  it("handles nil-collections as empty arrays", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(null, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
     expect(result["comments"]).toEqual([]);
   });
 
-  it("nesting multiple children from a non-Enumerable that responds to #map", () => {
+  it("nesting multiple children from a non-Enumerable that responds to #map", async () => {
     const comments = new NonEnumerable([new Comment("hello", 1), new Comment("world", 2)]);
 
-    const result = jbuild((json: Json) => {
-      json.comments(comments, "content");
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(comments, "content");
     });
 
     expect(Object.keys(result["comments"][0])).toEqual(["content"]);
@@ -325,12 +325,12 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("nesting multiple children from a non-Enumerable that responds to #map with inline loop", () => {
+  it("nesting multiple children from a non-Enumerable that responds to #map with inline loop", async () => {
     const comments = new NonEnumerable([new Comment("hello", 1), new Comment("world", 2)]);
 
-    const result = jbuild((json: Json) => {
-      json.comments(comments, (comment: Result) => {
-        json.content(comment.content);
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(comments, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
@@ -339,22 +339,22 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("array! casts array-like objects to array before merging", () => {
+  it("array! casts array-like objects to array before merging", async () => {
     const wrappedArray = new VeryBasicWrapper(["foo", "bar"]);
 
-    const result = jbuild((json: Json) => {
-      json.arrayBang(wrappedArray);
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(wrappedArray);
     });
 
     expect(result).toEqual(["foo", "bar"]);
   });
 
-  it("nesting multiple children from array with inline loop on root", () => {
+  it("nesting multiple children from array with inline loop on root", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.call(comments, (comment: Result) => {
-        json.content(comment.content);
+    const result = await jbuild(async (json: Json) => {
+      await json.call(comments, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
@@ -362,15 +362,15 @@ describe("JbuilderTest", () => {
     expect(result[1]["content"]).toEqual("world");
   });
 
-  it("array nested inside nested hash", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.name("David");
-        json.age(32);
+  it("array nested inside nested hash", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.name("David");
+        await json.age(32);
 
-        json.comments(() => {
-          json.childBang(() => json.content("hello"));
-          json.childBang(() => json.content("world"));
+        await json.comments(async () => {
+          await json.childBang(async () => await json.content("hello"));
+          await json.childBang(async () => await json.content("world"));
         });
       });
     });
@@ -379,13 +379,13 @@ describe("JbuilderTest", () => {
     expect(result["author"]["comments"][1]["content"]).toEqual("world");
   });
 
-  it("array nested inside array", () => {
-    const result = jbuild((json: Json) => {
-      json.comments(() => {
-        json.childBang(() => {
-          json.authors(() => {
-            json.childBang(() => {
-              json.name("david");
+  it("array nested inside array", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.comments(async () => {
+        await json.childBang(async () => {
+          await json.authors(async () => {
+            await json.childBang(async () => {
+              await json.name("david");
             });
           });
         });
@@ -395,14 +395,14 @@ describe("JbuilderTest", () => {
     expect(result["comments"][0]["authors"][0]["name"]).toEqual("david");
   });
 
-  it("directly set an array nested in another array", () => {
+  it("directly set an array nested in another array", async () => {
     const data = [{ department: "QA", not_in_json: "hello", names: ["John", "David"] }];
 
-    const result = jbuild((json: Json) => {
-      json.arrayBang(data, (object: Result) => {
-        json.department(object["department"]);
-        json.names(() => {
-          json.arrayBang(object["names"]);
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(data, async (object: Result) => {
+        await json.department(object["department"]);
+        await json.names(async () => {
+          await json.arrayBang(object["names"]);
         });
       });
     });
@@ -411,36 +411,36 @@ describe("JbuilderTest", () => {
     expect(!Object.hasOwn(result[0], "not_in_json")).toBeTruthy();
   });
 
-  it("nested jbuilder objects", () => {
-    const toNest = new Jbuilder((json: Json) => json.nested_value("Nested Test"));
+  it("nested jbuilder objects", async () => {
+    const toNest = await Jbuilder.new(async (json: Json) => await json.nested_value("Nested Test"));
 
-    const result = jbuild((json: Json) => {
-      json.value("Test");
-      json.nested(toNest);
+    const result = await jbuild(async (json: Json) => {
+      await json.value("Test");
+      await json.nested(toNest);
     });
 
     const expected = { value: "Test", nested: { nested_value: "Nested Test" } };
     expect(result).toEqual(expected);
   });
 
-  it("nested jbuilder object via set!", () => {
-    const toNest = new Jbuilder((json: Json) => json.nested_value("Nested Test"));
+  it("nested jbuilder object via set!", async () => {
+    const toNest = await Jbuilder.new(async (json: Json) => await json.nested_value("Nested Test"));
 
-    const result = jbuild((json: Json) => {
-      json.value("Test");
-      json.setBang("nested", toNest);
+    const result = await jbuild(async (json: Json) => {
+      await json.value("Test");
+      await json.setBang("nested", toNest);
     });
 
     const expected = { value: "Test", nested: { nested_value: "Nested Test" } };
     expect(result).toEqual(expected);
   });
 
-  it("top-level array", () => {
+  it("top-level array", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.arrayBang(comments, (comment: Result) => {
-        json.content(comment.content);
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(comments, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
@@ -448,12 +448,12 @@ describe("JbuilderTest", () => {
     expect(result[1]["content"]).toEqual("world");
   });
 
-  it("it allows using next in array block to skip value", () => {
+  it("it allows using next in array block to skip value", async () => {
     const comments = [new Comment("hello", 1), new Comment("skip", 2), new Comment("world", 3)];
-    const result = jbuild((json: Json) => {
-      json.arrayBang(comments, (comment: Result) => {
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(comments, async (comment: Result) => {
         if (comment.id === 2) return;
-        json.content(comment.content);
+        await json.content(comment.content);
       });
     });
 
@@ -462,11 +462,11 @@ describe("JbuilderTest", () => {
     expect(result[1]["content"]).toEqual("world");
   });
 
-  it("extract attributes directly from array", () => {
+  it("extract attributes directly from array", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.arrayBang(comments, "content", "id");
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(comments, "content", "id");
     });
 
     expect(result[0]["content"]).toEqual("hello");
@@ -475,31 +475,31 @@ describe("JbuilderTest", () => {
     expect(result[1]["id"]).toEqual(2);
   });
 
-  it("empty top-level array", () => {
+  it("empty top-level array", async () => {
     const comments: unknown[] = [];
 
-    const result = jbuild((json: Json) => {
-      json.arrayBang(comments, (comment: Result) => {
-        json.content(comment.content);
+    const result = await jbuild(async (json: Json) => {
+      await json.arrayBang(comments, async (comment: Result) => {
+        await json.content(comment.content);
       });
     });
 
     expect(result).toEqual([]);
   });
 
-  it("dynamically set a key/value", () => {
-    const result = jbuild((json: Json) => {
-      json.setBang("each", "stuff");
+  it("dynamically set a key/value", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.setBang("each", "stuff");
     });
 
     expect(result["each"]).toEqual("stuff");
   });
 
-  it("dynamically set a key/nested child with block", () => {
-    const result = jbuild((json: Json) => {
-      json.setBang("author", () => {
-        json.name("David");
-        json.age(32);
+  it("dynamically set a key/nested child with block", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.setBang("author", async () => {
+        await json.name("David");
+        await json.age(32);
       });
     });
 
@@ -507,11 +507,11 @@ describe("JbuilderTest", () => {
     expect(result["author"]["age"]).toEqual(32);
   });
 
-  it("dynamically sets a collection", () => {
+  it("dynamically sets a collection", async () => {
     const comments = [new Comment("hello", 1), new Comment("world", 2)];
 
-    const result = jbuild((json: Json) => {
-      json.setBang("comments", comments, "content");
+    const result = await jbuild(async (json: Json) => {
+      await json.setBang("comments", comments, "content");
     });
 
     expect(Object.keys(result["comments"][0])).toEqual(["content"]);
@@ -519,9 +519,9 @@ describe("JbuilderTest", () => {
     expect(result["comments"][1]["content"]).toEqual("world");
   });
 
-  it("query like object", () => {
-    const result = jbuild((json: Json) => {
-      json.relations(new RelationMock(), "name", "age");
+  it("query like object", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.relations(new RelationMock(), "name", "age");
     });
 
     expect(result["relations"].length).toEqual(2);
@@ -529,36 +529,36 @@ describe("JbuilderTest", () => {
     expect(result["relations"][1]["age"]).toEqual(50);
   });
 
-  it("initialize via options hash", () => {
-    const jbuilder = new Jbuilder({ keyFormatter: 1 as never, ignoreNil: 2 as never });
+  it("initialize via options hash", async () => {
+    const jbuilder = await Jbuilder.new({ keyFormatter: 1 as never, ignoreNil: 2 as never });
     expect((jbuilder as Result)._keyFormatter).toEqual(1);
     expect((jbuilder as Result)._ignoreNil).toEqual(2);
   });
 
-  it("key_format! with parameter", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: ["lower"] });
-      json.camel_style("for JS");
+  it("key_format! with parameter", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: ["lower"] });
+      await json.camel_style("for JS");
     });
 
     expect(Object.keys(result)).toEqual(["camelStyle"]);
   });
 
-  it("key_format! with parameter not as an array", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.camel_style("for JS");
+  it("key_format! with parameter not as an array", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.camel_style("for JS");
     });
 
     expect(Object.keys(result)).toEqual(["camelStyle"]);
   });
 
-  it("key_format! propagates to child elements", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang("upcase");
-      json.level1("one");
-      json.level2(() => {
-        json.value("two");
+  it("key_format! propagates to child elements", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang("upcase");
+      await json.level1("one");
+      await json.level2(async () => {
+        await json.value("two");
       });
     });
 
@@ -566,26 +566,26 @@ describe("JbuilderTest", () => {
     expect(result["LEVEL2"]["VALUE"]).toEqual("two");
   });
 
-  it("key_format! resets after child element", () => {
-    const result = jbuild((json: Json) => {
-      json.level2(() => {
-        json.keyFormatBang("upcase");
-        json.value("two");
+  it("key_format! resets after child element", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.level2(async () => {
+        await json.keyFormatBang("upcase");
+        await json.value("two");
       });
-      json.level1("one");
+      await json.level1("one");
     });
 
     expect(result["level2"]["VALUE"]).toEqual("two");
     expect(result["level1"]).toEqual("one");
   });
 
-  it("key_format! can be changed in child elements", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
+  it("key_format! can be changed in child elements", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
 
-      json.level_one(() => {
-        json.keyFormatBang("upcase");
-        json.value("two");
+      await json.level_one(async () => {
+        await json.keyFormatBang("upcase");
+        await json.value("two");
       });
     });
 
@@ -593,14 +593,14 @@ describe("JbuilderTest", () => {
     expect(Object.keys(result["levelOne"])).toEqual(["VALUE"]);
   });
 
-  it("key_format! can be changed in array!", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
+  it("key_format! can be changed in array!", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
 
-      json.level_one(() => {
-        json.arrayBang([{ value: "two" }], (object: Result) => {
-          json.keyFormatBang("upcase");
-          json.value(object["value"]);
+      await json.level_one(async () => {
+        await json.arrayBang([{ value: "two" }], async (object: Result) => {
+          await json.keyFormatBang("upcase");
+          await json.value(object["value"]);
         });
       });
     });
@@ -609,67 +609,67 @@ describe("JbuilderTest", () => {
     expect(Object.keys(result["levelOne"][0])).toEqual(["VALUE"]);
   });
 
-  it("key_format! with no parameter", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang("upcase");
-      json.lower("Value");
+  it("key_format! with no parameter", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang("upcase");
+      await json.lower("Value");
     });
 
     expect(Object.keys(result)).toEqual(["LOWER"]);
   });
 
-  it("key_format! with multiple steps", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang("upcase", "pluralize");
-      json.pill("foo");
+  it("key_format! with multiple steps", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang("upcase", "pluralize");
+      await json.pill("foo");
     });
 
     expect(Object.keys(result)).toEqual(["PILLs"]);
   });
 
-  it("key_format! with lambda/proc", () => {
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang((key: string) => key + " and friends");
-      json.oats("foo");
+  it("key_format! with lambda/proc", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang((key: string) => key + " and friends");
+      await json.oats("foo");
     });
 
     expect(Object.keys(result)).toEqual(["oats and friends"]);
   });
 
-  it("key_format! is not applied deeply by default", () => {
+  it("key_format! is not applied deeply by default", async () => {
     const names = { first_name: "camel", last_name: "case" };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.setBang("all_names", names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.setBang("all_names", names);
     });
 
     expect(Object.keys(result["allNames"])).toEqual(["first_name", "last_name"]);
   });
 
-  it("applying key_format! deeply can be enabled per scope", () => {
+  it("applying key_format! deeply can be enabled per scope", async () => {
     const names = { first_name: "camel", last_name: "case" };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.scope(() => {
-        json.deepFormatKeysBang();
-        json.setBang("all_names", names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.scope(async () => {
+        await json.deepFormatKeysBang();
+        await json.setBang("all_names", names);
       });
-      json.setBang("all_names", names);
+      await json.setBang("all_names", names);
     });
 
     expect(Object.keys(result["scope"]["allNames"])).toEqual(["firstName", "lastName"]);
     expect(Object.keys(result["allNames"])).toEqual(["first_name", "last_name"]);
   });
 
-  it("applying key_format! deeply can be disabled per scope", () => {
+  it("applying key_format! deeply can be disabled per scope", async () => {
     const names = { first_name: "camel", last_name: "case" };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.setBang("all_names", names);
-      json.scope(() => {
-        json.deepFormatKeysBang(false);
-        json.setBang("all_names", names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.setBang("all_names", names);
+      await json.scope(async () => {
+        await json.deepFormatKeysBang(false);
+        await json.setBang("all_names", names);
       });
     });
 
@@ -677,199 +677,199 @@ describe("JbuilderTest", () => {
     expect(Object.keys(result["scope"]["allNames"])).toEqual(["first_name", "last_name"]);
   });
 
-  it("applying key_format! deeply can be enabled globally", () => {
+  it("applying key_format! deeply can be enabled globally", async () => {
     const names = { first_name: "camel", last_name: "case" };
 
     Jbuilder.deepFormatKeys(true);
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.setBang("all_names", names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.setBang("all_names", names);
     });
 
     expect(Object.keys(result["allNames"])).toEqual(["firstName", "lastName"]);
     Jbuilder._deepFormatKeys = false;
   });
 
-  it("deep key_format! with merge!", () => {
+  it("deep key_format! with merge!", async () => {
     const hash = { camel_style: "for JS" };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.mergeBang(hash);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.mergeBang(hash);
     });
 
     expect(Object.keys(result)).toEqual(["camelStyle"]);
   });
 
-  it("deep key_format! with merge! deep", () => {
+  it("deep key_format! with merge! deep", async () => {
     const hash = { camel_style: { sub_attr: "for JS" } };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.mergeBang(hash);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.mergeBang(hash);
     });
 
     expect(Object.keys(result["camelStyle"])).toEqual(["subAttr"]);
   });
 
-  it("deep key_format! with set! array of hashes", () => {
+  it("deep key_format! with set! array of hashes", async () => {
     const names = [{ first_name: "camel", last_name: "case" }];
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.setBang("names", names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.setBang("names", names);
     });
 
     expect(Object.keys(result["names"][0])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! with set! extracting hash from object", () => {
+  it("deep key_format! with set! extracting hash from object", async () => {
     const comment = new (Struct.new("author"))({ first_name: "camel", last_name: "case" });
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.setBang("comment", comment, "author");
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.setBang("comment", comment, "author");
     });
 
     expect(Object.keys(result["comment"]["author"])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! with array! of hashes", () => {
+  it("deep key_format! with array! of hashes", async () => {
     const names = [{ first_name: "camel", last_name: "case" }];
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.arrayBang(names);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.arrayBang(names);
     });
 
     expect(Object.keys(result[0])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! with merge! array of hashes", () => {
+  it("deep key_format! with merge! array of hashes", async () => {
     const names = [{ first_name: "camel", last_name: "case" }];
     const newNames = [{ first_name: "snake", last_name: "case" }];
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.arrayBang(names);
-      json.mergeBang(newNames);
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.arrayBang(names);
+      await json.mergeBang(newNames);
     });
 
     expect(Object.keys(result[1])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! is applied to hash extracted from object", () => {
+  it("deep key_format! is applied to hash extracted from object", async () => {
     const comment = new (Struct.new("author"))({ first_name: "camel", last_name: "case" });
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.extractBang(comment, "author");
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.extractBang(comment, "author");
     });
 
     expect(Object.keys(result["author"])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! is applied to hash extracted from hash", () => {
+  it("deep key_format! is applied to hash extracted from hash", async () => {
     const comment = { author: { first_name: "camel", last_name: "case" } };
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.extractBang(comment, "author");
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.extractBang(comment, "author");
     });
 
     expect(Object.keys(result["author"])).toEqual(["firstName", "lastName"]);
   });
 
-  it("deep key_format! is applied to hash extracted directly from array", () => {
+  it("deep key_format! is applied to hash extracted directly from array", async () => {
     const comments = [new (Struct.new("author"))({ first_name: "camel", last_name: "case" })];
-    const result = jbuild((json: Json) => {
-      json.keyFormatBang({ camelize: "lower" });
-      json.deepFormatKeysBang();
-      json.arrayBang(comments, "author");
+    const result = await jbuild(async (json: Json) => {
+      await json.keyFormatBang({ camelize: "lower" });
+      await json.deepFormatKeysBang();
+      await json.arrayBang(comments, "author");
     });
 
     expect(Object.keys(result[0]["author"])).toEqual(["firstName", "lastName"]);
   });
 
-  it("default key_format!", () => {
+  it("default key_format!", async () => {
     Jbuilder.keyFormat({ camelize: "lower" });
-    const result = jbuild((json: Json) => json.camel_style("for JS"));
+    const result = await jbuild(async (json: Json) => await json.camel_style("for JS"));
     expect(Object.keys(result)).toEqual(["camelStyle"]);
   });
 
-  it("use default key formatter when configured", () => {
+  it("use default key formatter when configured", async () => {
     Jbuilder.keyFormat();
-    jbuild((json: Json) => json.key("value"));
+    await jbuild(async (json: Json) => await json.key("value"));
     const formatter = Jbuilder._keyFormatter;
     const cache = (formatter as Result)._cache as Map<unknown, string>;
     expect([...cache.keys()]).toContainEqual("key");
   });
 
-  it("ignore_nil! without a parameter", () => {
-    const result = jbuild((json: Json) => {
-      json.ignoreNilBang();
-      json.test(null);
+  it("ignore_nil! without a parameter", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.ignoreNilBang();
+      await json.test(null);
     });
 
     expect(Object.keys(result)).toBeEmpty();
   });
 
-  it("ignore_nil! with parameter", () => {
-    let result = jbuild((json: Json) => {
-      json.ignoreNilBang(true);
-      json.name("Bob");
-      json.dne(null);
+  it("ignore_nil! with parameter", async () => {
+    let result = await jbuild(async (json: Json) => {
+      await json.ignoreNilBang(true);
+      await json.name("Bob");
+      await json.dne(null);
     });
 
     expect(Object.keys(result)).toEqual(["name"]);
 
-    result = jbuild((json: Json) => {
-      json.ignoreNilBang(false);
-      json.name("Bob");
-      json.dne(null);
+    result = await jbuild(async (json: Json) => {
+      await json.ignoreNilBang(false);
+      await json.name("Bob");
+      await json.dne(null);
     });
 
     expect(Object.keys(result)).toEqual(["name", "dne"]);
   });
 
-  it("default ignore_nil!", () => {
+  it("default ignore_nil!", async () => {
     Jbuilder.ignoreNil();
 
-    const result = jbuild((json: Json) => {
-      json.name("Bob");
-      json.dne(null);
+    const result = await jbuild(async (json: Json) => {
+      await json.name("Bob");
+      await json.dne(null);
     });
 
     expect(Object.keys(result)).toEqual(["name"]);
     Jbuilder._ignoreNil = false;
   });
 
-  it("nil!", () => {
-    const result = jbuild((json: Json) => {
-      json.key("value");
-      json.nilBang();
+  it("nil!", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.key("value");
+      await json.nilBang();
     });
 
     expect(result).toBeNull();
   });
 
-  it("null!", () => {
-    const result = jbuild((json: Json) => {
-      json.key("value");
-      json.nullBang();
+  it("null!", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.key("value");
+      await json.nullBang();
     });
 
     expect(result).toBeNull();
   });
 
-  it("null! in a block", () => {
-    const result = jbuild((json: Json) => {
-      json.author(() => {
-        json.name("David");
+  it("null! in a block", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.author(async () => {
+        await json.name("David");
       });
 
-      json.author(() => {
-        json.nullBang();
+      await json.author(async () => {
+        await json.nullBang();
       });
     });
 
@@ -877,81 +877,83 @@ describe("JbuilderTest", () => {
     expect(result["author"]).toBeNull();
   });
 
-  it("empty attributes respond to empty?", () => {
-    const attributes = new Jbuilder().attributesBang() as Result;
+  it("empty attributes respond to empty?", async () => {
+    const attributes = (await Jbuilder.new()).attributesBang() as Result;
     expect(Object.keys(attributes).length === 0).toBeTruthy();
     expect(isBlank(attributes)).toBeTruthy();
     expect(!isPresent(attributes)).toBeTruthy();
   });
 
-  it("throws ArrayError when trying to add a key to an array", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.arrayBang(["foo", "bar"]);
-        json.fizz("buzz");
+  it("throws ArrayError when trying to add a key to an array", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.arrayBang(["foo", "bar"]);
+        await json.fizz("buzz");
       }),
-    ).toThrow(Jbuilder.ArrayError);
+    ).rejects.toThrow(Jbuilder.ArrayError);
   });
 
-  it("throws NullError when trying to add properties to null", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.nullBang();
-        json.foo("bar");
+  it("throws NullError when trying to add properties to null", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.nullBang();
+        await json.foo("bar");
       }),
-    ).toThrow(Jbuilder.NullError);
+    ).rejects.toThrow(Jbuilder.NullError);
   });
 
-  it("throws NullError when trying to add properties to null using block syntax", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.author(() => {
-          json.nullBang();
+  it("throws NullError when trying to add properties to null using block syntax", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.author(async () => {
+          await json.nullBang();
         });
 
-        json.author(() => {
-          json.name("Pavel");
+        await json.author(async () => {
+          await json.name("Pavel");
         });
       }),
-    ).toThrow(Jbuilder.NullError);
+    ).rejects.toThrow(Jbuilder.NullError);
   });
 
-  it("throws MergeError when trying to merge array with non-empty hash", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.name("Daniel");
-        json.mergeBang([]);
+  it("throws MergeError when trying to merge array with non-empty hash", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.name("Daniel");
+        await json.mergeBang([]);
       }),
-    ).toThrow(Jbuilder.MergeError);
+    ).rejects.toThrow(Jbuilder.MergeError);
   });
 
-  it("throws MergeError when trying to merge hash with array", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.arrayBang();
-        json.mergeBang({});
+  it("throws MergeError when trying to merge hash with array", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.arrayBang();
+        await json.mergeBang({});
       }),
-    ).toThrow(Jbuilder.MergeError);
+    ).rejects.toThrow(Jbuilder.MergeError);
   });
 
-  it("throws MergeError when trying to merge invalid objects", () => {
-    expect(() =>
-      jbuild((json: Json) => {
-        json.name("Daniel");
-        json.mergeBang("Nope");
+  it("throws MergeError when trying to merge invalid objects", async () => {
+    await expect(
+      jbuild(async (json: Json) => {
+        await json.name("Daniel");
+        await json.mergeBang("Nope");
       }),
-    ).toThrow(Jbuilder.MergeError);
+    ).rejects.toThrow(Jbuilder.MergeError);
   });
 
-  it("respects JSON encoding customizations", () => {
+  it("respects JSON encoding customizations", async () => {
     const result = JSON.parse(
-      Jbuilder.encode((json: Json) => json.time(Time.parse("2018-05-13 11:51:00.485 -0400"))),
+      await Jbuilder.encode(
+        async (json: Json) => await json.time(Time.parse("2018-05-13 11:51:00.485 -0400")),
+      ),
     );
     expect(result["time"]).toEqual("2018-05-13T11:51:00.485-04:00");
   });
 
-  it("encode forwards options to new", () => {
-    Jbuilder.encode({ keyFormatter: 1 as never, ignoreNil: 2 as never }, (json: Json) => {
+  it("encode forwards options to new", async () => {
+    await Jbuilder.encode({ keyFormatter: 1 as never, ignoreNil: 2 as never }, (json: Json) => {
       expect((json as Result)._keyFormatter).toEqual(1);
       expect((json as Result)._ignoreNil).toEqual(2);
     });
