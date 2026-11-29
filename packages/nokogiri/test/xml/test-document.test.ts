@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
+import type {} from "@blazetrails/vitest-matchers";
 import { Dir, Pathname } from "@blazetrails/ruby-compat";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { XmlNode } from "../../lib/xml/node.js";
