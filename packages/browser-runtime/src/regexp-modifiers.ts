@@ -96,19 +96,6 @@ function rewrite(source: string, fold: boolean, dotAll: boolean): string {
   return out;
 }
 
-/**
- * Rewrites each modifier group in `source` (`(?i-ms:…)`) into a plain `(?:…)`
- * group, writing into its source the `i` and `s` in effect there: the
- * enclosing groups' set, plus what the group turns on, less what it turns off.
- * Under `i` a cased letter, including a `\xHH`, `\uHHHH` or `\u{…}` escape of
- * one, becomes a class of both cases, and a range of ASCII letters gains its
- * other-case range; under `s` a `.` outside a class becomes `[^]`.
- *
- * Not reproduced: a group that turns off a flag the whole pattern carries (the
- * pattern's own flags still apply inside it), `m`, a backreference's
- * case-insensitive match, a property escape such as `\p{Lu}`, and a range
- * outside ASCII letters, each of which keeps its case-sensitive meaning.
- */
 export function rewriteModifiers(source: string): string {
   return rewrite(source, false, false);
 }
@@ -122,16 +109,6 @@ function hasModifiers(): boolean {
   }
 }
 
-/**
- * Regex modifier groups, `(?i-ms:…)`, are ES2025. ruby-compat's `rbRegToS`
- * (Ruby's `Regexp#to_s`) writes them, and ActiveRecord's `READ_QUERY` and the
- * router build patterns from it, so on Safari before 26 trails throws
- * `SyntaxError` while it loads. On such an engine this wraps `RegExp` so a
- * pattern passed to it as a string has its modifier groups rewritten by
- * {@link rewriteModifiers} first. A regex literal is parsed by the engine
- * before any wrapper runs, so a literal holding a modifier group is still a
- * `SyntaxError` there.
- */
 export function installRegExpModifiers(): void {
   if (hasModifiers()) return;
   const Native = RegExp;

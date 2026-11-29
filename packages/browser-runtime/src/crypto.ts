@@ -145,12 +145,6 @@ function cipher(algorithm: string, key: Uint8Array, iv: Uint8Array, decrypt: boo
   return adapter;
 }
 
-/**
- * A synchronous crypto adapter for the browser. Web Crypto is async-only,
- * and trails derives keys (`KeyGenerator`), signs and encrypts cookies
- * (`MessageVerifier`, `MessageEncryptor`, AES-256-GCM) synchronously, as
- * Rails does over OpenSSL; the noble libraries do the same in pure JS.
- */
 export function installCrypto(): void {
   const adapter: CryptoAdapter = {
     randomBytes: (size) => bytes(crypto.getRandomValues(new Uint8Array(size))),

@@ -4,8 +4,7 @@ import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, UserConfig } from "vite";
-import { declarationFiles } from "./scripts/declarations.ts";
-import { FRAMEWORK_ROOT, PACKAGE_NAMES, SEAT_FRAMEWORK_DIR } from "./src/runtime/package-names.ts";
+import { FRAMEWORK_ROOT, PACKAGE_NAMES, SEAT_FRAMEWORK_DIR } from "./src/package-names.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -54,7 +53,7 @@ function trailsPackageUrls(): Plugin {
     resolveId: (id) => (id === "virtual:trails-package-urls" ? PACKAGE_URLS : null),
     async load(id) {
       if (id !== PACKAGE_URLS) return null;
-      const importer = resolve("src/runtime/modules.ts");
+      const importer = resolve("src/modules.ts");
       const entries: Record<string, string> = {};
       for (const name of PACKAGE_NAMES) {
         const resolved = await this.resolve(name, importer);
@@ -69,42 +68,6 @@ function trailsPackageUrls(): Plugin {
       const body = Object.entries(entries).map(([k, v]) => `${JSON.stringify(k)}: ${v}`);
       return `export default {${body.join(", ")}};`;
     },
-  };
-}
-
-const TYPE_CHECK_URL = "\0trails-type-check-url";
-
-/**
- * The type checker's URL as a chunk of the main graph, which the worker
- * imports: a worker bundle shares no chunks, so this way TypeScript and the
- * `.tse` virtualizer are the runtime's own, downloaded once.
- */
-function trailsTypeCheckUrl(): Plugin {
-  let build = false;
-  return {
-    name: "trails-type-check-url",
-    configResolved(config) {
-      build = config.command === "build";
-    },
-    resolveId: (id) => (id === "virtual:trails-type-check-url" ? TYPE_CHECK_URL : null),
-    load(id) {
-      if (id !== TYPE_CHECK_URL) return null;
-      const path = resolve("src/host/type-check.ts");
-      if (!build) return `export default ${JSON.stringify(`/@fs${path}`)};`;
-      const ref = this.emitFile({ type: "chunk", id: path, preserveSignature: "strict" });
-      return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
-    },
-  };
-}
-
-const DECLARATIONS = "\0trails-declarations";
-
-function trailsDeclarations(): Plugin {
-  return {
-    name: "trails-declarations",
-    resolveId: (id) => (id === "virtual:trails-declarations" ? DECLARATIONS : null),
-    load: async (id) =>
-      id === DECLARATIONS ? `export default ${JSON.stringify(await declarationFiles())};` : null,
   };
 }
 
@@ -155,23 +118,45 @@ function offlinePrecache(): Plugin {
   };
 }
 
-/**
- * The Vite config the browser runtime (`src/runtime`) needs, for the
- * playground and for any page that boots an app with it. `from` prefixes the
- * pre-bundled dependencies, as `"@blazetrails/website > "` from outside this
- * package.
- */
+const ASSETS = ["sw.js", "expo-sqlite.js"];
+
+function runtimeAssets(): Plugin {
+  let base = "/";
+  return {
+    name: "trails-runtime-assets",
+    configResolved(config) {
+      base = config.base;
+    },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const name = ASSETS.find((a) => req.url?.split("?")[0] === `${base}${a}`);
+        if (!name) return next();
+        res.setHeader("content-type", "text/javascript; charset=utf-8");
+        res.end(await readFile(resolve(`public/${name}`)));
+      });
+    },
+    async generateBundle() {
+      for (const name of ASSETS) {
+        this.emitFile({
+          type: "asset",
+          fileName: name,
+          source: await readFile(resolve(`public/${name}`)),
+        });
+      }
+    },
+  };
+}
+
 export function runtimeConfig(from = ""): UserConfig {
   return {
     plugins: [
       nodeBuiltinStubs(),
       trailsPackageUrls(),
-      trailsTypeCheckUrl(),
-      trailsDeclarations(),
+      runtimeAssets(),
       importMetaPaths(),
       offlinePrecache(),
     ],
-    worker: { format: "es", plugins: () => [trailsDeclarations()] },
+    worker: { format: "es" },
     resolve: {
       alias: [
         { find: /^node:buffer$/, replacement: "buffer" },
@@ -181,7 +166,7 @@ export function runtimeConfig(from = ""): UserConfig {
         },
         {
           find: "@blazetrails/trails-tsc/plugins/tse",
-          replacement: resolve("../../../packages/trails-tsc/dist/plugins/tse.js"),
+          replacement: resolve("../trails-tsc/dist/plugins/tse.js"),
         },
       ],
     },
@@ -193,6 +178,5 @@ export function runtimeConfig(from = ""): UserConfig {
       ),
       esbuildOptions: { keepNames: true, target: "esnext" },
     },
-    publicDir: resolve("public"),
   };
 }

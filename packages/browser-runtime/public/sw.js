@@ -22,13 +22,17 @@ self.addEventListener("activate", (event) =>
 );
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "sw:precache" && cacheName) event.waitUntil(precache());
+  if (event.data?.type === "sw:precache" && cacheName) {
+    event.waitUntil(precache(event.data.except ?? []));
+  }
 });
 
-async function precache() {
+async function precache(except) {
   const cache = await caches.open(cacheName);
   const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
-  const missing = ["", ...PRECACHE.files].filter((f) => !have.has(`${base}${f}`));
+  const missing = ["", ...PRECACHE.files].filter(
+    (f) => !have.has(`${base}${f}`) && !except.some((prefix) => f.startsWith(prefix)),
+  );
   for (let i = 0; i < missing.length; i += 8) {
     await Promise.allSettled(missing.slice(i, i + 8).map((f) => cache.add(`${base}${f}`)));
   }
@@ -60,11 +64,6 @@ function tabUnder(root, url) {
   return url.pathname.slice(root.length).split("/")[0] || null;
 }
 
-/**
- * The newest runtime frame a tab holds. Nothing is remembered between events:
- * a browser stops an idle worker and starts a fresh one, and each tab runs
- * its own runtime, so the frame is looked up by the `tab` in its URL.
- */
 async function runtimeFor(tab) {
   let found = null;
   let newest = -1;
