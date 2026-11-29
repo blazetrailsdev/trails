@@ -4,6 +4,7 @@ import { Base } from "../../base.js";
 export class AuthenticationGenerator extends Base {
   static {
     this.methodAdded("createFiles");
+    this.methodAdded("compileViews");
   }
 
   async createFiles(): Promise<void> {

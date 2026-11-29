@@ -25,6 +25,7 @@ export class ScaffoldGenerator extends Base {
 
     this.methodAdded("createRootFolder");
     this.methodAdded("copyViewFiles");
+    this.methodAdded("compileViews");
   }
 
   /** @internal */

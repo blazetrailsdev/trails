@@ -8,6 +8,7 @@ export class MailerGenerator extends Base {
     this.argument("actions", { type: "array", default: [], banner: "method method" });
 
     this.methodAdded("copyViewFiles");
+    this.methodAdded("compileViews");
   }
 
   declare actions: string[];

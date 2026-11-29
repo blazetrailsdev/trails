@@ -1,0 +1,47 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { beforeAll, beforeEach, describe, it } from "vitest";
+import { Application } from "../../lib/application.js";
+import "../../lib/trailties/active-record.js";
+import "../../lib/test-unit/trailtie.js";
+import { copyRoutes } from "./generators-test-helper.js";
+import { TestCase } from "../../lib/generators/test-case.js";
+
+class CompiledViewsApp extends Application {}
+class ScaffoldGeneratorCompiledViewsTest extends TestCase {}
+ScaffoldGeneratorCompiledViewsTest.destination(Dir.mktmpdir());
+registerSpecType(/^ScaffoldGeneratorCompiledViewsTest$/, ScaffoldGeneratorCompiledViewsTest);
+let t: TestCase;
+
+beforeAll(async () => {
+  await CompiledViewsApp.instance().loadGenerators();
+  const { ScaffoldGenerator } =
+    await import("../../lib/generators/trails/scaffold/scaffold-generator.js");
+  ScaffoldGeneratorCompiledViewsTest.tests(ScaffoldGenerator);
+});
+
+beforeEach(async (context) => {
+  t = context.testCase as TestCase;
+  t.prepareDestination();
+  File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
+  await copyRoutes.call(t);
+  Dir.mkdir(File.join(t.destinationRoot, ".trails"));
+  Dir.mkdir(File.join(t.destinationRoot, ".trails/views"));
+});
+
+describe("ScaffoldGeneratorCompiledViewsTest", () => {
+  it("compiles the scaffold views into .trails/views", async () => {
+    await t.runGenerator(["post", "title:string"]);
+    for (const view of ["index", "edit", "show", "new", "_form", "_post"]) {
+      await t.assertFile(`.trails/views/posts/${view}.html.tse.js`);
+    }
+  });
+
+  it("removes the compiled scaffold views on revoke", async () => {
+    await t.runGenerator(["post", "title:string"]);
+    await t.assertFile(".trails/views/posts/index.html.tse.js");
+    await t.runGenerator(["post"], { behavior: "revoke" });
+    t.assertNoFile(".trails/views/posts/index.html.tse.js");
+  });
+});
