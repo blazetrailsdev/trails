@@ -41,6 +41,7 @@ export class Message extends ApplicationRecord {
   >;
   declare broadcastAppendTo: (...args: unknown[]) => Promise<void>;
   declare broadcastRemoveTo: (...args: unknown[]) => Promise<void>;
+  declare broadcastReplaceTo: (...args: unknown[]) => Promise<void>;
 
   declare static createWithAttachmentBang: (typeof AttachmentClassMethods)["createWithAttachmentBang"];
   declare static lastPageOf: (typeof PaginationClassMethods)["lastPageOf"];

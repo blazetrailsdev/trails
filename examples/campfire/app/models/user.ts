@@ -32,6 +32,9 @@ export interface UserScopes {
   filteredBy(query: string): UserRelation;
   visibleTo(user: User): UserRelation;
   activeBots(): UserRelation;
+  administrator(): UserRelation;
+  member(): UserRelation;
+  authenticateBy(attributes: Record<string, unknown>): Promise<User | null>;
   withoutBots(): UserRelation;
 }
 
