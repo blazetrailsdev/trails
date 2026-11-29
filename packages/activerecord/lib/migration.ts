@@ -1003,11 +1003,11 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     return result as T;
   }
 
-  async suppressMessages(fn: () => Promise<void>): Promise<void> {
+  async suppressMessages<T>(fn: () => T | Promise<T>): Promise<T> {
     const was = Migration.verbose;
     Migration.verbose = false;
     try {
-      await fn();
+      return await fn();
     } finally {
       Migration.verbose = was;
     }

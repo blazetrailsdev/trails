@@ -44,6 +44,7 @@ export const STEPS: Step[] = [
   ["Block-parameter ratchet", "scripts/api-compare/lint-block-params.ts"],
   ["Predicate-kind ratchet", "scripts/api-compare/lint-predicate-kinds.ts"],
   ["Returns-block ratchet", "scripts/api-compare/report-void-returns.ts --gate"],
+  ["Exports ratchet", "scripts/api-compare/lint-unexported.ts"],
   ["Inlined-from staleness gate", "scripts/api-compare/lint-inlined-from.ts"],
   ["Class-path table gate", "scripts/api-compare/class-paths.ts --check"],
   ["Ambiguous-parent ratchet", "scripts/api-compare/lint-ambiguous-parents.ts"],
