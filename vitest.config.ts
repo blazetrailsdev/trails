@@ -469,16 +469,11 @@ const alias = {
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
-  "@blazetrails/useragent": path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
   "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
-  "@blazetrails/platform-agent": path.resolve(
-    __dirname,
-    "packages/platform-agent/lib/platform-agent.ts",
-  ),
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
-  "@blazetrails/autolink": path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
-  "@blazetrails/addressable": path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  "@blazetrails/geared-pagination/":
+    path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -584,6 +579,26 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/mini-magick$/,
     replacement: path.resolve(__dirname, "packages/mini-magick/lib/mini-magick.ts"),
+  },
+  {
+    find: /^@blazetrails\/useragent$/,
+    replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/platform-agent$/,
+    replacement: path.resolve(__dirname, "packages/platform-agent/lib/platform-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/autolink$/,
+    replacement: path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
+  },
+  {
+    find: /^@blazetrails\/addressable$/,
+    replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  },
+  {
+    find: /^@blazetrails\/geared-pagination$/,
+    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/geared-pagination.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,
@@ -704,6 +719,7 @@ export default defineConfig({
                   "packages/solid-queue/test/**/*.test.ts",
                   "packages/solid-cable/test/**/*.test.ts",
                   "packages/solid-cache/test/**/*.test.ts",
+                  "packages/geared-pagination/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -819,6 +835,7 @@ export default defineConfig({
             "packages/solid-queue/**",
             "packages/solid-cable/**",
             "packages/solid-cache/**",
+            "packages/geared-pagination/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
