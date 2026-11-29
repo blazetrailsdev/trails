@@ -14,6 +14,8 @@ export interface RubyPairing {
   methods: ReadonlyMap<string, boolean>;
   /** `@ivar` names, without `@`, the paired Ruby class sets. */
   ivars: ReadonlySet<string>;
+  /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
+  predicates?: ReadonlySet<string>;
 }
 
 export interface ShapeInput {
@@ -51,7 +53,7 @@ export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
     }
   }
   if (name.endsWith("Q")) {
-    for (const rubyName of ruby.methods.keys()) {
+    for (const rubyName of [...ruby.methods.keys(), ...(ruby.predicates ?? [])]) {
       if (rubyName.endsWith("?") && `${snakeToCamel(rubyName.slice(0, -1))}Q` === name) {
         return "q-suffix";
       }
@@ -133,6 +135,12 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         ? []
         : [...Object.entries(rubyPkg.modules), ...Object.entries(rubyPkg.classes)],
     );
+    const predicates = new Set<string>();
+    for (const info of entities.values()) {
+      for (const m of [...info.instanceMethods, ...info.classMethods]) {
+        if (m.name.endsWith("?")) predicates.add(m.name);
+      }
+    }
     const byTsFile = new Map<string, string[]>();
     for (const [fqn, info] of entities) {
       if (info.file === undefined) continue;
@@ -143,7 +151,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
     }
     const pairingFor = (file: string | undefined, tsName: string | null): RubyPairing => {
       const fqns = file === undefined ? undefined : byTsFile.get(file);
-      if (fqns === undefined) return EMPTY_PAIRING;
+      if (fqns === undefined) return { ...EMPTY_PAIRING, predicates };
       const matching =
         tsName === null ? [] : fqns.filter((fqn) => nameMatches(fqn.split("::").pop()!, tsName));
       const paired = (matching.length > 0 ? matching : fqns).flatMap((fqn) =>
@@ -151,10 +159,10 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       );
       const methods = new Map<string, boolean>();
       for (const info of paired) addMethods(methods, info);
-      return { methods, ivars: new Set(paired.flatMap((info) => info.ivars ?? [])) };
+      return { methods, ivars: new Set(paired.flatMap((info) => info.ivars ?? [])), predicates };
     };
     const pairings = new Map<string, RubyPairing>();
-    const memoPairing = (file: string | undefined, tsName: string): RubyPairing => {
+    const memoPairing = (file: string | undefined, tsName: string | null): RubyPairing => {
       const key = `${file}\0${tsName}`;
       let pairing = pairings.get(key);
       if (pairing === undefined) pairings.set(key, (pairing = pairingFor(file, tsName)));
@@ -167,7 +175,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       }
     }
     for (const [file, fns] of Object.entries(tsPkg.fileFunctions ?? {})) {
-      const pairing = pairingFor(file, null);
+      const pairing = memoPairing(file, null);
       for (const m of fns) m.shape = nameShape(m, pairing);
     }
   }

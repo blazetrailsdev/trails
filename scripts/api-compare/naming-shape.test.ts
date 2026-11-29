@@ -48,6 +48,9 @@ describe("nameShape", () => {
   it("labels a Q-suffixed predicate q-suffix", () => {
     expect(nameShape({ name: "persistedQ" }, pairing({ "persisted?": false }))).toBe("q-suffix");
     expect(nameShape({ name: "fooQ" }, pairing())).toBe("plain");
+    expect(
+      nameShape({ name: "persistedQ" }, { ...pairing(), predicates: new Set(["persisted?"]) }),
+    ).toBe("q-suffix");
   });
 
   it("labels a quoted predicate member quoted-predicate", () => {
