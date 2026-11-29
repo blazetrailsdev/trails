@@ -182,8 +182,11 @@ export class GeneratedAttributeMethods extends Module {
 export interface AttributeMethodsHost {
   new (...args: never[]): unknown;
   name: string;
+  /** @internal */
   _attributeMethodsGenerated?: boolean;
+  /** @internal */
   _aliasAttributesMassGenerated?: boolean;
+  /** @internal */
   _generatedAttributeMethods?: GeneratedAttributeMethods;
   attributeAliases?: Record<string, string>;
   _dangerousAttributeMethods?: Set<string>;

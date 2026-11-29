@@ -397,6 +397,7 @@ export class PostgreSQLAdapter
   private _caseInsensitiveCache: Record<string, boolean> | null = null;
   /** @internal */
   declare _statements: StatementPool;
+  /** @internal */
   _noticeReceiverSqlWarnings: SQLWarning[] = [];
 
   async supportsCheckConstraints(): Promise<boolean> {

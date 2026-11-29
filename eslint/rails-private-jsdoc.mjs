@@ -242,7 +242,18 @@ export function isInstanceMember(node) {
   return node.type === "TSMethodSignature" || node.type === "TSPropertySignature";
 }
 
-function check(context, node, name) {
+/**
+ * Whether `name` mirrors a Ruby `@ivar` an entity projecting onto `rel` sets
+ * (the manifest's `ivarFiles`). An ivar is unreachable from outside the
+ * object in Ruby, so its public TS mirror is `@internal` (RFC 0208). It reads
+ * no `entities` filter: a `…Host` interface carries the ivars of every entity
+ * of its file, as naming-shape.ts pairs it.
+ */
+export function manifestIvar(manifest, rel, name) {
+  return (manifest.ivarFiles?.[rel] ?? []).includes(name);
+}
+
+function check(context, node, name, ivarOnly = false) {
   if (!name) return;
   // For autofix + comment lookup, use the outer ExportNamedDeclaration
   // when present so we insert *before* `export` rather than between
@@ -252,7 +263,11 @@ function check(context, node, name) {
   if (!filename) return;
   const rel = relFromRepoRoot(filename);
   const manifest = loadManifest();
-  if (!manifestTags(manifest, rel, enclosingEntityName(node), name, isInstanceMember(node))) return;
+  const entity = enclosingEntityName(node);
+  const ivar = name.startsWith("_") && manifestIvar(manifest, rel, name);
+  if (!ivar && (ivarOnly || !manifestTags(manifest, rel, entity, name, isInstanceMember(node)))) {
+    return;
+  }
 
   const sourceCode = context.sourceCode ?? context.getSourceCode();
   const { tag, comment } = jsdocHasInternal(target, sourceCode);
@@ -260,7 +275,7 @@ function check(context, node, name) {
 
   context.report({
     node: target,
-    messageId: "missingInternal",
+    messageId: ivar ? "ivarInternal" : "missingInternal",
     data: { name },
     fix(fixer) {
       return fixerInsertInternal(fixer, target, sourceCode, comment);
@@ -280,6 +295,8 @@ const rule = {
     messages: {
       missingInternal:
         "`{{name}}` is private/protected in Rails. Add a `@internal` JSDoc tag so it stays out of the website API reference.",
+      ivarInternal:
+        "`{{name}}` mirrors a Rails instance variable, which is unreachable from outside the object. Add a `@internal` JSDoc tag.",
     },
   },
   create(context) {
@@ -317,6 +334,12 @@ const rule = {
       "TSInterfaceBody > TSMethodSignature"(node) {
         if (node.key?.type !== "Identifier") return;
         check(context, node, node.key.name);
+      },
+      // A `_name` property on a `…Host` interface is an ivar mirror, never a
+      // user-facing option, so it is matched for `ivarFiles` alone.
+      "TSInterfaceBody > TSPropertySignature"(node) {
+        if (node.key?.type !== "Identifier" || !node.key.name.startsWith("_")) return;
+        check(context, node, node.key.name, true);
       },
     };
   },

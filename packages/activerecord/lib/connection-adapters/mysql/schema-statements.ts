@@ -295,6 +295,7 @@ export interface RowFormatHost {
   isMariadb(): boolean;
   readonly databaseVersion: Version | number | Promise<Version | number>;
   queryValue(sql: string, name?: string): Promise<unknown>;
+  /** @internal */
   _defaultRowFormat?: string | null;
 }
 
