@@ -1,3 +1,4 @@
+import type { Time as RubyTime } from "@blazetrails/date";
 import type { Duration } from "@blazetrails/activesupport";
 import {
   type Hash,
@@ -1790,6 +1791,11 @@ ActiveRecord.Base = Base;
 rbDeclareIvar({ prototype: Base }, "@attribute_names", "_attributeNames");
 rbDeclareIvar({ prototype: Base }, "@generated_relation_methods", "_generatedRelationMethods");
 
+export type SerializedJsonRecord<S, O> = {
+  typed: Serialization.RootedJson<S, O>;
+  override: any;
+}[S extends never ? "override" : "typed"];
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
   extends
@@ -1811,7 +1817,7 @@ export interface Base
             }
           >)
       | null,
-  ): Serialization.SerializedJsonRecord<S, O>;
+  ): SerializedJsonRecord<S, O>;
   _touchAttrNames: Set<string> | null;
   _skipDirtyTracking: boolean | null;
   /** @internal */
@@ -2457,7 +2463,7 @@ for (const [name, fn] of [
             dirtyNames,
             dirtyTime,
             (lockNames: string[], lockTime: unknown) =>
-              _Persistence._touchRow.call(this, lockNames, lockTime as any),
+              _Persistence._touchRow.call(this, lockNames, lockTime as RubyTime | null),
           ) as Promise<number>,
       );
     },

@@ -70,14 +70,9 @@ type RootArm<R, J> = R extends string
 
 type Rooted<O, J> = O extends { root: infer R } ? RootArm<R, J> : J;
 
-type RootedJson<M, O> = Typed<
+export type RootedJson<M, O> = Typed<
   M,
   Omit<O, "root">,
   Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>> &
     Thenable<Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>>>
 >;
-
-export type SerializedJsonRecord<S, O> = {
-  typed: RootedJson<S, O>;
-  override: any;
-}[S extends never ? "override" : "typed"];
