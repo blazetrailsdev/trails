@@ -239,7 +239,7 @@ export function assertCalledOnInstanceOf<T>(
     methodName,
     inherited.get
       ? { configurable: true, get: stubbed, set: inherited.set }
-      : { configurable: true, enumerable: true, writable: true, value: stubbed },
+      : { configurable: true, writable: true, value: stubbed },
   );
   rbClearMethodCache();
   const ensure = () => {

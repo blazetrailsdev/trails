@@ -1936,7 +1936,7 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * is written through this function, since a JS `new` expression dispatches to
  * no method. A `new` assigned onto the class at run time is that stub, and is
  * called in place of the constructor; a class body's own `static new` is
- * non-enumerable and is not.
+ * non-enumerable and is not, so a class never declares `new` as a static field.
  *
  * @noRailsEquivalent PERMANENT
  * @inventedArm if — PERMANENT
