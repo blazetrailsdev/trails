@@ -556,8 +556,7 @@ new ResizeObserver(fitPreview).observe(preview.parentElement!);
 const PLAYGROUND_TITLE = document.title;
 let titleWatch: MutationObserver | null = null;
 function showAppTitle() {
-  const doc = preview.contentDocument;
-  const app = doc?.title.trim();
+  const app = preview.contentDocument?.title.trim();
   document.title = app ? `${app} · trails playground` : PLAYGROUND_TITLE;
 }
 
