@@ -681,6 +681,9 @@ describe("TextHelperTest", () => {
       "...very\nvery long\nstring",
     );
 
+    const opts4 = { separator: "_" };
+    expect(excerpt("foo", "foo", opts4)).toBe("foo");
+
     expect(excerpt("This is a beautiful morning", "a", { separator: null })).toBe(
       excerpt("This is a beautiful morning", "a"),
     );
