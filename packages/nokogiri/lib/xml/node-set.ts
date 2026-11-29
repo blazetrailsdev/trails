@@ -90,6 +90,10 @@ export class NodeSet implements Iterable<Node> {
     return this;
   }
 
+  remove(): this {
+    return this.unlink();
+  }
+
   get length(): number {
     return this._list.length;
   }
@@ -124,7 +128,7 @@ export class NodeSet implements Iterable<Node> {
   }
 
   /** @missingRailsArgs join — PERMANENT */
-  toHtml(options: { saveWith?: number } = {}): string {
+  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
     return this.map((node) => node.toHtml(options)).join("");
   }
 

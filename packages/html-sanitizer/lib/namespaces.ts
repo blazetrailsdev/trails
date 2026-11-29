@@ -17,7 +17,8 @@ export interface VendorMethods {
   readonly whiteListSanitizer: typeof HTML4SafeListSanitizer | typeof HTML5SafeListSanitizer;
 }
 
-export const HTML = {} as {
+export const HTML = { name: "Trails::HTML" } as {
+  name: string;
   Sanitizer: typeof Sanitizer;
   FullSanitizer: typeof HTML4FullSanitizer;
   LinkSanitizer: typeof HTML4LinkSanitizer;
