@@ -395,7 +395,10 @@ export class Process {
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Process.wait`.
    */
-  static async wait(pid: number): Promise<number> {
+  static async wait(pid = -1, flags = 0): Promise<number> {
+    if (pid === -1 || flags !== 0) {
+      throw new NotImplementedError("wait is only ported for one pid and flags 0");
+    }
     rbLastStatusSet(new Status(await rbWaitpidWait(pid)));
     return pid;
   }

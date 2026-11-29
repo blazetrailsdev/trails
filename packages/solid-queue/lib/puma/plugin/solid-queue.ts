@@ -29,16 +29,11 @@ interface ForkPayload {
 
 /** @noRailsEquivalent PERMANENT */
 export class SolidQueuePlugin extends Plugin {
-  /** @noRailsEquivalent PERMANENT */
   pumaPid: number | null = null;
-  /** @noRailsEquivalent PERMANENT */
   solidQueuePid: number | null = null;
-  /** @noRailsEquivalent PERMANENT */
   logWriter: LogWriter | null = null;
-  /** @noRailsEquivalent PERMANENT */
   solidQueueSupervisor: Supervisor | null = null;
 
-  /** @noRailsEquivalent PERMANENT */
   override start(launcher: Launcher): void {
     this.logWriter = launcher.logWriter;
     this.pumaPid = Process.pid;
@@ -50,7 +45,10 @@ export class SolidQueuePlugin extends Plugin {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm rbFFork — PERMANENT
+   */
   private startForked(launcher: Launcher): void {
     this.inBackground(() => this.monitorSolidQueue());
 
@@ -168,6 +166,7 @@ export class SolidQueuePlugin extends Plugin {
 
 Plugin.create("solid_queue", SolidQueuePlugin);
 
+/** @inventedArm import — PERMANENT */
 const forked = (rbForkPayload() as Partial<ForkPayload> | null)?.solidQueueInPuma;
 if (forked != null) {
   const { boot, pumaPid } = forked;
