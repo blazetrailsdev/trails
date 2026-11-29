@@ -1,4 +1,5 @@
 import { ArgumentError, IOError, StandardError, SystemCallError } from "@blazetrails/ruby-compat";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { Socket, SocketError } from "@blazetrails/ruby-compat/socket";
@@ -344,7 +345,7 @@ function isValidHostSyntax(host: string): boolean {
   if (host.includes(":") || isLegacyIpv4Shape(host) || isFullWidthHostLiteral(host)) return true;
 
   const absolute = host.endsWith(".");
-  const labels = (absolute ? host.slice(0, -1) : host).split(".");
+  const labels = stringSplit(absolute ? host.slice(0, -1) : host, ".", -1);
   if (labels.length === 0 || labels.some((l) => l === "")) return false;
 
   return labels.every(

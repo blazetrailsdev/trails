@@ -27,6 +27,7 @@ export class TagHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
+  /** @missingRailsArgs rails_service_blob_url — PERMANENT */
   async lexxyRichTextareaTag(
     this: TagHelperHost & TagHelper,
     name: unknown,
