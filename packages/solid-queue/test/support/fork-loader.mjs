@@ -5,6 +5,8 @@ const bundled = {
   [`${root}lib/processes/fork-entry.js`]: "fork-entry.js",
   [`${root}test/support/supervisor-fork-entry.js`]: "supervisor-fork-entry.js",
   [`${root}test/support/dummy/config/environment.ts`]: "environment.js",
+  [`${root}test/support/puma-fork-entry.js`]: "puma-fork-entry.js",
+  [`${root}lib/puma/plugin/solid-queue.ts`]: "puma-plugin-solid-queue.js",
 };
 
 registerHooks({

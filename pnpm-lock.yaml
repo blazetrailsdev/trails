@@ -1719,6 +1719,9 @@ importers:
       '@blazetrails/globalid':
         specifier: workspace:*
         version: link:../globalid
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:../rackup
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../rake
