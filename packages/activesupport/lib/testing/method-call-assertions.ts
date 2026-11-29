@@ -288,7 +288,7 @@ export function stubAnyInstance<T, R extends void | Promise<void> = void>(
   { instance = new klass() }: { instance?: T } = {},
   block?: (instance: T) => R,
 ): R {
-  return stub(klass as { new (...args: any[]): T } & { new: unknown }, "new", instance, [], () =>
+  return stub(klass as typeof klass & { new: unknown }, "new", instance, [], () =>
     block?.(instance),
   ) as R;
 }

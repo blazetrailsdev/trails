@@ -1938,8 +1938,8 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * called in place of the constructor; a class body's own `static new` is
  * non-enumerable and is not, so a class never declares `new` as a static field.
  *
- * @noRailsEquivalent PERMANENT
  * @inventedArm if — PERMANENT
+ * @noRailsEquivalent PERMANENT
  */
 export function rbClassNewInstance<T>(klass: { prototype: T }, ...args: unknown[]): T {
   const stubbed = Object.getOwnPropertyDescriptor(klass, "new");
