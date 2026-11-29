@@ -470,8 +470,6 @@ function skipMirrorCandidates(rubyName: string): string[] | null {
 function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
   const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
   if (!all) return null;
-  // RFC 0208: the `_`-prefixed last candidate is the private-helper spelling,
-  // so a public Ruby `foo` does not credit an invented `_foo`.
   const base = isPrivate
     ? all
     : all.filter((c) => !(c.startsWith("_") && all.includes(c.slice(1))));

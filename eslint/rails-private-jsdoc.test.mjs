@@ -48,8 +48,6 @@ const FIXTURE = {
       LoaderRecords: ["loadRecords", "loaderQuery"],
     },
   },
-  // `@new_record` is set by `ActiveRecord::Core#init_internals`
-  // (activerecord/lib/active_record/core.rb:780).
   ivarFiles: {
     "packages/activerecord/lib/core.ts": ["_newRecord"],
   },
@@ -117,12 +115,10 @@ tester.run("rails-private-jsdoc", rule, {
       filename: preloaderAssociationFile,
       code: `class Association {\n  loadRecords() {}\n}\n`,
     },
-    // A TS-private ivar mirror needs no tag, and a tagged one is done.
     {
       filename: coreFile,
       code: `class Core {\n  private _newRecord = true;\n  /** @internal */\n  declare _x: number;\n}\n`,
     },
-    // A non-`_` interface property is a user option, not an ivar mirror.
     {
       filename: coreFile,
       code: `interface CoreHost {\n  newRecord: boolean;\n}\n`,
