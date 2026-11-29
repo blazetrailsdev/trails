@@ -8,6 +8,8 @@
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"initialize","digest":"c006655d8bed2a0f","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"link_sanitizer","digest":"7926349e88c18492","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"parse_fragment","digest":"54e0e81e270ddde8","ref":"v1.6.2"},
+{"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"properly_encode","digest":"b271296fb13cf941","ref":"v1.7.2"},
+{"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"remove_xpaths","digest":"a3adab3e98bdca6d","ref":"v1.7.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"safe_list_sanitizer","digest":"43b09dc5afb47e7f","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"sanitize","digest":"55c20b30c067da6e","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"sanitize_css","digest":"85dffd929155fb62","ref":"v1.6.2"},
