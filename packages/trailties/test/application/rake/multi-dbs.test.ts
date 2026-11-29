@@ -11,6 +11,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
@@ -1137,5 +1138,75 @@ export default { development, test: { ...development } };
       );
       expect(error.message).toMatch(/ActiveRecord::ProtectedEnvironmentError/);
     }
+  });
+
+  it("each database can have its own schema_format", async () => {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `export default {
+  development: {
+    primary: { database: "storage/default.sqlite3", adapter: "sqlite3", schemaFormat: "ts" },
+    animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3", migrationsPaths: "db/animals_migrate", schemaFormat: "sql" },
+  },
+  test: {
+    primary: { database: "storage/default_test.sqlite3", adapter: "sqlite3", schemaFormat: "ts" },
+    animals: { database: "storage/test_animals.sqlite3", adapter: "sqlite3", migrationsPaths: "db/animals_migrate", schemaFormat: "sql" },
+  },
+};
+`,
+    );
+
+    expect(await exists("db/schema.ts")).toBeFalsy();
+    expect(await exists("db/animals_structure.sql")).toBeFalsy();
+    await t.trails("db:migrate");
+    await t.trails("db:schema:dump");
+    expect(await exists("db/schema.ts")).toBeTruthy();
+    expect(await exists("db/animals_structure.sql")).toBeTruthy();
+  });
+
+  it("defaults to ruby schema_format", async () => {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `export default {
+  development: {
+    primary: { database: "storage/default.sqlite3", adapter: "sqlite3" },
+    animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3", migrationsPaths: "db/animals_migrate", schemaFormat: "sql" },
+  },
+  test: {
+    primary: { database: "storage/default_test.sqlite3", adapter: "sqlite3" },
+    animals: { database: "storage/test_animals.sqlite3", adapter: "sqlite3", migrationsPaths: "db/animals_migrate", schemaFormat: "sql" },
+  },
+};
+`,
+    );
+
+    expect(await exists("db/schema.ts")).toBeFalsy();
+    expect(await exists("db/animals_structure.sql")).toBeFalsy();
+    await t.trails("db:migrate");
+    await t.trails("db:schema:dump");
+    expect(await exists("db/schema.ts")).toBeTruthy();
+    expect(await exists("db/animals_structure.sql")).toBeTruthy();
+  });
+
+  it("raises an exception for invalid schema formats", async () => {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `export default {
+  development: {
+    primary: { database: "storage/default.sqlite3", adapter: "sqlite3", schemaFormat: "invalid" },
+  },
+  test: {
+    primary: { database: "storage/default_test.sqlite3", adapter: "sqlite3" },
+  },
+};
+`,
+    );
+
+    await assertRaises([StandardError], { message: "Invalid schema format" }, () =>
+      t.trails("db:migrate"),
+    );
   });
 });
