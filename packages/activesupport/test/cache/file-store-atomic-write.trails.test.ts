@@ -91,7 +91,7 @@ describe("FileStore atomic write and inspect", () => {
   it("inspect reports the cache path and options", async () => {
     await withStore(async (store, dir) => {
       expect(store.inspect()).toBe(
-        `#<FileStore cache_path=${dir}, options={:compress=>true, :compressThreshold=>1024}>`,
+        `#<ActiveSupport::Cache::FileStore cache_path=${dir}, options={:compress=>true, :compressThreshold=>1024}>`,
       );
     });
   });
