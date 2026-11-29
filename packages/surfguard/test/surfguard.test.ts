@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { rbModAncestors } from "@blazetrails/ruby-compat";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
