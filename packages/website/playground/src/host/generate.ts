@@ -137,7 +137,8 @@ export function installGenerate(
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const match = shown().find((g) => g.name === search.value.trim()) ?? shown()[0];
+    const matches = shown();
+    const match = matches.find((g) => g.name === search.value.trim()) ?? matches[0];
     if (match) choose(match);
   });
   fields.addEventListener("keydown", (e) => {
