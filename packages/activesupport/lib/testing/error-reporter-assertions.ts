@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "../index.js";
 import { IsolatedExecutionState } from "../isolated-execution-state.js";
 import type { ErrorContext, ErrorSeverity } from "../error-reporter.js";
@@ -113,14 +114,14 @@ export async function assertErrorReported(
   if (reports.length === 0) {
     assert(
       false,
-      `Expected a ${errorClass.name} to be reported, but there were no errors reported.`,
+      `Expected a ${rbModName(errorClass)} to be reported, but there were no errors reported.`,
     );
   } else if ((report = reports.find((r) => r.error instanceof errorClass))) {
     _addAssertions(1);
     return report;
   } else {
     const message =
-      `Expected a ${errorClass.name} to be reported, but none of the ` +
+      `Expected a ${rbModName(errorClass)} to be reported, but none of the ` +
       `${reports.length} reported errors matched:  \n` +
       `${reports.map((r) => r.error.constructor.name).join("\n  ")}`;
     assert(false, message);

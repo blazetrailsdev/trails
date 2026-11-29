@@ -168,26 +168,34 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
      Hash has two JS seats — a plain object and a `Map` (ruby-compat's `Hash`,
      and `HashWithIndifferentAccess` under it) — and both stand for the same
      Ruby value, so the arm reads whichever the operand is. */
-  if (isHash(a)) {
-    if (!isHash(b)) {
-      if (!rbObjRespondTo(b, "toHash")) return false;
-      return equalOrEql(b, a, eql);
-    }
-    const entriesA = hashEntries(a)!;
-    const entriesB = hashEntries(b)!;
-    if (entriesA.length !== entriesB.length) return false;
-    /* `eql_i` (`vendor/ruby/v3.3.11/hash.c:3714`) finds hash2's entry with
-       `hash_stlike_lookup` (`hash.c:3719`), by
-       the Hash's own key semantics — `hash` then `eql?`, never `==` — not by
-       identity, so a separately allocated but `eql?` key (an Array key, say)
-       still hits. The VALUES then compare with whichever send this call is
-       (`eql_i`'s `data->eql ? rb_eql : rb_equal`, `hash.c:3724`). */
-    return entriesA.every(([key, value]) => {
-      const found = entriesB.find(([otherKey]) => rbEql(key, otherKey));
-      return found !== undefined && equalOrEql(value, found[1], eql);
-    });
-  }
+  if (isHash(a)) return rbHashEqual(a, b, eql);
   return false;
+}
+
+/**
+ * `hash_equal` (`vendor/ruby/v3.3.11/hash.c:3746`), the body of `Hash#==` and
+ * `Hash#eql?` over both JS seats of a Ruby Hash.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
+  if (!isHash(b)) {
+    if (!rbObjRespondTo(b, "toHash")) return false;
+    return equalOrEql(b, a, eql);
+  }
+  const entriesA = hashEntries(a)!;
+  const entriesB = hashEntries(b)!;
+  if (entriesA.length !== entriesB.length) return false;
+  /* `eql_i` (`vendor/ruby/v3.3.11/hash.c:3714`) finds hash2's entry with
+     `hash_stlike_lookup` (`hash.c:3719`), by
+     the Hash's own key semantics — `hash` then `eql?`, never `==` — not by
+     identity, so a separately allocated but `eql?` key (an Array key, say)
+     still hits. The VALUES then compare with whichever send this call is
+     (`eql_i`'s `data->eql ? rb_eql : rb_equal`, `hash.c:3724`). */
+  return entriesA.every(([key, value]) => {
+    const found = entriesB.find(([otherKey]) => rbEql(key, otherKey));
+    return found !== undefined && equalOrEql(value, found[1], eql);
+  });
 }
 
 /**

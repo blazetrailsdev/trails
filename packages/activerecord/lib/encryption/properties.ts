@@ -2,7 +2,8 @@ import { Encryption } from "../namespaces.js";
 import { Message } from "./message.js";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
-import { eachPair } from "@blazetrails/ruby-compat/hash";
+import { eachPair, Hash } from "@blazetrails/ruby-compat/hash";
+import { delegate, delegateMissingTo } from "@blazetrails/activesupport";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import {
@@ -44,43 +45,19 @@ export class Properties {
     encoding: "e",
   } as const;
 
-  private _data = new Map<string, unknown>();
+  private _data: Hash<string, unknown>;
 
   constructor(initialProperties: Record<string, unknown> | Properties = {}) {
+    this._data = new Hash();
     this.add(initialProperties);
   }
 
-  equals(other: unknown): boolean {
-    const otherEntries = hashEntriesOf(other);
-    if (otherEntries === null) return false;
-    if (this._data.size !== otherEntries.length) return false;
-    for (const [key, value] of otherEntries) {
-      if (!this._data.has(key)) return false;
-      if (!valuesEqual(this._data.get(key), value)) return false;
-    }
-    return true;
-  }
-
-  get(key: string): unknown {
-    return this._data.get(key);
-  }
-
   set(key: string, value: unknown): void {
-    if (this._data.has(key)) {
-      throw new EncryptedContentIntegrity(`Can't override property '${key}': already set`);
+    if (this.isKey(key)) {
+      throw new EncryptedContentIntegrity(`Properties can't be overridden: ${key}`);
     }
-    this._validateType(value);
-    this._data.set(key, value);
-  }
-
-  each(fn: (key: string, value: unknown) => void): void {
-    for (const [key, value] of this._data) {
-      fn(key, value);
-    }
-  }
-
-  isKey(key: string): boolean {
-    return this._data.has(key);
+    this.validateValueType(value);
+    this.data.set(key, value);
   }
 
   add(otherProperties: Record<string, unknown> | Properties): void {
@@ -90,7 +67,7 @@ export class Properties {
     });
   }
 
-  toH(): Map<string, unknown> {
+  toH(): Hash<string, unknown> {
     return this.data;
   }
 
@@ -107,18 +84,18 @@ export class Properties {
     }
   }
 
-  private _validateType(value: unknown): void {
-    this.validateValueType(value);
-  }
-
   /** @internal */
-  private get data(): Map<string, unknown> {
+  private get data(): Hash<string, unknown> {
     return this._data;
   }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Properties {
+  equals(other: unknown): boolean;
+  get(key: string): unknown;
+  each(fn: (key: string, value: unknown) => void): this;
+  isKey(key: string): boolean;
   get encryptedDataKey(): string | Message | undefined;
   set encryptedDataKey(value: string | Message | undefined);
   get encryptedDataKeyId(): string | undefined;
@@ -133,6 +110,9 @@ export interface Properties {
   set encoding(value: string | undefined);
 }
 
+delegateMissingTo.call(Properties, "data");
+delegate.call(Properties.prototype, "equals", "get", "each", "isKey", { to: "data" });
+
 for (const [name, key] of Object.entries(Properties.DEFAULT_PROPERTIES)) {
   Object.defineProperty(Properties.prototype, name, {
     configurable: true,
@@ -144,42 +124,6 @@ for (const [name, key] of Object.entries(Properties.DEFAULT_PROPERTIES)) {
     },
   });
   rbClearMethodCache();
-}
-
-/** @internal */
-function hashEntriesOf(value: unknown): [string, unknown][] | null {
-  if (value instanceof Properties) {
-    const out: [string, unknown][] = [];
-    value.each((key, v) => out.push([key, v]));
-    return out;
-  }
-  if (value instanceof Map) return [...(value as Map<string, unknown>).entries()];
-  if (typeof value !== "object" || value === null) return null;
-  const proto = Object.getPrototypeOf(value) as object | null;
-  if (proto !== Object.prototype && proto !== null) return null;
-  return Object.entries(value);
-}
-
-/** @internal */
-function valuesEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Buffer.isBuffer(a) || Buffer.isBuffer(b)) {
-    if (!isBinaryish(a) || !isBinaryish(b)) return false;
-    return Buffer.from(a as string | Buffer).equals(Buffer.from(b as string | Buffer));
-  }
-  if (typeof a === "object" && a !== null && typeof (a as Equatable).equals === "function") {
-    return (a as Equatable).equals(b);
-  }
-  return false;
-}
-
-interface Equatable {
-  equals(other: unknown): boolean;
-}
-
-/** @internal */
-function isBinaryish(value: unknown): boolean {
-  return typeof value === "string" || Buffer.isBuffer(value);
 }
 
 Encryption.Properties = Properties;
