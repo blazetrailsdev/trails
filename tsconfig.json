@@ -111,6 +111,8 @@
     { "path": "packages/builder/tsconfig.test.json" },
     { "path": "packages/marcel" },
     { "path": "packages/marcel/tsconfig.test.json" },
+    { "path": "packages/surfguard" },
+    { "path": "packages/surfguard/tsconfig.test.json" },
     { "path": "packages/geared-pagination" },
     { "path": "packages/geared-pagination/tsconfig.test.json" },
     { "path": "packages/addressable" },
