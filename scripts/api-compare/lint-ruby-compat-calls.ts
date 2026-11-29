@@ -121,6 +121,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "geared-pagination",
   "jwt",
   "lexxy",
+  "campfire",
   "platform-agent",
   "rqrcode-core",
   "jbuilder",
