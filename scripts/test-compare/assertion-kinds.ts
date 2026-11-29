@@ -224,8 +224,6 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_not_to_include: "excludes",
   expect_to_match: "match",
   expect_not_to_match: "noMatch",
-  expect_to_start_with: "match",
-  expect_to_end_with: "match",
   expect_to_raise_error: "raises",
   expect_to_raise_exception: "raises",
   expect_not_to_raise_error: "nothingRaised",
