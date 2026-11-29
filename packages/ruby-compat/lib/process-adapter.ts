@@ -784,7 +784,45 @@ function tryAutoRegisterNode(): boolean {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
   if (!proc?.versions?.node) return false;
   const adapter = buildNodeAdapter(proc);
-  if (runtime() === "bun") adapter.registerGenerationalLoader = registerBunGenerationalLoader;
+  if (runtime() === "bun") {
+    adapter.registerGenerationalLoader = (generationOf) => {
+      const bun = (globalThis as { Bun?: BunLike }).Bun!;
+      if (bun.semver.order(bun.version, "1.4.0") < 0) {
+        throw new NotImplementedError(
+          `registerGenerationalLoader() requires Bun >= 1.4.0 (running ${bun.version})`,
+        );
+      }
+      let resolving = false;
+      bun.plugin({
+        name: "zeitwerk",
+        setup(build) {
+          build.onResolve(
+            { filter: /^(?:\.|\/|file:|[A-Za-z]:[\\/])/ },
+            ({ path: specifier, importer }) => {
+              if (resolving) return undefined;
+              const bare = specifier.replace(/\?.*$/, "");
+              const from = importer.replace(/\?.*$/, "");
+              let path: string;
+              resolving = true;
+              try {
+                path = bun.resolveSync(
+                  bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
+                  from === "" ? getProcessAdapter().cwd() : getPath().dirname(from),
+                );
+              } catch {
+                return undefined;
+              } finally {
+                resolving = false;
+              }
+              const generation = generationOf(path);
+              if (generation === undefined) return undefined;
+              return { path: `${path}?zeitwerk=${generation}` };
+            },
+          );
+        },
+      });
+    };
+  }
   nodeAutoRegistered = adapter;
   registerProcessAdapter(adapter);
   return true;
@@ -794,46 +832,6 @@ function tryAutoRegisterNode(): boolean {
 export function runtime(): "node" | "bun" {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
   return proc?.versions?.bun ? "bun" : "node";
-}
-
-const BUN_GENERATIONAL_LOADER_FLOOR = "1.4.0";
-
-function registerBunGenerationalLoader(generationOf: (path: string) => number | undefined): void {
-  const bun = (globalThis as { Bun?: BunLike }).Bun!;
-  if (bun.semver.order(bun.version, BUN_GENERATIONAL_LOADER_FLOOR) < 0) {
-    throw new NotImplementedError(
-      `registerGenerationalLoader() requires Bun >= ${BUN_GENERATIONAL_LOADER_FLOOR} (running ${bun.version})`,
-    );
-  }
-  let resolving = false;
-  bun.plugin({
-    name: "zeitwerk",
-    setup(build) {
-      build.onResolve(
-        { filter: /^(?:\.|\/|file:|[A-Za-z]:[\\/])/ },
-        ({ path: specifier, importer }) => {
-          if (resolving) return undefined;
-          const bare = specifier.replace(/\?.*$/, "");
-          const from = importer.replace(/\?.*$/, "");
-          let path: string;
-          resolving = true;
-          try {
-            path = bun.resolveSync(
-              bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
-              from === "" ? getProcessAdapter().cwd() : getPath().dirname(from),
-            );
-          } catch {
-            return undefined;
-          } finally {
-            resolving = false;
-          }
-          const generation = generationOf(path);
-          if (generation === undefined) return undefined;
-          return { path: `${path}?zeitwerk=${generation}` };
-        },
-      );
-    },
-  });
 }
 
 /**
