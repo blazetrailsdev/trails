@@ -3,14 +3,22 @@
     "package": "jwt",
     "tsFile": "jwa/ecdsa.ts",
     "rubyName": "sign",
-    "call": "new(ref:digest)",
+    "call": "new",
+    "kind": "args",
+    "rubyArgs": [
+      "ref:digest"
+    ],
     "reason": "ruby-compat's DigestClass constructor takes the algorithm and the OpenSSL constant name; it has no one-argument OpenSSL::Digest.new(name) arm."
   },
   {
     "package": "jwt",
     "tsFile": "jwa/ecdsa.ts",
     "rubyName": "verify",
-    "call": "new(ref:digest)",
+    "call": "new",
+    "kind": "args",
+    "rubyArgs": [
+      "ref:digest"
+    ],
     "reason": "ruby-compat's DigestClass constructor takes the algorithm and the OpenSSL constant name; it has no one-argument OpenSSL::Digest.new(name) arm."
   }
 ]
