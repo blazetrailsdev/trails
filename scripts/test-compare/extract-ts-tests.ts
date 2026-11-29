@@ -42,6 +42,7 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "sqlite3",
     "marcel",
     "chronic",
+    "lexxy",
     "web-push",
     "jwt",
     "surfguard",
