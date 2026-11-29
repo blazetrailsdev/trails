@@ -338,8 +338,20 @@ try {
   await page.locator("#phone-note").waitFor({ state: "visible" });
   if (await page.locator("#code").isVisible()) throw new Error("the editor shows at phone width");
   await see("h1", "Edited posts");
-  const header = await page.locator("header").boundingBox();
-  if (header.height > 48) throw new Error(`the header wraps at phone width: ${header.height}px`);
+  const rows = await page.evaluate(() => {
+    let rows = 0;
+    let bottom = -Infinity;
+    const boxes = [...document.querySelectorAll("header > *")]
+      .filter((el) => el.offsetParent)
+      .map((el) => el.getBoundingClientRect())
+      .sort((x, y) => x.top - y.top);
+    for (const box of boxes) {
+      if (box.top >= bottom) rows++;
+      bottom = Math.max(bottom, box.bottom);
+    }
+    return rows;
+  });
+  if (rows !== 2) throw new Error(`the header has ${rows} rows at phone width, not 2`);
   await shot("phone");
   console.log("at phone width the page is the running app alone");
 } finally {

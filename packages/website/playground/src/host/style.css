@@ -492,7 +492,8 @@ body.resizing {
   #editor-pane,
   #console-pane,
   header label,
-  header button:not(#run),
+  #reset-db,
+  #reset-files,
   header a:not(#home) {
     display: none;
   }
@@ -501,27 +502,27 @@ body.resizing {
     height: 100%;
   }
   header {
-    flex-wrap: nowrap;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 0.4rem 0.5rem;
+  }
+  header h1,
+  header button {
+    white-space: nowrap;
   }
   header h1 span,
   header .spacer {
     display: none;
   }
   #status {
-    flex: 1 1 0;
-    min-width: 0;
+    grid-column: 2 / -1;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   #example {
-    flex: 0 1 auto;
+    grid-column: 1 / 3;
     min-width: 0;
-    max-width: 40vw;
-  }
-  #run {
-    flex: none;
   }
 }
 #console details {
