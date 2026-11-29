@@ -6,7 +6,7 @@ import { isPlainHash, rbBuiltinClassName, rbInspect } from "./object.js";
 import { env as processEnv, getProcessAdapter, trapSignm } from "./process-adapter.js";
 import type { WaitStatus } from "./child-process-adapter.js";
 import { Thread } from "./thread.js";
-import { rbWaitpidNohang } from "./fork-children.js";
+import { rbWaitpidNohang, rbWaitpidPidNohang, rbWaitpidWait } from "./fork-children.js";
 
 interface SystemCallError extends Error {
   code?: string;
@@ -368,6 +368,39 @@ export class Process {
     const status = new Status(waited);
     rbLastStatusSet(status);
     return [waited.pid!, status];
+  }
+
+  /**
+   * `proc_m_waitpid` (`vendor/ruby/v3.3.11/process.c:1466`) under `WNOHANG`:
+   * the pid of the child `pid` once it exited, also left as
+   * {@link Process.lastStatus}, or `nil` while it is still running. Raises
+   * `Errno::ECHILD` where `pid` is not a child. A blocking wait is
+   * {@link Process.wait}, since it cannot be synchronous.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Process.waitpid`.
+   */
+  static waitpid(pid: number, flags = 0): number | null {
+    if (flags !== Process.WNOHANG) {
+      throw new NotImplementedError("waitpid is only ported for WNOHANG; use Process.wait");
+    }
+    const waited = rbWaitpidPidNohang(pid);
+    if (waited === null) return null;
+    rbLastStatusSet(new Status(waited));
+    return pid;
+  }
+
+  /**
+   * `proc_m_wait` (`vendor/ruby/v3.3.11/process.c:1466`) for one child: the
+   * pid once `pid` exits, its status left as {@link Process.lastStatus}.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Process.wait`.
+   */
+  static async wait(pid = -1, flags = 0): Promise<number> {
+    if (pid === -1 || flags !== 0) {
+      throw new NotImplementedError("wait is only ported for one pid and flags 0");
+    }
+    rbLastStatusSet(new Status(await rbWaitpidWait(pid)));
+    return pid;
   }
 
   /**

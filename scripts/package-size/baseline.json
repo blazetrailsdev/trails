@@ -106,15 +106,15 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 927700,
-      "reason": "Zlib::GzipFile framing (trails#10772), and Errno classes for every spawn errno (rb_syserr_fail_str) with rb_check_argv and the one-pass JSON ignore"
+      "value": 937300,
+      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
     },
     "unpacked": {
-      "value": 4469500,
-      "reason": "Zlib::GzipFile framing (trails#10772), and Errno classes for every spawn errno (rb_syserr_fail_str) with rb_check_argv and the one-pass JSON ignore"
+      "value": 4509500,
+      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
     },
     "entries": {
-      "value": 621
+      "value": 624
     }
   },
   "bundle:Base": {
