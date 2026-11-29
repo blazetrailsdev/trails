@@ -1067,7 +1067,6 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "lexxy",
         libPath: "lib",
-        extraLibPaths: ["app/helpers"],
         testPath: "test",
       },
     ],

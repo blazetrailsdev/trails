@@ -78,13 +78,15 @@ describe("GearedPagination::PortionAtCursorTest", () => {
 
   it("with ordered scope", () => {
     expect(() => {
-      new PortionAtCursor({ orderedBy: ORDERS }).from(Recording.order({ id: "asc" }));
+      const _relation = new PortionAtCursor({ orderedBy: ORDERS }).from(
+        Recording.order({ id: "asc" }),
+      );
     }).toThrow(ArgumentError);
   });
 
   it("with limited scope", () => {
     expect(() => {
-      new PortionAtCursor({ orderedBy: ORDERS }).from(Recording.limit(100));
+      const _relation = new PortionAtCursor({ orderedBy: ORDERS }).from(Recording.limit(100));
     }).toThrow(ArgumentError);
   });
 

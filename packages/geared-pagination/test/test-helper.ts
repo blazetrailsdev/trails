@@ -1,18 +1,14 @@
 import { Schema } from "@blazetrails/activerecord";
-import { beforeAll, beforeEach } from "vitest";
+import { beforeEach } from "vitest";
 import { Recording } from "./dummy/app/models/recording.js";
 
 export function useRecordings(): void {
-  beforeAll(async () => {
+  beforeEach(async () => {
     await Schema.get(8.0).define({ version: 2020_05_04_213548 }, async (schema) => {
       await schema.createTable("recordings", { force: "cascade" }, (t) => {
         t.integer("number");
       });
     });
-  });
-
-  beforeEach(async () => {
-    await (await Recording.leaseConnection()).truncate("recordings");
   });
 }
 
