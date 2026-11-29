@@ -58,17 +58,17 @@ export type SerializedRecord<M, O> = Typed<
   Serialized<M, O, SerializationBase> & Thenable<Serialized<M, O, SerializationBase>>
 >;
 
-type Rooted<O, J> = O extends { root: infer R }
-  ? R extends string
-    ? string extends R
-      ? Record<string, J>
-      : { [K in R]: J }
-    : R extends true
-      ? Record<string, J>
-      : R extends false | null | undefined
-        ? J
-        : Record<string, unknown>
-  : J;
+type RootArm<R, J> = R extends string
+  ? string extends R
+    ? Record<string, J>
+    : { [K in R]: J }
+  : R extends true
+    ? Record<string, J>
+    : R extends false | null | undefined
+      ? J
+      : Record<string, unknown>;
+
+type Rooted<O, J> = O extends { root: infer R } ? RootArm<R, J> : J;
 
 type RootedJson<M, O> = Typed<
   M,

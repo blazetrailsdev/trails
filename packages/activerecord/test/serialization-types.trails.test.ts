@@ -96,6 +96,14 @@ describe("typed asJson", () => {
     }).toBeFunction();
   });
 
+  it("types a boolean root: as either arm", () => {
+    expectTypeOf((post: Post, root: boolean) => {
+      expectTypeOf(post.asJson({ only: ["id"], root })).toExtend<
+        { id: number } | Record<string, { id: number }>
+      >();
+    }).toBeFunction();
+  });
+
   it("rejects a misspelled only: key", () => {
     expectTypeOf((post: Post) => {
       // @ts-expect-error "idd" is not an attribute of Post
