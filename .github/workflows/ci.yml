@@ -1510,7 +1510,7 @@ jobs:
       - if: needs.changes.outputs.ar_scope != ''
         env:
           AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
-        run: pnpm vitest run $AR_SCOPE --project '!system'
+        run: bash scripts/ci/ar-scope.sh $AR_SCOPE
 
   # `ARCONN=sqlite3_mem` is the only lane where `in_memory_db?` is true, so
   # without it every `skipIf(inMemoryDb())` guard is dead code (RFC 0029).
@@ -1842,7 +1842,7 @@ jobs:
       - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.changes.outputs.ar_scope != ''
-        run: pnpm vitest run $AR_SCOPE --project '!system'
+        run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
           AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
           ARCONN: postgresql
@@ -2230,7 +2230,7 @@ jobs:
       - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.changes.outputs.ar_scope != ''
-        run: pnpm vitest run $AR_SCOPE --project '!system'
+        run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
           AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
           ARCONN: mysql2
