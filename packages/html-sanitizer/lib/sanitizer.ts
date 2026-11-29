@@ -36,9 +36,9 @@ export class Sanitizer {
   /** @internal */
   protected removeXpaths<T extends Nokogiri.XmlNode | Html5DocumentFragment>(
     node: T,
-    xpaths: unknown[],
+    xpaths: unknown,
   ): T {
-    node.xpath(...xpaths).remove();
+    node.xpath(...(Array.isArray(xpaths) ? xpaths : [xpaths])).remove();
     return node;
   }
 

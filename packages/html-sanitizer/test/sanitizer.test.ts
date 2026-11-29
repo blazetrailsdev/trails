@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Loofah } from "../lib/loofah.js";
 import { HTML, HTML4, HTML5, Sanitizer, type SanitizeOptions } from "../lib/index.js";
 
@@ -9,8 +10,7 @@ describe("BaseSanitizerTest", () => {
   class XpathRemovalTestSanitizer extends HTML.Sanitizer {
     override sanitize(html: string, options: SanitizeOptions & { xpaths?: unknown } = {}): string {
       const fragment = Loofah.html4Fragment(html);
-      const xpaths = options.xpaths;
-      return this.removeXpaths(fragment, Array.isArray(xpaths) ? xpaths : [xpaths]).toString();
+      return this.removeXpaths(fragment, options.xpaths).toString();
     }
   }
 
@@ -34,7 +34,13 @@ describe("BaseSanitizerTest", () => {
   });
 
   test("remove xpaths called with faulty xpath", () => {
-    expect(() => xpathSanitize("<h1>hello<h1>", { xpaths: ["..faulty_xpath"] })).toThrow();
+    let error: unknown;
+    try {
+      xpathSanitize("<h1>hello<h1>", { xpaths: ["..faulty_xpath"] });
+    } catch (e) {
+      error = e;
+    }
+    expect(rbModName((error as object).constructor)).toBe("Nokogiri::XML::XPath::SyntaxError");
   });
 
   test("remove xpaths called with xpath string", () => {
