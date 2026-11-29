@@ -50,6 +50,7 @@ const defaultFiles = [
   "config/environment.ts",
   "config/environments",
   "config/initializers/cors.ts",
+  "config/puma.ts",
   "config/routes.ts",
   "db",
   "lib",

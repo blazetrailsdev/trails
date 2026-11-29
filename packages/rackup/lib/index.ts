@@ -5,10 +5,12 @@ import { Lobster } from "./lobster.js";
 import { Server } from "./server.js";
 import { Stream } from "./stream.js";
 import { Cluster } from "./cluster.js";
+import { DSL } from "./dsl.js";
 
 export { VERSION } from "./version.js";
-export { Cluster, Handler, Lobster, Server, Stream };
+export { Cluster, DSL, Handler, Lobster, Server, Stream };
 export type { ClusterOptions } from "./cluster.js";
+export type { DSLOptions } from "./dsl.js";
 export type { ServerOptions } from "./server.js";
 
 const Rackup = { name: "Rackup", VERSION, Handler, Lobster, Server, Stream };
