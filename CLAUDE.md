@@ -675,7 +675,10 @@ to ActionText's reopen of `ActionView::Helpers::FormHelper` and `FormBuilder`
 includes `Helpers` when its module is evaluated, before any engine can reopen
 `FormHelper`, so `FormHelper` and `FormBuilder` record the prototypes that
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
-It licenses an includer list for no other module.
+On 2026-11-29 the operator widened it to rails_autolink's reopen of
+`ActionView::Helpers::TextHelper` (`vendor/rails_autolink/v1.1.8/lib/rails_autolink/helpers.rb`):
+`TextHelper` records the prototypes that copied it, and `auto_link` writes
+through. It licenses an includer list for no other module.
 
 `pnpm parity:modules` (`scripts/parity/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls and `Module` imports from
