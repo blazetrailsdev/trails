@@ -34,7 +34,8 @@
     "@blazetrails/zeitwerk": "workspace:*",
     "ts-json-schema-generator": "2.10.0",
     "typescript-5": "npm:typescript@5.9.3",
-    "typescript-6": "npm:typescript@6.0.3"
+    "typescript-6": "npm:typescript@6.0.3",
+    "@blazetrails/rack": "workspace:*"
   },
   "peerDependencies": {
     "@blazetrails/actionview": "workspace:*",

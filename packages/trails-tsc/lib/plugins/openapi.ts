@@ -8,6 +8,7 @@ import {
   type Schema,
 } from "ts-json-schema-generator";
 import { camelize } from "@blazetrails/activesupport";
+import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath, rbFLoad, TopLevel } from "@blazetrails/ruby-compat";
 
 export interface OpenapiRoute {
@@ -24,7 +25,6 @@ export interface OpenapiResult {
 interface Render {
   status: string;
   type: ts.Type;
-  node: ts.Node;
 }
 
 const VIRTUAL = "__trails_openapi__.ts";
@@ -149,7 +149,7 @@ function findRenders(checker: ts.TypeChecker, method: ts.MethodDeclaration): Ren
         if (prop.name.text === "status") status = statusCode(prop.initializer);
       }
       if (json && !renders.has(status)) {
-        renders.set(status, { status, type: checker.getTypeAtLocation(json), node: json });
+        renders.set(status, { status, type: checker.getTypeAtLocation(json) });
       }
     }
     ts.forEachChild(node, visit);
@@ -158,27 +158,9 @@ function findRenders(checker: ts.TypeChecker, method: ts.MethodDeclaration): Ren
   return [...renders.values()];
 }
 
-const STATUS_NAMES: Record<string, string> = {
-  ok: "200",
-  created: "201",
-  accepted: "202",
-  noContent: "204",
-  badRequest: "400",
-  unauthorized: "401",
-  forbidden: "403",
-  notFound: "404",
-  conflict: "409",
-  unprocessableEntity: "422",
-  unprocessableContent: "422",
-  internalServerError: "500",
-};
-
 function statusCode(node: ts.Expression): string {
   if (ts.isNumericLiteral(node)) return node.text;
-  if (ts.isStringLiteralLike(node)) {
-    const name = camelize(node.text.replace(/^:/, ""), false);
-    return STATUS_NAMES[name] ?? node.text;
-  }
+  if (ts.isStringLiteralLike(node)) return String(rackStatusCode(node.text));
   return "default";
 }
 
