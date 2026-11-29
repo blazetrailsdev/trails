@@ -2299,6 +2299,19 @@ importers:
         specifier: '>=3.0.0'
         version: 3.2.4(@types/node@25.3.5)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.4.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
 
+  packages/web-push:
+    dependencies:
+      '@blazetrails/jwt':
+        specifier: workspace:*
+        version: link:../jwt
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/website:
     devDependencies:
       '@fontsource-variable/bricolage-grotesque':

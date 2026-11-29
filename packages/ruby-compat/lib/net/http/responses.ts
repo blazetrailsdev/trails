@@ -271,6 +271,13 @@ export class HTTPPayloadTooLarge extends HTTPClientError {
   static override readonly HAS_BODY: boolean = true;
 }
 
+/**
+ * `Net::HTTPRequestEntityTooLarge` (`vendor/ruby/v3.3.11/lib/net/http/responses.rb:691`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const HTTPRequestEntityTooLarge = HTTPPayloadTooLarge;
+
 /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/responses.rb:705` */
 export class HTTPURITooLong extends HTTPClientError {
   /** @noRailsEquivalent PERMANENT */
@@ -528,6 +535,8 @@ Net.HTTPGone = HTTPGone;
 Net.HTTPLengthRequired = HTTPLengthRequired;
 Net.HTTPPreconditionFailed = HTTPPreconditionFailed;
 Net.HTTPPayloadTooLarge = HTTPPayloadTooLarge;
+(Net as { HTTPRequestEntityTooLarge: unknown }).HTTPRequestEntityTooLarge =
+  HTTPRequestEntityTooLarge;
 Net.HTTPURITooLong = HTTPURITooLong;
 Net.HTTPUnsupportedMediaType = HTTPUnsupportedMediaType;
 Net.HTTPRangeNotSatisfiable = HTTPRangeNotSatisfiable;

@@ -111,6 +111,8 @@
     { "path": "packages/builder/tsconfig.test.json" },
     { "path": "packages/marcel" },
     { "path": "packages/marcel/tsconfig.test.json" },
+    { "path": "packages/web-push" },
+    { "path": "packages/web-push/tsconfig.test.json" },
     { "path": "packages/jwt" },
     { "path": "packages/jwt/tsconfig.test.json" },
     { "path": "packages/surfguard" },
