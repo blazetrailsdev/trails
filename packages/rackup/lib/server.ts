@@ -464,7 +464,10 @@ export class Server<TOptions extends ServerOptions = ServerOptions> {
     return block();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall create — PERMANENT
+   */
   private async makeProfileName<T>(
     filename: string | undefined,
     block: (filename: string) => Promise<T>,

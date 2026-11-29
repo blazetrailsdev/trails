@@ -1,4 +1,4 @@
-import { rbForkPayload } from "@blazetrails/ruby-compat";
+import { exit, rbForkPayload } from "@blazetrails/ruby-compat";
 import { Cluster } from "@blazetrails/rackup";
 
 const { boot, solidQueueMode } = rbForkPayload() as {
@@ -14,3 +14,4 @@ await new Cluster(new URL("./puma-worker.mjs", import.meta.url).pathname, {
   plugins: ["solid_queue"],
   solidQueueMode,
 }).run();
+exit(0);
