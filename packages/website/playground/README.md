@@ -22,11 +22,12 @@ Around that loop the page has:
 - **A phone** shows the running app alone; the editor needs a wider screen
 
 ```bash
-pnpm dev     # Vite dev server; open the printed URL
-pnpm build && pnpm preview   # a static bundle in dist/, served by vite preview
-pnpm smoke   # headless Chromium: boot, create a post through the form, edit a view, restart
-DIST=dist pnpm smoke   # the same walk over a built bundle (BASE=/playground/ for one built with --base)
-BROWSER=firefox pnpm smoke   # or webkit; the service-worker stop step is Chromium-only (CDP)
+# from packages/website
+pnpm playground:dev     # Vite dev server; open the printed URL
+pnpm playground:build   # a static bundle in static/playground, which the website serves at /playground/
+pnpm playground:smoke   # headless Chromium: boot, create a post through the form, edit a view, restart
+DIST=$PWD/static/playground BASE=/playground/ pnpm playground:smoke   # the same walk over a built bundle
+BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop step is Chromium-only (CDP)
 ```
 
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
@@ -66,7 +67,7 @@ true })`, presence and length validations, a `beforeValidation` callback that sq
 
 It boots through `Trails.initialize()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under
-Node. `pnpm smoke` walks the whole thing; `SCREENSHOTS=<dir> pnpm smoke` (and `COLOR_SCHEME=dark` for the dark set)
+Node. `pnpm playground:smoke` walks the whole thing; `SCREENSHOTS=<dir> pnpm playground:smoke` (and `COLOR_SCHEME=dark` for the dark set)
 saves the images here.
 
 |       | A failed validation                                                 | A post and its comments                               |

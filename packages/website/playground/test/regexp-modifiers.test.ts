@@ -49,7 +49,7 @@ describe("rewriteModifiers", () => {
 
 describe("regex literals", () => {
   it("no package source holds a modifier group in a regex literal", () => {
-    const root = join(import.meta.dirname, "../../../packages");
+    const root = join(import.meta.dirname, "../../../../packages");
     const offenders: string[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {

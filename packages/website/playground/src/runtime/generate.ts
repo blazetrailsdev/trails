@@ -1,17 +1,22 @@
 import { LOAD_PATH } from "@blazetrails/ruby-compat";
 import type { VirtualFs } from "./vfs.ts";
 
-const DIST = "../../../../packages/trailties/dist/generators/";
+const DIST = "/dist/generators/";
+function underDist(key: string): string {
+  const at = key.indexOf(DIST);
+  if (at < 0) throw new Error(`generator glob key outside ${DIST}: ${key}`);
+  return key.slice(at + DIST.length);
+}
 
 const MODULES = import.meta.glob<Record<string, unknown>>(
-  "../../../../packages/trailties/dist/generators/**/*-generator.js",
+  "../../../../../packages/trailties/dist/generators/**/*-generator.js",
 );
 const FILES = import.meta.glob<string>(
   [
-    "../../../../packages/trailties/dist/generators/**/templates/**",
-    "../../../../packages/trailties/dist/generators/**/USAGE*",
+    "../../../../../packages/trailties/dist/generators/**/templates/**",
+    "../../../../../packages/trailties/dist/generators/**/USAGE*",
     "!**/*%*",
-    "!../../../../packages/trailties/dist/generators/trails/{app,plugin,generator}/**",
+    "!../../../../../packages/trailties/dist/generators/trails/{app,plugin,generator}/**",
   ],
   { query: "?raw", import: "default" },
 );
@@ -38,13 +43,13 @@ function seat(vfs: VirtualFs, root: string): Promise<string[]> {
     const lib = `${loadDir === "/" ? "" : loadDir}/generators/`;
     if (!LOAD_PATH.includes(loadDir)) LOAD_PATH.unshift(loadDir);
     for (const [key, load] of Object.entries(MODULES)) {
-      const path = `${lib}${key.slice(DIST.length)}`;
+      const path = `${lib}${underDist(key)}`;
       vfs.write(path, "", false);
       stubs.set(path, load);
     }
     await Promise.all(
       Object.entries(FILES).map(async ([key, load]) => {
-        const path = `${root}/${key.slice(DIST.length)}`;
+        const path = `${root}/${underDist(key)}`;
         vfs.write(path, await load(), false);
         if (path.endsWith(".tt.js")) vfs.write(path.slice(0, -3), "", false);
       }),
@@ -81,7 +86,7 @@ export async function generate(
   args: string[],
 ): Promise<Record<string, string | null>> {
   await (loading ??= trails.application.loadGenerators());
-  const { Base } = await import("../../../../packages/trailties/dist/generators/base.js");
+  const { Base } = await import("../../../../../packages/trailties/dist/generators/base.js");
   const generators = trails.Generators!;
   const skip = [...(await seat(vfs, Base.baseRoot())), "/tmp/", "/log/", "/node_modules/"];
   const before = vfs.files();

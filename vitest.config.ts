@@ -47,7 +47,7 @@ const SHARED_EXCLUDE = [
   // stale between manual runs is acceptable — the `Website` build job in
   // ci.yml is disabled for the same reason. Run it by hand from
   // packages/website: `pnpm exec svelte-kit sync && pnpm exec vitest run`.
-  "packages/website/**",
+  "packages/website/!(playground)/**",
   "packages/*/dx-tests/**",
   // System tests launch real browsers; only the `system` project runs them.
   "**/*.system.test.ts",
@@ -785,6 +785,7 @@ export default defineConfig({
           include: [
             "packages/*/test/**/*.test.ts",
             "examples/*/test/**/*.test.ts",
+            "packages/website/playground/test/**/*.test.ts",
             "scripts/guides-typecheck/*.test.ts",
             "scripts/api-compare/*.test.ts",
             "scripts/fixtures-compare/*.test.ts",

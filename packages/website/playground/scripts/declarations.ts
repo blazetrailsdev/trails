@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript-5";
 import { PACKAGE_NAMES } from "../src/runtime/package-names.ts";
 
-const PACKAGES_DIR = fileURLToPath(new URL("../../../packages/", import.meta.url));
-const TS_LIB_DIR = fileURLToPath(new URL("../node_modules/typescript-5/lib/", import.meta.url));
+const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
+const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
 
 type Manifest = { name: string; dependencies?: Record<string, string> };
 

@@ -3,7 +3,7 @@ name: Playground
 on:
   pull_request:
     paths:
-      - "examples/browser-sqlite/**"
+      - "packages/website/playground/**"
       - "packages/trailties/lib/generators/**"
       - "packages/trailties/lib/templates/**"
       - ".github/workflows/playground.yml"
@@ -27,13 +27,13 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Resolve the playwright version
         id: playwright-version
-        run: echo "version=$(pnpm --filter @blazetrails/example-browser-sqlite exec node -p "require('playwright/package.json').version")" >>"$GITHUB_OUTPUT"
+        run: echo "version=$(pnpm --filter @blazetrails/website exec node -p "require('playwright/package.json').version")" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - run: pnpm exec tsc --build tsconfig.json
-      - run: pnpm --filter @blazetrails/example-browser-sqlite exec playwright install --with-deps ${{ matrix.browser }}
-      - run: pnpm --filter @blazetrails/example-browser-sqlite smoke
+      - run: pnpm --filter @blazetrails/website exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter @blazetrails/website run playground:smoke
         env:
           BROWSER: ${{ matrix.browser }}

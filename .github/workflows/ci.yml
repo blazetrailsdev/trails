@@ -960,6 +960,9 @@ jobs:
             (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
             echo "::endgroup::"
           done
+          echo "::group::website playground"
+          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
+          echo "::endgroup::"
           exit $status
 
   virtualized-dx-type-tests:
@@ -1251,12 +1254,12 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
       - run: pnpm vitest run --project system
-      - name: Boot the browser playground (examples/browser-sqlite)
+      - name: Boot the browser playground (packages/website/playground)
         run: |
           pnpm exec tsc --build tsconfig.json
-          pnpm --filter @blazetrails/example-browser-sqlite exec playwright install chromium
-          pnpm --filter @blazetrails/example-browser-sqlite smoke
-          REGEXP_MODIFIERS=off pnpm --filter @blazetrails/example-browser-sqlite smoke
+          pnpm --filter @blazetrails/website exec playwright install chromium
+          pnpm --filter @blazetrails/website run playground:smoke
+          REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
 
   trailties-tests:
     name: Trailties Tests
