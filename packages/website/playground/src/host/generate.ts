@@ -120,7 +120,7 @@ export function installGenerate(
         const pick = document.createElement("button");
         pick.type = "button";
         pick.textContent = generator.name;
-        pick.title = generator.description.split("\n")[0];
+        pick.title = generator.description;
         pick.setAttribute("aria-pressed", String(generator === chosen));
         pick.onclick = () => choose(generator);
         item.append(pick);

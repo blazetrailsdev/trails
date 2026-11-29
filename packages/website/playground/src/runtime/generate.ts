@@ -128,7 +128,7 @@ export async function generators(
     if (!klass) continue;
     list.push({
       name,
-      description: ((await klass.desc()) ?? "").replace(/^Description:\s*/, "").trim(),
+      description: (await klass.desc()) ?? "",
       arguments: klass.arguments().map((a) => ({
         name: a.name,
         banner: a.banner ?? a.name.toUpperCase(),
