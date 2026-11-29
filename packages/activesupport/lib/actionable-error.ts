@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { classAttribute } from "./class-attribute.js";
@@ -25,13 +26,13 @@ export class ActionableError extends Error {
   }
 
   static register(cls: typeof ActionableError): void {
-    const existing = ActionableError._registry.get(cls.name);
+    const existing = ActionableError._registry.get(rbModName(cls)!);
     if (existing && existing !== cls) {
       console.warn(
-        `ActionableError._registry collision: a different class is already registered as "${cls.name}"; the previous entry will be replaced.`,
+        `ActionableError._registry collision: a different class is already registered as "${rbModName(cls)}"; the previous entry will be replaced.`,
       );
     }
-    ActionableError._registry.set(cls.name, cls);
+    ActionableError._registry.set(rbModName(cls)!, cls);
   }
 
   static lookup(name: string): typeof ActionableError | undefined {

@@ -407,10 +407,10 @@ export async function assertRaises<K extends new (...args: any[]) => Error>(
   }
   if (!error)
     throw new Assertion(
-      `${msg}${exp.map((e) => e.name).join(", ")} expected but nothing was raised`,
+      `${msg}${exp.map((e) => rbModName(e)).join(", ")} expected but nothing was raised`,
     );
   if (!exp.some((klass) => error instanceof klass)) {
-    assert(false, `${msg}${exp.map((e) => e.name).join(", ")} expected, not ${error.name}`);
+    assert(false, `${msg}${exp.map((e) => rbModName(e)).join(", ")} expected, not ${error.name}`);
   }
   assert(true);
   if (match) assertMatch(match, error.message);
