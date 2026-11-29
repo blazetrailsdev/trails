@@ -106,12 +106,16 @@ try {
   await see("article", "Draft: winter trip planning");
   console.log("db/seeds.ts seeded the new database");
   await shot("index");
+  await page.waitForFunction(() => document.title === "Posts · trails · trails playground");
+  console.log("the tab shows the app's title:", await page.title());
 
   await frame.locator("article a", { hasText: "Wonderland Trail" }).click();
   await see("h2", "3 comments");
   await shot("show");
   await frame.locator("nav a", { hasText: "New post" }).click();
   await see("h1", "New post");
+  await page.waitForFunction(() => document.title === "New post · trails · trails playground");
+  console.log("the tab title follows in-app navigation");
   await frame.locator("input[type=submit]").click();
   await see(".errors", "Title can't be blank");
   console.log("a blank title re-renders the form with its error");
