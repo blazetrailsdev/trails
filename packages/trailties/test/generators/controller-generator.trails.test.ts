@@ -40,6 +40,18 @@ describe("ControllerGeneratorKebabViewsTest", () => {
     });
   });
 
+  it("compiles the views it writes when the app has a .trails/views build", async () => {
+    Dir.mkdir(File.join(t.destinationRoot, ".trails"));
+    Dir.mkdir(File.join(t.destinationRoot, ".trails/views"));
+    await t.runGenerator(["posts", "index"]);
+    await t.assertFile(".trails/views/posts/index.html.tse.js");
+  });
+
+  it("leaves views uncompiled when the app has no .trails/views build", async () => {
+    await t.runGenerator(["posts", "index"]);
+    t.assertNoFile(".trails/views/posts/index.html.tse.js");
+  });
+
   it("reports a test framework hook that does not resolve", async () => {
     const output = await t.runGenerator(["Account", "--test-framework=nope"]);
     expect(output).toMatch(/^ +error {2}nope \[not found\]$/m);

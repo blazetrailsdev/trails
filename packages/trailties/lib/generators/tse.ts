@@ -4,7 +4,7 @@ import { NamedBase } from "./named-base.js";
 
 export class Base extends NamedBase {
   static {
-    this.methodAdded("compileViews");
+    this.noCommands(() => this.methodAdded("compileViews"));
   }
   protected formats(): string[] {
     return [this.format()];
