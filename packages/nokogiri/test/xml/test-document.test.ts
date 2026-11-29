@@ -3,6 +3,10 @@ import { Dir, Pathname } from "@blazetrails/ruby-compat";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { XmlNode } from "../../lib/xml/node.js";
 import { ParseOptions } from "../../lib/xml/parse-options.js";
+import { Element } from "../../lib/xml/element.js";
+import { Text } from "../../lib/xml/text.js";
+import { CDATA } from "../../lib/xml/cdata.js";
+import { Comment } from "../../lib/xml/comment.js";
 
 describe("Nokogiri::XML::Document", () => {
   let doc: XmlDocument | null = null;
@@ -10,6 +14,36 @@ describe("Nokogiri::XML::Document", () => {
   afterEach(() => {
     doc?.dispose();
     doc = null;
+  });
+
+  it("create text node", () => {
+    doc = XmlDocument.parse("<root/>");
+    const txt = doc.createTextNode("foo");
+    expect(txt.constructor).toBe(Text);
+    expect(txt.text).toBe("foo");
+    expect(txt.document).toBe(doc);
+  });
+
+  it("create element", () => {
+    doc = XmlDocument.parse("<root/>");
+    const elm = doc.createElement("foo");
+    expect(elm.constructor).toBe(Element);
+    expect(elm.name).toBe("foo");
+    expect(elm.document).toBe(doc);
+  });
+
+  it("create cdata", () => {
+    doc = XmlDocument.parse("<root/>");
+    const cdata = doc.createCdata("abc");
+    expect(cdata.constructor).toBe(CDATA);
+    expect(cdata.content).toBe("abc");
+  });
+
+  it("create comment", () => {
+    doc = XmlDocument.parse("<root/>");
+    const comment = doc.createComment("abc");
+    expect(comment.constructor).toBe(Comment);
+    expect(comment.content).toBe("abc");
   });
 
   it("default namespace inheritance", () => {

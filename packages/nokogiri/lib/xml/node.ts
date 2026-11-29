@@ -38,6 +38,8 @@ export interface XmlNode {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class XmlNode {
   static readonly ELEMENT_NODE = 1;
+  static readonly TEXT_NODE = 3;
+  static readonly CDATA_SECTION_NODE = 4;
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
@@ -100,7 +102,7 @@ export class XmlNode {
   get parent(): XmlNode | null {
     const cParent = Nokogiri.LibXml2!.XmlTreeCommonStruct.parent(this.pointerId);
     if (!cParent) return null;
-    return nokoXmlNodeWrap(cParent, this.document);
+    return nokoXmlNodeWrap(null, cParent, this.document);
   }
 
   set parent(parentNode: XmlNode | DocumentFragment) {
@@ -284,7 +286,7 @@ export class XmlNode {
     const result: XmlNode[] = [];
     let child = libxml.XmlTreeCommonStruct.children(this.pointerId);
     while (child) {
-      result.push(nokoXmlNodeWrap(child, this.document));
+      result.push(nokoXmlNodeWrap(null, child, this.document));
       child = libxml.XmlTreeCommonStruct.next(child);
     }
     return new NodeSet(this.document, result as Node[]);
@@ -514,7 +516,11 @@ function relinkNamespace(reparented: XmlNode): void {
 export const nodeCaches = new WeakMap<object, Map<number, XmlNode>>();
 
 /** @internal */
-export function nokoXmlNodeWrap(cNode: number, rbDocument: unknown): XmlNode {
+export function nokoXmlNodeWrap(
+  rbClass: (new (...args: ConstructorParameters<typeof XmlNode>) => XmlNode) | null,
+  cNode: number,
+  rbDocument: unknown,
+): XmlNode {
   const libxml = Nokogiri.LibXml2!;
   const type = libxml.XmlTreeCommonStruct.type(cNode);
   if (type === XmlNode.DOCUMENT_NODE || type === XmlNode.HTML_DOCUMENT_NODE) {
@@ -526,7 +532,26 @@ export function nokoXmlNodeWrap(cNode: number, rbDocument: unknown): XmlNode {
   const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
   if (rbNode !== undefined) return rbNode;
 
-  return new XmlNode(libxml.createNode(cNode), rbDocument);
+  if (rbClass == null) {
+    switch (type) {
+      case XmlNode.ELEMENT_NODE:
+        rbClass = XML.Element;
+        break;
+      case XmlNode.TEXT_NODE:
+        rbClass = XML.Text;
+        break;
+      case XmlNode.COMMENT_NODE:
+        rbClass = XML.Comment;
+        break;
+      case XmlNode.CDATA_SECTION_NODE:
+        rbClass = XML.CDATA;
+        break;
+      default:
+        rbClass = XmlNode;
+    }
+  }
+
+  return new rbClass(libxml.createNode(cNode), rbDocument);
 }
 
 /** @internal */
