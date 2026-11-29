@@ -45,10 +45,7 @@ export class SolidQueuePlugin extends Plugin {
     }
   }
 
-  /**
-   * @internal
-   * @inventedArm rbFFork — PERMANENT
-   */
+  /** @internal */
   private startForked(launcher: Launcher): void {
     this.inBackground(() => this.monitorSolidQueue());
 
