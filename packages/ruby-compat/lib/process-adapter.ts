@@ -3,6 +3,7 @@ import { Errno, SystemCallError } from "./errno.js";
 import { Interrupt, SignalException } from "./signal-exception.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { RuntimeError } from "./runtime-error.js";
+import { getPath } from "./fs-adapter.js";
 import { rbExecargNew } from "./process.js";
 import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
 
@@ -27,8 +28,7 @@ export interface ReadStream {
 
 export type SignalName = `SIG${string}` | "exit";
 
-/** @noRailsEquivalent PERMANENT */
-export interface ModuleHooks {
+interface ModuleHooks {
   resolve(
     specifier: string,
     context: { parentURL?: string },
@@ -36,8 +36,25 @@ export interface ModuleHooks {
   ): { url: string };
 }
 
+interface BunLike {
+  version: string;
+  semver: { order(a: string, b: string): -1 | 0 | 1 };
+  resolveSync(specifier: string, from: string): string;
+  fileURLToPath(url: string): string;
+  plugin(plugin: {
+    name: string;
+    setup(build: {
+      onResolve(
+        options: { filter: RegExp },
+        callback: (args: { path: string; importer: string }) => { path: string } | undefined,
+      ): void;
+    }): void;
+  }): void;
+}
+
 export interface ProcessAdapter {
-  registerHooks?(hooks: ModuleHooks): void;
+  /** @noRailsEquivalent PERMANENT */
+  registerGenerationalLoader?(generationOf: (path: string) => number | undefined): void;
   envSnapshot(): Record<string, string | undefined>;
   argvSnapshot(): readonly string[];
   cwd(): string;
@@ -767,7 +784,45 @@ function tryAutoRegisterNode(): boolean {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
   if (!proc?.versions?.node) return false;
   const adapter = buildNodeAdapter(proc);
-  if (runtime() === "bun") delete adapter.registerHooks;
+  if (runtime() === "bun") {
+    adapter.registerGenerationalLoader = (generationOf) => {
+      const bun = (globalThis as { Bun?: BunLike }).Bun!;
+      if (bun.semver.order(bun.version, "1.4.0") < 0) {
+        throw new NotImplementedError(
+          `registerGenerationalLoader() requires Bun >= 1.4.0 (running ${bun.version})`,
+        );
+      }
+      let resolving = false;
+      bun.plugin({
+        name: "zeitwerk",
+        setup(build) {
+          build.onResolve(
+            { filter: /^(?:\.|\/|file:|[A-Za-z]:[\\/])/ },
+            ({ path: specifier, importer }) => {
+              if (resolving) return undefined;
+              const bare = specifier.replace(/\?.*$/, "");
+              const from = importer.replace(/\?.*$/, "");
+              let path: string;
+              resolving = true;
+              try {
+                path = bun.resolveSync(
+                  bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
+                  from === "" ? getProcessAdapter().cwd() : getPath().dirname(from),
+                );
+              } catch {
+                return undefined;
+              } finally {
+                resolving = false;
+              }
+              const generation = generationOf(path);
+              if (generation === undefined) return undefined;
+              return { path: `${path}?zeitwerk=${generation}` };
+            },
+          );
+        },
+      });
+    };
+  }
   nodeAutoRegistered = adapter;
   registerProcessAdapter(adapter);
   return true;
@@ -977,14 +1032,24 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         if ((e as { code?: unknown }).code !== "ERR_METHOD_NOT_IMPLEMENTED") throw e;
       }
     },
-    registerHooks: (hooks) => {
+    registerGenerationalLoader: (generationOf) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as
         | { registerHooks?(hooks: ModuleHooks): unknown }
         | undefined;
       if (nodeModule?.registerHooks === undefined) {
         throw new NotImplementedError("registerHooks() function is unimplemented on this machine");
       }
-      nodeModule.registerHooks(hooks);
+      nodeModule.registerHooks({
+        resolve(specifier, context, nextResolve) {
+          const resolved = nextResolve(specifier, context);
+          if (!resolved.url.startsWith("file:")) return resolved;
+          const generation = generationOf(getPath().fileURLToPath!(resolved.url));
+          if (generation === undefined) return resolved;
+          const url = new URL(resolved.url);
+          url.searchParams.set("zeitwerk", String(generation));
+          return { ...resolved, url: url.href };
+        },
+      });
     },
     signalListenerCount: (name) => proc.listenerCount(name),
     onExit: (handler) => {
