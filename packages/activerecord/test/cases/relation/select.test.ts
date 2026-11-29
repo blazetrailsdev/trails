@@ -75,7 +75,7 @@ describe("SelectTest", () => {
     expect(post.readAttribute("post_title")).toBe("Welcome to the weblog");
   });
 
-  // BLOCKED: bun-sqlite-strict-strings-dqs
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (bun:sqlite DQS)
   it.skipIf(runtime() === "bun")("select with not exists field", async () => {
     const expected = new RegExp(`^SELECT ${q("foo")} AS ${q("post_title")} FROM`);
     expect(Post.select({ [":foo"]: ":post_title" }).toSql()).toMatch(expected);

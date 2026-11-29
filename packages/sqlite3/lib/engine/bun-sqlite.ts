@@ -13,7 +13,11 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
-import { bindParameterIndex, bindParameterNames } from "./bind-parameter-index.js";
+import {
+  bindParameterIndex,
+  bindParameterNames,
+  bindParameterTokens,
+} from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -101,6 +105,19 @@ function open(file: string, mode: number): BunDatabase {
     : new Database(file, { readwrite: true, create: (mode & Open.CREATE) !== 0 });
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE sqlite3-engine-module-surface-ruling
+ */
+function castRealPlaceholders(sql: string, reals: ReadonlySet<number>): string {
+  let cast = sql;
+  for (const [offset, token, index] of bindParameterTokens(sql).reverse()) {
+    if (!reals.has(index)) continue;
+    cast = `${cast.slice(0, offset)}CAST(${token} AS REAL)${cast.slice(offset + token.length)}`;
+  }
+  return cast;
+}
+
 /** @internal */
 function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): EngineStatement {
   const stmt = raw.prepare(sql);
@@ -110,6 +127,24 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
   const names = bindParameterNames(sql);
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
+  const reals = new Set<number>();
+  let realStmt: BunStatement | null = null;
+  const realBind = (index: number, value: SqliteBindValue) => {
+    const real =
+      (value as unknown) instanceof Number &&
+      Number.isInteger((value as unknown as number).valueOf());
+    if (real === reals.has(index)) return;
+    if (real) reals.add(index);
+    else reals.delete(index);
+    realStmt?.finalize();
+    realStmt = null;
+  };
+  const reading = (): BunStatement => {
+    if (reals.size === 0) return stmt;
+    realStmt ??= raw.prepare(castRealPlaceholders(sql, reals));
+    if (reader) realStmt.safeIntegers(true);
+    return realStmt;
+  };
   let rows: unknown[][] | null = null;
   let cursor = 0;
   let done = false;
@@ -133,11 +168,13 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
       rows = null;
       closed = true;
       stmt.finalize();
+      realStmt?.finalize();
       finalize();
     },
     isClosed: () => closed,
     bindParam(key, value) {
       if (typeof key === "number") {
+        realBind(key, value);
         positional[key - 1] = bindValue(value);
         return;
       }
@@ -145,6 +182,8 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
       if (bindParameterIndex(sql, name) === 0) {
         throw new SQLite3.Exception("no such bind parameter");
       }
+      const index = names.findIndex((n) => n?.slice(1) === name) + 1;
+      if (index > 0) realBind(index, value);
       named[name] = bindValue(value);
     },
     resetBang() {
@@ -155,11 +194,11 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
     step() {
       if (done) return null;
       if (!reader) {
-        stmt.run(...args());
+        reading().run(...args());
         done = true;
         return null;
       }
-      rows ??= stmt.values(...args());
+      rows ??= reading().values(...args());
       if (cursor >= rows.length) {
         done = true;
         return null;
