@@ -1,14 +1,13 @@
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
 import { ActionController, MiddlewareStack, RouteSet, deprecator } from "@blazetrails/actionpack";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
-import { I18n } from "@blazetrails/activesupport";
+import { I18n, TopLevel } from "@blazetrails/activesupport";
 import {
   assertCalled,
   stubAnyInstance,
 } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { Time } from "@blazetrails/date";
 import { SMTP, type Message } from "@blazetrails/mail";
-import { TopLevel } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat";
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "../lib/base.js";
