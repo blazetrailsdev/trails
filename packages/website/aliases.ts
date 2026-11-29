@@ -50,6 +50,8 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/i18n", "../i18n/lib/index.ts"],
   ["@blazetrails/builder", "../builder/lib/builder.ts"],
   ["@blazetrails/marcel", "../marcel/lib/marcel.ts"],
+  ["@blazetrails/rqrcode-core", "../rqrcode-core/lib/rqrcode-core.ts"],
+  ["@blazetrails/rqrcode", "../rqrcode/lib/rqrcode.ts"],
   ["@blazetrails/chronic", "../chronic/lib/chronic.ts"],
   ["@blazetrails/tzinfo", "../tzinfo/lib/index.ts"],
   ["@blazetrails/et-orbi", "../et-orbi/lib/et-orbi.ts"],

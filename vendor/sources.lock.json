@@ -168,6 +168,14 @@
       "ref": "v13.2.1",
       "sha": "d84f6ef7f3540a1d0e95fabe451ea3a16157791b"
     },
+    "rqrcode": {
+      "ref": "v3.2.0",
+      "sha": "f0d65004f2b5ba595fd47b36104fc1a549c07def"
+    },
+    "rqrcode_core": {
+      "ref": "v2.1.0",
+      "sha": "c13e78d43459a12a8bf211e969bc4296b480d7bc"
+    },
     "ruby": {
       "ref": "v3_3_11",
       "sha": "1f2d15125a2dc701e1822ed2900eb17899500ec7"

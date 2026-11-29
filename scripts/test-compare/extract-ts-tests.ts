@@ -42,6 +42,8 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "sqlite3",
     "marcel",
     "chronic",
+    "rqrcode-core",
+    "rqrcode",
     "builder",
     "et-orbi",
     "raabro",
