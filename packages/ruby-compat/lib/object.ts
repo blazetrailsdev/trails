@@ -632,6 +632,10 @@ export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
  * ActiveSupport's `Class#class_attribute`
  * (`activesupport/lib/active_support/core_ext/class/attribute.rb:86`) is what
  * `respond_to?(:class_attribute)` asks of a class and not of a module.
+ * It also holds the `rb_cModule` methods a JS class answers, such as `Module#<`
+ * (`rb_mod_lt`, `vendor/ruby/v3.3.11/object.c:1842`). Every
+ * class-shaped receiver reads them, a class module included, and
+ * {@link rbFSend} dispatches them. A plain-object module does not.
  *
  * @noRailsEquivalent PERMANENT
  */
