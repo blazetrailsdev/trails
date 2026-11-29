@@ -10,8 +10,9 @@ require "prism"
 class AppVisitor < Prism::Visitor
   attr_reader :methods, :tests
 
-  def initialize
-    super
+  def initialize(test_file)
+    super()
+    @test_file = test_file
     @owners = []
     @singleton = 0
     @methods = []
@@ -30,7 +31,7 @@ class AppVisitor < Prism::Visitor
 
   def visit_def_node(node)
     singleton = !node.receiver.nil? || @singleton.positive?
-    if !singleton && node.name.to_s.start_with?("test_")
+    if @test_file && !singleton && node.name.to_s.start_with?("test_")
       @tests << { name: node.name.to_s.delete_prefix("test_").tr("_", " "), line: node.location.start_line }
     else
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, line: node.location.start_line }
@@ -43,7 +44,12 @@ class AppVisitor < Prism::Visitor
       first = node.arguments&.arguments&.first
       case node.name
       when :test
-        @tests << { name: first.unescaped, line: node.location.start_line } if first.is_a?(Prism::StringNode)
+        case first
+        when Prism::StringNode
+          @tests << { name: first.unescaped, line: node.location.start_line }
+        when Prism::InterpolatedStringNode
+          @tests << { name: first.slice[1...-1], line: node.location.start_line, interpolated: true }
+        end
       when :scope
         if first.is_a?(Prism::SymbolNode)
           @methods << { owner: @owners.join("::"), name: first.unescaped, singleton: true, scope: true, line: node.location.start_line }
@@ -77,7 +83,7 @@ root = ARGV.fetch(0)
 files = {}
 Dir.chdir(root) do
   Dir.glob("{app,lib,test}/**/*.rb").sort.each do |file|
-    visitor = AppVisitor.new
+    visitor = AppVisitor.new(file.start_with?("test/"))
     Prism.parse_file(file).value.accept(visitor)
     files[file] = { methods: visitor.methods, tests: visitor.tests }
   end

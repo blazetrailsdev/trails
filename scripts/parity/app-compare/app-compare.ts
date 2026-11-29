@@ -50,7 +50,8 @@ export interface RubyMethod {
 
 interface RubyFile {
   methods: RubyMethod[];
-  tests: { name: string; line: number }[];
+  /** `interpolated` names keep their `#{…}` source, so they count as missing until ported. */
+  tests: { name: string; line: number; interpolated?: boolean }[];
 }
 
 export interface FileResult {
@@ -168,18 +169,19 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
 /**
  * Whether `m` is ported by one of `members`: a candidate spelling on the same
  * side of the method table, on the TS class or module object named after the
- * Ruby owner's last segment wherever the file declares one.
+ * Ruby owner's last segment, or on the file's only owner where it declares
+ * no such name.
  */
 export function isPorted(m: RubyMethod, members: readonly TsMember[]): boolean {
   const candidates = candidatesFor(m);
   const side = m.singleton ? "static" : "instance";
   const owner = m.owner.split("::").at(-1) ?? "";
-  const ownerDeclared = members.some((t) => t.owner === owner);
+  const owners = new Set(members.flatMap((t) => (t.owner === null ? [] : [t.owner])));
   return members.some(
     (t) =>
       candidates.includes(t.name) &&
       (t.side === "any" || t.side === side) &&
-      (t.owner === null || !ownerDeclared || t.owner === owner),
+      (t.owner === null || t.owner === owner || (!owners.has(owner) && owners.size === 1)),
   );
 }
 

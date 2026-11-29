@@ -54,6 +54,9 @@ describe("app-compare", () => {
     );
     expect(isPorted(def("Book::Accessable", "editable?"), members)).toBe(true);
     expect(isPorted(def("Book::Accessable", "title"), members)).toBe(false);
+    expect(isPorted(def("Book::Sluggable", "title"), members)).toBe(false);
+    const single = tsDeclaredMembers(`export class Book { title() {} }`, "book.ts");
+    expect(isPorted(def("Book::Sluggable", "title"), single)).toBe(true);
     expect(isPorted(def("Book::Accessable", "accessable_or_published", true), members)).toBe(true);
     expect(
       isPorted({ ...def("Book::Accessable", "with_everyone_access", true), scope: true }, members),
