@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { rubyTestFileToTs, tsDeclaredNames } from "./app-compare.js";
+import { rubyFileToTs } from "../conventions.js";
+import { isPorted, rubyTestFileToTs, tsDeclaredMembers, type RubyMethod } from "./app-compare.js";
+
+const def = (owner: string, name: string, singleton = false): RubyMethod => ({
+  owner,
+  name,
+  singleton,
+  line: 1,
+});
 
 describe("app-compare", () => {
+  it("maps app and lib paths to the port's layout", () => {
+    expect(rubyFileToTs("app/models/book/accessable.rb")).toBe("app/models/book/accessable.ts");
+    expect(rubyFileToTs("app/controllers/books/leaves/moves_controller.rb")).toBe(
+      "app/controllers/books/leaves/moves-controller.ts",
+    );
+    expect(rubyFileToTs("lib/markdown_renderer.rb")).toBe("lib/markdown-renderer.ts");
+  });
+
   it("maps a Ruby test file to its unit and system test spellings", () => {
     expect(rubyTestFileToTs("test/models/qr_code_link_test.rb")).toEqual([
       "test/models/qr-code-link.test.ts",
@@ -9,23 +25,38 @@ describe("app-compare", () => {
     ]);
   });
 
-  it("collects class members, module-object methods and scope names", () => {
-    const names = tsDeclaredNames(
-      `export class Book { constructor() {} static slugFor() {} get title() { return 1; } }
-       export const Accessable = { isEditable() {}, included(base) { base.scope("withEveryoneAccess", () => 1); } };
-       export function helper() {}`,
+  it("ignores function locals and option keys", () => {
+    const members = tsDeclaredMembers(
+      `export class Book { save() { const title = 1; return this.update({ slug: title }); } }`,
       "book.ts",
     );
-    for (const n of [
-      "Book",
-      "constructor",
-      "slugFor",
-      "title",
-      "isEditable",
-      "withEveryoneAccess",
-      "helper",
-    ]) {
-      expect(names.has(n)).toBe(true);
-    }
+    expect(members.map((m) => m.name)).toEqual(["save"]);
+    expect(isPorted(def("Book", "title"), members)).toBe(false);
+    expect(isPorted(def("Book", "slug"), members)).toBe(false);
+  });
+
+  it("checks the static and instance sides", () => {
+    const members = tsDeclaredMembers(
+      `export class Book { static slugFor() {} title() {} }`,
+      "book.ts",
+    );
+    expect(isPorted(def("Book", "slug_for", true), members)).toBe(true);
+    expect(isPorted(def("Book", "slug_for"), members)).toBe(false);
+    expect(isPorted(def("Book", "title", true), members)).toBe(false);
+  });
+
+  it("checks the owner where the file declares it", () => {
+    const members = tsDeclaredMembers(
+      `export class Book { title() {} }
+       export const ClassMethods = { accessableOrPublished() {} };
+       export const Accessable = defineModule({ isEditable() {}, [included](base) { base.scope("withEveryoneAccess", () => 1); } });`,
+      "accessable.ts",
+    );
+    expect(isPorted(def("Book::Accessable", "editable?"), members)).toBe(true);
+    expect(isPorted(def("Book::Accessable", "title"), members)).toBe(false);
+    expect(isPorted(def("Book::Accessable", "accessable_or_published", true), members)).toBe(true);
+    expect(
+      isPorted({ ...def("Book::Accessable", "with_everyone_access", true), scope: true }, members),
+    ).toBe(true);
   });
 });

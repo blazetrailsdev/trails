@@ -9,6 +9,10 @@
  * `rubyMethodToTs`, and each Ruby test name to an `it` / `test` title by
  * test-compare's `normalize`.
  *
+ * The API denominator is the `def`s and `scope :name` calls a file writes.
+ * Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are
+ * not counted on either side.
+ *
  * Usage: pnpm parity:app [writebook] [--json] [--missing] [--min-api <pct>] [--min-tests <pct>]
  */
 import { execFileSync } from "node:child_process";
@@ -36,7 +40,7 @@ export const APPS: Record<string, AppEntry> = {
   },
 };
 
-interface RubyMethod {
+export interface RubyMethod {
   owner: string;
   name: string;
   singleton: boolean;
@@ -66,14 +70,25 @@ export function rubyTestFileToTs(rubyFile: string): string[] {
   return [`${base}.test.ts`, `${base}.system.test.ts`];
 }
 
+/** One member a TS file declares, with the class or module object it sits on. */
+export interface TsMember {
+  /** The class or module-object name; `null` for a top-level function or a `scope` call. */
+  owner: string | null;
+  /** Which side of Ruby's method table it answers; `any` for a top-level function. */
+  side: "static" | "instance" | "any";
+  name: string;
+}
+
 /**
- * Every member name a TS file declares: class members, object-literal methods
- * and function-valued properties at any depth, top-level functions, and the
- * names a `scope("name", …)` call registers.
+ * The members a TS file declares: class members (static or instance), the
+ * methods of an object literal bound to a top-level `const` (directly or
+ * as any object argument of `defineModule(…)`; a `ClassMethods` object answers the static
+ * side), top-level functions, and the names a `scope("name", …)` call
+ * registers. Function locals and option keys are never members.
  */
-export function tsDeclaredNames(source: string, fileName: string): Set<string> {
+export function tsDeclaredMembers(source: string, fileName: string): TsMember[] {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, false);
-  const names = new Set<string>();
+  const members: TsMember[] = [];
   const nameOf = (n: ts.PropertyName | undefined): string | undefined => {
     if (!n) return undefined;
     if (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isPrivateIdentifier(n)) {
@@ -81,24 +96,60 @@ export function tsDeclaredNames(source: string, fileName: string): Set<string> {
     }
     return undefined;
   };
+  const isFunctionLike = (e: ts.Expression): boolean =>
+    ts.isFunctionExpression(e) || ts.isArrowFunction(e);
+  const moduleObjects = (e: ts.Expression | undefined): ts.ObjectLiteralExpression[] => {
+    if (!e) return [];
+    if (ts.isObjectLiteralExpression(e)) return [e];
+    if (ts.isCallExpression(e)) return e.arguments.filter(ts.isObjectLiteralExpression);
+    return [];
+  };
+  const addClassLike = (owner: string, list: ts.NodeArray<ts.ClassElement | ts.TypeElement>) => {
+    for (const m of list) {
+      if (ts.isConstructorDeclaration(m)) {
+        members.push({ owner, side: "instance", name: "constructor" });
+        continue;
+      }
+      const name = nameOf(m.name);
+      if (!name) continue;
+      const isStatic =
+        ts.canHaveModifiers(m) &&
+        (ts.getModifiers(m) ?? []).some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword);
+      members.push({ owner, side: isStatic ? "static" : "instance", name });
+    }
+  };
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      members.push({ owner: null, side: "any", name: stmt.name.text });
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      addClassLike(stmt.name.text, stmt.members);
+    } else if (ts.isInterfaceDeclaration(stmt)) {
+      addClassLike(stmt.name.text, stmt.members);
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name)) continue;
+        const owner = decl.name.text;
+        if (decl.initializer && isFunctionLike(decl.initializer)) {
+          members.push({ owner: null, side: "any", name: owner });
+          continue;
+        }
+        const side = owner === "ClassMethods" ? "static" : "instance";
+        for (const prop of moduleObjects(decl.initializer).flatMap((o) => o.properties)) {
+          const name = nameOf(prop.name);
+          if (!name) continue;
+          if (
+            ts.isMethodDeclaration(prop) ||
+            ts.isGetAccessorDeclaration(prop) ||
+            ts.isSetAccessorDeclaration(prop) ||
+            (ts.isPropertyAssignment(prop) && isFunctionLike(prop.initializer))
+          ) {
+            members.push({ owner: side === "static" ? null : owner, side, name });
+          }
+        }
+      }
+    }
+  }
   const visit = (node: ts.Node): void => {
-    if (ts.isConstructorDeclaration(node)) names.add("constructor");
-    if (
-      ts.isMethodDeclaration(node) ||
-      ts.isGetAccessorDeclaration(node) ||
-      ts.isSetAccessorDeclaration(node) ||
-      ts.isPropertyDeclaration(node) ||
-      ts.isPropertyAssignment(node) ||
-      ts.isMethodSignature(node) ||
-      ts.isPropertySignature(node)
-    ) {
-      const name = nameOf(node.name);
-      if (name) names.add(name);
-    }
-    if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name) {
-      names.add(node.name.text);
-    }
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) names.add(node.name.text);
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -106,12 +157,30 @@ export function tsDeclaredNames(source: string, fileName: string): Set<string> {
       node.arguments[0] &&
       ts.isStringLiteral(node.arguments[0])
     ) {
-      names.add(node.arguments[0].text);
+      members.push({ owner: null, side: "static", name: node.arguments[0].text });
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return names;
+  return members;
+}
+
+/**
+ * Whether `m` is ported by one of `members`: a candidate spelling on the same
+ * side of the method table, on the TS class or module object named after the
+ * Ruby owner's last segment wherever the file declares one.
+ */
+export function isPorted(m: RubyMethod, members: readonly TsMember[]): boolean {
+  const candidates = candidatesFor(m);
+  const side = m.singleton ? "static" : "instance";
+  const owner = m.owner.split("::").at(-1) ?? "";
+  const ownerDeclared = members.some((t) => t.owner === owner);
+  return members.some(
+    (t) =>
+      candidates.includes(t.name) &&
+      (t.side === "any" || t.side === side) &&
+      (t.owner === null || !ownerDeclared || t.owner === owner),
+  );
 }
 
 function candidatesFor(m: RubyMethod): string[] {
@@ -158,9 +227,9 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
     if (methods.length === 0) continue;
     const tsFile = rubyFileToTs(rubyFile);
     const source = readIfExists(path.join(ROOT_DIR, app.tsRoot, tsFile));
-    const names = source ? tsDeclaredNames(source, tsFile) : new Set<string>();
+    const members = source ? tsDeclaredMembers(source, tsFile) : [];
     const missing = methods
-      .filter((m) => !candidatesFor(m).some((c) => names.has(c)))
+      .filter((m) => !isPorted(m, members))
       .map((m) => `${m.owner}${m.singleton ? "." : "#"}${m.name} (${rubyFile}:${m.line})`);
     results.push({
       rubyFile,
@@ -193,7 +262,12 @@ function pct(matched: number, total: number): number {
 
 function flagValue(args: string[], flag: string): number | undefined {
   const i = args.indexOf(flag);
-  return i === -1 ? undefined : Number(args[i + 1]);
+  if (i === -1) return undefined;
+  const value = Number(args[i + 1]);
+  if (args[i + 1] === undefined || Number.isNaN(value)) {
+    throw new Error(`${flag} needs a numeric percentage`);
+  }
+  return value;
 }
 
 export function main(args: string[] = process.argv.slice(2)): number {
