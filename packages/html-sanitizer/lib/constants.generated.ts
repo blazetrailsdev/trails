@@ -27,7 +27,6 @@ defineConstants([
   [() => m9, "ScrubberNotFound", "Loofah::ScrubberNotFound"],
   [() => m10, "Scrubbers", "Loofah::Scrubbers"],
   [() => m10, "Strip", "Loofah::Scrubbers::Strip"],
-  [() => m11, "HTML5Sanitizer", "Sanitizer::HTML5Sanitizer"],
   [() => m12, "PermitScrubber", "Trails::HTML::PermitScrubber"],
   [() => m11, "Sanitizer", "Trails::HTML::Sanitizer"],
   [() => m12, "TargetScrubber", "Trails::HTML::TargetScrubber"],
@@ -35,7 +34,9 @@ defineConstants([
   [() => m11, "HTML4FullSanitizer", "Trails::HTML4::FullSanitizer"],
   [() => m11, "HTML4LinkSanitizer", "Trails::HTML4::LinkSanitizer"],
   [() => m11, "HTML4SafeListSanitizer", "Trails::HTML4::SafeListSanitizer"],
+  [() => m11, "VendorMethods", "Trails::HTML4::Sanitizer::VendorMethods"],
   [() => m11, "HTML5FullSanitizer", "Trails::HTML5::FullSanitizer"],
   [() => m11, "HTML5LinkSanitizer", "Trails::HTML5::LinkSanitizer"],
   [() => m11, "HTML5SafeListSanitizer", "Trails::HTML5::SafeListSanitizer"],
+  [() => m11, "HTML5Sanitizer", "Trails::HTML5::Sanitizer"],
 ]);

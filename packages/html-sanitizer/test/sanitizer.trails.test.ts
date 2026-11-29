@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { HTML, HTML4, HTML5 } from "../lib/index.js";
 
 describe("Sanitizer.isHtml5Support", () => {
@@ -44,5 +45,11 @@ describe("HTML4LinkSanitizer", () => {
 
   test("strips href from non-anchor elements", () => {
     expect(linkSanitize("<div href='oops'>hi</div>")).toBe("<div>hi</div>");
+  });
+});
+
+describe("HTML5::Sanitizer", () => {
+  test("is named for its Ruby constant", () => {
+    expect(rbModName(HTML5.Sanitizer as object)).toBe("Trails::HTML5::Sanitizer");
   });
 });

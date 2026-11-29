@@ -1,5 +1,6 @@
 import * as Nokogiri from "@blazetrails/nokogiri";
 import { NotImplementedError } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
 import type { Html5DocumentFragment } from "@blazetrails/nokogiri";
 import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";
@@ -76,6 +77,10 @@ export const VendorMethods: VendorMethodsShape = {
     return this.safeListSanitizer;
   },
 };
+
+HTML4.Sanitizer = { VendorMethods } as typeof HTML4.Sanitizer;
+extend(HTML4.Sanitizer, VendorMethods);
+extend(Sanitizer, VendorMethods);
 
 export class HTML4FullSanitizer extends Sanitizer {
   sanitize(html: string | null | undefined): string | null | undefined {
@@ -215,6 +220,8 @@ export class HTML5Sanitizer {
     return this.safeListSanitizer;
   }
 }
+
+if (Sanitizer.isHtml5Support()) HTML5.Sanitizer = HTML5Sanitizer;
 
 export class HTML5FullSanitizer extends Sanitizer {
   sanitize(html: string | null | undefined): string | null | undefined {
