@@ -26,13 +26,15 @@ export class ActionableError extends Error {
   }
 
   static register(cls: typeof ActionableError): void {
-    const existing = ActionableError._registry.get(rbModName(cls)!);
+    const name = rbModName(cls);
+    if (name == null) return;
+    const existing = ActionableError._registry.get(name);
     if (existing && existing !== cls) {
       console.warn(
-        `ActionableError._registry collision: a different class is already registered as "${rbModName(cls)}"; the previous entry will be replaced.`,
+        `ActionableError._registry collision: a different class is already registered as "${name}"; the previous entry will be replaced.`,
       );
     }
-    ActionableError._registry.set(rbModName(cls)!, cls);
+    ActionableError._registry.set(name, cls);
   }
 
   static lookup(name: string): typeof ActionableError | undefined {

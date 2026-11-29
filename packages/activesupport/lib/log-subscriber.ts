@@ -4,7 +4,7 @@ import type { Logger } from "./logger.js";
 import type { Notifications } from "./notifications.js";
 import { TopLevel } from "./namespaces.js";
 import { transformKeys } from "./hash-utils.js";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
 import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 
 export class LogSubscriber extends Subscriber {
@@ -240,7 +240,7 @@ export class LogSubscriber extends Subscriber {
     const l = this.logger;
     if (l) {
       l.error(
-        `Could not log ${JSON.stringify(name)} event. ${e.constructor.name}: ${e.message} ${e.stack}`,
+        `Could not log ${JSON.stringify(name)} event. ${rbModName(e.constructor)}: ${e.message} ${e.stack}`,
       );
     }
   }

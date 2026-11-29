@@ -433,9 +433,9 @@ export namespace Delegation {
           if (PROTOCOL_PROBES.has(prop)) return undefined;
           return () => {
             throw new NoMethodError(
-              `undefined method '${prop}' for an instance of ${
-                (receiver as object).constructor.name
-              }`,
+              `undefined method '${prop}' for an instance of ${rbModName(
+                (receiver as object).constructor,
+              )}`,
             );
           };
         }

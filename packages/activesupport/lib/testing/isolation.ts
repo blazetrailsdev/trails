@@ -6,7 +6,7 @@ import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include
 import { IO } from "@blazetrails/ruby-compat/io";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
-import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -84,7 +84,7 @@ export const Subprocess = {
     } else {
       const tmpfile = Tempfile.new("isolation");
       try {
-        const className = this.constructor.name;
+        const className = rbModName(this.constructor)!;
         const childEnv = {
           ISOLATION_TEST: className,
           ISOLATION_OUTPUT: tmpfile.path(),

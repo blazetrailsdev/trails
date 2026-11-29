@@ -37,6 +37,7 @@ tester.run("no-function-name-as-module-name", rule, {
   ],
   invalid: [
     invalid("class X {} X.name;"),
+    invalid("declare const e: Error; e.constructor.name;"),
     invalid("class X { static key() { return this.name; } }"),
     invalid("type AnyClass = new (...args: any[]) => unknown; declare const k: AnyClass; k.name;"),
     invalid("abstract class X {} declare const k: typeof X | undefined; k?.name;"),

@@ -94,7 +94,7 @@ export class Properties {
 export interface Properties {
   equals(other: unknown): boolean;
   get(key: string): unknown;
-  each(fn: (key: string, value: unknown) => void): this;
+  each(fn: (key: string, value: unknown) => void): Hash<string, unknown>;
   isKey(key: string): boolean;
   get encryptedDataKey(): string | Message | undefined;
   set encryptedDataKey(value: string | Message | undefined);

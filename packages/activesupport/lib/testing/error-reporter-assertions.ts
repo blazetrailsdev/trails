@@ -123,7 +123,7 @@ export async function assertErrorReported(
     const message =
       `Expected a ${rbModName(errorClass)} to be reported, but none of the ` +
       `${reports.length} reported errors matched:  \n` +
-      `${reports.map((r) => r.error.constructor.name).join("\n  ")}`;
+      `${reports.map((r) => rbModName(r.error.constructor)).join("\n  ")}`;
     assert(false, message);
   }
   return undefined;

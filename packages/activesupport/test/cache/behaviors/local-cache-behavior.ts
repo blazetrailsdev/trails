@@ -56,7 +56,7 @@ export function localCacheBehavior(host?: LocalCacheBehaviorHost): void {
   it("instrumentation with local cache", async () => {
     const key = crypto.randomUUID();
     let events = await withInstrumentation("write", () => cache.write(key, crypto.randomUUID()));
-    expect(events[0].payload.store).toBe(cache.constructor.name);
+    expect(events[0].payload.store).toBe(rbModName(cache.constructor));
 
     await cache.withLocalCache(async () => {
       events = await withInstrumentation("read", async () => {
@@ -64,7 +64,7 @@ export function localCacheBehavior(host?: LocalCacheBehaviorHost): void {
         await cache.read(key);
       });
 
-      const expected = [cache.constructor.name, rbModName(cache.localCache()!.constructor)];
+      const expected = [rbModName(cache.constructor), rbModName(cache.localCache()!.constructor)];
       expect(events.map((p) => p.payload.store)).toEqual(expected);
     });
   });

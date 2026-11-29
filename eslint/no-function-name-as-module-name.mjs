@@ -11,7 +11,8 @@
  *
  * Reports a `.name` read whose receiver's type has a construct signature: a
  * class (`typeof X`), an `AnyClass`-style `new (...) => T`, or `this` in a
- * static member. Write `rbModName(klass)` from `@blazetrails/ruby-compat`.
+ * static member, and `x.constructor.name`, which TypeScript types as
+ * `Function` but which is always the receiver's class. Write `rbModName(klass)` from `@blazetrails/ruby-compat`.
  * Runs in the packages listed in `no-function-name-as-module-name.json`
  * (only-grow).
  */
@@ -37,6 +38,17 @@ const rule = {
         if (node.computed || node.property.type !== "Identifier") return;
         if (node.property.name !== "name") return;
         if (node.parent.type === "AssignmentExpression" && node.parent.left === node) return;
+        const receiver =
+          node.object.type === "ChainExpression" ? node.object.expression : node.object;
+        if (
+          receiver.type === "MemberExpression" &&
+          !receiver.computed &&
+          receiver.property.type === "Identifier" &&
+          receiver.property.name === "constructor"
+        ) {
+          context.report({ node, messageId: "functionName" });
+          return;
+        }
         const tsNode = services.esTreeNodeToTSNodeMap.get(node.object);
         if (tsNode === undefined) return;
         const type = checker.getNonNullableType(checker.getTypeAtLocation(tsNode));

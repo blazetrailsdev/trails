@@ -8,7 +8,7 @@ import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Coder, type CoderCompressor, type CoderSerializer } from "./coder.js";
@@ -406,27 +406,27 @@ export abstract class Store {
 
   async deleteMatched(_matcher: unknown, _options?: StoreOptions): Promise<void> {
     // @nie disposition=keep-as-strategy-hook
-    throw new NotImplementedError(`${this.constructor.name} does not support delete_matched`);
+    throw new NotImplementedError(`${rbModName(this.constructor)} does not support delete_matched`);
   }
 
   async increment(_name: string, _amount = 1, _options?: StoreOptions): Promise<number | null> {
     // @nie disposition=keep-as-strategy-hook
-    throw new NotImplementedError(`${this.constructor.name} does not support increment`);
+    throw new NotImplementedError(`${rbModName(this.constructor)} does not support increment`);
   }
 
   async decrement(_name: string, _amount = 1, _options?: StoreOptions): Promise<number | null> {
     // @nie disposition=keep-as-strategy-hook
-    throw new NotImplementedError(`${this.constructor.name} does not support decrement`);
+    throw new NotImplementedError(`${rbModName(this.constructor)} does not support decrement`);
   }
 
   async cleanup(_options?: StoreOptions): Promise<void> {
     // @nie disposition=keep-as-strategy-hook
-    throw new NotImplementedError(`${this.constructor.name} does not support cleanup`);
+    throw new NotImplementedError(`${rbModName(this.constructor)} does not support cleanup`);
   }
 
   async clear(_options?: StoreOptions): Promise<unknown> {
     // @nie disposition=keep-as-strategy-hook
-    throw new NotImplementedError(`${this.constructor.name} does not support clear`);
+    throw new NotImplementedError(`${rbModName(this.constructor)} does not support clear`);
   }
 
   protected instrument<T>(
@@ -474,7 +474,7 @@ export abstract class Store {
         options && Object.keys(options).length > 0 ? ` (${JSON.stringify(options)})` : "";
       this.logger.debug?.(`Cache ${operation}${debugKey}${debugOptions}`);
     }
-    payload.store = this.constructor.name;
+    payload.store = rbModName(this.constructor);
     if (options) Object.assign(payload, options);
     return Notifications.instrument<T>(`cache_${operation}.active_support`, payload, () =>
       block ? block(payload) : (undefined as T),

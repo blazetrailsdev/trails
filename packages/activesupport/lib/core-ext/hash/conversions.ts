@@ -6,7 +6,7 @@ import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { wrap } from "../array/wrap.js";
 import { isPlainObject } from "../../hash-utils.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
+import { rbModDefineMethod, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbInspect as inspect } from "@blazetrails/ruby-compat/object";
 
 type AnyObject = Record<string, unknown>;
@@ -110,7 +110,7 @@ export class XMLConverter {
       return value;
     } else {
       throw new RuntimeError(
-        `can't typecast ${value == null ? "NilClass" : value.constructor.name} - ${inspect(value)}`,
+        `can't typecast ${value == null ? "NilClass" : rbModName(value.constructor)} - ${inspect(value)}`,
       );
     }
   }

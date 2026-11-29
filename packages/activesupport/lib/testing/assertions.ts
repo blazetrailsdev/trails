@@ -299,7 +299,7 @@ include(Result, Reportable);
 
 function classNameOf(e: Error): string {
   if (e.name && e.name !== "Error") return e.name;
-  const ctor = e.constructor?.name;
+  const ctor = rbModName(e.constructor);
   if (ctor && ctor !== "Error") return ctor;
   return e.name || ctor || "Error";
 }
