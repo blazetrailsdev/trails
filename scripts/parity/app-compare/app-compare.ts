@@ -232,15 +232,16 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
           (tc.pending ? pending : titles).add(normalize(tc.description));
         }
       }
-      const isMatched = (t: RubyTest): boolean =>
+      const isIn = (t: RubyTest, set: Set<string>): boolean =>
         t.interpolated
-          ? [...titles].some((title) => interpolationPattern(t.name).test(title))
-          : titles.has(normalize(t.name));
+          ? [...set].some((title) => interpolationPattern(t.name).test(title))
+          : set.has(normalize(t.name));
+      const isMatched = (t: RubyTest): boolean => isIn(t, titles);
       const missing = info.tests
         .filter((t) => !isMatched(t))
         .map((t) => `${t.name} (${rubyFile}:${t.line})${t.interpolated ? " [interpolated]" : ""}`);
       const skipped = info.tests
-        .filter((t) => !isMatched(t) && pending.has(normalize(t.name)))
+        .filter((t) => !isMatched(t) && isIn(t, pending))
         .map((t) => `${t.name} (${rubyFile}:${t.line})`);
       const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
       const patterns = info.tests
