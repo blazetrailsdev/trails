@@ -52,10 +52,6 @@ addEventListener("message", (event: MessageEvent) => {
   }
 });
 
-/**
- * Serves the blog from this tab: the service worker answers the preview's
- * requests through the runtime iframe, which boots the app on sql.js.
- */
 async function start(): Promise<void> {
   if (!("serviceWorker" in navigator)) throw new Error("this browser has no service workers here");
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {

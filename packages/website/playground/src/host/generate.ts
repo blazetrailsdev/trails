@@ -24,7 +24,6 @@ function words(value: string): string[] {
   return value.trim() ? value.trim().split(/\s+/) : [];
 }
 
-/** The argument list `bin/trails generate` takes for what the form holds. */
 function commandLine(generator: GeneratorInfo, form: HTMLElement): string[] {
   const line = [generator.name];
   for (const arg of generator.arguments) {
