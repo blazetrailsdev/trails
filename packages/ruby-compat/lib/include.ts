@@ -1201,32 +1201,13 @@ export function rbClassInheritedP(mod: unknown, arg: unknown): boolean | null {
   if (typeof arg !== "function" && (typeof arg !== "object" || arg === null)) {
     throw new TypeError("compared with non class/module");
   }
-  if (
-    classSearchAncestor(mod as { prototype: object }, arg) ||
-    moduleSearchAncestor(mod as object, arg)
-  ) {
+  if (classSearchAncestor(mod as { prototype: object }, arg)) {
     return true;
   }
-  if (
-    classSearchAncestor(arg as { prototype: object }, mod as object) ||
-    moduleSearchAncestor(arg, mod as object)
-  ) {
+  if (classSearchAncestor(arg as { prototype: object }, mod as object)) {
     return false;
   }
   return null;
-}
-
-/**
- * `class_search_ancestor` (`vendor/ruby/v3.3.11/object.c:935`) over a module's
- * own iclass chain: the modules it included, which `include()` records on the
- * module rather than copying.
- */
-function moduleSearchAncestor(mod: object, c: object): boolean {
-  if (!Object.hasOwn(mod, moduleIncludesKey)) return false;
-  for (const n of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-    if (n === c || moduleSearchAncestor(n, c)) return true;
-  }
-  return false;
 }
 
 /**
@@ -1254,6 +1235,11 @@ export function rbModGt(mod: unknown, arg: unknown): boolean | null {
 
 /** `class_search_ancestor` (`vendor/ruby/v3.3.11/object.c:935`). */
 function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
+  if (Object.hasOwn(cl, moduleIncludesKey)) {
+    for (const n of (cl as Record<symbol, Set<{ prototype: object }>>)[moduleIncludesKey]) {
+      if (n === c || classSearchAncestor(n, c)) return true;
+    }
+  }
   for (let p: object | null = cl.prototype; p; p = Object.getPrototypeOf(p) as object | null) {
     if (Object.hasOwn(p, "constructor")) {
       const klass = (p as { constructor: object }).constructor;
