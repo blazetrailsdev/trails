@@ -9,7 +9,6 @@ export class Document {
   html: HtmlDocument;
   private _opengraphAttributes?: OpengraphAttributes;
 
-  /** @missingRailsCall HTML — PERMANENT */
   constructor(html: string | null) {
     this.html = Nokogiri.HTML5.parse(html ?? "");
   }

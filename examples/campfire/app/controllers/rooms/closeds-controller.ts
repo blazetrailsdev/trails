@@ -94,13 +94,15 @@ export class ClosedsController extends RoomsController {
   private async eachUserAndHtmlFor(
     room: Room,
     block: (user: User, html: string) => Promise<void>,
-  ): Promise<void> {
+  ): Promise<User[]> {
     const html = await this.renderToString({
       partial: "users/sidebars/rooms/shared",
       locals: { room },
     });
 
-    for (const user of await room.users.toArray()) await block(user, html);
+    const users = await room.users.toArray();
+    for (const user of users) await block(user, html);
+    return users;
   }
 }
 

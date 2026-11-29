@@ -20,6 +20,7 @@ export class UnfurlLinksController extends ApplicationController {
     return this.params.require("url") as string;
   }
 
+  /** @missingRailsArgs timeout — PERMANENT */
   private async unfurl(url: string): Promise<Metadata | null> {
     try {
       return await Timeout.timeout(UnfurlLinksController.DEADLINE.toI(), null, null, async () => {

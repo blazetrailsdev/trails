@@ -1,5 +1,5 @@
 import { seconds } from "@blazetrails/activesupport";
-import { StandardError } from "@blazetrails/ruby-compat";
+import { StandardError, StringIO } from "@blazetrails/ruby-compat";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
@@ -82,20 +82,18 @@ export class Fetch {
   }
 
   private async sizeRestrictedBody(response: Response): Promise<string | null> {
-    const chunks: Uint8Array[] = [];
-    let bytesize = 0;
     let oversize = false;
+    const body = new StringIO(new Uint8Array(0));
     await response.readBody(null, (chunk) => {
       if (oversize) return;
-      if (bytesize + chunk.length > Fetch.MAX_BODY_SIZE) {
+      if (body.string().length + chunk.length > Fetch.MAX_BODY_SIZE) {
         oversize = true;
         return;
       }
-      chunks.push(chunk);
-      bytesize += chunk.length;
+      body.append(chunk);
     });
     if (oversize) return null;
-    return Buffer.concat(chunks).toString("utf8");
+    return new TextDecoder().decode(body.string());
   }
 
   private isResponseValid(response: Response): boolean {

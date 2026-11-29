@@ -43,17 +43,13 @@ export class MessagePusher {
     }
   }
 
-  private roomPath(): string {
-    return (
-      Trails.application.routes().urlHelpers() as unknown as { roomPath(r: Room): string }
-    ).roomPath(this.room);
-  }
-
   private async buildDirectPayload(): Promise<Payload> {
     return {
       title: (await this.message.creator).name,
       body: await this.message.plainTextBody(),
-      path: this.roomPath(),
+      path: (
+        Trails.application.routes().urlHelpers() as unknown as { roomPath(r: Room): string }
+      ).roomPath(this.room),
     };
   }
 
@@ -61,14 +57,16 @@ export class MessagePusher {
     return {
       title: this.room.name,
       body: `${(await this.message.creator).name}: ${await this.message.plainTextBody()}`,
-      path: this.roomPath(),
+      path: (
+        Trails.application.routes().urlHelpers() as unknown as { roomPath(r: Room): string }
+      ).roomPath(this.room),
     };
   }
 
   private async pushToUsersInvolvedInEverything(payload: Payload): Promise<void> {
     await this.enqueuePayloadForDelivery(
       payload,
-      this.pushSubscriptionsForUsersInvolvedInEverything(),
+      await this.pushSubscriptionsForUsersInvolvedInEverything(),
     );
   }
 
@@ -79,19 +77,23 @@ export class MessagePusher {
     );
   }
 
-  private pushSubscriptionsForUsersInvolvedInEverything(): Relation<Subscription> {
-    return this.relevantSubscriptions().merge(
-      (
-        Membership as unknown as { involvedInEverything(): Relation<Membership> }
-      ).involvedInEverything(),
-    ) as Relation<Subscription>;
+  private async pushSubscriptionsForUsersInvolvedInEverything(): Promise<
+    Omit<Relation<Subscription>, "then">
+  > {
+    return stripThenable(
+      (await this.relevantSubscriptions()).merge(
+        (
+          Membership as unknown as { involvedInEverything(): Relation<Membership> }
+        ).involvedInEverything(),
+      ) as Relation<Subscription>,
+    );
   }
 
   private async pushSubscriptionsForMentionableUsers(
     mentionees: Omit<Relation<User, boolean>, "then">,
   ): Promise<Omit<Relation<Subscription>, "then">> {
     return stripThenable(
-      this.relevantSubscriptions()
+      (await this.relevantSubscriptions())
         .merge(
           (
             Membership as unknown as { involvedInMentions(): Relation<Membership> }
@@ -101,16 +103,19 @@ export class MessagePusher {
     );
   }
 
-  private relevantSubscriptions(): Relation<Subscription> {
-    return Subscription.joins({ user: "memberships" })
-      .merge(User.active())
-      .merge(
-        Membership.visible()
-          .disconnected()
-          .where({ room_id: this.room.id })
-          .where()
-          .not({ user_id: this.message.creator_id }),
-      ) as Relation<Subscription>;
+  private async relevantSubscriptions(): Promise<Omit<Relation<Subscription>, "then">> {
+    const creator = await this.message.creator;
+    return stripThenable(
+      Subscription.joins({ user: "memberships" })
+        .merge(User.active())
+        .merge(
+          Membership.visible()
+            .disconnected()
+            .where({ room: this.room })
+            .where()
+            .not({ user: creator }),
+        ) as Relation<Subscription>,
+    );
   }
 
   private async enqueuePayloadForDelivery(

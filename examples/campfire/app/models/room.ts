@@ -136,8 +136,8 @@ export class Room extends ApplicationRecord {
     await DestroyJob.performLater(room, formerMemberIds);
   }
 
-  async resetRemoteConnectionsOf(userIds: number[]): Promise<void> {
-    await User.where({ id: userIds }).findEach({}, async (user: User) => {
+  async resetRemoteConnectionsOf(userIds: number[]): Promise<unknown> {
+    return await User.where({ id: userIds }).findEach({}, async (user: User) => {
       await user.resetRemoteConnections();
     });
   }
@@ -181,7 +181,7 @@ export class Room extends ApplicationRecord {
       .visible()
       .disconnected()
       .where()
-      .not({ user_id: message.creator_id })
+      .not({ user: await message.creator })
       .updateAll({ unread_at: message.created_at, updated_at: Time.now() });
   }
 

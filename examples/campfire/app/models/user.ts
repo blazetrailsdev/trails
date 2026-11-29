@@ -135,6 +135,7 @@ export class User extends ApplicationRecord {
     });
   }
 
+  /** @missingRailsArgs join — PERMANENT */
   initials(): string {
     return (this.name.match(/\b\w/g) ?? []).join("");
   }

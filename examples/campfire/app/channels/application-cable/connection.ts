@@ -48,7 +48,6 @@ export class Connection extends Base {
     }
   }
 
-  /** @missingRailsCall perform_work — CONVERGEABLE actioncable-connection-perform-work */
   private checkSession(): void {
     this.sessionCheckedAt = Time.now();
     this.sendAsync("closeUnlessSessionRemains");

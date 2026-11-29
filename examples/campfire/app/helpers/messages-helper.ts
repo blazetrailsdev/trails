@@ -89,6 +89,7 @@ export const MessagesHelper = {
     );
   },
 
+  /** @missingRailsArgs all_emoji? — PERMANENT */
   async messageTag(this: Host, message: Message, block?: () => unknown): Promise<SafeBuffer> {
     try {
       const messageTimestampMilliseconds = message.created_at.toFs("epoch");

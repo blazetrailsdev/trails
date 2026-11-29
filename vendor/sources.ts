@@ -1130,7 +1130,15 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/basecamp/once-campfire.git",
       ref: "v1.5.13",
     },
-    packages: [],
+    packages: [
+      {
+        name: "campfire",
+        libPath: "app",
+        testPath: "test",
+        compareTests: false,
+        testsExcludedReason: "The app's test/ tree is not ported yet (RFC 0262).",
+      },
+    ],
   },
   {
     name: "libyaml",

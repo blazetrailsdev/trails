@@ -76,12 +76,12 @@ export const Connectable = defineModule({
   },
 
   async incrementConnections(this: Host): Promise<void> {
-    if (this.isConnected()) await this.incrementBang("connections", 1, { touch: true });
+    if (this.isConnected()) await this.incrementBang("connections", { touch: true });
     else await this.updateBang({ connections: 1 });
   },
 
   async decrementConnections(this: Host): Promise<void> {
-    if (this.isConnected()) await this.decrementBang("connections", 1, { touch: true });
+    if (this.isConnected()) await this.decrementBang("connections", { touch: true });
     else await this.updateBang({ connections: 0 });
   },
 });
