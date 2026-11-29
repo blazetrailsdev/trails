@@ -74,24 +74,24 @@ export class Configuration {
     if (block) Configuration._toPrepareBlocks.push(block);
   }
 
-  beforeConfiguration(block: ConfigurationBlock): void {
-    onLoad("before_configuration", { yield: true }, block);
+  beforeConfiguration(block: ConfigurationBlock): ReturnType<typeof onLoad> {
+    return onLoad("before_configuration", { yield: true }, block);
   }
 
-  beforeEagerLoad(block: ConfigurationBlock): void {
-    onLoad("before_eager_load", { yield: true }, block);
+  beforeEagerLoad(block: ConfigurationBlock): ReturnType<typeof onLoad> {
+    return onLoad("before_eager_load", { yield: true }, block);
   }
 
-  beforeInitialize(block: (this: unknown, app: Application) => unknown): void {
-    onLoad("before_initialize", { yield: true }, block);
+  beforeInitialize(block: (this: unknown, app: Application) => unknown): ReturnType<typeof onLoad> {
+    return onLoad("before_initialize", { yield: true }, block);
   }
 
-  afterInitialize(block: (this: unknown, app: Application) => unknown): void {
-    onLoad("after_initialize", { yield: true }, block);
+  afterInitialize(block: (this: unknown, app: Application) => unknown): ReturnType<typeof onLoad> {
+    return onLoad("after_initialize", { yield: true }, block);
   }
 
-  afterRoutesLoaded(block: ConfigurationBlock): void {
-    onLoad("after_routes_loaded", { yield: true }, block);
+  afterRoutesLoaded(block: ConfigurationBlock): ReturnType<typeof onLoad> {
+    return onLoad("after_routes_loaded", { yield: true }, block);
   }
 
   appMiddleware(): MiddlewareStackProxy {

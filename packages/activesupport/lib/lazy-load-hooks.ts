@@ -20,7 +20,11 @@ function bucket<T>(registry: Map<string, T[]>, name: string): T[] {
   return entries;
 }
 
-export function onLoad(name: string, options: HookOptions | Hook, callback?: Hook): void {
+export function onLoad(
+  name: string,
+  options: HookOptions | Hook,
+  callback?: Hook,
+): [Hook, HookOptions][] {
   let block: Hook;
   if (typeof options === "function") {
     block = options;
@@ -33,7 +37,9 @@ export function onLoad(name: string, options: HookOptions | Hook, callback?: Hoo
     executeHook(name, base, options, block);
   }
 
-  bucket(loadHooks, name).push([block, options]);
+  const hooks = bucket(loadHooks, name);
+  hooks.push([block, options]);
+  return hooks;
 }
 
 export function runLoadHooks(name: string, base: any): unknown {

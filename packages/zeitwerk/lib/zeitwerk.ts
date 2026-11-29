@@ -19,10 +19,10 @@ export {
   type ManifestRow,
 } from "./loader/manifest.js";
 
-export async function withLoader(block: (loader: Loader) => unknown): Promise<void> {
+export async function withLoader<T>(block: (loader: Loader) => T | Promise<T>): Promise<T> {
   const loader = new Loader();
   try {
-    await block(loader);
+    return await block(loader);
   } finally {
     loader.unregister();
   }
