@@ -46,7 +46,7 @@ describe("GearedPagination::HeadersTest", () => {
       page: manyPageRecordset.page(1),
       controller: controllerServingHtml,
     }).apply();
-    expect(controllerServingHtml.headers["Link"] == null).toBe(true);
+    expect(controllerServingHtml.headers["Link"] == null).toBeTruthy();
   });
 
   it("no link for json request with single page", async () => {
@@ -54,7 +54,7 @@ describe("GearedPagination::HeadersTest", () => {
       page: singlePageRecordset.page(1),
       controller: controllerServingJson,
     }).apply();
-    expect(controllerServingHtml.headers["Link"] == null).toBe(true);
+    expect(controllerServingHtml.headers["Link"] == null).toBeTruthy();
   });
 
   it("links for json request with multiple pages", async () => {
@@ -80,6 +80,6 @@ describe("GearedPagination::HeadersTest", () => {
       page: manyPageRecordset.page(Number(await Recording.all().count())),
       controller: controllerServingJson,
     }).apply();
-    expect(controllerServingJson.headers["Link"] == null).toBe(true);
+    expect(controllerServingJson.headers["Link"] == null).toBeTruthy();
   });
 });

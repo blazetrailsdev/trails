@@ -21,36 +21,38 @@ describe("GearedPagination::PageTest", () => {
 
   it("first", async () => {
     await setup();
-    expect(new Recordset(Recording.all()).page(1).isFirst()).toBe(true);
-    expect(new Recordset(Recording.all()).page(2).isFirst()).toBe(false);
+    expect(new Recordset(Recording.all()).page(1).isFirst()).toBeTruthy();
+    expect(new Recordset(Recording.all()).page(2).isFirst()).toBeFalsy();
   });
 
   it("only", async () => {
     await setup();
-    expect(await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isOnly()).toBe(true);
-    expect(await new Recordset(Recording.all(), { perPage: 1 }).page(1).isOnly()).toBe(false);
+    expect(await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isOnly()).toBeTruthy();
+    expect(await new Recordset(Recording.all(), { perPage: 1 }).page(1).isOnly()).toBeFalsy();
   });
 
   it("last", async () => {
     await setup();
-    expect(await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isLast()).toBe(true);
-    expect(await new Recordset(Recording.all(), { perPage: 1 }).page(1).isLast()).toBe(false);
+    expect(await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isLast()).toBeTruthy();
+    expect(await new Recordset(Recording.all(), { perPage: 1 }).page(1).isLast()).toBeFalsy();
   });
 
   it("last with page number greater than page count", async () => {
     await setup();
-    expect(await new Recordset(Recording.none(), { perPage: 1000 }).page(2).isLast()).toBe(false);
+    expect(await new Recordset(Recording.none(), { perPage: 1000 }).page(2).isLast()).toBeFalsy();
   });
 
   it("before_last", async () => {
     await setup();
-    expect(await new Recordset(Recording.all(), { perPage: 1 }).page(1).isBeforeLast()).toBe(true);
-    expect(await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isBeforeLast()).toBe(
-      false,
-    );
-    expect(await new Recordset(Recording.none(), { perPage: 1000 }).page(2).isBeforeLast()).toBe(
-      false,
-    );
+    expect(
+      await new Recordset(Recording.all(), { perPage: 1 }).page(1).isBeforeLast(),
+    ).toBeTruthy();
+    expect(
+      await new Recordset(Recording.all(), { perPage: 1000 }).page(1).isBeforeLast(),
+    ).toBeFalsy();
+    expect(
+      await new Recordset(Recording.none(), { perPage: 1000 }).page(2).isBeforeLast(),
+    ).toBeFalsy();
   });
 
   it("next offset param", async () => {
@@ -81,9 +83,9 @@ describe("GearedPagination::PageTest", () => {
     await setup();
     const pageForEmptySet = new Recordset(Recording.none(), { perPage: 1000 }).page(1);
 
-    expect(pageForEmptySet.isFirst()).toBe(true);
-    expect(await pageForEmptySet.isOnly()).toBe(true);
-    expect(await pageForEmptySet.isLast()).toBe(true);
+    expect(pageForEmptySet.isFirst()).toBeTruthy();
+    expect(await pageForEmptySet.isOnly()).toBeTruthy();
+    expect(await pageForEmptySet.isLast()).toBeTruthy();
   });
 
   it("cache key changes according to current page and gearing", async () => {

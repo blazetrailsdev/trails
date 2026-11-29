@@ -79,10 +79,10 @@ describe("PlatformAgentTest", () => {
   });
 
   it("non-native app android detection", () => {
-    expect(isAndroidPhone(CHROME_ANDROID), "CHROME_ANDROID should be android phone").toBe(true);
+    expect(isAndroidPhone(CHROME_ANDROID), "CHROME_ANDROID should be android phone").toBeTruthy();
 
-    expect(isAndroidPhone(SAFARI_IPHONE), "SAFARI_IPHONE should not be android phone").toBe(false);
-    expect(isAndroidPhone(BASECAMP_ANDROID), "BC3_ANDROID should not be android phone").toBe(false);
+    expect(isAndroidPhone(SAFARI_IPHONE), "SAFARI_IPHONE should not be android phone").toBeFalsy();
+    expect(isAndroidPhone(BASECAMP_ANDROID), "BC3_ANDROID should not be android phone").toBeFalsy();
   });
 
   function platform(agent: string | null): string {

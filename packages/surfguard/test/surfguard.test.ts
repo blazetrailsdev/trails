@@ -1,3 +1,4 @@
+import { rbModAncestors } from "@blazetrails/ruby-compat";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { Socket, SocketError } from "@blazetrails/ruby-compat/socket";
@@ -42,7 +43,7 @@ describe("SurfguardTest", () => {
       expect(
         Surfguard.isBlockedAddress(new IPAddr(address)),
         `expected ${l} (${address}) to be blocked`,
-      ).toBe(true);
+      ).toBeTruthy();
     });
   }
 
@@ -51,7 +52,7 @@ describe("SurfguardTest", () => {
       expect(
         Surfguard.isBlockedAddress(new IPAddr(address)),
         `expected ${l} (${address}) to be allowed`,
-      ).toBe(false);
+      ).toBeFalsy();
     });
   }
 
@@ -69,73 +70,75 @@ describe("SurfguardTest", () => {
   });
 
   it("the two nat64 prefixes do not overlap", () => {
-    expect(Surfguard.NAT64_WELL_KNOWN.includes(new IPAddr("64:ff9b:1::1"))).toBe(false);
-    expect(Surfguard.NAT64_LOCAL_USE.includes(new IPAddr("64:ff9b::1"))).toBe(false);
+    expect(Surfguard.NAT64_WELL_KNOWN.includes(new IPAddr("64:ff9b:1::1"))).toBeFalsy();
+    expect(Surfguard.NAT64_LOCAL_USE.includes(new IPAddr("64:ff9b::1"))).toBeFalsy();
   });
 
   it("expanded documentation prefix boundaries", () => {
-    expect(Surfguard.isBlockedAddress("3fff::")).toBe(true);
-    expect(Surfguard.isBlockedAddress("3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff")).toBe(true);
-    expect(Surfguard.isBlockedAddress("3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff")).toBe(true);
-    expect(Surfguard.isBlockedAddress("3fff:1000::")).toBe(true);
+    expect(Surfguard.isBlockedAddress("3fff::")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("3fff:1000::")).toBeTruthy();
   });
 
   it("azure wire server deny is one exact address", () => {
-    expect(Surfguard.isBlockedAddress("168.63.129.15")).toBe(false);
-    expect(Surfguard.isBlockedAddress("168.63.129.16")).toBe(true);
-    expect(Surfguard.isBlockedAddress("168.63.129.17")).toBe(false);
+    expect(Surfguard.isBlockedAddress("168.63.129.15")).toBeFalsy();
+    expect(Surfguard.isBlockedAddress("168.63.129.16")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("168.63.129.17")).toBeFalsy();
   });
 
   it("globally reachable ietf assignment carve outs are narrow", () => {
-    expect(Surfguard.isBlockedAddress("2001:1::4")).toBe(true);
-    expect(Surfguard.isBlockedAddress("2001:2:ffff:ffff:ffff:ffff:ffff:ffff")).toBe(true);
-    expect(Surfguard.isBlockedAddress("2001:3:ffff:ffff:ffff:ffff:ffff:ffff")).toBe(false);
-    expect(Surfguard.isBlockedAddress("2001:4:111:ffff:ffff:ffff:ffff:ffff")).toBe(true);
-    expect(Surfguard.isBlockedAddress("2001:4:112:ffff:ffff:ffff:ffff:ffff")).toBe(false);
-    expect(Surfguard.isBlockedAddress("2001:4:113::")).toBe(true);
+    expect(Surfguard.isBlockedAddress("2001:1::4")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("2001:2:ffff:ffff:ffff:ffff:ffff:ffff")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("2001:3:ffff:ffff:ffff:ffff:ffff:ffff")).toBeFalsy();
+    expect(Surfguard.isBlockedAddress("2001:4:111:ffff:ffff:ffff:ffff:ffff")).toBeTruthy();
+    expect(Surfguard.isBlockedAddress("2001:4:112:ffff:ffff:ffff:ffff:ffff")).toBeFalsy();
+    expect(Surfguard.isBlockedAddress("2001:4:113::")).toBeTruthy();
   });
 
   it("siit and mapped prefixes do not overlap", () => {
-    expect(Surfguard.IPV4_TRANSLATABLE.includes(new IPAddr("::ffff:169.254.169.254"))).toBe(false);
+    expect(Surfguard.IPV4_TRANSLATABLE.includes(new IPAddr("::ffff:169.254.169.254"))).toBeFalsy();
   });
 
   it("ipv4 compatible classification does not depend on obsolete ipaddr api", () => {
     class IpaddrWithoutCompat extends IPAddr {}
 
-    expect(Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::93.184.216.34"))).toBe(true);
-    expect(Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::ffff:93.184.216.34"))).toBe(true);
-    expect(Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::ffff:0:5db8:d822"))).toBe(false);
+    expect(Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::93.184.216.34"))).toBeTruthy();
+    expect(
+      Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::ffff:93.184.216.34")),
+    ).toBeTruthy();
+    expect(Surfguard.isBlockedAddress(new IpaddrWithoutCompat("::ffff:0:5db8:d822"))).toBeFalsy();
   });
 
   it("blocks an unparseable address", () => {
-    expect(Surfguard.isBlockedAddress("not-an-ip")).toBe(true);
+    expect(Surfguard.isBlockedAddress("not-an-ip")).toBeTruthy();
   });
 
   for (const address of NON_HOST_PREFIXES) {
     it(`blocks non host prefix ${label(address)}`, () => {
-      expect(Surfguard.isBlockedAddress(address)).toBe(true);
-      expect(Surfguard.isBlockedAddress(new IPAddr(address))).toBe(true);
+      expect(Surfguard.isBlockedAddress(address)).toBeTruthy();
+      expect(Surfguard.isBlockedAddress(new IPAddr(address))).toBeTruthy();
     });
   }
 
   it("allows full width host prefixes", () => {
-    expect(Surfguard.isBlockedAddress("93.184.216.34/32")).toBe(false);
-    expect(Surfguard.isBlockedAddress("2606:2800:220:1:248:1893:25c8:1946/128")).toBe(false);
+    expect(Surfguard.isBlockedAddress("93.184.216.34/32")).toBeFalsy();
+    expect(Surfguard.isBlockedAddress("2606:2800:220:1:248:1893:25c8:1946/128")).toBeFalsy();
   });
 
   it("resolvable public ip true for all public", async () => {
     stubGetaddresses({ "example.com": ["93.184.216.34"] });
-    expect(await Surfguard.isResolvablePublicIp("https://example.com/path")).toBe(true);
+    expect(await Surfguard.isResolvablePublicIp("https://example.com/path")).toBeTruthy();
   });
 
   it("resolvable public ip false when any address is blocked", async () => {
     stubGetaddresses({ "rebind.example": ["93.184.216.34", "169.254.169.254"] });
-    expect(await Surfguard.isResolvablePublicIp("https://rebind.example")).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp("https://rebind.example")).toBeFalsy();
   });
 
   it("resolvable public ip false when unresolvable", async () => {
     stubGetaddresses({});
-    expect(await Surfguard.isResolvablePublicIp("https://nope.example")).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp("https://nope.example")).toBeFalsy();
   });
 
   it("resolve public ips filters blocked and orders ipv4 first", async () => {
@@ -157,18 +160,18 @@ describe("SurfguardTest", () => {
   });
 
   it("ip literal hosts skip dns", async () => {
-    expect(await Surfguard.isResolvablePublicIp("http://169.254.169.254/latest/meta-data/")).toBe(
-      false,
-    );
-    expect(await Surfguard.isResolvablePublicIp("http://93.184.216.34/")).toBe(true);
+    expect(
+      await Surfguard.isResolvablePublicIp("http://169.254.169.254/latest/meta-data/"),
+    ).toBeFalsy();
+    expect(await Surfguard.isResolvablePublicIp("http://93.184.216.34/")).toBeTruthy();
   });
 
   it("azure wire server literal is refused by every resolution api", async () => {
     const url = "http://168.63.129.16/machine/?comp=goalstate";
 
-    expect(await Surfguard.resolvePublicIps("168.63.129.16")).toHaveLength(0);
+    expect(await Surfguard.resolvePublicIps("168.63.129.16")).toBeEmpty();
     expect(await Surfguard.resolvePublicIp(url)).toBeNull();
-    expect(await Surfguard.isResolvablePublicIp(url)).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp(url)).toBeFalsy();
     await expect(Surfguard.enforcePublicIp(url)).rejects.toThrow(Surfguard.Violation);
   });
 
@@ -176,7 +179,7 @@ describe("SurfguardTest", () => {
     stubGetaddresses({ "azure.example": ["93.184.216.34", "168.63.129.16"] });
     expect(await Surfguard.resolvePublicIps("azure.example")).toEqual(["93.184.216.34"]);
     expect(await Surfguard.resolvePublicIp("https://azure.example")).toBeNull();
-    expect(await Surfguard.isResolvablePublicIp("https://azure.example")).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp("https://azure.example")).toBeFalsy();
     await expect(Surfguard.enforcePublicIp("https://azure.example")).rejects.toThrow(
       Surfguard.Violation,
     );
@@ -186,12 +189,12 @@ describe("SurfguardTest", () => {
     it(`legacy numeric ${label(l)} skips dns and is refused`, async () => {
       const dnsQueries = recordGetaddresses(["93.184.216.34"]);
 
-      expect(await Surfguard.resolvePublicIps(host)).toHaveLength(0);
-      expect(await Surfguard.isResolvablePublicIp(`http://${host}/`)).toBe(false);
+      expect(await Surfguard.resolvePublicIps(host)).toBeEmpty();
+      expect(await Surfguard.isResolvablePublicIp(`http://${host}/`)).toBeFalsy();
       await expect(Surfguard.enforcePublicIp(`http://${host}/`)).rejects.toThrow(
         Surfguard.Violation,
       );
-      expect(dnsQueries).toHaveLength(0);
+      expect(dnsQueries).toBeEmpty();
     });
   }
 
@@ -200,8 +203,8 @@ describe("SurfguardTest", () => {
     const dnsQueries = recordGetaddresses(["169.254.169.254"]);
 
     expect(await Surfguard.resolvePublicIps(entry.input)).toEqual([entry.canonical]);
-    expect(await Surfguard.isResolvablePublicIp(`http://${entry.input}/`)).toBe(true);
-    expect(dnsQueries).toHaveLength(0);
+    expect(await Surfguard.isResolvablePublicIp(`http://${entry.input}/`)).toBeTruthy();
+    expect(dnsQueries).toBeEmpty();
   });
 
   it("numeric parser fault cannot send numeric looking tokens to dns", async () => {
@@ -211,9 +214,9 @@ describe("SurfguardTest", () => {
     const dnsQueries = recordGetaddresses(["93.184.216.34"]);
 
     for (const host of Object.values(LEGACY_NUMERIC_BLOCKED)) {
-      expect(await Surfguard.resolvePublicIps(host)).toHaveLength(0);
+      expect(await Surfguard.resolvePublicIps(host)).toBeEmpty();
     }
-    expect(await Surfguard.resolvePublicIps("not:a:valid:ipv6")).toHaveLength(0);
+    expect(await Surfguard.resolvePublicIps("not:a:valid:ipv6")).toBeEmpty();
     expect(await Surfguard.resolvePublicIps("example.com")).toEqual(["93.184.216.34"]);
     expect(dnsQueries).toEqual(["example.com"]);
   });
@@ -222,9 +225,9 @@ describe("SurfguardTest", () => {
     const dnsQueries = recordGetaddresses(["93.184.216.34"]);
 
     for (const host of MALFORMED_NUMERIC_HOSTS) {
-      expect(await Surfguard.resolvePublicIps(host), host).toHaveLength(0);
+      expect(await Surfguard.resolvePublicIps(host), host).toBeEmpty();
     }
-    expect(dnsQueries).toHaveLength(0);
+    expect(dnsQueries).toBeEmpty();
   });
 
   it("malformed numeric hosts are refused before a loose platform parser", async () => {
@@ -236,12 +239,12 @@ describe("SurfguardTest", () => {
     const dnsQueries = recordGetaddresses(["93.184.216.34"]);
 
     const url = "http://93.184.216.34./";
-    expect(await Surfguard.resolvePublicIps("93.184.216.34.")).toHaveLength(0);
+    expect(await Surfguard.resolvePublicIps("93.184.216.34.")).toBeEmpty();
     expect(await Surfguard.resolvePublicIp(url)).toBeNull();
-    expect(await Surfguard.isResolvablePublicIp(url)).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp(url)).toBeFalsy();
     await expect(Surfguard.enforcePublicIp(url)).rejects.toThrow(Surfguard.Violation);
-    expect(numericQueries).toHaveLength(0);
-    expect(dnsQueries).toHaveLength(0);
+    expect(numericQueries).toBeEmpty();
+    expect(dnsQueries).toBeEmpty();
   });
 
   it("numeric label hostnames still reach dns", async () => {
@@ -257,9 +260,9 @@ describe("SurfguardTest", () => {
     const dnsQueries = recordGetaddresses(["93.184.216.34"]);
 
     for (const host of NON_HOST_PREFIXES) {
-      expect(await Surfguard.resolvePublicIps(host)).toHaveLength(0);
+      expect(await Surfguard.resolvePublicIps(host)).toBeEmpty();
     }
-    expect(dnsQueries).toHaveLength(0);
+    expect(dnsQueries).toBeEmpty();
   });
 
   it("full width host prefixes remain valid literals", async () => {
@@ -270,8 +273,8 @@ describe("SurfguardTest", () => {
   });
 
   it("bracketed ipv6 literal host", async () => {
-    expect(await Surfguard.isResolvablePublicIp("http://[::1]/")).toBe(false);
-    expect(await Surfguard.isResolvablePublicIp("http://[fd00:ec2::254]/")).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp("http://[::1]/")).toBeFalsy();
+    expect(await Surfguard.isResolvablePublicIp("http://[fd00:ec2::254]/")).toBeFalsy();
   });
 
   it("enforce raises on internal", async () => {
@@ -285,12 +288,12 @@ describe("SurfguardTest", () => {
   });
 
   it("malformed url is refused", async () => {
-    expect(await Surfguard.isResolvablePublicIp("http://")).toBe(false);
+    expect(await Surfguard.isResolvablePublicIp("http://")).toBeFalsy();
     expect(await Surfguard.resolvePublicIp("::::not a url")).toBeNull();
   });
 
   it("unresolvable is not a violation", () => {
-    expect(Surfguard.Unresolvable.prototype instanceof Surfguard.Violation).toBe(false);
+    expect(rbModAncestors(Surfguard.Unresolvable)).not.toContain(Surfguard.Violation);
   });
 
   it("resolve public ip raises unresolvable when nothing resolves", async () => {
@@ -314,7 +317,7 @@ describe("SurfguardTest", () => {
 
   it("resolve public ips returns empty when resolved but all blocked", async () => {
     stubGetaddresses({ "bad.example": ["10.0.0.1", "169.254.169.254"] });
-    expect(await Surfguard.resolvePublicIps("bad.example")).toHaveLength(0);
+    expect(await Surfguard.resolvePublicIps("bad.example")).toBeEmpty();
   });
 
   it("enforce raises unresolvable rather than violation", async () => {

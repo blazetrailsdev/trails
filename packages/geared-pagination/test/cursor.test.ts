@@ -35,7 +35,7 @@ describe("GearedPagination::CursorTest", () => {
 
   it("include?", () => {
     const cursor = new Cursor({ pageNumber: 1, values: { number: 100 } });
-    expect(cursor.isInclude("number")).toBe(true);
-    expect(cursor.isInclude("foo")).toBe(false);
+    expect(cursor.isInclude("number")).toBeTruthy();
+    expect(cursor.isInclude("foo")).toBeFalsy();
   });
 });

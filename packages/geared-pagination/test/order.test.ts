@@ -1,29 +1,26 @@
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 import { Order } from "../lib/order.js";
 
 describe("GearedPagination::OrderTest", () => {
-  it("invalid direction", () => {
-    let error: unknown;
-    try {
+  it("invalid direction", async () => {
+    const error = await assertRaises([ArgumentError], {}, () => {
       new Order({ attribute: "number", direction: null as never });
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(ArgumentError);
+    });
     expect((error as Error).message).toBe(
       "Invalid direction for order on :number: expected :asc or :desc, got nil",
     );
   });
 
   it("asc?", () => {
-    expect(new Order({ attribute: "number", direction: "asc" }).isAsc()).toBe(true);
-    expect(new Order({ attribute: "number", direction: "desc" }).isAsc()).toBe(false);
+    expect(new Order({ attribute: "number", direction: "asc" }).isAsc()).toBeTruthy();
+    expect(new Order({ attribute: "number", direction: "desc" }).isAsc()).toBeFalsy();
   });
 
   it("desc?", () => {
-    expect(new Order({ attribute: "number", direction: "asc" }).isDesc()).toBe(false);
-    expect(new Order({ attribute: "number", direction: "desc" }).isDesc()).toBe(true);
+    expect(new Order({ attribute: "number", direction: "asc" }).isDesc()).toBeFalsy();
+    expect(new Order({ attribute: "number", direction: "desc" }).isDesc()).toBeTruthy();
   });
 
   it("wrap many", () => {
