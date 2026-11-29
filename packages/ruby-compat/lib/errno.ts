@@ -263,6 +263,28 @@ class ECHILD extends SystemCallError {
 }
 
 /**
+ * `Errno::EBADF`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
+ * {@link ENOTTY} is: the error a write to a closed descriptor raises.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `Errno::EBADF`, which Solid Queue
+ * rescues without defining.
+ */
+class EBADF extends SystemCallError {
+  static readonly Errno = 9;
+  readonly code = "EBADF";
+
+  constructor(mesg?: string) {
+    super(mesg == null ? "Bad file descriptor" : `Bad file descriptor - ${mesg}`);
+    this.name = "Errno::EBADF";
+    this.errno = EBADF.Errno;
+  }
+
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return (error as { code?: unknown } | null | undefined)?.code === "EBADF";
+  }
+}
+
+/**
  * `Errno::ESRCH`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
  * {@link ENOTTY} is. The fs layer's own error carrying `code: "ESRCH"` is this
  * class to `rescue Errno::ESRCH`.
@@ -680,6 +702,7 @@ class ETXTBSY extends SystemCallError {
 export const Errno = {
   E2BIG,
   EACCES,
+  EBADF,
   EAGAIN,
   ECHILD,
   ECONNABORTED,

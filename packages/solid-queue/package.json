@@ -42,6 +42,7 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/fugit": "workspace:*",
     "@blazetrails/globalid": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/thor": "workspace:*",

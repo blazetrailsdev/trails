@@ -1,5 +1,5 @@
 import { getChildProcess, type WaitStatus } from "./child-process-adapter.js";
-import { children, terminated } from "./fork-children.js";
+import { children, rbChildExited, terminated } from "./fork-children.js";
 import { IO, pipeWriterDup, type PipeIO } from "./io.js";
 import { env as processEnv } from "./process-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
@@ -36,6 +36,7 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
     (status) => {
       for (const copy of copies) copy.close();
       terminated.push(status);
+      rbChildExited();
     },
   );
   children.add(pid);

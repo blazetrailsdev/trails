@@ -44,6 +44,8 @@ export default async function setup(project: TestProject) {
           "fork-entry": `${root}/lib/processes/fork-entry.ts`,
           "supervisor-fork-entry": `${root}/test/support/supervisor-fork-entry.ts`,
           environment: `${root}/test/support/dummy/config/environment.ts`,
+          "puma-fork-entry": `${root}/test/support/puma-fork-entry.ts`,
+          "puma-plugin-solid-queue": `${root}/lib/puma/plugin/solid-queue.ts`,
         },
         output: { format: "es", entryFileNames: "[name].js" },
       },
