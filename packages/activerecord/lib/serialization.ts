@@ -1,5 +1,10 @@
 import { serializableHash as amSerializableHash } from "@blazetrails/activemodel";
-import type { SerializeOptions, Serialized, TypedSerializeOptions } from "@blazetrails/activemodel";
+import type {
+  SerializeOptions,
+  Serialized,
+  SerializedJson,
+  TypedSerializeOptions,
+} from "@blazetrails/activemodel";
 import type { Base } from "./base.js";
 import { kernelArray } from "@blazetrails/activesupport";
 import { ActiveRecord } from "./namespaces.js";
@@ -52,3 +57,27 @@ export type SerializedRecord<M, O> = Typed<
   O,
   Serialized<M, O, SerializationBase> & Thenable<Serialized<M, O, SerializationBase>>
 >;
+
+type Rooted<O, J> = O extends { root: infer R }
+  ? R extends string
+    ? string extends R
+      ? Record<string, J>
+      : { [K in R]: J }
+    : R extends true
+      ? Record<string, J>
+      : R extends false | null | undefined
+        ? J
+        : Record<string, unknown>
+  : J;
+
+type RootedJson<M, O> = Typed<
+  M,
+  Omit<O, "root">,
+  Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>> &
+    Thenable<Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>>>
+>;
+
+export type SerializedJsonRecord<S, O> = {
+  typed: RootedJson<S, O>;
+  override: any;
+}[S extends never ? "override" : "typed"];

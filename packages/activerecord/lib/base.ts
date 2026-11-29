@@ -1801,6 +1801,17 @@ export interface Base
   serializableHash<const O extends object = object>(
     options?: (O & NoInfer<Serialization.CheckedSerializeOptions<this, O>>) | null,
   ): Serialization.SerializedRecord<this, O>;
+  asJson<const O extends object = object, S = this>(
+    this: S,
+    options?:
+      | (O &
+          NoInfer<
+            Serialization.CheckedSerializeOptions<S, Omit<O, "root">> & {
+              root?: boolean | string | null;
+            }
+          >)
+      | null,
+  ): Serialization.SerializedJsonRecord<S, O>;
   _touchAttrNames: Set<string> | null;
   _skipDirtyTracking: boolean | null;
   /** @internal */
