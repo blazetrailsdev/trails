@@ -26,6 +26,4 @@ Under Bun, `adapter: sqlite3` in `config/database.yml` uses `bun:sqlite`
 authorizer, and always accepts double-quoted string literals.
 
 Zeitwerk reloads on Bun 1.4.0 or newer, through a `Bun.plugin` resolver;
-an older Bun raises `NotImplementedError` naming the floor. A generated
-application does not boot under Bun yet, until RFC 0252's
-`bun-generated-app-boot-active-job-options-toh` lands.
+an older Bun raises `NotImplementedError` naming the floor.
