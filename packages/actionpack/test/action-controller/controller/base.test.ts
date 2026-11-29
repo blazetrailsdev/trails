@@ -6,6 +6,7 @@ import {
   assert,
   assertEqual,
   assertIncludes,
+  assertMatch,
   assertNot,
   assertNotIncludes,
   assertRaise,
@@ -250,8 +251,13 @@ describe("PerformActionTest", () => {
     expect(c.response.body).toBe("Response for arbitrary_action");
   });
 
-  // BLOCKED: port-did-you-mean-correctable-onto-name-error
-  it.skip("exceptions have suggestions for fix", () => {});
+  it("exceptions have suggestions for fix", async () => {
+    const c = new SimpleController();
+    const exception = await assertRaise([ActionNotFound], {}, async () =>
+      c.dispatch("ello", makeRequest(), await makeResponse()),
+    );
+    assertMatch("Did you mean?", exception.detailedMessage());
+  });
 });
 
 describe("UrlOptionsTest", () => {

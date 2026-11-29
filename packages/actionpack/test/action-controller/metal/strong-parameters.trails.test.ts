@@ -194,3 +194,26 @@ describe("Parameters#fetch with a hash default", () => {
     expect(params.fetch("name", {})).toBe("y");
   });
 });
+
+describe("Parameters#permit types", () => {
+  const params = new Parameters<{
+    post: { title: string; body: string; tags: string[] };
+  }>({ post: { title: "Hi", body: "There", tags: ["a"] } });
+
+  it("a literal permit is keyed by the permitted names", () => {
+    const post = params.require("post").permit("title");
+    expectTypeOf(post.get("title")).toEqualTypeOf<string>();
+    // @ts-expect-error body was not permitted
+    post.get("body");
+    expect(post.get("title")).toBe("Hi");
+    const unpermitted: string = "body";
+    expect(post.get(unpermitted)).toBeUndefined();
+  });
+
+  it("an empty array filter types the key as an array", () => {
+    const post = params.require("post").permit("title", { tags: [] });
+    expectTypeOf(post.get("tags")).toEqualTypeOf<string[]>();
+    expectTypeOf(new Parameters().permit({ tags: [] }).get("tags")).toEqualTypeOf<unknown[]>();
+    expect(post.get("tags")).toEqual(["a"]);
+  });
+});
