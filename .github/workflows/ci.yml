@@ -2644,10 +2644,6 @@ jobs:
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
           pnpm exec tsx scripts/api-compare/class-paths.ts --check
       - name: Naming-shape gate
-        # RFC 0208. Each changed file of an ENROLLED package is labelled at HEAD
-        # and at the merge-base with origin/main (fetched above); a debt
-        # dimension rising in any file is red. The base tree is the mark: no
-        # mark file, no tighten, no reseed. `--list [pkg]` cuts the burndown.
         run: pnpm parity:api:naming-shape
       - name: Ambiguous-parent ratchet
         # RFC 0126. An inheritance edge whose parent name resolves to several

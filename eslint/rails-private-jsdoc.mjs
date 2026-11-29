@@ -335,8 +335,6 @@ const rule = {
         if (node.key?.type !== "Identifier") return;
         check(context, node, node.key.name);
       },
-      // A `_name` property on a `…Host` interface is an ivar mirror, never a
-      // user-facing option, so it is matched for `ivarFiles` alone.
       "TSInterfaceBody > TSPropertySignature"(node) {
         if (node.key?.type !== "Identifier" || !node.key.name.startsWith("_")) return;
         check(context, node, node.key.name, true);
