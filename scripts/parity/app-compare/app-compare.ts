@@ -56,6 +56,8 @@ export interface FileResult {
   total: number;
   matched: number;
   missing: string[];
+  /** TS test titles in the mapped file that no Ruby test names. */
+  extra: string[];
 }
 
 /** `foo_test.rb` → the `foo.test.ts` / `foo.system.test.ts` it may port to. */
@@ -139,6 +141,8 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
       const missing = info.tests
         .filter((t) => !titles.has(normalize(t.name)))
         .map((t) => `${t.name} (${rubyFile}:${t.line})`);
+      const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
+      const extra = [...titles].filter((t) => !rubyNames.has(t));
       results.push({
         rubyFile,
         tsFile: tsFile ?? null,
@@ -146,6 +150,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
         total: info.tests.length,
         matched: info.tests.length - missing.length,
         missing,
+        extra,
       });
       continue;
     }
@@ -164,6 +169,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
       total: methods.length,
       matched: methods.length - missing.length,
       missing,
+      extra: [],
     });
   }
   return results;
@@ -215,6 +221,10 @@ export function main(args: string[] = process.argv.slice(2)): number {
     for (const r of rows.filter((r) => r.matched < r.total)) {
       console.log(`  ${r.rubyFile} → ${r.tsFile ?? "(no TS file)"}: ${r.matched}/${r.total}`);
       if (args.includes("--missing")) for (const m of r.missing) console.log(`      - ${m}`);
+    }
+    for (const r of rows.filter((r) => r.extra.length > 0)) {
+      console.log(`  ${r.tsFile}: ${r.extra.length} test(s) with no Rails counterpart`);
+      if (args.includes("--missing")) for (const e of r.extra) console.log(`      + ${e}`);
     }
     const min = flagValue(args, kind === "api" ? "--min-api" : "--min-tests");
     if (min !== undefined && share < min) {
