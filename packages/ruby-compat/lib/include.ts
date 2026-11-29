@@ -1931,9 +1931,21 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * `Regexp.new` takes one to three arguments (`rb_reg_initialize_m`,
  * `vendor/ruby/v3.3.11/re.c:3957`).
  *
+ * A port's `klass.new(...)` that a test stubs (`stub_any_instance`,
+ * `rails/v8.0.5.2/activesupport/lib/active_support/testing/method_call_assertions.rb:63-65`)
+ * is written through this function, since a JS `new` expression dispatches to
+ * no method. A `new` assigned onto the class at run time is that stub, and is
+ * called in place of the constructor; a class body's own `static new` is
+ * non-enumerable and is not, so a class never declares `new` as a static field.
+ *
  * @noRailsEquivalent PERMANENT
+ * @inventedArm if — PERMANENT
  */
 export function rbClassNewInstance<T>(klass: { prototype: T }, ...args: unknown[]): T {
+  const stubbed = Object.getOwnPropertyDescriptor(klass, "new");
+  if (stubbed?.enumerable && typeof stubbed.value === "function") {
+    return stubbed.value.apply(klass, args) as T;
+  }
   if ((klass as unknown) === Hash) return new Hash() as T;
   if (klass === rbCString) return "" as T;
   if (klass === rbCClass) return class {} as T;

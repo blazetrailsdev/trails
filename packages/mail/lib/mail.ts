@@ -12,6 +12,7 @@ import {
   sprintf,
   Thread,
   TopLevel,
+  rbClassNewInstance,
 } from "@blazetrails/ruby-compat";
 import { Configuration } from "./configuration.js";
 import type { Message } from "./message.js";
@@ -142,7 +143,7 @@ export const Mail: MailConstants = {
 
   new(...args: unknown[]) {
     const block = typeof args.at(-1) === "function" ? args.pop() : undefined;
-    return new Mail.Message(args, block);
+    return rbClassNewInstance(Mail.Message, args, block);
   },
 
   defaults(block: (this: Configuration) => unknown) {
