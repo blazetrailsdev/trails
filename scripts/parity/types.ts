@@ -127,8 +127,23 @@ export interface ParamInfo {
 // When you add a field here that the extractor POPULATES, also add its emitted
 // key to EXTRACTOR_OUTPUT_FIELDS in extractor-schema.ts so the ts-api cache
 // token changes and stale entries missing the field are evicted (see PR #4020).
+/** RFC 0208 § "The `shape` label"; `plain` is a name no row matches. */
+export type NameShape =
+  | "receipted"
+  | "rails-underscore"
+  | "ivar"
+  | "private-helper"
+  | "q-suffix"
+  | "quoted-predicate"
+  | "js-protocol"
+  | "invented"
+  | "snake"
+  | "plain";
+
 export interface MethodInfo {
   name: string;
+  /** TS side only (RFC 0208): stamped by naming-shape.ts#labelNamingShapes. */
+  shape?: NameShape;
   /** TS side only (RFC 0218): the declaration carries `@perf`. Exempts nothing;
    *  the privates lane prints it as a sub-count. */
   perf?: boolean;

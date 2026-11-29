@@ -53,6 +53,7 @@ import {
 } from "../../vendor/sources.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
+import { labelNamingShapes } from "./naming-shape.js";
 import {
   sharedCacheDir,
   hashParts,
@@ -153,6 +154,18 @@ async function runRubyExtractShared(): Promise<void> {
   }
 }
 
+/** RFC 0208: the `shape` label needs both manifests, so it is stamped once both exist. */
+async function labelTsApiShapes(): Promise<void> {
+  const tsOut = join(OUTPUT_DIR, "ts-api.json");
+  const [ts, rails] = await Promise.all(
+    [tsOut, join(OUTPUT_DIR, "rails-api.json")].map(async (p) =>
+      JSON.parse(await readFile(p, "utf-8")),
+    ),
+  );
+  labelNamingShapes(ts, rails);
+  await writeFile(tsOut, JSON.stringify(ts, null, 2));
+}
+
 async function main(): Promise<void> {
   // Phase A — fetch. On warm runs use the offline fast-path (trust the
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
@@ -163,6 +176,7 @@ async function main(): Promise<void> {
   // Phase B — ruby (subprocess) and ts (in-process worker threads) in parallel.
   // Both only need fetch's vendored sources, which Phase A just produced.
   await Promise.all([runRubyExtractShared(), extractTsApi()]);
+  await labelTsApiShapes();
 
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous. The manifest scripts run

@@ -1,0 +1,174 @@
+/**
+ * RFC 0208 § "The `shape` label": the naming shape of every extracted TS
+ * declaration, worked out from its name, modifiers and tags and the Ruby
+ * members `rails-api.json` pairs with its file and class. Read by the
+ * `parity:api:naming-shape` gate (story `naming-shape-merge-base-gate`).
+ */
+import type { ApiManifest, ClassInfo, NameShape } from "@blazetrails/parity/types";
+import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "@blazetrails/parity/conventions";
+import { nameMatches } from "./compare.js";
+
+/** The Rails side a TS declaration is labelled against. */
+export interface RubyPairing {
+  /** Ruby member name → private on every entity that defines it. */
+  methods: ReadonlyMap<string, boolean>;
+  /** `@ivar` names, without `@`, the paired Ruby class sets. */
+  ivars: ReadonlySet<string>;
+}
+
+export interface ShapeInput {
+  name: string;
+  isStatic?: boolean;
+  noRailsEquivalent?: string;
+}
+
+/**
+ * JS protocol members (CLAUDE.md § "A `?` or `_` in a name", rule 5). `then`
+ * is ratified as a class and is not one (ruled 2026-10-26).
+ */
+const JS_PROTOCOL_NAMES = new Set(["valueOf", "toJSON"]);
+
+function pairsWith(rubyName: string, tsName: string): boolean {
+  return rubyMethodToTs(rubyName)?.includes(tsName) === true;
+}
+
+/** First-match precedence, in the RFC's table order. */
+export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
+  const { name } = decl;
+  if (decl.noRailsEquivalent !== undefined) return "receipted";
+  const leading = name.startsWith("_");
+  if (leading) {
+    for (const rubyName of ruby.methods.keys()) {
+      if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
+    }
+    for (const ivar of ruby.ivars) {
+      if (`_${snakeToCamel(ivar)}` === name) return "ivar";
+    }
+    for (const [rubyName, isPrivate] of ruby.methods) {
+      if (isPrivate && !rubyName.startsWith("_") && pairsWith(rubyName, name)) {
+        return "private-helper";
+      }
+    }
+  }
+  if (name.endsWith("Q")) {
+    for (const rubyName of ruby.methods.keys()) {
+      if (rubyName.endsWith("?") && `${snakeToCamel(rubyName.slice(0, -1))}Q` === name) {
+        return "q-suffix";
+      }
+    }
+  }
+  if (name.endsWith("?")) return "quoted-predicate";
+  if (
+    JS_PROTOCOL_NAMES.has(name) ||
+    (decl.isStatic === true && name === "call") ||
+    name.startsWith("[Symbol.")
+  ) {
+    return "js-protocol";
+  }
+  if (leading) return "invented";
+  const core = name.replace(/^_+|_+$/g, "");
+  if (/[A-Za-z0-9]_[A-Za-z0-9]/.test(core) && !/^[A-Z0-9_]+$/.test(core)) return "snake";
+  return "plain";
+}
+
+const EMPTY_PAIRING: RubyPairing = { methods: new Map(), ivars: new Set() };
+
+/** Ruby constant lookup of `name` from inside `fqn`'s lexical nesting. */
+function resolveConst(
+  entities: ReadonlyMap<string, ClassInfo>,
+  fqn: string,
+  name: string,
+): string | undefined {
+  const nesting = fqn.split("::");
+  for (let i = nesting.length; i >= 0; i--) {
+    const candidate = [...nesting.slice(0, i), name].join("::");
+    if (entities.has(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+/**
+ * `fqn` and every superclass, included / prepended module and concern
+ * `ClassMethods` module in its package. A class-side ivar is recorded on
+ * `ClassMethods` only (`extract-ruby-api.rb`), which is where `ModelSchema`'s
+ * `@table_name` lives.
+ */
+function ancestors(entities: ReadonlyMap<string, ClassInfo>, fqn: string): ClassInfo[] {
+  const seen = new Set<string>();
+  const walk = (at: string): void => {
+    if (seen.has(at)) return;
+    const info = entities.get(at);
+    if (info === undefined) return;
+    seen.add(at);
+    walk(`${at}::ClassMethods`);
+    for (const name of [...(info.prepends ?? []), ...info.includes, info.superclass ?? null]) {
+      if (name === null) continue;
+      const resolved = resolveConst(entities, at, name.replace(/^::/, ""));
+      if (resolved !== undefined) walk(resolved);
+    }
+  };
+  walk(fqn);
+  return [...seen].map((f) => entities.get(f)!);
+}
+
+function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
+  for (const m of [...info.instanceMethods, ...info.classMethods]) {
+    const isPrivate = m.internal === true;
+    into.set(m.name, (into.get(m.name) ?? true) && isPrivate);
+  }
+}
+
+/**
+ * Stamps `shape` on every class, module and file-function member of `ts`. A TS
+ * class pairs with the Ruby entities of its mapped file whose short name
+ * matches it, else (a `…Host` interface, a file function) with every entity
+ * of that file, and with their ancestors. Its ivars come from those entities
+ * only, as Ruby sets them per class.
+ */
+export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
+  for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
+    const rubyPkg = ruby.packages[pkg];
+    const entities = new Map<string, ClassInfo>(
+      rubyPkg === undefined
+        ? []
+        : [...Object.entries(rubyPkg.modules), ...Object.entries(rubyPkg.classes)],
+    );
+    const byTsFile = new Map<string, string[]>();
+    for (const [fqn, info] of entities) {
+      if (info.file === undefined) continue;
+      const tsFile = rubyFileToTs(info.file, pkg);
+      const list = byTsFile.get(tsFile) ?? [];
+      list.push(fqn);
+      byTsFile.set(tsFile, list);
+    }
+    const pairingFor = (file: string | undefined, tsName: string | null): RubyPairing => {
+      const fqns = file === undefined ? undefined : byTsFile.get(file);
+      if (fqns === undefined) return EMPTY_PAIRING;
+      const matching =
+        tsName === null ? [] : fqns.filter((fqn) => nameMatches(fqn.split("::").pop()!, tsName));
+      const paired = (matching.length > 0 ? matching : fqns).flatMap((fqn) =>
+        ancestors(entities, fqn),
+      );
+      const methods = new Map<string, boolean>();
+      for (const info of paired) addMethods(methods, info);
+      return { methods, ivars: new Set(paired.flatMap((info) => info.ivars ?? [])) };
+    };
+    const pairings = new Map<string, RubyPairing>();
+    const memoPairing = (file: string | undefined, tsName: string): RubyPairing => {
+      const key = `${file}\0${tsName}`;
+      let pairing = pairings.get(key);
+      if (pairing === undefined) pairings.set(key, (pairing = pairingFor(file, tsName)));
+      return pairing;
+    };
+    for (const [key, cls] of [...Object.entries(tsPkg.classes), ...Object.entries(tsPkg.modules)]) {
+      const tsName = key.split(/::|:/).pop()!;
+      for (const m of [...cls.instanceMethods, ...cls.classMethods]) {
+        m.shape = nameShape(m, memoPairing(m.file ?? cls.file, tsName));
+      }
+    }
+    for (const [file, fns] of Object.entries(tsPkg.fileFunctions ?? {})) {
+      const pairing = pairingFor(file, null);
+      for (const m of fns) m.shape = nameShape(m, pairing);
+    }
+  }
+}
