@@ -158,9 +158,7 @@ export class Primitive extends ASN1Data {
     const klass = new.target;
     super(
       value,
-      /** @noRailsEquivalent PERMANENT */
       tag ?? klass.UNIVERSAL_TAG,
-      /** @noRailsEquivalent PERMANENT */
       tagClass ?? (tag == null ? "UNIVERSAL" : "CONTEXT_SPECIFIC"),
     );
     this.tagging = tagging;
