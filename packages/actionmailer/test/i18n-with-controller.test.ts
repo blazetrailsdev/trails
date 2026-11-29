@@ -60,7 +60,7 @@ Routes.draw(function () {
 });
 
 class RoutedRackApp {
-  _routes: RouteSet;
+  private _routes: RouteSet;
   private _stack: { call(env: unknown): unknown };
 
   constructor(routes: RouteSet, blk?: (stack: MiddlewareStack) => void) {
