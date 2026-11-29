@@ -1,0 +1,7 @@
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+
+type Namespace = { name: string } & Record<string, unknown>;
+
+export const Addressable: Namespace = { name: "Addressable" };
+
+constSet(TopLevel, "Addressable", Addressable);

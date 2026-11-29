@@ -1,5 +1,6 @@
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
+import { QrCodeLink } from "../models/qr-code-link.ts";
 
 export const InvitationsHelper = {
   buttonToCopyToClipboard(this: ViewHost, url: string, block?: () => unknown): SafeBuffer {
@@ -38,5 +39,13 @@ export const InvitationsHelper = {
       },
       block,
     );
+  },
+
+  qrCodeImage(this: ViewHost & { qrCodePath(id: string): string }, url: string): SafeBuffer {
+    const qrCodeLink = new QrCodeLink(url);
+    return this.imageTag(this.qrCodePath(qrCodeLink.signed()), {
+      class: "qr-code center",
+      alt: "QR Code",
+    });
   },
 };

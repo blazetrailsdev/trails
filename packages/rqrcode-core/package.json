@@ -1,0 +1,55 @@
+{
+  "name": "@blazetrails/rqrcode-core",
+  "version": "0.1.0-alpha0.3",
+  "description": "QR code encoding for Trails, mirroring the rqrcode_core gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/rqrcode-core"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/rqrcode-core#readme",
+  "type": "module",
+  "main": "dist/rqrcode-core.js",
+  "types": "dist/rqrcode-core.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/rqrcode-core.d.ts",
+      "default": "./dist/rqrcode-core.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rqrcode_core",
+      "ref": "v2.1.0",
+      "sha": "c13e78d43459a12a8bf211e969bc4296b480d7bc"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
