@@ -9,6 +9,8 @@ export class Boost extends ApplicationRecord {
   declare booster_id: number;
   declare message: Promise<Message>;
   declare booster: Promise<User>;
+  declare broadcastAppendTo: (...args: unknown[]) => Promise<void>;
+  declare broadcastRemoveTo: (...args: unknown[]) => Promise<void>;
 
   static {
     this.belongsTo("message", { touch: true });

@@ -18,12 +18,17 @@ interface MessagesScope {
   lastPage(): Promise<Message[]>;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface MessagesController {
+  setRoom(): Promise<void>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MessagesController extends ApplicationController {
   declare membership: Membership;
   declare room: Room;
   declare message: Message;
   declare messages: Message[];
-  declare setRoom: () => Promise<void>;
 
   static {
     include(this, SetCurrent);
@@ -51,7 +56,7 @@ export class MessagesController extends ApplicationController {
       await this.setRoom();
       this.message = await (
         this.room.messages as unknown as typeof Message
-      ).createWithAttachmentBang(this.messageParams() as never);
+      ).createWithAttachmentBang((await this.messageParams()) as never);
 
       await this.message.broadcastCreate();
       await this.deliverWebhooksToBots();
@@ -66,7 +71,7 @@ export class MessagesController extends ApplicationController {
   async edit(): Promise<void> {}
 
   async update(): Promise<void> {
-    await this.message.updateBang(this.messageParams());
+    await this.message.updateBang(await this.messageParams());
 
     await this.message.broadcastReplaceTo(this.room, "messages", {
       target: [this.message, "presentation"],
@@ -85,7 +90,7 @@ export class MessagesController extends ApplicationController {
     await this.message.broadcastRemove();
   }
 
-  private async setMessage(): Promise<void> {
+  protected async setMessage(): Promise<void> {
     this.message = await (this.room.messages as unknown as MessagesScope).find(
       this.params.get("id"),
     );
@@ -95,7 +100,7 @@ export class MessagesController extends ApplicationController {
     if (!Current.user!.isCanAdminister(this.message)) await this.head(":forbidden");
   }
 
-  private async findPagedMessages(): Promise<Message[]> {
+  protected async findPagedMessages(): Promise<Message[]> {
     const messages = this.room.messages as unknown as MessagesScope;
     if (isPresent(this.params.get("before"))) {
       return await messages
@@ -110,7 +115,7 @@ export class MessagesController extends ApplicationController {
     }
   }
 
-  private messageParams(): Parameters {
+  protected async messageParams(): Promise<Parameters | Record<string, unknown>> {
     return (this.params.require("message") as Parameters).permit(
       "body",
       "attachment",
