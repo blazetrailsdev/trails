@@ -16,6 +16,32 @@ export class Parser {
     return new Parser(input, options).parseProperties();
   }
 
+  static parseRules(input: string | Iterable<Node>, options: TokenizerOptions = {}): Node[] {
+    const parser = new Parser(input, options);
+    const rules = parser.consumeRules();
+
+    return rules.map((rule) => {
+      if (rule.node === "qualified_rule") {
+        return parser.createStyleRule(rule);
+      } else {
+        return rule;
+      }
+    });
+  }
+
+  static parseStylesheet(input: string | Iterable<Node>, options: TokenizerOptions = {}): Node[] {
+    const parser = new Parser(input, options);
+    const rules = parser.consumeRules({ topLevel: true });
+
+    return rules.map((rule) => {
+      if (rule.node === "qualified_rule") {
+        return parser.createStyleRule(rule);
+      } else {
+        return rule;
+      }
+    });
+  }
+
   static stringify(nodes: Node | null | (Node | null)[], options: StringifyOptions = {}): string {
     if (!Array.isArray(nodes)) nodes = [nodes];
     let string = "";
@@ -253,6 +279,73 @@ export class Parser {
     return this.createNode("function", fn);
   }
 
+  consumeQualifiedRule(input: TokenScanner = this.tokens): Node {
+    const rule: Record<string, Node[string]> = { prelude: [] };
+    let error: Node | null = null;
+
+    rule.tokens = input.collect(() => {
+      while (true) {
+        const token = input.consume();
+        if (token == null) {
+          error = this.createNode("error", { value: "invalid" });
+          return;
+        }
+
+        if (token.node === "{") {
+          rule.block = this.consumeSimpleBlock(input).value;
+          break;
+        } else if (token.node === "simple_block" && token.start === "{") {
+          rule.block = token.value;
+          break;
+        } else {
+          input.reconsume();
+          rule.prelude.push(this.consumeComponentValue(input));
+        }
+      }
+    });
+    if (error !== null) return error;
+
+    return this.createNode("qualified_rule", rule);
+  }
+
+  consumeRules(flags: { topLevel?: boolean } = {}): Node[] {
+    const rules: Node[] = [];
+
+    let token: Node | null;
+    while ((token = this.tokens.consume())) {
+      switch (token.node) {
+        case "comment":
+        case "whitespace":
+          rules.push(token);
+          break;
+
+        case "cdc":
+        case "cdo":
+          if (!flags.topLevel) {
+            this.tokens.reconsume();
+            const rule = this.consumeQualifiedRule();
+            if (rule != null) rules.push(rule);
+          }
+          break;
+
+        case "at_keyword": {
+          this.tokens.reconsume();
+          const rule = this.consumeAtRule();
+          if (rule != null) rules.push(rule);
+          break;
+        }
+
+        default: {
+          this.tokens.reconsume();
+          const rule = this.consumeQualifiedRule();
+          if (rule != null) rules.push(rule);
+        }
+      }
+    }
+
+    return rules;
+  }
+
   consumeSimpleBlock(input: TokenScanner = this.tokens): Node {
     const startToken = input.current!.node;
     const endToken = Parser.BLOCK_END_TOKENS[startToken];
@@ -283,6 +376,44 @@ export class Parser {
     return Object.assign({ node: type }, properties);
   }
 
+  createSelector(input: Node[]): Node {
+    return this.createNode("selector", {
+      value: this.parseValue(input),
+      tokens: input,
+    });
+  }
+
+  createStyleRule(rule: Node): Node {
+    return this.createNode("style_rule", {
+      selector: this.createSelector(rule.prelude),
+      children: this.parseProperties(rule.block),
+    });
+  }
+
+  parseComponentValue(input: TokenScanner | Node[] = this.tokens): Node {
+    if (!(input instanceof TokenScanner)) input = new TokenScanner(input);
+
+    while (input.peek() != null && input.peek()!.node === "whitespace") {
+      input.consume();
+    }
+
+    if (input.peek() == null) {
+      return this.createNode("error", { value: "empty" });
+    }
+
+    const value = this.consumeComponentValue(input)!;
+
+    while (input.peek() != null && input.peek()!.node === "whitespace") {
+      input.consume();
+    }
+
+    if (input.peek() == null) {
+      return value;
+    } else {
+      return this.createNode("error", { value: "extra-input" });
+    }
+  }
+
   parseComponentValues(input: TokenScanner | Node[] = this.tokens): Node[] {
     if (!(input instanceof TokenScanner)) input = new TokenScanner(input);
     const tokens: Node[] = [];
@@ -293,6 +424,27 @@ export class Parser {
     }
 
     return tokens;
+  }
+
+  parseDeclaration(input: TokenScanner | Node[] = this.tokens): Node {
+    if (!(input instanceof TokenScanner)) input = new TokenScanner(input);
+
+    while (input.peek() != null && input.peek()!.node === "whitespace") {
+      input.consume();
+    }
+
+    if (input.peek() == null) {
+      return this.createNode("error", { value: "empty" });
+    } else if (input.peek()!.node !== "ident") {
+      return this.createNode("error", { value: "invalid" });
+    }
+
+    const decl = this.consumeDeclaration(input);
+    if (decl != null) {
+      return decl;
+    }
+
+    return this.createNode("error", { value: "invalid" });
   }
 
   parseDeclarations(
@@ -327,6 +479,33 @@ export class Parser {
     }
 
     return properties;
+  }
+
+  parseRule(input: TokenScanner | Node[] = this.tokens): Node {
+    if (!(input instanceof TokenScanner)) input = new TokenScanner(input);
+    let rule: Node;
+
+    while (input.peek() != null && input.peek()!.node === "whitespace") {
+      input.consume();
+    }
+
+    if (input.peek() == null) {
+      return this.createNode("error", { value: "empty" });
+    } else if (input.peek()!.node === "at_keyword") {
+      rule = this.consumeAtRule(input);
+    } else {
+      rule = this.consumeQualifiedRule(input);
+    }
+
+    while (input.peek() != null && input.peek()!.node === "whitespace") {
+      input.consume();
+    }
+
+    if (input.peek() == null) {
+      return rule;
+    } else {
+      return this.createNode("error", { value: "extra-input" });
+    }
   }
 
   parseValue(nodes: Node | Node[]): string {

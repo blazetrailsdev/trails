@@ -64,7 +64,7 @@ export class DocumentFragment extends XmlNode {
     return this.children.toString();
   }
 
-  toHtml(options: { saveWith?: number } = {}): string {
+  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
     return this.children.toHtml(options);
   }
 
