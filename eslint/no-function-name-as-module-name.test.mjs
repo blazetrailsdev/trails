@@ -34,6 +34,7 @@ tester.run("no-function-name-as-module-name", rule, {
     valid("class X { name = 'a'; m() { return this.name; } }"),
     valid("declare const x: unknown; (x as { name: string }).name;"),
     valid("declare let k: { name: string }; k.name = 'a';"),
+    valid("class X {} declare const k: typeof X & { name: string }; k.name;"),
   ],
   invalid: [
     invalid("class X {} X.name;"),

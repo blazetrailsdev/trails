@@ -5,13 +5,7 @@ import { Time } from "@blazetrails/date";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
-import {
-  rbModMethodDefined,
-  rbModToS,
-  rbFSend,
-  TopLevel,
-  rbModName,
-} from "@blazetrails/ruby-compat/object";
+import { rbModMethodDefined, rbModToS, rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { safeConstantize } from "../inflector.js";
@@ -29,7 +23,7 @@ declare module "vitest" {
 
 type Matcher = RegExp | ((desc: string, ...additional: string[]) => boolean);
 type DescribedSuite = { name: string; file?: unknown; suite?: DescribedSuite };
-type SpecClass = typeof TestCase & { desc?: string; children?: SpecClass[] };
+type SpecClass = typeof TestCase & { name: string; desc?: string; children?: SpecClass[] };
 
 /** @noRailsEquivalent PERMANENT */
 export const TYPES: [Matcher, typeof TestCase][] = [[/(?:)/, TestCase]];
@@ -112,9 +106,7 @@ export function describe(suite: DescribedSuite | undefined): SpecClass {
       const parent =
         suite.suite === undefined || suite.suite.file === suite.suite ? undefined : suite.suite;
       const stackLast = parent === undefined ? shared.fileClass : describe(parent);
-      const name = [stackLast && rbModName(stackLast), suite.name]
-        .filter((n) => n != null && n !== "")
-        .join("::");
+      const name = [stackLast?.name, suite.name].filter((n) => n != null && n !== "").join("::");
       const sclas = stackLast || specType(suite.name);
       cls = create(sclas, name, suite.name);
     }

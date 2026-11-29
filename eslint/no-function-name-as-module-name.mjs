@@ -9,10 +9,12 @@
  * did, until trails#10792 read it through `rbModName`. The call gate credits
  * the `.name` read as Ruby's `name`, so only a type-aware check sees it.
  *
- * Reports a `.name` read whose receiver's type has a construct signature: a
- * class (`typeof X`), an `AnyClass`-style `new (...) => T`, or `this` in a
- * static member, and `x.constructor.name`, which TypeScript types as
- * `Function` but which is always the receiver's class. Write `rbModName(klass)` from `@blazetrails/ruby-compat`.
+ * Reports a `.name` read that resolves to the TypeScript lib's `Function.name`:
+ * on a class (`typeof X`), an `AnyClass`-style `new (...) => T`, `this` in a
+ * static member, or `x.constructor`. A type declaring its own `name` is not
+ * reported: Minitest's spec classes override `name`
+ * (`vendor/minitest/v6.0.0/lib/minitest/spec.rb:267-269`), which is not
+ * `Module#name`. Write `rbModName(klass)` from `@blazetrails/ruby-compat`.
  * Runs in the packages listed in `no-function-name-as-module-name.json`
  * (only-grow).
  */
@@ -38,22 +40,26 @@ const rule = {
         if (node.computed || node.property.type !== "Identifier") return;
         if (node.property.name !== "name") return;
         if (node.parent.type === "AssignmentExpression" && node.parent.left === node) return;
+        const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+        if (tsNode === undefined) return;
+        const decls = checker.getSymbolAtLocation(tsNode.name ?? tsNode)?.declarations ?? [];
+        if (decls.length === 0) return;
+        if (!decls.every((d) => services.program.isSourceFileDefaultLibrary(d.getSourceFile()))) {
+          return;
+        }
         const receiver =
           node.object.type === "ChainExpression" ? node.object.expression : node.object;
-        if (
+        const isConstructorRead =
           receiver.type === "MemberExpression" &&
           !receiver.computed &&
           receiver.property.type === "Identifier" &&
-          receiver.property.name === "constructor"
-        ) {
-          context.report({ node, messageId: "functionName" });
-          return;
+          receiver.property.name === "constructor";
+        if (!isConstructorRead) {
+          const objNode = services.esTreeNodeToTSNodeMap.get(node.object);
+          const type = checker.getNonNullableType(checker.getTypeAtLocation(objNode));
+          const parts = type.isUnion() ? type.types : [type];
+          if (!parts.every((part) => part.getConstructSignatures().length > 0)) return;
         }
-        const tsNode = services.esTreeNodeToTSNodeMap.get(node.object);
-        if (tsNode === undefined) return;
-        const type = checker.getNonNullableType(checker.getTypeAtLocation(tsNode));
-        const parts = type.isUnion() ? type.types : [type];
-        if (!parts.every((part) => part.getConstructSignatures().length > 0)) return;
         context.report({ node, messageId: "functionName" });
       },
     };
