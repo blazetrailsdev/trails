@@ -36,6 +36,7 @@ export class PostsController {
   }
 
   destroy(): void {
+    if (params.title === "") this.render({ json: null, status: ":bogus" });
     this.render({ json: JSON.parse("{}") as Record<string, unknown> });
   }
 

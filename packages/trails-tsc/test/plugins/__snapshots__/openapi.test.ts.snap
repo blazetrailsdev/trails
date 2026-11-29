@@ -176,6 +176,16 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             },
             "description": "200",
           },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "default",
+          },
         },
       },
       "get": {

@@ -19,6 +19,7 @@ export interface OpenapiRoute {
 
 export interface OpenapiResult {
   document: Record<string, unknown>;
+  output?: string;
   warnings: string[];
 }
 
@@ -67,7 +68,9 @@ export function openapiDocument(
     const action = endpoint.slice(hash + 1);
     const where = `${camelize(controller)}Controller#${camelize(action, false)}`;
     const method = findAction(program, controller, action);
-    const renders = method ? findRenders(checker, method) : new Map<string, ts.Type[]>();
+    const renders = method
+      ? findRenders(checker, method, where, warnings)
+      : new Map<string, ts.Type[]>();
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
     const parameters = pathParameters(route.path);
@@ -142,6 +145,8 @@ function findAction(
 function findRenders(
   checker: ts.TypeChecker,
   method: ts.MethodDeclaration,
+  where: string,
+  warnings: string[],
 ): Map<string, ts.Type[]> {
   const renders = new Map<string, ts.Type[]>();
   const visit = (node: ts.Node): void => {
@@ -159,7 +164,14 @@ function findRenders(
       for (const prop of node.arguments[0].properties) {
         if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
         if (prop.name.text === "json") json = prop.initializer;
-        if (prop.name.text === "status") status = statusCode(prop.initializer);
+        if (prop.name.text === "status") {
+          status = statusCode(prop.initializer);
+          if (status === "default") {
+            warnings.push(
+              `${where}: status ${prop.initializer.getText()} is not a known status code`,
+            );
+          }
+        }
       }
       if (json) {
         const type = checker.getTypeAtLocation(json);
@@ -176,8 +188,12 @@ function findRenders(
 
 function statusCode(node: ts.Expression): string {
   if (ts.isNumericLiteral(node)) return node.text;
-  if (ts.isStringLiteralLike(node)) return String(rackStatusCode(node.text));
-  return "default";
+  if (!ts.isStringLiteralLike(node)) return "default";
+  try {
+    return String(rackStatusCode(node.text));
+  } catch {
+    return "default";
+  }
 }
 
 function openapiPath(path: string): string {
@@ -292,5 +308,5 @@ export async function buildOpenapi(
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   await fs.mkdir!(path.dirname(output), { recursive: true });
   await fs.writeFile!(output, JSON.stringify(result.document, null, 2) + "\n");
-  return result;
+  return { ...result, output };
 }

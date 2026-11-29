@@ -54,9 +54,9 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         stderr.write(USAGE);
         return 1;
       }
-      const { warnings } = await buildOpenapi({ cwd: argv.length === 3 ? argv[2] : "." });
+      const { output, warnings } = await buildOpenapi({ cwd: argv.length === 3 ? argv[2] : "." });
       for (const warning of warnings) stderr.write(`trails-tsc-views: ${warning}\n`);
-      stdout.write("trails-tsc-views: wrote tmp/openapi.json\n");
+      stdout.write(`trails-tsc-views: wrote ${output}\n`);
       return 0;
     } catch (err) {
       stderr.write(`trails-tsc-views: ${err instanceof Error ? err.message : String(err)}\n`);
