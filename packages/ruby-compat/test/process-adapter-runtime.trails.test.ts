@@ -38,6 +38,10 @@ describe("runtime", () => {
     const adapter = getProcessAdapter();
     expect(processAdapterConfig.adapter).toBe("bun");
     expect(adapter.registerGenerationalLoader).toBeTypeOf("function");
+    vi.stubGlobal("Bun", { version: "1.3.14", semver: { order: () => -1 } });
+    expect(() => adapter.registerGenerationalLoader!(() => undefined)).toThrow(
+      "registerGenerationalLoader() requires Bun >= 1.4.0 (running 1.3.14)",
+    );
     expect(adapter.cwd()).toBe(realProcess.cwd());
     expect(adapter.pid()).toBe(realProcess.pid);
   });

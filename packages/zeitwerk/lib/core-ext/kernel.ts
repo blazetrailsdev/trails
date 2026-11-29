@@ -31,10 +31,7 @@ export function _installResolveHook(): void {
   }
   _resolveHookInstalled = true;
 
-  adapter.registerGenerationalLoader(
-    (path) => _reloadingLoader(path) !== undefined,
-    (path) => _reloadingLoader(path)!._generation,
-  );
+  adapter.registerGenerationalLoader((path) => _reloadingLoader(path)?._generation);
 }
 
 /** @noRailsEquivalent PERMANENT */

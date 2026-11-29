@@ -54,10 +54,7 @@ interface BunLike {
 
 export interface ProcessAdapter {
   /** @noRailsEquivalent PERMANENT */
-  registerGenerationalLoader?(
-    match: (path: string) => boolean,
-    generationOf: (path: string) => number,
-  ): void;
+  registerGenerationalLoader?(generationOf: (path: string) => number | undefined): void;
   envSnapshot(): Record<string, string | undefined>;
   argvSnapshot(): readonly string[];
   cwd(): string;
@@ -801,10 +798,7 @@ export function runtime(): "node" | "bun" {
 
 const BUN_GENERATIONAL_LOADER_FLOOR = "1.4.0";
 
-function registerBunGenerationalLoader(
-  match: (path: string) => boolean,
-  generationOf: (path: string) => number,
-): void {
+function registerBunGenerationalLoader(generationOf: (path: string) => number | undefined): void {
   const bun = (globalThis as { Bun?: BunLike }).Bun!;
   if (bun.semver.order(bun.version, BUN_GENERATIONAL_LOADER_FLOOR) < 0) {
     throw new NotImplementedError(
@@ -815,25 +809,29 @@ function registerBunGenerationalLoader(
   bun.plugin({
     name: "zeitwerk",
     setup(build) {
-      build.onResolve({ filter: /.*/ }, ({ path: specifier, importer }) => {
-        if (resolving) return undefined;
-        const bare = specifier.replace(/\?.*$/, "");
-        const from = importer.replace(/\?.*$/, "");
-        let path: string;
-        resolving = true;
-        try {
-          path = bun.resolveSync(
-            bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
-            from.slice(0, Math.max(from.lastIndexOf("/"), from.lastIndexOf("\\")) + 1) || ".",
-          );
-        } catch {
-          return undefined;
-        } finally {
-          resolving = false;
-        }
-        if (!match(path)) return undefined;
-        return { path: `${path}?zeitwerk=${generationOf(path)}` };
-      });
+      build.onResolve(
+        { filter: /^(?:\.|\/|file:|[A-Za-z]:[\\/])/ },
+        ({ path: specifier, importer }) => {
+          if (resolving) return undefined;
+          const bare = specifier.replace(/\?.*$/, "");
+          const from = importer.replace(/\?.*$/, "");
+          let path: string;
+          resolving = true;
+          try {
+            path = bun.resolveSync(
+              bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
+              from === "" ? getProcessAdapter().cwd() : getPath().dirname(from),
+            );
+          } catch {
+            return undefined;
+          } finally {
+            resolving = false;
+          }
+          const generation = generationOf(path);
+          if (generation === undefined) return undefined;
+          return { path: `${path}?zeitwerk=${generation}` };
+        },
+      );
     },
   });
 }
@@ -1036,7 +1034,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         if ((e as { code?: unknown }).code !== "ERR_METHOD_NOT_IMPLEMENTED") throw e;
       }
     },
-    registerGenerationalLoader: (match, generationOf) => {
+    registerGenerationalLoader: (generationOf) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as
         | { registerHooks?(hooks: ModuleHooks): unknown }
         | undefined;
@@ -1047,10 +1045,10 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         resolve(specifier, context, nextResolve) {
           const resolved = nextResolve(specifier, context);
           if (!resolved.url.startsWith("file:")) return resolved;
-          const path = getPath().fileURLToPath!(resolved.url);
-          if (!match(path)) return resolved;
+          const generation = generationOf(getPath().fileURLToPath!(resolved.url));
+          if (generation === undefined) return resolved;
           const url = new URL(resolved.url);
-          url.searchParams.set("zeitwerk", String(generationOf(path)));
+          url.searchParams.set("zeitwerk", String(generation));
           return { ...resolved, url: url.href };
         },
       });
