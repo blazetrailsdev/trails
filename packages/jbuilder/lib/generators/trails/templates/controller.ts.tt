@@ -1,0 +1,92 @@
+<% const modelClassName = this.className().split("::").pop(); -%>
+<% const singular = ActiveSupport.Inflector.camelize(this.singularTableName(), false); -%>
+<% const plural = ActiveSupport.Inflector.camelize(this.pluralTableName(), false); -%>
+<% const params = `this._${ActiveSupport.Inflector.camelize(singular, false)}Params()`; -%>
+<% const ts = this.isTypeScript(); -%>
+import { <%= modelClassName %> } from "<%= "../".repeat(this.controllerClassPath().length + 1) %>models/<%= [...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+import { ApplicationController } from "<%= "../".repeat(this.controllerClassPath().length) || "./" %>application-controller<%= this.ext() %>";
+
+export class <%= this.controllerClassName().split("::").pop() %>Controller extends ApplicationController {
+<% const sig = ts ? ": Promise<void>" : ""; -%>
+  static {
+    this.beforeAction(":_set<%= ActiveSupport.Inflector.camelize(singular) %>", { only: ["show", "edit", "update", "destroy"] });
+  }
+<% if (ts) { -%>
+
+  declare <%= plural %>: <%= modelClassName %>[];
+
+  declare <%= singular %>: <%= modelClassName %>;
+<% } -%>
+
+  // GET <%= this.routeUrl() %> or <%= this.routeUrl() %>.json
+  async index()<%= sig %> {
+    this.<%= plural %> = await <%= this.ormClass().all(modelClassName) %>;
+  }
+
+  // GET <%= this.routeUrl() %>/1 or <%= this.routeUrl() %>/1.json
+  async show()<%= sig %> {}
+
+  // GET <%= this.routeUrl() %>/new
+  async new()<%= sig %> {
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName) %>;
+  }
+
+  // GET <%= this.routeUrl() %>/1/edit
+  async edit()<%= sig %> {}
+
+  // POST <%= this.routeUrl() %> or <%= this.routeUrl() %>.json
+  async create()<%= sig %> {
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName, params) %>;
+
+    const saved = await this.<%= this.ormInstance(singular).save() %>;
+    await this.respondTo((format: Record<string, (block?: () => unknown) => void>) => {
+      if (saved) {
+        format.html(() => this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully created." }));
+        format.json(() => this.render("show", { status: ":created", location: this.<%= singular %> }));
+      } else {
+        format.html(() => this.render("new", { status: ":unprocessable_entity" }));
+        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" }));
+      }
+    });
+  }
+
+  // PATCH/PUT <%= this.routeUrl() %>/1 or <%= this.routeUrl() %>/1.json
+  async update()<%= sig %> {
+    const updated = await this.<%= this.ormInstance(singular).update(params) %>;
+    await this.respondTo((format: Record<string, (block?: () => unknown) => void>) => {
+      if (updated) {
+        format.html(() => this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully updated.", status: ":see_other" }));
+        format.json(() => this.render("show", { status: ":ok", location: this.<%= singular %> }));
+      } else {
+        format.html(() => this.render("edit", { status: ":unprocessable_entity" }));
+        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" }));
+      }
+    });
+  }
+
+  // DELETE <%= this.routeUrl() %>/1 or <%= this.routeUrl() %>/1.json
+  async destroy()<%= sig %> {
+    await this.<%= this.ormInstance(singular).destroy() %>;
+
+    await this.respondTo((format: Record<string, (block?: () => unknown) => void>) => {
+      format.html(() => this.redirectTo(this.<%= this.indexHelper() %>Path(), { notice: "<%= this.humanName() %> was successfully destroyed.", status: ":see_other" }));
+      format.json(() => this.head(":no_content"));
+    });
+  }
+
+  // Use callbacks to share common setup or constraints between actions.
+  <%= ts ? "private " : "" %>async _set<%= ActiveSupport.Inflector.camelize(singular) %>()<%= sig %> {
+    this.<%= singular %> = await <%= this.ormClass().find(modelClassName, 'this.params.expect("id")') %>;
+  }
+
+  // Only allow a list of trusted parameters through.
+<% if (this.attributesNames().length === 0) { -%>
+  <%= ts ? "private " : "" %>_<%= ActiveSupport.Inflector.camelize(singular, false) %>Params() {
+    return this.params.fetch("<%= this.singularTableName() %>", {});
+  }
+<% } else { -%>
+  <%= ts ? "private " : "" %>_<%= ActiveSupport.Inflector.camelize(singular, false) %>Params() {
+    return this.params.expect({ <%= this.singularTableName() %>: [<%= this.permittedParams() %>] });
+  }
+<% } -%>
+}

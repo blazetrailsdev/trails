@@ -7,6 +7,7 @@ const SETUPS = [
   "../../../actionmailbox/test/support/build-templates.ts",
   "../../../actiontext/test/support/build-templates.ts",
   "../../../stimulus/test/support/build-templates.ts",
+  "../../../jbuilder/test/support/build-templates.ts",
 ];
 
 export default async function setup(): Promise<void> {
