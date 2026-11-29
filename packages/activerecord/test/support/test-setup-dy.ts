@@ -21,16 +21,29 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
     await connect();
     dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
   }
+  const worker = globalThis as typeof globalThis & {
+    __vitest_worker__?: { filepath?: string };
+    __arDyPreviousFile?: string;
+  };
   for (const pool of Base.connectionHandler.connectionPoolList("all")) {
     const leaked = pool.isActiveConnection();
-    while (leaked?.isTransactionOpen()) await leaked.rollbackTransaction();
+    if (!leaked?.isTransactionOpen()) continue;
+    console.log(
+      `::warning title=AR leaked transaction::${worker.__arDyPreviousFile ?? "unknown file"} left ${leaked.openTransactions()} open transaction(s) on ${pool.dbConfig.name}`,
+    );
+    while (leaked.isTransactionOpen()) await leaked.rollbackTransaction();
   }
+  worker.__arDyPreviousFile = worker.__vitest_worker__?.filepath;
   const { adapterSpecificTables, stampCanonicalSchema } =
     await import("./canonical-schema-stamp.js");
+  const { loadAdapterSpecificSchema } = await import("./load-schema-helper.js");
   const reentryConn = await Base.leaseConnection();
   const laid = await adapterSpecificTables(reentryConn);
   await resetTestTables(reentryConn);
-  await stampCanonicalSchema(reentryConn, undefined, laid ?? undefined);
+  const present = new Set(await reentryConn.tables());
+  const intact = laid !== null && laid.every((name) => present.has(name));
+  if (!intact) await loadAdapterSpecificSchema(reentryConn);
+  await stampCanonicalSchema(reentryConn, undefined, intact ? laid : undefined);
   await Base.connectionPool().schemaMigration.createTable();
   const { FixtureSet } = await import("../../lib/fixtures.js");
   FixtureSet.resetCache();
