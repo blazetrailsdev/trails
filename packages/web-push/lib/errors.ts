@@ -1,0 +1,38 @@
+import { RuntimeError } from "@blazetrails/ruby-compat";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+
+export class Error extends RuntimeError {}
+
+export class ConfigurationError extends Error {}
+
+interface Response {
+  body: unknown;
+}
+
+export class ResponseError extends Error {
+  readonly response: Response;
+  readonly host: string | null;
+
+  constructor(response: Response, host: string | null) {
+    super(`host: ${host}, ${rbInspect(response)}\nbody:\n${bodyText(response.body)}`);
+    this.response = response;
+    this.host = host;
+  }
+}
+
+function bodyText(body: unknown): string {
+  if (body instanceof Uint8Array) return new TextDecoder().decode(body);
+  return body == null ? "" : String(body);
+}
+
+export class InvalidSubscription extends ResponseError {}
+
+export class ExpiredSubscription extends ResponseError {}
+
+export class Unauthorized extends ResponseError {}
+
+export class PayloadTooLarge extends ResponseError {}
+
+export class TooManyRequests extends ResponseError {}
+
+export class PushServiceError extends ResponseError {}
