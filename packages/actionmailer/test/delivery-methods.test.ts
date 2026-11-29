@@ -1,6 +1,10 @@
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { assertCalled } from "@blazetrails/activesupport/testing/method-call-assertions";
+import {
+  assertCalled,
+  assertNotCalled,
+  stubAnyInstance,
+} from "@blazetrails/activesupport/testing/method-call-assertions";
 import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { Message, SMTP, TestMailer } from "@blazetrails/mail";
 import { Dir, RuntimeError, TopLevel } from "@blazetrails/ruby-compat";
@@ -139,8 +143,16 @@ describe("MailDeliveryTest", () => {
     );
   });
 
-  // BLOCKED: stub-any-instance-does-not-intercept-js-new
-  it.skip("delivery method can be customized per instance", () => {});
+  it("delivery method can be customized per instance", async () => {
+    await stubAnyInstance(SMTP, { instance: new SMTP({}) }, (instance) =>
+      assertCalled(instance, "deliverBang", null, {}, async () => {
+        let email = (await Mailer.welcome().deliverNow()) as Message;
+        expect(email.deliveryMethod()).toBeInstanceOf(SMTP);
+        email = (await Mailer.welcome({ deliveryMethod: "test" }).deliverNow()) as Message;
+        expect(email.deliveryMethod()).toBeInstanceOf(TestMailer);
+      }),
+    );
+  });
 
   it("delivery method can be customized in subclasses not changing the parent", async () => {
     DeliveryMailer.deliveryMethod = "test";
@@ -207,8 +219,19 @@ describe("MailDeliveryTest", () => {
     expect(error.message).toBe("Delivery method cannot be nil");
   });
 
-  // BLOCKED: stub-any-instance-does-not-intercept-js-new
-  it.skip("does not perform deliveries if requested", () => {});
+  it("does not perform deliveries if requested", async () => {
+    const oldPerformDeliveries = DeliveryMailer.performDeliveries;
+    try {
+      DeliveryMailer.performDeliveries = false;
+      await stubAnyInstance(Message, {}, (instance) =>
+        assertNotCalled(instance, "deliverBang", null, async () => {
+          await Mailer.welcome().deliverNow();
+        }),
+      );
+    } finally {
+      DeliveryMailer.performDeliveries = oldPerformDeliveries;
+    }
+  });
 
   it("does not append the deliveries collection if told not to perform the delivery", async () => {
     const oldPerformDeliveries = DeliveryMailer.performDeliveries;
