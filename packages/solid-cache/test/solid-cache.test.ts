@@ -34,7 +34,7 @@ describe("SolidCacheTest", () => {
   localCacheBehavior({ ...host, overriddenTests: ["local cache of fetch multi"] });
   solidCacheLocalCacheBehavior(host);
   cacheIncrementDecrementBehavior(host);
-  cacheInstrumentationBehavior({ ...host, storeName: "Store" });
+  cacheInstrumentationBehavior({ ...host, storeName: "SolidCache::Store" });
   cacheLoggingBehavior(host);
   encodedKeyCacheBehavior(host);
 

@@ -52,16 +52,6 @@ export function rbHash(value: unknown): number {
   if (typeof object.hash === "function") {
     return (object as { hash(): number }).hash();
   }
-  /* A value object whose Ruby `==` is `equals` (Temporal, Duration) has to hash
-     by that same value, or two `==` objects land in different buckets — Ruby's
-     `hash`/`eql?` contract (`vendor/ruby/v3.3.11/object.c:4375`). */
-  if (typeof (value as { equals?: unknown }).equals === "function") {
-    return stringHash(`${value.constructor.name}(${String(value)})`);
-  }
-  /* boundary: a JS Date reaches a ported `hash` the same way it reaches
-     `rbEqual`, and Ruby hashes it by value. */
-  if (value instanceof Date) return stringHash(`Date(${value.toISOString()})`);
-  if (value instanceof RegExp) return stringHash(`/${value.source}/${value.flags}`);
   /* A Ruby Hash, whose `hash` (`vendor/ruby/v3.3.11/hash.c:3865` `rb_hash_hash`) folds
      every key and value; the sort keeps it insertion-order independent, as
      Ruby's is. It has two JS seats — a plain object and a `Map` — and `rbEqual`
@@ -76,6 +66,16 @@ export function rbHash(value: unknown): number {
     }
     return h >>> 0;
   }
+  /* A value object whose Ruby `==` is `equals` (Temporal, Duration) has to hash
+     by that same value, or two `==` objects land in different buckets — Ruby's
+     `hash`/`eql?` contract (`vendor/ruby/v3.3.11/object.c:4375`). */
+  if (typeof (value as { equals?: unknown }).equals === "function") {
+    return stringHash(`${value.constructor.name}(${String(value)})`);
+  }
+  /* boundary: a JS Date reaches a ported `hash` the same way it reaches
+     `rbEqual`, and Ruby hashes it by value. */
+  if (value instanceof Date) return stringHash(`Date(${value.toISOString()})`);
+  if (value instanceof RegExp) return stringHash(`/${value.source}/${value.flags}`);
   return rbObjHash(value);
 }
 

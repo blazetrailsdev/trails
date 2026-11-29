@@ -84,7 +84,7 @@ export const Subprocess = {
     } else {
       const tmpfile = Tempfile.new("isolation");
       try {
-        const className = this.constructor.name;
+        const className = (this.constructor as { name: string }).name;
         const childEnv = {
           ISOLATION_TEST: className,
           ISOLATION_OUTPUT: tmpfile.path(),

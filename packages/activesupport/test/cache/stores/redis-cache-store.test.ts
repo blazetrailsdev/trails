@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "generic-pool";
 import { Redis, ReplyError, type ChainableCommander } from "ioredis";
@@ -165,7 +166,7 @@ describe.skipIf(!REDIS_UP)("RedisCacheStoreCommonBehaviorTest", () => {
   cacheStoreSerializerBehavior(host);
   localCacheBehavior(host);
   cacheIncrementDecrementBehavior(host);
-  cacheInstrumentationBehavior({ ...host, storeName: "RedisCacheStore" });
+  cacheInstrumentationBehavior({ ...host, storeName: rbModName(RedisCacheStore)! });
   cacheLoggingBehavior({
     ...host,
     keyPattern: (key, { namespace = t.namespace() } = {}) =>

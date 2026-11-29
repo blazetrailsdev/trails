@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "../../../lib/cache/memory-store.js";
 import { cacheInstrumentationBehavior } from "../behaviors/cache-instrumentation-behavior.js";
@@ -75,7 +76,7 @@ describe("MemoryStoreTest", () => {
 
     expect(events.map((event) => event.name)).toEqual(["cache_cleanup.active_support"]);
     expect(events[0].payload.size).toEqual(size);
-    expect(events[0].payload.store).toEqual(store.constructor.name);
+    expect(events[0].payload.store).toEqual(rbModName(store.constructor));
   });
 
   it("nil coder bypasses mutation safeguard", async () => {
@@ -131,7 +132,7 @@ describe("MemoryStoreTest", () => {
 
   cacheInstrumentationBehavior({
     lookupStore: (options?: StoreOptions) => new MemoryStore(options),
-    storeName: "MemoryStore",
+    storeName: rbModName(MemoryStore)!,
   });
 
   cacheLoggingBehavior({

@@ -4,7 +4,7 @@ import { extend } from "@blazetrails/ruby-compat/include";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbClassSuperclass, rbModSingletonP } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass, rbModSingletonP, rbModName } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { Struct } from "@blazetrails/ruby-compat/struct";
@@ -106,7 +106,7 @@ export class MethodCall implements CallTemplate {
         /** @inventedArm if — PERMANENT */
         if (this.methodName in target) return method;
         throw new NoMethodError(
-          `undefined method '${String(this.methodName)}' for an instance of ${target.constructor.name}`,
+          `undefined method '${String(this.methodName)}' for an instance of ${rbModName(target.constructor)}`,
         );
       }
       return (method as (this: object, block?: (() => unknown) | null) => unknown).call(
@@ -123,7 +123,7 @@ export class MethodCall implements CallTemplate {
         /** @inventedArm if — PERMANENT */
         if (this.methodName in target) return !method;
         throw new NoMethodError(
-          `undefined method '${String(this.methodName)}' for an instance of ${target.constructor.name}`,
+          `undefined method '${String(this.methodName)}' for an instance of ${rbModName(target.constructor)}`,
         );
       }
       return !(method as (this: object, block?: (() => unknown) | null) => unknown).call(
@@ -150,7 +150,7 @@ export class ObjectCall implements CallTemplate {
       const method = receiver[this.methodName];
       if (typeof method !== "function") {
         throw new NoMethodError(
-          `undefined method '${this.methodName}' for an instance of ${receiver.constructor.name}`,
+          `undefined method '${this.methodName}' for an instance of ${rbModName(receiver.constructor)}`,
         );
       }
       return (
@@ -165,7 +165,7 @@ export class ObjectCall implements CallTemplate {
       const method = receiver[this.methodName];
       if (typeof method !== "function") {
         throw new NoMethodError(
-          `undefined method '${this.methodName}' for an instance of ${receiver.constructor.name}`,
+          `undefined method '${this.methodName}' for an instance of ${rbModName(receiver.constructor)}`,
         );
       }
       return !(
