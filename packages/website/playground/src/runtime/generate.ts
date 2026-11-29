@@ -2,7 +2,11 @@ import { LOAD_PATH } from "@blazetrails/ruby-compat";
 import type { VirtualFs } from "./vfs.ts";
 
 const DIST = "/dist/generators/";
-const underDist = (key: string) => key.slice(key.indexOf(DIST) + DIST.length);
+function underDist(key: string): string {
+  const at = key.indexOf(DIST);
+  if (at < 0) throw new Error(`generator glob key outside ${DIST}: ${key}`);
+  return key.slice(at + DIST.length);
+}
 
 const MODULES = import.meta.glob<Record<string, unknown>>(
   "../../../../../packages/trailties/dist/generators/**/*-generator.js",

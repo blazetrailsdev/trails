@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./playground/runtime/*": "./playground/src/runtime/*",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "dev": "vite dev --host",
     "build": "pnpm run playground:build && vite build && pnpm run docs:build",
