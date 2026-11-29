@@ -31,3 +31,46 @@ export function rbWaitpidNohang(): WaitStatus | null {
   if (children.size === 0) throw new Errno.ECHILD();
   return null;
 }
+
+const exited: (() => void)[] = [];
+
+/**
+ * Wakes every {@link rbWaitpidWait} caller after a child exits, as `waitpid(2)`
+ * returns to a blocked `rb_waitpid` (`vendor/ruby/v3.3.11/process.c:1269`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ */
+export function rbChildExited(): void {
+  for (const wake of exited.splice(0)) wake();
+}
+
+/**
+ * `waitpid(pid, WNOHANG)` (`rb_waitpid`, `vendor/ruby/v3.3.11/process.c:1269`):
+ * the child `pid` once it exited, `null` while it is still running, and
+ * `Errno::ECHILD` where `pid` is not a child left to wait for.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ */
+export function rbWaitpidPidNohang(pid: number): WaitStatus | null {
+  const index = terminated.findIndex((status) => status.pid === pid);
+  if (index !== -1) {
+    children.delete(pid);
+    return terminated.splice(index, 1)[0];
+  }
+  if (!children.has(pid)) throw new Errno.ECHILD();
+  return null;
+}
+
+/**
+ * `waitpid(pid, 0)` (`rb_waitpid`, `vendor/ruby/v3.3.11/process.c:1269`),
+ * which blocks until the child `pid` exits: here, a promise that settles then.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ */
+export async function rbWaitpidWait(pid: number): Promise<WaitStatus> {
+  for (;;) {
+    const status = rbWaitpidPidNohang(pid);
+    if (status !== null) return status;
+    await new Promise<void>((resolve) => exited.push(resolve));
+  }
+}

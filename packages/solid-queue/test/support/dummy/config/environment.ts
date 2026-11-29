@@ -1,4 +1,5 @@
 import { getEnv } from "@blazetrails/activesupport";
+import { Pathname, TopLevel, rbForkPayload } from "@blazetrails/ruby-compat";
 import { Base, HashConfig } from "@blazetrails/activerecord";
 import "@blazetrails/trailties/all";
 import { Trailtie as ActiveJobTrailtie } from "@blazetrails/trailties/trailties/active-job";
@@ -22,6 +23,11 @@ for (const railtie of [ActiveJobTrailtie, Engine]) {
   for (const initializer of railtie.initializers.tsort()) {
     await initializer.bind(railtie.instance()).run(app);
   }
+}
+
+if (rbForkPayload() != null) {
+  TopLevel.Trails!.root = () =>
+    new Pathname(new URL("..", import.meta.url).pathname.replace(/\/$/, ""));
 }
 
 await import("../../job-result.js");

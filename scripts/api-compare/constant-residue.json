@@ -1244,7 +1244,16 @@
   },
   "rackup": {
     "rows": 6,
-    "excluded": ["cluster.ts::Cluster", "dsl.ts::DSL"],
+    "excluded": [
+      "cluster.ts::Cluster",
+      "dsl.ts::DSL",
+      "plugin.ts::Events",
+      "plugin.ts::LogWriter",
+      "plugin.ts::Plugin",
+      "plugin.ts::PluginLoader",
+      "plugin.ts::PluginRegistry",
+      "plugin.ts::UnknownPlugin"
+    ],
     "unwalked": [],
     "residue": {
       "server.ts::Options": "Rackup::Server::Options",

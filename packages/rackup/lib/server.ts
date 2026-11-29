@@ -24,7 +24,6 @@ import {
   rbFRequire,
   rbRequireLoaded,
   atExit,
-  createTmpname,
   FileUtils,
   rbFRequireFile,
   rbClassNewInstance,
@@ -37,6 +36,7 @@ import {
   STDERR,
   STDOUT,
   warn,
+  Dir,
 } from "@blazetrails/ruby-compat";
 import { Handler } from "./handler.js";
 
@@ -472,7 +472,7 @@ export class Server<TOptions extends ServerOptions = ServerOptions> {
     if (filename != null) {
       return await block(filename);
     } else {
-      return createTmpname("profile.dump", null, {}, (tmpname) => block(tmpname));
+      return Dir.Tmpname.create("profile.dump", null, {}, (tmpname) => block(tmpname));
     }
   }
 
