@@ -207,6 +207,9 @@ importers:
       '@blazetrails/image-processing':
         specifier: workspace:*
         version: link:../../packages/image-processing
+      '@blazetrails/jbuilder':
+        specifier: workspace:*
+        version: link:../../packages/jbuilder
       '@blazetrails/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt

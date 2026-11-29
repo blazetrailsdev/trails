@@ -317,9 +317,16 @@ export class JbuilderHandler {
     source ??= template.source;
     return (
       `const __alreadyDefined = Object.hasOwn(localAssigns, "json"); ` +
-      `const json = __alreadyDefined ? localAssigns.json : await TopLevel.JbuilderTemplate.new(this); ${source};\n` +
+      `const json = __alreadyDefined ? (localAssigns.json as Awaited<ReturnType<typeof TopLevel.JbuilderTemplate.new>>) : await TopLevel.JbuilderTemplate.new(this); ${source};\n` +
       `if (!__alreadyDefined) return json.targetBang();`
     );
+  }
+}
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    JbuilderTemplate: typeof JbuilderTemplate;
+    JbuilderHandler: typeof JbuilderHandler;
   }
 }
 

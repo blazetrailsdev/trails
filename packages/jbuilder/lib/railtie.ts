@@ -39,3 +39,4 @@ export class Railtie extends Trailtie {
     });
   }
 }
+export type { JbuilderTemplate } from "./jbuilder-template.js";

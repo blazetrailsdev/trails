@@ -41,6 +41,7 @@
     "@blazetrails/globalid": "workspace:*",
     "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/image-processing": "workspace:*",
+    "@blazetrails/jbuilder": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
