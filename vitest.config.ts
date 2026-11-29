@@ -468,6 +468,13 @@ const alias = {
   "@blazetrails/did-you-mean": path.resolve(__dirname, "packages/did-you-mean/lib/index.ts"),
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
+  "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
+  "@blazetrails/useragent": path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
+  "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
+  "@blazetrails/platform-agent": path.resolve(
+    __dirname,
+    "packages/platform-agent/lib/platform-agent.ts",
+  ),
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),

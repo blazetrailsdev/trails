@@ -1970,6 +1970,8 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   pg: "packages/pg/test/",
   mysql2: "packages/mysql2/test/",
   marcel: "packages/marcel/test/",
+  "platform-agent": "packages/platform-agent/test/",
+  useragent: "packages/useragent/test/",
   "libxml-ruby": "packages/libxml-ruby/test/",
   "mini-mime": "packages/mini-mime/test/",
   "net-smtp": "packages/net-smtp/test/",
