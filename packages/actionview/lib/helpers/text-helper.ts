@@ -167,7 +167,16 @@ export function excerpt(
   const [prefix, first] = cutExcerptPart("first", firstPart, separator, options);
   const [postfix, second] = cutExcerptPart("second", secondPart, separator, options);
 
-  const affix = [first, separator, matchedPhrase, separator, second].join("").trim();
+  const affix = [
+    first,
+    first !== "" ? separator : "",
+    matchedPhrase,
+    second !== "" ? separator : "",
+    second,
+  ]
+    .join("")
+    .trim();
+
   return [prefix, affix, postfix].join("");
 }
 
