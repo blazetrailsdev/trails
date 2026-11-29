@@ -17,7 +17,6 @@ export class KeyFormatter {
     this._cache = new Map();
   }
 
-  /** @missingRailsCall synchronize — PERMANENT */
   format(key: unknown): string {
     if (!this._cache.has(key)) {
       let value = String(key);
