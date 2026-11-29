@@ -776,7 +776,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/rails-html-sanitizer.git",
-      ref: "v1.6.2",
+      ref: "v1.7.2",
     },
     packages: [
       {

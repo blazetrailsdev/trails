@@ -27,6 +27,10 @@ export class Sanitizer {
     return this.isHtml5Support() ? HTML5.Sanitizer : HTML4.Sanitizer;
   }
 
+  static isAllowedUri(uriString: string): boolean {
+    return Scrub.isAllowedUri(uriString);
+  }
+
   sanitize(
     _html: string | null | undefined,
     _options: SanitizeOptions = {},
@@ -144,11 +148,11 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   static allowedAttributes: Set<string> = new Set(DEFAULT_ALLOWED_ATTRIBUTES);
 
   /** @internal */
-  private readonly permitScrubber: PermitScrubber;
+  private readonly prune: boolean;
 
   constructor({ prune = false }: { prune?: boolean } = {}) {
     super();
-    this.permitScrubber = new PermitScrubber({ prune });
+    this.prune = prune;
   }
 
   sanitize(
@@ -171,9 +175,10 @@ export class HTML4SafeListSanitizer extends Sanitizer {
     if (scrubber) {
       return ScrubBehavior.Node.scrubBang(fragment, scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
-      this.permitScrubber.tags = this.allowedTags(options);
-      this.permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, this.permitScrubber);
+      const permitScrubber = new PermitScrubber({ prune: this.prune });
+      permitScrubber.tags = this.allowedTags(options);
+      permitScrubber.attributes = this.allowedAttributes(options);
+      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
     } else {
       return ScrubBehavior.Node.scrubBang(fragment, "strip");
     }
@@ -285,11 +290,11 @@ export class HTML5SafeListSanitizer extends Sanitizer {
   static allowedAttributes: Set<string> = new Set(DEFAULT_ALLOWED_ATTRIBUTES);
 
   /** @internal */
-  private readonly permitScrubber: PermitScrubber;
+  private readonly prune: boolean;
 
   constructor({ prune = false }: { prune?: boolean } = {}) {
     super();
-    this.permitScrubber = new PermitScrubber({ prune });
+    this.prune = prune;
   }
 
   sanitize(
@@ -312,9 +317,10 @@ export class HTML5SafeListSanitizer extends Sanitizer {
     if (scrubber) {
       return ScrubBehavior.Node.scrubBang(fragment, scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
-      this.permitScrubber.tags = this.allowedTags(options);
-      this.permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, this.permitScrubber);
+      const permitScrubber = new PermitScrubber({ prune: this.prune });
+      permitScrubber.tags = this.allowedTags(options);
+      permitScrubber.attributes = this.allowedAttributes(options);
+      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
     } else {
       return ScrubBehavior.Node.scrubBang(fragment, "strip");
     }

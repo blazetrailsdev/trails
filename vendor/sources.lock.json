@@ -161,8 +161,8 @@
       "sha": "f8cb4b3964a4d8397ce29b0306cbaedea93150ca"
     },
     "rails-html-sanitizer": {
-      "ref": "v1.6.2",
-      "sha": "9160d49020b57828ea536ffedc9cac8fef98ee59"
+      "ref": "v1.7.2",
+      "sha": "bac36ce7efc155383c6eb34326c0e79d6858a799"
     },
     "rake": {
       "ref": "v13.2.1",
