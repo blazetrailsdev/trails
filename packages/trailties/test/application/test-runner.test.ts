@@ -314,13 +314,12 @@ describe.concurrent("TestRunnerTest", { timeout: 600_000 }, () => {
 
   it("run via backwards compatibility", async () => {
     await import("../../lib/minitest/trails-plugin.js");
-    const minitest = Minitest as typeof Minitest & { runVia: Record<string, boolean> };
 
     expect(() => {
-      minitest.runVia["ruby"] = true;
+      Minitest.runVia["ruby"] = true;
     }).not.toThrow();
 
-    expect(minitest.runVia["ruby"]).toBeTruthy();
+    expect(Minitest.runVia["ruby"]).toBeTruthy();
   });
 
   it("run file with syntax error", async (t) => {

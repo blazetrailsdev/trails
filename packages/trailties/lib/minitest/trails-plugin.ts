@@ -40,4 +40,10 @@ export function pluginTrailsInit(options: { fullBacktrace?: boolean }): void {
   }
 }
 
+declare module "@blazetrails/activesupport/testing/assertions" {
+  interface MinitestModule {
+    runVia: Record<string, unknown>;
+  }
+}
+
 Object.defineProperty(Minitest, "runVia", { value: {}, enumerable: true });

@@ -330,12 +330,15 @@ export class BacktraceFilter {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const Minitest: {
+export interface MinitestModule {
   VERSION: string;
   Test: typeof Test;
   backtraceFilter: { filter(bt: string[] | null): string[] };
   filterBacktrace(bt: string[] | null): string[];
-} = {
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const Minitest: MinitestModule = {
   VERSION: "5.27.0",
   Test,
   backtraceFilter: new BacktraceFilter(),
