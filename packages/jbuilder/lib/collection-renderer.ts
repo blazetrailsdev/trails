@@ -7,7 +7,9 @@ import type { Jbuilder } from "./jbuilder.js";
 type Scope = (block: () => unknown) => Promise<unknown>;
 type IterationVariables = unknown[];
 type EachWithInfo = {
-  eachWithInfo(blk: (object: unknown, info: IterationVariables) => Promise<void>): Promise<void>;
+  eachWithInfo(
+    blk: (object: unknown, info: IterationVariables) => Promise<unknown>,
+  ): Promise<unknown>;
 };
 type ViewContext = Parameters<ActionViewCollectionRenderer["renderCollectionWithPartial"]>[2];
 type RenderableTemplate = Parameters<ActionViewCollectionRenderer["buildRenderedTemplate"]>[1];
@@ -24,11 +26,11 @@ export class ScopedIterator extends SimpleDelegator {
   }
 
   async eachWithInfo(
-    block: (object: unknown, info: IterationVariables) => Promise<void>,
-  ): Promise<void> {
-    return await (this.__getobj__() as EachWithInfo).eachWithInfo(async (object, info) => {
-      await this._scope(() => block(object, info));
-    });
+    block: (object: unknown, info: IterationVariables) => Promise<unknown>,
+  ): Promise<unknown> {
+    return await (this.__getobj__() as EachWithInfo).eachWithInfo(
+      async (object, info) => await this._scope(() => block(object, info)),
+    );
   }
 }
 include(ScopedIterator, Enumerable);
