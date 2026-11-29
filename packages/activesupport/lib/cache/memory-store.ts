@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "../namespaces.js";
 import type { CacheOptions, CacheStore } from "./index.js";
 import { coder } from "./marshal-coder.js";
@@ -137,7 +138,7 @@ export class MemoryStore extends Store implements CacheStore {
   }
 
   inspect(): string {
-    return `#<${this.constructor.name} entries=${this.data.size}, size=${this.cacheSize}, options=${inspectOptions(
+    return `#<${rbModName(this.constructor)} entries=${this.data.size}, size=${this.cacheSize}, options=${inspectOptions(
       this.options,
     )}>`;
   }

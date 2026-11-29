@@ -98,8 +98,12 @@ describe("FileStore atomic write and inspect", () => {
 
   it("MemoryStore inspect reports entry count and size", async () => {
     const store = new MemoryStore();
-    expect(store.inspect()).toMatch(/^#<MemoryStore entries=0, size=0, options=\{.*\}>$/);
+    expect(store.inspect()).toMatch(
+      /^#<ActiveSupport::Cache::MemoryStore entries=0, size=0, options=\{.*\}>$/,
+    );
     await store.write("foo", "bar");
-    expect(store.inspect()).toMatch(/^#<MemoryStore entries=1, size=\d+, options=\{.*\}>$/);
+    expect(store.inspect()).toMatch(
+      /^#<ActiveSupport::Cache::MemoryStore entries=1, size=\d+, options=\{.*\}>$/,
+    );
   });
 });

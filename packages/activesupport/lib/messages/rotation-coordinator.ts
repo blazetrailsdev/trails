@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbIseqParameters } from "@blazetrails/ruby-compat/method";
 import { extractBang } from "../core-ext/hash/slice.js";
@@ -90,7 +91,7 @@ export abstract class RotationCoordinator<C extends FallsBack<C>> {
   private changingConfigurationBang(): void {
     if (this.#codecs.size > 0) {
       throw new RuntimeError(
-        `Cannot change ${this.constructor.name} configuration after it has already been applied.\n\n` +
+        `Cannot change ${rbModName(this.constructor)} configuration after it has already been applied.\n\n` +
           "The configuration has been applied with the following salts:\n" +
           `${[...this.#codecs.keys()].map((salt) => `- ${inspect(salt)}`).join("\n")}\n`,
       );

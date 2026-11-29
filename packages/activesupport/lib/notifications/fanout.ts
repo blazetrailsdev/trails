@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { Time } from "@blazetrails/date";
@@ -8,7 +9,7 @@ export class InstrumentationSubscriberError extends Error {
   readonly exceptions: Error[];
 
   constructor(exceptions: Error[]) {
-    const names = exceptions.map((e) => e.constructor.name);
+    const names = exceptions.map((e) => rbModName(e.constructor));
     super(`Exception(s) occurred within instrumentation subscribers: ${names.join(", ")}`, {
       cause: exceptions[0],
     });
@@ -278,7 +279,7 @@ export class Fanout {
 
   inspect(): string {
     const totalPatterns = this.stringSubscribers.size + this.otherSubscribers.length;
-    return `#<${this.constructor.name} (${totalPatterns} patterns)>`;
+    return `#<${rbModName(this.constructor)} (${totalPatterns} patterns)>`;
   }
 
   subscribe(
