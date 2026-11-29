@@ -5,26 +5,9 @@ import {
   HTML4LinkSanitizer,
   HTML4SafeListSanitizer,
   Sanitizer,
+  VendorMethods,
 } from "./sanitizer.js";
-import { HTML, HTML4, type VendorMethods } from "./namespaces.js";
-
-const VendorMethods: VendorMethods = {
-  get fullSanitizer() {
-    return HTML4.FullSanitizer;
-  },
-
-  get linkSanitizer() {
-    return HTML4.LinkSanitizer;
-  },
-
-  get safeListSanitizer() {
-    return HTML4.SafeListSanitizer;
-  },
-
-  get whiteListSanitizer() {
-    return this.safeListSanitizer;
-  },
-};
+import { HTML, HTML4 } from "./namespaces.js";
 
 HTML4.Sanitizer = { VendorMethods } as typeof HTML4.Sanitizer;
 extend(HTML4.Sanitizer, VendorMethods);

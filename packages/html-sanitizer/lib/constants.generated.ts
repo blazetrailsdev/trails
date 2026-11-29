@@ -27,6 +27,7 @@ defineConstants([
   [() => m9, "ScrubberNotFound", "Loofah::ScrubberNotFound"],
   [() => m10, "Scrubbers", "Loofah::Scrubbers"],
   [() => m10, "Strip", "Loofah::Scrubbers::Strip"],
+  [() => m11, "HTML5Sanitizer", "Sanitizer::HTML5Sanitizer"],
   [() => m12, "PermitScrubber", "Trails::HTML::PermitScrubber"],
   [() => m11, "Sanitizer", "Trails::HTML::Sanitizer"],
   [() => m12, "TargetScrubber", "Trails::HTML::TargetScrubber"],
