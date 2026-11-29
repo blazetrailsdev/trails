@@ -5482,10 +5482,6 @@ class ApiExtractor
     nil
   end
 
-  # RFC 0208: the ivars an instance-side `def` body assigns (`@foo =`,
-  # `@foo ||=`, a multiple or rescue target, `instance_variable_set(:@foo, …)`
-  # on `self` with a literal name), recorded per class so the naming-shape
-  # labeller can tell an `@ivar` mirror (`_newRecord`) from an invented `_`.
   def collect_assigned_ivars(node, out)
     return unless node.is_a?(Array)
     if node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@ivar
