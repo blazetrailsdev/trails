@@ -15,7 +15,7 @@ class Post extends Base {
   declare comments: CollectionProxy<Comment>;
 }
 
-describe("typed serializableHash / asJson", () => {
+describe("typed serializableHash", () => {
   it("types only: without as const", () => {
     expectTypeOf((post: Post) => {
       expectTypeOf(post.serializableHash({ only: ["id"] })).toExtend<{ id: number }>();
