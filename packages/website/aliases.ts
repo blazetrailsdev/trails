@@ -50,6 +50,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/i18n", "../i18n/lib/index.ts"],
   ["@blazetrails/builder", "../builder/lib/builder.ts"],
   ["@blazetrails/marcel", "../marcel/lib/marcel.ts"],
+  ["@blazetrails/web-push", "../web-push/lib/web-push.ts"],
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
   ["@blazetrails/surfguard", "../surfguard/lib/surfguard.ts"],
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/geared-pagination.ts"],

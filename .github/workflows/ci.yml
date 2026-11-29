@@ -1120,6 +1120,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/web-push
           packages/jwt
           packages/surfguard
           packages/addressable
@@ -1399,6 +1400,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/web-push
           packages/jwt
           packages/surfguard
           packages/addressable
