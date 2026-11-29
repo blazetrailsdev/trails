@@ -675,7 +675,10 @@ to ActionText's reopen of `ActionView::Helpers::FormHelper` and `FormBuilder`
 includes `Helpers` when its module is evaluated, before any engine can reopen
 `FormHelper`, so `FormHelper` and `FormBuilder` record the prototypes that
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
-It licenses an includer list for no other module.
+On 2026-11-29 the operator widened it to rails_autolink's reopen of
+`ActionView::Helpers::TextHelper` (`vendor/rails_autolink/v1.1.8/lib/rails_autolink/helpers.rb`):
+`TextHelper` records the prototypes that copied it, and `auto_link` writes
+through. It licenses an includer list for no other module.
 
 `pnpm parity:modules` (`scripts/parity/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls and `Module` imports from
@@ -1680,10 +1683,17 @@ reaches public API; `parity:api:blocks` credits a non-public generator's
 `yield` as its block and still flags a public one. Ruled by the operator on
 trails#9053.
 
-The builder gem is the one exception to `block()`: a `.builder` template's
-blocks (`xml.p(() => …)`, `tag!`, `declare!`, `XmlEvents`) are plain trailing
-functions, read off the end of the argument list by `typeof`, because a tag's
-`*args` hold no other function. Ruled by the operator on 2026-10-22.
+The builder and jbuilder gems are the two exceptions to `block()`: a
+`.builder` template's blocks (`xml.p(() => …)`, `tag!`, `declare!`,
+`XmlEvents`) are plain trailing functions, read off the end of the argument
+list by `typeof`, because a tag's `*args` hold no other function. Ruled by the
+operator on 2026-10-22. Jbuilder's DSL takes its blocks the same way
+(`json.body(() => …)`, `json.arrayBang(people, (person) => …)`), since no
+positional of `set!`, `array!`, `call` or `cache!` holds a function. Its
+`method_missing` is a Proxy spliced into the prototype chain, and the key it
+receives keeps the template's spelling verbatim (`json.created_at(…)` emits
+`"created_at"`), because the name is JSON wire data, not a Ruby identifier.
+Ruled by the operator on 2026-11-29.
 
 ## `inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)
 

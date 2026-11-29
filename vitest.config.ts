@@ -128,6 +128,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/core-ext/numeric/bytes.ts",
   ),
+  "@blazetrails/activesupport/core-ext/string/inflections": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/core-ext/string/inflections.ts",
+  ),
   "@blazetrails/activesupport/core-ext/array/conversions": path.resolve(
     __dirname,
     "packages/activesupport/lib/core-ext/array/conversions.ts",
@@ -468,6 +472,19 @@ const alias = {
   "@blazetrails/did-you-mean": path.resolve(__dirname, "packages/did-you-mean/lib/index.ts"),
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
+  "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
+  "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
+  "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
+  "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
+  "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
+  "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
+  "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
+  "@blazetrails/geared-pagination/":
+    path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
+  "@blazetrails/surfguard/": path.resolve(__dirname, "packages/surfguard/lib") + "/",
+  "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
+  "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
+  "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -573,6 +590,54 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/mini-magick$/,
     replacement: path.resolve(__dirname, "packages/mini-magick/lib/mini-magick.ts"),
+  },
+  {
+    find: /^@blazetrails\/useragent$/,
+    replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/jbuilder$/,
+    replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode-core$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode-core/lib/rqrcode-core.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
+  },
+  {
+    find: /^@blazetrails\/platform-agent$/,
+    replacement: path.resolve(__dirname, "packages/platform-agent/lib/platform-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/autolink$/,
+    replacement: path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
+  },
+  {
+    find: /^@blazetrails\/addressable$/,
+    replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  },
+  {
+    find: /^@blazetrails\/geared-pagination$/,
+    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/geared-pagination.ts"),
+  },
+  {
+    find: /^@blazetrails\/surfguard$/,
+    replacement: path.resolve(__dirname, "packages/surfguard/lib/surfguard.ts"),
+  },
+  {
+    find: /^@blazetrails\/jwt$/,
+    replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
+  },
+  {
+    find: /^@blazetrails\/web-push$/,
+    replacement: path.resolve(__dirname, "packages/web-push/lib/web-push.ts"),
+  },
+  {
+    find: /^@blazetrails\/lexxy$/,
+    replacement: path.resolve(__dirname, "packages/lexxy/lib/lexxy.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,
@@ -693,6 +758,8 @@ export default defineConfig({
                   "packages/solid-queue/test/**/*.test.ts",
                   "packages/solid-cable/test/**/*.test.ts",
                   "packages/solid-cache/test/**/*.test.ts",
+                  "packages/geared-pagination/test/**/*.test.ts",
+                  "packages/lexxy/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -808,6 +875,8 @@ export default defineConfig({
             "packages/solid-queue/**",
             "packages/solid-cable/**",
             "packages/solid-cache/**",
+            "packages/geared-pagination/**",
+            "packages/lexxy/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
