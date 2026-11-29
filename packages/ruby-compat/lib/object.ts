@@ -72,6 +72,7 @@ export function rbObjClass(obj: unknown): Klass {
     return klass === Uint8Array || klass === nodeBuffer ? rbCString : (klass as Klass);
   }
   if (typeof obj === "function") {
+    if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
       ? rbCClass
       : rbCProc;
@@ -631,6 +632,10 @@ export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
  * ActiveSupport's `Class#class_attribute`
  * (`activesupport/lib/active_support/core_ext/class/attribute.rb:86`) is what
  * `respond_to?(:class_attribute)` asks of a class and not of a module.
+ * It also holds the `rb_cModule` methods a JS class answers, such as `Module#<`
+ * (`rb_mod_lt`, `vendor/ruby/v3.3.11/object.c:1842`). Every
+ * class-shaped receiver reads them, a class module included, and
+ * {@link rbFSend} dispatches them. A plain-object module does not.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -1415,6 +1420,13 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
   ) {
     const desc = Object.getOwnPropertyDescriptor(o, mid);
     if (typeof desc?.value === "function") return (desc.value as AnyFunction).apply(recv, args);
+  }
+  if (
+    typeof recv === "function" &&
+    Object.getOwnPropertyDescriptor(recv, "prototype")?.writable === false &&
+    Object.hasOwn(CLASS_METHOD_TABLE, mid)
+  ) {
+    return (CLASS_METHOD_TABLE[mid] as AnyFunction)(recv, ...args);
   }
   if (mid === "isInclude") {
     if (typeof recv === "string") return recv.includes(stringValue(args[0]));
