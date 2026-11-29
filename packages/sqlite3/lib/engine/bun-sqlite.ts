@@ -13,7 +13,11 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
-import { bindParameterIndex, bindParameterNames } from "./bind-parameter-index.js";
+import {
+  bindParameterIndex,
+  bindParameterNames,
+  bindParameterTokens,
+} from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -103,26 +107,15 @@ function open(file: string, mode: number): BunDatabase {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT
+ * @noRailsEquivalent CONVERGEABLE sqlite3-engine-module-surface-ruling
  */
-function castRealPlaceholders(
-  sql: string,
-  names: readonly (string | null)[],
-  reals: ReadonlySet<number>,
-): string {
-  let anonymous = 0;
-  return sql.replace(
-    /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[^]*?(?:\*\/|$)|\?\d*|[:@$][\w$]+/g,
-    (token) => {
-      let index: number;
-      if (token === "?") index = anonymous += 1;
-      else if (token.startsWith("?"))
-        index = anonymous = Math.max(anonymous, Number(token.slice(1)));
-      else if (/^[:@$]/.test(token)) index = names.indexOf(token) + 1;
-      else return token;
-      return reals.has(index) ? `CAST(${token} AS REAL)` : token;
-    },
-  );
+function castRealPlaceholders(sql: string, reals: ReadonlySet<number>): string {
+  let cast = sql;
+  for (const [offset, token, index] of bindParameterTokens(sql).reverse()) {
+    if (!reals.has(index)) continue;
+    cast = `${cast.slice(0, offset)}CAST(${token} AS REAL)${cast.slice(offset + token.length)}`;
+  }
+  return cast;
 }
 
 /** @internal */
@@ -148,7 +141,7 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
   };
   const reading = (): BunStatement => {
     if (reals.size === 0) return stmt;
-    realStmt ??= raw.prepare(castRealPlaceholders(sql, names, reals));
+    realStmt ??= raw.prepare(castRealPlaceholders(sql, reals));
     if (reader) realStmt.safeIntegers(true);
     return realStmt;
   };

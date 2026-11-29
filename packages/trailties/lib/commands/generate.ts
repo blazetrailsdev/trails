@@ -20,7 +20,10 @@ export class GenerateCommand extends Base {
     await Generators.help((this.constructor as typeof Base).commandName());
   }
 
-  /** @inventedArm buildViews — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm buildViews — PERMANENT
+   */
   async perform(..._args: string[]): Promise<void> {
     const generator = this.args.shift() as string | undefined;
     if (generator == null) return this.help();
@@ -34,7 +37,9 @@ export class GenerateCommand extends Base {
       behavior: "invoke",
       destinationRoot: root()?.toString(),
     });
+    const appRoot = root();
+    if (appRoot == null) return;
     const { buildViews } = await import("@blazetrails/trails-tsc");
-    await buildViews({ cwd: root()?.toString() });
+    await buildViews({ cwd: appRoot.toString() });
   }
 }
