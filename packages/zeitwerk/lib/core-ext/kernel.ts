@@ -25,7 +25,9 @@ export function _installResolveHook(): void {
 
   const adapter = getProcessAdapter();
   if (adapter.registerGenerationalLoader === undefined) {
-    throw new NotImplementedError("registerHooks() function is unimplemented on this machine");
+    throw new NotImplementedError(
+      "registerGenerationalLoader() function is unimplemented on this machine",
+    );
   }
   _resolveHookInstalled = true;
 
