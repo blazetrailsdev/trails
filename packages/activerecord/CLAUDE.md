@@ -873,7 +873,8 @@ expose").
 better-sqlite3 compiles with
 `SQLITE_DQS=0` and no option reaches `SQLITE_DBCONFIG_DQS_DDL` / `_DML`, so
 `strict: false` cannot re-enable double-quoted string literals on that
-driver.
+driver. bun:sqlite is the reverse: it exposes no `sqlite3_db_config`, so
+`strict: true` cannot disable them there.
 
 ## `method_missing` definers in this package
 
