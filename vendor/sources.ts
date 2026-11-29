@@ -1117,6 +1117,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "jbuilder",
         libPath: "lib/jbuilder",
         libEntryFile: "lib/jbuilder.rb",
+        extraLibPaths: ["lib/./generators"],
         testPath: "test",
       },
     ],

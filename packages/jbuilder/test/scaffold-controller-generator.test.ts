@@ -4,7 +4,8 @@ import { Dir, File } from "@blazetrails/ruby-compat";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { beforeEach, describe, expect, it } from "vitest";
 import "./test-helper.js";
-import { ScaffoldControllerGenerator } from "../lib/generators/trails/scaffold-controller-generator.js";
+import { ScaffoldControllerGenerator } from "@blazetrails/trailties/generators";
+import "../lib/generators/trails/scaffold-controller-generator.js";
 
 class ScaffoldControllerGeneratorTest extends TestCase {}
 ScaffoldControllerGeneratorTest.tests(ScaffoldControllerGenerator);
