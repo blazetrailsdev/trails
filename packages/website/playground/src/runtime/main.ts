@@ -171,7 +171,7 @@ for (const [p, source] of Object.entries(info)) {
   vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
 }
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
-const { generate, generatorModule } = await load(import("./generate.ts"));
+const { generate, generatorModule, generators } = await load(import("./generate.ts"));
 
 const { CookieJar } = await load(import("./cookie-jar.ts"));
 const cookies = new CookieJar(files.cookies ?? {});
@@ -277,7 +277,8 @@ type HostRequest =
   | { type: "host:eval"; id: number; code: string }
   | { type: "host:tables"; id: number }
   | { type: "host:rows"; id: number; table: string }
-  | { type: "host:generate"; id: number; args: string[] };
+  | { type: "host:generate"; id: number; args: string[] }
+  | { type: "host:generators"; id: number };
 
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== parent) return;
@@ -295,6 +296,11 @@ addEventListener("message", (event: MessageEvent) => {
   } else if (request.type === "host:generate") {
     serially(() => generate(vfs, Trails as Parameters<typeof generate>[1], request.args)).then(
       (written) => reply({ files: written }),
+      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
+    );
+  } else if (request.type === "host:generators") {
+    serially(() => generators(vfs, Trails as Parameters<typeof generators>[1])).then(
+      (list) => reply({ generators: list }),
       (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
     );
   } else if (request.type === "host:tables") {

@@ -1,0 +1,162 @@
+import type { GeneratorInfo } from "../runtime/generate.ts";
+
+type Hooks = {
+  ask<T>(type: string, extra?: Record<string, unknown>): Promise<T>;
+  log(level: string, text: string): void;
+  wrote(files: Record<string, string | null>): void;
+};
+
+function field(label: string, hint: string, input: HTMLInputElement): HTMLLabelElement {
+  const el = document.createElement("label");
+  const name = document.createElement("span");
+  name.textContent = label;
+  if (input.type === "checkbox") el.append(input, name);
+  else el.append(name, input);
+  if (hint) {
+    const small = document.createElement("small");
+    small.textContent = hint;
+    el.append(small);
+  }
+  return el;
+}
+
+function words(value: string): string[] {
+  return value.trim() ? value.trim().split(/\s+/) : [];
+}
+
+/** The argument list `bin/trails generate` takes for what the form holds. */
+function commandLine(generator: GeneratorInfo, form: HTMLElement): string[] {
+  const line = [generator.name];
+  for (const arg of generator.arguments) {
+    const input = form.querySelector<HTMLInputElement>(`[data-arg="${arg.name}"]`)!;
+    line.push(...words(input.value));
+  }
+  for (const option of generator.options) {
+    const input = form.querySelector<HTMLInputElement>(`[data-option="${option.name}"]`)!;
+    if (option.type === "boolean") {
+      if (input.checked !== Boolean(option.default)) {
+        line.push(input.checked ? option.switch : option.switch.replace(/^--/, "--no-"));
+      }
+    } else if (input.value.trim() && input.value !== String(option.default ?? "")) {
+      line.push(
+        option.type === "array" || option.type === "hash"
+          ? `${option.switch}=${words(input.value).join(" ")}`
+          : `${option.switch}=${input.value.trim()}`,
+      );
+    }
+  }
+  return line;
+}
+
+/**
+ * The Generate dialog: every generator `bin/trails generate` offers, as the
+ * runtime enumerates them from trailties, searchable, and the chosen one's
+ * arguments and options as a form. Running it posts `host:generate`.
+ */
+export function installGenerate(
+  dialog: HTMLDialogElement,
+  button: HTMLElement,
+  hooks: Hooks,
+): void {
+  const form = dialog.querySelector("form")!;
+  const search = form.querySelector<HTMLInputElement>("[name=search]")!;
+  const list = dialog.querySelector<HTMLElement>("#generator-list")!;
+  const fields = dialog.querySelector<HTMLElement>("#generator-form")!;
+  const preview = dialog.querySelector<HTMLElement>("#generator-command")!;
+  const submit = form.querySelector<HTMLButtonElement>("[value=run]")!;
+  let all: GeneratorInfo[] = [];
+  let chosen: GeneratorInfo | null = null;
+
+  const update = () => {
+    const line = chosen ? commandLine(chosen, fields) : [];
+    preview.textContent = chosen ? `$ bin/trails generate ${line.join(" ")}` : "";
+    const missing = [...fields.querySelectorAll<HTMLInputElement>("input[required]")].some(
+      (input) => !input.value.trim(),
+    );
+    submit.disabled = !chosen || missing;
+  };
+
+  const choose = (generator: GeneratorInfo) => {
+    chosen = generator;
+    for (const b of list.querySelectorAll("button")) {
+      b.setAttribute("aria-pressed", String(b.textContent === generator.name));
+    }
+    const desc = document.createElement("p");
+    desc.className = "desc";
+    desc.textContent = generator.description;
+    const inputs = generator.arguments.map((arg) => {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.dataset.arg = arg.name;
+      input.required = arg.required;
+      input.spellcheck = false;
+      return field(arg.banner, arg.description, input);
+    });
+    const options = generator.options.map((option) => {
+      const input = document.createElement("input");
+      input.dataset.option = option.name;
+      if (option.type === "boolean") {
+        input.type = "checkbox";
+        input.checked = Boolean(option.default);
+      } else {
+        input.type = "text";
+        input.spellcheck = false;
+        input.value = option.default == null ? "" : [option.default].flat().join(" ");
+      }
+      return field(option.switch, option.description, input);
+    });
+    fields.replaceChildren(desc, ...inputs, ...options);
+    update();
+    fields.querySelector<HTMLInputElement>("input")?.focus();
+  };
+
+  const render = () => {
+    const query = search.value.trim().toLowerCase();
+    const shown = all.filter(
+      (g) => g.name.includes(query) || g.description.toLowerCase().includes(query),
+    );
+    list.replaceChildren(
+      ...shown.map((generator) => {
+        const item = document.createElement("li");
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.textContent = generator.name;
+        pick.title = generator.description.split("\n")[0];
+        pick.setAttribute("aria-pressed", String(generator === chosen));
+        pick.onclick = () => choose(generator);
+        item.append(pick);
+        return item;
+      }),
+    );
+  };
+
+  search.addEventListener("input", render);
+  fields.addEventListener("input", update);
+  button.addEventListener("click", async () => {
+    try {
+      ({ generators: all } = await hooks.ask<{ generators: GeneratorInfo[] }>("host:generators"));
+    } catch (error) {
+      return hooks.log("error", error instanceof Error ? error.message : String(error));
+    }
+    search.value = "";
+    chosen = null;
+    fields.replaceChildren();
+    render();
+    update();
+    dialog.showModal();
+    search.focus();
+  });
+  form.addEventListener("submit", async (e) => {
+    if (e.submitter?.getAttribute("value") !== "run" || !chosen) return;
+    const line = commandLine(chosen, fields);
+    hooks.log("input", `$ bin/trails generate ${line.join(" ")}`);
+    try {
+      const { files } = await hooks.ask<{ files: Record<string, string | null> }>("host:generate", {
+        args: line,
+      });
+      hooks.wrote(files);
+    } catch (error) {
+      hooks.log("error", error instanceof Error ? error.message : String(error));
+    }
+  });
+}
