@@ -23,8 +23,11 @@ const UPDATED_ATTRS = ["updated_at", "updated_on"];
 export interface TimestampHost {
   attributeAliases?: Record<string, string>;
   columnNames(): readonly string[];
+  /** @internal */
   _timestampAttributesForCreateInModel?: readonly string[];
+  /** @internal */
   _timestampAttributesForUpdateInModel?: readonly string[];
+  /** @internal */
   _allTimestampAttributesInModel?: readonly string[];
   timestampAttributesForCreate(): string[];
   timestampAttributesForUpdate(): string[];
