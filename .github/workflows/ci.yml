@@ -1332,10 +1332,6 @@ jobs:
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
-  # RFC 0252 § CI: a generated app and the AR sqlite suite under Bun. Under Bun
-  # the `sqlite3` adapter resolves the `bun-sqlite` engine. Non-blocking and off
-  # the `ci` aggregator's needs until story bun-ci-required-check (RFC 0252 Open
-  # question 1).
   bun-tests:
     name: Bun Tests (non-blocking)
     needs: changes

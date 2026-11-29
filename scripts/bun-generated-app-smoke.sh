@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Usage: scripts/bun-generated-app-smoke.sh [work-dir]   (after `pnpm build`)
-# RFC 0252 § CI: a generated app under Bun — new, db:migrate, server plus one
-# request, the test suite, and a model edited in development reloaded.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
