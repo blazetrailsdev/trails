@@ -5,6 +5,7 @@ import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/asy
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import type { Cref } from "../cref.js";
+import type { Loader } from "../loader.js";
 import { Registry } from "../registry.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -23,33 +24,31 @@ export function _installResolveHook(): void {
   if (_resolveHookInstalled) return;
 
   const adapter = getProcessAdapter();
-  if (adapter.registerHooks === undefined) {
+  if (adapter.registerGenerationalLoader === undefined) {
     throw new NotImplementedError("registerHooks() function is unimplemented on this machine");
   }
   _resolveHookInstalled = true;
 
-  adapter.registerHooks({
-    resolve(specifier, context, nextResolve) {
-      const resolved = nextResolve(specifier, context);
-      if (!resolved.url.startsWith("file:")) return resolved;
+  adapter.registerGenerationalLoader(
+    (path) => _reloadingLoader(path) !== undefined,
+    (path) => _reloadingLoader(path)!._generation,
+  );
+}
 
-      const url = new URL(resolved.url);
-      const path = getPath().fileURLToPath!(resolved.url);
-      for (const loader of Registry.loaders) {
-        if (loader._generation === 1) continue;
-        for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
-          if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
-          if (loader.isIgnores(rootDir + path.slice(realRoot.length))) continue;
-          if (!/\.[jt]s$/.test(path) || /\.d\.ts$|\.test\.[jt]s$/.test(path)) continue;
-          const segments = path.slice(realRoot.length + 1).split(getPath().sep);
-          if (segments.some((segment) => loader.isHidden(segment))) continue;
-          url.searchParams.set("zeitwerk", String(loader._generation));
-          return { ...resolved, url: url.href };
-        }
-      }
-      return resolved;
-    },
-  });
+/** @noRailsEquivalent PERMANENT */
+function _reloadingLoader(path: string): Loader | undefined {
+  for (const loader of Registry.loaders) {
+    if (loader._generation === 1) continue;
+    for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
+      if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
+      if (loader.isIgnores(rootDir + path.slice(realRoot.length))) continue;
+      if (!/\.[jt]s$/.test(path) || /\.d\.ts$|\.test\.[jt]s$/.test(path)) continue;
+      const segments = path.slice(realRoot.length + 1).split(getPath().sep);
+      if (segments.some((segment) => loader.isHidden(segment))) continue;
+      return loader;
+    }
+  }
+  return undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */

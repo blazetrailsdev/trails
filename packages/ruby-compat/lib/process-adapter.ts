@@ -3,6 +3,7 @@ import { Errno, SystemCallError } from "./errno.js";
 import { Interrupt, SignalException } from "./signal-exception.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { RuntimeError } from "./runtime-error.js";
+import { getPath } from "./fs-adapter.js";
 import { rbExecargNew } from "./process.js";
 import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
 
@@ -27,8 +28,7 @@ export interface ReadStream {
 
 export type SignalName = `SIG${string}` | "exit";
 
-/** @noRailsEquivalent PERMANENT */
-export interface ModuleHooks {
+interface ModuleHooks {
   resolve(
     specifier: string,
     context: { parentURL?: string },
@@ -36,8 +36,28 @@ export interface ModuleHooks {
   ): { url: string };
 }
 
+interface BunLike {
+  version: string;
+  semver: { order(a: string, b: string): -1 | 0 | 1 };
+  resolveSync(specifier: string, from: string): string;
+  fileURLToPath(url: string): string;
+  plugin(plugin: {
+    name: string;
+    setup(build: {
+      onResolve(
+        options: { filter: RegExp },
+        callback: (args: { path: string; importer: string }) => { path: string } | undefined,
+      ): void;
+    }): void;
+  }): void;
+}
+
 export interface ProcessAdapter {
-  registerHooks?(hooks: ModuleHooks): void;
+  /** @noRailsEquivalent PERMANENT */
+  registerGenerationalLoader?(
+    match: (path: string) => boolean,
+    generationOf: (path: string) => number,
+  ): void;
   envSnapshot(): Record<string, string | undefined>;
   argvSnapshot(): readonly string[];
   cwd(): string;
@@ -767,7 +787,7 @@ function tryAutoRegisterNode(): boolean {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
   if (!proc?.versions?.node) return false;
   const adapter = buildNodeAdapter(proc);
-  if (runtime() === "bun") delete adapter.registerHooks;
+  if (runtime() === "bun") adapter.registerGenerationalLoader = registerBunGenerationalLoader;
   nodeAutoRegistered = adapter;
   registerProcessAdapter(adapter);
   return true;
@@ -777,6 +797,45 @@ function tryAutoRegisterNode(): boolean {
 export function runtime(): "node" | "bun" {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
   return proc?.versions?.bun ? "bun" : "node";
+}
+
+const BUN_GENERATIONAL_LOADER_FLOOR = "1.4.0";
+
+function registerBunGenerationalLoader(
+  match: (path: string) => boolean,
+  generationOf: (path: string) => number,
+): void {
+  const bun = (globalThis as { Bun?: BunLike }).Bun!;
+  if (bun.semver.order(bun.version, BUN_GENERATIONAL_LOADER_FLOOR) < 0) {
+    throw new NotImplementedError(
+      `registerGenerationalLoader() requires Bun >= ${BUN_GENERATIONAL_LOADER_FLOOR} (running ${bun.version})`,
+    );
+  }
+  let resolving = false;
+  bun.plugin({
+    name: "zeitwerk",
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, ({ path: specifier, importer }) => {
+        if (resolving) return undefined;
+        const bare = specifier.replace(/\?.*$/, "");
+        const from = importer.replace(/\?.*$/, "");
+        let path: string;
+        resolving = true;
+        try {
+          path = bun.resolveSync(
+            bare.startsWith("file:") ? bun.fileURLToPath(bare) : bare,
+            from.slice(0, Math.max(from.lastIndexOf("/"), from.lastIndexOf("\\")) + 1) || ".",
+          );
+        } catch {
+          return undefined;
+        } finally {
+          resolving = false;
+        }
+        if (!match(path)) return undefined;
+        return { path: `${path}?zeitwerk=${generationOf(path)}` };
+      });
+    },
+  });
 }
 
 /**
@@ -977,14 +1036,24 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         if ((e as { code?: unknown }).code !== "ERR_METHOD_NOT_IMPLEMENTED") throw e;
       }
     },
-    registerHooks: (hooks) => {
+    registerGenerationalLoader: (match, generationOf) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as
         | { registerHooks?(hooks: ModuleHooks): unknown }
         | undefined;
       if (nodeModule?.registerHooks === undefined) {
         throw new NotImplementedError("registerHooks() function is unimplemented on this machine");
       }
-      nodeModule.registerHooks(hooks);
+      nodeModule.registerHooks({
+        resolve(specifier, context, nextResolve) {
+          const resolved = nextResolve(specifier, context);
+          if (!resolved.url.startsWith("file:")) return resolved;
+          const path = getPath().fileURLToPath!(resolved.url);
+          if (!match(path)) return resolved;
+          const url = new URL(resolved.url);
+          url.searchParams.set("zeitwerk", String(generationOf(path)));
+          return { ...resolved, url: url.href };
+        },
+      });
     },
     signalListenerCount: (name) => proc.listenerCount(name),
     onExit: (handler) => {
