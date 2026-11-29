@@ -126,6 +126,7 @@ export class Generation {
   declare _prevAppMiddleware: typeof TrailtieConfiguration._appMiddleware;
   declare _prevTrailtieOptions: [Record<string, unknown>, Record<string, unknown>][];
 
+  /** @inventedArm if — PERMANENT */
   async buildApp(options: { initializers?: boolean; multiDb?: boolean } = {}): Promise<void> {
     const fs = getFs();
     this._prevTrailsAppClass = Application.appClass;
