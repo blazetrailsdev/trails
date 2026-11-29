@@ -45,7 +45,8 @@
     "@37signals/lexxy": "0.9.24"
   },
   "devDependencies": {
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*"
   },
   "engines": {
     "node": ">=26"
