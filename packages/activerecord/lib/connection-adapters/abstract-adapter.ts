@@ -1942,9 +1942,9 @@ export class AbstractAdapter implements Quoting {
   }
 
   /** @internal */
-  async attemptConfigureConnection(block: () => Promise<void>): Promise<void> {
+  async attemptConfigureConnection<T>(block: () => Promise<T>): Promise<T> {
     try {
-      await block();
+      return await block();
     } catch (e) {
       await this.disconnectBang();
       throw e;

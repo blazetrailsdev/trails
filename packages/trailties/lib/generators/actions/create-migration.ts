@@ -77,20 +77,21 @@ export class CreateMigration extends CreateFile {
   }
 
   /** @internal */
-  protected override async onConflictBehavior(block: () => unknown): Promise<void> {
+  protected override async onConflictBehavior(block: () => unknown): Promise<unknown> {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- base.options is a HashWithIndifferentAccess, which merge dispatches on
     const options = merge(this.base.options, this.config);
     if (await this.isIdentical()) {
-      this.sayStatus("identical", ":blue", this.relativeExistingMigration());
+      return this.sayStatus("identical", ":blue", this.relativeExistingMigration());
     } else if (rtest(options["force"])) {
       this.sayStatus("remove", ":green", this.relativeExistingMigration());
       this.sayStatus("create", ":green");
       if (!rtest(this.isPretend())) {
         await FileUtils.rmRfAsync(this.existingMigration() as string);
-        await block();
+        return await block();
       }
+      return null;
     } else if (rtest(options["skip"])) {
-      this.sayStatus("skip", ":yellow");
+      return this.sayStatus("skip", ":yellow");
     } else {
       this.sayStatus("conflict", ":red");
       throw new Error(

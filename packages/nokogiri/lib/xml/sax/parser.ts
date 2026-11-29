@@ -6,7 +6,7 @@ import { type Readable, readSource } from "../../readable.js";
 export class SaxParser {
   constructor(private readonly handler: SaxDocument) {}
 
-  parse(data: string | Readable): void {
+  parse(data: string | Readable): null {
     let doc: LibXmlDocument;
     try {
       doc = Nokogiri.LibXml2!.XmlDocument.fromString(readSource(data));
@@ -15,7 +15,7 @@ export class SaxParser {
         for (const detail of e.details) {
           this.handler.error(detail.message);
         }
-        return;
+        return null;
       }
       throw e;
     }
@@ -26,6 +26,7 @@ export class SaxParser {
     } finally {
       doc.dispose();
     }
+    return null;
   }
 
   private _walk(node: XmlTreeNode): void {

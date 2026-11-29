@@ -41,23 +41,23 @@ export class MissingAttributeError extends globalThis.Error {
 export class AttrNames {
   static readonly DEF_SAFE_NAME = /^[a-zA-Z_]\w*$/;
 
-  static defineAttributeAccessorMethod(
+  static defineAttributeAccessorMethod<T>(
     owner: unknown,
     attrName: string,
     { writer = false }: { writer?: boolean },
-    block: (tempMethodName: string, attrNameExpr: string) => void,
-  ): void {
+    block: (tempMethodName: string, attrNameExpr: string) => T,
+  ): T {
     const methodName = `${attrName}${writer ? "=" : ""}`;
     // eslint-disable-next-line no-control-regex -- Ruby's `ascii_only?` (attribute_methods.rb:579)
     if (/^[\x00-\x7f]*$/.test(attrName) && AttrNames.DEF_SAFE_NAME.test(attrName)) {
-      block(methodName, `'${attrName}'`);
+      return block(methodName, `'${attrName}'`);
     } else {
       const safeName = unpack1(b(attrName), "h*");
       const constName = `ATTR_${safeName}`;
       if (!constDefined(this, constName)) constSet(this, constName, attrName);
       const tempMethodName = `__temp__${safeName}${writer ? "=" : ""}`;
       const attrNameExpr = `::ActiveModel::AttributeMethods::AttrNames::${constName}`;
-      block(tempMethodName, attrNameExpr);
+      return block(tempMethodName, attrNameExpr);
     }
   }
 }

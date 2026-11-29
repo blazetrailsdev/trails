@@ -112,8 +112,8 @@ export function assertDomEncoded(
   this: SelectorAssertionsHost,
   element: unknown = null,
   { htmlVersion = null }: { htmlVersion?: string | null } = {},
-  block?: (selected: NodeSet | Html5DocumentFragment) => void,
-): void {
+  block?: (selected: NodeSet | Html5DocumentFragment) => unknown,
+): unknown {
   if (element == null && this.selected == null) {
     throw new ArgumentError("Element is required when called from a nonnested assert_dom");
   }
@@ -128,12 +128,16 @@ export function assertDomEncoded(
   );
 
   const selected = Testing.htmlDocumentFragment({ htmlVersion }).parse(content);
-  nestSelection.call(this, selected, () => {
+  return nestSelection.call(this, selected, () => {
     if (content.length === 0) {
       if (!block) throw new LocalJumpError("no block given (yield)");
-      block(selected);
+      return block(selected);
     } else {
-      assertDom.call(this, ":root", ...((block ? [rbBlock(block)] : []) as [AssertDomBlock] | []));
+      return assertDom.call(
+        this,
+        ":root",
+        ...((block ? [rbBlock(block)] : []) as [AssertDomBlock] | []),
+      );
     }
   });
 }
@@ -220,15 +224,15 @@ function pluralizeElement(quantity: number): string {
   return quantity === 1 ? "element" : "elements";
 }
 
-function nestSelection<T extends NodeSet | Html5DocumentFragment>(
+function nestSelection<T extends NodeSet | Html5DocumentFragment, R>(
   this: SelectorAssertionsHost,
   selection: T,
-  block: (selected: T) => void,
-): void {
+  block: (selected: T) => R,
+): R {
   const oldSelected = this.selected;
   this.selected = selection;
   try {
-    block(this.selected as T);
+    return block(this.selected as T);
   } finally {
     this.selected = oldSelected;
   }

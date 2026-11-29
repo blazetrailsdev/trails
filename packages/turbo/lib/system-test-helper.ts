@@ -195,15 +195,16 @@ export class SignedStreamNameConditions {
     return "@signed-stream-name";
   }
 
-  each(block: (condition: string) => void): void {
+  each<T>(block: (condition: string) => T): T | null {
     if (typeof this._value === "string") {
       block(`${this.attribute()} = ${stringLiteral(this._value)}`);
-      block(`${this.attribute()} = ${stringLiteral(this.signedStreamName(this._value))}`);
+      return block(`${this.attribute()} = ${stringLiteral(this.signedStreamName(this._value))}`);
     } else if (Array.isArray(this._value) || rbObjRespondTo(this._value, "toKey")) {
-      block(`${this.attribute()} = ${stringLiteral(this.signedStreamName(this._value))}`);
+      return block(`${this.attribute()} = ${stringLiteral(this.signedStreamName(this._value))}`);
     } else if (isPresent(this._value)) {
-      block(`${this.attribute()} = ${stringLiteral(String(this._value))}`);
+      return block(`${this.attribute()} = ${stringLiteral(String(this._value))}`);
     }
+    return null;
   }
 }
 include(SignedStreamNameConditions, StreamName);

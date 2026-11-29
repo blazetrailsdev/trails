@@ -117,8 +117,8 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected onConflictBehavior(..._rest: unknown[]): void | Promise<void> {
-    this.sayStatus("exist", ":blue");
+  protected onConflictBehavior(..._rest: unknown[]): unknown {
+    return this.sayStatus("exist", ":blue");
   }
 
   /** @internal */

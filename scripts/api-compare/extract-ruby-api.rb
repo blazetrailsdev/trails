@@ -2840,26 +2840,75 @@ class ApiExtractor
     entry[:returnsBlock] = true if returns_block?(body)
   end
 
+  # Every value-producing position of a body: its last statement, each arm of
+  # a final `if` / `unless` / ternary / `case`, and a `begin` / `def` body's
+  # main statements, `rescue` arms and `else`. An `ensure` produces no value.
   def returns_block?(body)
-    stmts = body.is_a?(Array) && body[0] == :bodystmt ? body[1] : body
-    last = stmts.is_a?(Array) && stmts[0].is_a?(Array) ? stmts.last : stmts
+    if body.is_a?(Array) && body[0] == :bodystmt
+      return true if returns_block?(body[1])
+      rescue_arm = body[2]
+      while rescue_arm.is_a?(Array) && rescue_arm[0] == :rescue
+        return true if returns_block?(rescue_arm[3])
+        rescue_arm = rescue_arm[4]
+      end
+      return body[3].is_a?(Array) && returns_block?(body[3])
+    end
+    last = body.is_a?(Array) && body[0].is_a?(Array) ? body.last : body
     return false unless last.is_a?(Array)
     case last[0]
     when :yield, :yield0
       true
     when :method_add_block
+      return false if ITERATOR_CALLS.include?(block_call_name(last[1]))
       returns_block?(last[2].is_a?(Array) ? last[2][2] : nil)
     when :method_add_arg, :command, :command_call, :call
       forwards_block?(last)
+    when :if, :unless, :elsif
+      returns_block?(last[2]) || returns_block?(last[3])
+    when :else
+      returns_block?(last[1])
+    when :if_mod, :unless_mod
+      returns_block?(last[2])
+    when :ifop
+      returns_block?(last[2]) || returns_block?(last[3])
+    when :case
+      returns_block?(last[2])
+    when :when, :in
+      returns_block?(last[2]) || returns_block?(last[3])
+    when :begin
+      returns_block?(last[1])
+    when :paren
+      returns_block?(last[1])
     else
       false
     end
   end
 
+  # A call whose own return value is not its block's: an iterator answers its
+  # receiver (or an Enumerator), and `define_method` its Symbol.
+  ITERATOR_CALLS = %w[
+    each each_with_index each_with_object each_pair each_key each_value
+    each_line each_char each_slice each_child each_entry reverse_each times upto downto step
+    define_method
+  ].freeze
+
+  def block_call_name(call)
+    return nil unless call.is_a?(Array)
+    case call[0]
+    when :method_add_arg then block_call_name(call[1])
+    when :call, :command_call then call[3].is_a?(Array) ? call[3][1] : nil
+    when :fcall, :command, :vcall then call[1].is_a?(Array) ? call[1][1] : nil
+    end
+  end
+
+  # A `&block` (or anonymous `&`) handed on, not a `&:sym` proc, to a call
+  # that answers its block's value.
   def forwards_block?(call)
+    return false if ITERATOR_CALLS.include?(block_call_name(call))
     args = call.find { |el| el.is_a?(Array) && %i[arg_paren args_add_block].include?(el[0]) }
     args = args[1] if args && args[0] == :arg_paren
-    args.is_a?(Array) && args[0] == :args_add_block && args[2] != false
+    return false unless args.is_a?(Array) && args[0] == :args_add_block && args[2] != false
+    !(args[2].is_a?(Array) && %i[symbol_literal dyna_symbol].include?(args[2][0]))
   end
 
   # Members of an `.each` receiver, whichever way it is spelled: a literal

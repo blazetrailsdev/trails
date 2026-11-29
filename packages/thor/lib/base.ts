@@ -185,7 +185,7 @@ export interface BaseClass {
     config: BaseConfig,
     block?: (instance: Base) => void,
   ): unknown;
-  registerOptionsRelationFor(target: string, relation: string, ...args: unknown[]): void;
+  registerOptionsRelationFor(target: string, relation: string, ...args: unknown[]): string[][];
   builtOptionNames(target: string, opt: { for?: string }, block: RelationBlock): string[];
   commandScopeMember(name: string, options?: { for?: string }): unknown;
 }
@@ -664,7 +664,7 @@ export const ClassMethods = {
     target: string,
     relation: string,
     ...args: unknown[]
-  ): void {
+  ): string[][] {
     const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
       | RelationBlock
       | undefined;
@@ -674,7 +674,9 @@ export const ClassMethods = {
     opt ||= {};
     let names = args.map((arg) => rbObjAsString(arg));
     if (block !== undefined) names = names.concat(this.builtOptionNames(target, opt, block));
-    (this.commandScopeMember(relation, opt) as string[][]).push(names);
+    const member = this.commandScopeMember(relation, opt) as string[][];
+    member.push(names);
+    return member;
   },
 
   /** @internal */
