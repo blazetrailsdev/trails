@@ -168,7 +168,7 @@ export default defineConfig({
       },
       {
         find: "@blazetrails/trails-tsc/plugins/tse",
-        replacement: resolve("../../packages/trails-tsc/dist/plugins/tse.js"),
+        replacement: resolve("../../../packages/trails-tsc/dist/plugins/tse.js"),
       },
     ],
   },
@@ -182,6 +182,6 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ["sql.js", "path-browserify", "@js-temporal/polyfill", "yaml", "buffer"],
-    esbuildOptions: { keepNames: true },
+    esbuildOptions: { keepNames: true, target: "esnext" },
   },
 });

@@ -154,14 +154,14 @@ const { installTemplateCompiler } = await load(import("./template-compiler.ts"))
 installTemplateCompiler();
 const { DebugView } = await load(import("@blazetrails/actionpack"));
 const rescues = import.meta.glob(
-  "../../../../packages/actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
+  "../../../../../packages/actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
   { query: "?raw", import: "default", eager: true },
 );
 for (const [p, source] of Object.entries(rescues)) {
   const relative = p.slice(p.indexOf("/templates/") + "/templates/".length);
   vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source as string, false);
 }
-const info = import.meta.glob("../../../../packages/trailties/lib/templates/**/*.tse", {
+const info = import.meta.glob("../../../../../packages/trailties/lib/templates/**/*.tse", {
   query: "?raw",
   import: "default",
   eager: true,

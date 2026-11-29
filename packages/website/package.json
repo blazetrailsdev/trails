@@ -6,14 +6,18 @@
   "scripts": {
     "dev": "vite dev --host",
     "build": "pnpm run playground:build && vite build && pnpm run docs:build",
-    "playground:build": "tsc --build ../../tsconfig.json && pnpm --filter @blazetrails/example-browser-sqlite run templates && pnpm --filter @blazetrails/example-browser-sqlite exec vite build --base \"${SITE_BASE:-}/playground/\" --outDir \"$PWD/static/playground\" --emptyOutDir",
+    "playground:build": "pnpm -w exec tsc --build tsconfig.json && pnpm run playground:templates && cd playground && vite build --base \"${SITE_BASE:-}/playground/\" --outDir \"$PWD/../static/playground\" --emptyOutDir",
     "preview": "vite preview",
     "pretest": "svelte-kit sync",
     "test": "vitest run",
-    "docs:typedoc": "tsc --build ../../tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs",
+    "docs:typedoc": "pnpm -w exec tsc --build tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs",
     "docs:dev": "pnpm run docs:typedoc && vitepress dev docs",
     "docs:build": "pnpm run docs:typedoc && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "vitepress preview docs",
+    "playground:templates": "pnpm --filter @blazetrails/trailties run build:templates",
+    "playground:dev": "pnpm run playground:templates && cd playground && vite",
+    "playground:smoke": "pnpm run playground:templates && cd playground && node scripts/smoke.mjs",
+    "playground:typecheck": "tsc --noEmit -p playground/tsconfig.json"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
@@ -23,6 +27,10 @@
     "@sveltejs/kit": "^2.0.0",
     "@sveltejs/vite-plugin-svelte": "^5.1.1",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "25.3.5",
+    "@types/path-browserify": "^1.0.3",
+    "@types/sql.js": "^1.4.9",
+    "playwright": "1.60.0",
     "shiki": "2.5.0",
     "svelte": "^5.0.0",
     "tailwindcss": "^4.0.0",
@@ -31,5 +39,26 @@
     "vite": "^6.0.0",
     "vitepress": "^1.6.4",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/sqlite3": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@fontsource-variable/fira-code": "5.3.0",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@noble/ciphers": "^2.0.0",
+    "@noble/hashes": "^2.0.0",
+    "buffer": "^6.0.3",
+    "path-browserify": "^1.0.1",
+    "sql.js": "^1.13.0",
+    "typescript-5": "npm:typescript@5.9.3",
+    "yaml": "^2.8.3"
   }
 }

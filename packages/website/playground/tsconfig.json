@@ -10,7 +10,7 @@
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {
-      "@blazetrails/trails-tsc/plugins/tse": ["../../packages/trails-tsc/dist/plugins/tse.d.ts"]
+      "@blazetrails/trails-tsc/plugins/tse": ["../../../packages/trails-tsc/dist/plugins/tse.d.ts"]
     }
   },
   "include": ["src", "templates", "vite.config.ts"]

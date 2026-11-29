@@ -244,7 +244,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["examples/browser-sqlite/public/*.js", "examples/browser-sqlite/scripts/*.mjs"],
+    files: ["packages/website/playground/public/*.js", "packages/website/playground/scripts/*.mjs"],
     languageOptions: {
       globals: {
         self: "readonly",
@@ -1351,7 +1351,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["examples/browser-sqlite/**/*.ts"],
+    files: ["packages/website/playground/**/*.ts"],
     rules: {
       "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: false }],
       "blazetrails/constructor-creates-no-promise": "error",
