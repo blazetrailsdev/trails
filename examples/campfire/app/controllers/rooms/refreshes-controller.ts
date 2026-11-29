@@ -1,3 +1,4 @@
+import type { Page } from "../../models/message/pagination.ts";
 import { include } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { ApplicationController } from "../application-controller.ts";
@@ -7,15 +8,15 @@ import type { Room } from "../../models/room.ts";
 interface MessagesScope {
   withPresentation(): MessagesScope;
   without(records: unknown): MessagesScope;
-  pageCreatedSince(time: Time): Promise<unknown>;
-  pageUpdatedSince(time: Time): Promise<unknown>;
+  pageCreatedSince(time: Time): Promise<Page>;
+  pageUpdatedSince(time: Time): Promise<Page>;
 }
 
 export class RefreshesController extends ApplicationController {
   declare room: Room;
   declare lastUpdatedAt: Time;
-  declare newMessages: unknown;
-  declare updatedMessages: unknown;
+  declare newMessages: Page;
+  declare updatedMessages: Page;
 
   static {
     include(this, RoomScoped);

@@ -1,3 +1,4 @@
+import type { Page } from "../models/message/pagination.ts";
 import { isPresent } from "@blazetrails/activesupport";
 import type { Parameters } from "@blazetrails/actionpack";
 import { ApplicationController } from "./application-controller.ts";
@@ -7,7 +8,7 @@ import type { Room } from "../models/room.ts";
 
 export class RoomsController extends ApplicationController {
   declare room: Room;
-  declare messages: unknown;
+  declare messages: Page;
 
   static {
     this.beforeAction(":setRoom", { only: ["show", "destroy"] });
@@ -58,7 +59,7 @@ export class RoomsController extends ApplicationController {
     }
   }
 
-  private async findMessages(): Promise<unknown> {
+  private async findMessages(): Promise<Page> {
     const messages = (this.room.messages as unknown as MessagesScope).withPresentation();
 
     const messageId = this.params.get("message_id");
@@ -82,6 +83,6 @@ export class RoomsController extends ApplicationController {
 interface MessagesScope {
   withPresentation(): MessagesScope;
   findBy(attrs: Record<string, unknown>): Promise<Message | null>;
-  pageAround(message: Message): Promise<unknown>;
-  lastPage(): Promise<unknown>;
+  pageAround(message: Message): Promise<Page>;
+  lastPage(): Promise<Page>;
 }

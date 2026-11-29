@@ -1,3 +1,4 @@
+import type { UserRelation } from "../../models/user.ts";
 import { partition } from "@blazetrails/ruby-compat";
 import { RoomsController } from "../rooms-controller.ts";
 import { Current } from "../../models/current.ts";
@@ -8,7 +9,7 @@ import { User } from "../../models/user.ts";
 export class ClosedsController extends RoomsController {
   static readonly DEFAULT_ROOM_NAME = "New room";
 
-  declare users: unknown;
+  declare users: UserRelation;
   declare selectedUsers: User[];
   declare unselectedUsers: User[];
 

@@ -77,3 +77,10 @@ export const ApplicationHelper = {
     return Current._account?.logo?.isAttached() ? "account-has-logo" : null;
   },
 };
+
+declare module "@blazetrails/actionview" {
+  interface Base {
+    pageTitle?: string | null;
+    bodyClass?: string | null;
+  }
+}

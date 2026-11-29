@@ -1,3 +1,4 @@
+import type { UserRelation } from "../../models/user.ts";
 import { RoomsController } from "../rooms-controller.ts";
 import { Current } from "../../models/current.ts";
 import type { Room } from "../../models/room.ts";
@@ -7,7 +8,7 @@ import { User } from "../../models/user.ts";
 export class OpensController extends RoomsController {
   static readonly DEFAULT_ROOM_NAME = "New room";
 
-  declare users: unknown;
+  declare users: UserRelation;
 
   static {
     this.beforeAction(":setRoom", { only: ["show", "edit", "update"] });

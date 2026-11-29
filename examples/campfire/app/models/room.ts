@@ -37,7 +37,7 @@ export class Room extends ApplicationRecord {
   declare creator_id: number;
   declare memberships: CollectionProxy<Membership> & MembershipScopes & MembershipsExtension;
   declare users: CollectionProxy<User>;
-  declare messages: CollectionProxy<Message>;
+  declare messages: CollectionProxy<Message> & { isPaged(): Promise<boolean> };
   declare creator: Promise<User>;
 
   declare static opens: () => RoomRelation;

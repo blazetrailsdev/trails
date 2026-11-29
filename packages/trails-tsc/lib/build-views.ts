@@ -1010,7 +1010,7 @@ function renderSite(
   if (!ts.isObjectLiteralExpression(first)) return { object: first, locals: second };
   const keys = first.properties.map(propertyName);
   if (keys.includes(undefined)) return "unknown";
-  const block = !inController && second !== undefined && isFunction(second);
+  const block = !inController && call.arguments.slice(1).some((arg) => isFunction(arg));
   const partialKey = block ? "layout" : "partial";
   if (!keys.includes(partialKey)) {
     const template = option(first, "template");

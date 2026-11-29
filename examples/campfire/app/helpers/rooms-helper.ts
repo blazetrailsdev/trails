@@ -1,3 +1,4 @@
+import type { FormBuilder } from "@blazetrails/actionview";
 import { isPresent, type SafeBuffer } from "@blazetrails/activesupport";
 import { safeJoin } from "@blazetrails/actionview";
 import { toSentence } from "@blazetrails/activesupport/core-ext/array/conversions";
@@ -113,7 +114,7 @@ export const RoomsHelper = {
     );
   },
 
-  composerFormTag(this: Host, room: Room, block?: unknown) {
+  composerFormTag(this: Host, room: Room, block?: (form: FormBuilder) => unknown) {
     return this.formWith(
       {
         model: new Message(),
