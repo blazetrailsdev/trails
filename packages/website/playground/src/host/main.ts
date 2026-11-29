@@ -562,8 +562,8 @@ function showAppTitle() {
 
 preview.addEventListener("load", () => {
   fitPreview();
-  showAppTitle();
   titleWatch?.disconnect();
+  showAppTitle();
   const head = preview.contentDocument?.head;
   if (head) {
     titleWatch = new MutationObserver(showAppTitle);
