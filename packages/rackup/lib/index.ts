@@ -7,6 +7,16 @@ import { Stream } from "./stream.js";
 import { Cluster } from "./cluster.js";
 import { DSL } from "./dsl.js";
 
+export {
+  Events,
+  LogWriter,
+  Plugin,
+  PluginLoader,
+  PluginRegistry,
+  Plugins,
+  UnknownPlugin,
+} from "./plugin.js";
+export type { Launcher } from "./plugin.js";
 export { VERSION } from "./version.js";
 export { Cluster, DSL, Handler, Lobster, Server, Stream };
 export type { ClusterOptions } from "./cluster.js";

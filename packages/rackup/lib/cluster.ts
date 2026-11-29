@@ -7,6 +7,7 @@ import {
   stdout,
   trap,
 } from "@blazetrails/ruby-compat";
+import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ClusterOptions {
@@ -14,6 +15,10 @@ export interface ClusterOptions {
   workers?: number;
   /** @noRailsEquivalent PERMANENT */
   pidfile?: string | null;
+  /** @noRailsEquivalent PERMANENT */
+  plugins?: string[];
+  /** @noRailsEquivalent PERMANENT */
+  [key: string]: unknown;
 }
 
 interface Worker {
@@ -40,6 +45,10 @@ export class Cluster {
   readonly workers: (Worker | null)[] = [];
   /** @noRailsEquivalent PERMANENT */
   stopping = false;
+  /** @noRailsEquivalent PERMANENT */
+  readonly events = new Events();
+  /** @noRailsEquivalent PERMANENT */
+  readonly logWriter = new LogWriter();
   #restarting: Promise<void> | null = null;
   #stopped: Promise<void> | null = null;
 
@@ -54,6 +63,10 @@ export class Cluster {
     if (this.options.pidfile != null) await File.writeAsync(this.options.pidfile, `${Process.pid}`);
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
+    const plugins = new PluginLoader();
+    for (const name of this.options.plugins ?? []) await plugins.create(name);
+    await plugins.fireStarts(this);
+    Plugins.fireBackground();
     for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
     const handOff = (work: Promise<void>): void => {
@@ -66,6 +79,12 @@ export class Cluster {
     trap("USR1", () => handOff(this.phasedRestart()));
     trap("USR2", () => handOff(this.restart()));
     trap("TERM", () => handOff(this.stop()));
+    trap("INT", () => handOff(this.stop()));
+    handOff(
+      Promise.all(this.workers.map((worker) => worker!.listening)).then(async (listening) => {
+        if (listening.every(Boolean)) await this.events.fireAfterBooted();
+      }),
+    );
     await stopped;
   }
 
@@ -141,6 +160,7 @@ export class Cluster {
   restart(): Promise<void> {
     return (this.#restarting ??= (async () => {
       try {
+        await this.events.fireBeforeRestart();
         const old = this.workers.splice(0);
         await Promise.all(old.map((worker) => this.stopWorker(worker!)));
         if (this.stopping) return;
@@ -159,6 +179,7 @@ export class Cluster {
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
       await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker!)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
+      await this.events.fireAfterStopped();
       this.#onStopped();
     })());
   }
