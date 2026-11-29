@@ -1,5 +1,10 @@
 import { XmlDocument } from "./xml/document.js";
 import { XmlNode } from "./xml/node.js";
+export { Element } from "./xml/element.js";
+export { CharacterData } from "./xml/character-data.js";
+export { Text } from "./xml/text.js";
+export { Comment } from "./xml/comment.js";
+export { CDATA } from "./xml/cdata.js";
 import { Builder as XmlBuilder } from "./xml/builder.js";
 import { DocumentFragment as XmlDocumentFragment } from "./xml/document-fragment.js";
 import { parseXml } from "./xml/parse.js";

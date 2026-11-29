@@ -1439,6 +1439,10 @@ importers:
       parse5:
         specifier: ^8.0.0
         version: 8.0.0
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/pg:
     dependencies:
