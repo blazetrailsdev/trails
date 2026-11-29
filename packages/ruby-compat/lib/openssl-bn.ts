@@ -36,7 +36,11 @@ export class BN {
   /** @internal */
   readonly _value: bigint;
 
-  /** `ossl_bn_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:251`). */
+  /**
+   * `ossl_bn_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:251`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   constructor(value?: BN | bigint | number | string | Uint8Array | null, base: number = 10) {
     if (value == null) throw new ArgumentError("wrong argument type nil");
     if (value instanceof BN) {
@@ -76,7 +80,11 @@ export class BN {
     }
   }
 
-  /** `ossl_bn_to_s` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:333`). */
+  /**
+   * `ossl_bn_to_s` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:333`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   toS(base: 0 | 2): Uint8Array;
   toS(base?: 10 | 16): string;
   toS(base: number = 10): string | Uint8Array {
@@ -110,33 +118,54 @@ export class BN {
     }
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toString(): string {
     return this.toS(10);
   }
 
-  /** `ossl_bn_to_i` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:377`). */
+  /**
+   * `ossl_bn_to_i` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:377`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   toI(): bigint {
     return this._value;
   }
 
-  /** `BIGNUM_NUM(num_bytes)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:924`). */
+  /**
+   * `BIGNUM_NUM(num_bytes)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:924`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   numBytes(): number {
     return bigintToBytes(this._value).length;
   }
 
-  /** `BIGNUM_NUM(num_bits)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:931`). */
+  /**
+   * `BIGNUM_NUM(num_bits)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:931`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   numBits(): number {
     const v = this._value < 0n ? -this._value : this._value;
     return v === 0n ? 0 : v.toString(2).length;
   }
 
-  /** `BIGNUM_CMP(cmp)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1029`). */
+  /**
+   * `BIGNUM_CMP(cmp)` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1029`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   compareTo(other: unknown): number {
     const o = new BN(other as BN);
     return this._value < o._value ? -1 : this._value > o._value ? 1 : 0;
   }
 
-  /** `ossl_bn_eq` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1046`). */
+  /**
+   * `ossl_bn_eq` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1046`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   equals(other: unknown): boolean {
     try {
       return this.compareTo(other) === 0;

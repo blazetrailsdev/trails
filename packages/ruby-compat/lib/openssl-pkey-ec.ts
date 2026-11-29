@@ -164,31 +164,46 @@ export class Group {
   /** @internal */
   readonly _curve: Curve;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(arg: string | Group | Uint8Array) {
     if (arg instanceof Group) this._curve = arg._curve;
     else if (arg instanceof Uint8Array) this._curve = curveFor(String(ASN1.decode(arg).value));
     else this._curve = curveFor(arg);
   }
 
-  /** `ossl_ec_group_get_curve_name` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:851`). */
+  /**
+   * `ossl_ec_group_get_curve_name` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:851`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get curveName(): string {
     return this._curve.name;
   }
 
-  /** `ossl_ec_group_get_degree` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1069`). */
+  /**
+   * `ossl_ec_group_get_degree` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1069`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get degree(): number {
     return this._curve.bytes * 8;
   }
 
-  /** `ossl_ec_group_get_order` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:801`). */
+  /**
+   * `ossl_ec_group_get_order` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:801`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get order(): BN {
     return new BN(this._curve.n);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   equals(other: unknown): boolean {
     return other instanceof Group && other._curve === this._curve;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toDer(): Uint8Array {
     return new ObjectId(this.curveName).toDer();
   }
@@ -200,26 +215,37 @@ export class Group {
  * @noRailsEquivalent PERMANENT
  */
 export class Point {
+  /** @noRailsEquivalent PERMANENT */
   readonly group: Group;
   /** @internal */
   readonly _point: Affine;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(group: Group, encoded: BN | Uint8Array) {
     this.group = group;
     const bytes = encoded instanceof BN ? encoded.toS(2) : encoded;
     this._point = decodePoint(group._curve, bytes);
   }
 
-  /** `ossl_ec_point_to_octet_string` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427`). */
+  /**
+   * `ossl_ec_point_to_octet_string` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   toOctetString(_conversionForm: "uncompressed" = "uncompressed"): Uint8Array {
     return encodePoint(this.group._curve, this._point);
   }
 
-  /** `EC::Point#to_bn` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:307`). */
+  /**
+   * `EC::Point#to_bn` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:307`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   toBn(conversionForm: "uncompressed" = "uncompressed"): BN {
     return new BN(this.toOctetString(conversionForm), 2);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   equals(other: unknown): boolean {
     return (
       other instanceof Point &&
@@ -241,12 +267,18 @@ export class EC {
   static readonly Group = Group;
   static readonly Point = Point;
 
+  /** @noRailsEquivalent PERMANENT */
   group: Group;
   private _privateKey: BN | null = null;
   private _publicKey: Point | null = null;
 
-  /** `ossl_ec_key_s_generate` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:105`). */
+  /**
+   * `ossl_ec_key_s_generate` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:105`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static generate(arg: string | Group): EC {
+    /** @noRailsEquivalent PERMANENT */
     const group = new Group(arg);
     const e = ecdh(group.curveName);
     const pub = e.generateKeys();
@@ -256,7 +288,11 @@ export class EC {
     return key;
   }
 
-  /** `ossl_ec_key_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:139`). */
+  /**
+   * `ossl_ec_key_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:139`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   constructor(arg: string | Uint8Array | Group | EC) {
     if (arg instanceof EC) {
       this.group = arg.group;
@@ -328,37 +364,65 @@ export class EC {
     );
   }
 
-  /** `ossl_ec_key_get_private_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:273`). */
+  /**
+   * `ossl_ec_key_get_private_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:273`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get privateKey(): BN | null {
     return this._privateKey;
   }
 
-  /** `ossl_ec_key_set_private_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:291`). */
+  /**
+   * `ossl_ec_key_set_private_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:291`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   set privateKey(privateKey: BN | null) {
     this._privateKey = privateKey;
   }
 
-  /** `ossl_ec_key_get_public_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:324`). */
+  /**
+   * `ossl_ec_key_get_public_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:324`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get publicKey(): Point | null {
     return this._publicKey;
   }
 
-  /** `ossl_ec_key_set_public_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:342`). */
+  /**
+   * `ossl_ec_key_set_public_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:342`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   set publicKey(publicKey: Point | null) {
     this._publicKey = publicKey;
   }
 
-  /** `ossl_ec_key_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:376`). */
+  /**
+   * `ossl_ec_key_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:376`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   isPublic(): boolean {
     return this._publicKey !== null;
   }
 
-  /** `ossl_ec_key_is_private` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:392`). */
+  /**
+   * `ossl_ec_key_is_private` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:392`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   isPrivate(): boolean {
     return this._privateKey !== null;
   }
 
-  /** `EC#dh_compute_key` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:284`). */
+  /**
+   * `EC#dh_compute_key` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:284`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   dhComputeKey(pubkey: Point): Uint8Array {
     if (!this._privateKey) throw new ECError("private key needed");
     const e = ecdh(this.group.curveName);
@@ -366,7 +430,11 @@ export class EC {
     return new Uint8Array(e.computeSecret(pubkey.toOctetString("uncompressed")));
   }
 
-  /** `EC#dsa_sign_asn1` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:259`). */
+  /**
+   * `EC#dsa_sign_asn1` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:259`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   dsaSignAsn1(data: Uint8Array): Uint8Array {
     if (!this._privateKey) throw new ECError("Private EC key needed!");
     const c = this.group._curve;
@@ -383,7 +451,11 @@ export class EC {
     }
   }
 
-  /** `EC#dsa_verify_asn1` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:270`). */
+  /**
+   * `EC#dsa_verify_asn1` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:270`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   dsaVerifyAsn1(data: Uint8Array, sig: Uint8Array): boolean {
     const c = this.group._curve;
     let r: bigint;
@@ -406,13 +478,21 @@ export class EC {
     return X !== null && mod(X.x, c.n) === r;
   }
 
-  /** `PKey#sign` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090`). */
+  /**
+   * `PKey#sign` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   sign(digest: string | null, data: Uint8Array | string): Uint8Array {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     return this.dsaSignAsn1(new DigestInstance(digest ?? "sha256").update(bytes).digest());
   }
 
-  /** `PKey#verify` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194`). */
+  /**
+   * `PKey#verify` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   verify(digest: string | null, signature: Uint8Array, data: Uint8Array | string): boolean {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     return this.dsaVerifyAsn1(
@@ -429,7 +509,11 @@ export class EC {
     return z;
   }
 
-  /** `ossl_ec_key_export` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:460`), traditional SEC1. */
+  /**
+   * `ossl_ec_key_export` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:460`), traditional SEC1.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   toDer(): Uint8Array {
     if (!this._privateKey) return this.publicToDer();
     const items: ASN1Data[] = [
@@ -443,10 +527,12 @@ export class EC {
     return new ASN1.Sequence(items).toDer();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toPem(): string {
     return this._privateKey ? pem("EC PRIVATE KEY", this.toDer()) : this.publicToPem();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   publicToDer(): Uint8Array {
     return new ASN1.Sequence([
       new ASN1.Sequence([
@@ -457,6 +543,7 @@ export class EC {
     ]).toDer();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   publicToPem(): string {
     return pem("PUBLIC KEY", this.publicToDer());
   }

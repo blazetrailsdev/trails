@@ -19,7 +19,11 @@ function bytes(value: string | Uint8Array): Uint8Array {
 export const KDF = {
   KDFError,
 
-  /** `kdf_hkdf` (`vendor/ruby/v3.3.11/ext/openssl/ossl_kdf.c:176`). */
+  /**
+   * `kdf_hkdf` (`vendor/ruby/v3.3.11/ext/openssl/ossl_kdf.c:176`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   hkdf(
     ikm: string | Uint8Array,
     {

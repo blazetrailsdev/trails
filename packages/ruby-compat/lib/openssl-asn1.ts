@@ -106,17 +106,23 @@ function decodeOid(bytes: Uint8Array): string {
  * @noRailsEquivalent PERMANENT
  */
 export class ASN1Data {
+  /** @noRailsEquivalent PERMANENT */
   value: unknown;
+  /** @noRailsEquivalent PERMANENT */
   tag: number;
+  /** @noRailsEquivalent PERMANENT */
   tagClass: TagClass;
+  /** @noRailsEquivalent PERMANENT */
   indefiniteLength = false;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(value: unknown, tag: number, tagClass: TagClass) {
     this.value = value;
     this.tag = tag;
     this.tagClass = tagClass;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toDer(): Uint8Array {
     const content = Array.isArray(this.value)
       ? concat((this.value as ASN1Data[]).map((v) => v.toDer()))
@@ -132,20 +138,29 @@ export class ASN1Data {
  * @noRailsEquivalent PERMANENT
  */
 export class Primitive extends ASN1Data {
+  /** @noRailsEquivalent PERMANENT */
   static readonly UNIVERSAL_TAG: number = 0;
 
+  /** @noRailsEquivalent PERMANENT */
   tagging: Tagging;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(
+    /** @noRailsEquivalent PERMANENT */
     value: unknown,
+    /** @noRailsEquivalent PERMANENT */
     tag: number | null = null,
+    /** @noRailsEquivalent PERMANENT */
     tagging: Tagging = null,
+    /** @noRailsEquivalent PERMANENT */
     tagClass: TagClass | null = null,
   ) {
     const klass = new.target;
     super(
       value,
+      /** @noRailsEquivalent PERMANENT */
       tag ?? klass.UNIVERSAL_TAG,
+      /** @noRailsEquivalent PERMANENT */
       tagClass ?? (tag == null ? "UNIVERSAL" : "CONTEXT_SPECIFIC"),
     );
     this.tagging = tagging;
@@ -216,6 +231,7 @@ export class OctetString extends Primitive {
 export class BitString extends Primitive {
   static override readonly UNIVERSAL_TAG = 3;
 
+  /** @noRailsEquivalent PERMANENT */
   unusedBits = 0;
 
   override _contents(): Uint8Array {
@@ -235,7 +251,11 @@ export class ObjectId extends Primitive {
     return encodeOid(this.value as string);
   }
 
-  /** `ossl_asn1obj_get_oid` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1331`). */
+  /**
+   * `ossl_asn1obj_get_oid` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1331`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   oid(): string {
     const v = this.value as string;
     return Object.hasOwn(OIDS, v) ? OIDS[v] : v;
@@ -286,7 +306,9 @@ function decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
   if (end > der.length) throw new ASN1Error("too long");
   const content = der.subarray(start, end);
   const constructed = (id & 0x20) !== 0;
+  /** @noRailsEquivalent PERMANENT */
   const tag = id & 0x1f;
+  /** @noRailsEquivalent PERMANENT */
   const tagClass = (Object.entries(TAG_CLASS_BITS).find(([, bits]) => bits === (id & 0xc0))![0] ??
     "UNIVERSAL") as TagClass;
   const children = (): ASN1Data[] => {
@@ -342,7 +364,11 @@ export const ASN1 = {
   Null: ASN1Null,
   Sequence,
 
-  /** `ossl_asn1_decode` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:995`). */
+  /**
+   * `ossl_asn1_decode` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:995`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   decode(der: Uint8Array): ASN1Data {
     const [node, end] = decodeAt(der, 0);
     if (end !== der.length) throw new ASN1Error("extra data bytes");

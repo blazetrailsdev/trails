@@ -55,10 +55,18 @@ const IPv6 = {
   ),
 };
 
-/** `Resolv::ResolvError` (`vendor/ruby/v3.3.11/lib/resolv.rb:2984`). */
+/**
+ * `Resolv::ResolvError` (`vendor/ruby/v3.3.11/lib/resolv.rb:2984`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 class ResolvError extends StandardError {}
 
-/** `Resolv::ResolvTimeout` (`vendor/ruby/v3.3.11/lib/resolv.rb:2989`). */
+/**
+ * `Resolv::ResolvTimeout` (`vendor/ruby/v3.3.11/lib/resolv.rb:2989`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 class ResolvTimeout extends Timeout.Error {}
 
 /**
@@ -75,6 +83,8 @@ export const Resolv = {
   /**
    * `Resolv.getaddresses` (`vendor/ruby/v3.3.11/lib/resolv.rb:54-56`), over the
    * HTTP adapter's resolver. A name that does not resolve answers `[]`.
+   *
+   * @noRailsEquivalent PERMANENT
    */
   async getaddresses(name: string): Promise<string[]> {
     const adapter = await getHttpAsync();
