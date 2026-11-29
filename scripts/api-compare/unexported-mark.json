@@ -12,7 +12,7 @@
   "loofah": 7,
   "msgpack": 2,
   "mysql2": 2,
-  "nokogiri": 8,
+  "nokogiri": 10,
   "rack": 58,
   "rackup": 2,
   "rails-html-sanitizer": 6,

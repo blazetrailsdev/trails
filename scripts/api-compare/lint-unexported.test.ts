@@ -66,6 +66,19 @@ describe("parity:api:exports", () => {
     expect(entries.sort()).toEqual(["cache/file-store.ts", "cache/store.ts", "index.ts"]);
   });
 
+  it("does not reach a name only re-exported as a type", () => {
+    const typeOnly = new Map([
+      [
+        "index.ts",
+        'import type { X } from "./x.js";\nexport type { X };\nexport { type Y } from "./x.js";',
+      ],
+      ["x.ts", "export class X {}\nexport class Y {}"],
+    ]);
+    const reached = reachedNames(typeOnly, ["index.ts"]);
+    expect(reached.has("x.ts::X")).toBe(false);
+    expect(reached.has("x.ts::Y")).toBe(false);
+  });
+
   it("reads declarations and local export lists", () => {
     const mod = parseExports("export const A = 1;\nconst b = 2;\nexport { b as B };");
     expect([...mod.local].sort()).toEqual(["A", "b"]);

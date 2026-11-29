@@ -71,14 +71,10 @@ export function parseExports(source: string): ModuleExports {
   for (const m of source.matchAll(/^export\s+\*\s+as\s+[\w$]+\s+from\s+["']([^"']+)["']/gm)) {
     out.starAs.push(m[1]);
   }
-  for (const m of source.matchAll(
-    /^import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/gm,
-  )) {
+  for (const m of source.matchAll(/^import\s+\{([^}]*)\}\s+from\s+["']([^"']+)["']/gm)) {
     for (const [imported, local] of specifiers(m[1])) out.imports.set(local, [m[2], imported]);
   }
-  for (const m of source.matchAll(
-    /^export\s+(?:type\s+)?\{([^}]*)\}(?:\s+from\s+["']([^"']+)["'])?/gm,
-  )) {
+  for (const m of source.matchAll(/^export\s+\{([^}]*)\}(?:\s+from\s+["']([^"']+)["'])?/gm)) {
     for (const [inner, exported] of specifiers(m[1])) {
       if (m[2] !== undefined) out.named.set(exported, [m[2], inner]);
       else if (out.imports.has(inner)) out.named.set(exported, out.imports.get(inner)!);
@@ -91,8 +87,8 @@ export function parseExports(source: string): ModuleExports {
 function specifiers(list: string): [string, string][] {
   return list
     .split(",")
-    .map((s) => s.replace(/^\s*type\s+/, "").trim())
-    .filter((s) => s.length > 0)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && !/^type\s/.test(s))
     .map((s) => {
       const [inner, outer] = s.split(/\s+as\s+/);
       return [inner.trim(), (outer ?? inner).trim()];
