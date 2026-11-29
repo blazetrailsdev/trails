@@ -17,12 +17,12 @@ export const AvatarsHelper = {
 
   avatarTag(
     this: ViewHost,
-    user: { title: string },
+    user: { title(): string },
     options: Record<string, unknown> = {},
   ): SafeBuffer {
     return this.linkTo(
       (this.userPath as (u: unknown) => string)(user),
-      { title: user.title, class: "btn avatar", data: { turboFrame: "_top" } },
+      { title: user.title(), class: "btn avatar", data: { turboFrame: "_top" } },
       () =>
         this.imageTag((this.freshUserAvatarPath as (u: unknown) => string)(user), {
           aria: { hidden: "true" },

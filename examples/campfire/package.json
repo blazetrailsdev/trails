@@ -60,6 +60,7 @@
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/useragent": "workspace:*",
+    "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/web-push": "workspace:*",
     "@hotwired/stimulus": "^3.2.2",
     "@hotwired/turbo-rails": "^8.0.12"

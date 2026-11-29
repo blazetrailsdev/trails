@@ -264,6 +264,9 @@ importers:
       '@blazetrails/useragent':
         specifier: workspace:*
         version: link:../../packages/useragent
+      '@blazetrails/vite-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-trails
       '@blazetrails/web-push':
         specifier: workspace:*
         version: link:../../packages/web-push
