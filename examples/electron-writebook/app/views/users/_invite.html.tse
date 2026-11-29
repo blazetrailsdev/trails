@@ -12,6 +12,24 @@
   </label>
 
   <div class="flex align-center gap">
+    <div data-controller="dialog" class="flex-inline">
+      <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, () => { %>
+        <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        <span class="for-screen-reader">Show join link QR code</span>
+      <% }) %>
+
+      <dialog class="dialog panel shadow" data-dialog-target="dialog">
+        <%= qrCodeImage(url) %>
+
+        <form method="dialog" class="flex justify-center">
+          <button class="btn panel__close" title="Close (esc)">
+            <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+            <span class="for-screen-reader">Close (esc)</span>
+          </button>
+        </form>
+      </dialog>
+    </div>
+
     <%= buttonToCopyToClipboard(url, () => { %>
       <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
       <span class="for-screen-reader">Copy join link</span>
