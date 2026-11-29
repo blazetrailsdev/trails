@@ -8,10 +8,10 @@ Trails.application.configure(function () {
   this.config.considerAllRequestsLocal = false;
   this.config.actionController.performCaching = true;
   this.config.publicFileServer.headers = {
-    "cache-control": (path: string) =>
+    "cache-control": ((path: string) =>
       path.startsWith("/assets/")
         ? `public, immutable, max-age=${365 * 24 * 60 * 60}`
-        : `public, max-age=60, stale-while-revalidate=${5 * 60}`,
+        : `public, max-age=60, stale-while-revalidate=${5 * 60}`) as unknown as string,
   };
   this.config.activeStorage.service = "local";
   const logger = new Logger(process.stdout);

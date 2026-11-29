@@ -1,4 +1,5 @@
 import type { Relation } from "@blazetrails/activerecord";
+import { stripThenable } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { Membership } from "../membership.ts";
 import type { Message } from "../message.ts";
@@ -12,8 +13,10 @@ export interface Payload {
   path: string;
 }
 
+type SubscriptionScope = Omit<Relation<Subscription>, "then"> | Relation<Subscription>;
+
 interface WebPushPool {
-  queue(payload: Payload, subscriptions: Relation<Subscription>): unknown;
+  queue(payload: Payload, subscriptions: SubscriptionScope): unknown;
 }
 
 export class MessagePusher {
@@ -85,15 +88,17 @@ export class MessagePusher {
   }
 
   private async pushSubscriptionsForMentionableUsers(
-    mentionees: Relation<User>,
-  ): Promise<Relation<Subscription>> {
-    return this.relevantSubscriptions()
-      .merge(
-        (
-          Membership as unknown as { involvedInMentions(): Relation<Membership> }
-        ).involvedInMentions(),
-      )
-      .where({ user_id: await mentionees.ids() });
+    mentionees: Omit<Relation<User, boolean>, "then">,
+  ): Promise<Omit<Relation<Subscription>, "then">> {
+    return stripThenable(
+      this.relevantSubscriptions()
+        .merge(
+          (
+            Membership as unknown as { involvedInMentions(): Relation<Membership> }
+          ).involvedInMentions(),
+        )
+        .where({ user_id: await mentionees.ids() }),
+    );
   }
 
   private relevantSubscriptions(): Relation<Subscription> {
@@ -103,15 +108,16 @@ export class MessagePusher {
         Membership.visible()
           .disconnected()
           .where({ room_id: this.room.id })
-          .where.not({ user_id: this.message.creator_id }),
+          .where()
+          .not({ user_id: this.message.creator_id }),
       ) as Relation<Subscription>;
   }
 
   private async enqueuePayloadForDelivery(
     payload: Payload,
-    subscriptions: Relation<Subscription>,
+    subscriptions: SubscriptionScope,
   ): Promise<void> {
-    await (Trails.configuration.x as unknown as { webPushPool: WebPushPool }).webPushPool.queue(
+    await (Trails.configuration!.x as unknown as { webPushPool: WebPushPool }).webPushPool.queue(
       payload,
       subscriptions,
     );

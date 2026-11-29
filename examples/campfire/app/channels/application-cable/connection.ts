@@ -1,4 +1,5 @@
-import { INTERNAL } from "@blazetrails/actioncable";
+import { Time } from "@blazetrails/date";
+import { ActionCable } from "@blazetrails/actioncable";
 import { Base } from "@blazetrails/actioncable/connection/base";
 import { minutes } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat";
@@ -13,7 +14,7 @@ export class Connection extends Base {
   static readonly SESSION_CHECK_INTERVAL = minutes(1);
 
   declare currentUser: User | null;
-  private sessionCheckedAt: Date | null = null;
+  private sessionCheckedAt: Time | null = null;
   private verifiedSession: Session | null = null;
 
   static {
@@ -23,14 +24,14 @@ export class Connection extends Base {
 
   async connect(): Promise<void> {
     this.currentUser = await this.findVerifiedUser();
-    this.sessionCheckedAt = new Date();
+    this.sessionCheckedAt = Time.now();
   }
 
   override beat(): boolean | undefined {
     const result = super.beat();
     if (
       this.sessionCheckedAt != null &&
-      this.sessionCheckedAt < Connection.SESSION_CHECK_INTERVAL.ago().toDate()
+      this.sessionCheckedAt.isBefore(Connection.SESSION_CHECK_INTERVAL.ago())
     ) {
       this.checkSession();
     }
@@ -49,13 +50,13 @@ export class Connection extends Base {
 
   /** @missingRailsCall perform_work — CONVERGEABLE actioncable-connection-perform-work */
   private checkSession(): void {
-    this.sessionCheckedAt = new Date();
+    this.sessionCheckedAt = Time.now();
     this.sendAsync("closeUnlessSessionRemains");
   }
 
   private async closeUnlessSessionRemains(): Promise<void> {
     if (!(await Session.isExists(this.verifiedSession!.id))) {
-      this.close({ reason: INTERNAL.disconnectReasons.unauthorized });
+      this.close({ reason: ActionCable.INTERNAL.disconnectReasons.unauthorized });
     }
   }
 }

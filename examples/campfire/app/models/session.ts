@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { hours } from "@blazetrails/activesupport";
 import { ApplicationRecord } from "./application-record.ts";
 import { User } from "./user.ts";
@@ -9,7 +10,7 @@ export class Session extends ApplicationRecord {
   declare user_id: number;
   declare ip_address: string | null;
   declare user_agent: string | null;
-  declare last_active_at: Date;
+  declare last_active_at: Time;
   declare user: Promise<User>;
 
   static {
@@ -18,7 +19,7 @@ export class Session extends ApplicationRecord {
     this.belongsTo("user");
 
     this.beforeCreate(function (this: Session) {
-      this.last_active_at ??= new Date();
+      this.last_active_at ??= Time.now();
     });
 
     this.validate(":userPasswordUnchanged", { on: "create" });
@@ -31,11 +32,11 @@ export class Session extends ApplicationRecord {
     userAgent: string | null;
     ipAddress: string | null;
   }): Promise<void> {
-    if (this.last_active_at < Session.ACTIVITY_REFRESH_RATE.ago().toDate()) {
+    if (this.last_active_at.isBefore(Session.ACTIVITY_REFRESH_RATE.ago())) {
       await this.updateBang({
         user_agent: userAgent,
         ip_address: ipAddress,
-        last_active_at: new Date(),
+        last_active_at: Time.now(),
       });
     }
   }

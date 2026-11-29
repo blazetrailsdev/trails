@@ -29,7 +29,10 @@ export class Current extends CurrentAttributes {
     }
   }
 
+  /** @noRailsEquivalent PERMANENT — a route's `direct` block is synchronous, so it reads the account `account()` last loaded */
+  static _account: Account | null = null;
+
   static async account(): Promise<Account | null> {
-    return await Account.first();
+    return (this._account = await Account.first());
   }
 }

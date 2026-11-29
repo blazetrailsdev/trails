@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { isPresent, kernelArray } from "@blazetrails/activesupport";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
@@ -46,39 +47,44 @@ export class Room extends ApplicationRecord {
   declare static ordered: () => RoomRelation;
 
   static {
-    this.hasMany("memberships", { dependent: "deleteAll" }, (ext: Record<string, unknown>) => {
-      Object.assign(ext, {
-        async grantTo(this: ExtensionHost, users: unknown): Promise<unknown> {
-          const room = this.proxyAssociation.owner;
-          return await Membership.insertAll(
-            kernelArray(users).map((user) => ({
-              room_id: room.id,
-              user_id: (user as User).id,
-              involvement: room.defaultInvolvement(),
-            })),
-          );
-        },
+    this.hasMany(
+      "memberships",
+      null,
+      { dependent: "deleteAll" },
+      (ext: Record<string, unknown>) => {
+        Object.assign(ext, {
+          async grantTo(this: ExtensionHost, users: unknown): Promise<unknown> {
+            const room = this.proxyAssociation.owner;
+            return await Membership.insertAll(
+              kernelArray(users).map((user) => ({
+                room_id: room.id,
+                user_id: (user as User).id,
+                involvement: room.defaultInvolvement(),
+              })),
+            );
+          },
 
-        async revokeFrom(this: ExtensionHost, users: unknown): Promise<unknown> {
-          return await this.destroyBy({ user: users });
-        },
+          async revokeFrom(this: ExtensionHost, users: unknown): Promise<unknown> {
+            return await this.destroyBy({ user: users });
+          },
 
-        async revise(
-          this: ExtensionHost & MembershipsExtension,
-          { granted = [], revoked = [] }: { granted?: User[]; revoked?: User[] } = {},
-        ): Promise<void> {
-          await this.transaction(async () => {
-            if (isPresent(granted)) await this.grantTo(granted);
-            if (isPresent(revoked)) await this.revokeFrom(revoked);
-          });
-        },
-      });
-    });
+          async revise(
+            this: ExtensionHost & MembershipsExtension,
+            { granted = [], revoked = [] }: { granted?: User[]; revoked?: User[] } = {},
+          ): Promise<void> {
+            await this.transaction(async () => {
+              if (isPresent(granted)) await this.grantTo(granted);
+              if (isPresent(revoked)) await this.revokeFrom(revoked);
+            });
+          },
+        });
+      },
+    );
 
     this.hasMany("users", { through: "memberships" });
     this.hasMany("messages", { dependent: "destroy" });
 
-    this.belongsTo("creator", { className: "User", default: () => Current.user });
+    this.belongsTo("creator", { className: "User", default: () => Current.user ?? null });
 
     this.validate(":directRoomsKeepTheirType", { on: "update" });
 
@@ -92,7 +98,7 @@ export class Room extends ApplicationRecord {
       return this.where({ type: "Rooms::Direct" });
     });
     this.scope("withoutDirects", function () {
-      return this.where.not({ type: "Rooms::Direct" });
+      return this.where().not({ type: "Rooms::Direct" });
     });
 
     this.scope("ordered", function () {
@@ -105,11 +111,11 @@ export class Room extends ApplicationRecord {
     attributes: Record<string, unknown>,
     { users }: { users: User | User[] | Relation<User> },
   ): Promise<InstanceType<T>> {
-    return await this.transaction(async () => {
-      const room = (await this.createBang(attributes)) as InstanceType<T>;
+    return (await this.transaction(async () => {
+      const room = await this.createBang(attributes);
       await room.memberships.grantTo(users);
       return room;
-    });
+    }))!;
   }
 
   static async original(): Promise<Room | null> {
@@ -131,13 +137,13 @@ export class Room extends ApplicationRecord {
   }
 
   async resetRemoteConnectionsOf(userIds: number[]): Promise<void> {
-    await User.where({ id: userIds }).findEach(async (user: User) => {
+    await User.where({ id: userIds }).findEach({}, async (user: User) => {
       await user.resetRemoteConnections();
     });
   }
 
   async destroyOneMessageAtATime(): Promise<void> {
-    await this.messages.findEach(async (message: Message) => {
+    await this.messages.findEach({}, async (message: Message) => {
       await message.destroy();
     });
     await this.destroy();
@@ -174,8 +180,9 @@ export class Room extends ApplicationRecord {
     await this.memberships
       .visible()
       .disconnected()
-      .where.not({ user_id: message.creator_id })
-      .updateAll({ unread_at: message.created_at, updated_at: new Date() });
+      .where()
+      .not({ user_id: message.creator_id })
+      .updateAll({ unread_at: message.created_at, updated_at: Time.now() });
   }
 
   private async pushLater(message: Message): Promise<void> {

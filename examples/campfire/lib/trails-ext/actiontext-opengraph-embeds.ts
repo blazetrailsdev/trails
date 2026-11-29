@@ -1,3 +1,4 @@
+import { HTTP } from "@blazetrails/ruby-compat/uri/http";
 import { ActionText } from "@blazetrails/actiontext";
 import { Model } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/ruby-compat";
@@ -57,15 +58,15 @@ export class OpengraphEmbed {
   }
 
   private static attributesFromContent(content: string): Partial<OpengraphEmbed> {
-    const fragment = Nokogiri.HTML.fragment(content);
+    const fragment = Nokogiri.HTML5.fragment(content);
     const title = fragment.atCss(".og-embed__title");
     const link = title?.atCss("a") ?? null;
 
     return {
       href: this.webUrl(link?.get("href") ?? null),
       url: this.webUrl(fragment.atCss(".og-embed__image img")?.get("src") ?? null),
-      filename: (link ?? title)?.text().trim() ?? null,
-      description: fragment.atCss(".og-embed__description")?.text().trim() ?? null,
+      filename: (link ?? title)?.text.trim() ?? null,
+      description: fragment.atCss(".og-embed__description")?.text.trim() ?? null,
     };
   }
 
@@ -74,7 +75,7 @@ export class OpengraphEmbed {
 
     try {
       const parsed = URI.parse(value!);
-      return parsed instanceof URI.HTTP && this.isElsewhere(parsed.host) ? value : null;
+      return parsed instanceof HTTP && this.isElsewhere(parsed.host) ? value : null;
     } catch (e) {
       if (e instanceof InvalidURIError) return null;
       throw e;

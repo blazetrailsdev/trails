@@ -60,7 +60,7 @@ export class Notification {
   }
 
   private vapidIdentification(): Record<string, unknown> {
-    const vapid = (Trails.configuration.x as unknown as { vapid: Record<string, unknown> }).vapid;
+    const vapid = (Trails.configuration!.x as unknown as { vapid: Record<string, unknown> }).vapid;
     return { subject: "mailto:support@37signals.com", ...vapid };
   }
 

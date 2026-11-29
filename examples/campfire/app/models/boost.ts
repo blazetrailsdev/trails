@@ -12,7 +12,7 @@ export class Boost extends ApplicationRecord {
 
   static {
     this.belongsTo("message", { touch: true });
-    this.belongsTo("booster", { className: "User", default: () => Current.user });
+    this.belongsTo("booster", { className: "User", default: () => Current.user ?? null });
 
     this.scope("ordered", function () {
       return this.order("created_at");

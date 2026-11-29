@@ -27,13 +27,19 @@ export const Attachment = defineModule(
     THUMBNAIL_MAX_PIXELS,
 
     [included](base: typeof Base): void {
-      base.hasOneAttached("attachment", (attachable) => {
-        attachable.variant("thumb", { resizeToLimit: [THUMBNAIL_MAX_WIDTH, THUMBNAIL_MAX_HEIGHT] });
-        attachable.variant("poster", {
-          format: "webp",
-          resizeToLimit: [THUMBNAIL_MAX_WIDTH, THUMBNAIL_MAX_HEIGHT],
-        });
-      });
+      base.hasOneAttached(
+        "attachment",
+        undefined,
+        (attachable: { variant(name: string, options: object): void }) => {
+          attachable.variant("thumb", {
+            resizeToLimit: [THUMBNAIL_MAX_WIDTH, THUMBNAIL_MAX_HEIGHT],
+          });
+          attachable.variant("poster", {
+            format: "webp",
+            resizeToLimit: [THUMBNAIL_MAX_WIDTH, THUMBNAIL_MAX_HEIGHT],
+          });
+        },
+      );
       extend(base, ClassMethods);
     },
 
@@ -57,9 +63,13 @@ export const Attachment = defineModule(
 
       try {
         if (this.attachment.isVideo()) {
-          await this.attachment.preview("poster").processed();
+          await (
+            this.attachment.preview("poster") as { processed(): Promise<unknown> }
+          ).processed();
         } else if (this.attachment.isRepresentable()) {
-          await this.attachment.representation("thumb").processed();
+          await (
+            this.attachment.representation("thumb") as { processed(): Promise<unknown> }
+          ).processed();
         }
       } catch (error) {
         const isPreviewError = error instanceof ActiveStorage.PreviewError;
@@ -73,7 +83,7 @@ export const Attachment = defineModule(
 
     isTooManyPixelsToPreview(this: Message): boolean | null {
       if (this.attachment.isImage() || this.attachment.isVideo()) {
-        const metadata = this.attachment.metadata as Record<string, number | undefined>;
+        const metadata = this.attachment.metadata as unknown as Record<string, number | undefined>;
         const width = metadata["width"];
         const height = metadata["height"];
         return width == null || height == null || width * height > THUMBNAIL_MAX_PIXELS;

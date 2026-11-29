@@ -8,7 +8,7 @@ export class AddServiceNameToActiveStorageBlobs extends Migration.get(8.0) {
     if (!(await this.columnExists("active_storage_blobs", "service_name"))) {
       await this.addColumn("active_storage_blobs", "service_name", "string");
 
-      const configuredService = ActiveStorage.Blob!.service.name;
+      const configuredService = ActiveStorage.Blob!.service?.name;
       if (configuredService) {
         await ActiveStorage.Blob!.unscoped().updateAll({ service_name: configuredService });
       }

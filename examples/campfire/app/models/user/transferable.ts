@@ -1,3 +1,4 @@
+import { Password } from "@blazetrails/bcrypt";
 import { defineModule, hours, included, extend } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/activerecord";
 import type { User } from "../user.ts";
@@ -16,9 +17,9 @@ export const Transferable = defineModule({
   [included](base: typeof Base): void {
     base.generatesTokenFor(
       "transfer",
-      { expiresIn: TRANSFER_LINK_EXPIRY_DURATION },
+      { expiresIn: TRANSFER_LINK_EXPIRY_DURATION.toI() },
       function (this: User) {
-        return this.passwordSalt()?.slice(-10) ?? null;
+        return new Password(this.password_digest).salt.slice(-10);
       },
     );
     extend(base, ClassMethods);

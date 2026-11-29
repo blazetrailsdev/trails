@@ -1,5 +1,5 @@
+import { TopLevel } from "@blazetrails/ruby-compat";
 import { Migration } from "@blazetrails/activerecord";
-import { Trails } from "@blazetrails/trailties";
 
 export class CreateActiveStorageVariantRecords extends Migration.get(8.0) {
   async change(): Promise<void> {
@@ -22,16 +22,19 @@ export class CreateActiveStorageVariantRecords extends Migration.get(8.0) {
   }
 
   private primaryKeyType(): string {
-    const config = Trails.configuration.generators;
-    return (config.options[config.orm]?.["primaryKeyType"] as string | undefined) ?? "primary_key";
+    const config = TopLevel.Trails!.configuration!.generators();
+    return (
+      (config.options.get(config.orm!())!.primaryKeyType as string | null | undefined) ??
+      "primary_key"
+    );
   }
 
   private async blobsPrimaryKeyType(): Promise<string> {
-    const connection = this.connection;
+    const connection = await this.connection;
     const pkeyName = await connection.primaryKey("active_storage_blobs");
     const pkeyColumn = (await connection.columns("active_storage_blobs")).find(
-      (c) => c.name === pkeyName,
+      (c: { name: string }) => c.name === pkeyName,
     )!;
-    return pkeyColumn.isBigint() ? "bigint" : pkeyColumn.type;
+    return pkeyColumn.isBigint() ? "bigint" : pkeyColumn.type!;
   }
 }

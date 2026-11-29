@@ -1,3 +1,4 @@
+import type { Base as Server } from "@blazetrails/actioncable/server/base";
 import { ActionCable } from "@blazetrails/actioncable";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import type { Message } from "../message.ts";
@@ -19,7 +20,7 @@ export const Broadcasts = {
     const room = await this.room;
     const payload = ActiveSupportJSON.encode({
       roomId: room.id,
-      at: this.created_at.getTime() / 1000,
+      at: this.created_at.toF(),
     });
 
     const userIds = (await room.memberships
@@ -27,9 +28,13 @@ export const Broadcasts = {
       .or(room.memberships.connected())
       .pluck("user_id")) as number[];
     for (const userId of userIds) {
-      await ActionCable.server.broadcast(UnreadRoomsChannel.streamNameFor(userId), payload, {
-        coder: null,
-      });
+      await (ActionCable.server() as Server).broadcast(
+        UnreadRoomsChannel.streamNameFor(userId),
+        payload,
+        {
+          coder: null,
+        },
+      );
     }
   },
 

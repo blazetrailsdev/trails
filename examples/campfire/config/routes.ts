@@ -1,6 +1,8 @@
 import { Trails } from "@blazetrails/trailties";
 import { Current } from "../app/models/current.ts";
 
+type RouteFor = (name: string, ...args: unknown[]) => string;
+
 Trails.application.routes().draw(function () {
   this.root("welcome#show");
 
@@ -28,10 +30,10 @@ Trails.application.routes().draw(function () {
     });
   });
 
-  this.direct("fresh_account_logo", function (options: Record<string, unknown>) {
+  this.direct("fresh_account_logo", undefined, function (this: { routeFor: RouteFor }, options) {
     return this.routeFor("account_logo", {
-      v: Current.account?.updatedAt?.toFs("number"),
-      size: options["size"],
+      v: Current._account?.updated_at?.toFs("number"),
+      size: (options as Record<string, unknown>)["size"],
     });
   });
 
@@ -61,12 +63,10 @@ Trails.application.routes().draw(function () {
     this.resources("users", { only: "index" });
   });
 
-  this.direct(
-    "fresh_user_avatar",
-    function (user: { avatarToken: string; updatedAt: { toFs(f: string): string } }) {
-      return this.routeFor("user_avatar", user.avatarToken, { v: user.updatedAt.toFs("number") });
-    },
-  );
+  this.direct("fresh_user_avatar", undefined, function (this: { routeFor: RouteFor }, user) {
+    const u = user as { avatarToken(): string; updated_at: { toFs(f: string): string } };
+    return this.routeFor("user_avatar", u.avatarToken(), { v: u.updated_at.toFs("number") });
+  });
 
   this.resources("rooms", function () {
     this.resources("messages");

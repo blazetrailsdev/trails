@@ -1,5 +1,6 @@
 import { isPresent } from "@blazetrails/activesupport";
-import { File, YAML } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat";
+import { Psych as YAML } from "@blazetrails/ruby-compat/psych";
 import { Trails } from "@blazetrails/trailties";
 
 export class Purchaser {

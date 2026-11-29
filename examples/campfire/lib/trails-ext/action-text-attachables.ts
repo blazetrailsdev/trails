@@ -35,7 +35,7 @@ async function attachableFromPossiblyExpiredSgid(sgid: string | null): Promise<u
         decodedGid = null;
       }
 
-      const model = (await GlobalID.find(decodedGid)) as {
+      const model = (await GlobalID.find(decodedGid!)) as {
         constructor: { modelName: { toString(): string } };
       } | null;
       if (model) {
@@ -55,7 +55,11 @@ async function attachableFromPossiblyExpiredSgid(sgid: string | null): Promise<u
 
 onLoad("action_text_content", () => {
   const Attachment = ActionText.Attachment!;
-  Attachment.fromNode = async function (node: never, attachable: unknown = null) {
+  Attachment.fromNode = async function (
+    this: typeof Attachment,
+    node: never,
+    attachable: unknown = null,
+  ) {
     return new this(
       node,
       attachable ??
@@ -63,5 +67,5 @@ onLoad("action_text_content", () => {
         (await attachableFromPossiblyExpiredSgid((node as Node).get("sgid"))) ??
         (await ActionText.Attachable!.fromNode(node)),
     );
-  } as typeof Attachment.fromNode;
+  };
 });

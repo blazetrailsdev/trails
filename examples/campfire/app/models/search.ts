@@ -16,7 +16,7 @@ export class Search extends ApplicationRecord {
   }
 
   static async record(query: string): Promise<void> {
-    await (await this.findOrCreateBy({ query })).touch();
+    await (await this.findOrCreateBy({ query }))!.touch();
   }
 
   private async trimRecentSearches(): Promise<void> {

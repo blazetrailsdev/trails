@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { include, isPresent, type Included } from "@blazetrails/activesupport";
 import type { Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
@@ -24,10 +25,10 @@ export interface Membership extends Included<typeof Connectable> {}
 export class Membership extends ApplicationRecord {
   declare room_id: number;
   declare user_id: number;
-  declare unread_at: Date | null;
+  declare unread_at: Time | null;
   declare involvement: "invisible" | "nothing" | "mentions" | "everything";
   declare connections: number;
-  declare connected_at: Date | null;
+  declare connected_at: Time | null;
   declare room: Promise<Room>;
   declare user: Promise<User>;
 
@@ -71,10 +72,10 @@ export class Membership extends ApplicationRecord {
     });
 
     this.scope("visible", function () {
-      return this.where.not({ involvement: "invisible" });
+      return this.where().not({ involvement: "invisible" });
     });
     this.scope("unread", function () {
-      return this.where.not({ unread_at: null });
+      return this.where().not({ unread_at: null });
     });
   }
 

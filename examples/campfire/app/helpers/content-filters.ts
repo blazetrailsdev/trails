@@ -2,10 +2,20 @@ import { Filters } from "../../lib/trails-ext/filters.ts";
 import { RemoveSoloUnfurledLinkText } from "./content-filters/remove-solo-unfurled-link-text.ts";
 import { SanitizeAttributes } from "./content-filters/sanitize-attributes.ts";
 import { SanitizeTags } from "./content-filters/sanitize-tags.ts";
-import {
-  EDITOR_FORMATTING_ATTRIBUTES,
-  EDITOR_FORMATTING_TAGS,
-} from "./content-filters/editor-formatting.ts";
+
+export const EDITOR_FORMATTING_TAGS = Object.freeze([
+  "s",
+  "u",
+  "mark",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+]);
+export const EDITOR_FORMATTING_ATTRIBUTES = Object.freeze(["data-language"]);
 
 export const ContentFilters = {
   EDITOR_FORMATTING_TAGS,

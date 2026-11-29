@@ -1,3 +1,5 @@
+import type { Base as Server } from "@blazetrails/actioncable/server/base";
+import { Time } from "@blazetrails/date";
 import { ActionCable } from "@blazetrails/actioncable";
 import type { One } from "@blazetrails/activestorage";
 import { include, type Included } from "@blazetrails/activesupport";
@@ -181,7 +183,7 @@ export class User extends ApplicationRecord {
   }
 
   private async grantMembershipToOpenRooms(): Promise<void> {
-    const now = new Date();
+    const now = Time.now();
 
     await (
       await Membership.leaseConnection()
@@ -204,8 +206,7 @@ on conflict do nothing
 
   /** @internal */
   async closeRemoteConnections({ reconnect = false }: { reconnect?: boolean } = {}): Promise<void> {
-    await ActionCable.server
-      .remoteConnections()
+    await (ActionCable.server() as Server).remoteConnections
       .where({ currentUser: this })
       .disconnect({ reconnect });
   }

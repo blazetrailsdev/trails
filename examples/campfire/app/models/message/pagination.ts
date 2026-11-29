@@ -1,6 +1,6 @@
 import { defineModule, extend, included } from "@blazetrails/activesupport";
 import type { Base, Relation } from "@blazetrails/activerecord";
-import { Arel } from "@blazetrails/arel";
+import { sql } from "@blazetrails/arel";
 import type { Message } from "../message.ts";
 
 export const PAGE_SIZE = 40;
@@ -101,7 +101,7 @@ export const Pagination = defineModule({
     base.scope("pageUpdatedSince", function (time: Date) {
       return Page.load(
         this.where("updated_at > ?", time).reorder(
-          Arel.sql("+messages.created_at"),
+          sql("+messages.created_at"),
         ) as unknown as MessageRelation,
         "last",
         PAGE_SIZE,

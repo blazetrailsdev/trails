@@ -42,7 +42,7 @@ export const Bot = defineModule(
           .where({ role: "bot" });
       });
       base.scope("withoutBots", function () {
-        return this.where.not({ role: "bot" });
+        return this.where().not({ role: "bot" });
       });
       base.hasOne("webhook", { dependent: "delete" });
       extend(base, ClassMethods);

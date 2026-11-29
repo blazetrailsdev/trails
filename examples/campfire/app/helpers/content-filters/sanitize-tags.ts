@@ -1,6 +1,6 @@
 import { ActionText } from "@blazetrails/actiontext";
 import { Filter } from "../../../lib/trails-ext/filter.ts";
-import { EDITOR_FORMATTING_TAGS } from "./editor-formatting.ts";
+import { EDITOR_FORMATTING_TAGS } from "../content-filters.ts";
 
 export class SanitizeTags extends Filter {
   static get ALLOWED_TAGS(): string[] {

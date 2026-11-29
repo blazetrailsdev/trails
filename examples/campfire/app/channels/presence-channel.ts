@@ -1,3 +1,4 @@
+import type { Base as Server } from "@blazetrails/actioncable/server/base";
 import { ActionCable } from "@blazetrails/actioncable";
 import type { Membership } from "../models/membership.ts";
 import { RoomChannel } from "./room-channel.ts";
@@ -27,7 +28,7 @@ export class PresenceChannel extends RoomChannel {
   }
 
   private async broadcastReadRoom(): Promise<void> {
-    await ActionCable.server.broadcast(`user_${this.currentUser.id}_reads`, {
+    await (ActionCable.server() as Server).broadcast(`user_${this.currentUser.id}_reads`, {
       room_id: (await this.membership())!.room_id,
       at: Date.now() / 1000,
     });

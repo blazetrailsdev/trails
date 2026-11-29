@@ -4,7 +4,7 @@ export abstract class Filter {
   static async apply(this: new (content: Content) => Filter, content: Content): Promise<Content> {
     const filter = new this(content);
     return (await filter.isApplicable())
-      ? new Content(await filter.apply(), { canonicalize: false })
+      ? await Content.new(await filter.apply(), { canonicalize: false })
       : content;
   }
 

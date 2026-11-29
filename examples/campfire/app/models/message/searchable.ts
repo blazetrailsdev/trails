@@ -66,8 +66,13 @@ export const Searchable = defineModule(
   {
     [included](base: typeof Base): void {
       base.afterCreateCommit(":createInIndex");
-      base.beforeUpdate(function (this: Message & { _attachmentReplaced?: boolean }) {
-        this._attachmentReplaced = Object.hasOwn(this.attachmentChanges(), "attachment");
+      base.beforeUpdate(function (
+        this: Message & {
+          _attachmentReplaced?: boolean;
+          attachmentChanges: Record<string, unknown>;
+        },
+      ) {
+        this._attachmentReplaced = Object.hasOwn(this.attachmentChanges, "attachment");
       });
       base.afterUpdateCommit(":updateInIndex", { if: ":isIndexedTextChanged" });
       base.afterDestroyCommit(":removeFromIndex");

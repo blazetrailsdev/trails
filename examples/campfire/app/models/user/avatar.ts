@@ -10,9 +10,13 @@ export const ClassMethods = {
 
 export const Avatar = defineModule({
   [included](base: typeof Base): void {
-    base.hasOneAttached("avatar", (attachable) => {
-      attachable.variant("square", { resizeToLimit: [512, 512], format: "webp" });
-    });
+    base.hasOneAttached(
+      "avatar",
+      undefined,
+      (attachable: { variant(name: string, options: object): void }) => {
+        attachable.variant("square", { resizeToLimit: [512, 512], format: "webp" });
+      },
+    );
     extend(base, ClassMethods);
   },
 
@@ -21,7 +25,7 @@ export const Avatar = defineModule({
   },
 
   async avatarVariant(this: User): Promise<unknown> {
-    if (this.avatar.isVariable()) return await this.avatar.variant("square").processed();
+    if (this.avatar.isVariable()) return await this.avatar.variant("square")!.processed();
     return null;
   },
 });

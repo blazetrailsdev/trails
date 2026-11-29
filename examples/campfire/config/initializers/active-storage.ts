@@ -18,5 +18,5 @@ Trails.application.configure(function () {
     " -frames:v 1 -f image2";
   this.config.activeStorage.previewers = (this.config.activeStorage.previewers as unknown[]).map(
     (previewer) => (previewer === VideoPreviewer ? TimeLimitedVideoPreviewer : previewer),
-  );
+  ) as never;
 });

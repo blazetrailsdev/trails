@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { defineModule, included, seconds, extend } from "@blazetrails/activesupport";
 import { Range } from "@blazetrails/ruby-compat";
 import type { Base, Relation } from "@blazetrails/activerecord";
@@ -5,7 +6,7 @@ import type { Base, Relation } from "@blazetrails/activerecord";
 export const CONNECTION_TTL = seconds(60);
 
 interface Host extends Base {
-  connected_at: Date | null;
+  connected_at: Time | null;
   connections: number;
   isConnected(): boolean;
   incrementConnections(): Promise<void>;
@@ -22,14 +23,14 @@ export const ClassMethods = {
     return await this.connected().updateAll({
       connected_at: null,
       connections: 0,
-      updated_at: new Date(),
+      updated_at: Time.now(),
     });
   },
 
   async connect(this: typeof Base, membership: Base, connections: number): Promise<number> {
     return await this.where({ id: membership.id }).updateAll({
       connections,
-      connected_at: new Date(),
+      connected_at: Time.now(),
       unread_at: null,
     });
   },
@@ -49,7 +50,7 @@ export const Connectable = defineModule({
   },
 
   isConnected(this: Host): boolean {
-    return this.connected_at != null && this.connected_at >= CONNECTION_TTL.ago().toDate();
+    return this.connected_at != null && !this.connected_at.isBefore(CONNECTION_TTL.ago());
   },
 
   async present(this: Host): Promise<void> {

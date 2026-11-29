@@ -18,10 +18,14 @@ export class Account extends ApplicationRecord {
   static {
     include(this, Joinable);
 
-    this.hasOneAttached("logo", (attachable) => {
-      attachable.variant("large", { resizeToLimit: [512, 512], format: "png" });
-      attachable.variant("small", { resizeToLimit: [192, 192], format: "png" });
-    });
+    this.hasOneAttached(
+      "logo",
+      undefined,
+      (attachable: { variant(name: string, options: object): void }) => {
+        attachable.variant("large", { resizeToLimit: [512, 512], format: "png" });
+        attachable.variant("small", { resizeToLimit: [192, 192], format: "png" });
+      },
+    );
 
     Object.defineProperty(this.prototype, "restrictRoomCreationToAdministrators", {
       get(this: Account): boolean {
@@ -40,7 +44,7 @@ export class Account extends ApplicationRecord {
   }
 
   async logoVariant(size: string): Promise<unknown> {
-    if (this.logo.isVariable()) return await this.logo.variant(size).processed();
+    if (this.logo.isVariable()) return await this.logo.variant(size)!.processed();
     return null;
   }
 }

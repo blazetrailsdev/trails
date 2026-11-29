@@ -10,7 +10,7 @@ export class TimeLimitedVideoPreviewer extends VideoPreviewer {
     to.binmode();
 
     await this.openTempfile(async (err) => {
-      await IO.popen(argv, { in: IO.NULL, err }, async (out) => {
+      await IO.popen(argv, { err }, async (out) => {
         try {
           await Timeout.timeout(TimeLimitedVideoPreviewer.TIME_LIMIT, null, null, () =>
             IO.copyStream(out, to),
