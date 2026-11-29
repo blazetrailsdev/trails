@@ -105,15 +105,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 927700,
-      "reason": "Zlib::GzipFile framing (trails#10772), and Errno classes for every spawn errno (rb_syserr_fail_str) with rb_check_argv and the one-pass JSON ignore"
+      "value": 953000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262)"
     },
     "unpacked": {
-      "value": 4469500,
-      "reason": "Zlib::GzipFile framing (trails#10772), and Errno classes for every spawn errno (rb_syserr_fail_str) with rb_check_argv and the one-pass JSON ignore"
+      "value": 4590000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262)"
     },
     "entries": {
-      "value": 621
+      "value": 636,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262)"
     }
   },
   "bundle:Base": {

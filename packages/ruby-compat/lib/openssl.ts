@@ -9,6 +9,10 @@ import { StandardError } from "./standard-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { stringSplit } from "./string/split.js";
 import type { HttpSslOptions } from "./http-adapter.js";
+import { ASN1 } from "./openssl-asn1.js";
+import { BN, BNError } from "./openssl-bn.js";
+import { KDF } from "./openssl-kdf.js";
+import { EC, ECError, PKeyError, pkeyRead } from "./openssl-pkey-ec.js";
 
 const AEAD_MODES = ["gcm", "ccm", "ocb", "chacha20-poly1305", "siv"];
 
@@ -1120,7 +1124,11 @@ export const OpenSSL = {
     verifyWildcard,
   },
   X509: { Store, Name, Certificate, Extension, ExtensionFactory, ...X509_VERIFY_RESULTS },
-  PKey: { RSA },
+  PKey: { RSA, EC, PKeyError, ECError, read: pkeyRead },
+  BN,
+  BNError,
+  ASN1,
+  KDF,
   HMAC,
   Random,
   Digest: {
