@@ -50,14 +50,9 @@ export class ActionNotFound extends StandardError {
 
   get corrections(): string[] {
     if (this.#cachedCorrections !== undefined) return this.#cachedCorrections;
-    if (!this.controller || !this.action) {
-      this.#cachedCorrections = [];
-      return this.#cachedCorrections;
-    }
-    const ctor = this.controller.constructor as typeof Base;
     this.#cachedCorrections = new SpellChecker({
-      dictionary: ctor.actionMethods(),
-    }).correct(this.action);
+      dictionary: (this.controller!.constructor as typeof Base).actionMethods(),
+    }).correct(this.action!);
     return this.#cachedCorrections;
   }
 }
