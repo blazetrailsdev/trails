@@ -11,6 +11,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
@@ -1204,7 +1205,7 @@ export default { development, test: { ...development } };
 `,
     );
 
-    await assertRaises([RuntimeError], { message: "Invalid schema format" }, () =>
+    await assertRaises([StandardError], { message: "Invalid schema format" }, () =>
       t.trails("db:migrate"),
     );
   });
