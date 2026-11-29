@@ -2644,7 +2644,10 @@ jobs:
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
           pnpm exec tsx scripts/api-compare/class-paths.ts --check
       - name: Naming-shape gate
-        run: pnpm parity:api:naming-shape
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+          pnpm parity:api:naming-shape
       - name: Ambiguous-parent ratchet
         # RFC 0126. An inheritance edge whose parent name resolves to several
         # same-named candidates, none sharing a leading path segment with the

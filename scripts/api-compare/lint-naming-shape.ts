@@ -234,7 +234,15 @@ export function parseNameStatus(pkg: string, nameStatus: string): Change[] {
 }
 
 export async function gate(baseBranch = "origin/main"): Promise<string> {
-  const ref = (await git(["merge-base", baseBranch, "HEAD"])).trim();
+  let ref: string;
+  try {
+    ref = (await git(["merge-base", baseBranch, "HEAD"])).trim();
+  } catch {
+    throw new Error(
+      `naming-shape gate: no merge-base with ${baseBranch}; run ` +
+        "`git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main` first.",
+    );
+  }
   const nameStatus = await git(["diff", "-M", "--name-status", ref, "HEAD"]);
   const rails = await readRails();
   const failures: string[] = [];
