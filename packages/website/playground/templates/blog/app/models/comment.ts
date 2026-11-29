@@ -5,6 +5,7 @@ export class Comment extends ApplicationRecord {
   declare author: string;
   declare body: string;
   declare created_at: Date;
+  declare post_id: number;
   declare post: Post;
 
   static {

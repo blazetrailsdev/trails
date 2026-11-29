@@ -121,7 +121,7 @@ export function installGenerate(
         pick.type = "button";
         pick.textContent = generator.name;
         pick.title = generator.description;
-        pick.setAttribute("aria-pressed", String(generator === chosen));
+        pick.setAttribute("aria-pressed", String(generator.name === chosen?.name));
         pick.onclick = () => choose(generator);
         item.append(pick);
         return item;
@@ -131,18 +131,40 @@ export function installGenerate(
 
   search.addEventListener("input", render);
   fields.addEventListener("input", update);
+  let loading: Promise<void> | null = null;
+  let opens = 0;
   button.addEventListener("click", async () => {
-    try {
-      ({ generators: all } = await hooks.ask<{ generators: GeneratorInfo[] }>("host:generators"));
-    } catch (error) {
-      return hooks.log("error", error instanceof Error ? error.message : String(error));
-    }
+    const open = ++opens;
     search.value = "";
     chosen = null;
     fields.replaceChildren();
-    render();
+    if (!all.length) {
+      const status = document.createElement("li");
+      status.className = "loading";
+      status.setAttribute("role", "status");
+      status.textContent = "Loading generators…";
+      list.replaceChildren(status);
+      search.disabled = true;
+    } else render();
     update();
     dialog.showModal();
+    loading ??= hooks
+      .ask<{ generators: GeneratorInfo[] }>("host:generators")
+      .then(({ generators }) => {
+        all = generators;
+      })
+      .finally(() => {
+        loading = null;
+      });
+    try {
+      await loading;
+    } catch (error) {
+      if (!all.length) dialog.close();
+      return hooks.log("error", error instanceof Error ? error.message : String(error));
+    }
+    if (open !== opens || !dialog.open) return;
+    search.disabled = false;
+    render();
     search.focus();
   });
   form.addEventListener("submit", async (e) => {
