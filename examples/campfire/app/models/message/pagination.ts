@@ -52,7 +52,8 @@ export const ClassMethods = {
   async pageAround(this: MessageRelation, message: Message): Promise<Page> {
     return new Page(
       [...(await this.pageBefore(message)), message, ...(await this.pageAfter(message))],
-      this.ordered(),
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+      this.ordered() as MessageRelation,
     );
   },
 
@@ -72,7 +73,12 @@ export const Pagination = defineModule({
       return (this as unknown as typeof ClassMethods).lastPageOf.call(this as never, PAGE_SIZE);
     });
     base.scope("firstPage", function () {
-      return Page.load((this as unknown as MessageRelation).ordered(), "first", PAGE_SIZE);
+      return Page.load(
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+        (this as unknown as MessageRelation).ordered() as MessageRelation,
+        "first",
+        PAGE_SIZE,
+      );
     });
 
     base.scope("before", function (message: Message) {

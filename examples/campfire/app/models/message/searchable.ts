@@ -30,9 +30,10 @@ export const ClassMethods = {
     query: string,
     { size = 100 }: { size?: number } = {},
   ): Promise<Page> {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const relation = (user.reachableMessages as unknown as { search(q: string): SearchRelation })
       .search(query)
-      .withPresentation();
+      .withPresentation() as SearchRelation;
     const connection = await this.leaseConnection();
     const probe = (await connection.selectRows(
       this.sanitizeSql([
