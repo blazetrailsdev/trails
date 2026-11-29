@@ -78,6 +78,7 @@ Trails.application.routes().draw(function () {
     });
   });
 
+  this.resources("qr_code", { only: "show" });
   this.resources("users", function () {
     this.scope({ module: "users" }, function () {
       this.resource("profile");
