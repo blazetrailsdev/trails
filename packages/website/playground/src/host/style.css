@@ -503,7 +503,7 @@ body.resizing {
   }
   header {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 0.4rem 0.5rem;
   }
   header h1,
