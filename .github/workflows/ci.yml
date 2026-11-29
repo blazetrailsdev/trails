@@ -1332,6 +1332,38 @@ jobs:
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
+  # RFC 0252 § CI: a generated app and the AR sqlite suite under Bun. Under Bun
+  # the `sqlite3` adapter resolves the `bun-sqlite` engine. Non-blocking and off
+  # the `ci` aggregator's needs until story bun-ci-required-check (RFC 0252 Open
+  # question 1).
+  bun-tests:
+    name: Bun Tests (non-blocking)
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (needs.changes.outputs.trailties_affected == 'true' ||
+      needs.changes.outputs.activerecord_affected == 'true')
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - if: ${{ matrix.shard == 1 }}
+        run: scripts/bun-generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
+      - uses: ./.github/actions/activestorage-media-binaries
+      - run: bun --bun node_modules/vitest/vitest.mjs run packages/activerecord/ --project '!system' --shard=${{ matrix.shard }}/3
+
   # The root README's Quickstart, run as written against this checkout, with
   # its printed and generated blocks compared to what the run produces.
   quickstart:
