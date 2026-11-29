@@ -1,0 +1,25 @@
+import { defineModule } from "@blazetrails/activesupport";
+import type { Relation } from "@blazetrails/activerecord";
+import type { Message } from "../message.ts";
+import { User } from "../user.ts";
+
+export const Mentionee = defineModule(
+  {
+    async mentionees(this: Message): Promise<Relation<User>> {
+      const room = await this.room;
+      return room.users.where({ id: (await this.mentionedUsers()).map((user) => user.id) });
+    },
+  },
+  undefined,
+  {
+    async mentionedUsers(this: Message): Promise<User[]> {
+      const body = await this.body;
+      if (body?.body) {
+        const attachables = (await body.body.attachables()) as unknown[];
+        return [...new Set(attachables.filter((a): a is User => a instanceof User))];
+      } else {
+        return [];
+      }
+    },
+  },
+);
