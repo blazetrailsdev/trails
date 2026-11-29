@@ -1,0 +1,18 @@
+<% this.pageTitle = `Edit settings for ${room.name}`; %>
+<% const linkBack = await linkBackToLastRoomVisited(); %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack %>
+  </div>
+<% }) %>
+
+<section class="panel txt-align-center" style="view-transition-name: edit-room-<%= room.id %>">
+  <%= yield %>
+</section>
+
+<% if (Current.user!.isCanAdminister(room)) { %>
+  <section class="panel txt-align-center">
+    <%= await buttonToDeleteRoom(room) %>
+  </section>
+<% } %>
