@@ -71,6 +71,12 @@ export const NOT_EXERCISED: {
   predictor?: string;
 }[] = [
   {
+    name: "Naming-shape gate",
+    covers: ["pnpm parity:api:naming"],
+    reason:
+      "labels only the package lib files the branch changes against its merge-base, which a bump changes none of",
+  },
+  {
     name: "Bump-ledger gate",
     covers: ["scripts/api-compare/lint-bump-ledger.ts"],
     reason: "checks the ledger the dry run seeds, against the PR's git history",
