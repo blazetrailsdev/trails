@@ -467,6 +467,10 @@ function skipMirrorCandidates(rubyName: string): string[] | null {
  * (`get "debug?"`) — the most faithful port, which the base mapper offers only
  * when it can see the Ruby siblings.
  */
+function isRubyPrivate(m: MethodInfo): boolean {
+  return m.internal === true || (m.visibility !== undefined && m.visibility !== "public");
+}
+
 function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
   const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
   if (!all) return null;
@@ -1783,7 +1787,7 @@ export function collectAllowedNames(
       // here would mislabel every public-port-of-a-private-method as drift.
       const mirror = scopedSkipMirrorName(m.name, rubyFile, pkg);
       for (const c of mirror ?? []) allow(c);
-      const candidates = rubyMethodCandidates(m.name, m.internal === true);
+      const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
       if (!candidates) continue;
       for (const c of candidates) allow(c);
     }
@@ -2143,7 +2147,7 @@ export function buildGlobalRubyCandidates(
         add(c, { package: pkgName, file, fqn, rubyName: e.name });
       }
       for (const m of e.instanceMethods) {
-        const candidates = rubyMethodCandidates(m.name, m.internal === true);
+        const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2154,7 +2158,7 @@ export function buildGlobalRubyCandidates(
         for (const c of candidates) add(c, owner);
       }
       for (const m of e.classMethods) {
-        const candidates = rubyMethodCandidates(m.name, m.internal === true);
+        const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2376,7 +2380,7 @@ export function inlinedModuleMembers(
     const hostDefinesInitialize = host.instanceMethods.some((im) => im.name === "initialize");
     const hostOwnSpellings = new Set(
       [...host.instanceMethods, ...host.classMethods].flatMap((hm) =>
-        hm.name.startsWith("_") ? (rubyMethodCandidates(hm.name, hm.internal === true) ?? []) : [],
+        hm.name.startsWith("_") ? (rubyMethodCandidates(hm.name) ?? []) : [],
       ),
     );
     for (const incName of host.includes ?? []) {
@@ -2388,8 +2392,7 @@ export function inlinedModuleMembers(
       const moduleBodies = bodiedByTsFile.get(moduleTs);
       for (const m of [...mod.instanceMethods, ...mod.classMethods]) {
         if (m.file !== undefined && m.file !== mod.file) continue;
-        const candidates =
-          operatorSpelling(fqn, m.name) ?? rubyMethodCandidates(m.name, m.internal === true);
+        const candidates = operatorSpelling(fqn, m.name) ?? rubyMethodCandidates(m.name);
         if (!candidates) continue;
         // The constructor ports the includer's own `initialize` (`RoutesProxy#initialize`,
         // `routes_proxy.rb:15-19`), and a sibling in the includer's `.rb` defining the name owns
@@ -2682,7 +2685,7 @@ function buildPackageReport(
           const file = m.file ?? e.file;
           if (!file) continue;
           const mirror = rubyFileToTs(file, ownerPkg);
-          for (const c of rubyMethodCandidates(m.name, m.internal === true) ?? [])
+          for (const c of rubyMethodCandidates(m.name, isRubyPrivate(m)) ?? [])
             sites.add(`${mirror}\0${c}`);
         }
       }
