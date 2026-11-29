@@ -1122,6 +1122,8 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/rqrcode-core
+          packages/rqrcode
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1424,6 +1426,8 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/rqrcode-core
+          packages/rqrcode
           packages/image-processing
           packages/listen
           packages/mini-magick
