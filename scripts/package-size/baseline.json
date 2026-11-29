@@ -35,7 +35,8 @@
       "reason": "RFC 0192: ruby-compat subpath imports are longer specifiers than the barrel, in .js, .d.ts and maps (trails#10746)"
     },
     "entries": {
-      "value": 746
+      "value": 758,
+      "reason": "FileStore and RedisCacheStore class-path tables, constants.file-store / redis-cache-store.generated, in .js, .d.ts and maps (trails#10898)"
     }
   },
   "arel": {
