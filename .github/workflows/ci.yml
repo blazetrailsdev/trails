@@ -1120,6 +1120,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/autolink
           packages/platform-agent
           packages/useragent
           packages/image-processing
@@ -1396,6 +1397,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/autolink
           packages/platform-agent
           packages/useragent
           packages/image-processing

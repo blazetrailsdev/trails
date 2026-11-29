@@ -475,6 +475,8 @@ const alias = {
     __dirname,
     "packages/platform-agent/lib/platform-agent.ts",
   ),
+  "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
+  "@blazetrails/autolink": path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
