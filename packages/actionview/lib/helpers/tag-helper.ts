@@ -21,6 +21,7 @@ import { CaptureHelper, capture, type CaptureHelperHost } from "./capture-helper
 import { OutputSafetyHelper, safeJoin } from "./output-safety-helper.js";
 
 export interface TagHelperHost extends CaptureHelperHost {
+  /** @internal */
   _tagBuilder?: TagBuilder;
 }
 

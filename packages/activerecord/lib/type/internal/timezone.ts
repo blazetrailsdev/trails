@@ -8,6 +8,7 @@ export interface TimezoneOptions {
 import { defaultTimezone } from "../../active-record.js";
 
 export class Timezone {
+  /** @internal */
   declare _timezone?: "utc" | "local";
 
   get isUtc(): boolean {

@@ -33,6 +33,7 @@ interface TestFixturesClassHost {
   fixtureTableNames: string[];
   fixtureClassNames: Record<string, unknown>;
   fixtureSets: Record<string, string>;
+  /** @internal */
   _usesTransaction?: string[];
 }
 
@@ -125,11 +126,17 @@ export interface TestFixtures {
   useInstantiatedFixtures: boolean | string;
   preLoadedFixtures: boolean;
   lockThreads: boolean;
+  /** @internal */
   _fixtureCache: Record<string, Record<string, unknown>>;
+  /** @internal */
   _fixtureCacheKey: unknown[];
+  /** @internal */
   _fixtureConnectionPools: ConnectionPool[];
+  /** @internal */
   _connectionSubscriber: NotificationSubscriber | null;
+  /** @internal */
   _savedPoolConfigs: Hash<string, Record<string, Record<string, PoolConfig>>>;
+  /** @internal */
   _loadedFixtures: Record<string, FixtureSet>;
   _asyncQueriesSession: unknown;
   _pendingPins: Promise<void>[];

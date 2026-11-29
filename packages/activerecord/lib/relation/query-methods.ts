@@ -191,6 +191,7 @@ export type OrderArg =
 export interface QueryMethodsHost {
   primaryKey: string | string[];
   _values: Record<string, unknown>;
+  /** @internal */
   _arel?: SelectManager;
   whereClause: WhereClause;
   havingClause: WhereClause;
@@ -211,6 +212,7 @@ export interface QueryMethodsHost {
   optimizerHintsValues: string[];
   annotateValues: string[];
   withValues: Array<Record<string, unknown>>;
+  /** @internal */
   _withIsRecursive: boolean;
   limitValue: number | string | null;
   offsetValue: number | string | null;
@@ -223,6 +225,7 @@ export interface QueryMethodsHost {
   createWithValue: Record<string, unknown>;
   skipQueryCacheValue: boolean | null;
   _isNone: boolean;
+  /** @internal */
   _async?: boolean;
   readonly isLoaded: boolean;
   records(): Promise<import("../base.js").Base[]>;

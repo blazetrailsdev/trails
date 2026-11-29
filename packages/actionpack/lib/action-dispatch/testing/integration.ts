@@ -451,8 +451,11 @@ include(Session, urlForMod.UrlFor);
 export type RoutesApp = { routes(): RouteSet; _routes?: RouteSet };
 
 interface RunnerHost {
+  /** @internal */
   _integrationSession: Session | null;
+  /** @internal */
   _htmlDocument?: XmlDocument | null;
+  /** @internal */
   _app?: unknown;
   readonly app: unknown;
   rootSession: RunnerHost | null;

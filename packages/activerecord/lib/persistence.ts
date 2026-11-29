@@ -40,7 +40,9 @@ interface PersistenceHost {
   new (attrs?: Record<string, unknown> | PermittedAttributes, block?: (record: Base) => void): Base;
   /** @internal */
   primaryKey: string | string[];
+  /** @internal */
   _queryConstraintsList?: string[] | null;
+  /** @internal */
   _hasQueryConstraints?: string[] | false;
   isBaseClass(): boolean;
   baseClass: PersistenceHost;
@@ -356,8 +358,11 @@ export async function _deleteRecord(
 }
 
 interface PersistenceRecordFields {
+  /** @internal */
   _newRecord: boolean;
+  /** @internal */
   _destroyed: boolean;
+  /** @internal */
   _previouslyNewRecord: boolean;
 }
 
@@ -558,6 +563,7 @@ interface UpdateColumnsRecord {
   verifyReadonlyAttribute(name: string): void;
   _queryConstraintsHash(): Record<string, unknown>;
   clearAttributeChange(name: string): void;
+  /** @internal */
   _attributes: {
     writeCastValue(name: string, value: unknown): unknown;
   };
@@ -609,9 +615,13 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 }
 
 interface ReloadRecord {
+  /** @internal */
   _attributes: { keys(): Iterable<string> };
+  /** @internal */
   _newRecord: boolean;
+  /** @internal */
   _previouslyNewRecord: boolean;
+  /** @internal */
   _associationCache: Map<string, { owner: unknown }>;
   isApplyScoping(options: object | null): unknown;
   _findRecord(options: object | null): Promise<unknown>;
@@ -656,9 +666,13 @@ export async function reload<T extends ReloadRecord>(
 }
 
 interface BecomesRecord {
+  /** @internal */
   _attributes: { reverseMergeBang(target: unknown): unknown };
+  /** @internal */
   _newRecord: boolean;
+  /** @internal */
   _destroyed: boolean;
+  /** @internal */
   _mutationsFromDatabase: unknown;
   errors: { copyBang(other: unknown): unknown };
 }

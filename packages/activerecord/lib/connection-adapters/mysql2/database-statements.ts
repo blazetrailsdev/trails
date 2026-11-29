@@ -23,6 +23,7 @@ export interface DatabaseStatementsHost {
 
 /** @internal */
 interface PerformQueryHost {
+  /** @internal */
   _affectedRowsBeforeWarnings: number | null;
   _statements: StatementPool<Mysql2Statement>;
   isMultiStatementsEnabled(): boolean;
