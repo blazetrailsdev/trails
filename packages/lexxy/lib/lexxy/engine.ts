@@ -56,11 +56,14 @@ export class Engine extends TrailsEngine {
     this.initializer("lexxy.sanitization", () => {
       onLoad("action_text_content", () => {
         const ContentHelper = ActionText.ContentHelper as unknown as {
+          new (): {
+            sanitizerAllowedTags(): Iterable<string>;
+            sanitizerAllowedAttributes(): Iterable<string>;
+          };
           allowedTags: string[] | null;
           allowedAttributes: string[] | null;
-          prototype: { sanitizerAllowedTags(): string[]; sanitizerAllowedAttributes(): string[] };
         };
-        const defaultAllowedTags = ContentHelper.prototype.sanitizerAllowedTags.call({});
+        const defaultAllowedTags = new (class extends ContentHelper {})().sanitizerAllowedTags();
         ContentHelper.allowedTags = [
           ...defaultAllowedTags,
           "video",
@@ -74,9 +77,8 @@ export class Engine extends TrailsEngine {
           "td",
         ];
 
-        const defaultAllowedAttributes = ContentHelper.prototype.sanitizerAllowedAttributes.call(
-          {},
-        );
+        const defaultAllowedAttributes =
+          new (class extends ContentHelper {})().sanitizerAllowedAttributes();
         ContentHelper.allowedAttributes = [
           ...defaultAllowedAttributes,
           "controls",

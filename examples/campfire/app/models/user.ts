@@ -1,7 +1,7 @@
 import { ActionCable } from "@blazetrails/actioncable";
 import type { One } from "@blazetrails/activestorage";
 import { include, type Included } from "@blazetrails/activesupport";
-import { BCrypt } from "@blazetrails/bcrypt";
+import { Password } from "@blazetrails/bcrypt";
 import { SecureRandom } from "@blazetrails/ruby-compat";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { Trails } from "@blazetrails/trailties";
@@ -157,9 +157,7 @@ export class User extends ApplicationRecord {
 
   private passwordChallengeMatches(): void {
     const was = this.attributeWas("password_digest") as string | null;
-    if (
-      !(was != null && was !== "" && new BCrypt.Password(was).isPassword(this.password_challenge!))
-    ) {
+    if (!(was != null && was !== "" && new Password(was).isPassword(this.password_challenge!))) {
       this.errors.add("password_challenge", "invalid");
     }
   }

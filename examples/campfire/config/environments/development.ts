@@ -7,7 +7,7 @@ Trails.application.configure(function () {
   this.config.considerAllRequestsLocal = true;
   this.config.serverTiming = true;
 
-  if (File.isExist(Trails.root.join("tmp/caching-dev.txt").toString())) {
+  if (File.isExist(Trails.root()!.join("tmp/caching-dev.txt").toString())) {
     this.config.actionController.performCaching = true;
     this.config.actionController.enableFragmentCacheLogging = true;
     this.config.cacheStore = ":solid_cache_store";

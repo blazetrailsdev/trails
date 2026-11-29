@@ -18,7 +18,7 @@ export class Purchaser {
   }
 
   private loadConfiguration(): void {
-    const path = Trails.root.join("config/purchased_by.yml").toString();
+    const path = Trails.root()!.join("config/purchased_by.yml").toString();
     if (File.isExist(path)) this.purchasedBy = YAML.loadFile(path) as Record<string, unknown>;
   }
 }
