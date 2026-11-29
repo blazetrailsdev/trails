@@ -7,6 +7,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 interface CorrectableHost extends Error {
   readonly corrections: string[];
+  /** @internal */
   _corrections?: string[];
   spellChecker(): { readonly corrections: string[] };
 }

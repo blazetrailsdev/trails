@@ -7,6 +7,7 @@ import { InvalidPluralizationData } from "../exceptions.js";
 import { t, type Locale } from "../i18n.js";
 
 interface PluralizationHost {
+  /** @internal */
   _pluralizers?: Record<string, unknown>;
   pluralizers(): Record<string, unknown>;
   pluralizer(locale: Locale): unknown;

@@ -13,12 +13,19 @@ export interface ResourceHelpersHost extends NamedBase {
   readonly controllerName: string;
   /** @internal */
   readonly controllerFileName: string;
+  /** @internal */
   _controllerName: string;
+  /** @internal */
   _controllerFileName: string;
+  /** @internal */
   _controllerClassPath: string[];
+  /** @internal */
   _controllerFilePath?: string;
+  /** @internal */
   _controllerI18nScope?: string;
+  /** @internal */
   _ormClass?: typeof ActiveModel;
+  /** @internal */
   _ormInstance?: ActiveModel;
   controllerClassPath(): string[];
   assignControllerNamesBang(name: string): void;

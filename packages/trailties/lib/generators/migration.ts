@@ -57,8 +57,11 @@ export interface MigrationTemplateHost extends CreateMigrationHost {
   };
   readonly migrationNumber: string;
   readonly migrationClassName: string;
+  /** @internal */
   _migrationNumber: string;
+  /** @internal */
   _migrationFileName: string;
+  /** @internal */
   _migrationClassName: string;
   createMigration(
     destination: string,

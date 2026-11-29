@@ -72,6 +72,7 @@ export class ClassMethods {
 
 interface PeriodicTimersChannel {
   connection: PeriodicTimersConnection;
+  /** @internal */
   _activePeriodicTimers?: Timer[];
   activePeriodicTimers: Timer[];
   startPeriodicTimer(callback: Callback, options: { every: unknown }): Timer;

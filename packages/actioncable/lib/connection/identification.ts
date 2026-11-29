@@ -27,6 +27,7 @@ export class ClassMethods {
 
 interface IdentificationConnection {
   identifiers: Set<string>;
+  /** @internal */
   _connectionIdentifier?: string;
   connectionGid(ids: unknown[]): string;
 }

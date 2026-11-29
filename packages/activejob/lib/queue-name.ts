@@ -17,6 +17,7 @@ interface QueueNameClass {
 }
 
 interface QueueNameJob {
+  /** @internal */
   _queueName: unknown;
 }
 
@@ -50,6 +51,7 @@ mattrAccessor.call(ClassMethods, "defaultQueueName", { default: "default" });
 export class QueueName {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
+  /** @internal */
   declare _queueName: unknown;
   declare queueNamePrefix: unknown;
   declare isQueueNamePrefix: () => boolean;

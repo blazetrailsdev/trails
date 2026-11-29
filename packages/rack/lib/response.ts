@@ -25,9 +25,12 @@ function downcaseKey(key: string): string {
 export abstract class Helpers {
   declare status: number;
   declare headers: Record<string, any>;
+  /** @internal */
   declare _body: any;
   declare length: number | null;
+  /** @internal */
   declare _buffered: boolean | null;
+  /** @internal */
   declare _writer: (chunk: string | Uint8Array) => string | Uint8Array;
 
   abstract hasHeader(key: any): boolean;

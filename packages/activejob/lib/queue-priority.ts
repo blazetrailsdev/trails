@@ -8,6 +8,7 @@ interface QueuePriorityClass {
 }
 
 interface QueuePriorityJob {
+  /** @internal */
   _priority: unknown;
 }
 
@@ -31,6 +32,7 @@ mattrAccessor.call(ClassMethods, "defaultPriority");
 export class QueuePriority {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
+  /** @internal */
   declare _priority: unknown;
 
   get priority(): unknown {

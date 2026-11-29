@@ -2,6 +2,7 @@ import { formatter, SpellChecker as DidYouMeanSpellChecker } from "@blazetrails/
 import { prepend, rbCallSuper, rbInspect, StandardError } from "@blazetrails/ruby-compat";
 
 interface Corrected {
+  /** @internal */
   _corrections?: string[];
   corrections(): string[];
 }

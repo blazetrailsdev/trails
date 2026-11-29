@@ -167,6 +167,7 @@ export abstract class Env {
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Request::Helpers`; the class/interface merge is how the module's host state surfaces on the type side. */
 export interface Helpers {
   readonly env: Record<string, any>;
+  /** @internal */
   _queryParser?: QueryParser | null;
   getHeader(name: string): any;
   setHeader(name: string, v: any): any;

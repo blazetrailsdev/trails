@@ -15,6 +15,7 @@ interface RotatorHost {
   args: unknown[];
   options: Record<string, unknown>;
   rotations: Rotatable[];
+  /** @internal */
   _onRotation: OnRotation | null;
 }
 

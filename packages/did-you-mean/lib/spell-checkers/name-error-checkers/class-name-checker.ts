@@ -20,9 +20,13 @@ export class ClassNameChecker {
   static ClassName = ClassName;
 
   readonly className: string;
+  /** @internal */
   _receiver: unknown;
+  /** @internal */
   _originalMessage: string;
+  /** @internal */
   _corrections?: string[];
+  /** @internal */
   _scopes?: object[];
 
   constructor(exception: NameError & { originalMessage(): string }) {

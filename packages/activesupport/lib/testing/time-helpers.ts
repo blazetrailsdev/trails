@@ -69,7 +69,9 @@ export class SimpleStubs {
 }
 
 interface TimeHelpersHost {
+  /** @internal */
   _simpleStubs?: SimpleStubs;
+  /** @internal */
   _inBlock?: boolean;
 }
 
