@@ -211,7 +211,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
       }
       const missing = info.tests
         .filter((t) => !titles.has(normalize(t.name)))
-        .map((t) => `${t.name} (${rubyFile}:${t.line})`);
+        .map((t) => `${t.name} (${rubyFile}:${t.line})${t.interpolated ? " [interpolated]" : ""}`);
       const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
       const extra = [...titles].filter((t) => !rubyNames.has(t));
       results.push({
