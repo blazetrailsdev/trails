@@ -1,16 +1,18 @@
 import { describe, it } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
-<% if (this.isMountableEngine()) { -%>
+<% if (this.isMountableEngine() || this.className().includes("::")) { -%>
 import { constGet } from "@blazetrails/ruby-compat/variable";
 <% } -%>
 import { <%= this.isMountableEngine() ? "include, " : "" %>constSet } from "@blazetrails/ruby-compat/include";
+<% if (!this.className().includes("::")) { -%>
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% } -%>
 import "<%= "../".repeat(this.classPathParts.length + 1) %>test-helper.js";
 
 <% this.moduleNamespacing(() => { -%>
 export class <%= this.className().split("::").pop() %>ControllerTest extends IntegrationTest {
   static {
-    constSet(TopLevel, "<%= this.className().split("::").pop() %>ControllerTest", this);
+    constSet(<%= this.className().includes("::") ? `constGet(Object, "${this.className().split("::").slice(0, -1).join("::")}") as object` : "TopLevel" %>, "<%= this.className().split("::").pop() %>ControllerTest", this);
 <% if (this.isMountableEngine()) { -%>
     include(this, (constGet(Object, "<%= this.namespace().name %>::Engine") as { routes(): { urlHelpers(): object } }).routes().urlHelpers());
 <% } -%>
