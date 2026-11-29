@@ -2,10 +2,10 @@ import "../../../constants.trails-application-record-application-record-generato
 import { Base } from "../../base.js";
 
 export class ApplicationRecordGenerator extends Base {
-  declare static ormGenerator: () => Promise<typeof Base>;
+  declare static ormGenerator: () => Promise<typeof Base | null>;
 
   static override async desc(description: string | null = null): Promise<string | null> {
-    return (await this.ormGenerator()).desc(description);
+    return (await this.ormGenerator())!.desc(description);
   }
 }
 
