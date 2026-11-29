@@ -155,8 +155,6 @@ export class User extends ApplicationRecord {
     await this.closeRemoteConnections({ reconnect: true });
   }
 
-  // The profile always sets password_challenge, and it's checked whenever the save would change the password; scripts
-  // that reset one don't set it.
   private passwordChallengeMatches(): void {
     const was = this.attributeWas("password_digest") as string | null;
     if (
@@ -166,10 +164,6 @@ export class User extends ApplicationRecord {
     }
   }
 
-  // A new password is how someone shuts out whoever else got into their account, so it ends every session, copies
-  // of the changing browser's cookie included, and every push subscription; browsers still signed in post theirs
-  // again. Connections close once that commits, registered on the transaction because a later save in it would
-  // replace the saved change an after_commit condition reads.
   private async signOutAllSessions(): Promise<void> {
     await this.sessions.deleteAll();
     await this.pushSubscriptions.deleteAll();
@@ -178,7 +172,6 @@ export class User extends ApplicationRecord {
     });
   }
 
-  // The password is saved by now, so a realtime service that can't be reached mustn't fail the change.
   private async disconnectSignedOutSessions(): Promise<void> {
     try {
       await this.resetRemoteConnections();
@@ -189,10 +182,6 @@ export class User extends ApplicationRecord {
     }
   }
 
-  // One statement, which SQLite runs under the write lock, so no room is closed between reading the open ones and
-  // inserting. A room that Room#destroy_later closes is either closed before, and skipped, or after, and takes this
-  // membership away with the others. A room that granted itself to every user when it was created is skipped too,
-  // as insert_all did.
   private async grantMembershipToOpenRooms(): Promise<void> {
     const now = new Date();
 

@@ -116,9 +116,6 @@ export class Room extends ApplicationRecord {
     return await this.order("created_at").first();
   }
 
-  // Takes the room away from its members at once, and leaves its messages to Room::DestroyJob. Destroying them in
-  // the room's own transaction held the database's write lock, and stopped every other write, until the last one.
-  // An open room is closed first, so that no one who joins the account before the job runs is let in.
   async destroyLater(): Promise<void> {
     const { Closed } = await import("./rooms/closed.ts");
     const room: Room = this.isOpen() ? this.becomesBang(Closed) : this;
@@ -133,17 +130,12 @@ export class Room extends ApplicationRecord {
     await DestroyJob.performLater(room, formerMemberIds);
   }
 
-  // Deleting the memberships skips the reset that revoking one does, so the former members get it here, all at once,
-  // before the messages go: their connections stop receiving the room's streams. It's done in the job, not the
-  // request, because it costs a round trip per member.
   async resetRemoteConnectionsOf(userIds: number[]): Promise<void> {
     await User.where({ id: userIds }).findEach(async (user: User) => {
       await user.resetRemoteConnections();
     });
   }
 
-  // Each message is destroyed in its own transaction, so other writes get through in between. Any message posted
-  // meanwhile goes with the room.
   async destroyOneMessageAtATime(): Promise<void> {
     await this.messages.findEach(async (message: Message) => {
       await message.destroy();
@@ -172,9 +164,6 @@ export class Room extends ApplicationRecord {
     return "mentions";
   }
 
-  // Open and closed rooms convert into each other freely. A direct room can't become
-  // either: its participants agreed to a private conversation, not to one whose
-  // audience someone else gets to widen afterwards.
   private directRoomsKeepTheirType(): void {
     if (this.attributeChanged("type") && this.attributeWas("type") === "Rooms::Direct") {
       this.errors.add("type", "can't be changed for a direct room");

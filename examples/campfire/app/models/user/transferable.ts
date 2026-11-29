@@ -14,7 +14,6 @@ export const Transferable = defineModule({
   TRANSFER_LINK_EXPIRY_DURATION,
 
   [included](base: typeof Base): void {
-    // Bound to the password, so changing it also ends sign-in links made before.
     base.generatesTokenFor(
       "transfer",
       { expiresIn: TRANSFER_LINK_EXPIRY_DURATION },

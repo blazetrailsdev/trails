@@ -1,9 +1,6 @@
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { Trails } from "@blazetrails/trailties";
 
-// Disable unfuzzed libvips operations.
-//
-// Load Active Storage's vips support to ensure Vips is loaded before we block operations.
 await ActiveStorage.loadPath["active_storage/vips"]();
 const { vips: Vips } = await import("@blazetrails/image-processing/vips");
 Vips.blockUntrusted(true);

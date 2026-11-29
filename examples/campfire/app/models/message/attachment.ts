@@ -7,8 +7,6 @@ import type { Message } from "../message.ts";
 export const THUMBNAIL_MAX_WIDTH = 1200;
 export const THUMBNAIL_MAX_HEIGHT = 800;
 
-// Decoding a picture, or a video's frame, costs in proportion to its pixels, however small the file. The largest
-// phone photos have 200 million.
 export const THUMBNAIL_MAX_PIXELS = 250_000_000;
 
 export const ClassMethods = {
@@ -54,7 +52,6 @@ export const Attachment = defineModule(
       if (this.attachment.isAttached()) await this.attachment.analyze();
     },
 
-    // A file that ffmpeg or libvips can't decode is still the message: post it without a preview.
     async processAttachmentThumbnail(this: Message): Promise<void> {
       if (this.isTooManyPixelsToPreview()) return;
 
@@ -74,7 +71,6 @@ export const Attachment = defineModule(
       }
     },
 
-    // Without a size, the analyzer couldn't read the file's header, and the previewer wouldn't either.
     isTooManyPixelsToPreview(this: Message): boolean | null {
       if (this.attachment.isImage() || this.attachment.isVideo()) {
         const metadata = this.attachment.metadata as Record<string, number | undefined>;
