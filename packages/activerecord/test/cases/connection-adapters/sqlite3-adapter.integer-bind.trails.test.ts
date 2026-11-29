@@ -43,6 +43,7 @@ describe("SQLite3Adapter integer bind serialization", () => {
     expect(rows[0].l).toBe("1");
   });
 
+  // BLOCKED: bun-sqlite-binds-whole-float-as-real
   it.skipIf(runtime() === "bun")(
     "binds a whole-valued Float attribute as SQLITE_FLOAT",
     async () => {
@@ -64,6 +65,7 @@ describe("SQLite3Adapter integer bind serialization", () => {
     expect(Object.is(rows[0].v, -0)).toBe(true);
   });
 
+  // BLOCKED: bun-sqlite-binds-whole-float-as-real
   it.skipIf(runtime() === "bun")(
     "binds a whole-valued Decimal attribute as SQLITE_FLOAT",
     async () => {
