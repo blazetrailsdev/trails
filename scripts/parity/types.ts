@@ -511,6 +511,11 @@ export interface ClassInfo {
    * Kept apart from `includes` so no method is credited through them.
    */
   bootMixins?: { kind: "include" | "prepend"; names: string[] }[];
+  /**
+   * Ruby-side only (RFC 0208): the ivar names, without `@`, assigned in this
+   * entity's own instance-side `def` bodies, sorted. Absent when there are none.
+   */
+  ivars?: string[];
   extends: string[];
   /**
    * TS-side only: for each `include()`/`extend()` edge recorded on `extends` by
