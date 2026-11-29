@@ -319,7 +319,7 @@ export function stub<T extends object, R extends void | Promise<void> = void>(
     name,
     inherited?.get
       ? { configurable: true, get: () => stubbed(), set: inherited.set }
-      : { configurable: true, enumerable: true, writable: true, value: stubbed },
+      : { configurable: true, enumerable: name === "new", writable: true, value: stubbed },
   );
   const restore = () => {
     if (original) Object.defineProperty(object, name, original);
