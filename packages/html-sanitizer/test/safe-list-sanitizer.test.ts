@@ -240,4 +240,127 @@ describe("SafeListSanitizer", () => {
     const raw = `\nwidth:\nexpression(alert('XSS'));\n`;
     expect(sanitizeCss(raw)).toBe("");
   });
+
+  test("mediatype_other_disallowed", () => {
+    expect(
+      sanitize('<a href="data:foo/bar;base64,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>'),
+    ).toBe("<a>foo</a>");
+
+    expect(
+      sanitize('<a href="DATA:foo/bar;base64,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>'),
+    ).toBe("<a>foo</a>");
+  });
+
+  test("mediatype_missing_treated_as_text_plain", () => {
+    assertSanitized('<a href="data:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>');
+
+    assertSanitized('<a href="DATA:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>');
+  });
+
+  test("mediatype_invalid_treated_as_text_plain", () => {
+    assertSanitized('<a href="data:foo;base64,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>');
+
+    assertSanitized('<a href="DATA:foo;base64,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>');
+  });
+
+  test("use_xlink_href_local_ref_is_preserved", () => {
+    const input = `<svg><use xlink:href="#p"></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href", "xlink:href"] });
+
+    expect(actual).toBe(input);
+  });
+
+  test("use_xlink_href_external_ref_is_scrubbed", () => {
+    const input = `<svg><use xlink:href="http://bad.com/x#p"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href", "xlink:href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_local_ref_is_preserved", () => {
+    const input = `<svg><use href="#p"></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(input);
+  });
+
+  test("use_href_external_ref_is_scrubbed", () => {
+    const input = `<svg><use href="http://bad.com/x#p"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_external_ref_with_leading_newline_is_scrubbed", () => {
+    const input = `<svg><use href="\nhttp://bad.com/x#p"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_external_ref_after_a_local_ref_is_scrubbed", () => {
+    const input = `<svg><use href="#p\nhttp://bad.com/x"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_removal_does_not_skip_the_next_attribute", () => {
+    const input = `<svg><use href="http://bad.com/x" fill="url(http://bad.com/) #fff"></use></svg>`;
+    const expected = `<svg><use fill="#fff"></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href", "fill"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_unsafe_uri_is_scrubbed", () => {
+    const input = `<svg><use href="javascript:alert(1)"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_xlink_href_unsafe_uri_is_scrubbed", () => {
+    const input = `<svg><use xlink:href="javascript:alert(1)"></use></svg>`;
+    const expected = `<svg><use></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href", "xlink:href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use_href_unsafe_uri_removal_does_not_skip_the_next_attribute", () => {
+    const input = `<svg><use href="javascript:alert(1)" fill="url(http://bad.com/) #fff"></use></svg>`;
+    const expected = `<svg><use fill="#fff"></use></svg>`;
+    const actual = sanitize(input, { tags: ["svg", "use"], attributes: ["href", "fill"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("reentrant_sanitize_call_does_not_share_scrubber_configuration", () => {
+    const sanitizer = new SafeListSanitizer();
+    let permissiveResult: string | null | undefined = null;
+
+    const strictOptions = {
+      tags: ["div"],
+      get attributes(): string[] {
+        if (permissiveResult == null) {
+          permissiveResult = sanitizer.sanitize("<script>alert(2)</script>", {
+            tags: ["script"],
+            attributes: [],
+          });
+        }
+        return [];
+      },
+    };
+
+    const strictResult = sanitizer.sanitize("<div>x</div><script>alert(1)</script>", strictOptions);
+
+    expect(permissiveResult).toBe("<script>alert(2)</script>");
+    expect(strictResult).toBe("<div>x</div>alert(1)");
+  });
 });

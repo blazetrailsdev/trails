@@ -18,7 +18,7 @@
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"initialize","digest":"6dc1fbaecb1e00df","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"keep_node?","digest":"e9ab89193804856a","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub","digest":"8e968546777861a2","ref":"v1.6.2"},
-{"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub_attribute","digest":"acdb0d399bfe1ced","ref":"v1.6.2"},
+{"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub_attribute","digest":"a816008e8aad44e5","ref":"v1.7.2"},
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub_attribute?","digest":"60ce84adbfcd793e","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub_attributes","digest":"4fb5359d10dc5c8d","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"scrubbers.rb","rubyName":"scrub_css_attribute","digest":"8f6bb7a50dd099e1","ref":"v1.6.2"},
