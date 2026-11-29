@@ -106,4 +106,26 @@ describe("labelNamingShapes", () => {
     labelNamingShapes(ts, ruby);
     expect(core.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
   });
+
+  it("reads ivars set by an included module's ClassMethods", () => {
+    const base = klass("base.rb", []);
+    (base as { includes: string[] }).includes = ["ModelSchema"];
+    const ruby = {
+      packages: {
+        activerecord: {
+          classes: { "ActiveRecord::Base": base },
+          modules: {
+            "ActiveRecord::ModelSchema": klass("model_schema.rb", []),
+            "ActiveRecord::ModelSchema::ClassMethods": klass("model_schema.rb", [], ["table_name"]),
+          },
+        },
+      },
+    } as unknown as ApiManifest;
+    const tsBase = klass("base.ts", [method("_tableName")]);
+    const ts = {
+      packages: { activerecord: { classes: { "base.ts:Base": tsBase }, modules: {} } },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, ruby);
+    expect(tsBase.instanceMethods[0].shape).toBe("ivar");
+  });
 });
