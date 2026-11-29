@@ -17,10 +17,12 @@
       "default": "./dist/index.js"
     },
     "./*.js": {
+      "@blazetrails/source": "./lib/*.ts",
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     },
     "./*": {
+      "@blazetrails/source": "./lib/*.ts",
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     }
