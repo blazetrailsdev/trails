@@ -217,12 +217,12 @@ export const SVG = {
     const offset = Math.trunc(options.offset ?? 0);
     const offsetX = "offsetX" in options ? Math.trunc(options.offsetX ?? 0) : offset;
     const offsetY = "offsetY" in options ? Math.trunc(options.offsetY ?? 0) : offset;
-    let color = options.color || "000";
-    const shapeRendering = options.shapeRendering || "crispEdges";
-    const moduleSize = options.moduleSize || 11;
+    let color = options.color ?? "000";
+    const shapeRendering = options.shapeRendering ?? "crispEdges";
+    const moduleSize = options.moduleSize ?? 11;
     const standalone = options.standalone == null || options.standalone;
     const viewbox = options.viewbox == null ? false : options.viewbox;
-    const svgAttributes = options.svgAttributes || {};
+    const svgAttributes = options.svgAttributes ?? {};
 
     const width = this.qrcode.moduleCount * moduleSize + 2 * offsetX;
     const height = this.qrcode.moduleCount * moduleSize + 2 * offsetY;
