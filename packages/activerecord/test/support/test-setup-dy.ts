@@ -7,7 +7,11 @@ import { ConnectionNotEstablished } from "../../lib/errors.js";
 import { DatabaseTasks } from "../../lib/tasks/database-tasks.js";
 import { SQLiteDatabaseTasks } from "../../lib/tasks/sqlite-database-tasks.js";
 
-const dyBoot = globalThis as typeof globalThis & { __arDyBootDbConfig?: unknown };
+const dyBoot = globalThis as typeof globalThis & {
+  __arDyBootDbConfig?: unknown;
+  __arDyPreviousFile?: string;
+  __vitest_worker__?: { filepath?: string };
+};
 if (dyBoot.__arDyBootDbConfig !== undefined) {
   const { resetTestTables } = await import("./drop-all-tables.js");
   let established = true;
@@ -21,7 +25,25 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
     await connect();
     dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
   }
-  await resetTestTables(await Base.leaseConnection());
+  for (const pool of Base.connectionHandler.connectionPoolList("all")) {
+    const leaked = pool.isActiveConnection();
+    if (!leaked?.isTransactionOpen()) continue;
+    console.log(
+      `::warning title=AR leaked transaction::${dyBoot.__arDyPreviousFile ?? "unknown file"} left ${leaked.openTransactions()} open transaction(s) on ${pool.dbConfig.name}`,
+    );
+    while (leaked.isTransactionOpen()) await leaked.rollbackTransaction();
+  }
+  const { adapterSpecificTables, stampCanonicalSchema } =
+    await import("./canonical-schema-stamp.js");
+  const { loadAdapterSpecificSchema } = await import("./load-schema-helper.js");
+  const reentryConn = await Base.leaseConnection();
+  const laid = await adapterSpecificTables(reentryConn);
+  await resetTestTables(reentryConn);
+  const present = new Set(await reentryConn.tables());
+  const intact = laid !== null && laid.every((name) => present.has(name));
+  if (!intact) await loadAdapterSpecificSchema(reentryConn);
+  await stampCanonicalSchema(reentryConn, undefined, intact ? laid : undefined);
+  await Base.connectionPool().schemaMigration.createTable();
   const { FixtureSet } = await import("../../lib/fixtures.js");
   FixtureSet.resetCache();
   const { rootTestCase } = await import("./use-fixtures.js");
@@ -88,3 +110,4 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
   captureWritingPoolBaseline();
   dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
 }
+dyBoot.__arDyPreviousFile = dyBoot.__vitest_worker__?.filepath;
