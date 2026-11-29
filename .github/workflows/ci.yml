@@ -1117,6 +1117,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/addressable
           packages/autolink
           packages/platform-agent
           packages/useragent
@@ -1394,6 +1395,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/addressable
           packages/autolink
           packages/platform-agent
           packages/useragent

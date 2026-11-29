@@ -1970,6 +1970,7 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   pg: "packages/pg/test/",
   mysql2: "packages/mysql2/test/",
   marcel: "packages/marcel/test/",
+  addressable: "packages/addressable/test/",
   autolink: "packages/autolink/test/",
   "platform-agent": "packages/platform-agent/test/",
   useragent: "packages/useragent/test/",

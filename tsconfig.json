@@ -111,6 +111,8 @@
     { "path": "packages/builder/tsconfig.test.json" },
     { "path": "packages/marcel" },
     { "path": "packages/marcel/tsconfig.test.json" },
+    { "path": "packages/addressable" },
+    { "path": "packages/addressable/tsconfig.test.json" },
     { "path": "packages/autolink" },
     { "path": "packages/autolink/tsconfig.test.json" },
     { "path": "packages/platform-agent" },
