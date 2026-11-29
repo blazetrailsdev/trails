@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
-import { rbClassInheritedP, rbModAncestors } from "@blazetrails/ruby-compat/include";
+import { rbCClass } from "@blazetrails/ruby-compat";
+import { rbClassInheritedP, rbModAncestors, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ApplicationController, SharedTestRoutes } from "../../support/abstract-unit.js";
 import { Base } from "../../../lib/action-controller/base.js";
 
 describe("RouteHelperIntegrationTest", () => {
   class FooController extends ApplicationController {}
 
-  // BLOCKED: routes-helpers-with-records-subclass-include-in-ancestry
-  it.skip("only includes one module with route helpers", () => {
+  it("only includes one module with route helpers", () => {
     const urlHelpersModule = SharedTestRoutes.namedRoutes.urlHelpersModule;
     const pathHelpersModule = SharedTestRoutes.namedRoutes.pathHelpersModule;
 
@@ -20,7 +20,7 @@ describe("RouteHelperIntegrationTest", () => {
     expect(rbClassInheritedP(ApplicationController, pathHelpersModule)).toBe(true);
     expect(rbClassInheritedP(Base, pathHelpersModule)).not.toBe(true);
 
-    let includedModules = rbModAncestors(FooController).filter((m) => typeof m !== "function");
+    let includedModules = rbModAncestors(FooController).filter((m) => !rbObjIsKindOf(m, rbCClass));
     includedModules = includedModules.filter(
       (m) => m !== urlHelpersModule && m !== pathHelpersModule,
     );

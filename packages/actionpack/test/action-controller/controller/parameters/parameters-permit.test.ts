@@ -294,7 +294,7 @@ describe("ParametersPermitTest", () => {
   it("grow until set rehashes", () => {
     const params = new Parameters({ users: [{ id: 1 }] });
 
-    const permitted = params.permit({ users: ["id"] });
+    const permitted: Parameters = params.permit({ users: ["id"] });
     (permitted.get("users") as unknown[]).push({ injected: 1 });
     for (let i = 0; i < 20; i++) {
       const list = [`foo${i}`];

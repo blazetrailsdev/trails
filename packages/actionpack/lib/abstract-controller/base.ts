@@ -1,5 +1,5 @@
 import { Configurable, include, underscore } from "@blazetrails/activesupport";
-import { SpellChecker } from "@blazetrails/did-you-mean";
+import { Correctable, SpellChecker } from "@blazetrails/did-you-mean";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { rbFSend, rbModName, rbObjId } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -50,17 +50,13 @@ export class ActionNotFound extends StandardError {
 
   get corrections(): string[] {
     if (this.#cachedCorrections !== undefined) return this.#cachedCorrections;
-    if (!this.controller || !this.action) {
-      this.#cachedCorrections = [];
-      return this.#cachedCorrections;
-    }
-    const ctor = this.controller.constructor as typeof Base;
     this.#cachedCorrections = new SpellChecker({
-      dictionary: ctor.actionMethods(),
-    }).correct(this.action);
+      dictionary: (this.controller!.constructor as typeof Base).actionMethods(),
+    }).correct(this.action!);
     return this.#cachedCorrections;
   }
 }
+include(ActionNotFound, Correctable);
 
 export class Base {
   _actionName: string = "";

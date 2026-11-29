@@ -44,6 +44,7 @@ import {
   rbModAppendFeatures,
   rbModPrependFeatures,
   classModule,
+  rbClassInheritedP,
   type ModuleVisibility,
   type Included,
   type Extended,
@@ -803,6 +804,20 @@ describe("isModuleIncluded", () => {
     include(User, mod);
     expect(isModuleIncluded(User, mod)).toBe(true);
     expect(isModuleIncluded(Post, mod)).toBe(false);
+  });
+
+  it("answers Module#< through the modules a class module included", () => {
+    const inner = { greet: () => "hello" };
+    const outer = { wave: () => "hi" };
+    class Mid {
+      static readonly [classModule] = true;
+    }
+    include(Mid, inner);
+    include(outer, Mid);
+    expect(rbClassInheritedP(Mid, inner)).toBe(true);
+    expect(rbClassInheritedP(inner, Mid)).toBe(false);
+    expect(rbClassInheritedP(outer, inner)).toBe(true);
+    expect(rbClassInheritedP(Mid, outer)).toBe(false);
   });
 
   it("sees a module included into a superclass", () => {

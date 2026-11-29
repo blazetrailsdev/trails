@@ -16,8 +16,12 @@ describe("ActionNotFound#corrections", () => {
     expect(error.corrections).toEqual(["hello"]);
   });
 
-  it("returns [] when no controller or action context is attached", () => {
-    expect(new ActionNotFound("bare").corrections).toEqual([]);
+  it("leaves the message unsuggested when no controller is attached", () => {
+    const error = new ActionNotFound("bare");
+    expect(() => error.corrections).toThrow(TypeError);
+    expect(error.detailedMessage({ highlight: false })).toBe(
+      "bare (AbstractController::ActionNotFound)",
+    );
   });
 
   it("returns [] when no action method comes close", () => {

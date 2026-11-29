@@ -72,6 +72,7 @@ export function rbObjClass(obj: unknown): Klass {
     return klass === Uint8Array || klass === nodeBuffer ? rbCString : (klass as Klass);
   }
   if (typeof obj === "function") {
+    if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
       ? rbCClass
       : rbCProc;

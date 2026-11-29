@@ -219,8 +219,8 @@ export { type ActionCallback, type AroundCallback, type CallbackOptions };
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface BaseHelpers {}
 
-export interface RenderOptions {
-  json?: unknown;
+export interface RenderOptions<J = unknown> {
+  json?: J;
   js?: unknown;
   xml?: unknown;
   plain?: string | number | boolean | null | object;
@@ -253,7 +253,14 @@ export interface RenderOptions {
   stream?: boolean;
 }
 
-type RenderOptionsFor<P extends string> = Omit<RenderOptions, "partial" | "locals"> & {
+export type RenderJson<J> = J extends { records(): Promise<(infer M)[]> }
+  ? RenderJson<M>[]
+  : J extends { serializableHash(...args: never[]): infer H }
+    ? Awaited<H>
+    : J;
+
+type RenderOptionsFor<P extends string, J> = Omit<RenderOptions, "partial" | "locals" | "json"> & {
+  json?: J;
   partial?: P | true | object;
 } & (P extends keyof TemplateRegistry
     ? // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -262,12 +269,12 @@ type RenderOptionsFor<P extends string> = Omit<RenderOptions, "partial" | "local
       : { locals: TemplateLocals<TemplateRegistry[P]> }
     : { locals?: Record<string, unknown> | StrongParameters });
 
-type RenderArgs<P extends string> =
+type RenderArgs<P extends string, J = unknown> =
   | []
-  | [RenderOptionsFor<P> | StrongParameters]
+  | [RenderOptionsFor<P, J> | StrongParameters]
   | [
       string | ToModel | { toPartialPath(): string } | NonNullable<RenderOptions["renderable"]>,
-      RenderOptionsFor<P>?,
+      RenderOptionsFor<P, J>?,
     ];
 
 export const PROTECTED_IVARS: readonly string[] = [
@@ -309,8 +316,10 @@ export interface Base
     Included<typeof HttpAuthentication.Digest.ControllerMethods>,
     Included<typeof HttpAuthentication.Token.ControllerMethods>,
     RequestForgeryProtectionPrivate {
-  render<P extends string = string>(...args: RenderArgs<P>): void | Promise<void>;
-  renderToString<P extends string = string>(...args: RenderArgs<P>): string | Promise<string>;
+  render<P extends string = string, J = unknown>(...args: RenderArgs<P, J>): void | Promise<void>;
+  renderToString<P extends string = string, J = unknown>(
+    ...args: RenderArgs<P, J>
+  ): string | Promise<string>;
   /** @internal */
   renderToBody(options?: Record<string, unknown>): unknown;
   get params(): StrongParameters;
