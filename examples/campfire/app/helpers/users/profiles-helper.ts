@@ -1,3 +1,4 @@
+import type { FormBuilder } from "@blazetrails/actionview";
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { ViewHost } from "../../../lib/trails-ext/view-host.ts";
 
@@ -6,7 +7,7 @@ export const ProfilesHelper = {
     this: ViewHost & { user: unknown },
     _model: unknown,
     params: Record<string, unknown> = {},
-    block?: unknown,
+    block?: (form: FormBuilder) => unknown,
   ) {
     return this.formWith(
       {

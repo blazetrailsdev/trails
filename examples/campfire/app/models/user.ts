@@ -1,3 +1,4 @@
+import type { Attachable } from "@blazetrails/actiontext";
 import type { Base as Server } from "@blazetrails/actioncable/server/base";
 import { Time } from "@blazetrails/date";
 import { ActionCable } from "@blazetrails/actioncable";
@@ -48,7 +49,8 @@ export interface User
     Included<typeof Bot>,
     Included<typeof Role>,
     Included<typeof Transferable>,
-    Omit<typeof Mentionable, "MENTION_CONTENT_TYPE"> {}
+    Omit<typeof Mentionable, "MENTION_CONTENT_TYPE">,
+    Pick<Included<typeof Attachable>, "attachableSgid"> {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class User extends ApplicationRecord {
@@ -76,6 +78,7 @@ export class User extends ApplicationRecord {
   declare isMember: () => boolean;
   declare isBot: () => boolean;
   declare isActive: () => boolean;
+  declare isDeactivated: () => boolean;
   declare isBanned: () => boolean;
   declare bannedBang: () => Promise<void>;
   declare activeBang: () => Promise<void>;

@@ -1,3 +1,4 @@
+import type { MembershipRelation } from "../../models/membership.ts";
 import { including } from "@blazetrails/activesupport";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
@@ -7,9 +8,9 @@ import { User } from "../../models/user.ts";
 export class SidebarsController extends ApplicationController {
   static readonly DIRECT_PLACEHOLDERS = 20;
 
-  declare directMemberships: unknown;
-  declare otherMemberships: unknown;
-  declare directPlaceholderUsers: unknown;
+  declare directMemberships: MembershipRelation;
+  declare otherMemberships: MembershipRelation;
+  declare directPlaceholderUsers: User[];
 
   async show(): Promise<void> {
     const visibleMemberships = Current.user!.memberships.visible();
@@ -19,7 +20,7 @@ export class SidebarsController extends ApplicationController {
     this.directPlaceholderUsers = await this.findDirectPlaceholderUsers();
   }
 
-  private async findDirectPlaceholderUsers(): Promise<unknown> {
+  private async findDirectPlaceholderUsers(): Promise<User[]> {
     const excludeUserIds = including(
       await this.userIdsAlreadyInDirectRoomsWithCurrentUser(),
       Current.user!.id,

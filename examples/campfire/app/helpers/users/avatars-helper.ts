@@ -11,8 +11,8 @@ const AVATAR_COLORS = Object.freeze(
 export const AvatarsHelper = {
   AVATAR_COLORS,
 
-  avatarBackgroundColor(user: { toParam(): string }): string {
-    return AVATAR_COLORS[Zlib.crc32(user.toParam()) % AVATAR_COLORS.length];
+  avatarBackgroundColor(user: { toParam(): string | null }): string {
+    return AVATAR_COLORS[Zlib.crc32(user.toParam()!) % AVATAR_COLORS.length];
   },
 
   avatarTag(
