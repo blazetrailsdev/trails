@@ -1494,6 +1494,12 @@ port, and a test asserting a framework constant is undefined in a process that
 imports it (`frameworks_test.rb:212-216`) is parked the same way. Ruled by the
 operator on 2026-11-09.
 
+A TSE template has no import statement, so a template that calls a core
+extension inline (Campfire's `boost.content.all_emoji?`) reaches it through the
+app's `ApplicationHelper`, which re-exports the free function under its trails
+name with a `@noRailsEquivalent PERMANENT` receipt citing this ruling. Ruled
+by the operator on 2026-11-29.
+
 ## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
 
 Ruby's `case`/`in` and rightward `=>` pattern matching

@@ -13,6 +13,7 @@ import { Lexxy } from "../lexxy.js";
 import { ActionTextTag } from "./action-text-tag.js";
 import { Attachable } from "./attachable.js";
 import { FormBuilder } from "./form-builder.js";
+import type { FormBuilder as LexxyFormBuilder } from "./form-builder.js";
 import { FormHelper } from "./form-helper.js";
 import { TagHelper } from "./rich-text-area-tag.js";
 
@@ -96,5 +97,13 @@ export class Engine extends TrailsEngine {
         prepend(this, BlobWithPreviewUrl);
       });
     });
+  }
+}
+
+declare module "@blazetrails/actionview/helpers/form-helper.js" {
+  interface FormBuilder {
+    richTextarea: OmitThisParameter<LexxyFormBuilder["lexxyRichTextarea"]>;
+    richTextArea: OmitThisParameter<LexxyFormBuilder["lexxyRichTextarea"]>;
+    lexxyRichTextarea: OmitThisParameter<LexxyFormBuilder["lexxyRichTextarea"]>;
   }
 }

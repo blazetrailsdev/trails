@@ -1,6 +1,7 @@
 import { htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
 import { safeJoin } from "@blazetrails/actionview";
 import { Current } from "../models/current.ts";
+import { isAllEmoji } from "../../lib/trails-ext/string.ts";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 type Host = ViewHost & {
@@ -11,6 +12,9 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
+  /** @noRailsEquivalent PERMANENT — `String#all_emoji?` (lib/rails_ext/string.rb), a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
+  isAllEmoji,
+
   pageTitleTag(this: Host): SafeBuffer {
     return this.tag().title(this.pageTitle ?? "Campfire");
   },
