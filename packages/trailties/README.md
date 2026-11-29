@@ -25,7 +25,7 @@ Under Bun, `adapter: sqlite3` in `config/database.yml` uses `bun:sqlite`
 `bun:sqlite` registers no user-defined SQL functions, aggregates or
 authorizer, and always accepts double-quoted string literals.
 
-Zeitwerk does not run on Bun yet: Bun 1.3 has no `node:module`
-`registerHooks`, so the autoloader's generation hook cannot be installed, and
-booting an application raises `NotImplementedError` until RFC 0252's
-`zeitwerk-hooks-via-bun-plugin` lands.
+Zeitwerk reloads on Bun 1.4.0 or newer, through a `Bun.plugin` resolver;
+an older Bun raises `NotImplementedError` naming the floor. A generated
+application does not boot under Bun yet, until RFC 0252's
+`bun-generated-app-boot-active-job-options-toh` lands.
