@@ -1,7 +1,7 @@
 {
   "name": "@blazetrails/geared-pagination",
   "version": "0.1.0-alpha0.3",
-  "description": "auto_link for Action View, mirroring the rails_geared-pagination gem",
+  "description": "Geared pagination for Trails, mirroring the geared_pagination gem",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
@@ -48,7 +48,7 @@
   },
   "mirrors": [
     {
-      "source": "rails_geared-pagination",
+      "source": "geared_pagination",
       "ref": "v1.2.0",
       "sha": "f3f248a7e30deab654c3825bf05e4072fdfd1be2"
     }

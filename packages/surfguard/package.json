@@ -1,7 +1,7 @@
 {
   "name": "@blazetrails/surfguard",
   "version": "0.1.0-alpha0.3",
-  "description": "auto_link for Action View, mirroring the rails_surfguard gem",
+  "description": "SSRF address policy for Trails, mirroring the surfguard gem",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
@@ -43,7 +43,7 @@
   },
   "mirrors": [
     {
-      "source": "rails_surfguard",
+      "source": "surfguard",
       "ref": "59e278c01a537755f22791429051891949231ead",
       "sha": "59e278c01a537755f22791429051891949231ead"
     }

@@ -475,6 +475,7 @@ const alias = {
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "packages/surfguard/lib") + "/",
+  "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -604,6 +605,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/surfguard$/,
     replacement: path.resolve(__dirname, "packages/surfguard/lib/surfguard.ts"),
+  },
+  {
+    find: /^@blazetrails\/jwt$/,
+    replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,

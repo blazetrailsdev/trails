@@ -1117,6 +1117,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/jwt
           packages/surfguard
           packages/addressable
           packages/platform-agent
@@ -1395,6 +1396,7 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/jwt
           packages/surfguard
           packages/addressable
           packages/platform-agent

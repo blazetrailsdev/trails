@@ -1,7 +1,7 @@
 {
   "name": "@blazetrails/addressable",
   "version": "0.1.0-alpha0.3",
-  "description": "auto_link for Action View, mirroring the rails_addressable gem",
+  "description": "URI query values for Trails, mirroring the addressable gem",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
@@ -43,7 +43,7 @@
   },
   "mirrors": [
     {
-      "source": "rails_addressable",
+      "source": "addressable",
       "ref": "addressable-2.10.0",
       "sha": "a12466a0e52fe28a721564b5c51f83a092a7719f"
     }
