@@ -78,7 +78,6 @@ export function cmp(a: unknown, b: unknown): number | null {
   if (a === null || a === undefined) {
     return b === null || b === undefined ? 0 : null;
   }
-  // (`vendor/ruby/v3.3.11/compar.c:105`), so a `<=>` that reads `nil` answers it.
   if (b === null || b === undefined) {
     if (isComparable(a)) return a.compareTo(b) ?? null;
     if (isCmpSpelling(a)) return a.cmp(b) ?? null;
