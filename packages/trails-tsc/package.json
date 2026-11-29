@@ -29,12 +29,15 @@
   },
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",
+    "ts-json-schema-generator": "2.10.0",
     "typescript-5": "npm:typescript@5.9.3"
   },
   "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*"
   },
   "files": [
@@ -46,6 +49,8 @@
     "node": ">=26"
   },
   "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@types/node": "25.3.5"
   },
   "publishConfig": {
