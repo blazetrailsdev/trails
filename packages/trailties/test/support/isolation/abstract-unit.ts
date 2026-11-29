@@ -141,7 +141,7 @@ export class Generation {
       )
       .map((options) => [options, { ...options }]);
 
-    this._prevTrailsEnv = ENV["TRAILS_ENV"];
+    if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
 
     const appPath = await this.appPath();

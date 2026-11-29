@@ -1838,6 +1838,7 @@ describe("db command multi-database parity", { timeout: 30_000 }, () => {
   let stdout: string;
   let previousProcessAdapter: ReturnType<typeof getProcessAdapter>;
   const origRackEnv = env.RACK_ENV;
+  const origTrailsEnv = env.TRAILS_ENV;
   const primaryDb = () => path.join(tmpDir, "primary.sqlite3");
   const animalsDb = () => path.join(tmpDir, "animals.sqlite3");
 
@@ -1917,7 +1918,7 @@ fs.appendFileSync(${JSON.stringify(marker)}, "loaded\\n");`,
   afterEach(async () => {
     registerProcessAdapter(previousProcessAdapter);
     setEnv("RACK_ENV", origRackEnv);
-    setEnv("TRAILS_ENV", undefined);
+    setEnv("TRAILS_ENV", origTrailsEnv);
     setAppPath(undefined);
     setEnginePath(undefined);
     process.chdir(originalCwd);
