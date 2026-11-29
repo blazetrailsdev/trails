@@ -50,6 +50,7 @@ import {
   rbCDate,
   rbCNumeric,
   rbObjClass,
+  CLASS_METHOD_TABLE,
   rbObjSingletonClass,
   rbInspect,
   rbCString,
@@ -1209,6 +1210,8 @@ export function rbClassInheritedP(mod: unknown, arg: unknown): boolean | null {
   }
   return null;
 }
+
+CLASS_METHOD_TABLE["<"] = rbClassInheritedP;
 
 /**
  * `rb_mod_ge` (`vendor/ruby/v3.3.11/object.c:1862`), `Module#>=`.

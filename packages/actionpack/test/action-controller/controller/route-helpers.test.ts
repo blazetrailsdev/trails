@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
+import { describe, it } from "vitest";
+import {
+  assertEqual,
+  assertNotOperator,
+  assertOperator,
+} from "@blazetrails/activesupport/testing/assertions";
 import { rbCClass } from "@blazetrails/ruby-compat";
 import { rbClassInheritedP, rbModAncestors, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ApplicationController, SharedTestRoutes } from "../../support/abstract-unit.js";
@@ -12,13 +16,13 @@ describe("RouteHelperIntegrationTest", () => {
     const urlHelpersModule = SharedTestRoutes.namedRoutes.urlHelpersModule;
     const pathHelpersModule = SharedTestRoutes.namedRoutes.pathHelpersModule;
 
-    expect(rbClassInheritedP(FooController, urlHelpersModule)).toBe(true);
-    expect(rbClassInheritedP(ApplicationController, urlHelpersModule)).toBe(true);
-    expect(rbClassInheritedP(Base, urlHelpersModule)).not.toBe(true);
+    assertOperator(FooController, "<", urlHelpersModule);
+    assertOperator(ApplicationController, "<", urlHelpersModule);
+    assertNotOperator(Base, "<", urlHelpersModule);
 
-    expect(rbClassInheritedP(FooController, pathHelpersModule)).toBe(true);
-    expect(rbClassInheritedP(ApplicationController, pathHelpersModule)).toBe(true);
-    expect(rbClassInheritedP(Base, pathHelpersModule)).not.toBe(true);
+    assertOperator(FooController, "<", pathHelpersModule);
+    assertOperator(ApplicationController, "<", pathHelpersModule);
+    assertNotOperator(Base, "<", pathHelpersModule);
 
     let includedModules = rbModAncestors(FooController).filter((m) => !rbObjIsKindOf(m, rbCClass));
     includedModules = includedModules.filter(

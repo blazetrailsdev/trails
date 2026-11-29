@@ -1417,6 +1417,13 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
     const desc = Object.getOwnPropertyDescriptor(o, mid);
     if (typeof desc?.value === "function") return (desc.value as AnyFunction).apply(recv, args);
   }
+  if (
+    typeof recv === "function" &&
+    Object.getOwnPropertyDescriptor(recv, "prototype")?.writable === false &&
+    Object.hasOwn(CLASS_METHOD_TABLE, mid)
+  ) {
+    return (CLASS_METHOD_TABLE[mid] as AnyFunction)(recv, ...args);
+  }
   if (mid === "isInclude") {
     if (typeof recv === "string") return recv.includes(stringValue(args[0]));
     if (Array.isArray(recv)) return aryIncludes(recv, args[0]);
