@@ -533,8 +533,9 @@ body.resizing {
   cursor: pointer;
 }
 #generate-dialog {
-  width: min(44rem, 90vw);
-  max-height: 80vh;
+  width: min(72rem, 95vw);
+  max-width: none;
+  max-height: 92vh;
   padding: 0;
   color: inherit;
   background: var(--code-bg);
@@ -543,10 +544,10 @@ body.resizing {
 }
 #generate-dialog form {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-columns: 18rem minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  height: min(32rem, 75vh);
+  gap: 0.75rem;
+  height: min(52rem, 88vh);
   padding: 0.75rem;
 }
 #generate-dialog [name="search"] {
@@ -608,7 +609,19 @@ body.resizing {
 }
 #generate-dialog menu code {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  align-self: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 40rem) {
+  #generate-dialog form {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 12rem) minmax(0, 1fr) auto;
+  }
+  #generate-dialog menu {
+    flex-wrap: wrap;
+  }
+  #generate-dialog menu code {
+    flex-basis: 100%;
+  }
 }
