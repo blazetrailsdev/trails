@@ -1,0 +1,56 @@
+{
+  "name": "@blazetrails/jbuilder",
+  "version": "0.1.0-alpha0.3",
+  "description": "JSON builder DSL for Trails, mirroring the jbuilder gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/jbuilder"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/jbuilder#readme",
+  "type": "module",
+  "main": "dist/jbuilder.js",
+  "types": "dist/jbuilder.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/jbuilder.d.ts",
+      "default": "./dist/jbuilder.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@blazetrails/date": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "jbuilder",
+      "ref": "v2.14.1",
+      "sha": "38339adaa9d44ba89c0dde2a795338a886941e6f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
