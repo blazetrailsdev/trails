@@ -922,6 +922,226 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [],
   },
   {
+    name: "addressable",
+    origin: {
+      type: "git",
+      url: "https://github.com/sporkmonger/addressable.git",
+      // geared_pagination's Headers#uri parses with Addressable::URI (RFC 0262).
+      ref: "addressable-2.10.0",
+    },
+    packages: [
+      {
+        name: "addressable",
+        libPath: "lib/addressable",
+        testPath: "spec/addressable",
+      },
+    ],
+  },
+  {
+    name: "geared_pagination",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/geared_pagination.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:185 resolves geared_pagination (1.2.0).
+      ref: "v1.2.0",
+    },
+    packages: [
+      {
+        name: "geared-pagination",
+        libPath: "lib/geared_pagination",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "ruby-jwt",
+    origin: {
+      type: "git",
+      url: "https://github.com/jwt/ruby-jwt.git",
+      // web-push's Request#build_vapid_header signs with JWT.encode ES256 (RFC 0262).
+      ref: "v3.3.1",
+    },
+    packages: [
+      {
+        name: "jwt",
+        libPath: "lib/jwt",
+        libEntryFile: "lib/jwt.rb",
+        testPath: "spec/jwt",
+      },
+    ],
+  },
+  {
+    name: "web-push",
+    origin: {
+      type: "git",
+      url: "https://github.com/pushpad/web-push.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:415 resolves web-push (3.1.0).
+      ref: "v3.1.0",
+    },
+    packages: [
+      {
+        name: "web-push",
+        libPath: "lib/web_push",
+        libEntryFile: "lib/web_push.rb",
+        testPath: "spec/web_push",
+      },
+    ],
+  },
+  {
+    name: "rails_autolink",
+    origin: {
+      type: "git",
+      url: "https://github.com/tenderlove/rails_autolink.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:302 resolves rails_autolink (1.1.8).
+      ref: "v1.1.8",
+    },
+    packages: [
+      {
+        name: "autolink",
+        libPath: "lib/rails_autolink",
+        testPath: "test",
+        portedBy: "autolink",
+      },
+    ],
+  },
+  {
+    name: "useragent",
+    origin: {
+      type: "git",
+      url: "https://github.com/gshutler/useragent.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:414 resolves useragent (0.16.11), which
+      // platform_agent and Rails' AllowBrowser parse with.
+      ref: "v0.16.11",
+    },
+    packages: [
+      {
+        name: "useragent",
+        libPath: "lib/user_agent",
+        libEntryFile: "lib/user_agent.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "platform_agent",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/platform_agent.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:268 resolves platform_agent (1.0.1).
+      ref: "v1.0.1",
+    },
+    packages: [
+      {
+        name: "platform-agent",
+        libPath: "lib",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "surfguard",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/surfguard.git",
+      // A git-sourced gem: vendor/campfire/v1.5.13/Gemfile.lock:1-5 pins this
+      // revision (surfguard 0.2.0).
+      ref: "59e278c01a537755f22791429051891949231ead",
+    },
+    packages: [
+      {
+        name: "surfguard",
+        libPath: "lib",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "lexxy",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/lexxy.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:217 resolves lexxy (0.9.24).
+      ref: "v0.9.24",
+    },
+    packages: [
+      {
+        name: "lexxy",
+        libPath: "lib",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "rqrcode_core",
+    origin: {
+      type: "git",
+      url: "https://github.com/whomwah/rqrcode_core.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:338 resolves rqrcode_core (2.1.0).
+      ref: "v2.1.0",
+    },
+    packages: [
+      {
+        name: "rqrcode-core",
+        libPath: "lib/rqrcode_core",
+        libEntryFile: "lib/rqrcode_core.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "rqrcode",
+    origin: {
+      type: "git",
+      url: "https://github.com/whomwah/rqrcode.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:335 resolves rqrcode (3.2.0).
+      ref: "v3.2.0",
+    },
+    packages: [
+      {
+        name: "rqrcode",
+        libPath: "lib/rqrcode",
+        testPath: "spec/rqrcode",
+      },
+    ],
+  },
+  {
+    name: "jbuilder",
+    origin: {
+      type: "git",
+      url: "https://github.com/rails/jbuilder.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:206 resolves jbuilder (2.14.1).
+      ref: "v2.14.1",
+    },
+    packages: [
+      {
+        name: "jbuilder",
+        libPath: "lib/jbuilder",
+        libEntryFile: "lib/jbuilder.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "campfire",
+    origin: {
+      type: "git",
+      // 37signals' group chat app (once-campfire), MIT-licensed (MIT-LICENSE).
+      // A Rails application rather than a gem, read by examples/campfire.
+      url: "https://github.com/basecamp/once-campfire.git",
+      ref: "v1.5.13",
+    },
+    packages: [
+      {
+        name: "campfire",
+        libPath: "app",
+        testPath: "test",
+        compareTests: false,
+        testsExcludedReason: "The app's test/ tree is not ported yet (RFC 0262).",
+      },
+    ],
+  },
+  {
     name: "libyaml",
     origin: {
       type: "git",
