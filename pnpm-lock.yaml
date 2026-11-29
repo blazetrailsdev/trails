@@ -1124,6 +1124,16 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0(supports-color@8.1.1)
 
+  packages/addressable:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/arel:
     dependencies:
       '@blazetrails/activemodel':

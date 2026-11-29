@@ -477,6 +477,8 @@ const alias = {
   ),
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/autolink": path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
+  "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
+  "@blazetrails/addressable": path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
