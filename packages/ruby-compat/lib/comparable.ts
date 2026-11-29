@@ -75,8 +75,13 @@ interface CmpSpelling {
  * (`vendor/ruby/v3.3.11/compar.c:315`), which Rails inherits rather than defines.
  */
 export function cmp(a: unknown, b: unknown): number | null {
-  if (a === null || a === undefined || b === null || b === undefined) {
-    return a === b ? 0 : null;
+  if (a === null || a === undefined) {
+    return b === null || b === undefined ? 0 : null;
+  }
+  if (b === null || b === undefined) {
+    if (isComparable(a)) return a.compareTo(b) ?? null;
+    if (isCmpSpelling(a)) return a.cmp(b) ?? null;
+    return null;
   }
   // `time_cmp`'s `rb_invcmp` arm (vendor/ruby/v3.3.11/time.c:3951): `-(other <=> time)`.
   if (a instanceof Date && !(b instanceof Date) && isComparable(b)) {

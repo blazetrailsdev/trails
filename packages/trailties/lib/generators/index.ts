@@ -28,3 +28,6 @@ export * from "./migration.js";
 export * from "./model-helpers.js";
 export * from "./resource-helpers.js";
 export * as ActiveRecordMigration from "./active-record/migration.js";
+export { ResourceHelpers } from "./resource-helpers.js";
+export { ModelHelpers } from "./model-helpers.js";
+export { ScaffoldControllerGenerator } from "./trails/scaffold-controller/scaffold-controller-generator.js";
