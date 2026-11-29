@@ -1,6 +1,8 @@
+import { Addressable as AddressableSeat } from "./namespaces.js";
 import { ArgumentError, StandardError, TypeError } from "@blazetrails/ruby-compat";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import "./constants.generated.js";
 
 type QueryValue = string | number | boolean | null | undefined | (string | number | boolean)[];
 type QueryPair = [string, QueryValue?];
@@ -422,3 +424,5 @@ export class URI {
     return this.toString();
   }
 }
+
+AddressableSeat.URI = URI;

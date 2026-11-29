@@ -10,26 +10,36 @@ export type BrowserClass = { new (array: Base): Base; isExtend(agent: Base): unk
 
 let ALL: readonly BrowserClass[] | undefined;
 
-export const Browsers = {
-  Security: Object.freeze({
-    N: "none",
-    U: "strong",
-    I: "weak",
-  }) as Readonly<Record<string, string>>,
+import { Browsers as BrowsersSeat } from "./namespaces.js";
 
-  get ALL(): readonly BrowserClass[] {
-    return (ALL ??= Object.freeze([Edge, InternetExplorer, Opera, Chrome, Webkit, Gecko]));
-  },
+export const Browsers = Object.defineProperties(
+  BrowsersSeat,
+  Object.getOwnPropertyDescriptors({
+    Security: Object.freeze({
+      N: "none",
+      U: "strong",
+      I: "weak",
+    }),
 
-  all(): readonly BrowserClass[] {
-    return Browsers.ALL;
-  },
+    get ALL(): readonly BrowserClass[] {
+      return (ALL ??= Object.freeze([Edge, InternetExplorer, Opera, Chrome, Webkit, Gecko]));
+    },
 
-  extend(array: Base): Base {
-    for (const extension of Browsers.all()) {
-      const r = extension.isExtend(array);
-      if (r != null && r !== false) return new extension(array);
-    }
-    return array;
-  },
+    all(): readonly BrowserClass[] {
+      return Browsers.ALL;
+    },
+
+    extend(array: Base): Base {
+      for (const extension of Browsers.all()) {
+        const r = extension.isExtend(array);
+        if (r != null && r !== false) return new extension(array);
+      }
+      return array;
+    },
+  }),
+) as typeof BrowsersSeat & {
+  Security: Readonly<Record<string, string>>;
+  readonly ALL: readonly BrowserClass[];
+  all(): readonly BrowserClass[];
+  extend(array: Base): Base;
 };

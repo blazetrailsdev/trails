@@ -1,3 +1,4 @@
+import { JWA as JWTJWASeat } from "../namespaces.js";
 import type { SigningAlgorithm } from "./signing-algorithm.js";
 
 export class SignerContext {
@@ -13,3 +14,5 @@ export class SignerContext {
     return this.jwa.sign({ ...kwargs, signingKey: this.key });
   }
 }
+
+JWTJWASeat.SignerContext = SignerContext;

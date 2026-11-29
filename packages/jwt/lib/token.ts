@@ -1,3 +1,4 @@
+import { JWT as JWTSeat } from "./namespaces.js";
 import { Base64 } from "./base64.js";
 import { Verifier } from "./claims/verifier.js";
 import { EncodeError } from "./error.js";
@@ -87,3 +88,5 @@ export class Token {
     return this.jwt();
   }
 }
+
+JWTSeat.Token = Token;

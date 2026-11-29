@@ -1,10 +1,13 @@
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError, constSet, TopLevel } from "@blazetrails/ruby-compat";
+import { OperatingSystems } from "./operating-systems.js";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Base } from "./browsers/base.js";
 import { Browsers } from "./browsers.js";
+import { Browsers as BrowsersSeat } from "./namespaces.js";
 import { Comparable } from "./comparable.js";
 import { Version } from "./version.js";
+import "./constants.generated.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`user_agent.rb:51`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface UserAgent extends Included<typeof Comparable> {}
@@ -96,3 +99,9 @@ export class UserAgent {
 }
 
 include(UserAgent, Comparable);
+
+constSet(TopLevel, "UserAgent", UserAgent);
+constSet(UserAgent, "Browsers", BrowsersSeat);
+constSet(UserAgent, "Comparable", Comparable);
+constSet(UserAgent, "OperatingSystems", OperatingSystems);
+constSet(UserAgent, "Version", Version);

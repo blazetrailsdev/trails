@@ -1,3 +1,4 @@
+import { JWA as JWTJWASeat } from "../namespaces.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 
 class UnsupportedAlgorithm extends SigningAlgorithm {
@@ -11,3 +12,5 @@ class UnsupportedAlgorithm extends SigningAlgorithm {
 }
 
 export const Unsupported: SigningAlgorithm = new UnsupportedAlgorithm();
+
+JWTJWASeat.Unsupported = Unsupported;

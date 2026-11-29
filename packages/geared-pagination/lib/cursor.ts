@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { ActiveSupportJSON, isPresent } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
@@ -54,3 +55,5 @@ export class Cursor {
     return Object.hasOwn(this.values, attribute);
   }
 }
+
+GearedPaginationSeat.Cursor = Cursor;

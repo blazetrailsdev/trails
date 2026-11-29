@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { OperatingSystems } from "../operating-systems.js";
 import { UserAgent } from "../user-agent.js";
@@ -82,3 +83,5 @@ export class InternetExplorer extends Base {
     );
   }
 }
+
+BrowsersSeat.InternetExplorer = InternetExplorer;

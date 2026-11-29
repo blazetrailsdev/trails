@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { Browsers } from "../browsers.js";
 import { OperatingSystems } from "../operating-systems.js";
 import { Version } from "../version.js";
@@ -105,3 +106,5 @@ export class Opera extends Base {
     return this.platform() === "Macintosh";
   }
 }
+
+BrowsersSeat.Opera = Opera;

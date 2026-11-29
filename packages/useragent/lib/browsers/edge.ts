@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { OperatingSystems } from "../operating-systems.js";
 import type { Version } from "../version.js";
 import { Base } from "./base.js";
@@ -31,3 +32,5 @@ export class Edge extends Base {
     return this.detectCommentMatch(Edge.OS_REGEXP)?.[0] ?? "";
   }
 }
+
+BrowsersSeat.Edge = Edge;

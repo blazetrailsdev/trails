@@ -1,4 +1,6 @@
+import { JWT as JWTSeat } from "./namespaces.js";
 import { Encode } from "./encode.js";
+import "./constants.generated.js";
 
 export * from "./error.js";
 export { Base64 } from "./base64.js";
@@ -19,4 +21,4 @@ export function encode(
   return new Encode({ payload, key, algorithm, headers: headerFields }).segments();
 }
 
-export const JWT = { encode };
+export const JWT = Object.assign(JWTSeat, { encode });

@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 function toI(value: unknown): number {
   if (typeof value === "number") return Math.trunc(value);
   const n = parseInt(String(value), 10);
@@ -30,3 +31,5 @@ export class Ratios {
     return this.ratios.at(-1)!;
   }
 }
+
+GearedPaginationSeat.Ratios = Ratios;

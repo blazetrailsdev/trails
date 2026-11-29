@@ -1,3 +1,4 @@
+import { WebPush as WebPushSeat } from "./namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbObjId } from "@blazetrails/ruby-compat/object";
 import { WebPush } from "./web-push.js";
@@ -111,3 +112,5 @@ export class VapidKey {
     return this.encode64(bin).replaceAll("=", "");
   }
 }
+
+WebPushSeat.VapidKey = VapidKey;

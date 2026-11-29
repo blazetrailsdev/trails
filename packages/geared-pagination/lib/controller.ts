@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { Concern, extend } from "@blazetrails/activesupport";
 import { Headers } from "./headers.js";
 import { Page } from "./page.js";
@@ -67,3 +68,5 @@ extend(Controller, Concern);
     return Controller.isGearedPage.call(this) ? this.page : null;
   });
 });
+
+GearedPaginationSeat.Controller = Controller;

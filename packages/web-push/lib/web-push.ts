@@ -2,6 +2,8 @@ import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { Request, type RequestOptions, type VapidOptions } from "./request.js";
 import { VapidKey } from "./vapid-key.js";
 import { VERSION } from "./version.js";
+import { WebPush as WebPushSeat } from "./namespaces.js";
+import "./constants.generated.js";
 
 export interface PayloadSendOptions extends RequestOptions {
   message?: string | null;
@@ -11,7 +13,7 @@ export interface PayloadSendOptions extends RequestOptions {
   vapid?: VapidOptions;
 }
 
-export const WebPush = {
+const members = {
   VERSION,
 
   async payloadSend({
@@ -57,6 +59,11 @@ export const WebPush = {
     };
   },
 };
+
+export const WebPush = Object.defineProperties(
+  WebPushSeat,
+  Object.getOwnPropertyDescriptors(members),
+) as typeof WebPushSeat & typeof members;
 
 export { Encryption } from "./encryption.js";
 export * from "./errors.js";

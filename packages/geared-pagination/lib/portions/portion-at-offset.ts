@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "../namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { Ratios } from "../ratios.js";
 
@@ -45,3 +46,5 @@ export class PortionAtOffset {
     return `${this.pageNumber()}:${this.ratios.cacheKey()}`;
   }
 }
+
+GearedPaginationSeat.PortionAtOffset = PortionAtOffset;

@@ -1,3 +1,4 @@
+import { JWT as JWTSeat } from "./namespaces.js";
 import { Token } from "./token.js";
 
 export class Encode {
@@ -22,3 +23,5 @@ export class Encode {
     return this.token.jwt();
   }
 }
+
+JWTSeat.Encode = Encode;

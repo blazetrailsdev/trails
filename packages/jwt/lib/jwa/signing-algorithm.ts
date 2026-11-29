@@ -1,3 +1,4 @@
+import { JWA as JWTJWASeat } from "../namespaces.js";
 import { EncodeError, VerificationKeyError } from "../error.js";
 
 const algorithms: Record<string, SigningAlgorithm> = {};
@@ -38,3 +39,5 @@ export abstract class SigningAlgorithm {
     throw new EncodeError(message);
   }
 }
+
+JWTJWASeat.SigningAlgorithm = SigningAlgorithm;

@@ -1,3 +1,4 @@
+import { WebPush as WebPushSeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
@@ -108,3 +109,5 @@ export const Encryption = {
     return value == null || (value as { length: number }).length === 0;
   },
 };
+
+WebPushSeat.Encryption = Encryption;

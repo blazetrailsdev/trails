@@ -1,3 +1,4 @@
+import { Claims as JWTClaimsSeat } from "../namespaces.js";
 import { InvalidPayload } from "../error.js";
 
 const NUMERIC_CLAIMS = Object.freeze(["exp", "iat", "nbf"]);
@@ -26,3 +27,5 @@ export class Numeric {
     throw new InvalidPayload(`${claim} claim must be a Numeric value but it is a ${klass}`);
   }
 }
+
+JWTClaimsSeat.Numeric = Numeric;

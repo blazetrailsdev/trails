@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { URI } from "@blazetrails/addressable";
 import type { Page } from "./page.js";
 
@@ -64,3 +65,5 @@ export class Headers {
     return uri.toString();
   }
 }
+
+GearedPaginationSeat.Headers = Headers;

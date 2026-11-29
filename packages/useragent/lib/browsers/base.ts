@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { NoMethodError } from "@blazetrails/ruby-compat";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { basicObjRespondTo, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -169,3 +170,5 @@ export class Base extends Array<UserAgent> {
 }
 
 include(Base, Comparable);
+
+BrowsersSeat.Base = Base;

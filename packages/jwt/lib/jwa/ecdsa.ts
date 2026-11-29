@@ -1,3 +1,4 @@
+import { JWA as JWTJWASeat } from "../namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { DigestClass } from "@blazetrails/ruby-compat/digest";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
@@ -167,3 +168,5 @@ export class Ecdsa extends SigningAlgorithm {
 for (const v of Object.values(NAMED_CURVES)) {
   SigningAlgorithm.registerAlgorithm(new Ecdsa(v.algorithm, v.digest));
 }
+
+JWTJWASeat.Ecdsa = Ecdsa;

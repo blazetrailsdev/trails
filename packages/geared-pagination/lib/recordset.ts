@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { Cursor } from "./cursor.js";
 import { Order } from "./order.js";
@@ -74,3 +75,5 @@ export class Recordset {
     return Cursor.fromParam(param as string | null);
   }
 }
+
+GearedPaginationSeat.Recordset = Recordset;

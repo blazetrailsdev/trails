@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { Browsers } from "../browsers.js";
 import { OperatingSystems } from "../operating-systems.js";
 import { UserAgent } from "../user-agent.js";
@@ -148,3 +149,5 @@ export class Webkit extends Base {
     return application.comment![3] ?? null;
   }
 }
+
+BrowsersSeat.Webkit = Webkit;

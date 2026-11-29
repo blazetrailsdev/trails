@@ -1,3 +1,4 @@
+import { JWT as JWTSeat } from "./namespaces.js";
 export class JSON {
   static generate(data: unknown): string {
     return globalThis.JSON.stringify(data);
@@ -7,3 +8,5 @@ export class JSON {
     return globalThis.JSON.parse(data);
   }
 }
+
+JWTSeat.JSON = JSON;

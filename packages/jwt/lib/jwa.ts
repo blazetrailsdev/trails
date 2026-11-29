@@ -1,10 +1,11 @@
+import { JWA as JWTJWASeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import "./jwa/ecdsa.js";
 import { SignerContext } from "./jwa/signer-context.js";
 import { SigningAlgorithm } from "./jwa/signing-algorithm.js";
 import { Unsupported } from "./jwa/unsupported.js";
 
-export const JWA = {
+const JWAMembers = {
   resolve(algorithm: string | SigningAlgorithm | null | undefined): SigningAlgorithm {
     if (typeof algorithm === "string") return JWA.find(algorithm);
 
@@ -37,3 +38,8 @@ export const JWA = {
     return SigningAlgorithm.find(algo) ?? Unsupported;
   },
 };
+
+export const JWA = Object.defineProperties(
+  JWTJWASeat,
+  Object.getOwnPropertyDescriptors(JWAMembers),
+) as typeof JWTJWASeat & typeof JWAMembers;

@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { GearedPagination } from "./geared-pagination.js";
 import type { PortionAtCursor } from "./portions/portion-at-cursor.js";
@@ -63,3 +64,5 @@ export class Page {
     return `page/${this.portion.cacheKey()}`;
   }
 }
+
+GearedPaginationSeat.Page = Page;

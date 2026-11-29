@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { OperatingSystems } from "../operating-systems.js";
 import { Browsers } from "../browsers.js";
 import type { Version } from "../version.js";
@@ -75,3 +76,5 @@ export class Gecko extends Base {
     return null;
   }
 }
+
+BrowsersSeat.Gecko = Gecko;

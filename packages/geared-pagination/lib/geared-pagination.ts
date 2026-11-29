@@ -1,9 +1,11 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { Deprecation } from "@blazetrails/activesupport";
 import { VERSION } from "./version.js";
+import "./constants.generated.js";
 
 let deprecator: Deprecation | undefined;
 
-export const GearedPagination = {
+const GearedPaginationMembers = {
   VERSION,
 
   isRails71(): boolean {
@@ -14,6 +16,11 @@ export const GearedPagination = {
     return (deprecator ??= new Deprecation(VERSION, "GearedPagination"));
   },
 };
+
+export const GearedPagination = Object.defineProperties(
+  GearedPaginationSeat,
+  Object.getOwnPropertyDescriptors(GearedPaginationMembers),
+) as typeof GearedPaginationSeat & typeof GearedPaginationMembers;
 
 export { Controller } from "./controller.js";
 export { Cursor } from "./cursor.js";

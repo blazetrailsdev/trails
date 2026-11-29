@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "../namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { ArgumentError, NotImplementedError } from "@blazetrails/ruby-compat";
 import { Cursor } from "../cursor.js";
@@ -204,3 +205,5 @@ export class PortionAtCursor {
     return this.orders.map((order) => order.attribute);
   }
 }
+
+GearedPaginationSeat.PortionAtCursor = PortionAtCursor;

@@ -1,3 +1,4 @@
+import { Claims as JWTClaimsSeat } from "../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { Numeric } from "./numeric.js";
 
@@ -37,3 +38,5 @@ export const Verifier = {
     return null;
   },
 };
+
+JWTClaimsSeat.Verifier = Verifier;

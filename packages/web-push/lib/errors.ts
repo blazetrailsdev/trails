@@ -1,3 +1,4 @@
+import { WebPush as WebPushSeat } from "./namespaces.js";
 import { RuntimeError } from "@blazetrails/ruby-compat";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 
@@ -36,3 +37,13 @@ export class PayloadTooLarge extends ResponseError {}
 export class TooManyRequests extends ResponseError {}
 
 export class PushServiceError extends ResponseError {}
+
+WebPushSeat.Error = Error;
+WebPushSeat.ConfigurationError = ConfigurationError;
+WebPushSeat.ResponseError = ResponseError;
+WebPushSeat.InvalidSubscription = InvalidSubscription;
+WebPushSeat.ExpiredSubscription = ExpiredSubscription;
+WebPushSeat.Unauthorized = Unauthorized;
+WebPushSeat.PayloadTooLarge = PayloadTooLarge;
+WebPushSeat.TooManyRequests = TooManyRequests;
+WebPushSeat.PushServiceError = PushServiceError;

@@ -1,3 +1,4 @@
+import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { OperatingSystems } from "../operating-systems.js";
 import type { UserAgent } from "../user-agent.js";
 import { Version } from "../version.js";
@@ -78,3 +79,5 @@ export class Chrome extends Base {
     return application.comment![3] ?? null;
   }
 }
+
+BrowsersSeat.Chrome = Chrome;

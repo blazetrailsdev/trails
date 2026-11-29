@@ -1,3 +1,4 @@
+import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 
@@ -60,3 +61,5 @@ export class Order {
     );
   }
 }
+
+GearedPaginationSeat.Order = Order;

@@ -1,3 +1,4 @@
+import { WebPush as WebPushSeat } from "./namespaces.js";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -253,3 +254,5 @@ export class Request {
     }
   }
 }
+
+WebPushSeat.Request = Request;
