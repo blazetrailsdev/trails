@@ -461,16 +461,16 @@ function skipMirrorCandidates(rubyName: string): string[] | null {
   return candidates.length > 0 ? candidates : null;
 }
 
+function isRubyPrivate(m: MethodInfo): boolean {
+  return m.internal === true || (m.visibility !== undefined && m.visibility !== "public");
+}
+
 /**
  * `rubyMethodToTs` for any method, falling back to `skipMirrorCandidates` for
  * the names it refuses, plus the quoted-literal spelling of a `?` method
  * (`get "debug?"`) — the most faithful port, which the base mapper offers only
  * when it can see the Ruby siblings.
  */
-function isRubyPrivate(m: MethodInfo): boolean {
-  return m.internal === true || (m.visibility !== undefined && m.visibility !== "public");
-}
-
 function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
   const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
   if (!all) return null;
