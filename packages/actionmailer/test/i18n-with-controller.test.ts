@@ -8,6 +8,8 @@ import {
 } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { Time } from "@blazetrails/date";
 import { SMTP, type Message } from "@blazetrails/mail";
+import { TopLevel } from "@blazetrails/activesupport";
+import { constSet } from "@blazetrails/ruby-compat";
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "../lib/base.js";
 import type { MessageDelivery } from "../lib/message-delivery.js";
@@ -49,7 +51,7 @@ class TestController extends ActionController.Base {
     await this.render({ plain: `Mail sent - Subject: ${email.subject()}` });
   }
 }
-void TestController;
+constSet(TopLevel, "TestController", TestController);
 
 const Routes = new RouteSet();
 Routes.draw(function () {
@@ -59,12 +61,16 @@ Routes.draw(function () {
 });
 
 class RoutedRackApp {
-  readonly routes: RouteSet;
+  _routes: RouteSet;
   private _stack: { call(env: unknown): unknown };
 
   constructor(routes: RouteSet, blk?: (stack: MiddlewareStack) => void) {
-    this.routes = routes;
-    this._stack = new MiddlewareStack(blk).build(this.routes) as { call(env: unknown): unknown };
+    this._routes = routes;
+    this._stack = new MiddlewareStack(blk).build(this._routes) as { call(env: unknown): unknown };
+  }
+
+  routes(): RouteSet {
+    return this._routes;
   }
 
   call(env: unknown) {
@@ -96,12 +102,11 @@ describe("ActionMailerI18nWithControllerTest", () => {
     I18n.setLocale(I18n.defaultLocale());
   });
 
-  // BLOCKED: stub-any-instance-does-not-intercept-js-new
-  it.skip("send mail", async () => {
+  it("send mail", async () => {
     await stubAnyInstance(SMTP, { instance: new SMTP({}) }, async (instance) => {
       await assertCalled(instance, "deliverBang", null, {}, async () => {
         await t.withTranslation("de", { email_subject: "[Anmeldung] Willkommen" }, async () => {
-          await t.get("/test/send_mail");
+          await t.get("/test/sendMail");
           expect(t.response.body).toBe("Mail sent - Subject: [Anmeldung] Willkommen");
         });
       });

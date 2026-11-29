@@ -94,8 +94,7 @@ describe("ActionMailerCallbacksTest", () => {
     expect(CallbackMailer.rescueFromError).toBeTruthy();
   });
 
-  // BLOCKED: stub-any-instance-does-not-intercept-js-new
-  it.skip("around_deliver is called before rescue_from on deliver! exceptions", async () => {
+  it("around_deliver is called before rescue_from on deliver! exceptions", async () => {
     CallbackMailer.aroundHandlesError = true;
 
     stubAnyInstance(TestMailer, { instance: new TestMailer({}) }, (instance) => {
