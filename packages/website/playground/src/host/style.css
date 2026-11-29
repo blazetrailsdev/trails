@@ -500,6 +500,29 @@ body.resizing {
   #browser {
     height: 100%;
   }
+  header {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+  header h1 span,
+  header .spacer {
+    display: none;
+  }
+  #status {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #example {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40vw;
+  }
+  #run {
+    flex: none;
+  }
 }
 #console details {
   color: var(--code-muted);
@@ -543,6 +566,11 @@ body.resizing {
   background: none;
   color: inherit;
   font: 13px var(--mono);
+}
+#generator-list .loading {
+  padding: 0.25rem 0.4rem;
+  color: var(--muted);
+  font-size: 13px;
 }
 #generator-list button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
