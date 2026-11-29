@@ -163,6 +163,25 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    `pnpm parity:api:returns --gate --tighten`; there is no reseed. Without
    `--gate` the command is the report-only caller-read audit.
 
+   **Can a consumer import it?**
+
+   ```bash
+   pnpm parity:api:exports   # the exports ratchet (RFC 0260)
+   ```
+
+   counts, per package, each top-level class, module, function or constant in
+   a Rails-matched file that no `exports` entry of the package's
+   `package.json` reaches (a `*` target names every file it matches),
+   against `scripts/api-compare/unexported-mark.json`. A name is reached when
+   an entry exports it, through `export *` / `export { … } from` /
+   `export * as` or a re-exported import, or when a loaded file seats it on a
+   namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
+   function is reached through its host: its file's class or module is
+   reached and the file names the function again. `javascriptIncludeTag`
+   before trails#10792 is the shape. Only-shrink: the fix is the export,
+   never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
+   is no reseed.
+
 4. **Did you add any public TS name?** `pnpm parity:api:extra --package <pkg>` — it
    lists every public TS method, getter, class, and top-level function in a
    Rails-matched file with no Ruby counterpart. Anything you added and can't

@@ -272,28 +272,30 @@ export class Application extends Engine {
     return initializers;
   }
 
-  rakeTasks(block: TrailtieBlock): void {
-    (this.constructor as typeof Application).rakeTasks(block);
+  rakeTasks(block: TrailtieBlock): ReturnType<typeof Application.rakeTasks> {
+    return (this.constructor as typeof Application).rakeTasks(block);
   }
 
-  initializer(...args: Parameters<typeof Application.initializer>): void {
-    (this.constructor as typeof Application).initializer(...args);
+  initializer(
+    ...args: Parameters<typeof Application.initializer>
+  ): ReturnType<typeof Application.initializer> {
+    return (this.constructor as typeof Application).initializer(...args);
   }
 
-  runner(blk: TrailtieBlock): void {
-    (this.constructor as typeof Application).runner(blk);
+  runner(blk: TrailtieBlock): ReturnType<typeof Application.runner> {
+    return (this.constructor as typeof Application).runner(blk);
   }
 
-  console(blk: TrailtieBlock): void {
-    (this.constructor as typeof Application).console(blk);
+  console(blk: TrailtieBlock): ReturnType<typeof Application.console> {
+    return (this.constructor as typeof Application).console(blk);
   }
 
-  generators(blk: TrailtieBlock): void {
-    (this.constructor as typeof Application).generators(blk);
+  generators(blk: TrailtieBlock): ReturnType<typeof Application.generators> {
+    return (this.constructor as typeof Application).generators(blk);
   }
 
-  server(blk: TrailtieBlock): void {
-    (this.constructor as typeof Application).server(blk);
+  server(blk: TrailtieBlock): ReturnType<typeof Application.server> {
+    return (this.constructor as typeof Application).server(blk);
   }
 
   isolateNamespace(mod: Parameters<typeof Application.isolateNamespace>[0]): void {
