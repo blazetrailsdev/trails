@@ -149,12 +149,28 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
           class Other
             def initialize; @other = 1; end
           end
+          module Concern
+            attr_writer :w
+            attr_accessor :acc
+            attr_internal :internal
+            attr_reader :only_read
+            included do
+              def from_included; @inc = 1; end
+            end
+            define_method(:dm) { @dm = 1 }
+            def strings
+              instance_variable_set(:"@dsym", 1)
+              instance_variable_set("@str", 1)
+              instance_variable_set("@#{x}", 1)
+            end
+          end
         `,
       },
       "ivars",
     );
     expect(ivars["Core"]).toEqual(["a", "b", "c", "new_record", "readonly", "strict_loading_mode"]);
     expect(ivars["Other"]).toEqual(["other"]);
+    expect(ivars["Concern"]).toEqual(["_internal", "acc", "dm", "dsym", "inc", "str", "w"]);
   });
 
   it("does not file a def on a constant's object as a class method", () => {

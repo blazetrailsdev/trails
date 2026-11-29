@@ -508,8 +508,9 @@ neither is an error.
    keeps the Rails identifier, camelCased. **Ported a Ruby predicate?**
    `pnpm parity:api:predicates` (RFC 0156): `foo?` is `isFoo` (or a
    boolean-typed member), never a value-typed `foo`.
-   **Added or renamed a `?` or `_` name?** `pnpm parity:api:naming-shape`
-   (RFC 0208, § "A `?` or `_` in a name"): no file's debt count may rise.
+   **Added or renamed a `?` or `_` name?** Follow § "A `?` or `_` in a
+   name"; its gate, `pnpm parity:api:naming-shape`, lands with story
+   `naming-shape-merge-base-gate` and is not runnable yet.
 4. **Added a public TS name?** `pnpm parity:api:extra --package <pkg>` lists
    names with no Ruby counterpart: delete it, fold it into the ported method,
    or receipt it with `@noRailsEquivalent`. Never defer it to an allowlist.
@@ -863,9 +864,12 @@ new decision to argue.
 ## A `?` or `_` in a name (RFC 0208)
 
 One rule decides when a TS name may carry a `?`, a leading or trailing `_`, a
-snake_case segment or a JS protocol name. `pnpm parity:api:naming-shape`
-labels every declaration with the shape below and holds each file's debt count
-against the same file at the merge-base, as `parity:api:sends` does.
+snake_case segment or a JS protocol name. Its gate,
+`pnpm parity:api:naming-shape`, lands with story
+`naming-shape-merge-base-gate`: it will label every declaration with the shape
+below and hold each file's debt count against the same file at the
+merge-base, as `parity:api:sends` does. Until then the rule is enforced by
+review.
 
 1. **`foo?`** is `isFoo`, `hasFoo` (`HAS_PREDICATE_ALIASES` /
    `PLURAL_PREDICATE_ALIASES` in `scripts/parity/conventions.ts`), or bare
