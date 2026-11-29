@@ -1,3 +1,4 @@
+import "../constants.file-store.generated.js";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "../namespaces.js";
 import { Dir } from "@blazetrails/ruby-compat/dir";

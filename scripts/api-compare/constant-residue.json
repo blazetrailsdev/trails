@@ -696,7 +696,7 @@
     }
   },
   "activesupport": {
-    "rows": 202,
+    "rows": 204,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
