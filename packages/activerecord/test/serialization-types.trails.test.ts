@@ -74,3 +74,46 @@ describe("render({ json }) body types", () => {
     }).toBeFunction();
   });
 });
+
+class Override extends Base {
+  declare id: number;
+  override asJson() {
+    return { id: this.id };
+  }
+}
+
+describe("typed asJson", () => {
+  it("types only: and a root: literal", () => {
+    expectTypeOf((post: Post) => {
+      expectTypeOf(post.asJson({ only: ["id"] })).toExtend<{ id: number }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: "post" })).toExtend<{
+        post: { id: number };
+      }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: false })).toExtend<{ id: number }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: true })).toExtend<
+        Record<string, { id: number }>
+      >();
+    }).toBeFunction();
+  });
+
+  it("types a boolean root: as either arm", () => {
+    expectTypeOf((post: Post, root: boolean) => {
+      expectTypeOf(post.asJson({ only: ["id"], root })).toExtend<
+        { id: number } | Record<string, { id: number }>
+      >();
+    }).toBeFunction();
+  });
+
+  it("rejects a misspelled only: key", () => {
+    expectTypeOf((post: Post) => {
+      // @ts-expect-error "idd" is not an attribute of Post
+      post.asJson({ only: ["idd"] });
+    }).toBeFunction();
+  });
+
+  it("lets a subclass override asJson with a concrete return", () => {
+    expectTypeOf((record: Override) => {
+      expectTypeOf(record.asJson()).toEqualTypeOf<{ id: number }>();
+    }).toBeFunction();
+  });
+});
