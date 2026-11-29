@@ -117,7 +117,7 @@ function importMetaPaths(): Plugin {
       const filename = `${FRAMEWORK_ROOT}/${match[1]}/${match[2]}`;
       const dirname = filename.slice(0, filename.lastIndexOf("/"));
       return code.replace(
-        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\bimport\.meta\.(dirname|filename)\b/g,
+        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\$])*`)|\bimport\.meta\.(dirname|filename)\b/g,
         (whole, literal: string | undefined, prop: string) =>
           literal !== undefined
             ? whole
