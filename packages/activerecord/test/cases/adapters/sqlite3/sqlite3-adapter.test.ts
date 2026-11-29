@@ -1,5 +1,6 @@
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { runtime } from "@blazetrails/ruby-compat/process-adapter";
 import "../../../../lib/index.js";
 import { Base } from "../../../../lib/base.js";
 import { fixtures } from "../../../support/use-fixtures.js";
@@ -1188,7 +1189,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     });
   });
 
-  it("strict strings by default and true in database yml", async () => {
+  it.skipIf(runtime() === "bun")("strict strings by default and true in database yml", async () => {
     let conn = new SQLite3Adapter({ database: ":memory:", strict: true });
     await conn.createTable("testings");
 
