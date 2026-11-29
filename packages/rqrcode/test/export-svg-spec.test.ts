@@ -147,7 +147,7 @@ describe("Export::SVG", () => {
 
     it("includes XML declaration when standalone is true (default)", () => {
       const svg = new QRCode("test").asSvg();
-      expect(svg).toMatch(/^<\?xml version="1\.0" standalone="yes"\?>/);
+      expect(svg).toStartWith('<?xml version="1.0" standalone="yes"?>');
     });
 
     it("includes required SVG namespace attributes", () => {
@@ -159,7 +159,7 @@ describe("Export::SVG", () => {
 
     it("closes SVG tag properly", () => {
       const svg = new QRCode("test").asSvg();
-      expect(svg).toMatch(/<\/svg>$/);
+      expect(svg).toEndWith("</svg>");
     });
   });
 
