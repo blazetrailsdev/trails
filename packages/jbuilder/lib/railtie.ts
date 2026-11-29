@@ -24,5 +24,18 @@ export class Railtie extends Trailtie {
         this.helperMethod("viewCacheDependencies");
       });
     });
+
+    this.generators(async (app) => {
+      const { Generators } = TopLevel.Trails as unknown as {
+        Generators: {
+          configureBang(config: unknown): void;
+          hiddenNamespaces(): string[];
+        };
+      };
+      Generators.configureBang((app as { config: { generators(): unknown } }).config.generators());
+      const hidden = Generators.hiddenNamespaces();
+      hidden.splice(0, hidden.length, ...new Set(hidden));
+      await import("./generators/trails/scaffold-controller-generator.js");
+    });
   }
 }

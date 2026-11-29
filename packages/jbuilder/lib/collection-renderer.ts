@@ -26,7 +26,7 @@ export class ScopedIterator extends SimpleDelegator {
   async eachWithInfo(
     block: (object: unknown, info: IterationVariables) => Promise<void>,
   ): Promise<void> {
-    await (this.__getobj__() as EachWithInfo).eachWithInfo(async (object, info) => {
+    return await (this.__getobj__() as EachWithInfo).eachWithInfo(async (object, info) => {
       await this._scope(() => block(object, info));
     });
   }

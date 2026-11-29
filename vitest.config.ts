@@ -882,6 +882,8 @@ export default defineConfig({
             "packages/actiontext/**",
             "packages/turbo/**",
             "packages/trailties/**",
+            "packages/jbuilder/test/jbuilder-generator.test.ts",
+            "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
             "packages/et-orbi/**",
             "packages/raabro/**",
@@ -946,6 +948,8 @@ export default defineConfig({
             "packages/actionmailbox/test/generators/**/*.test.ts",
             "packages/actiontext/test/generators/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
+            "packages/jbuilder/test/jbuilder-generator.test.ts",
+            "packages/jbuilder/test/scaffold-*.test.ts",
           ],
           exclude: process.env.TRAILTIES_EXCLUDE
             ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]

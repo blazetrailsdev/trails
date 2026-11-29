@@ -13,6 +13,8 @@ import {
   rbClassNewInstance,
 } from "@blazetrails/ruby-compat";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { File } from "@blazetrails/ruby-compat/file";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { isStruct } from "@blazetrails/ruby-compat/struct";
 import { Blank } from "./blank.js";
 import { ArrayError, MergeError, NullError } from "./errors.js";
@@ -345,3 +347,6 @@ Object.setPrototypeOf(
 );
 
 constSet(TopLevel, "Jbuilder", Jbuilder);
+
+const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
+if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);
