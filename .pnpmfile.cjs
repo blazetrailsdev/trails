@@ -17,7 +17,12 @@ function pin(pkg, version) {
   pkg.dependencies = { ...pkg.dependencies, typescript: version };
 }
 
+const TS5_DEPENDENCY_CONSUMERS = [/^ts-json-schema-generator$/];
+
 function readPackage(pkg) {
+  if (TS5_DEPENDENCY_CONSUMERS.some((re) => re.test(pkg.name))) {
+    pkg.dependencies = { ...pkg.dependencies, typescript: TS5 };
+  }
   if (!pkg.peerDependencies?.typescript) return pkg;
   if (TS6_PEER_CONSUMERS.some((re) => re.test(pkg.name))) pin(pkg, TS6);
   else if (TS5_PEER_CONSUMERS.some((re) => re.test(pkg.name))) pin(pkg, TS5);

@@ -1,4 +1,4 @@
-import ts from "typescript-6";
+import ts from "typescript-5";
 import {
   SchemaGenerator,
   createFormatter,
@@ -22,13 +22,16 @@ export interface OpenapiResult {
   warnings: string[];
 }
 
-interface Render {
+interface Pending {
+  responses: Record<string, unknown>;
   status: string;
-  type: ts.Type;
+  aliases: { alias: string; text: string }[];
+  where: string;
 }
 
 const VIRTUAL = "__trails_openapi__.ts";
 const IMPORT_TYPE = /import\("([^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
+const OPTIONAL = /\([^()]*\)/;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
 export class OpenapiFormatter {
@@ -52,8 +55,8 @@ export function openapiDocument(
 ): OpenapiResult {
   const checker = program.getTypeChecker();
   const warnings: string[] = [];
-  const pending: { op: Record<string, unknown>; status: string; alias: string }[] = [];
-  const aliases: string[] = [];
+  const pending: Pending[] = [];
+  const sources: string[] = [];
   const paths: Record<string, Record<string, unknown>> = {};
 
   for (const route of routes) {
@@ -62,35 +65,34 @@ export function openapiDocument(
     if (hash === -1) continue;
     const controller = endpoint.slice(0, hash);
     const action = endpoint.slice(hash + 1);
+    const where = `${camelize(controller)}Controller#${camelize(action, false)}`;
     const method = findAction(program, controller, action);
-    const renders = method ? findRenders(checker, method) : [];
+    const renders = method ? findRenders(checker, method) : new Map<string, ts.Type[]>();
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
     const parameters = pathParameters(route.path);
     if (parameters.length > 0) op.parameters = parameters;
-    for (const render of renders) {
-      const text = checker.typeToString(
-        render.type,
-        undefined,
-        ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
-      );
-      if (UNTYPED.has(text) || render.type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
-        warnings.push(
-          `${camelize(controller)}Controller#${camelize(action, false)}: json body is untyped (${text})`,
+    for (const [status, types] of renders) {
+      const aliases: Pending["aliases"] = [];
+      for (const type of types) {
+        const text = checker.typeToString(
+          type,
+          undefined,
+          ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
         );
-        responses[render.status] = {
-          description: render.status,
-          content: { "application/json": {} },
-        };
-        continue;
+        if (UNTYPED.has(text) || type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+          warnings.push(`${where}: json body is untyped (${text})`);
+          aliases.length = 0;
+          break;
+        }
+        const alias = `T${sources.length}`;
+        sources.push(`export type ${alias} = ${text.replace(IMPORT_TYPE, 'import("$1.js")')};`);
+        aliases.push({ alias, text });
       }
-      const alias = `T${aliases.length}`;
-      aliases.push(`export type ${alias} = ${text.replace(IMPORT_TYPE, 'import("$1.js")')};`);
-      pending.push({ op, status: render.status, alias });
+      responses[status] = { description: status, content: { "application/json": {} } };
+      if (aliases.length > 0) pending.push({ responses, status, aliases, where });
     }
-    if (Object.keys(responses).length === 0 && renders.length === 0) {
-      responses.default = { description: "default" };
-    }
+    if (renders.size === 0) responses.default = { description: "default" };
     for (const verb of route.verb.split("|")) {
       if (verb === "") continue;
       (paths[openapiPath(route.path)] ??= {})[verb.toLowerCase()] = op;
@@ -98,12 +100,16 @@ export function openapiDocument(
   }
 
   if (pending.length > 0) {
-    const schemas = generateSchemas(program, aliases.join("\n"));
-    for (const { op, status, alias } of pending) {
-      (op.responses as Record<string, unknown>)[status] = {
-        description: status,
-        content: { "application/json": { schema: schemas[alias] } },
-      };
+    const schemas = generateSchemas(program, sources.join("\n"));
+    for (const { responses, status, aliases, where } of pending) {
+      const unnamed = aliases.find(({ alias }) => schemas[alias] === undefined);
+      if (unnamed) {
+        warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
+        continue;
+      }
+      const [first, ...rest] = aliases.map(({ alias }) => schemas[alias]);
+      const schema = rest.length === 0 ? first : { oneOf: [first, ...rest] };
+      responses[status] = { description: status, content: { "application/json": { schema } } };
     }
   }
 
@@ -116,9 +122,11 @@ function findAction(
   action: string,
 ): ts.MethodDeclaration | undefined {
   const className = `${camelize(controller.split("/").at(-1)!)}Controller`;
+  const file = `/controllers/${controller.replace(/_/g, "-")}-controller`;
   const methodName = camelize(action, false);
   for (const sourceFile of program.getSourceFiles()) {
     if (sourceFile.isDeclarationFile) continue;
+    if (sourceFile.fileName.replace(/\.[cm]?[jt]s$/, "").endsWith(file) === false) continue;
     for (const statement of sourceFile.statements) {
       if (!ts.isClassDeclaration(statement) || statement.name?.text !== className) continue;
       for (const member of statement.members) {
@@ -131,12 +139,17 @@ function findAction(
   return undefined;
 }
 
-function findRenders(checker: ts.TypeChecker, method: ts.MethodDeclaration): Render[] {
-  const renders = new Map<string, Render>();
+function findRenders(
+  checker: ts.TypeChecker,
+  method: ts.MethodDeclaration,
+): Map<string, ts.Type[]> {
+  const renders = new Map<string, ts.Type[]>();
   const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
       node.expression.name.text === "render" &&
       node.arguments.length > 0 &&
       ts.isObjectLiteralExpression(node.arguments[0])
@@ -148,14 +161,17 @@ function findRenders(checker: ts.TypeChecker, method: ts.MethodDeclaration): Ren
         if (prop.name.text === "json") json = prop.initializer;
         if (prop.name.text === "status") status = statusCode(prop.initializer);
       }
-      if (json && !renders.has(status)) {
-        renders.set(status, { status, type: checker.getTypeAtLocation(json) });
+      if (json) {
+        const type = checker.getTypeAtLocation(json);
+        const types = renders.get(status) ?? [];
+        if (!types.includes(type)) types.push(type);
+        renders.set(status, types);
       }
     }
     ts.forEachChild(node, visit);
   };
-  if (method.body) visit(method.body);
-  return [...renders.values()];
+  if (method.body) ts.forEachChild(method.body, visit);
+  return renders;
 }
 
 function statusCode(node: ts.Expression): string {
@@ -165,7 +181,9 @@ function statusCode(node: ts.Expression): string {
 }
 
 function openapiPath(path: string): string {
-  return path.replace(/\(\.:format\)$/, "").replace(/[:*](\w+)/g, "{$1}");
+  let required = path;
+  while (OPTIONAL.test(required)) required = required.replace(OPTIONAL, "");
+  return required.replace(/[:*](\w+)/g, "{$1}");
 }
 
 function pathParameters(path: string): Record<string, unknown>[] {
@@ -209,8 +227,16 @@ function generateSchemas(program: ts.Program, source: string): Record<string, Sc
     config,
   );
   const schemas: Record<string, Schema> = {};
-  for (const statement of typed.getSourceFile(fileName)!.statements) {
+  const sourceFile = typed.getSourceFile(fileName)!;
+  const unresolved = new Set(
+    ts
+      .getPreEmitDiagnostics(typed, sourceFile)
+      .map((d) => sourceFile.getLineAndCharacterOfPosition(d.start ?? 0).line),
+  );
+  for (const statement of sourceFile.statements) {
     if (!ts.isTypeAliasDeclaration(statement)) continue;
+    if (unresolved.has(sourceFile.getLineAndCharacterOfPosition(statement.getStart()).line))
+      continue;
     const {
       $schema: _,
       definitions,

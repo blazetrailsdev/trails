@@ -4,7 +4,7 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-pnpmfileChecksum: sha256-m94al5RXbZmYyJTzF/8YZUmYuQ2kyYUM2tKx/sZyXyY=
+pnpmfileChecksum: sha256-m4tMpKiDALayT4uXy4+lLpG/e9f129GM6FyiPdmt3mI=
 
 patchedDependencies:
   vite-node@3.2.4: abca2a4290af4785436bab54bffbe5bdac965e7dfee989301ca0a8ebc6b07510
@@ -1873,9 +1873,6 @@ importers:
       typescript-5:
         specifier: npm:typescript@5.9.3
         version: typescript@5.9.3
-      typescript-6:
-        specifier: npm:typescript@6.0.3
-        version: typescript@6.0.3
     devDependencies:
       '@blazetrails/actionpack':
         specifier: workspace:*
@@ -14296,7 +14293,7 @@ snapshots:
       normalize-path: 3.0.0
       safe-stable-stringify: 2.5.0
       tslib: 2.9.1
-      typescript: 6.0.3
+      typescript: 5.9.3
 
   ts-morph@28.0.0:
     dependencies:

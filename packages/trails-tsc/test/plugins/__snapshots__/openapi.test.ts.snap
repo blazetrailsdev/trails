@@ -8,6 +8,31 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/posts": {
+      "get": {
+        "operationId": "admin/posts#index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "count": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "count",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts": {
       "get": {
         "operationId": "posts#index",
@@ -118,6 +143,19 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/posts/feed": {
+      "get": {
+        "operationId": "posts#feed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts/{id}": {
       "delete": {
         "operationId": "posts#destroy",
@@ -157,34 +195,49 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "id": {
-                      "type": "number",
-                    },
-                    "publishedAt": {
-                      "type": [
-                        "string",
-                        "null",
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "title",
                       ],
+                      "type": "object",
                     },
-                    "status": {
-                      "enum": [
-                        "draft",
-                        "published",
+                    {
+                      "properties": {
+                        "id": {
+                          "type": "number",
+                        },
+                        "publishedAt": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "published",
+                          ],
+                          "type": "string",
+                        },
+                        "title": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "status",
+                        "publishedAt",
                       ],
-                      "type": "string",
+                      "type": "object",
                     },
-                    "title": {
-                      "type": "string",
-                    },
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "status",
-                    "publishedAt",
                   ],
-                  "type": "object",
                 },
               },
             },
