@@ -65,5 +65,5 @@ curl -fsS "http://localhost:$PORT/posts" | grep -q "<h1>Posts</h1>"
 kill -INT "$SERVER"; wait "$SERVER" || true
 trap - EXIT
 
-bun --bun run test
+$TRAILS test
 echo "generated app ran under bun"
