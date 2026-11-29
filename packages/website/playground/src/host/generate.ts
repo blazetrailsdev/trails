@@ -1,4 +1,4 @@
-import type { GeneratorInfo } from "../runtime/generate.ts";
+import type { GeneratorInfo } from "@blazetrails/browser-runtime/generate.ts";
 
 type Hooks = {
   ask<T>(type: string, extra?: Record<string, unknown>): Promise<T>;

@@ -317,6 +317,37 @@ try {
   await see("h1", "Edited posts");
   await shot("phone");
   console.log("at phone width the page is the running app alone");
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
+  const monacoRequests = [];
+  phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
+  const small = await phone.newPage();
+  await small.goto(url);
+  await small
+    .locator("#status", { hasText: /^Running$/ })
+    .waitFor({ state: "attached", timeout: 120_000 });
+  await small.frameLocator("#preview").locator("h1").first().waitFor({ timeout: 30_000 });
+  if (dist && engine === "chromium") {
+    const cached = await small.waitForFunction(
+      async () => {
+        const sw = await (await fetch("sw.js")).text();
+        const { version, files } = JSON.parse(/const PRECACHE = (\{.*?\});/.exec(sw)[1]);
+        const cache = await caches.open(`trails-playground-${version}`);
+        const keys = (await cache.keys()).map((r) => new URL(r.url).pathname);
+        const assets = files.filter(
+          (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
+        );
+        return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
+      },
+      null,
+      { timeout: 120_000, polling: 1000 },
+    );
+    const editorFiles = (await cached.jsonValue()).filter((k) => k.includes("/assets/editor"));
+    if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+  }
+  await phone.close();
+  if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
+  console.log("a phone boots the app without loading Monaco");
 } finally {
   console.log("--- console ---\n" + (await page.locator("#console").innerText()));
   await browser.close();

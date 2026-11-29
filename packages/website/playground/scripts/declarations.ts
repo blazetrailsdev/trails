@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import ts from "typescript-5";
-import { PACKAGE_NAMES } from "../src/runtime/package-names.ts";
+import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
