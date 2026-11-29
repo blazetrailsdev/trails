@@ -1,6 +1,7 @@
 [
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"allowed_attributes","digest":"45a8b9f0ca605004","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"allowed_tags","digest":"2ba2f1f07178ce5e","ref":"v1.6.2"},
+{"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"allowed_uri?","digest":"e27b5aa272b90ac0","ref":"v1.7.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"best_supported_vendor","digest":"8cc218ee9f8ce35d","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"full_sanitizer","digest":"5d238c493f004436","ref":"v1.6.2"},
 {"package":"rails-html-sanitizer","rubyFile":"sanitizer.rb","rubyName":"html5_support?","digest":"44f4a12a6f6a9f45","ref":"v1.6.2"},
