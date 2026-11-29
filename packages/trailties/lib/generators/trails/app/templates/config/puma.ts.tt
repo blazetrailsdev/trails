@@ -38,10 +38,10 @@ export default function (this: DSL): void {
 
 <% if (!this.skipSolid()) { -%>
   // Run the Solid Queue supervisor inside of Puma for single-server deployments
-  if (process.env.SOLID_QUEUE_IN_PUMA) this.plugin("solid_queue");
+  if (process.env.SOLID_QUEUE_IN_PUMA != null) this.plugin("solid_queue");
 
 <% } -%>
   // Specify the PID file. Defaults to tmp/pids/server.pid in development.
   // In other environments, only set the PID file if requested.
-  if (process.env.PIDFILE) this.pidfile(process.env.PIDFILE);
+  if (process.env.PIDFILE != null) this.pidfile(process.env.PIDFILE);
 }
