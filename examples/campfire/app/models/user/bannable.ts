@@ -6,7 +6,6 @@ import { RemoveBannedContentJob } from "../../jobs/remove-banned-content-job.ts"
 export const Bannable = defineModule(
   {
     [included](base: typeof Base): void {
-      // Administrators still see banned users, so they can lift the ban.
       base.scope("visibleTo", function (user: User) {
         return user.isCanAdminister()
           ? this.where({ status: ["active", "banned"] })

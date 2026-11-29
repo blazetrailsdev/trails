@@ -15,7 +15,6 @@ export const Mentionable = {
     return "users/mention";
   },
 
-  // How a mention appears inside the editor, matching the prompt's editor template.
   toEditorContentAttachmentPartialPath(): string {
     return "users/mention";
   },

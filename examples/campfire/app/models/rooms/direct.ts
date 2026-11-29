@@ -2,15 +2,11 @@ import { Membership } from "../membership.ts";
 import { Room } from "../room.ts";
 import type { User } from "../user.ts";
 
-// Rooms for direct message chats between users. These act as a singleton, so a single set of users will
-// always refer to the same direct room.
 export class Direct extends Room {
   static async findOrCreateFor(users: User[]): Promise<Direct> {
     return (await this.findFor(users)) ?? (await this.createFor({}, { users }));
   }
 
-  // Among the first user's rooms, the one whose members are exactly these users: as many
-  // memberships as users, and all of them theirs.
   private static async findFor(users: User[]): Promise<Direct | null> {
     const userIds = [...new Set(users.map((user) => user.id))];
 

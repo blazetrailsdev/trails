@@ -10,7 +10,6 @@ Trails.application.configure(function () {
   if (File.isExist(Trails.root.join("tmp/caching-dev.txt").toString())) {
     this.config.actionController.performCaching = true;
     this.config.actionController.enableFragmentCacheLogging = true;
-    // Campfire caches in Redis; the port uses Solid Cache (RFC 0262).
     this.config.cacheStore = ":solid_cache_store";
     this.config.publicFileServer.headers = {
       "cache-control": `public, max-age=${2 * 24 * 60 * 60}`,

@@ -21,7 +21,6 @@ Trails.application.configure(function () {
   this.config.logLevel = process.env.TRAILS_LOG_LEVEL ?? "info";
   this.config.silenceHealthcheckPath = "/up";
   this.config.activeSupport.reportDeprecations = false;
-  // Campfire caches in Redis; the port uses Solid Cache (RFC 0262).
   this.config.cacheStore = ":solid_cache_store";
   this.config.publicFileServer.headers = {
     "Cache-Control": `public, max-age=${30 * 24 * 60 * 60}`,
@@ -31,6 +30,5 @@ Trails.application.configure(function () {
   this.config.forceSsl = !process.env.DISABLE_SSL;
   this.config.activeRecord.dumpSchemaAfterMigration = false;
   this.config.activeRecord.attributesForInspect = ["id"];
-  // Campfire queues on Resque; the port uses Solid Queue (RFC 0262).
   this.config.activeJob.queueAdapter = ":solid_queue";
 });

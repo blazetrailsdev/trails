@@ -1,12 +1,10 @@
 import { Migration } from "@blazetrails/activerecord";
 import { Trails } from "@blazetrails/trailties";
 
-// This migration comes from active_storage (originally 20191206030411)
 export class CreateActiveStorageVariantRecords extends Migration.get(8.0) {
   async change(): Promise<void> {
     if (!(await this.tableExists("active_storage_blobs"))) return;
 
-    // Use Active Record's configured type for primary key
     await this.createTable(
       "active_storage_variant_records",
       { id: this.primaryKeyType(), ifNotExists: true },

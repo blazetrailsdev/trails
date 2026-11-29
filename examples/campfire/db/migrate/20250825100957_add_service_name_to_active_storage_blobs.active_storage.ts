@@ -1,7 +1,6 @@
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { Migration } from "@blazetrails/activerecord";
 
-// This migration comes from active_storage (originally 20190112182829)
 export class AddServiceNameToActiveStorageBlobs extends Migration.get(8.0) {
   async up(): Promise<void> {
     if (!(await this.tableExists("active_storage_blobs"))) return;

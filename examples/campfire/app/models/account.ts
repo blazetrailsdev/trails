@@ -23,8 +23,6 @@ export class Account extends ApplicationRecord {
       attachable.variant("small", { resizeToLimit: [192, 192], format: "png" });
     });
 
-    // Campfire's `has_json` (from Rails 8.2, `active_record/json_attribute`) is not in
-    // Rails 8.0; the setting is read and written through the `settings` JSON column.
     Object.defineProperty(this.prototype, "restrictRoomCreationToAdministrators", {
       get(this: Account): boolean {
         const value = this.settings?.["restrict_room_creation_to_administrators"];

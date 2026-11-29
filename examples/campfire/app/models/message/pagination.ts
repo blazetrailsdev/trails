@@ -13,8 +13,6 @@ type MessageRelation = Relation<Message> & {
   skipPreloadingBang(): MessageRelation;
 };
 
-// Expose Rails' collection-preloading hook while preserving Array pagination and
-// validators. The renderer passes only cache misses to preload_associations.
 export class Page extends Array<Message> {
   static get [Symbol.species](): ArrayConstructor {
     return Array;
@@ -70,7 +68,6 @@ export const Pagination = defineModule({
   [included](base: typeof Base): void {
     extend(base, ClassMethods);
 
-    // Keep presentation data lazy until the collection cache knows which messages missed.
     base.scope("lastPage", function () {
       return (this as unknown as typeof ClassMethods).lastPageOf.call(this as never, PAGE_SIZE);
     });
@@ -101,9 +98,6 @@ export const Pagination = defineModule({
         this.where("created_at > ?", time) as unknown as { firstPage(): unknown }
       ).firstPage();
     });
-    // Sorting on +created_at, which no index covers, has SQLite find the few messages updated since
-    // through (room_id, updated_at) and sort just those, instead of walking the whole room by
-    // (room_id, created_at) looking for them.
     base.scope("pageUpdatedSince", function (time: Date) {
       return Page.load(
         this.where("updated_at > ?", time).reorder(

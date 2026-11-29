@@ -165,8 +165,6 @@ async function cloneRef(source: UpstreamSource, ref: string, dest: string): Prom
   for (let attempt = 1; ; attempt++) {
     try {
       if (/^[0-9a-f]{40}$/.test(ref)) {
-        // A git-sourced gem with no release tag (surfguard) pins a commit, which
-        // `clone --branch` cannot name.
         await mkdir(dest, { recursive: true });
         await git(["init", "--quiet"], dest);
         await git(["fetch", "--depth=1", source.origin.url, ref], dest);
