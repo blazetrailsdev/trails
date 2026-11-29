@@ -87,10 +87,6 @@ export default class VitestReporter implements Reporter {
     this.reporter.record(result);
   }
 
-  /**
-   * @inventedArm if — PERMANENT
-   * @inventedArm for — PERMANENT
-   */
   onTestRunEnd(
     testModules: readonly TestModule[],
     unhandledErrors: readonly { message: string }[],
