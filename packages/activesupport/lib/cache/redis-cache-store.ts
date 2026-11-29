@@ -1,3 +1,4 @@
+import "../constants.redis-cache-store.generated.js";
 import { createPool, type Pool } from "generic-pool";
 import { Redis, ReplyError, type ChainableCommander, type RedisOptions } from "ioredis";
 import { MaxRetriesPerRequestError } from "ioredis/built/errors/index.js";

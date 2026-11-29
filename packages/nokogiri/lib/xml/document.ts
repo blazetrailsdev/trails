@@ -9,6 +9,10 @@ import type { DocumentFragment } from "./document-fragment.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
 import { XmlNode, nodeCaches, nokoXmlNodeWrap } from "./node.js";
+import { Element } from "./element.js";
+import { Text } from "./text.js";
+import { Comment } from "./comment.js";
+import { CDATA } from "./cdata.js";
 import { ParseOptions } from "./parse-options.js";
 import { type Readable, readSource } from "../readable.js";
 import { SyntaxError } from "./syntax-error.js";
@@ -189,12 +193,12 @@ export class XmlDocument extends XmlNode {
     if (this._doc === null) return null;
     const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
-    return nokoXmlNodeWrap(root, this);
+    return nokoXmlNodeWrap(null, root, this);
   }
 
   createElement(name: string, ...contentsOrAttrs: (string | Record<string, unknown>)[]): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    const elm = new XmlNode(libxml.createNode(libxml.xmlNewDocNode(this.pointerId, 0, name)), this);
+    const elm = new Element(libxml.createNode(libxml.xmlNewDocNode(this.pointerId, 0, name)), this);
     for (const arg of contentsOrAttrs) {
       if (arg !== null && typeof arg === "object") {
         for (const [k, v] of Object.entries(arg)) {
@@ -220,15 +224,12 @@ export class XmlDocument extends XmlNode {
 
   createTextNode(string: unknown): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new XmlNode(
-      libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))),
-      this,
-    );
+    return new Text(libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))), this);
   }
 
   createCdata(string: unknown): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new XmlNode(
+    return new CDATA(
       libxml.createNode(libxml.xmlNewCDataBlock(this.pointerId, String(string))),
       this,
     );
@@ -236,7 +237,7 @@ export class XmlDocument extends XmlNode {
 
   createComment(string: unknown): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new XmlNode(
+    return new Comment(
       libxml.createNode(libxml.xmlNewDocComment(this.pointerId, String(string))),
       this,
     );

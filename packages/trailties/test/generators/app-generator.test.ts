@@ -1284,6 +1284,7 @@ describe("AppGeneratorTest", () => {
       "Procfile.dev",
       "config/application.ts",
       "config/environment.ts",
+      "config/puma.ts",
       "config/routes.ts",
       "config/database.ts",
       "config/environments/development.ts",
@@ -1333,7 +1334,7 @@ describe("AppGeneratorTest", () => {
   it("skips scaffolding for subsystems trails has no package for", async () => {
     await t.runGenerator();
 
-    for (const path of ["config/puma.ts", "app/channels"]) t.assertNoFile(path);
+    for (const path of ["app/channels"]) t.assertNoFile(path);
   });
 
   it("keeps storage/ for a sqlite3 app with Active Storage skipped", async () => {

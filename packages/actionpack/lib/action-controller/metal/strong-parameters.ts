@@ -134,17 +134,59 @@ type ExpectedHashFilter = readonly [
   string | Record<string, unknown>,
   ...(string | Record<string, unknown>)[],
 ];
+type ParamValue<V> =
+  V extends Parameters<infer _S>
+    ? V
+    : V extends readonly (infer E)[]
+      ? ParamValue<E>[]
+      : V extends Record<string, unknown>
+        ? Parameters<V>
+        : V;
+
+type ParamKey<T, K extends string> = K & (string extends K ? unknown : keyof T);
+
+type ParamRead<T, K extends string> = string extends K ? unknown : ParamValue<T[K & keyof T]>;
+
+type NestedPermitted<V, F> = V extends readonly (infer E)[]
+  ? Parameters<PermittedShape<E, F>>[]
+  : unknown extends V
+    ? Parameters<PermittedShape<unknown, F>> | Parameters<PermittedShape<unknown, F>>[]
+    : Parameters<PermittedShape<V, F>>;
+
+type FilterShape<T, F> = F extends string
+  ? { [K in F]: K extends keyof T ? T[K] : unknown }
+  : F extends readonly (infer E)[]
+    ? FilterShape<T, E>
+    : F extends Record<string, unknown>
+      ? {
+          [K in keyof F & string]: F[K] extends readonly []
+            ? K extends keyof T
+              ? T[K] extends readonly unknown[]
+                ? T[K]
+                : unknown[]
+              : unknown[]
+            : NestedPermitted<K extends keyof T ? T[K] : unknown, F[K]>;
+        }
+      : unknown;
+
+type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (
+  u: infer I,
+) => void
+  ? I
+  : never;
+
+type PermittedShape<T, F, S = UnionToIntersection<FilterShape<T, F>>> = { [K in keyof S]: S[K] };
+
 type ExpectedHash<K extends string> = true extends IsUnion<K> ? Parameters[] : Parameters;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (json.rb:47-49); the class/interface merge is how `include()` surfaces on the type side.
-export interface Parameters {
+export interface Parameters<T extends object = Record<string, unknown>> {
   toJSON: Included<typeof ToJsonWithActiveSupportEncoder>["toJSON"];
   deepMerge(other: Parameters | Record<string, unknown>, block?: ConflictBlock<unknown>): this;
   deepMergeBang(other: Parameters | Record<string, unknown>, block?: ConflictBlock<unknown>): this;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export class Parameters {
+export class Parameters<T extends object = Record<string, unknown>> {
   /** @internal */
   protected parameters: HashWithIndifferentAccess<unknown>;
   private _permitted: boolean;
@@ -193,8 +235,8 @@ export class Parameters {
     return this._permitted;
   }
 
-  permit(...filters: PermitFilter[]): Parameters {
-    return this.permitFilters(filters, {
+  permit<const F extends readonly PermitFilter[]>(...filters: F): Parameters<PermittedShape<T, F>> {
+    return this.permitFilters([...filters], {
       onUnpermitted: Parameters.actionOnUnpermittedParameters,
       explicitArrays: false,
     });
@@ -214,7 +256,7 @@ export class Parameters {
   }
 
   require(key: string[]): unknown[];
-  require(key: string): unknown;
+  require<K extends string>(key: ParamKey<T, K>): ParamRead<T, K>;
   require(key: string | string[]): unknown {
     if (Array.isArray(key)) {
       return key.map((k) => this.require(k));
@@ -260,6 +302,7 @@ export class Parameters {
     }
   }
 
+  get<K extends string>(key: ParamKey<T, K>): ParamRead<T, K>;
   get(key: string): unknown {
     return this._convertHashesToParameters(key, this.parameters.get(key));
   }
@@ -534,7 +577,7 @@ export class Parameters {
 
   declare toUnsafeHash: Parameters["toUnsafeH"];
 
-  stringifyKeys(): Parameters {
+  stringifyKeys(): Parameters<T> {
     return rbObjDup(this);
   }
 

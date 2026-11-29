@@ -2,7 +2,7 @@ import type { PP } from "@blazetrails/ruby-compat/pp";
 import { presence } from "./core-ext/object/blank.js";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 export class OrderedOptions {
@@ -96,7 +96,7 @@ export class OrderedOptions {
   }
 
   inspect(): string {
-    return `#<${this.constructor.name} ${this.toString()}>`;
+    return `#<${rbModName(this.constructor)} ${this.toString()}>`;
   }
 
   toString(): string {
@@ -235,7 +235,7 @@ export class InheritableOptions extends OrderedOptions {
   }
 
   override inspect(): string {
-    return `#<${this.constructor.name} ${this.toString()}>`;
+    return `#<${rbModName(this.constructor)} ${this.toString()}>`;
   }
 
   override toString(): string {

@@ -50,3 +50,70 @@ describe("typed serializableHash", () => {
     }).toBeFunction();
   });
 });
+
+describe("render({ json }) body types", () => {
+  type Controller = import("@blazetrails/actionpack").ActionController.Base;
+  type RenderJson<J> = import("@blazetrails/actionpack").RenderJson<J>;
+  const jsonOf = <J>(
+    controller: Controller,
+    ..._args: Parameters<typeof controller.render<string, J>>
+  ): RenderJson<J> => null as unknown as RenderJson<J>;
+
+  it("types a bare model as its no-option serializable hash", () => {
+    expectTypeOf((controller: Controller, post: Post) => {
+      const body = jsonOf(controller, { json: post, status: 200 });
+      expectTypeOf(body).toEqualTypeOf<{ id: number; title: string }>();
+      expectTypeOf(jsonOf(controller, { json: { ok: true } })).toEqualTypeOf<{ ok: boolean }>();
+    }).toBeFunction();
+  });
+
+  it("types a relation as an array of serialized records", () => {
+    expectTypeOf((controller: Controller) => {
+      const body = jsonOf(controller, { json: Post.all(), status: ":ok" });
+      expectTypeOf(body).toEqualTypeOf<{ id: number; title: string }[]>();
+    }).toBeFunction();
+  });
+});
+
+class Override extends Base {
+  declare id: number;
+  override asJson() {
+    return { id: this.id };
+  }
+}
+
+describe("typed asJson", () => {
+  it("types only: and a root: literal", () => {
+    expectTypeOf((post: Post) => {
+      expectTypeOf(post.asJson({ only: ["id"] })).toExtend<{ id: number }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: "post" })).toExtend<{
+        post: { id: number };
+      }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: false })).toExtend<{ id: number }>();
+      expectTypeOf(post.asJson({ only: ["id"], root: true })).toExtend<
+        Record<string, { id: number }>
+      >();
+    }).toBeFunction();
+  });
+
+  it("types a boolean root: as either arm", () => {
+    expectTypeOf((post: Post, root: boolean) => {
+      expectTypeOf(post.asJson({ only: ["id"], root })).toExtend<
+        { id: number } | Record<string, { id: number }>
+      >();
+    }).toBeFunction();
+  });
+
+  it("rejects a misspelled only: key", () => {
+    expectTypeOf((post: Post) => {
+      // @ts-expect-error "idd" is not an attribute of Post
+      post.asJson({ only: ["idd"] });
+    }).toBeFunction();
+  });
+
+  it("lets a subclass override asJson with a concrete return", () => {
+    expectTypeOf((record: Override) => {
+      expectTypeOf(record.asJson()).toEqualTypeOf<{ id: number }>();
+    }).toBeFunction();
+  });
+});

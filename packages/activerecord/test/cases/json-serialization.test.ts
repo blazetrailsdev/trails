@@ -114,12 +114,12 @@ describe("JsonSerializationTest", () => {
     (contact as unknown as { favoriteQuote: () => string }).favoriteQuote = () =>
       "Constraints are liberating";
 
-    expect(JSON.stringify(contact.asJson({ only: "name", methods: "label" }))).toMatch(
+    expect(JSON.stringify(contact.asJson({ only: "name", methods: "label" as string }))).toMatch(
       /"label":"Has cheezburger"/,
     );
 
     const methodsJson = JSON.stringify(
-      contact.asJson({ only: "name", methods: ["label", "favorite_quote"] }),
+      contact.asJson({ only: "name", methods: ["label", "favorite_quote"] as string[] }),
     );
     expect(methodsJson).toMatch(/"label":"Has cheezburger"/);
     expect(methodsJson).toMatch(/"favorite_quote":"Constraints are liberating"/);
@@ -317,7 +317,7 @@ describe("DatabaseConnectedJsonEncodingTest", () => {
     (david as unknown as { favoriteQuote: () => string }).favoriteQuote = () =>
       "Constraints are liberating";
     const json = JSON.stringify(
-      await david.asJson({ include: "posts", methods: ["favorite_quote"] }),
+      await david.asJson({ include: "posts", methods: ["favorite_quote"] as string[] }),
     );
 
     assertNotRespondTo((await david.posts.first())!, "favoriteQuote");

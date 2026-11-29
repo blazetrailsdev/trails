@@ -4,9 +4,7 @@
     "composite": true,
     "outDir": "dist",
     "rootDir": "lib",
-    "paths": {
-      "@blazetrails/activejob/*": ["./lib/*.ts"]
-    }
+    "customConditions": ["@blazetrails/source"]
   },
   "include": ["lib"],
   "references": [

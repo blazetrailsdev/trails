@@ -1,5 +1,5 @@
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 
@@ -122,11 +122,11 @@ export class Event {
 function _classNameOf(e: unknown): string {
   if (e instanceof Error) {
     if (e.name && e.name !== "Error") return e.name;
-    const ctor = e.constructor?.name;
+    const ctor = rbModName(e.constructor);
     if (ctor && ctor !== "Error") return ctor;
     return e.name || ctor || "Error";
   }
-  return (e as { constructor?: { name?: string } })?.constructor?.name ?? "Error";
+  return e == null ? "Error" : (rbModName(rbObjClass(e)) ?? "Error");
 }
 
 function _recordException(payload: EventPayload, e: unknown): void {

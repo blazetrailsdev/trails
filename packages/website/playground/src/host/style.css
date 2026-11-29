@@ -306,80 +306,7 @@ body.resizing {
 }
 #code {
   flex: 1;
-  display: flex;
   min-height: 0;
-  background: var(--code-bg);
-}
-#gutter {
-  overflow: hidden;
-  padding: 0.75rem 0.6rem 0.75rem 0.75rem;
-  color: var(--muted);
-  font: 13px/1.6 var(--mono);
-  text-align: right;
-  user-select: none;
-  border-right: 1px solid var(--code-border);
-}
-#gutter .problem {
-  color: #fff;
-  background: var(--console-error);
-  border-radius: 3px;
-}
-#gutter .warning {
-  color: #fff;
-  background: var(--console-system);
-  border-radius: 3px;
-}
-#code-body {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-#editor,
-#highlight,
-#highlight pre {
-  margin: 0;
-  padding: 0.75rem;
-  font: 13px/1.6 var(--mono);
-  tab-size: 2;
-  white-space: pre;
-  overflow-wrap: normal;
-}
-#editor,
-#highlight {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: auto;
-}
-#highlight {
-  padding: 0;
-  pointer-events: none;
-  color: var(--code-text);
-  scrollbar-width: none;
-}
-#highlight pre {
-  background: transparent !important;
-  min-width: max-content;
-}
-#editor {
-  border: 0;
-  resize: none;
-  color: var(--code-text);
-  background: transparent;
-  caret-color: var(--caret);
-  outline: none;
-}
-#editor.highlighted {
-  color: transparent;
-}
-@media (prefers-color-scheme: dark) {
-  #highlight span {
-    color: var(--shiki-dark) !important;
-  }
-}
-#editor::selection {
-  background: rgb(242 176 30 / 0.3);
 }
 #right {
   display: grid;
@@ -574,28 +501,85 @@ body.resizing {
     height: 100%;
   }
 }
-#find input {
-  width: 10rem;
-  min-width: 0;
-  padding: 0.1rem 0.35rem;
-  color: var(--code-fg, inherit);
-  background: var(--code-bg);
-  border: 1px solid var(--code-border);
-  font: 12px var(--mono);
-}
-#find output {
-  font-size: 12px;
-}
-#find[hidden] {
-  display: none;
-}
-#editor::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
-}
 #console details {
   color: var(--code-muted);
   white-space: pre-wrap;
 }
 #console summary {
   cursor: pointer;
+}
+#generate-dialog {
+  width: min(44rem, 90vw);
+  max-height: 80vh;
+  padding: 0;
+  color: inherit;
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+}
+#generate-dialog form {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  height: min(32rem, 75vh);
+  padding: 0.75rem;
+}
+#generate-dialog [name="search"] {
+  grid-column: 1 / -1;
+}
+#generator-list {
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#generator-list button {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0.25rem 0.4rem;
+  text-align: left;
+  background: none;
+  color: inherit;
+  font: 13px var(--mono);
+}
+#generator-list button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+#generator-form {
+  overflow: auto;
+  font-size: 13px;
+}
+#generator-form label {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.4rem 0;
+}
+#generator-form label:has(> input[type="checkbox"]) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+#generator-form label:has(> input[type="checkbox"]) small {
+  grid-column: 2;
+}
+#generator-form input[type="text"] {
+  font: 13px var(--mono);
+}
+#generator-form .desc {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+#generate-dialog menu {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+#generate-dialog menu code {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

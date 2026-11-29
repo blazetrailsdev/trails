@@ -2,10 +2,12 @@
 export default {
   development: {
     adapter: "<%= adapter %>",
+    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "storage/development.sqlite3",
   },
   test: {
     adapter: "<%= adapter %>",
+    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "storage/test.sqlite3",
   },
 <% if (this.options.skipKamal) { -%>
@@ -18,27 +20,32 @@ export default {
 <% if (this.options.skipSolid) { -%>
   production: {
     adapter: "<%= adapter %>",
+    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     // database: "path/to/persistent/storage/production.sqlite3",
   },
 <% } else { -%>
   production: {
     primary: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       // database: "path/to/persistent/storage/production.sqlite3",
     },
     cache: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       // database: "path/to/persistent/storage/production_cache.sqlite3",
       migrationsPaths: "db/cache_migrate",
     },
     queue: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       // database: "path/to/persistent/storage/production_queue.sqlite3",
       migrationsPaths: "db/queue_migrate",
     },
 <% if (!this.options.skipActionCable) { -%>
     cable: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       // database: "path/to/persistent/storage/production_cable.sqlite3",
       migrationsPaths: "db/cable_migrate",
     },
@@ -51,27 +58,32 @@ export default {
 <% if (this.options.skipSolid) { -%>
   production: {
     adapter: "<%= adapter %>",
+    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "storage/production.sqlite3",
   },
 <% } else { -%>
   production: {
     primary: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "storage/production.sqlite3",
     },
     cache: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "storage/production_cache.sqlite3",
       migrationsPaths: "db/cache_migrate",
     },
     queue: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "storage/production_queue.sqlite3",
       migrationsPaths: "db/queue_migrate",
     },
 <% if (!this.options.skipActionCable) { -%>
     cable: {
       adapter: "<%= adapter %>",
+      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "storage/production_cable.sqlite3",
       migrationsPaths: "db/cable_migrate",
     },

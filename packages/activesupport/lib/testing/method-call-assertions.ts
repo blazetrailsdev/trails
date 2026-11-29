@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { assert } from "./assertions.js";
 
@@ -232,7 +232,10 @@ export function assertCalledOnInstanceOf<T>(
     inherited = Object.getOwnPropertyDescriptor(p, methodName);
   }
   if (!inherited) {
-    throw new NameError(`undefined method '${methodName}' for class '${klass.name}'`, methodName);
+    throw new NameError(
+      `undefined method '${methodName}' for class '${rbModName(klass)}'`,
+      methodName,
+    );
   }
   Object.defineProperty(
     proto,

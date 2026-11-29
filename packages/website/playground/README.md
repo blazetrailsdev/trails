@@ -40,10 +40,12 @@ Sans and Fira Code), light or dark by the browser's color scheme. The layout loa
 under Node, and the editor's bundled fonts are not assets the app serves. Offline, the preview falls
 back to system fonts. It runs unchanged under Node.
 
-**Generate** in the file tree runs a real `bin/trails generate` (`model`, `migration`, `scaffold`,
-`controller`…) in the runtime: trailties' generators and their templates are served from the
-virtual filesystem, and the files they write join the tree. Ctrl+F (Ctrl+H) finds and replaces in
-the open file. The database is kept in IndexedDB; a second tab on the same example runs its own
+**Generate** in the file tree opens a dialog listing every generator `bin/trails generate`
+offers, enumerated from trailties with each one's description; choosing one shows its Thor
+arguments and options as a form, and running it logs the equivalent `$ bin/trails generate …`
+line. Trailties' generators and their templates are served from the virtual filesystem, and the
+files they write join the tree. The editor is Monaco: Ctrl+F (Ctrl+H) finds and replaces in the
+open file, and Escape then Tab leaves it. The database is kept in IndexedDB; a second tab on the same example runs its own
 copy and is told nothing it changes is saved. In the console, framework frames of a trace fold
 under "Framework Trace".
 
@@ -89,7 +91,7 @@ The editor in dark mode:
 
 | Piece                                                  | What it does                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Editor (`index.html`, `src/host/`)                     | Highlights the source with Shiki (the website's `github-dark` theme, plus a small `.tse` grammar: HTML with TypeScript inside `<% %>`) behind a transparent textarea. Holds the files and the database bytes (both kept in `localStorage`), and recreates the runtime iframe on every restart, so each run evaluates a fresh module graph  |
+| Editor (`index.html`, `src/host/`)                     | Monaco, one model per file, with type-check problems as its markers. Holds the files and the database bytes (both kept in `localStorage`), and recreates the runtime iframe on every restart, so each run evaluates a fresh module graph                                                                                                   |
 | Runtime iframe (`runtime.html`, `src/runtime/main.ts`) | Loads the framework packages, registers the browser host adapters, boots the app, runs pending migrations, and answers requests                                                                                                                                                                                                            |
 | Virtual filesystem (`src/runtime/vfs.ts`)              | An in-memory ruby-compat `FsAdapter`. Zeitwerk, the template resolver and the migrator read the app's files from it; the app's `log/development.log` is written to it and tailed into the console                                                                                                                                          |
 | Service worker (`public/sw.js`)                        | Sends a tab's `/preview/<tab>/*` requests to that tab's runtime, which hands them to the Rack app with `SCRIPT_NAME=/preview/<tab>`, and serves the app's modules: `pathToFileURL("/app/models/post.ts")` is a `/rt/<tab>/<run>/vfs/...` URL the worker answers. It keeps no state: it finds the runtime frame by its URL on every request |

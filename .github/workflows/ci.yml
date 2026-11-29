@@ -18,6 +18,8 @@ on:
     #                         does not run on pushes to main).
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
+    #   run-bun             — the non-blocking Bun Tests job (otherwise only
+    #                         the nightly / the weekly sweep / workflow_dispatch).
     #   run-guides          — the Guides Code Type Check (otherwise only
     #                         main / the weekly sweep / workflow_dispatch).
     #                         Opting in also gates the merge on it: the job is
@@ -127,7 +129,7 @@ jobs:
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
           AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
-          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|vitest-matchers)/'
+          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|vitest-matchers)/'
           TRAILS_TSC_PKGS_RE='^packages/trails-tsc/'
           TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
           RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|rack-session|rack-cache|rack-test|rackup|activesupport|date|vitest-matchers)/'
@@ -1339,6 +1341,34 @@ jobs:
         run: pnpm --filter @blazetrails/example-serverless-lambda build
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
+
+  bun-tests:
+    name: Bun Tests (non-blocking)
+    needs: changes
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'run-bun')
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - if: ${{ matrix.shard == 1 }}
+        run: scripts/bun-generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
+      - uses: ./.github/actions/activestorage-media-binaries
+      - run: bun --bun node_modules/vitest/vitest.mjs run packages/activerecord/ --project '!system' --shard=${{ matrix.shard }}/3
 
   # The root README's Quickstart, run as written against this checkout, with
   # its printed and generated blocks compared to what the run produces.
@@ -2604,6 +2634,12 @@ jobs:
         run: pnpm exec tsx scripts/api-compare/lint-predicate-kinds.ts
       - name: Returns-block ratchet
         run: pnpm exec tsx scripts/api-compare/report-void-returns.ts --gate
+      - name: Exports ratchet
+        # RFC 0260. A top-level TS name in a Rails-matched file that no
+        # package.json `exports` entry reaches, counted per package against
+        # scripts/api-compare/unexported-mark.json. Only-shrink; narrow with
+        # `pnpm parity:api:exports --tighten` — there is no reseed.
+        run: pnpm exec tsx scripts/api-compare/lint-unexported.ts
       - name: Inlined-from staleness gate
         # RFC 0188. An `@inlinedFrom` tag naming a `def` the Rails manifest
         # does not hold, citing it at another path or span, naming a module the

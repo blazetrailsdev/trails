@@ -973,6 +973,7 @@ class ApiExtractor
       line: @current_line,
     }
     record_body_facts(method_info, node[3], find_params(node), fqn)
+    collect_assigned_ivars(node[3], target[:ivars] ||= Set.new) unless @in_sclass
     record_included_hook_mixins(target, node[3], find_params(node)) if @in_sclass && name == "included"
     if INLINED_HOOKS.include?(name) || (@modules[fqn] && !@in_sclass)
       @def_end_lines ||= DefEndLines.new(@source).tap(&:parse).ends
@@ -1194,14 +1195,18 @@ class ApiExtractor
       process_attr(args, :reader, force_class: on_singleton)
     when "attr_writer"
       process_attr(args, :writer, force_class: on_singleton)
+      record_attr_ivars(args, "") unless on_singleton
     when "attr_accessor"
       process_attr(args, :accessor, force_class: on_singleton)
+      record_attr_ivars(args, "") unless on_singleton
     when "attr_internal_reader"
       process_attr(args, :reader, force_class: on_singleton)
     when "attr_internal_writer"
       process_attr(args, :writer, force_class: on_singleton)
+      record_attr_ivars(args, "_") unless on_singleton
     when "attr_internal", "attr_internal_accessor"
       process_attr(args, :accessor, force_class: on_singleton)
+      record_attr_ivars(args, "_") unless on_singleton
     when "alias_method"
       process_alias_method(args)
     when "define_method"
@@ -2727,6 +2732,7 @@ class ApiExtractor
       notes: notes,
     }
     record_body_facts(entry, body, params_node, fqn) if body
+    collect_assigned_ivars(body, target[:ivars] ||= Set.new) if body && !@in_sclass
     # Same as process_alias_method: the alias inherits the target's arity, so
     # record the target for resolve_aliases! to copy params from.
     entry[:alias_target] = alias_target if alias_target
@@ -5481,6 +5487,49 @@ class ApiExtractor
     nil
   end
 
+  def collect_assigned_ivars(node, out)
+    return unless node.is_a?(Array)
+    if node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@ivar
+      out << node[1][1].delete_prefix("@")
+    elsif node[0] == :method_add_arg && (name = self_ivar_set_target(node))
+      out << name
+    end
+    node.each { |child| collect_assigned_ivars(child, out) if child.is_a?(Array) }
+  end
+
+  def self_ivar_set_target(node)
+    recv = node[1]
+    ident = case recv&.first
+            when :fcall then recv[1]
+            when :call
+              r = recv[1]
+              r.is_a?(Array) && r[0] == :var_ref && r[1].is_a?(Array) && r[1][0..1] == [:@kw, "self"] ? recv[3] : nil
+            end
+    return nil unless ident.is_a?(Array) && ident[0] == :@ident && ident[1] == "instance_variable_set"
+    args = node[2]
+    args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
+    first = args.is_a?(Array) && args[0] == :args_add_block && args[1].is_a?(Array) ? args[1][0] : nil
+    return nil unless first.is_a?(Array)
+    case first[0]
+    when :symbol_literal
+      sym = first[1]
+      sym = sym[1] if sym.is_a?(Array) && sym[0] == :symbol
+      sym.is_a?(Array) && sym[0] == :@ivar ? sym[1].delete_prefix("@") : nil
+    when :dyna_symbol, :string_literal
+      parts = first[1]
+      return nil unless parts.is_a?(Array) && parts[0] == :string_content && parts.size == 2
+      lit = parts[1]
+      lit.is_a?(Array) && lit[0] == :@tstring_content && lit[1].match?(/\A@\w+\z/) ? lit[1].delete_prefix("@") : nil
+    end
+  end
+
+  def record_attr_ivars(args, prefix)
+    fqn = current_fqn
+    target = @classes[fqn] || @modules[fqn]
+    return unless target
+    extract_symbol_args(args).each { |name| (target[:ivars] ||= Set.new) << "#{prefix}#{name}" }
+  end
+
   def new_class_info(name, fqn)
     {
       name: name,
@@ -5860,6 +5909,7 @@ def normalize_class_info(info)
     out[:mixinOrder] = info[:mixinOrder] if info[:mixinOrder]&.any?
     out[:includedHookMixins] = info[:includedHookMixins] if info[:includedHookMixins]&.any?
     out[:bootMixins] = info[:bootMixins] if info[:bootMixins]&.any?
+    out[:ivars] = info[:ivars].to_a.sort if info[:ivars]&.any?
   end
 end
 

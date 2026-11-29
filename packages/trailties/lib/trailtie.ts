@@ -97,20 +97,20 @@ export class Trailtie {
     writeOwnState(this, "_loadIndex", ++loadCounter);
   }
 
-  static rakeTasks(block: TrailtieBlock): void {
-    registerBlockFor(this, "rakeTasks", block);
+  static rakeTasks(block: TrailtieBlock): TrailtieBlock[] {
+    return registerBlockFor(this, "rakeTasks", block);
   }
-  static console(block: TrailtieBlock): void {
-    registerBlockFor(this, "console", block);
+  static console(block: TrailtieBlock): TrailtieBlock[] {
+    return registerBlockFor(this, "console", block);
   }
-  static runner(block: TrailtieBlock): void {
-    registerBlockFor(this, "runner", block);
+  static runner(block: TrailtieBlock): TrailtieBlock[] {
+    return registerBlockFor(this, "runner", block);
   }
-  static generators(block: TrailtieBlock): void {
-    registerBlockFor(this, "generators", block);
+  static generators(block: TrailtieBlock): TrailtieBlock[] {
+    return registerBlockFor(this, "generators", block);
   }
-  static server(block: TrailtieBlock): void {
-    registerBlockFor(this, "server", block);
+  static server(block: TrailtieBlock): TrailtieBlock[] {
+    return registerBlockFor(this, "server", block);
   }
 
   /**
@@ -193,8 +193,10 @@ function registerBlockFor(
   klass: typeof Trailtie,
   type: BlockRunnerKind,
   block: TrailtieBlock,
-): void {
-  ownState(klass, blockKey(type), () => [] as TrailtieBlock[]).push(block);
+): TrailtieBlock[] {
+  const blocks = ownState(klass, blockKey(type), () => [] as TrailtieBlock[]);
+  if (block != null) blocks.push(block);
+  return blocks;
 }
 
 /** @internal */

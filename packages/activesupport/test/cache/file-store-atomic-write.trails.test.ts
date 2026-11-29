@@ -91,15 +91,19 @@ describe("FileStore atomic write and inspect", () => {
   it("inspect reports the cache path and options", async () => {
     await withStore(async (store, dir) => {
       expect(store.inspect()).toBe(
-        `#<FileStore cache_path=${dir}, options={:compress=>true, :compressThreshold=>1024}>`,
+        `#<ActiveSupport::Cache::FileStore cache_path=${dir}, options={:compress=>true, :compressThreshold=>1024}>`,
       );
     });
   });
 
   it("MemoryStore inspect reports entry count and size", async () => {
     const store = new MemoryStore();
-    expect(store.inspect()).toMatch(/^#<MemoryStore entries=0, size=0, options=\{.*\}>$/);
+    expect(store.inspect()).toMatch(
+      /^#<ActiveSupport::Cache::MemoryStore entries=0, size=0, options=\{.*\}>$/,
+    );
     await store.write("foo", "bar");
-    expect(store.inspect()).toMatch(/^#<MemoryStore entries=1, size=\d+, options=\{.*\}>$/);
+    expect(store.inspect()).toMatch(
+      /^#<ActiveSupport::Cache::MemoryStore entries=1, size=\d+, options=\{.*\}>$/,
+    );
   });
 });

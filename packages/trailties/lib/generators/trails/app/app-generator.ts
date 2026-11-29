@@ -299,6 +299,7 @@ export class AppBuilder {
       await this.template("application.ts");
       await this.template("environment.ts");
       if (!(this.options.update || this.options.skipActionCable)) await this.template("cable.ts");
+      await this.template("puma.ts");
       if (!(this.options.update || this.skipActiveStorage())) await this.template("storage.ts");
 
       await this.directory("environments");

@@ -50,6 +50,7 @@ import {
   rbCDate,
   rbCNumeric,
   rbObjClass,
+  CLASS_METHOD_TABLE,
   rbObjSingletonClass,
   rbInspect,
   rbCString,
@@ -1210,6 +1211,9 @@ export function rbClassInheritedP(mod: unknown, arg: unknown): boolean | null {
   return null;
 }
 
+CLASS_METHOD_TABLE["<"] = (mod: unknown, arg: unknown): boolean | null =>
+  mod === arg ? false : rbClassInheritedP(mod, arg);
+
 /**
  * `rb_mod_ge` (`vendor/ruby/v3.3.11/object.c:1862`), `Module#>=`.
  *
@@ -1235,6 +1239,11 @@ export function rbModGt(mod: unknown, arg: unknown): boolean | null {
 
 /** `class_search_ancestor` (`vendor/ruby/v3.3.11/object.c:935`). */
 function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
+  if (Object.hasOwn(cl, moduleIncludesKey)) {
+    for (const n of (cl as Record<symbol, Set<{ prototype: object }>>)[moduleIncludesKey]) {
+      if (n === c || classSearchAncestor(n, c)) return true;
+    }
+  }
   for (let p: object | null = cl.prototype; p; p = Object.getPrototypeOf(p) as object | null) {
     if (Object.hasOwn(p, "constructor")) {
       const klass = (p as { constructor: object }).constructor;

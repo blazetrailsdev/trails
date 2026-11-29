@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
@@ -274,7 +275,7 @@ describe("FileStoreTest", () => {
 
   cacheInstrumentationBehavior({
     lookupStore: (options?: StoreOptions) => new FileStore(cacheDir, options),
-    storeName: "FileStore",
+    storeName: rbModName(FileStore)!,
   });
 
   cacheLoggingBehavior({

@@ -346,7 +346,7 @@ describe("InspectTest", () => {
   afterEach(teardownTestCase);
 
   it("inspect output is small", () => {
-    const expected = "#<Fanout (2 patterns)>";
+    const expected = "#<ActiveSupport::Notifications::Fanout (2 patterns)>";
     expect(notifier.inspect()).toBe(expected);
   });
 });
