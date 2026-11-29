@@ -63,6 +63,7 @@ export function installGenerate(
   const fields = dialog.querySelector<HTMLElement>("#generator-form")!;
   const preview = dialog.querySelector<HTMLElement>("#generator-command")!;
   const submit = form.querySelector<HTMLButtonElement>("[value=run]")!;
+  const copy = dialog.querySelector<HTMLButtonElement>("#generator-copy")!;
   let all: GeneratorInfo[] = [];
   let chosen: GeneratorInfo | null = null;
 
@@ -73,6 +74,8 @@ export function installGenerate(
       (input) => !input.value.trim(),
     );
     submit.disabled = !chosen || missing;
+    copy.disabled = !chosen;
+    copy.textContent = "Copy";
   };
 
   const choose = (generator: GeneratorInfo) => {
@@ -109,13 +112,14 @@ export function installGenerate(
     fields.querySelector<HTMLInputElement>("input")?.focus();
   };
 
-  const render = () => {
+  const shown = () => {
     const query = search.value.trim().toLowerCase();
-    const shown = all.filter(
-      (g) => g.name.includes(query) || g.description.toLowerCase().includes(query),
-    );
+    return all.filter((g) => g.name.includes(query) || g.description.toLowerCase().includes(query));
+  };
+
+  const render = () => {
     list.replaceChildren(
-      ...shown.map((generator) => {
+      ...shown().map((generator) => {
         const item = document.createElement("li");
         const pick = document.createElement("button");
         pick.type = "button";
@@ -130,6 +134,33 @@ export function installGenerate(
   };
 
   search.addEventListener("input", render);
+  search.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const matches = shown();
+    const match = matches.find((g) => g.name === search.value.trim()) ?? matches[0];
+    if (match) choose(match);
+  });
+  fields.addEventListener("keydown", (e) => {
+    const target = e.target as HTMLInputElement;
+    if (e.key !== "Enter" || target.tagName !== "INPUT") return;
+    e.preventDefault();
+    const inputs = [...fields.querySelectorAll<HTMLInputElement>("input")];
+    const next = inputs[inputs.indexOf(target) + 1];
+    if (next) next.focus();
+    else if (!submit.disabled) form.requestSubmit(submit);
+  });
+  copy.addEventListener("click", async () => {
+    if (!chosen) return;
+    try {
+      await navigator.clipboard.writeText(
+        `bin/trails generate ${commandLine(chosen, fields).join(" ")}`,
+      );
+      copy.textContent = "Copied";
+    } catch (error) {
+      hooks.log("error", error instanceof Error ? error.message : String(error));
+    }
+  });
   fields.addEventListener("input", update);
   let loading: Promise<void> | null = null;
   let opens = 0;
