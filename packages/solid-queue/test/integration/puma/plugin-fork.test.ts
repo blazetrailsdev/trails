@@ -23,7 +23,7 @@ describe("PluginForkTest", { timeout: 30_000 }, () => {
     await signalProcess(supervisor.pid, "KILL").join();
     await waitForProcessTerminationWithTimeout(pid.value);
 
-    expect(isProcessExists(pid.value)).toBe(false);
+    expect(isProcessExists(pid.value)).toBeFalsy();
 
     for (const process of await SolidQueueProcess.all().toArray()) {
       if (isProcessExists(process.pid)) await signalProcess(process.pid, "KILL").join();
