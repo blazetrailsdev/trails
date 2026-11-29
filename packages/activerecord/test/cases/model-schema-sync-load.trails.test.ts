@@ -261,9 +261,11 @@ describe("sync loadSchema / columnsHash", () => {
   });
 
   it("resetColumnInformation on the base reloads a tracked non-STI subclass's schema memos", async () => {
+    const wasSeated = Object.hasOwn(TopLevel, "SpecialPost");
     const seated = (TopLevel as Record<string, unknown>).SpecialPost;
     onTestFinished(() => {
-      constSet(TopLevel, "SpecialPost", seated);
+      if (wasSeated) constSet(TopLevel, "SpecialPost", seated);
+      else delete (TopLevel as Record<string, unknown>).SpecialPost;
     });
     class Post extends Base {
       static override tableName = "posts";
