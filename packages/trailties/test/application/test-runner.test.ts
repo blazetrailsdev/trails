@@ -7,6 +7,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { File } from "@blazetrails/ruby-compat/file";
+import { Minitest } from "@blazetrails/activesupport/testing/assertions";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { camelize } from "@blazetrails/activesupport";
@@ -311,8 +312,16 @@ describe.concurrent("TestRunnerTest", { timeout: 600_000 }, () => {
     setEnv("TRAILS_ENV", trailsEnv);
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — `trails test` runs on Vitest, so `Minitest.run_via` has no port.
-  it.skip("run via backwards compatibility", async () => {});
+  it("run via backwards compatibility", async () => {
+    await import("../../lib/minitest/trails-plugin.js");
+    const minitest = Minitest as typeof Minitest & { runVia: Record<string, boolean> };
+
+    expect(() => {
+      minitest.runVia["ruby"] = true;
+    }).not.toThrow();
+
+    expect(minitest.runVia["ruby"]).toBeTruthy();
+  });
 
   it("run file with syntax error", async (t) => {
     await t.appFile(

@@ -39,3 +39,5 @@ export function pluginTrailsInit(options: { fullBacktrace?: boolean }): void {
     }
   }
 }
+
+Object.defineProperty(Minitest, "runVia", { value: {}, enumerable: true });

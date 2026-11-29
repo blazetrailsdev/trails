@@ -87,6 +87,10 @@ export default class VitestReporter implements Reporter {
     this.reporter.record(result);
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm for — PERMANENT
+   */
   onTestRunEnd(
     testModules: readonly TestModule[],
     unhandledErrors: readonly { message: string }[],
@@ -102,11 +106,10 @@ export default class VitestReporter implements Reporter {
     );
     STDOUT.puts();
     for (const error of errors) {
-      const syntax = /^Transform failed with \d+ errors?:\n(.+?): ERROR: (.+)$/m.exec(
-        error.message,
-      );
-      if (syntax) {
-        STDERR.puts(`${syntax[1]}: syntax error, ${syntax[2]}`);
+      if (error.message.startsWith("Transform failed with ")) {
+        for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
+          STDERR.puts(`${location}: syntax error, ${text}`);
+        }
         continue;
       }
       const missing = /Cannot find (?:module|package) '([^']+)'/.exec(error.message);
