@@ -45,7 +45,6 @@ export function pluginTesting(
   afterAll(() => setPermanentConnectionCheckout(oldPermanentConnectionCheckout));
 
   beforeEach(async () => {
-    // BLOCKED: solid-queue-recurring-schedule-serializes-symbol-keys
     setEnv("SOLID_QUEUE_SKIP_RECURRING", "true");
     setEnv("PORT", String(await findAvailablePort()));
     pid.value = rbFFork(`${import.meta.dirname}/puma-fork-entry.js`, {
