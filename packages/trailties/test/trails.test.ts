@@ -68,19 +68,21 @@ describe("Trails", () => {
   });
 
   it("Trails.env returns an EnvironmentInquirer wrapping TRAILS_ENV (NOT NODE_ENV)", () => {
+    const trailsEnv = env.TRAILS_ENV;
     setEnv("TRAILS_ENV", "staging");
     try {
       _resetTrailsEnv();
       expect(Trails.env).toBeInstanceOf(EnvironmentInquirer);
       expect(Trails.env.toString()).toBe("staging");
     } finally {
-      setEnv("TRAILS_ENV", undefined);
+      setEnv("TRAILS_ENV", trailsEnv);
       _resetTrailsEnv();
     }
   });
 
   it("Trails.env falls back to NODE_ENV when TRAILS_ENV is unset", () => {
     const rackEnv = env.RACK_ENV;
+    const trailsEnv = env.TRAILS_ENV;
     setEnv("TRAILS_ENV", undefined);
     setEnv("RACK_ENV", "production");
     try {
@@ -88,6 +90,7 @@ describe("Trails", () => {
       expect(Trails.env.toString()).toBe("production");
     } finally {
       setEnv("RACK_ENV", rackEnv);
+      setEnv("TRAILS_ENV", trailsEnv);
       _resetTrailsEnv();
     }
   });

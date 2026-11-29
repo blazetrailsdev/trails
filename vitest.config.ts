@@ -887,6 +887,7 @@ export default defineConfig({
               ? otherSetupFiles.map((file) => isolationDistPath(path.resolve(__dirname, file)))
               : otherSetupFiles),
             "./packages/trailties/test/abstract-unit.ts",
+            "./packages/trailties/test/support/env-guard.ts",
           ],
         },
       },

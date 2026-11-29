@@ -126,6 +126,7 @@ export class Generation {
   declare _prevAppMiddleware: typeof TrailtieConfiguration._appMiddleware;
   declare _prevTrailtieOptions: [Record<string, unknown>, Record<string, unknown>][];
 
+  /** @inventedArm if — PERMANENT */
   async buildApp(options: { initializers?: boolean; multiDb?: boolean } = {}): Promise<void> {
     const fs = getFs();
     this._prevTrailsAppClass = Application.appClass;
@@ -141,7 +142,7 @@ export class Generation {
       )
       .map((options) => [options, { ...options }]);
 
-    this._prevTrailsEnv = ENV["TRAILS_ENV"];
+    if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
 
     const appPath = await this.appPath();
