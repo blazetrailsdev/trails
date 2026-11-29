@@ -702,8 +702,8 @@ class ETXTBSY extends SystemCallError {
 export const Errno = {
   E2BIG,
   EACCES,
-  EBADF,
   EAGAIN,
+  EBADF,
   ECHILD,
   ECONNABORTED,
   ECONNREFUSED,

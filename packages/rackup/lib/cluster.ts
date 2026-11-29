@@ -81,9 +81,9 @@ export class Cluster {
     trap("TERM", () => handOff(this.stop()));
     trap("INT", () => handOff(this.stop()));
     handOff(
-      Promise.all(this.workers.map((worker) => worker!.listening)).then(() =>
-        this.events.fireAfterBooted(),
-      ),
+      Promise.all(this.workers.map((worker) => worker!.listening)).then(async (listening) => {
+        if (listening.every(Boolean)) await this.events.fireAfterBooted();
+      }),
     );
     await stopped;
   }
