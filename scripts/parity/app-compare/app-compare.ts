@@ -40,6 +40,24 @@ export const APPS: Record<string, AppEntry> = {
   },
 };
 
+interface RubyTest {
+  name: string;
+  line: number;
+  interpolated?: boolean;
+}
+
+/** A line that opens a Vitest test as a statement, so a `.map((it) => it.get("src"))` is not read as one. */
+const TEST_CALL = /^\s*(it|test)(\.\w+)*(\([^)]*\))?\(/;
+
+/**
+ * A Ruby test name written with `#{…}` (one test per loop iteration) as a
+ * pattern each TS title it expands to matches.
+ */
+export function interpolationPattern(name: string): RegExp {
+  const parts = normalize(name).split(/#\{[^}]*\}/);
+  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
+}
+
 export interface RubyMethod {
   owner: string;
   name: string;
@@ -51,7 +69,7 @@ export interface RubyMethod {
 interface RubyFile {
   methods: RubyMethod[];
   /** `interpolated` names keep their `#{…}` source, so they count as missing until ported. */
-  tests: { name: string; line: number; interpolated?: boolean }[];
+  tests: RubyTest[];
 }
 
 export interface FileResult {
@@ -61,6 +79,8 @@ export interface FileResult {
   total: number;
   matched: number;
   missing: string[];
+  /** Ruby tests whose TS port is pending (`it.skip` / `it.todo`); also in `missing`. */
+  skipped: string[];
   /** TS test titles in the mapped file that no Ruby test names. */
   extra: string[];
 }
@@ -203,17 +223,32 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
         fs.existsSync(path.join(ROOT_DIR, app.tsRoot, f)),
       );
       const titles = new Set<string>();
+      const pending = new Set<string>();
       if (tsFile) {
         const source = fs.readFileSync(path.join(ROOT_DIR, app.tsRoot, tsFile), "utf8");
+        const lines = source.split("\n");
         for (const tc of extractTestsFromSource(source, tsFile).testCases) {
-          if (!tc.pending) titles.add(normalize(tc.description));
+          if (!TEST_CALL.test(lines[tc.line - 1] ?? "")) continue;
+          (tc.pending ? pending : titles).add(normalize(tc.description));
         }
       }
+      const isMatched = (t: RubyTest): boolean =>
+        t.interpolated
+          ? [...titles].some((title) => interpolationPattern(t.name).test(title))
+          : titles.has(normalize(t.name));
       const missing = info.tests
-        .filter((t) => !titles.has(normalize(t.name)))
+        .filter((t) => !isMatched(t))
         .map((t) => `${t.name} (${rubyFile}:${t.line})${t.interpolated ? " [interpolated]" : ""}`);
+      const skipped = info.tests
+        .filter((t) => !isMatched(t) && pending.has(normalize(t.name)))
+        .map((t) => `${t.name} (${rubyFile}:${t.line})`);
       const rubyNames = new Set(info.tests.map((t) => normalize(t.name)));
-      const extra = [...titles].filter((t) => !rubyNames.has(t));
+      const patterns = info.tests
+        .filter((t) => t.interpolated)
+        .map((t) => interpolationPattern(t.name));
+      const extra = [...titles].filter(
+        (t) => !rubyNames.has(t) && !patterns.some((re) => re.test(t)),
+      );
       results.push({
         rubyFile,
         tsFile: tsFile ?? null,
@@ -221,6 +256,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
         total: info.tests.length,
         matched: info.tests.length - missing.length,
         missing,
+        skipped,
         extra,
       });
       continue;
@@ -240,6 +276,7 @@ export function compareApp(app: AppEntry, rubyFiles: Record<string, RubyFile>): 
       total: methods.length,
       matched: methods.length - missing.length,
       missing,
+      skipped: [],
       extra: [],
     });
   }
@@ -290,13 +327,19 @@ export function main(args: string[] = process.argv.slice(2)): number {
     const total = rows.reduce((s, r) => s + r.total, 0);
     const matched = rows.reduce((s, r) => s + r.matched, 0);
     const files = rows.filter((r) => r.tsFile).length;
+    const skipped = rows.reduce((s, r) => s + r.skipped.length, 0);
     const share = pct(matched, total);
     console.log(
-      `${name} ${kind}: ${matched}/${total} (${share.toFixed(1)}%), ${files}/${rows.length} files ported`,
+      `${name} ${kind}: ${matched}/${total} (${share.toFixed(1)}%), ${files}/${rows.length} files ported${kind === "test" ? `, ${skipped} of the rest skipped` : ""}`,
     );
     for (const r of rows.filter((r) => r.matched < r.total)) {
       console.log(`  ${r.rubyFile} → ${r.tsFile ?? "(no TS file)"}: ${r.matched}/${r.total}`);
-      if (args.includes("--missing")) for (const m of r.missing) console.log(`      - ${m}`);
+      if (args.includes("--missing")) {
+        for (const m of r.missing) {
+          const isSkipped = r.skipped.some((k) => m.startsWith(k));
+          console.log(`      - ${m}${isSkipped ? " [skipped]" : ""}`);
+        }
+      }
     }
     for (const r of rows.filter((r) => r.extra.length > 0)) {
       console.log(`  ${r.tsFile}: ${r.extra.length} test(s) with no Rails counterpart`);

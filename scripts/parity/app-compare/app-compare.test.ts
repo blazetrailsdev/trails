@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { rubyFileToTs } from "../conventions.js";
-import { isPorted, rubyTestFileToTs, tsDeclaredMembers, type RubyMethod } from "./app-compare.js";
+import {
+  interpolationPattern,
+  isPorted,
+  rubyTestFileToTs,
+  tsDeclaredMembers,
+  type RubyMethod,
+} from "./app-compare.js";
 
 const def = (owner: string, name: string, singleton = false): RubyMethod => ({
   owner,
@@ -61,5 +67,11 @@ describe("app-compare", () => {
     expect(
       isPorted({ ...def("Book::Accessable", "with_everyone_access", true), scope: true }, members),
     ).toBe(true);
+  });
+
+  it("matches each expansion of an interpolated test name", () => {
+    const re = interpolationPattern("#{name} embed is allowed");
+    expect(re.test("youtube (nocookie) embed is allowed")).toBe(true);
+    expect(re.test("embeds are allowed")).toBe(false);
   });
 });
