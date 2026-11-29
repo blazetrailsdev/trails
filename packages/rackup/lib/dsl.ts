@@ -12,8 +12,6 @@ export interface DSLOptions extends ClusterOptions {
   binds?: string[];
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
-  /** @noRailsEquivalent PERMANENT */
-  plugins?: string[];
 }
 
 /** @noRailsEquivalent PERMANENT */
