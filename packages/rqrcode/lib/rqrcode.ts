@@ -6,6 +6,7 @@ import type { SVG } from "./export/svg.js";
 import * as Export from "./export.js";
 import { QRCode } from "./qrcode.js";
 import { VERSION } from "./version.js";
+import "./constants.generated.js";
 
 declare module "./qrcode/qrcode.js" {
   interface QRCode {
