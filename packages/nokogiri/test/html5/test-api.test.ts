@@ -89,7 +89,7 @@ describe("TestHtml5API", () => {
     const html = "<!DOCUMENT html><span>ฉันไม่พูดภาษาไทย</span>";
     const doc = HTML5.parse(html);
     const span = doc.at("/html/body/span")!;
-    const serialized = span.innerHtml({ encoding: "US-ASCII" });
+    const serialized = span.innerHtml({ encoding: "US-ASCII" } as never);
     expect(serialized).toMatch(/^(?:&#(?:\d+|x[0-9a-fA-F]+);)*$/);
     expect(
       [...serialized.matchAll(/&#(\d+|x[0-9a-fA-F]+);/g)].map(([, s]) =>
@@ -196,7 +196,7 @@ describe("TestHtml5API", () => {
 
   // BLOCKED: nokogiri-html5-document-read-io-read-memory
   it.skip("document io", () => {
-    const html = new StringIO("<!DOCTYPE html><span>test</span>", "r");
+    const html = new StringIO("<!DOCTYPE html><span>test</span>");
     const doc = (Document as unknown as { readIo(io: unknown): Document }).readIo(html);
     expect(doc.atXpath("/html/body/span")).not.toBeUndefined();
   });
@@ -219,7 +219,7 @@ describe("TestHtml5API", () => {
 
   // BLOCKED: nokogiri-html5-document-read-io-read-memory
   it.skip("document memory failure", () => {
-    const html = new StringIO("<!DOCTYPE html><span>test</span>", "r");
+    const html = new StringIO("<!DOCTYPE html><span>test</span>");
     expect(() =>
       (Document as unknown as { readMemory(s: unknown): Document }).readMemory(html),
     ).toThrow(ArgumentError);
