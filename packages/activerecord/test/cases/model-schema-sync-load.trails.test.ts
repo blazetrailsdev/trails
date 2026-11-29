@@ -1,7 +1,7 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, onTestFinished } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import { Base } from "../../lib/base.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
@@ -261,6 +261,10 @@ describe("sync loadSchema / columnsHash", () => {
   });
 
   it("resetColumnInformation on the base reloads a tracked non-STI subclass's schema memos", async () => {
+    const seated = (TopLevel as Record<string, unknown>).SpecialPost;
+    onTestFinished(() => {
+      constSet(TopLevel, "SpecialPost", seated);
+    });
     class Post extends Base {
       static override tableName = "posts";
     }
