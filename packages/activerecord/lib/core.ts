@@ -325,17 +325,21 @@ export function isBlank(this: Base): boolean {
 }
 
 interface ReadonlyFields {
+  /** @internal */
   _readonly: boolean;
 }
 
 interface StrictLoadingFields {
+  /** @internal */
   _strictLoading: boolean;
+  /** @internal */
   _strictLoadingMode?: StrictLoadingMode;
 }
 
 export type StrictLoadingMode = "all" | "n_plus_one_only";
 
 interface FrozenRecord {
+  /** @internal */
   _attributes: import("@blazetrails/activemodel").AttributeSet;
 }
 
@@ -474,16 +478,22 @@ interface CoreHost {
   primaryKey?: string | string[];
   columnsHash(): Record<string, unknown>;
   filterAttributes: FilterAttributes;
+  /** @internal */
   _filterAttributes?: FilterAttributes;
+  /** @internal */
   _inspectionFilter?: any;
   inspectionFilter(): ParameterFilter;
   _connectionClass?: boolean;
   _destroyAssociationAsyncJob?: any;
   destroyAssociationAsyncJob?: string | (abstract new (...args: never[]) => unknown) | null;
+  /** @internal */
   _findByStatementCache?: FindByStatementCache;
   initializeFindByCache(): FindByStatementCache;
+  /** @internal */
   _generatedAssociationMethods?: Module;
+  /** @internal */
   _predicateBuilder?: any;
+  /** @internal */
   _arelTable?: Table | null;
   arelTable?: any;
   prototype: any;

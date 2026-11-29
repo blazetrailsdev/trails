@@ -10,6 +10,7 @@ import { ResponseAssertions } from "./assertions/response.js";
 import { RoutingAssertions } from "./assertions/routing.js";
 
 export interface HtmlDocumentHost {
+  /** @internal */
   _htmlDocument?: XmlDocument | Html5Document | null;
   response: { mediaType: string | undefined; body: string };
 }

@@ -72,6 +72,7 @@ export interface InstanceMethodHost {
     getAttribute?(name: string): { valueForDatabase?: unknown } | null;
     fetchValue?(name: string): unknown;
   };
+  /** @internal */
   _primaryKey?: string | string[] | null;
   id?: unknown;
   readAttribute(name: string, block?: (name: string) => unknown): unknown;
@@ -182,8 +183,11 @@ export class GeneratedAttributeMethods extends Module {
 export interface AttributeMethodsHost {
   new (...args: never[]): unknown;
   name: string;
+  /** @internal */
   _attributeMethodsGenerated?: boolean;
+  /** @internal */
   _aliasAttributesMassGenerated?: boolean;
+  /** @internal */
   _generatedAttributeMethods?: GeneratedAttributeMethods;
   attributeAliases?: Record<string, string>;
   _dangerousAttributeMethods?: Set<string>;

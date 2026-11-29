@@ -461,15 +461,22 @@ function skipMirrorCandidates(rubyName: string): string[] | null {
   return candidates.length > 0 ? candidates : null;
 }
 
+function isRubyPrivate(m: MethodInfo): boolean {
+  return m.internal === true || (m.visibility !== undefined && m.visibility !== "public");
+}
+
 /**
  * `rubyMethodToTs` for any method, falling back to `skipMirrorCandidates` for
  * the names it refuses, plus the quoted-literal spelling of a `?` method
  * (`get "debug?"`) — the most faithful port, which the base mapper offers only
  * when it can see the Ruby siblings.
  */
-function rubyMethodCandidates(rubyName: string): string[] | null {
-  const base = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
-  if (!base) return null;
+function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
+  const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
+  if (!all) return null;
+  const base = isPrivate
+    ? all
+    : all.filter((c) => !(c.startsWith("_") && all.includes(c.slice(1))));
   // A Ruby `def self.new` OVERRIDE ports as a `static new` factory beside the
   // constructor: `Rack::Test::Session`'s (rack-test/lib/rack/test.rb:57-65)
   // returns `app` unchanged when it already is a Session, a body a TS
@@ -1780,7 +1787,7 @@ export function collectAllowedNames(
       // here would mislabel every public-port-of-a-private-method as drift.
       const mirror = scopedSkipMirrorName(m.name, rubyFile, pkg);
       for (const c of mirror ?? []) allow(c);
-      const candidates = rubyMethodCandidates(m.name);
+      const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
       if (!candidates) continue;
       for (const c of candidates) allow(c);
     }
@@ -2140,7 +2147,7 @@ export function buildGlobalRubyCandidates(
         add(c, { package: pkgName, file, fqn, rubyName: e.name });
       }
       for (const m of e.instanceMethods) {
-        const candidates = rubyMethodCandidates(m.name);
+        const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2151,7 +2158,7 @@ export function buildGlobalRubyCandidates(
         for (const c of candidates) add(c, owner);
       }
       for (const m of e.classMethods) {
-        const candidates = rubyMethodCandidates(m.name);
+        const candidates = rubyMethodCandidates(m.name, isRubyPrivate(m));
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2678,7 +2685,8 @@ function buildPackageReport(
           const file = m.file ?? e.file;
           if (!file) continue;
           const mirror = rubyFileToTs(file, ownerPkg);
-          for (const c of rubyMethodCandidates(m.name) ?? []) sites.add(`${mirror}\0${c}`);
+          for (const c of rubyMethodCandidates(m.name, isRubyPrivate(m)) ?? [])
+            sites.add(`${mirror}\0${c}`);
         }
       }
       railsDeclarationSites.set(ownerPkg, sites);

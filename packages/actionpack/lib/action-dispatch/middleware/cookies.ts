@@ -96,9 +96,13 @@ export interface CookieResponse {
 
 export class ChainedCookieJars {
   declare protected request: RequestCookieMethodsHost;
+  /** @internal */
   declare _permanent?: PermanentCookieJar;
+  /** @internal */
   declare _signed?: SignedKeyRotatingCookieJar;
+  /** @internal */
   declare _encrypted?: EncryptedKeyRotatingCookieJar;
+  /** @internal */
   declare _signedOrEncrypted?: SignedKeyRotatingCookieJar | EncryptedKeyRotatingCookieJar;
 
   get permanent(): PermanentCookieJar {
@@ -776,6 +780,7 @@ export interface SerializedCookieJarsHost {
   request: RequestCookieMethodsHost;
   set(name: string, options: SerializedSetOptions): unknown;
   upgraded(name: string): void;
+  /** @internal */
   _serializer?: CookieSerializer;
 }
 

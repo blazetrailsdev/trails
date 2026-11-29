@@ -362,6 +362,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _model: typeof Base & (new (attributes?: any, block?: any) => T);
   /** @internal */
   _values: ValuesHash = {};
+  /** @internal */
   _withIsRecursive = false;
   /** @internal */
   _isNone = false;

@@ -84,13 +84,20 @@ export class Builder {
 
 interface CollectionHelpersHost {
   object: unknown;
+  /** @internal */
   _templateObject: CollectionTemplateObject;
+  /** @internal */
   _objectName: string;
+  /** @internal */
   _methodName: string;
   _options: Record<string, unknown>;
+  /** @internal */
   _collection: Iterable<unknown>;
+  /** @internal */
   _valueMethod: unknown;
+  /** @internal */
   _textMethod: unknown;
+  /** @internal */
   _htmlOptions: Record<string, unknown>;
   sanitizedMethodName(): string;
   sanitizedValue(value: unknown): string;

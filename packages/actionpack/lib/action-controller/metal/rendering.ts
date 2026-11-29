@@ -183,6 +183,7 @@ export function processAction(
 }
 
 export interface RenderingClassHost extends RendererController {
+  /** @internal */
   _renderer?: Renderer;
   readonly renderer: Renderer;
   setupRendererBang(): void;
