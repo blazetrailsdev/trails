@@ -15,6 +15,46 @@ function language(path: string): string {
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 
+function token(name: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : value;
+}
+
+function applyTheme(): void {
+  const color = (name: string) => token(name).slice(1);
+  monaco.editor.defineTheme("trails", {
+    base: dark.matches ? "vs-dark" : "vs",
+    inherit: true,
+    rules: [
+      { token: "", foreground: color("code-text") },
+      { token: "comment", foreground: color("code-muted"), fontStyle: "italic" },
+      { token: "keyword", foreground: color("accent") },
+      { token: "string", foreground: color("ansi-2") },
+      { token: "number", foreground: color("ansi-3") },
+      { token: "type", foreground: color("ansi-6") },
+      { token: "tag", foreground: color("ansi-4") },
+      { token: "attribute.name", foreground: color("ansi-5") },
+      { token: "attribute.value", foreground: color("ansi-2") },
+      { token: "delimiter", foreground: color("code-muted") },
+    ],
+    colors: {
+      "editor.background": token("code-bg"),
+      "editor.foreground": token("code-text"),
+      "editorCursor.foreground": token("caret"),
+      "editorLineNumber.foreground": token("code-muted"),
+      "editorLineNumber.activeForeground": token("code-text"),
+      "editor.lineHighlightBackground": `${token("code-bar")}80`,
+      "editor.selectionBackground": `${token("mango")}55`,
+      "editorWidget.background": token("code-bar"),
+      "editorWidget.border": token("code-border"),
+      "editorError.foreground": token("console-error"),
+      "editorWarning.foreground": token("console-system"),
+    },
+  });
+  monaco.editor.setTheme("trails");
+}
+
 /**
  * The playground's editor: Monaco, one model per file so each keeps its own
  * undo history. Escape releases Tab for one press, so the keyboard can leave
@@ -33,14 +73,15 @@ export class Editor {
   ) {
     this.view = monaco.editor.create(host, {
       automaticLayout: true,
+      fontFamily: token("mono"),
       fontSize: 13,
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
       tabSize: 2,
-      theme: dark.matches ? "vs-dark" : "vs",
       ariaLabel: "File contents. Press Escape, then Tab, to leave the editor.",
     });
-    dark.addEventListener("change", () => monaco.editor.setTheme(dark.matches ? "vs-dark" : "vs"));
+    applyTheme();
+    dark.addEventListener("change", applyTheme);
     this.view.onDidChangeModelContent(() => {
       if (!this.syncing) onChange(this.view.getValue());
     });
