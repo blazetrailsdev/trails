@@ -1,0 +1,55 @@
+{
+  "name": "@blazetrails/web-push",
+  "version": "0.1.0-alpha0.3",
+  "description": "Web push delivery for Trails, mirroring the web-push gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/web-push"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/web-push#readme",
+  "type": "module",
+  "main": "dist/web-push.js",
+  "types": "dist/web-push.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/web-push.d.ts",
+      "default": "./dist/web-push.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "web-push",
+      "ref": "v3.1.0",
+      "sha": "36cac0ebda049b4179a198aa0e97a1d4615ba2f1"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
