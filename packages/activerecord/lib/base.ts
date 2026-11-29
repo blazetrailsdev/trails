@@ -395,8 +395,11 @@ export class Base extends Model {
   declare static hasMany: typeof _Associations.hasMany;
   declare static hasAndBelongsToMany: typeof _Associations.hasAndBelongsToMany;
 
+  /** @internal */
   static _tableName: string | null = null;
+  /** @internal */
   declare static _primaryKey?: string | string[] | null;
+  /** @internal */
   static _compositePrimaryKey = false;
 
   declare static filterAttributes: (string | RegExp | ((key: string, value: unknown) => unknown))[];
@@ -410,6 +413,7 @@ export class Base extends Model {
   declare static cacheVersioning: boolean;
   declare static cacheTimestampFormat: "usec" | "number";
   declare static collectionCacheVersioning: boolean;
+  /** @internal */
   static _protectedEnvironments: string[] = ["production"];
 
   declare static timeZoneAwareAttributes: boolean;
@@ -610,7 +614,9 @@ export class Base extends Model {
   static set connectionSpecificationName(name: string | null) {
     this._connectionSpecificationName = name;
   }
+  /** @internal */
   declare static _connectionSpecificationName?: string | null;
+  /** @internal */
   declare static _shardKeys?: string[];
   declare static isConnected: typeof ConnectionHandling.isConnected;
   declare static readonly connection: Promise<DatabaseAdapter | null>;
@@ -776,6 +782,7 @@ export class Base extends Model {
 
   declare isNoTouching: () => boolean;
 
+  /** @internal */
   static _sequenceName: string | null | Promise<string | null> = null;
 
   static get sequenceName(): Promise<string | null> {
@@ -786,6 +793,7 @@ export class Base extends Model {
     ModelSchema.setSequenceName.call(this, name);
   }
 
+  /** @internal */
   static _ignoredColumns: string[] = [];
 
   static get ignoredColumns(): string[] {
@@ -978,6 +986,7 @@ export class Base extends Model {
 
   declare static initializeFindByCache: typeof _Core.initializeFindByCache;
   declare static cachedFindByStatement: typeof _Core.cachedFindByStatement;
+  /** @internal */
   declare static _findByStatementCache?: ReturnType<typeof _Core.initializeFindByCache>;
 
   declare static configurations: typeof _Core.configurations;
@@ -1265,9 +1274,13 @@ export class Base extends Model {
     }
   }
 
+  /** @internal */
   _newRecord = true;
+  /** @internal */
   _destroyed = false;
+  /** @internal */
   _readonly = false;
+  /** @internal */
   _previouslyNewRecord = false;
   /**
    * @internal

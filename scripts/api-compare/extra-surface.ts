@@ -467,9 +467,12 @@ function skipMirrorCandidates(rubyName: string): string[] | null {
  * (`get "debug?"`) — the most faithful port, which the base mapper offers only
  * when it can see the Ruby siblings.
  */
-function rubyMethodCandidates(rubyName: string): string[] | null {
-  const base = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
-  if (!base) return null;
+function rubyMethodCandidates(rubyName: string, isPrivate = true): string[] | null {
+  const all = rubyMethodToTs(rubyName) ?? skipMirrorCandidates(rubyName);
+  if (!all) return null;
+  const base = isPrivate
+    ? all
+    : all.filter((c) => !(c.startsWith("_") && all.includes(c.slice(1))));
   // A Ruby `def self.new` OVERRIDE ports as a `static new` factory beside the
   // constructor: `Rack::Test::Session`'s (rack-test/lib/rack/test.rb:57-65)
   // returns `app` unchanged when it already is a Session, a body a TS
@@ -1780,7 +1783,7 @@ export function collectAllowedNames(
       // here would mislabel every public-port-of-a-private-method as drift.
       const mirror = scopedSkipMirrorName(m.name, rubyFile, pkg);
       for (const c of mirror ?? []) allow(c);
-      const candidates = rubyMethodCandidates(m.name);
+      const candidates = rubyMethodCandidates(m.name, m.internal === true);
       if (!candidates) continue;
       for (const c of candidates) allow(c);
     }
@@ -2140,7 +2143,7 @@ export function buildGlobalRubyCandidates(
         add(c, { package: pkgName, file, fqn, rubyName: e.name });
       }
       for (const m of e.instanceMethods) {
-        const candidates = rubyMethodCandidates(m.name);
+        const candidates = rubyMethodCandidates(m.name, m.internal === true);
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2151,7 +2154,7 @@ export function buildGlobalRubyCandidates(
         for (const c of candidates) add(c, owner);
       }
       for (const m of e.classMethods) {
-        const candidates = rubyMethodCandidates(m.name);
+        const candidates = rubyMethodCandidates(m.name, m.internal === true);
         if (!candidates) continue;
         const owner: RubyOwner = {
           package: pkgName,
@@ -2373,7 +2376,7 @@ export function inlinedModuleMembers(
     const hostDefinesInitialize = host.instanceMethods.some((im) => im.name === "initialize");
     const hostOwnSpellings = new Set(
       [...host.instanceMethods, ...host.classMethods].flatMap((hm) =>
-        hm.name.startsWith("_") ? (rubyMethodCandidates(hm.name) ?? []) : [],
+        hm.name.startsWith("_") ? (rubyMethodCandidates(hm.name, hm.internal === true) ?? []) : [],
       ),
     );
     for (const incName of host.includes ?? []) {
@@ -2385,7 +2388,8 @@ export function inlinedModuleMembers(
       const moduleBodies = bodiedByTsFile.get(moduleTs);
       for (const m of [...mod.instanceMethods, ...mod.classMethods]) {
         if (m.file !== undefined && m.file !== mod.file) continue;
-        const candidates = operatorSpelling(fqn, m.name) ?? rubyMethodCandidates(m.name);
+        const candidates =
+          operatorSpelling(fqn, m.name) ?? rubyMethodCandidates(m.name, m.internal === true);
         if (!candidates) continue;
         // The constructor ports the includer's own `initialize` (`RoutesProxy#initialize`,
         // `routes_proxy.rb:15-19`), and a sibling in the includer's `.rb` defining the name owns
@@ -2678,7 +2682,8 @@ function buildPackageReport(
           const file = m.file ?? e.file;
           if (!file) continue;
           const mirror = rubyFileToTs(file, ownerPkg);
-          for (const c of rubyMethodCandidates(m.name) ?? []) sites.add(`${mirror}\0${c}`);
+          for (const c of rubyMethodCandidates(m.name, m.internal === true) ?? [])
+            sites.add(`${mirror}\0${c}`);
         }
       }
       railsDeclarationSites.set(ownerPkg, sites);

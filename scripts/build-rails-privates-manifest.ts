@@ -66,6 +66,13 @@
  * carries the sibling's public spelling through `ancestorsFor`, so
  * `Rack::Request` still publishes what `Rack::Request::Helpers` publishes.
  *
+ * `ivarFiles` is the fifth: for each TS file, the `_name` spellings of the
+ * `@name` ivars its Ruby entities and their ancestors set (`rails-api.json`'s
+ * per-class `ivars`), less any a Ruby `_name` method claims, since Rails' own
+ * name outranks the ivar reading (RFC 0208 § "The `shape` label"). A Ruby ivar
+ * is unreachable from outside, so `rails-private-jsdoc` puts `@internal` on a
+ * public member with one of these names.
+ *
  * Run after `pnpm parity:api` (or `ruby scripts/api-compare/extract-ruby-api.rb`):
  *   pnpm rails-privates:manifest
  */
@@ -73,7 +80,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
-import { rubyMethodToTs, rubyFileToTs } from "@blazetrails/parity/conventions";
+import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
 import { libPathsManifest } from "../vendor/sources.js";
 import {
   writeJsonManifest,
@@ -172,7 +179,13 @@ if (scope === null) emitDeprecatedManifest();
 if (scope === null) emitCallbackInvocationsManifest();
 
 if (!hasRailsApi) {
-  writeJsonManifest(OUT, { files: {}, entities: {}, instanceFiles: {}, entityInstanceFiles: {} });
+  writeJsonManifest(OUT, {
+    files: {},
+    entities: {},
+    instanceFiles: {},
+    entityInstanceFiles: {},
+    ivarFiles: {},
+  });
   flushManifestBatch();
   process.exit(0);
 }
@@ -190,6 +203,7 @@ interface RubyEntity {
   extends?: string[];
   instanceMethods?: RubyMethod[];
   classMethods?: RubyMethod[];
+  ivars?: string[];
   __pkg?: string;
 }
 
@@ -273,8 +287,15 @@ interface Manifest {
   entities: Record<string, string[]>;
   instanceFiles: Record<string, string[]>;
   entityInstanceFiles: Record<string, Record<string, string[]>>;
+  ivarFiles: Record<string, string[]>;
 }
-const manifest: Manifest = { files: {}, entities: {}, instanceFiles: {}, entityInstanceFiles: {} };
+const manifest: Manifest = {
+  files: {},
+  entities: {},
+  instanceFiles: {},
+  entityInstanceFiles: {},
+  ivarFiles: {},
+};
 
 for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
   const pkgDir = PACKAGE_DIRS[pkg];
@@ -329,6 +350,8 @@ for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
     }
     record(m, name, vis !== "public");
   };
+  // rubyFile → ivar names set by its entities and their ancestors
+  const fileIvars = new Map<string, Set<string>>();
   const noteEntity = (file: string, fqn: string) => {
     let s = fileEntities.get(file);
     if (!s) {
@@ -343,6 +366,12 @@ for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
       if (!host.file) continue;
       const { instance, klass } = ancestorsFor(host);
       noteEntity(host.file, host.fqn);
+      for (const ent of [...instance, ...klass]) {
+        if (!ent.ivars?.length) continue;
+        let ivars = fileIvars.get(host.file);
+        if (!ivars) fileIvars.set(host.file, (ivars = new Set()));
+        for (const ivar of ent.ivars) ivars.add(ivar);
+      }
       // A Concern's `ClassMethods` module is the class-method half: its
       // *instance* methods become class methods on whoever includes the
       // concern, so they contribute to the file-wide union but never to the
@@ -414,6 +443,22 @@ for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
     }
   }
 
+  for (const [rubyFile, ivars] of fileIvars) {
+    const railsUnderscore = new Set(
+      [...(fileVis.get(rubyFile)?.keys() ?? [])]
+        .filter((n) => n.startsWith("_"))
+        .flatMap((n) => rubyMethodToTs(n) ?? []),
+    );
+    const tsNames = [...ivars]
+      .map((ivar) => `_${snakeToCamel(ivar)}`)
+      .filter((n) => /^_[A-Za-z][A-Za-z0-9]*$/.test(n) && !railsUnderscore.has(n));
+    if (tsNames.length === 0) continue;
+    const tsRel = tsRelFor(rubyFile);
+    manifest.ivarFiles[tsRel] = [
+      ...new Set([...(manifest.ivarFiles[tsRel] ?? []), ...tsNames]),
+    ].sort();
+  }
+
   entitiesByTsFile(fileEntities, tsRelFor, manifest.entities);
 }
 
@@ -431,11 +476,14 @@ for (const k of Object.keys(manifest.entityInstanceFiles).sort()) {
   for (const e of Object.keys(byEntity).sort()) inner[e] = byEntity[e];
   sortedEntityInstanceFiles[k] = inner;
 }
+const sortedIvarFiles: Record<string, string[]> = {};
+for (const k of Object.keys(manifest.ivarFiles).sort()) sortedIvarFiles[k] = manifest.ivarFiles[k];
 const final: Manifest = {
   files: sortedFiles,
   entities: sortedEntities,
   instanceFiles: sortedInstanceFiles,
   entityInstanceFiles: sortedEntityInstanceFiles,
+  ivarFiles: sortedIvarFiles,
 };
 
 writeJsonManifest(OUT, final);

@@ -93,6 +93,7 @@ export async function isAnalyzeWithoutExplain(this: BuildExplainClauseHost): Pro
 
 export interface MaxAllowedPacketHost {
   showVariable(name: string): Promise<unknown>;
+  /** @internal */
   _maxAllowedPacket?: number | null;
   /** @internal */
   maxAllowedPacket(): Promise<number | null>;

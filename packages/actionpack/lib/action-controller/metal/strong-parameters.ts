@@ -1053,6 +1053,7 @@ include(Parameters, ToJsonWithActiveSupportEncoder);
 
 /** @internal */
 export interface StrongParametersHost {
+  /** @internal */
   _params: Parameters | Record<string, unknown> | null;
   actionName: string;
   request: {

@@ -22,7 +22,9 @@ const AUTOSAVING_BELONGS_TO_FOR = Symbol.for("blazetrails.autosavingBelongsToFor
 interface AutosaveAssociationHost {
   [key: symbol]: unknown;
   constructor: typeof Base;
+  /** @internal */
   _markedForDestruction: boolean;
+  /** @internal */
   _destroyedByAssociation: unknown;
   isNewRecord(): boolean;
   hasChangesToSave?: unknown;
@@ -32,6 +34,7 @@ interface AutosaveAssociationHost {
   isValidatingBelongsToFor(association: unknown): boolean;
   isAutosavingBelongsToFor(association: unknown): boolean;
   _alreadyCalled?: Record<string, boolean> | null;
+  /** @internal */
   _newRecordBeforeSave?: boolean;
   _associationCache: Base["_associationCache"];
   _nestedRecordsChangedForAutosaveAlreadyCalled?: boolean;

@@ -76,6 +76,7 @@ export class TestController extends ActionController.Base {
     this._params = value;
   }
 
+  /** @internal */
   declare static _controllerPath: string;
 
   static override controllerPath(): string {
@@ -135,6 +136,7 @@ export interface Behavior {
 export interface BehaviorClass {
   name: string;
   contentClass: typeof RenderedViewContent;
+  /** @internal */
   _helperClass?: HelperModule | null;
   _helpers: HelperModule;
   helper(...args: unknown[]): void;
