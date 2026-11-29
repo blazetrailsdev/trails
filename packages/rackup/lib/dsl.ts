@@ -39,7 +39,9 @@ export class DSL {
     const minThreads = Number(min);
     const maxThreads = Number(max);
     if (minThreads > maxThreads) {
-      throw new Error("The minimum number of threads must be less than or equal to the max");
+      throw new Error(
+        `The minimum (${minThreads}) number of threads must be less than or equal to the max (${maxThreads})`,
+      );
     }
     this.options.minThreads = minThreads;
     this.options.maxThreads = maxThreads;
@@ -52,7 +54,7 @@ export class DSL {
 
   /** @noRailsEquivalent PERMANENT */
   port(port: number | string, host: string | null = null): void {
-    this.bind(`tcp://${host ?? "0.0.0.0"}:${port}`);
+    this.bind(`tcp://${host ?? "0.0.0.0"}:${Number.parseInt(String(port), 10)}`);
   }
 
   /** @noRailsEquivalent PERMANENT */
