@@ -548,6 +548,7 @@ const PATH: UrlStrategy = (options) => URL.pathFor(options);
 const UNKNOWN: UrlStrategy = (options) => URL.urlFor(options);
 
 export interface UrlHelperContext {
+  /** @internal */
   _routes: RouteSet;
   urlOptions(): Record<string, unknown>;
   optimizeRoutesGeneration(): boolean;
@@ -1022,6 +1023,7 @@ export class RouteSet {
           return this._proxy.polymorphicPath(recordOrHashOrArray, options);
         }
 
+        /** @internal */
         static get _routes(): RouteSet {
           return this._proxy._routes;
         }
@@ -1030,12 +1032,14 @@ export class RouteSet {
           return {};
         }
 
+        /** @internal */
         get _routes(): RouteSet {
           return (
             (this as unknown as Record<symbol, RouteSet | null | undefined>)[_routesIvar] ?? routes
           );
         }
 
+        /** @internal */
         set _routes(value: RouteSet | null) {
           (this as unknown as Record<symbol, RouteSet | null | undefined>)[_routesIvar] = value;
         }
@@ -1052,6 +1056,7 @@ export class RouteSet {
         self._proxy = _proxy;
       } else {
         const proxyClass = class {
+          /** @internal */
           readonly _routes: RouteSet;
 
           constructor(routes: RouteSet) {

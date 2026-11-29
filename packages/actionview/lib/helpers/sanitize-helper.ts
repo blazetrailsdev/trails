@@ -34,8 +34,11 @@ export interface SanitizeHelperClass {
   fullSanitizer: Sanitizer;
   linkSanitizer: Sanitizer;
   safeListSanitizer: SafeListSanitizer;
+  /** @internal */
   _fullSanitizer?: Sanitizer;
+  /** @internal */
   _linkSanitizer?: Sanitizer;
+  /** @internal */
   _safeListSanitizer?: SafeListSanitizer;
 }
 

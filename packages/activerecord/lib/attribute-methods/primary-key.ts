@@ -13,6 +13,7 @@ import { ActiveRecord, AttributeMethods } from "../namespaces.js";
 export interface PrimaryKeyRecord {
   _attributes?: { getAttribute?(name: string): object | null };
   id: unknown;
+  /** @internal */
   _primaryKey: string | string[];
   readAttribute(name: string): unknown;
   _readAttribute(name: string): unknown;
@@ -39,6 +40,7 @@ function columnForDatabase(record: PrimaryKeyRecord, key: string): unknown {
 /** @internal */
 export interface PrimaryKeyInstance {
   constructor: unknown;
+  /** @internal */
   _primaryKey: string | string[] | null;
   _queryAttribute(name: string): boolean;
   _readAttribute(name: string): unknown;
@@ -108,8 +110,11 @@ interface CachedSchemaSource {
 
 interface PrimaryKeyHost {
   primaryKey: string | string[];
+  /** @internal */
   _primaryKey?: string | string[] | null;
+  /** @internal */
   _compositePrimaryKey: boolean;
+  /** @internal */
   _attributesBuilder?: unknown;
   name: string;
   tableName?: string | null;

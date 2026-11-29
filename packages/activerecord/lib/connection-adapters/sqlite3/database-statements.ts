@@ -122,6 +122,7 @@ interface InternalBeginTransactionHost {
   ): Promise<unknown>;
   queryValue(sql: string, name?: string): Promise<unknown>;
   isSharedCache(): boolean;
+  /** @internal */
   _previousReadUncommitted?: unknown;
 }
 
@@ -131,6 +132,7 @@ interface PerformQueryHost {
     set(sql: string, stmt: SQLite3Statement): unknown;
   };
   verifiedBang(): void;
+  /** @internal */
   _lastAffectedRows: number;
 }
 

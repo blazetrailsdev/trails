@@ -130,6 +130,7 @@ export interface DatabaseStatementsHost {
   withRawConnection?: AbstractAdapter["withRawConnection"];
   /** @internal */
   performQuery?: typeof performQuery;
+  /** @internal */
   _transactionManager?: TransactionManager;
   readonly transactionManager?: TransactionManager;
   preparedStatements?: boolean;

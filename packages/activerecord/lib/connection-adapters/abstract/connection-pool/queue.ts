@@ -94,7 +94,9 @@ export class BiasedConditionVariable implements Cond {
 }
 
 interface BiasableQueueHost {
+  /** @internal */
   _lock?: unknown;
+  /** @internal */
   _cond: Cond;
 }
 

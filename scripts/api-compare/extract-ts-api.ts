@@ -673,9 +673,24 @@ interface PendingReExport {
   moduleSpecifier: string; // e.g. "./migration-errors.js"
 }
 
-function extractPackage(pkgName: string, srcDir: string): WorkerOutput {
+/**
+ * `overrides` maps an absolute path to the text to compile in its place, or to
+ * `null` for a file that does not exist: the naming-shape gate compiles the
+ * merge-base side this way (`lint-naming-shape.ts`).
+ */
+export function extractPackage(
+  pkgName: string,
+  srcDir: string,
+  overrides?: ReadonlyMap<string, string | null>,
+): WorkerOutput {
   const subPackageDirs = overlappingSubDirs(pkgName);
-  const files = walkTsFilesSync(srcDir, COMPARED_TS_FILES, subPackageDirs);
+  let files = walkTsFilesSync(srcDir, COMPARED_TS_FILES, subPackageDirs);
+  if (overrides !== undefined) {
+    const added = [...overrides].filter(([f, t]) => t !== null && f.startsWith(srcDir + path.sep));
+    files = [
+      ...new Set([...files.filter((f) => overrides.get(f) !== null), ...added.map(([f]) => f)]),
+    ];
+  }
 
   // Create a TypeScript program
   const dirName = PACKAGE_DIR_OVERRIDES[pkgName] ?? pkgName;
@@ -702,7 +717,21 @@ function extractPackage(pkgName: string, srcDir: string): WorkerOutput {
     }
   }
 
-  const program = ts.createProgram(files, compilerOptions);
+  let host: ts.CompilerHost | undefined;
+  if (overrides !== undefined) {
+    const base = ts.createCompilerHost(compilerOptions);
+    host = {
+      ...base,
+      fileExists: (f) => (overrides.has(f) ? overrides.get(f) !== null : base.fileExists(f)),
+      readFile: (f) => (overrides.has(f) ? (overrides.get(f) ?? undefined) : base.readFile(f)),
+      getSourceFile: (f, lang, ...rest) => {
+        if (!overrides.has(f)) return base.getSourceFile(f, lang, ...rest);
+        const text = overrides.get(f);
+        return text == null ? undefined : ts.createSourceFile(f, text, lang);
+      },
+    };
+  }
+  const program = ts.createProgram(files, compilerOptions, host);
   return {
     package: extractFromProgram(program, srcDir, subPackageDirs),
     inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
