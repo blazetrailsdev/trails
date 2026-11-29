@@ -2,6 +2,7 @@ import { Concern, extend, underscore } from "@blazetrails/activesupport";
 import { defineModule, rbModName, rbObjClass } from "@blazetrails/ruby-compat";
 
 interface NamingClass {
+  /** @internal */
   _channelName?: string;
 }
 

@@ -8,9 +8,13 @@ import { Error } from "./base.js";
 interface AppNameHost {
   options: { name?: string };
   destinationRoot: string;
+  /** @internal */
   _appName?: string;
+  /** @internal */
   _originalAppName?: string;
+  /** @internal */
   _appConstBase?: string;
+  /** @internal */
   _appConst?: string;
   appName(): string;
   originalAppName(): string;

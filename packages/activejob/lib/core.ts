@@ -39,19 +39,33 @@ export class ClassMethods {
 }
 
 export class Core {
+  /** @internal */
   declare _arguments: unknown[];
+  /** @internal */
   declare _serializedArguments: unknown[] | null | undefined;
+  /** @internal */
   declare _scheduledAt: UtcTime | null | undefined;
+  /** @internal */
   declare _jobId: string | null | undefined;
+  /** @internal */
   declare _queueName: unknown;
+  /** @internal */
   declare _priority: unknown;
+  /** @internal */
   declare _providerJobId: unknown;
+  /** @internal */
   declare _executions: number | null | undefined;
+  /** @internal */
   declare _exceptionExecutions: Record<string, number> | null | undefined;
+  /** @internal */
   declare _locale: string | null | undefined;
+  /** @internal */
   declare _timezone: string | null | undefined;
+  /** @internal */
   declare _enqueuedAt: Time | null | undefined;
+  /** @internal */
   declare _successfullyEnqueued: unknown;
+  /** @internal */
   declare _enqueueError: unknown;
 
   get arguments(): unknown[] {

@@ -175,23 +175,32 @@ export interface SchemaHost {
   name: string;
   tableName: string | null;
   primaryKey: string | string[];
+  /** @internal */
   _tableName: string | null;
   tableNamePrefix: string | null;
   tableNameSuffix: string | null;
+  /** @internal */
   _sequenceName: string | null | Promise<string | null>;
   /** @internal */
   _explicitSequenceName?: boolean;
   _inheritanceColumn?: string | null;
   _abstractClass?: boolean;
+  /** @internal */
   _ignoredColumns?: string[];
+  /** @internal */
   _protectedEnvironments?: string[];
   _defaultAttributes(): AttributeSet;
+  /** @internal */
   _columnsHash?: Record<string, Column>;
+  /** @internal */
   _columns?: any[];
   _returningColumnsForInsertCache?: string[];
+  /** @internal */
   _attributesBuilder?: any;
+  /** @internal */
   _yamlEncoder?: YAMLEncoder;
   attributeTypes(): Record<string, any> | Hash<string, any>;
+  /** @internal */
   _schemaLoaded?: boolean;
   loadSchemaBang(): void;
   /** @internal */

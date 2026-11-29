@@ -6,7 +6,9 @@ interface Connection {
 }
 
 interface ConnectionsHost {
+  /** @internal */
   _connections?: Connection[];
+  /** @internal */
   _heartbeatTimer?: unknown;
   connections: Connection[];
   eventLoop: {

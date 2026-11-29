@@ -35,9 +35,13 @@ export interface FilterParameters {
 }
 
 interface CachedState {
+  /** @internal */
   _filteredParameters?: Record<string, unknown> | null;
+  /** @internal */
   _filteredEnv?: Record<string, unknown> | null;
+  /** @internal */
   _filteredPath?: string | null;
+  /** @internal */
   _parameterFilter?: ParameterFilter | null;
 }
 

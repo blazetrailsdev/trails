@@ -107,7 +107,9 @@ export class TestRequest extends ActionDispatchTestRequest {
 }
 
 interface TestConnectionHost {
+  /** @internal */
   _logger: unknown;
+  /** @internal */
   _request: TestRequest;
   env: unknown;
 }
@@ -182,6 +184,7 @@ export interface Behavior {
   readonly connection: TestedConnection | null;
   /** @internal */
   _connection: TestedConnection | null | undefined;
+  /** @internal */
   _cookieJar?: TestCookieJar;
   assertRejectConnection(block: () => unknown): Promise<unknown>;
 }

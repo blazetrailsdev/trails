@@ -11,6 +11,7 @@ config/credentials.yml.enc diff=trails_credentials
 `;
 
 interface DiffingHost {
+  /** @internal */
   _gitattributes?: Pathname;
   gitattributes(): Pathname;
   isEnrolledInCredentialsDiffing(): Promise<boolean>;

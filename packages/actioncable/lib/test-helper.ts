@@ -145,6 +145,7 @@ export class TestHelper {
 }
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestHelper {
+  /** @internal */
   _oldPubsubAdapter: unknown;
   beforeSetup(): unknown;
   afterTeardown(): unknown;

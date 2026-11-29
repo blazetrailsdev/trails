@@ -115,8 +115,11 @@ export const Dirty = {
 };
 
 interface DirtyPrivateHost {
+  /** @internal */
   _attributes: { keys(): Iterable<string> };
+  /** @internal */
   _mutationsBeforeLastSave: unknown;
+  /** @internal */
   _mutationsFromDatabase: unknown;
   _touchAttrNames: Set<string> | null;
   _skipDirtyTracking: boolean | null;

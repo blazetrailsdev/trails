@@ -103,6 +103,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   config?: GeneratorConfig,
 ) => Group) &
   GroupStatics) {
+  /** @internal */
   declare static _sourcePaths?: string[];
   declare static _sourceRoot?: string | null;
   declare static _namespace?: string;
@@ -264,6 +265,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   declare args: unknown[];
   declare behavior: "invoke" | "revoke";
 
+  /** @internal */
   _sourcePaths?: string[];
   private _namespaceDirs?: string[];
   private _namespacedPath?: string;

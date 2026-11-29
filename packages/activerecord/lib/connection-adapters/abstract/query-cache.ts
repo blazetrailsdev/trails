@@ -123,6 +123,7 @@ export interface QueryCachePool {
 }
 
 export interface QueryCacheHost extends DatabaseStatementsHost {
+  /** @internal */
   _queryCache: Store | null;
   readonly queryCache: Store | null;
   readonly queryCacheEnabled: boolean | undefined;
@@ -158,8 +159,11 @@ export interface QueryCacheHost extends DatabaseStatementsHost {
 }
 
 interface ConnectionPoolConfigurationHost {
+  /** @internal */
   _threadQueryCaches: QueryCacheRegistry;
+  /** @internal */
   _queryCacheMaxSize: number | null;
+  /** @internal */
   _queryCacheVersion: AtomicFixnum;
   _pinnedConnection: unknown;
   dbConfig: { queryCache?: unknown };

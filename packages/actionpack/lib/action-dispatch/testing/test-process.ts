@@ -25,6 +25,7 @@ export interface TestProcessResponse {
 export interface TestProcessHost {
   request: TestProcessRequest;
   response: TestProcessResponse;
+  /** @internal */
   _cookieJar?: CookieJar;
   fileFixture?(path: string | Pathname): Pathname;
   constructor: {

@@ -129,7 +129,9 @@ interface FinderRelation {
   findSome(ids: unknown[]): Promise<Base[]>;
   /** @internal */
   findSomeOrdered(ids: unknown[]): Promise<Base[]>;
+  /** @internal */
   _take?: Base | null;
+  /** @internal */
   _offsets?: Record<number, Base | null>;
 }
 

@@ -8,8 +8,11 @@ import type { Base } from "./base.js";
 
 interface EnvironmentArgumentHost {
   options: { environment?: string };
+  /** @internal */
   _environment?: string | null;
+  /** @internal */
   _environmentSpecified?: boolean;
+  /** @internal */
   _availableEnvironments?: string[];
   environment(): string;
 }

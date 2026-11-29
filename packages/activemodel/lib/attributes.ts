@@ -170,6 +170,7 @@ export class Attributes {
     base.attributeMethodSuffix("=", { parameters: "value" });
   }
 
+  /** @internal */
   declare _attributes: AttributeSet;
 
   /** @internal */
