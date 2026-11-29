@@ -116,9 +116,15 @@ function importMetaPaths(): Plugin {
       if (!match || !/\bimport\.meta\.(dirname|filename)\b/.test(code)) return null;
       const filename = `${FRAMEWORK_ROOT}/${match[1]}/${match[2]}`;
       const dirname = filename.slice(0, filename.lastIndexOf("/"));
-      return code
-        .replace(/\bimport\.meta\.dirname\b/g, `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`)
-        .replace(/\bimport\.meta\.filename\b/g, JSON.stringify(filename));
+      return code.replace(
+        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\$])*`)|\bimport\.meta\.(dirname|filename)\b/g,
+        (whole, literal: string | undefined, prop: string) =>
+          literal !== undefined
+            ? whole
+            : prop === "dirname"
+              ? `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`
+              : JSON.stringify(filename),
+      );
     },
   };
 }
