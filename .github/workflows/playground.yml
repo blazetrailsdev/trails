@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "packages/website/playground/**"
+      - "examples/browser-sqlite/**"
       - "packages/trailties/lib/generators/**"
       - "packages/trailties/lib/templates/**"
       - ".github/workflows/playground.yml"
@@ -35,5 +36,8 @@ jobs:
       - run: pnpm exec tsc --build tsconfig.json
       - run: pnpm --filter @blazetrails/website exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm --filter @blazetrails/website run playground:smoke
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: pnpm --filter @blazetrails/example-browser-sqlite run smoke
         env:
           BROWSER: ${{ matrix.browser }}

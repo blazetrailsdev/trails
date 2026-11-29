@@ -1,19 +1,13 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
-import { goToLine, installEditing } from "./editing.ts";
-import { installFind } from "./find.ts";
-import { highlight } from "./highlight.ts";
+import { Editor } from "./editor.ts";
+import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { applyChanges, changesFrom, decodeChanges, encodeChanges, isFilePath } from "./share.ts";
 import { zip } from "./zip.ts";
+import { templateFiles as exampleFiles } from "../runtime/templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
-
-const TEMPLATES = import.meta.glob<string>("../../templates/*/**/*", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
 
 const EXAMPLES: Record<string, { title: string; open: string; path: string }> = {
   blog: { title: "Blog", open: "/app/controllers/posts-controller.ts", path: "/" },
@@ -48,12 +42,7 @@ type Table = { name: string; count: number };
 type Rows = { columns: string[]; values: unknown[][] };
 
 function templateFiles(): Record<string, string> {
-  const prefix = `../../templates/${example}/`;
-  return Object.fromEntries(
-    Object.entries(TEMPLATES)
-      .filter(([key]) => key.startsWith(prefix))
-      .map(([key, source]) => [`/${key.slice(prefix.length)}`, source]),
-  );
+  return exampleFiles(example);
 }
 
 /**
@@ -134,71 +123,12 @@ function checkTypes(): void {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const tree = $<HTMLElement>("tree");
-const editor = $<HTMLTextAreaElement>("editor");
-const backdrop = $("highlight");
-const gutter = $("gutter");
 const preview = $<HTMLIFrameElement>("preview");
 const consoleEl = $<HTMLElement>("console");
 const urlInput = $<HTMLInputElement>("url");
 const statusEl = $<HTMLElement>("status");
 const filter = $<HTMLSelectElement>("filter");
 const overlay = $("overlay");
-
-let painted = 0;
-let paintQueued = false;
-function paint(): void {
-  if (paintQueued) return;
-  paintQueued = true;
-  requestAnimationFrame(() => {
-    paintQueued = false;
-    const run = ++painted;
-    const source = editor.value;
-    highlight(source.endsWith("\n") ? `${source} ` : source, current).then(
-      (html) => {
-        if (run !== painted) return;
-        backdrop.innerHTML = html;
-        editor.classList.add("highlighted");
-        syncScroll();
-      },
-      (e: unknown) => {
-        if (run !== painted) return;
-        backdrop.replaceChildren();
-        editor.classList.remove("highlighted");
-        console.error("highlighting failed:", e);
-      },
-    );
-  });
-}
-function syncScroll(): void {
-  backdrop.scrollTop = editor.scrollTop;
-  backdrop.scrollLeft = editor.scrollLeft;
-  gutter.scrollTop = editor.scrollTop;
-}
-editor.addEventListener("scroll", syncScroll);
-
-function renderGutter(): void {
-  const marked = new Map(
-    allProblems()
-      .filter((p) => p.path === current)
-      .map((p) => [p.line, p]),
-  );
-  const count = editor.value.split("\n").length;
-  if (gutter.childElementCount !== count) {
-    gutter.replaceChildren(
-      ...Array.from({ length: count }, (_, i) => {
-        const line = document.createElement("div");
-        line.textContent = String(i + 1);
-        return line;
-      }),
-    );
-  }
-  for (const [i, line] of [...gutter.children].entries()) {
-    const problem = marked.get(i + 1);
-    line.classList.toggle("problem", problem !== undefined && !problem.severity);
-    line.classList.toggle("warning", problem?.severity === "warning");
-    (line as HTMLElement).title = problem?.message ?? "";
-  }
-}
 
 function renderProblems(): void {
   const list = $("problems");
@@ -210,12 +140,12 @@ function renderProblems(): void {
       const jump = document.createElement("button");
       jump.textContent = `Line ${p.line}: ${p.message}`;
       jump.classList.toggle("warning", p.severity === "warning");
-      jump.onclick = () => goToLine(editor, p.line);
+      jump.onclick = () => code.goToLine(p.line);
       item.append(jump);
       return item;
     }),
   );
-  renderGutter();
+  code.mark(mine.map((p) => ({ ...p, warning: p.severity === "warning" })));
 }
 
 let dbWrites: Promise<void> = Promise.resolve();
@@ -359,11 +289,11 @@ tree.addEventListener("keydown", (e) => {
 function open(path: string): void {
   current = path;
   store(CURRENT_KEY, path);
-  editor.value = files[path] ?? "";
+  code.prune(Object.keys(files));
+  code.open(path, files[path] ?? "");
   $("editor-path").textContent = path;
   renderTree();
   renderProblems();
-  paint();
 }
 
 function saveFiles(): void {
@@ -373,10 +303,8 @@ function saveFiles(): void {
 
 const hinted = new Set<string>();
 let restartTimer: ReturnType<typeof setTimeout> | undefined;
-editor.addEventListener("input", () => {
-  paint();
-  renderGutter();
-  files[current] = editor.value;
+function edited(value: string): void {
+  files[current] = value;
   saveFiles();
   clearTimeout(restartTimer);
   if (current.startsWith("/db/migrate/")) {
@@ -389,12 +317,17 @@ editor.addEventListener("input", () => {
     return;
   }
   if ($<HTMLInputElement>("autorun").checked) restartTimer = setTimeout(restart, 800);
-});
-installFind(editor, $("find"));
-installEditing(editor, () => {
-  clearTimeout(restartTimer);
-  restart();
-});
+}
+const code = new Editor(
+  $("code"),
+  edited,
+  () => {
+    clearTimeout(restartTimer);
+    restart();
+  },
+  () => $("back").focus(),
+);
+Object.assign(globalThis, { playgroundEditor: code });
 
 function className(path: string): string {
   const base = path.split("/").at(-1)!.replace(/\.ts$/, "").replace(/^\d+_/, "");
@@ -444,23 +377,13 @@ $("new-file").onclick = () => {
   files[path] = starter(path);
   saveFiles();
   open(path);
-  editor.focus();
+  code.focus();
   if (!path.startsWith("/db/migrate/")) restart();
 };
-$("generate").onclick = async () => {
-  const line = prompt(
-    "bin/trails generate (model, migration, scaffold, controller…)",
-    "model Tag name:string",
-  )?.trim();
-  if (!line) return;
-  log("input", `$ bin/trails generate ${line}`);
-  try {
-    const { files: written } = await ask<{ files: Record<string, string | null> }>(
-      "host:generate",
-      {
-        args: line.split(/\s+/),
-      },
-    );
+installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
+  ask,
+  log,
+  wrote(written) {
     const paths = Object.keys(written).sort();
     if (!paths.length) return log("system", "The generator wrote no files.");
     for (const path of paths) {
@@ -475,10 +398,8 @@ $("generate").onclick = async () => {
         (current in files ? current : Object.keys(files).sort()[0]),
     );
     restart();
-  } catch (error) {
-    log("error", error instanceof Error ? error.message : String(error));
-  }
-};
+  },
+});
 $("rename-file").onclick = () => {
   const path = askPath(`New path for ${current}`, current);
   if (!path) return;

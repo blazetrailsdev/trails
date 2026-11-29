@@ -69,12 +69,85 @@ export async function generatorModule(path: string): Promise<string | null> {
     .join("\n");
 }
 
+type Argument = {
+  name: string;
+  description: string | null;
+  required: unknown;
+  type: string;
+  banner: string | null;
+};
+type Option = Argument & { default: unknown; hide: unknown; switchName: string };
+type GeneratorClass = {
+  desc(): Promise<string | null> | string | null;
+  arguments(): Argument[];
+  classOptions(): Record<string, Option>;
+};
 type Generators = {
   invoke(namespace: string, args: string[], config: { behavior: "invoke" }): Promise<void>;
+  sortedGroups(): Promise<Array<[string, string[]]>>;
+  findByNamespace(name: string): Promise<GeneratorClass | null>;
+};
+
+/** A generator as the Generate dialog shows it: what `bin/trails generate --help` and `<name> --help` print. */
+export type GeneratorInfo = {
+  name: string;
+  description: string;
+  arguments: { name: string; banner: string; description: string; required: boolean }[];
+  options: {
+    name: string;
+    switch: string;
+    type: string;
+    description: string;
+    default: unknown;
+  }[];
 };
 type Application = { loadGenerators(): Promise<unknown> };
 
 let loading: Promise<unknown> | undefined;
+
+async function ready(vfs: VirtualFs, trails: Parameters<typeof generate>[1]): Promise<string[]> {
+  await (loading ??= trails.application.loadGenerators());
+  const { Base } = await import("../../../../../packages/trailties/dist/generators/base.js");
+  return seat(vfs, Base.baseRoot());
+}
+
+/**
+ * Every generator `bin/trails generate` lists, in its order, with the
+ * arguments and class options its Thor definition declares.
+ */
+export async function generators(
+  vfs: VirtualFs,
+  trails: Parameters<typeof generate>[1],
+): Promise<GeneratorInfo[]> {
+  await ready(vfs, trails);
+  const registry = trails.Generators!;
+  const names = (await registry.sortedGroups()).flatMap(([, namespaces]) => namespaces);
+  const list: GeneratorInfo[] = [];
+  for (const name of names) {
+    const klass = await registry.findByNamespace(name);
+    if (!klass) continue;
+    list.push({
+      name,
+      description: (await klass.desc()) ?? "",
+      arguments: klass.arguments().map((a) => ({
+        name: a.name,
+        banner: a.banner ?? a.name.toUpperCase(),
+        description: a.description ?? "",
+        required: Boolean(a.required),
+      })),
+      options: Object.values(klass.classOptions())
+        .filter((o) => !o.hide)
+        .map((o) => ({
+          name: o.name,
+          switch: o.switchName,
+          type: o.type,
+          description: o.description ?? "",
+          default: o.default ?? null,
+        })),
+    });
+  }
+  return list;
+}
 
 /**
  * Runs `bin/trails generate <args>` against the virtual filesystem and
@@ -85,10 +158,8 @@ export async function generate(
   trails: { Generators?: Generators; application: Application },
   args: string[],
 ): Promise<Record<string, string | null>> {
-  await (loading ??= trails.application.loadGenerators());
-  const { Base } = await import("../../../../../packages/trailties/dist/generators/base.js");
   const generators = trails.Generators!;
-  const skip = [...(await seat(vfs, Base.baseRoot())), "/tmp/", "/log/", "/node_modules/"];
+  const skip = [...(await ready(vfs, trails)), "/tmp/", "/log/", "/node_modules/"];
   const before = vfs.files();
   const [namespace, ...rest] = args;
   const cwd = vfs.cwd;

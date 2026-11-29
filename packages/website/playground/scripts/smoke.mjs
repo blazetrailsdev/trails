@@ -78,6 +78,12 @@ const shot = async (name) => {
     .locator("#preview")
     .screenshot({ path: `${shots}/${name}-preview-${colorScheme}.png` });
 };
+const source = () => page.evaluate(() => globalThis.playgroundEditor.value());
+const type = (text) =>
+  page.evaluate((value) => {
+    const view = globalThis.playgroundEditor.view;
+    view.executeEdits("smoke", [{ range: view.getModel().getFullModelRange(), text: value }]);
+  }, text);
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
 try {
@@ -150,13 +156,19 @@ try {
   await see("article", "Hello from the smoke test");
 
   await page.locator("#tree .file", { hasText: "_form.html.tse" }).first().click();
-  await page.locator("#highlight .line").first().waitFor({ timeout: 30_000 });
-  console.log("the editor highlights a .tse view");
+  await page.waitForFunction(
+    () =>
+      new Set(
+        [...document.querySelectorAll("#code .view-line span[class^=mtk]")].map((e) => e.className),
+      ).size > 2,
+    null,
+    { timeout: 30_000 },
+  );
+  console.log("Monaco highlights a .tse view");
   await shot("view");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
-  const editor = page.locator("#editor");
-  await editor.fill((await editor.inputValue()).replace("<h1>Posts</h1>", "<h1>Edited posts</h1>"));
+  await type((await source()).replace("<h1>Posts</h1>", "<h1>Edited posts</h1>"));
   await see("h1", "Edited posts");
   await see("article", "Hello from the smoke test");
   console.log("an edit to a view restarted the app, and the post survived the restart");
@@ -176,46 +188,44 @@ try {
   console.log("the database tab lists the tables and their rows");
 
   await page.locator("#tree .file", { hasText: "post.ts" }).click();
-  const model = await editor.inputValue();
-  await editor.fill(model.replace("export class Post", "export clas Post"));
+  const model = await source();
+  await type(model.replace("export class Post", "export clas Post"));
   await page
     .locator("#overlay", { hasText: "/app/models/post.ts:6:" })
     .waitFor({ timeout: 30_000 });
   if ((await status.getAttribute("data-state")) !== "error") throw new Error("status is not red");
   await page.locator("#problems", { hasText: "Line 6" }).waitFor();
   await shot("syntax-error");
-  await editor.fill(model);
+  await type(model);
   await page.locator("#overlay").waitFor({ state: "hidden", timeout: 30_000 });
   await see("h1", "Edited posts");
   console.log("a syntax error names its file and line over the preview, and fixing it recovers");
 
-  await editor.fill(
-    model.replace("export class Post", 'const typo: number = "x";\nexport class Post'),
-  );
+  await type(model.replace("export class Post", 'const typo: number = "x";\nexport class Post'));
   await page
     .locator("#problems button.warning", { hasText: "Line 6: Type 'string' is not assignable" })
     .waitFor({ timeout: 60_000 });
-  await page.locator("#gutter .warning").first().waitFor();
+  await page.locator("#code .squiggly-warning").first().waitFor();
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
   await see("h1", "Edited posts");
   await shot("type-error");
-  await editor.fill(model);
+  await type(model);
   await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
   console.log("a type error is a warning in the editor, and the app keeps running");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
-  const view = await editor.inputValue();
-  await editor.fill(`<% const typo: number = "x"; %>\n${view}`);
+  const view = await source();
+  await type(`<% const typo: number = "x"; %>\n${view}`);
   await page
     .locator("#problems button.warning", { hasText: "Line 1: Type 'string' is not assignable" })
     .waitFor({ timeout: 60_000 });
-  await page.locator("#gutter .warning").first().waitFor();
+  await page.locator("#code .squiggly-warning").first().waitFor();
   await see("h1", "Edited posts");
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
   const runs = page.locator("#console .system", { hasText: "starting trails" });
   const started = await runs.count();
-  await editor.fill(view);
+  await type(view);
   await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
   await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
   await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
@@ -242,20 +252,30 @@ try {
   await see("h1", "Edited posts");
   console.log("a second tab runs its own app and leaves this one serving");
 
-  await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
-  await editor.focus();
-  await page.keyboard.press("Control+f");
-  await page.locator("#find [name=find]").fill("Edited posts");
-  await page.locator("#find [name=find]").press("Enter");
-  await page.locator("#find output", { hasText: "1 of 1" }).waitFor();
-  await page.locator("#find [name=replace]").fill("Found posts");
-  await page.locator("#find [name=all]").click();
-  await see("h1", "Found posts");
+  await page.locator("#code .monaco-editor").click();
   await page.keyboard.press("Escape");
-  console.log("find and replace changed the open view");
+  await page.keyboard.press("Tab");
+  if (!(await page.evaluate(() => document.activeElement?.id === "back")))
+    throw new Error("Escape, then Tab, did not leave the editor");
+  console.log("Escape, then Tab, leaves the editor");
 
-  page.once("dialog", (dialog) => dialog.accept("model Tag name:string"));
   await page.locator("#generate").click();
+  const dialog = page.locator("#generate-dialog");
+  await dialog
+    .locator("#generator-list button", { hasText: /^scaffold$/ })
+    .waitFor({ timeout: 60_000 });
+  await dialog.locator("[name=search]").fill("model");
+  await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
+  await dialog.locator("[data-arg=name]").fill("Tag");
+  await dialog.locator("[data-arg=attributes]").fill("name:string");
+  await dialog
+    .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
+    .waitFor();
+  await shot("generate");
+  await dialog.locator("button[value=run]").click();
+  await page
+    .locator("#console .input", { hasText: "$ bin/trails generate model Tag name:string" })
+    .waitFor();
   await page.locator("#tree .file", { hasText: "tag.ts" }).first().waitFor({ timeout: 60_000 });
   await page.locator("#tree .file", { hasText: "_create_tags.ts" }).waitFor();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
@@ -273,7 +293,7 @@ try {
   console.log("the library example runs with its own files and database");
   await page.locator("#example").selectOption("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await see("h1", "Found posts");
+  await see("h1", "Edited posts");
   console.log("switching back to the blog keeps its edits");
 
   if (dist && engine === "chromium") {
@@ -290,15 +310,15 @@ try {
     await context.setOffline(true);
     await page.reload();
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-    await see("h1", "Found posts");
+    await see("h1", "Edited posts");
     await context.setOffline(false);
     console.log("offline, the playground boots from its cache and serves the app");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#phone-note").waitFor({ state: "visible" });
-  if (await page.locator("#editor").isVisible()) throw new Error("the editor shows at phone width");
-  await see("h1", "Found posts");
+  if (await page.locator("#code").isVisible()) throw new Error("the editor shows at phone width");
+  await see("h1", "Edited posts");
   await shot("phone");
   console.log("at phone width the page is the running app alone");
 } finally {

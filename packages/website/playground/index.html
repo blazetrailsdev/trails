@@ -66,31 +66,8 @@
           <button id="rename-file">Rename</button>
           <button id="delete-file">Delete</button>
         </div>
-        <form id="find" class="bar" hidden onsubmit="return false;">
-          <input name="find" placeholder="Find" aria-label="Find" spellcheck="false" />
-          <button type="button" name="prev" title="Previous match (Shift+Enter)">↑</button>
-          <button type="button" name="next" title="Next match (Enter)">↓</button>
-          <input name="replace" placeholder="Replace" aria-label="Replace" spellcheck="false" />
-          <button type="button" name="one">Replace</button>
-          <button type="button" name="all">All</button>
-          <output></output>
-          <span class="spacer"></span>
-          <button type="button" name="close" title="Close (Escape)" aria-label="Close">×</button>
-        </form>
         <ul id="problems" hidden></ul>
-        <div id="code">
-          <div id="gutter" aria-hidden="true"></div>
-          <div id="code-body">
-            <div id="highlight" aria-hidden="true"></div>
-            <textarea
-              id="editor"
-              spellcheck="false"
-              autocapitalize="off"
-              autocomplete="off"
-              aria-label="File contents. Press Escape, then Tab, to leave the editor."
-            ></textarea>
-          </div>
-        </div>
+        <div id="code"></div>
       </section>
       <div class="resizer" data-resize="right" role="separator" aria-orientation="vertical"></div>
       <section id="right">
@@ -156,6 +133,24 @@
         </div>
       </section>
     </main>
+    <dialog id="generate-dialog" aria-label="bin/trails generate">
+      <form method="dialog">
+        <input
+          name="search"
+          type="search"
+          placeholder="Search generators"
+          aria-label="Search generators"
+          spellcheck="false"
+        />
+        <ul id="generator-list" aria-label="Generators"></ul>
+        <div id="generator-form"></div>
+        <menu>
+          <code id="generator-command"></code>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="run">Generate</button>
+        </menu>
+      </form>
+    </dialog>
     <div id="runtime-holder" hidden></div>
   </body>
 </html>
