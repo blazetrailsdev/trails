@@ -1117,6 +1117,8 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/platform-agent
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1391,6 +1393,8 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
+          packages/platform-agent
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick

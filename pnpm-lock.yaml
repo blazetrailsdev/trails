@@ -1541,6 +1541,22 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/platform-agent:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../useragent
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/raabro:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2115,6 +2131,16 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+
+  packages/useragent:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/vite-assets:
     dependencies:
