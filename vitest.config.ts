@@ -468,6 +468,8 @@ const alias = {
   "@blazetrails/did-you-mean": path.resolve(__dirname, "packages/did-you-mean/lib/index.ts"),
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
+  "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
+  "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -573,6 +575,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/mini-magick$/,
     replacement: path.resolve(__dirname, "packages/mini-magick/lib/mini-magick.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode-core$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode-core/lib/rqrcode-core.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,

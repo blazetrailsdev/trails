@@ -1273,6 +1273,40 @@
       "win32.ts::Win32HomeError": "Rake::Win32::Win32HomeError"
     }
   },
+  "rqrcode": {
+    "rows": 7,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "export/ansi.ts::ANSI": "RQRCode::Export::ANSI",
+      "export/html.ts::HTML": "RQRCode::Export::HTML",
+      "export/svg.ts::BaseOutputSVG": "RQRCode::Export::SVG::BaseOutputSVG",
+      "export/svg.ts::Path": "RQRCode::Export::SVG::Path",
+      "export/svg.ts::Rect": "RQRCode::Export::SVG::Rect",
+      "export/svg.ts::SVG": "RQRCode::Export::SVG",
+      "qrcode/qrcode.ts::QRCode": "RQRCode::QRCode"
+    }
+  },
+  "rqrcode-core": {
+    "rows": 13,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "qrcode/qr-8bit-byte.ts::QR8bitByte": "RQRCodeCore::QR8bitByte",
+      "qrcode/qr-alphanumeric.ts::QRAlphanumeric": "RQRCodeCore::QRAlphanumeric",
+      "qrcode/qr-bit-buffer.ts::QRBitBuffer": "RQRCodeCore::QRBitBuffer",
+      "qrcode/qr-code.ts::QRCode": "RQRCodeCore::QRCode",
+      "qrcode/qr-code.ts::QRCodeArgumentError": "RQRCodeCore::QRCodeArgumentError",
+      "qrcode/qr-code.ts::QRCodeRunTimeError": "RQRCodeCore::QRCodeRunTimeError",
+      "qrcode/qr-math.ts::QRMath": "RQRCodeCore::QRMath",
+      "qrcode/qr-multi.ts::QRMulti": "RQRCodeCore::QRMulti",
+      "qrcode/qr-numeric.ts::QRNumeric": "RQRCodeCore::QRNumeric",
+      "qrcode/qr-polynomial.ts::QRPolynomial": "RQRCodeCore::QRPolynomial",
+      "qrcode/qr-rs-block.ts::QRRSBlock": "RQRCodeCore::QRRSBlock",
+      "qrcode/qr-segment.ts::QRSegment": "RQRCodeCore::QRSegment",
+      "qrcode/qr-util.ts::QRUtil": "RQRCodeCore::QRUtil"
+    }
+  },
   "solid-cable": {
     "rows": 6,
     "excluded": ["action-cable/subscription-adapter/solid-cable.ts::Listener"],

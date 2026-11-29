@@ -239,6 +239,7 @@ describe("vendor/sources.ts", () => {
       "stimulus-rails",
       "vite-assets",
       "vite-trails",
+      "rqrcode-core",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -452,6 +453,8 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rails-html-sanitizer",
         "rake",
+        "rqrcode",
+        "rqrcode-core",
         "sqlite3",
         "solid-cable",
         "solid-cache",
@@ -535,6 +538,8 @@ describe("vendor/sources.ts", () => {
         "rails-html-sanitizer",
         "rails-dom-testing",
         "rake",
+        "rqrcode",
+        "rqrcode-core",
         "ruby-compat",
         "solid-cable",
         "solid-cache",

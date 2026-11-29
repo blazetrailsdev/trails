@@ -116,6 +116,8 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "marcel",
   "mini-magick",
   "listen",
+  "rqrcode-core",
+  "rqrcode",
   "mini-mime",
   "net-smtp",
   "msgpack",
