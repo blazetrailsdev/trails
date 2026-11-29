@@ -36,7 +36,6 @@ TRAILS="bun bin/trails"
 $TRAILS runner 'console.log(1)'
 $TRAILS generate scaffold Post title:string
 $TRAILS db:migrate
-pnpm run prepare
 
 cat > script/reload-check.ts <<'EOF'
 import { readFile, writeFile } from "node:fs/promises";
@@ -65,5 +64,5 @@ curl -fsS "http://localhost:$PORT/posts" | grep -q "<h1>Posts</h1>"
 kill -INT "$SERVER"; wait "$SERVER" || true
 trap - EXIT
 
-bun --bun run test
+$TRAILS test
 echo "generated app ran under bun"

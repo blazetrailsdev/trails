@@ -1940,6 +1940,9 @@ importers:
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../zeitwerk
+      typescript:
+        specifier: 7.1.0-dev.20260920.1
+        version: 7.1.0-dev.20260920.1
       vite:
         specifier: ^7.0.0
         version: 7.3.1(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
@@ -1974,9 +1977,6 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
-      typescript:
-        specifier: 7.1.0-dev.20260920.1
-        version: 7.1.0-dev.20260920.1
 
   packages/tse-compiler:
     dependencies:
