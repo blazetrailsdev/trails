@@ -215,6 +215,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rqrcode':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
@@ -470,6 +473,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rqrcode':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
@@ -1838,6 +1844,35 @@ importers:
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../did-you-mean
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
+  packages/rqrcode:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/rqrcode-core':
+        specifier: workspace:*
+        version: link:../rqrcode-core
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
+  packages/rqrcode-core:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat

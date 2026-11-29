@@ -1977,6 +1977,8 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   "geared-pagination": "packages/geared-pagination/test/",
   addressable: "packages/addressable/test/",
   autolink: "packages/autolink/test/",
+  "rqrcode-core": "packages/rqrcode-core/test/",
+  rqrcode: "packages/rqrcode/test/",
   "platform-agent": "packages/platform-agent/test/",
   useragent: "packages/useragent/test/",
   "libxml-ruby": "packages/libxml-ruby/test/",

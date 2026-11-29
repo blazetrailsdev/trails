@@ -122,6 +122,8 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "jwt",
   "lexxy",
   "platform-agent",
+  "rqrcode-core",
+  "rqrcode",
   "surfguard",
   "useragent",
   "web-push",

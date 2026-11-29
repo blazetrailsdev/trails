@@ -469,6 +469,8 @@ const alias = {
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
+  "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
+  "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
@@ -587,6 +589,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/useragent$/,
     replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode-core$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode-core/lib/rqrcode-core.ts"),
+  },
+  {
+    find: /^@blazetrails\/rqrcode$/,
+    replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
   },
   {
     find: /^@blazetrails\/platform-agent$/,

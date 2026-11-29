@@ -51,6 +51,8 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "autolink",
     "platform-agent",
     "useragent",
+    "rqrcode-core",
+    "rqrcode",
     "builder",
     "et-orbi",
     "raabro",
