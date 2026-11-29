@@ -1,0 +1,9 @@
+[
+  {
+    "package": "web-push",
+    "tsFile": "encryption.ts",
+    "rubyName": "encrypt",
+    "call": "order:bytes,constructor",
+    "reason": "Ruby's Random.new.bytes builds a generator then reads it; ruby-compat has no Random class, so the salt is SecureRandom.bytes with no constructor before it."
+  }
+]
