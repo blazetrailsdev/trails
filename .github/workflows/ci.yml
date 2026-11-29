@@ -18,6 +18,8 @@ on:
     #                         does not run on pushes to main).
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
+    #   run-bun             — the non-blocking Bun Tests job (otherwise only
+    #                         the nightly / the weekly sweep / workflow_dispatch).
     #   run-guides          — the Guides Code Type Check (otherwise only
     #                         main / the weekly sweep / workflow_dispatch).
     #                         Opting in also gates the merge on it: the job is
@@ -1336,9 +1338,9 @@ jobs:
     name: Bun Tests (non-blocking)
     needs: changes
     if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'run-bun')
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     timeout-minutes: 30

@@ -60,8 +60,8 @@ PORT=3918
 $TRAILS server -p "$PORT" &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
-for _ in $(seq 60); do curl -fs "http://127.0.0.1:$PORT/up" >/dev/null && break; sleep 0.5; done
-curl -fsS "http://127.0.0.1:$PORT/posts" | grep -q "<h1>Posts</h1>"
+for _ in $(seq 60); do curl -fs "http://localhost:$PORT/up" >/dev/null && break; sleep 0.5; done
+curl -fsS "http://localhost:$PORT/posts" | grep -q "<h1>Posts</h1>"
 kill -INT "$SERVER"; wait "$SERVER" || true
 trap - EXIT
 
