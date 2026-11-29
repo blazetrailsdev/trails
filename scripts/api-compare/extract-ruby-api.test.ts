@@ -128,6 +128,51 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     }
   }
 
+  it("records the ivars each class's instance-side def bodies assign", () => {
+    const ivars = rubyIncludes(
+      {
+        "core.rb": `
+          module Core
+            def init_internals
+              @new_record = true
+              @readonly ||= false
+              @a, @b = 1, 2
+              instance_variable_set(:@strict_loading_mode, :all)
+              self.instance_variable_set(:@c, 1)
+              other.instance_variable_set(:@not_mine, 1)
+              x = @read_only_not_assigned
+            end
+            def self.klass_level
+              @class_ivar = 1
+            end
+          end
+          class Other
+            def initialize; @other = 1; end
+          end
+          module Concern
+            attr_writer :w
+            attr_accessor :acc
+            attr_internal :internal
+            attr_reader :only_read
+            included do
+              def from_included; @inc = 1; end
+            end
+            define_method(:dm) { @dm = 1 }
+            def strings
+              instance_variable_set(:"@dsym", 1)
+              instance_variable_set("@str", 1)
+              instance_variable_set("@#{x}", 1)
+            end
+          end
+        `,
+      },
+      "ivars",
+    );
+    expect(ivars["Core"]).toEqual(["a", "b", "c", "new_record", "readonly", "strict_loading_mode"]);
+    expect(ivars["Other"]).toEqual(["other"]);
+    expect(ivars["Concern"]).toEqual(["_internal", "acc", "dm", "dsym", "inc", "str", "w"]);
+  });
+
   it("does not file a def on a constant's object as a class method", () => {
     const fixtures = {
       "execution_wrapper.rb": `

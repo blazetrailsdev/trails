@@ -511,6 +511,16 @@ export interface ClassInfo {
    * Kept apart from `includes` so no method is credited through them.
    */
   bootMixins?: { kind: "include" | "prepend"; names: string[] }[];
+  /**
+   * Ruby-side only (RFC 0208): the ivar names, without `@`, this entity's
+   * instance side assigns, sorted: in a `def` or `define_method` body
+   * (including one inside an `included do` block, filed on the module), or
+   * through `attr_writer` / `attr_accessor` (`@name`) and `attr_internal` /
+   * `attr_internal_writer` (`@_name`). A `class_methods do` def is filed on
+   * `Mod::ClassMethods`. Class-side ivars are not recorded, and neither is an
+   * `instance_variable_set` whose name is computed. Absent when there are none.
+   */
+  ivars?: string[];
   extends: string[];
   /**
    * TS-side only: for each `include()`/`extend()` edge recorded on `extends` by
