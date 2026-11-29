@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ApplicationIntegrationTest, fixture, loadFixtures } from "../../test-helper.ts";
-import type { Account } from "../../../app/models/account.ts";
-import type { User } from "../../../app/models/user.ts";
+import { ApplicationIntegrationTest, fixture, loadFixtures } from "../test-helper.ts";
+import type { Account } from "../../app/models/account.ts";
+import type { User } from "../../app/models/user.ts";
 
 describe("Accounts::CustomStylesControllerTest", () => {
   let t: ApplicationIntegrationTest;
