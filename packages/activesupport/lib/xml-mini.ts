@@ -8,7 +8,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Date as RubyDate, DateTime, Time as RubyTime } from "@blazetrails/date";
 import { Duration } from "./duration.js";
 import { utc as dateTimeUtc } from "./core-ext/date-time/calculations.js";
-import { rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString as toS, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { toF, toI } from "./core-ext/string/conversions.js";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import * as XmlMini_REXML from "./xml-mini/rexml.js";
@@ -230,7 +230,7 @@ function inferTypeName(value: unknown): string | undefined {
   ) {
     return "dateTime";
   }
-  return (value as { constructor?: { name?: string } }).constructor?.name;
+  return rbModName(rbObjClass(value)) ?? undefined;
 }
 
 function tagKey(key: unknown, options: ToTagOptions): string {

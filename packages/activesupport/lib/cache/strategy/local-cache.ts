@@ -339,7 +339,10 @@ export const LocalCache = {
   /** @internal */
   localCacheKey(this: Host): string {
     return (this._localCacheKey ??=
-      `${underscore(this.constructor.name)}_local_cache_${rbObjId(this)}`.replace(/[/-]/g, "_"));
+      `${underscore(rbModName(this.constructor)!)}_local_cache_${rbObjId(this)}`.replace(
+        /[/-]/g,
+        "_",
+      ));
   },
 
   /** @internal */

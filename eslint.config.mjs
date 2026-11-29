@@ -26,6 +26,7 @@ import nieRequiresAnnotation from "./eslint/nie-requires-annotation.mjs";
 import noNativeDate from "./eslint/no-native-date.mjs";
 import noConditionalInTest from "./eslint/no-conditional-in-test.mjs";
 import noGetterCalledAsMethod from "./eslint/no-getter-called-as-method.mjs";
+import noFunctionNameAsModuleName from "./eslint/no-function-name-as-module-name.mjs";
 import asyncQueryingEmpty from "./eslint/async-querying-empty.mjs";
 import noQSuffixPredicate from "./eslint/no-q-suffix-predicate.mjs";
 import noClassExpressionShadowingAliasedImport from "./eslint/no-class-expression-shadowing-aliased-import.mjs";
@@ -98,6 +99,9 @@ if (!railsFileStructureManifestReady) {
 // balance (`rawSql: false`) until ported. Ratchet this to zero — see
 // eslint/require-table-teardown.mjs.
 /** @type {string[]} */
+const noFunctionNameAsModuleNameEnrolled = JSON.parse(
+  readFileSync(new URL("./eslint/no-function-name-as-module-name.json", import.meta.url), "utf8"),
+);
 const requireTableTeardownRawSqlExclude = JSON.parse(
   readFileSync(
     new URL("./eslint/require-table-teardown-raw-sql-exclude.json", import.meta.url),
@@ -384,6 +388,7 @@ export default defineConfig(
           "no-native-date": noNativeDate,
           "no-conditional-in-test": noConditionalInTest,
           "no-getter-called-as-method": noGetterCalledAsMethod,
+          "no-function-name-as-module-name": noFunctionNameAsModuleName,
           "async-querying-empty": asyncQueryingEmpty,
           "no-q-suffix-predicate": noQSuffixPredicate,
           "no-class-expression-shadowing-aliased-import": noClassExpressionShadowingAliasedImport,
@@ -469,6 +474,14 @@ export default defineConfig(
     ],
     rules: {
       "blazetrails/no-native-date": "error",
+    },
+  },
+
+  // ── no-function-name-as-module-name: a class's `.name` is not `Module#name` (RFC 0260) ──
+  {
+    files: noFunctionNameAsModuleNameEnrolled.map((pkg) => `packages/${pkg}/lib/**/*.ts`),
+    rules: {
+      "blazetrails/no-function-name-as-module-name": "error",
     },
   },
 

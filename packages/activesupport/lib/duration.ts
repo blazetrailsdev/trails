@@ -511,9 +511,7 @@ export class Duration {
 
   /** @internal */
   raiseTypeError(other: unknown): never {
-    throw new TypeError(
-      `no implicit conversion of ${(other as object)?.constructor?.name ?? String(other)} into Duration`,
-    );
+    throw new TypeError(`no implicit conversion of ${rbObjClassname(other)} into Duration`);
   }
 
   private static calculateTotalSeconds(parts: Partial<DurationParts>): number {

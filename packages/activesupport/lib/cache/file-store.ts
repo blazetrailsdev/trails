@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "../namespaces.js";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -122,7 +123,7 @@ export class FileStore extends Store implements CacheStore {
   }
 
   inspect(): string {
-    return `#<${this.constructor.name} cache_path=${this._cachePath}, options=${inspectOptions(
+    return `#<${rbModName(this.constructor)} cache_path=${this._cachePath}, options=${inspectOptions(
       this.options,
     )}>`;
   }

@@ -4,7 +4,7 @@ import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
 import { isPlainHash, rbBuiltinClassName, rbInspect, rbObjClass } from "./object.js";
-import { rbEql, rbEqual } from "./rb-equal.js";
+import { rbEql, rbEqual, rbHashEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
 import { RuntimeError } from "./runtime-error.js";
 import { isSymbol, symbolToS } from "./symbol.js";
@@ -1744,6 +1744,24 @@ export class Hash<K, V> extends Map<K, V> {
    */
   hasKey(key: K): boolean {
     return this.has(key);
+  }
+
+  /**
+   * `Hash#key?` (`vendor/ruby/v3.3.11/hash.c:3671` `rb_hash_has_key`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isKey(key: K): boolean {
+    return this.has(key);
+  }
+
+  /**
+   * `Hash#==` (`vendor/ruby/v3.3.11/hash.c:3808` `rb_hash_equal`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  equals(other: unknown): boolean {
+    return rbHashEqual(this, other, false);
   }
 
   /**
