@@ -29,6 +29,15 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
   });
 }
 
+function restoreSeatOnFinish(name: string): void {
+  const wasSeated = Object.hasOwn(TopLevel, name);
+  const seated = (TopLevel as Record<string, unknown>)[name];
+  onTestFinished(() => {
+    if (wasSeated) constSet(TopLevel, name, seated);
+    else delete (TopLevel as Record<string, unknown>)[name];
+  });
+}
+
 describe("sync loadSchema / columnsHash", () => {
   fixtures({}, { useTransactionalTests: false });
   it("columnsHash returns cached Column objects when schema cache is populated", async () => {
@@ -183,6 +192,7 @@ describe("sync loadSchema / columnsHash", () => {
   });
 
   it("resetting the STI base propagates to subclasses", async () => {
+    restoreSeatOnFinish("Circle");
     class Shape extends Base {
       static override tableName = "shapes";
       static {
@@ -224,6 +234,7 @@ describe("sync loadSchema / columnsHash", () => {
   });
 
   it("resetColumnInformation on the base deletes a tracked STI subclass's own schema memos", async () => {
+    restoreSeatOnFinish("Circle");
     class Shape extends Base {
       static override tableName = "shapes";
       static {
@@ -261,12 +272,7 @@ describe("sync loadSchema / columnsHash", () => {
   });
 
   it("resetColumnInformation on the base reloads a tracked non-STI subclass's schema memos", async () => {
-    const wasSeated = Object.hasOwn(TopLevel, "SpecialPost");
-    const seated = (TopLevel as Record<string, unknown>).SpecialPost;
-    onTestFinished(() => {
-      if (wasSeated) constSet(TopLevel, "SpecialPost", seated);
-      else delete (TopLevel as Record<string, unknown>).SpecialPost;
-    });
+    restoreSeatOnFinish("SpecialPost");
     class Post extends Base {
       static override tableName = "posts";
     }
