@@ -1,5 +1,5 @@
 import { Configurable, include, underscore } from "@blazetrails/activesupport";
-import { SpellChecker } from "@blazetrails/did-you-mean";
+import { Correctable, SpellChecker } from "@blazetrails/did-you-mean";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { rbFSend, rbModName, rbObjId } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -61,6 +61,7 @@ export class ActionNotFound extends StandardError {
     return this.#cachedCorrections;
   }
 }
+include(ActionNotFound, Correctable);
 
 export class Base {
   _actionName: string = "";
