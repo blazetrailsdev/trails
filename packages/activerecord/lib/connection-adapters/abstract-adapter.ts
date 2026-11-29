@@ -1153,7 +1153,12 @@ export class AbstractAdapter implements Quoting {
 
   static async databaseExists(config: unknown): Promise<boolean> {
     const ctor = this as unknown as new (config: unknown) => AbstractAdapter;
-    return new ctor(config).databaseExists();
+    const adapter = new ctor(config);
+    try {
+      return await adapter.databaseExists();
+    } finally {
+      await adapter.disconnectBang();
+    }
   }
 
   async databaseExists(): Promise<boolean> {
