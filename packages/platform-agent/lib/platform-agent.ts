@@ -1,6 +1,6 @@
 import { delegate } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/useragent/browsers/base";
-import { UserAgent } from "@blazetrails/useragent/user-agent";
+import { UserAgent } from "@blazetrails/useragent";
 import type { Version } from "@blazetrails/useragent/version";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `delegate` (`platform_agent.rb:8`); the class/interface merge is how the mixin surfaces on the type side. */
