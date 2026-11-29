@@ -132,7 +132,9 @@ export function installGenerate(
   search.addEventListener("input", render);
   fields.addEventListener("input", update);
   let loading: Promise<void> | null = null;
+  let opens = 0;
   button.addEventListener("click", async () => {
+    const open = ++opens;
     search.value = "";
     chosen = null;
     fields.replaceChildren();
@@ -157,10 +159,10 @@ export function installGenerate(
     try {
       await loading;
     } catch (error) {
-      dialog.close();
+      if (!all.length) dialog.close();
       return hooks.log("error", error instanceof Error ? error.message : String(error));
     }
-    if (!dialog.open) return;
+    if (open !== opens || !dialog.open) return;
     search.disabled = false;
     render();
     search.focus();

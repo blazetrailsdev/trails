@@ -235,7 +235,7 @@ try {
   );
 
   await page.locator("#tree .file", { hasText: "_form.html.tse" }).first().click();
-  await page.waitForTimeout(3000);
+  await page.locator("#editor-path", { hasText: "_form.html.tse" }).waitFor();
   if (await page.locator("#problems").isVisible()) {
     throw new Error(
       `a template view has type problems: ${await page.locator("#problems").innerText()}`,
