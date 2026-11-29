@@ -120,13 +120,6 @@ const views = new Map<string, { source: string; scope: string; mappings: readonl
 
 const VIEWS = "/app/views/";
 
-/**
- * What a view's names resolve against, as `trails-tsc build-views` types it
- * without booting the app: ActionView's helpers, the app's helper modules,
- * and the members the app adds to the controller that renders the view (its
- * declared instance variables among them). A name none of these answer, such
- * as a partial's local, stays `any`.
- */
 function viewScope(files: Record<string, string>, path: string): TseScope {
   const constant = (file: string, suffix: string) =>
     `(typeof import(${JSON.stringify(file)}))[${JSON.stringify(
