@@ -2588,6 +2588,12 @@ jobs:
         run: pnpm exec tsx scripts/api-compare/lint-predicate-kinds.ts
       - name: Returns-block ratchet
         run: pnpm exec tsx scripts/api-compare/report-void-returns.ts --gate
+      - name: Exports ratchet
+        # RFC 0260. A top-level TS name in a Rails-matched file that no
+        # package.json `exports` entry reaches, counted per package against
+        # scripts/api-compare/unexported-mark.json. Only-shrink; narrow with
+        # `pnpm parity:api:exports --tighten` — there is no reseed.
+        run: pnpm exec tsx scripts/api-compare/lint-unexported.ts
       - name: Inlined-from staleness gate
         # RFC 0188. An `@inlinedFrom` tag naming a `def` the Rails manifest
         # does not hold, citing it at another path or span, naming a module the

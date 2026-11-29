@@ -1,0 +1,21 @@
+{
+  "abstractcontroller": 6,
+  "actioncontroller": 27,
+  "actiondispatch": 89,
+  "arel": 9,
+  "crass": 4,
+  "date": 3,
+  "did-you-mean": 1,
+  "erubi": 10,
+  "i18n": 19,
+  "libxml-ruby": 1,
+  "loofah": 7,
+  "msgpack": 2,
+  "mysql2": 2,
+  "nokogiri": 8,
+  "rack": 58,
+  "rackup": 2,
+  "rails-html-sanitizer": 6,
+  "trailties": 205,
+  "tzinfo": 21
+}
