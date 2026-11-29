@@ -19,7 +19,7 @@ describe("Nokogiri::XML::Document", () => {
   it("create text node", () => {
     doc = XmlDocument.parse("<root/>");
     const txt = doc.createTextNode("foo");
-    expect(txt).toBeInstanceOf(Text);
+    expect(txt).toBeExactInstanceOf(Text);
     expect(txt.text).toBe("foo");
     expect(txt.document).toBe(doc);
   });
@@ -27,7 +27,7 @@ describe("Nokogiri::XML::Document", () => {
   it("create element", () => {
     doc = XmlDocument.parse("<root/>");
     const elm = doc.createElement("foo");
-    expect(elm).toBeInstanceOf(Element);
+    expect(elm).toBeExactInstanceOf(Element);
     expect(elm.name).toBe("foo");
     expect(elm.document).toBe(doc);
   });
@@ -35,14 +35,14 @@ describe("Nokogiri::XML::Document", () => {
   it("create cdata", () => {
     doc = XmlDocument.parse("<root/>");
     const cdata = doc.createCdata("abc");
-    expect(cdata).toBeInstanceOf(CDATA);
+    expect(cdata).toBeExactInstanceOf(CDATA);
     expect(cdata.content).toBe("abc");
   });
 
   it("create comment", () => {
     doc = XmlDocument.parse("<root/>");
     const comment = doc.createComment("abc");
-    expect(comment).toBeInstanceOf(Comment);
+    expect(comment).toBeExactInstanceOf(Comment);
     expect(comment.content).toBe("abc");
   });
 
