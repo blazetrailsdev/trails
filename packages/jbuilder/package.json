@@ -33,12 +33,16 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
-    "@blazetrails/ruby-compat": "workspace:*"
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@blazetrails/date": "workspace:*"
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*"
   },
   "engines": {
     "node": ">=26"

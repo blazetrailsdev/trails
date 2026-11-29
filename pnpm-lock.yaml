@@ -1517,13 +1517,25 @@ importers:
 
   packages/jbuilder:
     dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
     devDependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date

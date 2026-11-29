@@ -1027,8 +1027,9 @@ export function each<R extends object>(
   if (!block) return recv;
   const yielder = block as (item: unknown) => unknown;
   const own = (recv as { each?: unknown }).each;
-  if (!isPlainHash(recv) && typeof own === "function") return own.call(recv, yielder) as R;
-  for (const i of isPlainHash(recv) ? Object.entries(recv) : (recv as Iterable<unknown>)) {
+  const hash = isPlainHash(recv) && !(Symbol.iterator in recv);
+  if (!hash && typeof own === "function") return own.call(recv, yielder) as R;
+  for (const i of hash ? Object.entries(recv) : (recv as Iterable<unknown>)) {
     yielder(i);
   }
   return recv;
@@ -1411,6 +1412,8 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   toA: (self) => toA(self),
   /** `rb_ary_to_ary_m` (`vendor/ruby/v3.3.11/array.c:3019`). */
   toAry: (self) => self,
+  /** `rb_ary_length` (`vendor/ruby/v3.3.11/array.c:2671`). */
+  size: (self) => self.length,
   /** `rb_ary_count` (`vendor/ruby/v3.3.11/array.c:6275`). */
   count: (self, ...argv: unknown[]) => enumCount(self, ...argv),
   /** `rb_ary_plus` (`vendor/ruby/v3.3.11/array.c:4879`). */
