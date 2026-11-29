@@ -18,7 +18,7 @@ import { Membership, type MembershipScopes } from "./membership.ts";
 import type { Ban } from "./ban.ts";
 import type { Boost } from "./boost.ts";
 import type { Message } from "./message.ts";
-import type { Room } from "./room.ts";
+import type { Room, RoomScopes } from "./room.ts";
 import type { Search } from "./search.ts";
 import type { Session } from "./session.ts";
 import type { Subscription } from "./push/subscription.ts";
@@ -62,7 +62,7 @@ export class User extends ApplicationRecord {
   declare password_challenge: string | null | undefined;
   declare avatar: One;
   declare memberships: CollectionProxy<Membership> & MembershipScopes;
-  declare rooms: CollectionProxy<Room>;
+  declare rooms: CollectionProxy<Room> & RoomScopes;
   declare reachableMessages: CollectionProxy<Message>;
   declare messages: CollectionProxy<Message>;
   declare pushSubscriptions: CollectionProxy<Subscription>;
@@ -86,6 +86,7 @@ export class User extends ApplicationRecord {
   declare static visibleTo: (user: User) => UserRelation;
   declare static activeBots: () => UserRelation;
   declare static withoutBots: () => UserRelation;
+  declare static administrator: () => UserRelation;
   declare static fromAvatarToken: (typeof AvatarClassMethods)["fromAvatarToken"];
   declare static createBotBang: (typeof BotClassMethods)["createBotBang"];
   declare static authenticateBot: (typeof BotClassMethods)["authenticateBot"];

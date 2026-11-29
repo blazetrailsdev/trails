@@ -1,3 +1,4 @@
+import type { Page } from "@blazetrails/geared-pagination";
 import type { Parameters } from "@blazetrails/actionpack";
 import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { ApplicationController } from "./application-controller.ts";
@@ -8,7 +9,7 @@ import { User, type UserRelation } from "../models/user.ts";
 export class AccountsController extends ApplicationController {
   declare account: Account;
   declare administrators: UserRelation;
-  declare page: unknown;
+  declare page: Page;
 
   static {
     this.beforeAction(":ensureCanAdminister", { only: "update" });

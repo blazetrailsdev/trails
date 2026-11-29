@@ -1,3 +1,4 @@
+import type { Page } from "@blazetrails/geared-pagination";
 import { presenceIn } from "@blazetrails/activesupport";
 import type { Parameters } from "@blazetrails/actionpack";
 import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
@@ -7,7 +8,7 @@ import { User } from "../../models/user.ts";
 
 export class UsersController extends ApplicationController {
   declare user: User;
-  declare page: unknown;
+  declare page: Page;
 
   static {
     this.beforeAction(":ensureCanAdminister", ":setUser", { only: ["update", "destroy"] });
