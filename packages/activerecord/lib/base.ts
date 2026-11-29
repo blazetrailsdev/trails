@@ -399,6 +399,7 @@ export class Base extends Model {
   static _tableName: string | null = null;
   /** @internal */
   declare static _primaryKey?: string | string[] | null;
+  /** @internal */
   static _compositePrimaryKey = false;
 
   declare static filterAttributes: (string | RegExp | ((key: string, value: unknown) => unknown))[];
