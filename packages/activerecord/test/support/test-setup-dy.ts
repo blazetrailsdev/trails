@@ -21,7 +21,17 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
     await connect();
     dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
   }
-  await resetTestTables(await Base.leaseConnection());
+  for (const pool of Base.connectionHandler.connectionPoolList("all")) {
+    const leaked = pool.isActiveConnection();
+    while (leaked?.isTransactionOpen()) await leaked.rollbackTransaction();
+  }
+  const { adapterSpecificTables, stampCanonicalSchema } =
+    await import("./canonical-schema-stamp.js");
+  const reentryConn = await Base.leaseConnection();
+  const laid = await adapterSpecificTables(reentryConn);
+  await resetTestTables(reentryConn);
+  await stampCanonicalSchema(reentryConn, undefined, laid ?? undefined);
+  await Base.connectionPool().schemaMigration.createTable();
   const { FixtureSet } = await import("../../lib/fixtures.js");
   FixtureSet.resetCache();
   const { rootTestCase } = await import("./use-fixtures.js");
