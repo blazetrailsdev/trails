@@ -553,8 +553,22 @@ function fitPreview(): void {
 }
 new ResizeObserver(fitPreview).observe(preview.parentElement!);
 
+const PLAYGROUND_TITLE = document.title;
+let titleWatch: MutationObserver | null = null;
+function showAppTitle() {
+  const app = preview.contentDocument?.title.trim();
+  document.title = app ? `${app} · trails playground` : PLAYGROUND_TITLE;
+}
+
 preview.addEventListener("load", () => {
   fitPreview();
+  titleWatch?.disconnect();
+  showAppTitle();
+  const head = preview.contentDocument?.head;
+  if (head) {
+    titleWatch = new MutationObserver(showAppTitle);
+    titleWatch.observe(head, { childList: true, subtree: true, characterData: true });
+  }
   const path = previewLocation();
   if (path) urlInput.value = path;
   if (!$("database").hidden) showDatabase();
