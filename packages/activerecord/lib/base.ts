@@ -1798,6 +1798,9 @@ export interface Base
     AMDirty,
     Pick<ThisParameterType<typeof Timestamp.initializeDup>, "allTimestampAttributesInModel"> {
   constructor: typeof Base;
+  serializableHash<const O extends object = object>(
+    options?: (O & NoInfer<Serialization.CheckedSerializeOptions<this, O>>) | null,
+  ): Serialization.SerializedRecord<this, O>;
   _touchAttrNames: Set<string> | null;
   _skipDirtyTracking: boolean | null;
   /** @internal */

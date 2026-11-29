@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { assertNotRespondTo } from "@blazetrails/activesupport/testing/assertions";
 import { Base } from "../../lib/index.js";
+import type { SerializeOptions } from "@blazetrails/activemodel";
 
 import { Contact, ContactSti } from "../models/contact.js";
 import { Author } from "../models/author.js";
@@ -129,7 +130,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, Object.freeze({ only: ["name"] }));
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, Object.freeze({ only: ["name"] }));
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -143,7 +148,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, { only: ["name"] });
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, { only: ["name"] });
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -157,7 +166,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base) {
-      return Base.prototype.serializableHash.call(this, { except: ["age"] });
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, { except: ["age"] });
     };
 
     const json = JSON.stringify(contact.asJson());
@@ -183,7 +196,11 @@ describe("JsonSerializationTest", () => {
     (
       contact as unknown as { serializableHash: (o?: unknown) => Record<string, unknown> }
     ).serializableHash = function (this: Base, options?: unknown) {
-      return Base.prototype.serializableHash.call(this, {
+      return Base.prototype.serializableHash.call<
+        Base,
+        [SerializeOptions],
+        Record<string, unknown>
+      >(this, {
         except: ["age"],
         ...((options as Record<string, unknown>) ?? {}),
       });

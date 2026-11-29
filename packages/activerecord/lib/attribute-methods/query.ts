@@ -18,7 +18,7 @@ export const Query = {
   },
   queryAttribute,
   _queryAttribute,
-  "attribute?": queryAttribute,
+  isAttribute: queryAttribute,
   queryCastAttribute,
 };
 
