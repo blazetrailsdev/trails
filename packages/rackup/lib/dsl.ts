@@ -1,3 +1,4 @@
+import { kernelInteger } from "@blazetrails/ruby-compat";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
@@ -23,21 +24,13 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   constructor(options: DSLOptions = {}) {
     this.options = options;
-    const webConcurrency = ENV["WEB_CONCURRENCY"];
-    this.options.workers ??=
-      webConcurrency == null ? 0 : Number.parseInt(String(webConcurrency), 10);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  async _loadFrom(path: string): Promise<void> {
-    const mod = (await import(path)) as { default?: (this: DSL) => unknown };
-    await mod.default?.call(this);
+    this.options.workers ??= Number(kernelInteger(ENV["WEB_CONCURRENCY"] ?? 0));
   }
 
   /** @noRailsEquivalent PERMANENT */
   threads(min: number | string, max: number | string = min): void {
-    const minThreads = Number(min);
-    const maxThreads = Number(max);
+    const minThreads = Number(kernelInteger(min));
+    const maxThreads = Number(kernelInteger(max));
     if (minThreads > maxThreads) {
       throw new Error(
         `The minimum (${minThreads}) number of threads must be less than or equal to the max (${maxThreads})`,
@@ -49,12 +42,12 @@ export class DSL {
 
   /** @noRailsEquivalent PERMANENT */
   workers(count: number | string): void {
-    this.options.workers = Number.parseInt(String(count), 10);
+    this.options.workers = Number(kernelInteger(count));
   }
 
   /** @noRailsEquivalent PERMANENT */
   port(port: number | string, host: string | null = null): void {
-    this.bind(`tcp://${host ?? "0.0.0.0"}:${Number.parseInt(String(port), 10)}`);
+    this.bind(`tcp://${host ?? "0.0.0.0"}:${Number(kernelInteger(port))}`);
   }
 
   /** @noRailsEquivalent PERMANENT */
