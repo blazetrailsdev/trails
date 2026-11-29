@@ -52,6 +52,7 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "platform-agent",
     "useragent",
     "rqrcode-core",
+    "jbuilder",
     "rqrcode",
     "builder",
     "et-orbi",

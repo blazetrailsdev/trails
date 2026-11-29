@@ -4,7 +4,7 @@ import { rbHash } from "./rb-hash.js";
 import { ArgumentError } from "./argument-error.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { Hash } from "./hash.js";
-import { eachCons, find, partition, sortBy } from "./enumerable.js";
+import { count as enumCount, eachCons, find, partition, sortBy } from "./enumerable.js";
 import { rbBigNorm, rbPlus } from "./numeric.js";
 import { NoMethodError } from "./no-method-error.js";
 import {
@@ -1411,6 +1411,8 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   toA: (self) => toA(self),
   /** `rb_ary_to_ary_m` (`vendor/ruby/v3.3.11/array.c:3019`). */
   toAry: (self) => self,
+  /** `rb_ary_count` (`vendor/ruby/v3.3.11/array.c:6275`). */
+  count: (self, ...argv: unknown[]) => enumCount(self, ...argv),
   /** `rb_ary_plus` (`vendor/ruby/v3.3.11/array.c:4879`). */
   plus: (self, y: unknown) => rbPlus(self, y),
   /** `rb_ary_difference_multi` (`vendor/ruby/v3.3.11/array.c:5430`), over `rb_ary_diff` (`:5384`). */

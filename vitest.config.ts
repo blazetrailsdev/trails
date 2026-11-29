@@ -128,6 +128,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/core-ext/numeric/bytes.ts",
   ),
+  "@blazetrails/activesupport/core-ext/string/inflections": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/core-ext/string/inflections.ts",
+  ),
   "@blazetrails/activesupport/core-ext/array/conversions": path.resolve(
     __dirname,
     "packages/activesupport/lib/core-ext/array/conversions.ts",
@@ -469,6 +473,7 @@ const alias = {
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
+  "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
@@ -589,6 +594,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/useragent$/,
     replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
+  },
+  {
+    find: /^@blazetrails\/jbuilder$/,
+    replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
   },
   {
     find: /^@blazetrails\/rqrcode-core$/,

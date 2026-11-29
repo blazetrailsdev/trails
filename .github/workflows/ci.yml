@@ -1129,6 +1129,7 @@ jobs:
           packages/platform-agent
           packages/rqrcode-core
           packages/rqrcode
+          packages/jbuilder
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1439,6 +1440,7 @@ jobs:
           packages/platform-agent
           packages/rqrcode-core
           packages/rqrcode
+          packages/jbuilder
           packages/useragent
           packages/image-processing
           packages/listen

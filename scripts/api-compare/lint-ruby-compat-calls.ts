@@ -123,6 +123,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "lexxy",
   "platform-agent",
   "rqrcode-core",
+  "jbuilder",
   "rqrcode",
   "surfguard",
   "useragent",

@@ -972,6 +972,18 @@
       "processor.ts::Processor": "ImageProcessing::Processor"
     }
   },
+  "jbuilder": {
+    "rows": 5,
+    "excluded": ["jbuilder.ts::Jbuilder"],
+    "unwalked": [],
+    "residue": {
+      "blank.ts::Blank": "Jbuilder::Blank",
+      "errors.ts::ArrayError": "Jbuilder::ArrayError",
+      "errors.ts::MergeError": "Jbuilder::MergeError",
+      "errors.ts::NullError": "Jbuilder::NullError",
+      "key-formatter.ts::KeyFormatter": "Jbuilder::KeyFormatter"
+    }
+  },
   "jwt": {
     "rows": 25,
     "excluded": ["namespaces.ts::Claims"],

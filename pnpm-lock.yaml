@@ -1515,6 +1515,22 @@ importers:
         specifier: 0.0.19
         version: 0.0.19
 
+  packages/jbuilder:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/jwt:
     dependencies:
       '@blazetrails/ruby-compat':
