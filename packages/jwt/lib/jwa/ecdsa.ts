@@ -1,5 +1,5 @@
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { DigestInstance } from "@blazetrails/ruby-compat/digest";
+import { DigestClass } from "@blazetrails/ruby-compat/digest";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { IncorrectAlgorithm, UnsupportedEcdsaCurve, VerificationError } from "../error.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
@@ -55,7 +55,7 @@ export class Ecdsa extends SigningAlgorithm {
     }
 
     return this.asn1ToRaw(
-      signingKey.dsaSignAsn1(new DigestInstance(this.digest).update(bytes(data)).digest()),
+      signingKey.dsaSignAsn1(new DigestClass(this.digest, this.digest).digest(data)),
       signingKey,
     );
   }
@@ -89,7 +89,7 @@ export class Ecdsa extends SigningAlgorithm {
       }
 
       return verificationKey.dsaVerifyAsn1(
-        new DigestInstance(this.digest).update(bytes(data)).digest(),
+        new DigestClass(this.digest, this.digest).digest(data),
         this.rawToAsn1(bytes(signature), verificationKey),
       );
     } catch (e) {
