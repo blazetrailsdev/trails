@@ -32,10 +32,14 @@
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",
-    "typescript-5": "npm:typescript@5.9.3"
+    "@seriousme/openapi-schema-validator": "2.12.0",
+    "ts-json-schema-generator": "2.10.0",
+    "typescript-5": "npm:typescript@5.9.3",
+    "typescript-6": "npm:typescript@6.0.3"
   },
   "peerDependencies": {
-    "@blazetrails/actionview": "workspace:*"
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/actionpack": "workspace:*"
   },
   "files": [
     "dist",
@@ -46,7 +50,8 @@
     "node": ">=26"
   },
   "devDependencies": {
-    "@types/node": "25.3.5"
+    "@types/node": "25.3.5",
+    "@blazetrails/actionpack": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
