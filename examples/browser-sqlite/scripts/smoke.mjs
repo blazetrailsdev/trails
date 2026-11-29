@@ -209,8 +209,12 @@ try {
   await page.locator("#gutter .warning").first().waitFor();
   await see("h1", "Edited posts");
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
+  const runs = page.locator("#console .system", { hasText: "starting trails" });
+  const started = await runs.count();
   await editor.fill(view);
   await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+  await runs.nth(started).waitFor({ state: "attached", timeout: 30_000 });
+  await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
   await see("h1", "Edited posts");
   console.log(
     "a type error in a view is a warning on the view's own line, and the app keeps running",
