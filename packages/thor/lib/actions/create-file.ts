@@ -87,13 +87,13 @@ export class CreateFile extends EmptyDirectory {
   }
 
   /** @internal */
-  protected override async onConflictBehavior(block: Block): Promise<void> {
+  protected override async onConflictBehavior(block: Block): Promise<unknown> {
     if (await this.isIdentical()) {
-      this.sayStatus("identical", ":blue");
+      return this.sayStatus("identical", ":blue");
     } else {
       // eslint-disable-next-line blazetrails/ruby-compat-native-required -- base.options is a HashWithIndifferentAccess, which merge dispatches on
       const options = merge(this.base.options, this.config);
-      await this.forceOrSkipOrConflict(options["force"], options["skip"], block);
+      return await this.forceOrSkipOrConflict(options["force"], options["skip"], block);
     }
   }
 
@@ -102,15 +102,15 @@ export class CreateFile extends EmptyDirectory {
     force: unknown,
     skip: unknown,
     block: Block,
-  ): Promise<void> {
+  ): Promise<unknown> {
     if (rtest(force)) {
       this.sayStatus("force", ":yellow");
-      if (!rtest(this.isPretend())) await block();
+      return rtest(this.isPretend()) ? null : await block();
     } else if (rtest(skip)) {
-      this.sayStatus("skip", ":yellow");
+      return this.sayStatus("skip", ":yellow");
     } else {
       this.sayStatus("conflict", ":red");
-      await this.forceOrSkipOrConflict(await this.isForceOnCollision(), true, block);
+      return await this.forceOrSkipOrConflict(await this.isForceOnCollision(), true, block);
     }
   }
 

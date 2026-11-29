@@ -231,6 +231,71 @@ module ActiveRecord
       def forwards_anonymously(&)
         transaction(&)
       end
+
+      def final_if(a)
+        if a
+          1
+        elsif a.nil?
+          yield
+        end
+      end
+
+      def final_unless(a)
+        unless a
+          1
+        else
+          transaction { yield }
+        end
+      end
+
+      def final_case(a)
+        case a
+        when 1 then 2
+        else yield
+        end
+      end
+
+      def final_begin
+        begin
+          yield
+        ensure
+          reload
+        end
+      end
+
+      def final_rescue
+        reload
+      rescue
+        yield
+      end
+
+      def only_ensure
+        reload
+      ensure
+        yield
+      end
+
+      def nested_no_yield(a)
+        if a
+          1
+        else
+          2
+        end
+      end
+
+      def maps_symbol(list)
+        list.collect(&:upload)
+      end
+
+      def forwards_to_each(list, &block)
+        list.each(&block)
+      end
+
+      def iterates(list)
+        list.each do |item|
+          yield item if item
+        end
+      end
     end
   end
 end
@@ -290,10 +355,25 @@ end
   it("records returnsBlock for a final yield, a block ending in yield, and a forwarded &block", () => {
     const keys = rubyReturnsBlock(rubyApi);
     expect([...keys].map((k) => k.split("\u0000")[2]).sort()).toEqual([
+      "final_begin",
+      "final_case",
+      "final_if",
+      "final_rescue",
+      "final_unless",
       "forwards",
       "forwards_anonymously",
       "with_lock",
     ]);
+  });
+
+  it("descends into a final if, unless, case, begin and rescue arm, not ensure or an iterator", () => {
+    const names = [...rubyReturnsBlock(rubyApi)].map((k) => k.split("\u0000")[2]);
+    expect(names).not.toContain("only_ensure");
+    expect(names).not.toContain("nested_no_yield");
+    expect(names).not.toContain("iterates");
+    expect(names).not.toContain("maps_symbol");
+    expect(names).not.toContain("forwards_to_each");
+    expect(names).toContain("final_rescue");
   });
 
   it("reds with_lock ported as Promise<void>, as before trails#10792", () => {

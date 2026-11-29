@@ -89,10 +89,10 @@ export class VariantWithRecord {
   }
 
   /** @internal */
-  private async transformBlob(block: (image: Image) => unknown): Promise<void> {
-    await this.blob.open({}, async (input) => {
-      await this.variation.transform(input, async (output: Tempfile) => {
-        await block({
+  private async transformBlob<T>(block: (image: Image) => T): Promise<Awaited<T>> {
+    return await this.blob.open({}, async (input) => {
+      return await this.variation.transform(input, async (output: Tempfile) => {
+        return await block({
           io: output,
           filename: `${this.blob.filename.base()}.${this.variation.format.toLowerCase()}`,
           contentType: this.variation.contentType,

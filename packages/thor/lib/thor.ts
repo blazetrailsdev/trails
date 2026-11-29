@@ -241,13 +241,13 @@ export class Thor {
   }
   declare static option: typeof Thor.methodOption;
 
-  static methodExclusive(this: ThorClass, ...args: unknown[]): void {
-    this.registerOptionsRelationFor("methodOptions", "methodExclusiveOptionNames", ...args);
+  static methodExclusive(this: ThorClass, ...args: unknown[]): string[][] {
+    return this.registerOptionsRelationFor("methodOptions", "methodExclusiveOptionNames", ...args);
   }
   declare static exclusive: typeof Thor.methodExclusive;
 
-  static methodAtLeastOne(this: ThorClass, ...args: unknown[]): void {
-    this.registerOptionsRelationFor("methodOptions", "methodAtLeastOneOptionNames", ...args);
+  static methodAtLeastOne(this: ThorClass, ...args: unknown[]): string[][] {
+    return this.registerOptionsRelationFor("methodOptions", "methodAtLeastOneOptionNames", ...args);
   }
   declare static atLeastOne: typeof Thor.methodAtLeastOne;
 

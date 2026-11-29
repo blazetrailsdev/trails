@@ -465,14 +465,14 @@ export class Server<TOptions extends ServerOptions = ServerOptions> {
   }
 
   /** @internal */
-  private async makeProfileName(
+  private async makeProfileName<T>(
     filename: string | undefined,
-    block: (filename: string) => Promise<void>,
-  ): Promise<void> {
+    block: (filename: string) => Promise<T>,
+  ): Promise<T | string> {
     if (filename != null) {
-      await block(filename);
+      return await block(filename);
     } else {
-      await createTmpname("profile.dump", null, {}, (tmpname) => block(tmpname));
+      return createTmpname("profile.dump", null, {}, (tmpname) => block(tmpname));
     }
   }
 

@@ -81,14 +81,14 @@ export class Cors {
     return this.debugMode;
   }
 
-  allow(block: (this: Resources, resources: Resources) => void): void {
+  allow<T>(block: (this: Resources, resources: Resources) => T): T {
     let resources: Resources;
     this.allResources().push((resources = new Resources()));
 
     if (block.length === 1) {
-      block.call(undefined as never, resources);
+      return block.call(undefined as never, resources);
     } else {
-      block.call(resources, resources);
+      return block.call(resources, resources);
     }
   }
 
@@ -168,8 +168,9 @@ export class Cors {
   }
 
   /** @internal */
-  protected debug(env: RackEnv, message: unknown = null, block?: () => unknown): void {
-    if (this.isDebug()) (this.logger || this.selectLogger(env)).debug(message, block);
+  protected debug(env: RackEnv, message: unknown = null, block?: () => unknown): unknown {
+    if (this.isDebug()) return (this.logger || this.selectLogger(env)).debug(message, block);
+    return null;
   }
 
   /** @internal */
