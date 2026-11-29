@@ -12,7 +12,7 @@ export function useRecordings(): void {
   });
 
   beforeEach(async () => {
-    await Recording.deleteAll();
+    await (await Recording.leaseConnection()).truncate("recordings");
   });
 }
 
