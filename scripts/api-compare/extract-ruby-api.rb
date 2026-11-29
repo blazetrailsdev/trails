@@ -2851,7 +2851,7 @@ class ApiExtractor
         return true if returns_block?(rescue_arm[3])
         rescue_arm = rescue_arm[4]
       end
-      return body[3].is_a?(Array) && returns_block?(body[3][1])
+      return body[3].is_a?(Array) && returns_block?(body[3])
     end
     last = body.is_a?(Array) && body[0].is_a?(Array) ? body.last : body
     return false unless last.is_a?(Array)

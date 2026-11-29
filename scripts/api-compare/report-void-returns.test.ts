@@ -269,6 +269,16 @@ module ActiveRecord
         yield
       end
 
+      def rescue_else
+        reload
+      rescue
+        1
+      else
+        reload
+        reload
+        yield
+      end
+
       def only_ensure
         reload
       ensure
@@ -362,6 +372,7 @@ end
       "final_unless",
       "forwards",
       "forwards_anonymously",
+      "rescue_else",
       "with_lock",
     ]);
   });
