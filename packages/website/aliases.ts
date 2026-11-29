@@ -50,6 +50,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/i18n", "../i18n/lib/index.ts"],
   ["@blazetrails/builder", "../builder/lib/builder.ts"],
   ["@blazetrails/marcel", "../marcel/lib/marcel.ts"],
+  ["@blazetrails/autolink", "../autolink/lib/helpers.ts"],
   ["@blazetrails/platform-agent", "../platform-agent/lib/platform-agent.ts"],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chronic", "../chronic/lib/chronic.ts"],
