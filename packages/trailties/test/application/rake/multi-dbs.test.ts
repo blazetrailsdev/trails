@@ -859,7 +859,6 @@ export class AnimalsBase extends Base {
   it.skipIf(env.ARCONN !== "postgresql")(
     "db:prepare setups missing database without clearing existing one",
     async () => {
-      await t.bootTrails();
       const Dog = () =>
         constGet(TopLevel, "Dog") as {
           createBang(): Promise<unknown>;
@@ -868,6 +867,7 @@ export class AnimalsBase extends Base {
         };
       try {
         await t.usePostgresql({ multiDb: true });
+        await t.bootTrails();
         await generateModelsForAnimals();
 
         await t.trails(

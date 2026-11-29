@@ -1438,6 +1438,12 @@ ratified here so no port re-derives them.
   throws "not implemented", and expo-sqlite and bun:sqlite have no
   user-function API, so on those engines `defineFunctionWithFlags` raises
   `NotImplementedError`. Ruled by the operator on 2026-11-27.
+- **Turning DQS off on bun:sqlite.** `strict: true` disables double-quoted
+  string literals through `SQLITE_DBCONFIG_DQS_DDL` / `_DML`
+  (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/sqlite3_adapter.rb`'s
+  `configure_connection`). bun:sqlite exposes no `sqlite3_db_config`, so on
+  that engine a double-quoted string literal is always accepted. Ruled by the
+  operator on 2026-11-29.
 
 - Package-specific facts:
   [activerecord](packages/activerecord/CLAUDE.md#a-classmethodsnew-that-runs-after-super-deduplicable)

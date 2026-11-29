@@ -4,6 +4,7 @@ import {
   singularize,
   underscore,
   demodulize,
+  constantize,
 } from "@blazetrails/activesupport";
 import type { ActionController } from "@blazetrails/actionpack";
 import { Book } from "../../models/book.ts";
@@ -44,6 +45,10 @@ export const SetBookLeaf = defineModule(
 
     async ensureEditable(this: SetBookLeafHost): Promise<void> {
       if (!(await this.book.isEditable())) await this.head(":forbidden");
+    },
+
+    modelClass(this: SetBookLeafHost): unknown {
+      return constantize(this.controllerLeafableName());
     },
 
     instanceName(this: SetBookLeafHost): string {

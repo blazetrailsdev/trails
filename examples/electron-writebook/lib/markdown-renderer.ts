@@ -3,11 +3,16 @@ import { Redcarpet } from "./redcarpet.ts";
 import { Markdown as ActionTextMarkdown } from "./trails-ext/action-text-markdown.ts";
 
 export class MarkdownRenderer extends Redcarpet.Render.HTML {
-  private _idCounts = new Map<string, number>();
+  private _idCounts: Map<string, number>;
 
   static build(): Redcarpet.Markdown {
     const renderer = new MarkdownRenderer(ActionTextMarkdown.DEFAULT_RENDERER_OPTIONS);
     return new Redcarpet.Markdown(renderer, ActionTextMarkdown.DEFAULT_MARKDOWN_EXTENSIONS);
+  }
+
+  constructor(...args: ConstructorParameters<typeof Redcarpet.Render.HTML>) {
+    super(...args);
+    this._idCounts = new Map();
   }
 
   override header(text: string, headerLevel: number): string {

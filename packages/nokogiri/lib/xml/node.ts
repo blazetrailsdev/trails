@@ -363,7 +363,7 @@ export class XmlNode {
     return io.string();
   }
 
-  toHtml(options: { saveWith?: number } = {}): string {
+  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
     return this.toFormat(SaveOptions.DEFAULT_HTML, options);
   }
 
@@ -421,7 +421,10 @@ export class XmlNode {
   }
 
   /** @internal */
-  protected toFormat(saveOption: number, options: { saveWith?: number }): string {
+  protected toFormat(
+    saveOption: number,
+    options: { saveWith?: number; encoding?: string | null },
+  ): string {
     if (!options.saveWith) options.saveWith = saveOption;
     return this.serialize(options);
   }

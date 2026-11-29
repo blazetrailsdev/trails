@@ -1,6 +1,8 @@
 import * as Nokogiri from "@blazetrails/nokogiri";
+import { NotImplementedError } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
 import type { Html5DocumentFragment } from "@blazetrails/nokogiri";
-import { HTML, HTML4, HTML5, type VendorMethods } from "./namespaces.js";
+import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";
 import { ScrubBehavior } from "./loofah/concerns.js";
 import { Scrub } from "./loofah/html5/scrub.js";
@@ -8,11 +10,11 @@ import type { Scrubber } from "./loofah/scrubber.js";
 import { PermitScrubber, TargetScrubber, TextOnlyScrubber } from "./scrubbers.js";
 import { DEFAULT_ALLOWED_ATTRIBUTES, DEFAULT_ALLOWED_TAGS } from "./config.js";
 
-export abstract class Sanitizer {
-  declare static readonly fullSanitizer: VendorMethods["fullSanitizer"];
-  declare static readonly linkSanitizer: VendorMethods["linkSanitizer"];
-  declare static readonly safeListSanitizer: VendorMethods["safeListSanitizer"];
-  declare static readonly whiteListSanitizer: VendorMethods["whiteListSanitizer"];
+export class Sanitizer {
+  declare static readonly fullSanitizer: VendorMethodsShape["fullSanitizer"];
+  declare static readonly linkSanitizer: VendorMethodsShape["linkSanitizer"];
+  declare static readonly safeListSanitizer: VendorMethodsShape["safeListSanitizer"];
+  declare static readonly whiteListSanitizer: VendorMethodsShape["whiteListSanitizer"];
   declare private static _html5Support: boolean | undefined;
 
   static isHtml5Support(): boolean {
@@ -21,14 +23,37 @@ export abstract class Sanitizer {
     return (this._html5Support = "HTML5" in Nokogiri);
   }
 
-  static bestSupportedVendor(): VendorMethods {
+  static bestSupportedVendor(): VendorMethodsShape {
     return this.isHtml5Support() ? HTML5.Sanitizer : HTML4.Sanitizer;
   }
 
-  abstract sanitize(
-    html: string | null | undefined,
-    options?: SanitizeOptions,
-  ): string | null | undefined;
+  static isAllowedUri(uriString: string): boolean {
+    return Scrub.isAllowedUri(uriString);
+  }
+
+  sanitize(
+    _html: string | null | undefined,
+    _options: SanitizeOptions = {},
+  ): string | null | undefined {
+    throw new NotImplementedError("subclasses must implement sanitize method.");
+  }
+
+  /** @internal */
+  protected removeXpaths<T extends Nokogiri.XmlNode | Html5DocumentFragment>(
+    node: T,
+    xpaths: unknown,
+  ): T {
+    node.xpath(...(Array.isArray(xpaths) ? xpaths : [xpaths])).remove();
+    return node;
+  }
+
+  /** @internal */
+  protected properlyEncode(
+    fragment: Html5DocumentFragment,
+    options: { encoding?: string | null },
+  ): string {
+    return fragment.isXml() ? fragment.toXml(options) : fragment.toHtml(options);
+  }
 }
 
 export interface SanitizeOptions {
@@ -38,6 +63,28 @@ export interface SanitizeOptions {
 }
 
 HTML.Sanitizer = Sanitizer;
+
+export const VendorMethods: VendorMethodsShape = {
+  get fullSanitizer() {
+    return HTML4.FullSanitizer;
+  },
+
+  get linkSanitizer() {
+    return HTML4.LinkSanitizer;
+  },
+
+  get safeListSanitizer() {
+    return HTML4.SafeListSanitizer;
+  },
+
+  get whiteListSanitizer() {
+    return this.safeListSanitizer;
+  },
+};
+
+HTML4.Sanitizer = { VendorMethods } as typeof HTML4.Sanitizer;
+extend(HTML4.Sanitizer, VendorMethods);
+extend(Sanitizer, VendorMethods);
 
 export class HTML4FullSanitizer extends Sanitizer {
   sanitize(html: string | null | undefined): string | null | undefined {
@@ -58,7 +105,7 @@ export class HTML4FullSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
 
@@ -91,7 +138,7 @@ export class HTML4LinkSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
 
@@ -101,11 +148,11 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   static allowedAttributes: Set<string> = new Set(DEFAULT_ALLOWED_ATTRIBUTES);
 
   /** @internal */
-  private readonly permitScrubber: PermitScrubber;
+  private readonly prune: boolean;
 
   constructor({ prune = false }: { prune?: boolean } = {}) {
     super();
-    this.permitScrubber = new PermitScrubber({ prune });
+    this.prune = prune;
   }
 
   sanitize(
@@ -128,9 +175,10 @@ export class HTML4SafeListSanitizer extends Sanitizer {
     if (scrubber) {
       return ScrubBehavior.Node.scrubBang(fragment, scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
-      this.permitScrubber.tags = this.allowedTags(options);
-      this.permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, this.permitScrubber);
+      const permitScrubber = new PermitScrubber({ prune: this.prune });
+      permitScrubber.tags = this.allowedTags(options);
+      permitScrubber.attributes = this.allowedAttributes(options);
+      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
     } else {
       return ScrubBehavior.Node.scrubBang(fragment, "strip");
     }
@@ -142,7 +190,7 @@ export class HTML4SafeListSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 
   /** @internal */
@@ -159,6 +207,26 @@ export class HTML4SafeListSanitizer extends Sanitizer {
       : (this.constructor as typeof HTML4SafeListSanitizer).allowedAttributes;
   }
 }
+
+export class HTML5Sanitizer {
+  static get fullSanitizer(): typeof HTML5FullSanitizer {
+    return HTML5.FullSanitizer;
+  }
+
+  static get linkSanitizer(): typeof HTML5LinkSanitizer {
+    return HTML5.LinkSanitizer;
+  }
+
+  static get safeListSanitizer(): typeof HTML5SafeListSanitizer {
+    return HTML5.SafeListSanitizer;
+  }
+
+  static get whiteListSanitizer(): typeof HTML5SafeListSanitizer {
+    return this.safeListSanitizer;
+  }
+}
+
+if (Sanitizer.isHtml5Support()) HTML5.Sanitizer = HTML5Sanitizer;
 
 export class HTML5FullSanitizer extends Sanitizer {
   sanitize(html: string | null | undefined): string | null | undefined {
@@ -179,7 +247,7 @@ export class HTML5FullSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
 
@@ -212,7 +280,7 @@ export class HTML5LinkSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 }
 
@@ -222,11 +290,11 @@ export class HTML5SafeListSanitizer extends Sanitizer {
   static allowedAttributes: Set<string> = new Set(DEFAULT_ALLOWED_ATTRIBUTES);
 
   /** @internal */
-  private readonly permitScrubber: PermitScrubber;
+  private readonly prune: boolean;
 
   constructor({ prune = false }: { prune?: boolean } = {}) {
     super();
-    this.permitScrubber = new PermitScrubber({ prune });
+    this.prune = prune;
   }
 
   sanitize(
@@ -249,9 +317,10 @@ export class HTML5SafeListSanitizer extends Sanitizer {
     if (scrubber) {
       return ScrubBehavior.Node.scrubBang(fragment, scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
-      this.permitScrubber.tags = this.allowedTags(options);
-      this.permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, this.permitScrubber);
+      const permitScrubber = new PermitScrubber({ prune: this.prune });
+      permitScrubber.tags = this.allowedTags(options);
+      permitScrubber.attributes = this.allowedAttributes(options);
+      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
     } else {
       return ScrubBehavior.Node.scrubBang(fragment, "strip");
     }
@@ -263,7 +332,7 @@ export class HTML5SafeListSanitizer extends Sanitizer {
 
   /** @internal */
   protected serialize(fragment: Html5DocumentFragment): string {
-    return fragment.toHtml();
+    return this.properlyEncode(fragment, { encoding: "UTF-8" });
   }
 
   /** @internal */

@@ -28,8 +28,6 @@
       <span class="spacer"></span>
       <label><input type="checkbox" id="autorun" checked /> Restart on edit</label>
       <button id="run" title="Restart the app (Ctrl+S)">▶ Restart</button>
-      <button id="share" title="Copy a link to these files">Share</button>
-      <button id="download" title="Download the app as a .zip">Download</button>
       <button id="reset-db" title="Delete the database and seed it again">Reset database</button>
       <button id="reset-files" title="Replace every file with the original">Reset files</button>
       <a href="../docs/guides/">Guides</a>
@@ -146,6 +144,7 @@
         <div id="generator-form"></div>
         <menu>
           <code id="generator-command"></code>
+          <button type="button" id="generator-copy" aria-label="Copy command" disabled>Copy</button>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="run">Generate</button>
         </menu>

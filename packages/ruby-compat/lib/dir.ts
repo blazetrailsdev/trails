@@ -229,6 +229,14 @@ async function globHelperAsync(
  */
 export class Dir {
   /**
+   * `Dir::Tmpname` (`vendor/ruby/v3.3.11/lib/tmpdir.rb:115`), the module whose
+   * `create` names a temporary path.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Dir::Tmpname`.
+   */
+  static readonly Tmpname = { create: createTmpname };
+
+  /**
    * `vendor/ruby/v3.3.11/dir.c:1413` `dir_s_getwd`, registered under both `getwd` and
    * `pwd` (`dir.c:3661-3662`) — the path to the current working directory.
    *

@@ -923,7 +923,7 @@
     }
   },
   "html-sanitizer": {
-    "rows": 23,
+    "rows": 25,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -939,7 +939,9 @@
       "sanitizer.ts::HTML5FullSanitizer": "Trails::HTML5::FullSanitizer",
       "sanitizer.ts::HTML5LinkSanitizer": "Trails::HTML5::LinkSanitizer",
       "sanitizer.ts::HTML5SafeListSanitizer": "Trails::HTML5::SafeListSanitizer",
+      "sanitizer.ts::HTML5Sanitizer": "Trails::HTML5::Sanitizer",
       "sanitizer.ts::Sanitizer": "Trails::HTML::Sanitizer",
+      "sanitizer.ts::VendorMethods": "Trails::HTML4::Sanitizer::VendorMethods",
       "scrubbers.ts::PermitScrubber": "Trails::HTML::PermitScrubber",
       "scrubbers.ts::TargetScrubber": "Trails::HTML::TargetScrubber",
       "scrubbers.ts::TextOnlyScrubber": "Trails::HTML::TextOnlyScrubber"
@@ -1313,7 +1315,16 @@
   },
   "rackup": {
     "rows": 6,
-    "excluded": ["cluster.ts::Cluster", "dsl.ts::DSL"],
+    "excluded": [
+      "cluster.ts::Cluster",
+      "dsl.ts::DSL",
+      "plugin.ts::Events",
+      "plugin.ts::LogWriter",
+      "plugin.ts::Plugin",
+      "plugin.ts::PluginLoader",
+      "plugin.ts::PluginRegistry",
+      "plugin.ts::UnknownPlugin"
+    ],
     "unwalked": [],
     "residue": {
       "server.ts::Options": "Rackup::Server::Options",

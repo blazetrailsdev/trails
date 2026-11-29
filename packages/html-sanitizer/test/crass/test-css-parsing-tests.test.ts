@@ -43,6 +43,13 @@ function translateTokens(tokens: Node | Node[] | null): unknown[] {
           token.block != null ? translateTokens(token.block) : null,
         ];
         break;
+      case "qualified_rule":
+        result = [
+          "qualified rule",
+          translateTokens(token.prelude),
+          token.block != null ? translateTokens(token.block) : null,
+        ];
+        break;
       case "declaration":
         result = ["declaration", token.name, translateTokens(value), token.important];
         break;
@@ -122,6 +129,11 @@ function eachSlice2(tests: unknown[]): [string, unknown][] {
 
 const componentValueList = await loadCssTests("component_value_list.json");
 const declarationList = await loadCssTests("declaration_list.json");
+const oneComponentValue = await loadCssTests("one_component_value.json");
+const oneDeclaration = await loadCssTests("one_declaration.json");
+const oneRule = await loadCssTests("one_rule.json");
+const ruleList = await loadCssTests("rule_list.json");
+const stylesheet = await loadCssTests("stylesheet.json");
 
 describe("CSS Parsing Tests", () => {
   describe("component_value_list", () => {
@@ -140,6 +152,65 @@ describe("CSS Parsing Tests", () => {
         expect(translateTokens(parser.parseDeclarations(parser.tokens, { strict: true }))).toEqual(
           expected,
         );
+      });
+    }
+  });
+
+  describe("one_component_value", () => {
+    for (const [css, expected] of eachSlice2(oneComponentValue)) {
+      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+        const parser = new Parser(css);
+        expect(translateTokens(parser.parseComponentValue())[0]).toEqual(expected);
+      });
+    }
+  });
+
+  describe("one_declaration", () => {
+    for (const [css, expected] of eachSlice2(oneDeclaration)) {
+      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+        const parser = new Parser(css);
+        expect(translateTokens(parser.parseDeclaration())[0]).toEqual(expected);
+      });
+    }
+  });
+
+  describe("one_rule", () => {
+    for (const [css, expected] of eachSlice2(oneRule)) {
+      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+        const parser = new Parser(css);
+        expect(translateTokens(parser.parseRule())[0]).toEqual(expected);
+      });
+    }
+  });
+
+  describe("rule_list", () => {
+    for (const [css, expected] of eachSlice2(ruleList)) {
+      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+        const parser = new Parser(css);
+        let rules = parser.consumeRules();
+
+        rules = rules.filter((token) => {
+          const node = token.node;
+          return !(node === "whitespace");
+        });
+
+        expect(translateTokens(rules)).toEqual(expected);
+      });
+    }
+  });
+
+  describe("stylesheet", () => {
+    for (const [css, expected] of eachSlice2(stylesheet)) {
+      it(`should parse: ${css.replaceAll("\n", "\\n")}`, () => {
+        const parser = new Parser(css);
+        let rules = parser.consumeRules({ topLevel: true });
+
+        rules = rules.filter((token) => {
+          const node = token.node;
+          return !(node === "whitespace");
+        });
+
+        expect(translateTokens(rules)).toEqual(expected);
       });
     }
   });

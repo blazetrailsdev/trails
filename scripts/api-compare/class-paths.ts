@@ -476,11 +476,11 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
         const tsFile = rubyFileToTs(info.file, pkg);
         const rubyPath = renameTokens(fqn);
         const rubyShort = rubyPath.split("::").at(-1)!;
+        const prefixed = `${tsFile}::${fqn.split("::").at(-2)}${short}`.toLowerCase();
         let tsCls: { file?: string; name: string } | undefined =
           (kind === "modules" ? tsByFileName.get(`${tsFile}::${short}`) : undefined) ??
+          (kind === "classes" ? tsByLowerFileName.get(prefixed) : undefined) ??
           resolveTsClassForRuby(short, tsFile, tsByFileName);
-        const prefixed = `${tsFile}::${fqn.split("::").at(-2)}${short}`.toLowerCase();
-        tsCls ??= kind === "classes" ? tsByLowerFileName.get(prefixed) : undefined;
         const barrel = `${path.dirname(tsFile)}.ts`;
         if (
           tsCls === undefined &&

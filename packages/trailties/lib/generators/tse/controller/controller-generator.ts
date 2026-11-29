@@ -8,6 +8,7 @@ export class ControllerGenerator extends Base {
     this.argument("actions", { type: "array", default: [], banner: "action action" });
 
     this.methodAdded("copyViewFiles");
+    this.methodAdded("compileViews");
   }
 
   declare actions: string[];

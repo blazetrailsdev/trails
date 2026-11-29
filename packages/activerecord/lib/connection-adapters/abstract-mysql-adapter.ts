@@ -336,11 +336,11 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     throw new NotImplementedError();
   }
 
-  async disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
+  async disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T> {
     const old = await this.queryValue("SELECT @@FOREIGN_KEY_CHECKS");
     try {
       await this.update("SET FOREIGN_KEY_CHECKS = 0");
-      await fn();
+      return await fn();
     } finally {
       if (await this.active()) await this.update(`SET FOREIGN_KEY_CHECKS = ${old}`);
     }

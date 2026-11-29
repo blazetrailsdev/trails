@@ -6,14 +6,14 @@ export function rakeExtension(
   this: { prototype: object },
   method: string,
   block: () => unknown,
-): void {
+): unknown {
   if (rbModMethodDefined(this, method)) {
-    puts.call(
+    return puts.call(
       $stderr,
       "WARNING: Possible conflict with Rake extension: " +
         `${rbModName(this)}#${method} already exists`,
     );
   } else {
-    block();
+    return block();
   }
 }

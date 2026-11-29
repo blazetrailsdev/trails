@@ -6,7 +6,6 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 
 import { Scrub } from "./loofah/html5/scrub.js";
-import { SafeList } from "./loofah/html5/safelist.js";
 import { Scrubber } from "./loofah/scrubber.js";
 import { HTML } from "./namespaces.js";
 
@@ -156,23 +155,9 @@ export class PermitScrubber extends Scrubber {
 
   /** @internal */
   protected scrubAttribute(node: Html5Node, attrNode: Attr): void {
-    const attrName = attrNode.namespace
-      ? `${attrNode.namespace.prefix}:${attrNode.nodeName}`
-      : attrNode.nodeName;
+    const attrName = Scrub.prefixedAttributeName(attrNode);
 
-    if (SafeList.ATTR_VAL_IS_URI.has(attrName) && Scrub.scrubUriAttribute(attrNode)) return;
-
-    if (SafeList.SVG_ATTR_VAL_ALLOWS_REF.has(attrName)) {
-      Scrub.scrubAttributeThatAllowsLocalRef(attrNode);
-    }
-
-    if (
-      SafeList.SVG_ALLOW_LOCAL_HREF.has(node.name) &&
-      attrName === "xlink:href" &&
-      /^\s*[^#\s].*/ms.test(attrNode.value)
-    ) {
-      attrNode.remove();
-    }
+    if (Scrub.scrubAttributeValue(node, attrNode, attrName)) return;
 
     if (attrName === "src" && !/[^\s]/.test(attrNode.value)) node.removeAttribute(attrNode.name);
 

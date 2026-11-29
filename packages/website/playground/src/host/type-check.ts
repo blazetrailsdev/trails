@@ -1,4 +1,4 @@
-import { virtualizeTseWithDeltas } from "@blazetrails/trails-tsc/plugins/tse";
+import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 
 export type TypeProblem = {
@@ -116,7 +116,34 @@ function languageService(): ts.LanguageService {
 type Mapping = { genLine: number; genCol?: number; srcLine: number; srcCol?: number };
 
 /** Each `.tse` view, as the `.ts` module `trails-tsc` checks it as, keyed by `<view>.ts`. */
-const views = new Map<string, { source: string; mappings: readonly Mapping[] }>();
+const views = new Map<string, { source: string; scope: string; mappings: readonly Mapping[] }>();
+
+const VIEWS = "/app/views/";
+
+function viewScope(files: Record<string, string>, path: string): TseScope {
+  const constant = (file: string, suffix: string) =>
+    `(typeof import(${JSON.stringify(file)}))[${JSON.stringify(
+      file
+        .split("/")
+        .at(-1)!
+        .slice(0, -".ts".length)
+        .replace(/(?:^|-)(.)/gu, (_, c: string) => c.toUpperCase()) + suffix,
+    )}]`;
+  const view = ['import("@blazetrails/actionview").Base'];
+  for (const file of Object.keys(files)) {
+    if (/^\/app\/helpers\/.+-helper\.ts$/u.test(file)) view.push(constant(file, ""));
+  }
+  const dir = path.slice(VIEWS.length).split("/").slice(0, -1).join("/");
+  const controller = [...(dir.startsWith("layouts") ? [] : [dir]), "application"]
+    .map((name) => `/app/controllers/${name}-controller.ts`)
+    .find((file) => file in files);
+  if (controller) {
+    view.push(
+      `Omit<InstanceType<${constant(controller, "")}>, keyof import("@blazetrails/actionpack").ActionController.Base>`,
+    );
+  }
+  return { view: view.join(" & "), resolved: false };
+}
 
 function virtualize(files: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -124,11 +151,12 @@ function virtualize(files: Record<string, string>): Record<string, string> {
     if (path.endsWith(".ts")) out[path] = text;
     if (!path.endsWith(".tse")) continue;
     let view = views.get(`${path}.ts`);
-    if (view?.source !== text) {
+    const scope = viewScope(files, path);
+    if (view?.source !== text || view.scope !== scope.view) {
       try {
-        const { ts: code, mappings } = virtualizeTseWithDeltas(text, { view: "any" });
+        const { ts: code, mappings } = virtualizeTseWithDeltas(text, scope);
         out[`${path}.ts`] = code;
-        view = { source: text, mappings };
+        view = { source: text, scope: scope.view, mappings };
       } catch {
         continue;
       }

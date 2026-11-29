@@ -6,7 +6,10 @@ import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Minitest } from "@blazetrails/activesupport/testing/assertions";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { camelize } from "@blazetrails/activesupport";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -25,6 +28,50 @@ class TestRunnerTest extends TestCase {
 
   createSchema(this: Host): Promise<string> {
     return this.appFile("db/schema.ts", "");
+  }
+
+  async createModelWithFixture(this: Host): Promise<void> {
+    await this.trails("generate", "model", "user", "name:string");
+
+    await this.appFile(
+      "test/fixtures/users.yml",
+      `vampire:
+  id: 1
+  name: Koyomi Araragi
+crab:
+  id: 2
+  name: Senjougahara Hitagi
+cat:
+  id: 3
+  name: Tsubasa Hanekawa
+`,
+    );
+
+    await this.runMigration();
+  }
+
+  createFixtureTest(this: Host, path = "unit", name = "test"): Promise<string> {
+    return this.appFile(
+      `test/${path}/${name}.test.ts`,
+      `import "${"../".repeat(path.split("/").length)}test-helper.ts";
+import { describe, it } from "vitest";
+import { User } from "../../app/models/user.ts";
+
+describe("${camelize(name)}Test", () => {
+  it("test_fixture", async () => {
+    console.log(\`\${await User.count()} users (\${import.meta.filename})\`);
+  });
+});
+`,
+    );
+  }
+
+  createController(this: Host): Promise<string> {
+    return this.trails("generate", "controller", "admin/dashboard", "index");
+  }
+
+  runMigration(this: Host): Promise<string> {
+    return this.trails("db:migrate");
   }
 
   createTestFile(
@@ -215,6 +262,12 @@ describe("Chu2KoiTest", () => {
 });
 `;
 
+async function createScaffold(t: Host): Promise<void> {
+  await t.trails("generate", "scaffold", "user", "name:string");
+  expect(await File.isExistAsync(`${await t.appPath()}/app/models/user.ts`)).toBeTruthy();
+  await t.runMigration();
+}
+
 function createEnvTest(t: Host): Promise<string> {
   return t.appFile(
     "test/unit/env.test.ts",
@@ -257,6 +310,73 @@ describe.concurrent("TestRunnerTest", { timeout: 600_000 }, () => {
 
   afterAll(() => {
     setEnv("TRAILS_ENV", trailsEnv);
+  });
+
+  it("run via backwards compatibility", async () => {
+    await import("../../lib/minitest/trails-plugin.js");
+
+    expect(() => {
+      Minitest.runVia["ruby"] = true;
+    }).not.toThrow();
+
+    expect(Minitest.runVia["ruby"]).toBeTruthy();
+  });
+
+  it("run file with syntax error", async (t) => {
+    await t.appFile(
+      "test/models/error.test.ts",
+      `import "../test-helper.ts";
+        function; {}
+`,
+    );
+
+    const error = await capture(":stderr", () =>
+      t.runTestCommand("test/models/error.test.ts", { stderr: true }),
+    );
+    expect(error).toMatch("syntax error");
+  });
+
+  it("load fixtures when running test suites", async (t) => {
+    await t.createModelWithFixture();
+    const suites = ["models", "helpers", "controllers", "mailers", "integration"];
+
+    for (const suite of suites) {
+      const directory = suite;
+      await t.createFixtureTest(directory);
+      expect(await t.runTestCommand(`test/${suite}`)).toMatch("3 users");
+      await t.removeFile(`test/${directory}`);
+    }
+  });
+
+  it("generated scaffold works with trails test", async (t) => {
+    await createScaffold(t);
+    expect(await t.runTestCommand("")).toMatch("0 failures, 0 errors, 0 skips");
+  });
+
+  it("generated controller works with trails test", async (t) => {
+    await t.createController();
+    expect(await t.runTestCommand("")).toMatch("0 failures, 0 errors, 0 skips");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — a test file runs only under Vitest, so `node test/models/post.test.ts` has no runner to autorun it.
+  it.skip("run with ruby command", async (t) => {
+    await t.appFile(
+      "test/models/post.test.ts",
+      `import "../test-helper.ts";
+import { describe, it, expect } from "vitest";
+
+describe("PostTest", () => {
+  it("declarative syntax works", () => {
+    console.log("PostTest");
+    expect(true).toBe(true);
+  });
+});
+`,
+    );
+
+    const output = await rbFBackquote(`cd ${await t.appPath()}; node test/models/post.test.ts`);
+    expect(output).toMatch("PostTest");
+    expect(output).not.toMatch("is already defined in");
   });
 
   it("run single file", async (t) => {

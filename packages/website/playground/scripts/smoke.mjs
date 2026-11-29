@@ -234,6 +234,25 @@ try {
     "a type error in a view is a warning on the view's own line, and the app keeps running",
   );
 
+  await page.locator("#tree .file", { hasText: "_form.html.tse" }).first().click();
+  await page.locator("#editor-path", { hasText: "_form.html.tse" }).waitFor();
+  if (await page.locator("#problems").isVisible()) {
+    throw new Error(
+      `a template view has type problems: ${await page.locator("#problems").innerText()}`,
+    );
+  }
+  console.log("the template's views type-check with no warnings");
+
+  await page.locator("#generate").click();
+  await page.locator("#generate-dialog[open]").waitFor({ timeout: 1000 });
+  await page
+    .locator("#generator-list button", { hasText: "scaffold" })
+    .first()
+    .waitFor({ timeout: 60_000 });
+  await shot("generate");
+  await page.locator("#generate-dialog button[value=cancel]").click();
+  console.log("the generate dialog opens at once and lists the generators once loaded");
+
   if (engine === "chromium") {
     const cdp = await context.newCDPSession(page);
     await cdp.send("ServiceWorker.enable");
@@ -319,6 +338,20 @@ try {
   await page.locator("#phone-note").waitFor({ state: "visible" });
   if (await page.locator("#code").isVisible()) throw new Error("the editor shows at phone width");
   await see("h1", "Edited posts");
+  const rows = await page.evaluate(() => {
+    let rows = 0;
+    let bottom = -Infinity;
+    const boxes = [...document.querySelectorAll("header > *")]
+      .filter((el) => el.offsetParent)
+      .map((el) => el.getBoundingClientRect())
+      .sort((x, y) => x.top - y.top);
+    for (const box of boxes) {
+      if (box.top >= bottom) rows++;
+      bottom = Math.max(bottom, box.bottom);
+    }
+    return rows;
+  });
+  if (rows !== 2) throw new Error(`the header has ${rows} rows at phone width, not 2`);
   await shot("phone");
   console.log("at phone width the page is the running app alone");
 } finally {

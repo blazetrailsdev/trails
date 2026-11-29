@@ -279,7 +279,8 @@
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
     .tiles { grid-template-columns: repeat(2, 1fr); }
     .tiles li:nth-last-child(2) { grid-column: auto; }
-    .blocks, .cards, .split { grid-template-columns: 1fr; }
+    .blocks, .cards { grid-template-columns: 1fr; }
+    .split { grid-template-columns: minmax(0, 1fr); }
     .split > div + div { border-left: 0; border-top: 1px solid #4a3628; }
     .card { padding: 40px 24px; }
   }

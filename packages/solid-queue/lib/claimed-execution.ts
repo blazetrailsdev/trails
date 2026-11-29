@@ -145,9 +145,9 @@ export class ClaimedExecution extends Execution {
   }
 
   /** @internal */
-  private async finalizing(block: () => Promise<unknown>): Promise<void> {
+  private async finalizing<T>(block: () => Promise<T>): Promise<T> {
     try {
-      await block();
+      return await block();
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
       if (await this.isStillClaimed()) {

@@ -1153,7 +1153,12 @@ export class AbstractAdapter implements Quoting {
 
   static async databaseExists(config: unknown): Promise<boolean> {
     const ctor = this as unknown as new (config: unknown) => AbstractAdapter;
-    return new ctor(config).databaseExists();
+    const adapter = new ctor(config);
+    try {
+      return await adapter.databaseExists();
+    } finally {
+      await adapter.disconnectBang();
+    }
   }
 
   async databaseExists(): Promise<boolean> {
@@ -1942,9 +1947,9 @@ export class AbstractAdapter implements Quoting {
   }
 
   /** @internal */
-  async attemptConfigureConnection(block: () => Promise<void>): Promise<void> {
+  async attemptConfigureConnection<T>(block: () => Promise<T>): Promise<T> {
     try {
-      await block();
+      return await block();
     } catch (e) {
       await this.disconnectBang();
       throw e;

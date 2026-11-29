@@ -130,8 +130,8 @@ export abstract class BaseGroup<L = Delegate> {
     this.listeners = listeners;
   }
 
-  each(block: (listener: L) => void): void {
-    iterateGuardingExceptions(this.listeners, block);
+  each(block: (listener: L) => void): L[] {
+    return iterateGuardingExceptions(this.listeners, block);
   }
 
   abstract start(name: string, id: unknown, payload: Record<string, unknown>): void;

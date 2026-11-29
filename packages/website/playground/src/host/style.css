@@ -492,13 +492,37 @@ body.resizing {
   #editor-pane,
   #console-pane,
   header label,
-  header button:not(#run),
+  #reset-db,
+  #reset-files,
   header a:not(#home) {
     display: none;
   }
   #right,
   #browser {
     height: 100%;
+  }
+  header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.4rem 0.5rem;
+  }
+  header h1,
+  header button {
+    white-space: nowrap;
+  }
+  header h1 span,
+  header .spacer {
+    display: none;
+  }
+  #status {
+    grid-column: 2 / -1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #example {
+    grid-column: 1 / 3;
+    min-width: 0;
   }
 }
 #console details {
@@ -509,8 +533,9 @@ body.resizing {
   cursor: pointer;
 }
 #generate-dialog {
-  width: min(44rem, 90vw);
-  max-height: 80vh;
+  width: min(72rem, 95vw);
+  max-width: none;
+  max-height: 92vh;
   padding: 0;
   color: inherit;
   background: var(--code-bg);
@@ -519,10 +544,10 @@ body.resizing {
 }
 #generate-dialog form {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-columns: 18rem minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  height: min(32rem, 75vh);
+  gap: 0.75rem;
+  height: min(52rem, 88vh);
   padding: 0.75rem;
 }
 #generate-dialog [name="search"] {
@@ -543,6 +568,11 @@ body.resizing {
   background: none;
   color: inherit;
   font: 13px var(--mono);
+}
+#generator-list .loading {
+  padding: 0.25rem 0.4rem;
+  color: var(--muted);
+  font-size: 13px;
 }
 #generator-list button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -579,7 +609,19 @@ body.resizing {
 }
 #generate-dialog menu code {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  align-self: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 40rem) {
+  #generate-dialog form {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 12rem) minmax(0, 1fr) auto;
+  }
+  #generate-dialog menu {
+    flex-wrap: wrap;
+  }
+  #generate-dialog menu code {
+    flex-basis: 100%;
+  }
 }

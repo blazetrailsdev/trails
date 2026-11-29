@@ -1,0 +1,312 @@
+import ts from "typescript-5";
+import {
+  SchemaGenerator,
+  createFormatter,
+  createParser,
+  DEFAULT_CONFIG,
+  type CompletedConfig,
+  type Schema,
+} from "ts-json-schema-generator";
+import { camelize } from "@blazetrails/activesupport";
+import { statusCode as rackStatusCode } from "@blazetrails/rack";
+import { getFs, getPath, rbFLoad, TopLevel } from "@blazetrails/ruby-compat";
+
+export interface OpenapiRoute {
+  verb: string;
+  path: string;
+  reqs: string;
+}
+
+export interface OpenapiResult {
+  document: Record<string, unknown>;
+  output?: string;
+  warnings: string[];
+}
+
+interface Pending {
+  responses: Record<string, unknown>;
+  status: string;
+  aliases: { alias: string; text: string }[];
+  where: string;
+}
+
+const VIRTUAL = "__trails_openapi__.ts";
+const IMPORT_TYPE = /import\("([^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
+const OPTIONAL = /\([^()]*\)/;
+const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
+
+export class OpenapiFormatter {
+  readonly routes: OpenapiRoute[] = [];
+
+  header(): void {}
+  sectionTitle(): void {}
+  noRoutes(): void {}
+  section(routes: OpenapiRoute[]): void {
+    this.routes.push(...routes);
+  }
+  result(): OpenapiRoute[] {
+    return this.routes;
+  }
+}
+
+export function openapiDocument(
+  program: ts.Program,
+  routes: readonly OpenapiRoute[],
+  info: { title: string; version: string } = { title: "API", version: "1.0.0" },
+): OpenapiResult {
+  const checker = program.getTypeChecker();
+  const warnings: string[] = [];
+  const pending: Pending[] = [];
+  const sources: string[] = [];
+  const paths: Record<string, Record<string, unknown>> = {};
+
+  for (const route of routes) {
+    const [endpoint] = route.reqs.split(" ");
+    const hash = endpoint.indexOf("#");
+    if (hash === -1) continue;
+    const controller = endpoint.slice(0, hash);
+    const action = endpoint.slice(hash + 1);
+    const where = `${camelize(controller)}Controller#${camelize(action, false)}`;
+    const method = findAction(program, controller, action);
+    const renders = method
+      ? findRenders(checker, method, where, warnings)
+      : new Map<string, ts.Type[]>();
+    const responses: Record<string, unknown> = {};
+    const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
+    const parameters = pathParameters(route.path);
+    if (parameters.length > 0) op.parameters = parameters;
+    for (const [status, types] of renders) {
+      const aliases: Pending["aliases"] = [];
+      for (const type of types) {
+        const text = checker.typeToString(
+          type,
+          undefined,
+          ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
+        );
+        if (UNTYPED.has(text) || type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+          warnings.push(`${where}: json body is untyped (${text})`);
+          aliases.length = 0;
+          break;
+        }
+        const alias = `T${sources.length}`;
+        sources.push(`export type ${alias} = ${text.replace(IMPORT_TYPE, 'import("$1.js")')};`);
+        aliases.push({ alias, text });
+      }
+      responses[status] = { description: status, content: { "application/json": {} } };
+      if (aliases.length > 0) pending.push({ responses, status, aliases, where });
+    }
+    if (renders.size === 0) responses.default = { description: "default" };
+    for (const verb of route.verb.split("|")) {
+      if (verb === "") continue;
+      (paths[openapiPath(route.path)] ??= {})[verb.toLowerCase()] = op;
+    }
+  }
+
+  if (pending.length > 0) {
+    const schemas = generateSchemas(program, sources.join("\n"));
+    for (const { responses, status, aliases, where } of pending) {
+      const unnamed = aliases.find(({ alias }) => schemas[alias] === undefined);
+      if (unnamed) {
+        warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
+        continue;
+      }
+      const [first, ...rest] = aliases.map(({ alias }) => schemas[alias]);
+      const schema = rest.length === 0 ? first : { oneOf: [first, ...rest] };
+      responses[status] = { description: status, content: { "application/json": { schema } } };
+    }
+  }
+
+  return { document: { openapi: "3.1.0", info, paths }, warnings };
+}
+
+function findAction(
+  program: ts.Program,
+  controller: string,
+  action: string,
+): ts.MethodDeclaration | undefined {
+  const className = `${camelize(controller.split("/").at(-1)!)}Controller`;
+  const file = `/controllers/${controller.replace(/_/g, "-")}-controller`;
+  const methodName = camelize(action, false);
+  for (const sourceFile of program.getSourceFiles()) {
+    if (sourceFile.isDeclarationFile) continue;
+    if (sourceFile.fileName.replace(/\.[cm]?[jt]s$/, "").endsWith(file) === false) continue;
+    for (const statement of sourceFile.statements) {
+      if (!ts.isClassDeclaration(statement) || statement.name?.text !== className) continue;
+      for (const member of statement.members) {
+        if (ts.isMethodDeclaration(member) && member.name.getText(sourceFile) === methodName) {
+          return member;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function findRenders(
+  checker: ts.TypeChecker,
+  method: ts.MethodDeclaration,
+  where: string,
+  warnings: string[],
+): Map<string, ts.Type[]> {
+  const renders = new Map<string, ts.Type[]>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      node.expression.name.text === "render" &&
+      node.arguments.length > 0 &&
+      ts.isObjectLiteralExpression(node.arguments[0])
+    ) {
+      let json: ts.Expression | undefined;
+      let status = "200";
+      for (const prop of node.arguments[0].properties) {
+        if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
+        if (prop.name.text === "json") json = prop.initializer;
+        if (prop.name.text === "status") {
+          status = statusCode(prop.initializer);
+          if (status === "default") {
+            warnings.push(
+              `${where}: status ${prop.initializer.getText()} is not a known status code`,
+            );
+          }
+        }
+      }
+      if (json) {
+        const type = checker.getTypeAtLocation(json);
+        const types = renders.get(status) ?? [];
+        if (!types.includes(type)) types.push(type);
+        renders.set(status, types);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (method.body) ts.forEachChild(method.body, visit);
+  return renders;
+}
+
+function statusCode(node: ts.Expression): string {
+  if (ts.isNumericLiteral(node)) return node.text;
+  if (!ts.isStringLiteralLike(node)) return "default";
+  try {
+    return String(rackStatusCode(node.text));
+  } catch {
+    return "default";
+  }
+}
+
+function openapiPath(path: string): string {
+  let required = path;
+  while (OPTIONAL.test(required)) required = required.replace(OPTIONAL, "");
+  return required.replace(/[:*](\w+)/g, "{$1}");
+}
+
+function pathParameters(path: string): Record<string, unknown>[] {
+  return [...openapiPath(path).matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+    name,
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  }));
+}
+
+function generateSchemas(program: ts.Program, source: string): Record<string, Schema> {
+  const options = program.getCompilerOptions();
+  const host = ts.createCompilerHost(options, true);
+  const fileName = getPath().resolve(program.getCurrentDirectory(), VIRTUAL);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersion, ...rest) =>
+    name === fileName
+      ? ts.createSourceFile(name, source, languageVersion, true)
+      : getSourceFile(name, languageVersion, ...rest);
+  const fileExists = host.fileExists.bind(host);
+  host.fileExists = (name) => name === fileName || fileExists(name);
+  const typed = ts.createProgram({
+    rootNames: [...program.getRootFileNames(), fileName],
+    options,
+    host,
+    oldProgram: program,
+  });
+  const config: CompletedConfig = {
+    ...DEFAULT_CONFIG,
+    additionalProperties: true,
+    expose: "none",
+    topRef: false,
+    jsDoc: "none",
+    skipTypeCheck: true,
+  };
+  const generator = new SchemaGenerator(
+    typed,
+    createParser(typed, config),
+    createFormatter(config),
+    config,
+  );
+  const schemas: Record<string, Schema> = {};
+  const sourceFile = typed.getSourceFile(fileName)!;
+  const unresolved = new Set(
+    ts
+      .getPreEmitDiagnostics(typed, sourceFile)
+      .map((d) => sourceFile.getLineAndCharacterOfPosition(d.start ?? 0).line),
+  );
+  for (const statement of sourceFile.statements) {
+    if (!ts.isTypeAliasDeclaration(statement)) continue;
+    if (unresolved.has(sourceFile.getLineAndCharacterOfPosition(statement.getStart()).line))
+      continue;
+    const {
+      $schema: _,
+      definitions,
+      ...schema
+    } = JSON.parse(JSON.stringify(generator.createSchemaFromNodes([statement]))) as Schema;
+    schemas[statement.name.text] =
+      definitions && Object.keys(definitions).length > 0 ? { ...schema, definitions } : schema;
+  }
+  return schemas;
+}
+
+export async function buildOpenapi(
+  opts: { cwd: string; project?: string; output?: string } = { cwd: "." },
+): Promise<OpenapiResult> {
+  const path = getPath();
+  const fs = getFs();
+  const cwd = path.resolve(opts.cwd);
+  const actionpack = "@blazetrails/actionpack";
+  const { RoutesInspector } = (await import(actionpack)) as {
+    RoutesInspector: new (routes: Iterable<unknown>) => {
+      format(formatter: OpenapiFormatter): OpenapiRoute[];
+    };
+  };
+  for (const ext of ["ts", "js"]) {
+    const application = path.join(cwd, `config/application.${ext}`);
+    if (await fs.exists(application)) {
+      await import(path.pathToFileURL!(application).href);
+      break;
+    }
+  }
+  const application = TopLevel.Trails?.application;
+  if (application && !application.initialized()) await application.initializeBang();
+  if (application && (await application.reloadRoutesUnlessLoaded()) === false) {
+    for (const ext of ["ts", "js"]) {
+      const routesFile = path.join(cwd, `config/routes.${ext}`);
+      if (await fs.exists(routesFile)) {
+        await rbFLoad(routesFile);
+        break;
+      }
+    }
+  }
+  const routeSet = (
+    application as { routes?(): { routes(): Iterable<unknown> } } | undefined
+  )?.routes?.();
+  const routes = routeSet
+    ? new RoutesInspector(routeSet.routes()).format(new OpenapiFormatter())
+    : [];
+  const configPath = path.resolve(cwd, opts.project ?? "tsconfig.json");
+  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, path.dirname(configPath));
+  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  const result = openapiDocument(program, routes);
+  const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
+  await fs.mkdir!(path.dirname(output), { recursive: true });
+  await fs.writeFile!(output, JSON.stringify(result.document, null, 2) + "\n");
+  return { ...result, output };
+}

@@ -4,8 +4,7 @@ import "@fontsource-variable/fira-code";
 import { Editor } from "./editor.ts";
 import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
-import { applyChanges, changesFrom, decodeChanges, encodeChanges, isFilePath } from "./share.ts";
-import { zip } from "./zip.ts";
+import { applyChanges, decodeChanges, isFilePath } from "./share.ts";
 import { templateFiles as exampleFiles } from "../runtime/templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -520,24 +519,6 @@ $("reset-files").onclick = () => {
   store(FILES_KEY, null);
   open(current in files ? current : Object.keys(files)[0]);
   restart();
-};
-
-$("share").onclick = async () => {
-  const code = await encodeChanges(changesFrom(templateFiles(), files));
-  const link = `${location.origin}${location.pathname}${SHARE_PREFIX}${code}`;
-  try {
-    await navigator.clipboard.writeText(link);
-    log("system", `Copied a link to these files (${link.length} characters).`);
-  } catch {
-    log("system", `A link to these files:\n${link}`);
-  }
-};
-$("download").onclick = () => {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(zip(files, "trails-playground"));
-  link.download = "trails-playground.zip";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
 let asked = 0;

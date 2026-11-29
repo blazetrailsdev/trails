@@ -102,6 +102,12 @@ export default class VitestReporter implements Reporter {
     );
     STDOUT.puts();
     for (const error of errors) {
+      if (error.message.startsWith("Transform failed with ")) {
+        for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
+          STDERR.puts(`${location}: syntax error, ${text}`);
+        }
+        continue;
+      }
       const missing = /Cannot find (?:module|package) '([^']+)'/.exec(error.message);
       STDOUT.puts(missing ? `cannot load such file -- ${missing[1]}` : error.message);
     }
