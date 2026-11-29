@@ -5,6 +5,7 @@ import type {
 } from "libxml2-wasm";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -23,6 +24,7 @@ import * as Searchable from "./searchable.js";
 export interface AttrNode {
   nodeName: string;
   value: string;
+  remove(): AttrNode;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- TS2425: a `declare css` property here conflicts with HTML5::DocumentFragment#css (html5/document_fragment.rb), a method; a class cannot declare a bodiless method.
@@ -43,6 +45,7 @@ export class XmlNode {
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
+  static readonly DOCUMENT_FRAG_NODE = 11;
   static readonly HTML_DOCUMENT_NODE = 13;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
@@ -97,6 +100,139 @@ export class XmlNode {
       this.addChildNodeAndReparentAttrs(coerced);
     }
     return coerced;
+  }
+
+  prependChild(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+    const first = this.children.first();
+    if (first) {
+      if (
+        this.isDocument() &&
+        !(
+          nodeOrTags instanceof XmlNode &&
+          (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
+        )
+      ) {
+        throw new RuntimeError("Document already has a root node");
+      }
+
+      return first.addSibling("previous", nodeOrTags);
+    } else {
+      return this.addChild(nodeOrTags);
+    }
+  }
+
+  wrap(nodeOrTags: unknown): this {
+    let newParent: XmlNode | undefined;
+    if (typeof nodeOrTags === "string") {
+      const contextNode = (this.parent ?? this.document) as XmlNode;
+      newParent = (contextNode.coerce(nodeOrTags) as NodeSet).first();
+      if (newParent == null) {
+        throw new RuntimeError(
+          `Failed to parse '${nodeOrTags}' in the context of a '${contextNode.name}' element`,
+        );
+      }
+    } else if (nodeOrTags instanceof XmlNode) {
+      newParent = (nodeOrTags as XmlNode & { dup(): XmlNode }).dup();
+    } else {
+      throw new ArgumentError(
+        `Requires a String or Node argument, and cannot accept a ${rbObjClassname(nodeOrTags)}`,
+      );
+    }
+
+    if (this.parent) {
+      this.addNextSibling(newParent);
+    } else {
+      newParent.unlink();
+    }
+    newParent.addChild(this);
+
+    return this;
+  }
+
+  addPreviousSibling(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+    if (
+      this.parent?.isDocument() &&
+      !(
+        nodeOrTags instanceof XmlNode &&
+        (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
+      )
+    ) {
+      throw new ArgumentError("A document may not have multiple root nodes.");
+    }
+
+    return this.addSibling("previous", nodeOrTags);
+  }
+
+  addNextSibling(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+    if (
+      this.parent?.isDocument() &&
+      !(
+        nodeOrTags instanceof XmlNode &&
+        (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
+      )
+    ) {
+      throw new ArgumentError("A document may not have multiple root nodes.");
+    }
+
+    return this.addSibling("next", nodeOrTags);
+  }
+
+  before(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): this {
+    this.addPreviousSibling(nodeOrTags);
+    return this;
+  }
+
+  after(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): this {
+    this.addNextSibling(nodeOrTags);
+    return this;
+  }
+
+  replace(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+    if (!this.parent) throw new RuntimeError("Cannot replace a node with no parent");
+
+    if (this.isText()) {
+      const replacee = (this.document as XmlDocument).createElement("dummy");
+      this.addPreviousSiblingNode(replacee);
+      this.unlink();
+      return replacee.replace(nodeOrTags);
+    }
+
+    const coerced = this.parent.coerce(nodeOrTags);
+
+    if (coerced instanceof NodeSet) {
+      coerced.each((n) => this.addPreviousSibling(n));
+      this.unlink();
+    } else {
+      this.replaceNode(coerced);
+    }
+    return coerced;
+  }
+
+  get nextSibling(): XmlNode | null {
+    const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.next(this.pointerId);
+    if (!sibling) return null;
+
+    return nokoXmlNodeWrap(null, sibling, this.document);
+  }
+
+  get next(): XmlNode | null {
+    return this.nextSibling;
+  }
+
+  set next(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string) {
+    this.addNextSibling(nodeOrTags);
+  }
+
+  remove(): this {
+    return this.unlink();
+  }
+
+  get innerText(): string {
+    return this.content;
+  }
+
+  get elements(): NodeSet {
+    return new NodeSet(this.document, this.elementChildren as Node[]);
   }
 
   get parent(): XmlNode | null {
@@ -216,6 +352,18 @@ export class XmlNode {
     return this.type === XmlNode.DOCUMENT_NODE;
   }
 
+  isHtml(): boolean {
+    return this.type === XmlNode.HTML_DOCUMENT_NODE;
+  }
+
+  isDocument(): boolean {
+    return this.type === XmlNode.DOCUMENT_NODE || this.type === XmlNode.HTML_DOCUMENT_NODE;
+  }
+
+  isFragment(): boolean {
+    return this.type === XmlNode.DOCUMENT_FRAG_NODE;
+  }
+
   get name(): string {
     if (this._node instanceof Nokogiri.LibXml2!.XmlElement) return this._node.name;
     if (this._node instanceof Nokogiri.LibXml2!.XmlText) return "#text";
@@ -329,7 +477,54 @@ export class XmlNode {
     return this._node.attrs.map((a: LibXmlAttribute) => ({
       nodeName: a.name,
       value: a.value,
+      remove() {
+        a.remove();
+        return this;
+      },
     }));
+  }
+
+  get attributes(): Record<string, this["attributeNodes"][number]> {
+    return Object.fromEntries(this.attributeNodes.map((node) => [node.nodeName, node]));
+  }
+
+  keys(): string[] {
+    return this.attributeNodes.map((node) => node.nodeName);
+  }
+
+  each(block: (pair: [string, string]) => void): void {
+    for (const node of this.attributeNodes) {
+      block([node.nodeName, node.value]);
+    }
+  }
+
+  isKey(attribute: string): boolean {
+    return this.get(attribute) !== null;
+  }
+
+  removeAttribute(name: string): this["attributeNodes"][number] | undefined {
+    const attr = this.isKey(name) ? this.attributes[name].remove() : undefined;
+    return attr;
+  }
+
+  delete(name: string): this["attributeNodes"][number] | undefined {
+    return this.removeAttribute(name);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.get(name);
+  }
+
+  attr(name: string): string | null {
+    return this.get(name);
+  }
+
+  setAttribute(name: unknown, value: unknown): void {
+    this.set(name, value);
+  }
+
+  isMatches(selector: string): boolean {
+    return this.ancestors().last()!.search(selector).isInclude(this);
   }
 
   fragment(tags: string): DocumentFragment {
@@ -338,6 +533,15 @@ export class XmlNode {
 
   toString(): string {
     return (this.document as XmlNode).isXml() ? this.toXml() : this.toHtml();
+  }
+
+  traverse(block: (node: XmlNode) => void): void {
+    this.children.each((j) => j.traverse(block));
+    block(this);
+  }
+
+  accept(visitor: { visit(node: XmlNode): unknown }): unknown {
+    return visitor.visit(this);
   }
 
   /** @missingRailsArgs join — PERMANENT */
@@ -444,6 +648,57 @@ export class XmlNode {
     throw new ArgumentError(
       `Requires a Node, NodeSet or String argument, and cannot accept a ${rbObjClassname(data)}.\n(You probably want to select a node from the Document with at() or search(), or create a new Node via Node.new().)\n`,
     );
+  }
+
+  /** @internal */
+  protected addSibling(
+    nextOrPrevious: "next" | "previous",
+    nodeOrTags: XmlNode | NodeSet | DocumentFragment | string,
+  ): XmlNode | NodeSet {
+    if (!this.parent) throw new RuntimeError("Cannot add sibling to a node with no parent");
+
+    const impl = (pivot: XmlNode, n: XmlNode): void =>
+      nextOrPrevious === "next" ? pivot.addNextSiblingNode(n) : pivot.addPreviousSiblingNode(n);
+
+    const coerced = this.parent.coerce(nodeOrTags);
+    if (coerced instanceof NodeSet) {
+      const pivot = this.isText() ? (this.document as XmlDocument).createElement("dummy") : this;
+      if (this.isText()) impl(this, pivot);
+      const nodes = coerced.toA();
+      for (const n of nextOrPrevious === "next" ? nodes.reverse() : nodes) impl(pivot, n);
+      if (this.isText()) pivot.unlink();
+    } else {
+      impl(this, coerced);
+    }
+    return coerced;
+  }
+
+  /** @internal */
+  protected inspectAttributes(): string[] {
+    return ["name", "namespace", "attributeNodes", "children"];
+  }
+
+  /** @internal */
+  protected addNextSiblingNode(node: XmlNode): void {
+    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
+    Nokogiri.LibXml2!.xmlAddNextSibling(this.pointerId, node.pointerId);
+    relinkNamespace(node);
+  }
+
+  /** @internal */
+  protected addPreviousSiblingNode(node: XmlNode): void {
+    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
+    Nokogiri.LibXml2!.xmlAddPrevSibling(this.pointerId, node.pointerId);
+    relinkNamespace(node);
+  }
+
+  /**
+   * @internal
+   * @missingRailsCall xmlReplaceNode — CONVERGEABLE nokogiri-libxml2-wasm-replace-node
+   */
+  protected replaceNode(node: XmlNode): void {
+    this.addPreviousSiblingNode(node);
+    this.unlink();
   }
 
   /** @internal */

@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import type {} from "@blazetrails/vitest-matchers";
 import { Dir, Pathname } from "@blazetrails/ruby-compat";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { XmlNode } from "../../lib/xml/node.js";
 import { ParseOptions } from "../../lib/xml/parse-options.js";
@@ -45,6 +46,43 @@ describe("Nokogiri::XML::Document", () => {
     const comment = doc.createComment("abc");
     expect(comment).toBeExactInstanceOf(Comment);
     expect(comment.content).toBe("abc");
+  });
+
+  it("create text node with block", () => {
+    const xml = (doc = XmlDocument.parse("<root/>"));
+    xml.createTextNode("foo", (txt) => {
+      expect(txt).toBeExactInstanceOf(Text);
+      expect(txt.text).toBe("foo");
+      expect(txt.document).toBe(xml);
+    });
+  });
+
+  it("create element with block", () => {
+    const xml = (doc = XmlDocument.parse("<root/>"));
+    xml.createElement(
+      "foo",
+      block((elm: XmlNode) => {
+        expect(elm).toBeExactInstanceOf(Element);
+        expect(elm.name).toBe("foo");
+        expect(elm.document).toBe(xml);
+      }),
+    );
+  });
+
+  it("create cdata with block", () => {
+    doc = XmlDocument.parse("<root/>");
+    doc.createCdata("abc", (cdata) => {
+      expect(cdata).toBeExactInstanceOf(CDATA);
+      expect(cdata.content).toBe("abc");
+    });
+  });
+
+  it("create comment with block", () => {
+    doc = XmlDocument.parse("<root/>");
+    doc.createComment("abc", (comment) => {
+      expect(comment).toBeExactInstanceOf(Comment);
+      expect(comment.content).toBe("abc");
+    });
   });
 
   it("default namespace inheritance", () => {

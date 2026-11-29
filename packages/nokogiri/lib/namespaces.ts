@@ -106,6 +106,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
 } & Pick<
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
     | "xmlAddChild"
+    | "xmlAddNextSibling"
+    | "xmlAddPrevSibling"
     | "xmlUnlinkNode"
     | "xmlNewParserCtxt"
     | "xmlCtxtSetErrorHandler"
