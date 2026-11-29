@@ -28,7 +28,7 @@ describe("runtime", () => {
     stubVersions({ node: "26.0.0" });
     expect(runtime()).toBe("node");
     expect(processAdapterConfig.adapter).toBe(null);
-    expect(getProcessAdapter().registerHooks).toBeTypeOf("function");
+    expect(getProcessAdapter().registerGenerationalLoader).toBeTypeOf("function");
     expect(processAdapterConfig.adapter).toBe("node");
   });
 
@@ -37,7 +37,11 @@ describe("runtime", () => {
     expect(runtime()).toBe("bun");
     const adapter = getProcessAdapter();
     expect(processAdapterConfig.adapter).toBe("bun");
-    expect(adapter.registerHooks).toBeUndefined();
+    expect(adapter.registerGenerationalLoader).toBeTypeOf("function");
+    vi.stubGlobal("Bun", { version: "1.3.14", semver: { order: () => -1 } });
+    expect(() => adapter.registerGenerationalLoader!(() => undefined)).toThrow(
+      "registerGenerationalLoader() requires Bun >= 1.4.0 (running 1.3.14)",
+    );
     expect(adapter.cwd()).toBe(realProcess.cwd());
     expect(adapter.pid()).toBe(realProcess.pid);
   });

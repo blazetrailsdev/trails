@@ -1,4 +1,4 @@
-import { getProcessAdapter } from "@blazetrails/ruby-compat";
+import { registerHooks } from "node:module";
 
 const root = new URL("../../", import.meta.url).href;
 const bundled = {
@@ -7,7 +7,7 @@ const bundled = {
   [`${root}test/support/dummy/config/environment.ts`]: "environment.js",
 };
 
-getProcessAdapter().registerHooks({
+registerHooks({
   resolve(specifier, context, nextResolve) {
     const url = new URL(specifier, context.parentURL ?? "file:///").href;
     if (Object.hasOwn(bundled, url)) {
