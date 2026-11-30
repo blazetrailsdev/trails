@@ -25,6 +25,15 @@ export class DSL {
     this.options.workers ??= Number(kernelInteger(ENV["WEB_CONCURRENCY"] ?? 0));
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async _loadFrom(path: string): Promise<void> {
+    const mod = (await import(path)) as { default: (this: DSL) => unknown };
+    await mod.default.call(this);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   threads(min: number | string, max: number | string = min): void {
     const minThreads = Number(kernelInteger(min));

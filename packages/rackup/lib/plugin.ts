@@ -60,6 +60,8 @@ export interface Launcher {
   readonly events: Events;
   /** @noRailsEquivalent PERMANENT */
   readonly logWriter: LogWriter;
+  /** @noRailsEquivalent PERMANENT */
+  phasedRestart(): Promise<void>;
 }
 
 /** @noRailsEquivalent PERMANENT */

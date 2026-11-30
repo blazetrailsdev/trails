@@ -6,6 +6,7 @@ import { Server } from "./server.js";
 import { Stream } from "./stream.js";
 import { Cluster } from "./cluster.js";
 import { DSL } from "./dsl.js";
+import "./plugin/tmp-restart.js";
 
 export {
   Events,
@@ -17,6 +18,7 @@ export {
   UnknownPlugin,
 } from "./plugin.js";
 export type { Launcher } from "./plugin.js";
+export { TmpRestart } from "./plugin/tmp-restart.js";
 export { VERSION } from "./version.js";
 export { Cluster, DSL, Handler, Lobster, Server, Stream };
 export type { ClusterOptions } from "./cluster.js";
