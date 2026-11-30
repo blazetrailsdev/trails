@@ -54,6 +54,7 @@ export interface CryptoAdapter {
   generateRsaKeyPair?(modulusLength: number): RsaKeyPair;
   sign?(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes;
   createECDH?(curve: string): EcdhAdapter;
+  opensslVersion?(): string;
   hkdfSync?(
     digest: string,
     ikm: Uint8Array,
@@ -201,6 +202,10 @@ function wrapNodeCrypto(nodeCrypto: NodeCrypto): CryptoAdapter {
     },
     createECDH(curve: string): EcdhAdapter {
       return nodeCrypto.createECDH(curve);
+    },
+    opensslVersion(): string {
+      return (globalThis as { process?: { versions?: { openssl?: string } } }).process!.versions!
+        .openssl!;
     },
     hkdfSync(digest, ikm, salt, info, keylen): Bytes {
       return new Uint8Array(nodeCrypto.hkdfSync(digest, ikm, salt, info, keylen));

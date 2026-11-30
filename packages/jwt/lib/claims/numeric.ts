@@ -1,4 +1,6 @@
 import { Claims as JWTClaimsSeat } from "../namespaces.js";
+import { Hash, rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { InvalidPayload } from "../error.js";
 
 const NUMERIC_CLAIMS = Object.freeze(["exp", "iat", "nbf"]);
@@ -17,14 +19,15 @@ export class Numeric {
 
   /** @internal */
   private validateIsNumeric(payload: unknown, claim: string): void {
-    if (payload == null || typeof payload !== "object" || Array.isArray(payload)) return;
-    if (!Object.hasOwn(payload, claim)) return;
+    if (!rbObjIsKindOf(payload, Hash)) return;
+    const hash = payload as Record<string, unknown>;
+    if (!Object.hasOwn(hash, claim)) return;
 
-    const value = (payload as Record<string, unknown>)[claim];
-    if (typeof value === "number" || typeof value === "bigint") return;
+    if (typeof hash[claim] === "number" || typeof hash[claim] === "bigint") return;
 
-    const klass = value === null ? "NilClass" : typeof value === "string" ? "String" : typeof value;
-    throw new InvalidPayload(`${claim} claim must be a Numeric value but it is a ${klass}`);
+    throw new InvalidPayload(
+      `${claim} claim must be a Numeric value but it is a ${rbObjClassname(hash[claim])}`,
+    );
   }
 }
 

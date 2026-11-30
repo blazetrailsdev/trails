@@ -261,6 +261,11 @@ describe("Enumerable", () => {
     expect(Enumerable.prototype.isInclude.call(new Bag([1, 2]), "1")).toBe(false);
   });
 
+  it("count counts what each yields", () => {
+    expect(Enumerable.prototype.count.call(new Bag([1, 2, 3]))).toBe(3);
+    expect(Enumerable.prototype.count.call(new Bag([1, 2, 2]), 2)).toBe(2);
+  });
+
   it("Symbol.iterator iterates what each yields, on an includer", () => {
     class Included extends Bag {}
     include(Included, Enumerable);

@@ -1098,6 +1098,18 @@ export class Certificate {
 }
 
 /**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl.c:1073
+ */
+function _opensslVersion(): string {
+  const crypto = getCrypto();
+  if (crypto.opensslVersion === undefined) {
+    throw new NotImplementedError("the crypto adapter does not report its OpenSSL version");
+  }
+  return crypto.opensslVersion();
+}
+
+/**
  * `OpenSSL` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl.rb:16`), so a ported body
  * spells `OpenSSL::HMAC.digest` the way the Ruby does.
  *
@@ -1124,6 +1136,17 @@ export const OpenSSL = {
     verifyWildcard,
   },
   X509: { Store, Name, Certificate, Extension, ExtensionFactory, ...X509_VERIFY_RESULTS },
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl.c:1073 */
+  get OPENSSL_VERSION(): string {
+    return `OpenSSL ${_opensslVersion()}`;
+  },
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl.c:1094 */
+  get OPENSSL_VERSION_NUMBER(): number {
+    const [major, minor, patch] = _opensslVersion()
+      .split(".")
+      .map((part) => parseInt(part, 10));
+    return major * 0x10000000 + minor * 0x100000 + patch * 0x10;
+  },
   PKey: { RSA, EC, PKeyError, ECError, read: pkeyRead },
   BN,
   BNError,

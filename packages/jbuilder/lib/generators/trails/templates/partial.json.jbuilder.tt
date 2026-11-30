@@ -1,4 +1,4 @@
-await json.extractBang(<%= this.singularTableName() %>, <%= this.fullAttributesList() %>);
+json.extractBang(<%= this.singularTableName() %>, <%= this.fullAttributesList() %>);
 await json.url(this.<%= ActiveSupport.Inflector.camelize(this.singularTableName(), false) %>Url(<%= this.singularTableName() %>, { format: "json" }));
 <% for (const attribute of this.virtualAttributes()) { -%>
 <% if (attribute.type === "rich_text") { -%>

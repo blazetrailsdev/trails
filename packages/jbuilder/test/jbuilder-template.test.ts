@@ -15,7 +15,7 @@ import { Post, Racer } from "./test-helper.js";
 type Result = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const POST_PARTIAL = `
-    await json.extractBang(post, "id", "body");
+    json.extractBang(post, "id", "body");
     await json.author(async () => {
       const [first_name, last_name] = post.authorName.split(/\\s+(.*)/s);
       await json.first_name(first_name);
@@ -24,11 +24,11 @@ const POST_PARTIAL = `
 `;
 
 const COLLECTION_PARTIAL = `
-    await json.extractBang(collection, "id", "name");
+    json.extractBang(collection, "id", "name");
 `;
 
 const RACER_PARTIAL = `
-    await json.extractBang(racer, "id", "name");
+    json.extractBang(racer, "id", "name");
 `;
 
 const PARTIALS: Record<string, string> = {
@@ -435,7 +435,7 @@ describe("JbuilderTemplateTest", () => {
 
   it("camelized keys", async () => {
     const result = await render(`
-      await json.keyFormatBang({ camelize: ["lower"] })
+      json.keyFormatBang({ camelize: ["lower"] })
       await json.first_name("David")
     `);
 
