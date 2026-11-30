@@ -97,6 +97,12 @@ export async function fixture<T>(set: keyof typeof FIXTURE_CLASSES, label: strin
   return cachedFixtures.get(key) as T;
 }
 
+/** Campfire's test/fixtures/files/pixel.bmp, a 1x1 bitmap, inline as the control-byte check refuses a raw .bmp. */
+export const PIXEL_BMP = Buffer.from(
+  "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAA==",
+  "base64",
+);
+
 /** Campfire's `file_fixture(name)`, read as bytes. */
 export function fileFixture(name: string): Buffer {
   return readFileSync(fileURLToPath(new URL(`fixtures/files/${name}`, import.meta.url)));

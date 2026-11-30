@@ -65,12 +65,12 @@ export class ProfilesController extends ApplicationController {
       .toH() as unknown as Record<string, unknown>;
     return {
       ...Object.fromEntries(Object.entries(permitted).filter(([, v]) => v != null)),
-      password_challenge: this.passwordChallenge(),
+      passwordChallenge: this.passwordChallenge(),
     };
   }
 
   private passwordChallenge(): string {
-    const challenge = this.params.dig("user", "password_challenge");
+    const challenge = this.params.dig("user", "passwordChallenge");
     return typeof challenge === "string" ? challenge : "";
   }
 
@@ -85,7 +85,7 @@ export class ProfilesController extends ApplicationController {
   }
 
   private updateAlert(): string {
-    if (!this.user.errors.isInclude("password_challenge")) {
+    if (!this.user.errors.isInclude("passwordChallenge")) {
       return toSentence(this.user.errors.fullMessages);
     } else if (this.passwordChallenge() === "") {
       return "Enter your current password to change it.";

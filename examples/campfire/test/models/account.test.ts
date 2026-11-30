@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { VariantWithRecord } from "@blazetrails/activestorage";
 import { StringIO } from "@blazetrails/ruby-compat";
-import { fileFixture, fixture, loadFixtures } from "../test-helper.ts";
+import { PIXEL_BMP, fileFixture, fixture, loadFixtures } from "../test-helper.ts";
 import type { Account } from "../../app/models/account.ts";
 
 describe("AccountTest", () => {
@@ -53,8 +53,3 @@ describe("AccountTest", () => {
     expect(await (await fixture<Account>("accounts", "signal")).logoVariant("large")).toBeNull();
   });
 });
-
-const PIXEL_BMP = Buffer.from(
-  "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAA==",
-  "base64",
-);

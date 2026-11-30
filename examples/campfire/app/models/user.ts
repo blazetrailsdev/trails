@@ -36,6 +36,7 @@ export interface UserScopes {
   administrator(): UserRelation;
   member(): UserRelation;
   authenticateBy(attributes: Record<string, unknown>): Promise<User | null>;
+  findByTransferId(id: string): Promise<User | null>;
   withoutBots(): UserRelation;
 }
 
@@ -61,7 +62,7 @@ export class User extends ApplicationRecord {
   declare bot_token: string | null;
   declare role: "member" | "administrator" | "bot";
   declare status: "active" | "deactivated" | "banned";
-  declare password_challenge: string | null | undefined;
+  declare passwordChallenge: string | null | undefined;
   declare avatar: One;
   declare memberships: CollectionProxy<Membership> & MembershipScopes;
   declare rooms: CollectionProxy<Room> & RoomScopes;
@@ -124,7 +125,7 @@ export class User extends ApplicationRecord {
     this.validate(":passwordChallengeMatches", {
       if: ":isWillSaveChangeToPassword_digest",
       unless: function (this: User) {
-        return this.password_challenge == null;
+        return this.passwordChallenge == null;
       },
     });
 
@@ -167,8 +168,8 @@ export class User extends ApplicationRecord {
 
   private passwordChallengeMatches(): void {
     const was = this.attributeWas("password_digest") as string | null;
-    if (!(was != null && was !== "" && new Password(was).isPassword(this.password_challenge!))) {
-      this.errors.add("password_challenge", "invalid");
+    if (!(was != null && was !== "" && new Password(was).isPassword(this.passwordChallenge!))) {
+      this.errors.add("passwordChallenge", "invalid");
     }
   }
 
