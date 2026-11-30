@@ -4,7 +4,6 @@ import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
 import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
-import { applyChanges, decodeChanges, isFilePath } from "./share.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -26,7 +25,6 @@ const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
 const HINT_KEY = "trails-browser:hint-seen";
-const SHARE_PREFIX = "#code=";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -361,6 +359,14 @@ function starter(path: string): string {
     return `import { Migration } from "@blazetrails/activerecord";\n\nexport class ${name} extends Migration.get(8.0) {\n  async change(): Promise<void> {}\n}\n`;
   }
   return "";
+}
+
+function isFilePath(path: string): boolean {
+  return (
+    path.startsWith("/") &&
+    !path.endsWith("/") &&
+    path.split("/").every((part, i) => i === 0 || (part !== "" && part !== ".."))
+  );
 }
 
 function askPath(message: string, suggestion: string): string | null {
@@ -763,25 +769,6 @@ function restart(): void {
   $("runtime-holder").append(runtime);
 }
 
-async function loadShared(): Promise<void> {
-  if (!location.hash.startsWith(SHARE_PREFIX)) return;
-  const code = location.hash.slice(SHARE_PREFIX.length);
-  window.history.replaceState(null, "", location.pathname + location.search);
-  try {
-    const changes = await decodeChanges(code);
-    const count = Object.keys(changes).length;
-    const ok = confirm(
-      `Load the shared app from this link (${count} changed file${count === 1 ? "" : "s"})? It replaces the files you have here, and its code runs in this tab.`,
-    );
-    if (!ok) return;
-    files = applyChanges(templateFiles(), changes);
-    saveFiles();
-    saveDb(null);
-  } catch {
-    log("warn", "The link's shared files could not be read; showing your own files.");
-  }
-}
-
 /**
  * Takes this example's Web Lock for as long as the tab is open, so a second
  * tab on the same example finds it held. Answers whether this tab got it.
@@ -860,7 +847,6 @@ async function start(): Promise<void> {
   current = localStorage.getItem(CURRENT_KEY) ?? current;
   db = await loadDatabase(example);
   if (!localStorage.getItem(FILES_KEY)) urlInput.value = EXAMPLES[example].path;
-  await loadShared();
   open(current in files ? current : Object.keys(files).sort()[0]);
   restart();
   onWiden();

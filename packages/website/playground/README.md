@@ -15,8 +15,6 @@ Around that loop the page has:
   `trails console` does
 - **A database tab**: each table and its rows, read from the same SQLite database
 - **Routes**: the preview's Routes button opens `/trails/info/routes`
-- **Shared links**: a `#code=` link carrying the files changed from the example (in the URL
-  fragment, never sent to a server) opens with those files, after asking
 - **One app per tab**: each tab runs its own runtime, and a preview keeps working after the
   browser stops the service worker
 - **A phone** shows the running app alone; the editor needs a wider screen
