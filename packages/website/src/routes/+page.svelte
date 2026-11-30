@@ -93,7 +93,7 @@
 
   <section class="company">
     <h2>All the familiar gems, dressed in TypeScript.</h2>
-    <p class="intro">Keep your mental model: the same patterns, classes, API, params and app structure. Change only the runtime.</p>
+    <p class="intro">Keep your mental model: the same patterns, classes, API, params and app structure, now in TypeScript on the JavaScript runtime.</p>
     <ul class="tiles">{#each tiles as t}<li><a href="{base}/docs/packages/{t}"><span>{t}</span>{#if data.coverage[t] && data.coverage[t] !== "—"}<small>{data.coverage[t]} of the {railsGems.has(t) ? "Rails" : "Ruby gem"} API names</small>{/if}</a></li>{/each}</ul>
     <p class="small"><strong>And more.</strong> We&rsquo;re bringing all the friends along.</p>
     <p class="fine">Percentages count the upstream gem&rsquo;s public classes, modules, methods and constants that trails matches by name, measured at {data.measuredAt}.</p>
