@@ -7,6 +7,7 @@ import { rbModSingletonP, toS } from "@blazetrails/ruby-compat/object";
 import type { EncodingTemplate } from "../../action-dispatch/http/param-builder.js";
 
 export interface ParameterEncodingHost {
+  /** @internal */
   _parameterEncodings: Hash<string, EncodingTemplate>;
 }
 

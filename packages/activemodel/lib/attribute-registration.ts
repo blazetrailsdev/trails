@@ -19,8 +19,11 @@ export interface AttributeRegistrationClassMethods {
 }
 
 export interface AttributeHostInternals {
+  /** @internal */
   _cachedDefaultAttributes?: AttributeSet | null;
+  /** @internal */
   _cachedAttributeTypes?: Record<string, ValueType> | Hash<string, ValueType> | null;
+  /** @internal */
   _attributesBuilder?: unknown;
   /** @internal */
   _pendingAttributeModifications?: PendingModification[];

@@ -31,6 +31,7 @@ export interface PolymorphicRoutesAccessor {
 }
 
 export interface PolymorphicHost {
+  /** @internal */
   _routes: PolymorphicRoutesAccessor | null;
   fullUrlFor?(options: unknown): string;
 }

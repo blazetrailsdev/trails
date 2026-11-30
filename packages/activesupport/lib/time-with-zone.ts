@@ -534,6 +534,7 @@ export class TimeWithZone {
     return `${this.strftime("%Y/%m/%d %H:%M:%S")} ${this.formattedOffset(false)}`;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toJSON(): string {
     return this.asJson();
   }

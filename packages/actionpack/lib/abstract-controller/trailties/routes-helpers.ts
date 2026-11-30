@@ -26,6 +26,7 @@ export interface UrlHelpersRouteSet {
 
 export interface RoutesHelpersClassMethods extends HelpersClassMethods {
   trailtieRoutesUrlHelpers?(includePathHelpers?: boolean): HelperMethodsModule;
+  /** @internal */
   _routes?: unknown;
 }
 
