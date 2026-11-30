@@ -61,9 +61,10 @@ export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   }
   if (name.endsWith("?")) return "quoted-predicate";
   if (
-    JS_PROTOCOL_NAMES.has(name) ||
-    (decl.isStatic === true && name === "call") ||
-    name.startsWith("[Symbol.")
+    (JS_PROTOCOL_NAMES.has(name) ||
+      (decl.isStatic === true && name === "call") ||
+      name.startsWith("[Symbol.")) &&
+    ![...ruby.methods.keys()].some((rubyName) => pairsWith(rubyName, name))
   ) {
     return "js-protocol";
   }

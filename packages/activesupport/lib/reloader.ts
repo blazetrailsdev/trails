@@ -18,6 +18,7 @@ export class Reloader extends ExecutionWrapper {
 
   declare static check: () => boolean;
 
+  /** @internal */
   static _shouldReload?: boolean;
 
   static {

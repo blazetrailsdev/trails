@@ -18,6 +18,7 @@ export class ActionableError extends Error {
     classAttribute.call(this, "_actions", { default: {} });
   }
 
+  /** @internal */
   static _registry: Map<string, typeof ActionableError> = new Map();
 
   constructor(message?: string) {

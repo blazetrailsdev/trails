@@ -85,6 +85,7 @@ interface CallbackHostRecord {
 
 /** @internal */
 export interface RunValidationsBangHost {
+  /** @internal */
   _runValidationCallbacks(block: () => unknown): unknown;
 }
 

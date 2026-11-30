@@ -2,9 +2,13 @@ import { attrInternal, delegate } from "@blazetrails/activesupport";
 import { basicObjRespondTo, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 export interface ControllerHelperHost {
+  /** @internal */
   _controller: ControllerLike | null;
+  /** @internal */
   _request: unknown;
+  /** @internal */
   _config: unknown;
+  /** @internal */
   _defaultFormBuilder: unknown;
 }
 

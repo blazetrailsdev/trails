@@ -53,6 +53,7 @@ type HelperModule = object;
 type Parser = ((rendered: string) => unknown) | null | undefined;
 
 export class TestController extends ActionController.Base {
+  /** @internal */
   declare _testCase: () => TestCase;
 
   override get request(): ActionController.Base["request"] {
@@ -124,6 +125,7 @@ export interface Behavior {
   _renderedViews?: RenderedViewsCollection;
   /** @internal */
   __view?: LocalsView;
+  /** @internal */
   _helpers: HelperModule;
   /** @internal */
   view(): LocalsView;
@@ -138,8 +140,10 @@ export interface BehaviorClass {
   contentClass: typeof RenderedViewContent;
   /** @internal */
   _helperClass?: HelperModule | null;
+  /** @internal */
   _helpers: HelperModule;
   helper(...args: unknown[]): void;
+  /** @internal */
   _helpersForModification(): Record<string, unknown>;
   determineConstantFromTestName(testName: string, block: (constant: unknown) => unknown): unknown;
   determineDefaultHelperClass(name: string): HelperModule | null;

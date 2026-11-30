@@ -184,16 +184,19 @@ export interface SchemaHost {
   /** @internal */
   _explicitSequenceName?: boolean;
   _inheritanceColumn?: string | null;
+  /** @internal */
   _abstractClass?: boolean;
   /** @internal */
   _ignoredColumns?: string[];
   /** @internal */
   _protectedEnvironments?: string[];
+  /** @internal */
   _defaultAttributes(): AttributeSet;
   /** @internal */
   _columnsHash?: Record<string, Column>;
   /** @internal */
   _columns?: any[];
+  /** @internal */
   _returningColumnsForInsertCache?: string[];
   /** @internal */
   _attributesBuilder?: any;

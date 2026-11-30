@@ -377,6 +377,7 @@ export class Base extends Metal {
   declare static skipAroundAction: typeof skipAroundAction;
   declare static appendAroundAction: typeof appendAroundAction;
 
+  /** @internal */
   declare static _viewPaths: {
     (): PathSet;
     (paths: PathSet): void;
@@ -395,13 +396,17 @@ export class Base extends Metal {
   };
 
   declare static layout: OmitThisParameter<typeof layout>;
+  /** @internal */
   declare static _writeLayoutMethod: OmitThisParameter<typeof _writeLayoutMethod>;
   /** @internal */
   declare static _impliedLayoutName: OmitThisParameter<typeof _impliedLayoutName>;
+  /** @internal */
   declare static _layout: Parameters<typeof layout>[0];
+  /** @internal */
   declare static _layoutConditions: Record<string, string[]>;
   declare static _flashTypes: string[];
 
+  /** @internal */
   static _routes: (ViewContextRoutes & NonNullable<RendererController["_routes"]>) | null = null;
 
   declare static etaggers: Etagger[];
@@ -420,12 +425,16 @@ export class Base extends Metal {
   declare static raiseOnOpenRedirects: boolean;
   declare static isIncludeAllHelpers: boolean;
 
+  /** @internal */
   declare static _helpers: HelperMethodsModule & BaseHelpers;
+  /** @internal */
   declare readonly _helpers: HelperMethodsModule & BaseHelpers;
+  /** @internal */
   declare static _helperMethods: string[];
   declare static helperMethod: HelpersClass["helperMethod"];
   declare static helper: HelpersClass["helper"];
   declare static clearHelpers: HelpersClass["clearHelpers"];
+  /** @internal */
   declare static _helpersForModification: HelpersClass["_helpersForModification"];
   /** @internal */
   declare static defineHelpersModule: HelpersClass["defineHelpersModule"];
@@ -575,6 +584,7 @@ export class Base extends Metal {
   /** @internal */
   declare instrumentName: typeof instrumentName;
 
+  /** @internal */
   declare static _parameterEncodings: ParameterEncodingHost["_parameterEncodings"];
   /** @internal */
   declare static setupParamEncode: typeof ParameterEncoding.ClassMethods.setupParamEncode;

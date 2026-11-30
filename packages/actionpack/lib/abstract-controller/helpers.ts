@@ -182,7 +182,10 @@ export function clearHelpers(this: HelpersClass): void {
   if (!isAnonymous(this)) this.defaultHelperModuleBang();
 }
 
-/** @inventedArm if — PERMANENT */
+/**
+ * @inventedArm if — PERMANENT
+ * @internal
+ */
 export function _helpersForModification(this: HelpersClass): HelperMethodsModule {
   if (!rbObjIvarDefined(this, "@_helpers") && !rbModSingletonP(this)) {
     inherited.call(rbClassSuperclass(this)!, this);
