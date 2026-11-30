@@ -30,6 +30,7 @@ export abstract class CollectionAssociation extends Association {
   /** @internal */
   declare callbacksFor: typeof callbacksFor;
 
+  /** @internal */
   override _targetStore: Base | Base[] | null = [];
 
   override get target(): Base[] {

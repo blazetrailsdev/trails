@@ -199,6 +199,7 @@ export interface DelegationHost {
   readonly _isRecordsSynchronous: boolean;
   readonly proxyAssociation?: { loadTarget(): unknown };
   readonly target?: Base[];
+  /** @internal */
   _records?: Base[];
   records(): Promise<Base[]>;
 }

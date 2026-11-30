@@ -11,12 +11,15 @@ import { ActiveRecord, AttributeMethods } from "../namespaces.js";
 
 /** @internal */
 export interface PrimaryKeyRecord {
+  /** @internal */
   _attributes?: { getAttribute?(name: string): object | null };
   id: unknown;
   /** @internal */
   _primaryKey: string | string[];
   readAttribute(name: string): unknown;
+  /** @internal */
   _readAttribute(name: string): unknown;
+  /** @internal */
   _queryAttribute(name: string): boolean;
   attributeBeforeTypeCast(name: string): unknown;
   attributeWas(name: string): unknown;
@@ -42,8 +45,11 @@ export interface PrimaryKeyInstance {
   constructor: unknown;
   /** @internal */
   _primaryKey: string | string[] | null;
+  /** @internal */
   _queryAttribute(name: string): boolean;
+  /** @internal */
   _readAttribute(name: string): unknown;
+  /** @internal */
   _writeAttribute(name: string, value: unknown): void;
   writeAttribute(name: string, value: unknown): void;
 }

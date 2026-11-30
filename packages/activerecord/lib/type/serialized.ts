@@ -112,7 +112,11 @@ export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);
 
-export async function _loadSerializedAttributes(
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export async function loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
   seen: Set<object> = new Set(),
 ): Promise<void> {
@@ -156,7 +160,7 @@ export async function _loadSerializedAttributes(
   for (const association of associationCache.values()) {
     const target = association.target;
     for (const child of Array.isArray(target) ? target : target == null ? [] : [target]) {
-      await _loadSerializedAttributes(child as typeof record, seen);
+      await loadSerializedAttributes(child as typeof record, seen);
     }
   }
 }
