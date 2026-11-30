@@ -20,6 +20,9 @@ on:
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
     #                         the nightly / the weekly sweep / workflow_dispatch).
+    #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
+    #                         Generated App Tests (otherwise only the nightly /
+    #                         workflow_dispatch).
     #   run-guides          — the Guides Code Type Check (otherwise only
     #                         main / the weekly sweep / workflow_dispatch).
     #                         Opting in also gates the merge on it: the job is
@@ -1319,9 +1322,10 @@ jobs:
     name: Generated App Tests
     needs: changes
     if: >-
-      needs.changes.outputs.docs_only != 'true' &&
+      contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') ||
+      (needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')
+      needs.changes.outputs.activerecord_affected == 'true'))
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -1332,10 +1336,11 @@ jobs:
       - run: pnpm build
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
       # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
-      # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly only.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
+      # `run-vite-bundle` label.
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
         run: pnpm --filter @blazetrails/example-serverless-lambda build
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
   bun-tests:
