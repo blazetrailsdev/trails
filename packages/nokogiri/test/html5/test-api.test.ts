@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {} from "@blazetrails/vitest-matchers";
-import { ArgumentError, RuntimeError, StringIO, TypeError } from "@blazetrails/ruby-compat";
+import { ArgumentError, File, RuntimeError, StringIO, TypeError } from "@blazetrails/ruby-compat";
 
 import { HTML5 } from "../../lib/namespaces.js";
 import "../../lib/index.js";
@@ -8,6 +8,8 @@ import { Document } from "../../lib/html5/document.js";
 import { DocumentFragment } from "../../lib/html5/document-fragment.js";
 import { NodeSet } from "../../lib/xml/node-set.js";
 import { Text } from "../../lib/xml/text.js";
+
+const HTML_FILE = "vendor/nokogiri/v1.19.7/test/files/tlm.html";
 
 describe("TestHtml5API", () => {
   it("parse convenience methods", () => {
@@ -111,9 +113,9 @@ describe("TestHtml5API", () => {
     });
     const noscript = doc.at("/html/head/noscript")!;
     expect((doc as unknown as { errors: unknown[] }).errors.length).toEqual(3);
-    expect(noscript.children.isEmpty()).toBe(true);
+    expect(noscript.children).toHaveLength(0);
     const img = doc.at("/html/body/img");
-    expect(img).not.toBeUndefined();
+    expect(img ?? null).not.toBeNull();
   });
 
   // BLOCKED: nokogiri-html5-document-errors
@@ -135,7 +137,7 @@ describe("TestHtml5API", () => {
     });
     expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
     const img = doc.at("/html/body/noscript/img");
-    expect(img).not.toBeUndefined();
+    expect(img ?? null).not.toBeNull();
   });
 
   // BLOCKED: nokogiri-html5-document-errors
@@ -177,7 +179,7 @@ describe("TestHtml5API", () => {
     const doc = HTML5.parse(html, null, null, { maxErrors: 100 });
     expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
     const img = doc.at("/html/body/noscript/img");
-    expect(img).not.toBeUndefined();
+    expect(img ?? null).not.toBeNull();
   });
 
   for (const tag of ["pre", "listing", "textarea"]) {
@@ -198,7 +200,7 @@ describe("TestHtml5API", () => {
   it.skip("document io", () => {
     const html = new StringIO("<!DOCTYPE html><span>test</span>");
     const doc = (Document as unknown as { readIo(io: unknown): Document }).readIo(html);
-    expect(doc.atXpath("/html/body/span")).not.toBeUndefined();
+    expect(doc.atXpath("/html/body/span") ?? null).not.toBeNull();
   });
 
   // BLOCKED: nokogiri-html5-document-read-io-read-memory
@@ -206,7 +208,7 @@ describe("TestHtml5API", () => {
     const html = "<!DOCTYPE html><span>test</span>";
     const doc = (Document as unknown as { readMemory(s: unknown): Document }).readMemory(html);
     expect(doc).not.toBeNull();
-    expect(doc.atXpath("/html/body/span")).not.toBeUndefined();
+    expect(doc.atXpath("/html/body/span") ?? null).not.toBeNull();
   });
 
   // BLOCKED: nokogiri-html5-document-read-io-read-memory
@@ -236,31 +238,31 @@ describe("TestHtml5API", () => {
   it("fragment from node", () => {
     const doc = HTML5.parse("<!DOCTYPE html><form><span></span></form>");
     const span = doc.atXpath("/html/body/form/span")!;
-    expect(span).not.toBeUndefined();
+    expect(span ?? null).not.toBeNull();
     const frag = span.fragment("<form>Nested forms should be ignored</form>");
     expect(frag).toBeInstanceOf(DocumentFragment);
     expect(frag.children.length).toEqual(1);
     const nestedForm = frag.atXpath("form");
-    expect(nestedForm).toBeUndefined();
-    expect(frag.children.toA()[0].isText()).toBe(true);
+    expect(nestedForm ?? null).toBeNull();
+    expect(frag.children.toA()[0].isText()).toBeTruthy();
   });
 
   it("fragment from node no form", () => {
     const doc = HTML5.parse("<!DOCTYPE html><span></span></form>");
     const span = doc.atXpath("/html/body/span")!;
-    expect(span).not.toBeUndefined();
+    expect(span ?? null).not.toBeNull();
     const frag = span.fragment("<form><span>Form should not be ignored</span></form>");
     expect(frag).toBeInstanceOf(DocumentFragment);
     expect(frag.children.length).toEqual(1);
     const form = frag.atXpath("form");
-    expect(form).not.toBeUndefined();
+    expect(form ?? null).not.toBeNull();
   });
 
   it("empty fragment", () => {
     const doc = HTML5.parse("<!DOCTYPE html><body>");
     const frag = doc.fragment();
     expect(frag).toBeInstanceOf(DocumentFragment);
-    expect(frag.children.isEmpty()).toBe(true);
+    expect(frag.children).toHaveLength(0);
   });
 
   // BLOCKED: nokogiri-gumbo-fragment-context-form-walk-and-encoding
@@ -305,8 +307,8 @@ describe("TestHtml5API", () => {
 
   it("html eh", () => {
     const doc = HTML5.parse("<html><body><div></div></body></html>");
-    expect(doc.isHtml()).toBe(true);
-    expect(doc.isXml()).toBe(false);
+    expect(doc.isHtml()).toBeTruthy();
+    expect(doc.isXml()).toBeFalsy();
   });
 
   it("node wrap", () => {
@@ -323,9 +325,13 @@ describe("TestHtml5API", () => {
     const el = doc.atCss("option")!;
 
     expect(() => el.wrap("<div></div>")).toThrow(RuntimeError);
-    expect(() => el.wrap("<div></div>")).toThrow(
-      /Failed to parse .* in the context of a 'select' element/,
-    );
+    let exception: Error | undefined;
+    try {
+      el.wrap("<div></div>");
+    } catch (e) {
+      exception = e as Error;
+    }
+    expect(exception!.message).toMatch(/Failed to parse .* in the context of a 'select' element/);
 
     el.wrap("<optgroup></optgroup>");
     expect(el.parent!.name).toEqual("optgroup");
@@ -354,7 +360,7 @@ describe("TestHtml5API", () => {
       it("drops tags that are not appropriate in a `body` context", () => {
         const doc = HTML5.parse("x");
         const frag = doc.fragment("<head></head>");
-        expect(frag.children.isEmpty()).toBe(true);
+        expect(frag.children).toHaveLength(0);
       });
     });
 
@@ -403,11 +409,22 @@ describe("TestHtml5API", () => {
 
       // BLOCKED: nokogiri-test-files-assets
       describe.skip(".parse", () => {
-        it("returns an instance of the expected class", () => {});
+        const html = () => HTML5.parse(File.read(HTML_FILE));
 
-        it("calls #initialize exactly once", () => {});
+        it("returns an instance of the expected class", () => {
+          const doc = klass.parse(File.read(HTML_FILE));
+          expect(doc).toBeExactInstanceOf(klass);
+        });
 
-        it("parses the doc", () => {});
+        it("calls #initialize exactly once", () => {
+          const doc = klass.parse(File.read(HTML_FILE)) as Klass;
+          expect(doc.initializedCount).toEqual(1);
+        });
+
+        it("parses the doc", () => {
+          const doc = klass.parse(File.read(HTML_FILE));
+          expect(doc.root!.toString()).toEqual(html().root!.toString());
+        });
       });
     });
   });
@@ -451,22 +468,58 @@ describe("TestHtml5API", () => {
 
     // BLOCKED: nokogiri-test-files-assets
     describe.skip("subclassing", () => {
+      class Klass extends DocumentFragment {
+        initializedWith: unknown[];
+        initializedCount: number;
+
+        constructor(...args: ConstructorParameters<typeof DocumentFragment>) {
+          super(...args);
+          this.initializedWith = args;
+          this.initializedCount ??= 0;
+          this.initializedCount += 1;
+        }
+      }
+      const klass = Klass;
+      const html = () => HTML5.parse(File.read(HTML_FILE), HTML_FILE);
+
       describe(".new", () => {
-        it("returns an instance of the right class", () => {});
+        it("returns an instance of the right class", () => {
+          const fragment = new klass(html(), "<div>a</div>");
+          expect(fragment).toBeExactInstanceOf(klass);
+        });
 
-        it("calls #initialize exactly once", () => {});
+        it("calls #initialize exactly once", () => {
+          const fragment = new klass(html(), "<div>a</div>");
+          expect(fragment.initializedCount).toEqual(1);
+        });
 
-        it("passes args to #initialize", () => {});
+        it("passes args to #initialize", () => {
+          const doc = html();
+          const fragment = new klass(doc, "<div>a</div>", null, { maxErrors: 1 });
+          expect(fragment.initializedWith).toEqual([doc, "<div>a</div>", null, { maxErrors: 1 }]);
+        });
       });
 
-      it("#dup returns the expected class", () => {});
+      it("#dup returns the expected class", () => {
+        const doc = new klass(html(), "<div>a</div>").dup();
+        expect(doc).toBeExactInstanceOf(klass);
+      });
 
       describe(".parse", () => {
-        it("returns an instance of the right class", () => {});
+        it("returns an instance of the right class", () => {
+          const fragment = klass.parse("<div>a</div>");
+          expect(fragment).toBeExactInstanceOf(klass);
+        });
 
-        it("calls #initialize exactly once", () => {});
+        it("calls #initialize exactly once", () => {
+          const fragment = klass.parse("<div>a</div>") as Klass;
+          expect(fragment.initializedCount).toEqual(1);
+        });
 
-        it("passes the fragment", () => {});
+        it("passes the fragment", () => {
+          const fragment = klass.parse("<div>a</div>");
+          expect(fragment.toString()).toEqual(DocumentFragment.parse("<div>a</div>").toString());
+        });
       });
     });
   });

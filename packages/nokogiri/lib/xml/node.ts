@@ -535,9 +535,9 @@ export class XmlNode {
     return (this.document as XmlNode).isXml() ? this.toXml() : this.toHtml();
   }
 
-  traverse(block: (node: XmlNode) => void): void {
+  traverse<T>(block: (node: XmlNode) => T): T {
     this.children.each((j) => j.traverse(block));
-    block(this);
+    return block(this);
   }
 
   accept(visitor: { visit(node: XmlNode): unknown }): unknown {
