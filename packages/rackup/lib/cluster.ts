@@ -4,6 +4,7 @@ import {
   STDERR,
   rbClusterFork,
   rbForkPayload,
+  Thread,
   stdout,
   trap,
 } from "@blazetrails/ruby-compat";
@@ -17,6 +18,8 @@ export interface ClusterOptions {
   pidfile?: string | null;
   /** @noRailsEquivalent PERMANENT */
   plugins?: string[];
+  /** @noRailsEquivalent PERMANENT */
+  rackup?: { [key: string]: unknown };
   /** @noRailsEquivalent PERMANENT */
   [key: string]: unknown;
 }
@@ -46,9 +49,10 @@ export class Cluster {
   /** @noRailsEquivalent PERMANENT */
   stopping = false;
   /** @noRailsEquivalent PERMANENT */
-  readonly events = new Events();
+  events = new Events();
   /** @noRailsEquivalent PERMANENT */
   readonly logWriter = new LogWriter();
+  #background: Thread[] = [];
   #restarting: Promise<void> | null = null;
   #stopped: Promise<void> | null = null;
 
@@ -63,12 +67,8 @@ export class Cluster {
     if (this.options.pidfile != null) await File.writeAsync(this.options.pidfile, `${Process.pid}`);
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
-    const plugins = new PluginLoader();
-    for (const name of this.options.plugins ?? []) await plugins.create(name);
-    await plugins.fireStarts(this);
-    Plugins.fireBackground();
-    for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
+    await this.boot();
     const handOff = (work: Promise<void>): void => {
       work.catch((error: unknown) => {
         STDERR.write(
@@ -80,15 +80,29 @@ export class Cluster {
     trap("USR2", () => handOff(this.restart()));
     trap("TERM", () => handOff(this.stop()));
     trap("INT", () => handOff(this.stop()));
-    handOff(
-      Promise.all(this.workers.map((worker) => worker!.listening)).then(async (listening) => {
-        if (listening.every(Boolean)) await this.events.fireAfterBooted();
-      }),
-    );
     await stopped;
   }
 
   #onStopped: () => void = () => {};
+
+  /** @noRailsEquivalent PERMANENT */
+  async boot(): Promise<void> {
+    const plugins = new PluginLoader();
+    for (const name of this.options.plugins ?? []) await plugins.create(name);
+    await plugins.fireStarts(this);
+    this.#background = Plugins.fireBackground();
+    const count = this.options.workers ?? 0;
+    for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
+    Promise.all(this.workers.map((worker) => worker!.listening))
+      .then(async (listening) => {
+        if (listening.every(Boolean)) await this.events.fireAfterBooted();
+      })
+      .catch((error: unknown) => {
+        STDERR.write(
+          `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+        );
+      });
+  }
 
   /** @noRailsEquivalent PERMANENT */
   spawnWorker(index: number): Worker {
@@ -104,7 +118,7 @@ export class Cluster {
     };
     worker.pid = rbClusterFork(
       this.entry,
-      { rackupClusterWorker: index },
+      { rackupClusterWorker: index, rackup: this.options.rackup ?? null },
       () => {
         listenedOnce = true;
         listened(true);
@@ -164,7 +178,10 @@ export class Cluster {
         const old = this.workers.splice(0);
         await Promise.all(old.map((worker) => this.stopWorker(worker!)));
         if (this.stopping) return;
-        for (let index = 0; index < old.length; index++) this.workers.push(this.spawnWorker(index));
+        for (const thread of this.#background.splice(0)) thread.kill();
+        await this.events.fireAfterStopped();
+        this.events = new Events();
+        await this.boot();
         await Promise.all(this.workers.map((worker) => worker!.listening));
       } finally {
         this.#restarting = null;
@@ -176,6 +193,7 @@ export class Cluster {
   stop(): Promise<void> {
     return (this.#stopped ??= (async () => {
       this.stopping = true;
+      for (const thread of this.#background.splice(0)) thread.kill();
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
       await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker!)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);

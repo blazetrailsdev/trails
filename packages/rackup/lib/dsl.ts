@@ -26,6 +26,14 @@ export class DSL {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  async loadFrom(path: string): Promise<void> {
+    const url = new URL("file:///");
+    url.pathname = path;
+    const mod = (await import(url.href)) as { default: (this: DSL) => unknown };
+    await mod.default.call(this);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   threads(min: number | string, max: number | string = min): void {
     const minThreads = Number(kernelInteger(min));
     const maxThreads = Number(kernelInteger(max));
