@@ -70,7 +70,6 @@ export class VariableNameChecker {
   }
 
   get corrections(): string[] {
-    const excluded = hashAref(NAMES_TO_EXCLUDE, this.name) as string[];
     return (this._corrections ??= [
       ...new Set(
         new SpellChecker({
@@ -83,6 +82,6 @@ export class VariableNameChecker {
           ],
         }).correct(this.name),
       ),
-    ].filter((name) => !excluded.includes(name)));
+    ].filter((name) => !(hashAref(NAMES_TO_EXCLUDE, this.name) as string[]).includes(name)));
   }
 }

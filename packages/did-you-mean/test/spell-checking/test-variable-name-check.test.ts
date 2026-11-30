@@ -1,6 +1,12 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, it, expect, beforeEach } from "vitest";
-import { NameError, Struct, extend, rbObjRemoveInstanceVariable } from "@blazetrails/ruby-compat";
+import {
+  NameError,
+  Struct,
+  extend,
+  rbObjIvarSet,
+  rbObjRemoveInstanceVariable,
+} from "@blazetrails/ruby-compat";
 import "../../lib/did-you-mean.js";
 
 type CorrectableNameError = NameError & {
@@ -35,10 +41,13 @@ function raiseUndefined(name: string, receiver: unknown = {}): never {
 
 class User {
   emailAddress: string | null = "email_address@address.net";
-  firstName: string | null = null;
-  lastName: string | null = null;
 
-  firstNameMethod(): void {}
+  constructor() {
+    rbObjIvarSet(this, "@first_name", null);
+    rbObjIvarSet(this, "@last_name", null);
+  }
+
+  firstName(): void {}
 
   toS(): string {
     return raiseUndefined("email_address", this);
@@ -61,15 +70,15 @@ describe("VariableNameCheckTest", () => {
   });
 
   it("corrections include instance method", () => {
-    const block = () => raiseUndefined("flrstNameMethod", user);
+    const block = () => raiseUndefined("flrstName", user);
     expect(block).toThrow(NameError);
     const error = captureNameError(block);
 
     rbObjRemoveInstanceVariable(user, "@first_name");
     rbObjRemoveInstanceVariable(user, "@last_name");
 
-    assertCorrection("firstNameMethod", error.corrections);
-    expect(getMessage(error)).toMatch("Did you mean?  firstNameMethod");
+    assertCorrection("firstName", error.corrections);
+    expect(getMessage(error)).toMatch("Did you mean?  firstName");
   });
 
   it("corrections include method from module", () => {
