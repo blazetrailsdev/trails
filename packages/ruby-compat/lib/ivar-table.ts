@@ -1,0 +1,49 @@
+/**
+ * The hidden ivars of an object (`rb_ivar_set` on an ID with no `@`,
+ * `vendor/ruby/v3.3.11/variable.c:1923`), which `instance_variables` never lists
+ * and `Marshal` dumps. It has no imports, so `Exception`'s constructor can seat
+ * `mesg` / `bt` (`exc_init`, `vendor/ruby/v3.3.11/error.c:1402-1408`) without
+ * importing `object.ts`, whose classes extend `Exception`.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const hiddenIvars = new WeakMap<object, Map<string, unknown>>();
+
+/**
+ * `rb_ivar_set` (`vendor/ruby/v3.3.11/variable.c:1923`) for a hidden ivar, with no
+ * frozen check.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function hiddenIvarSet(obj: object, id: string, val: unknown): unknown {
+  let ivars = hiddenIvars.get(obj);
+  if (ivars === undefined) hiddenIvars.set(obj, (ivars = new Map()));
+  ivars.set(id, val);
+  return val;
+}
+
+/**
+ * `rb_attr_get` (`vendor/ruby/v3.3.11/variable.c:1413`) of a hidden ivar: `nil`
+ * when unset.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function hiddenIvarGet(obj: object, id: string): unknown {
+  const ivars = hiddenIvars.get(obj);
+  return ivars !== undefined && ivars.has(id) ? ivars.get(id) : null;
+}
+
+/**
+ * The hidden half of `rb_obj_copy_ivar` (`vendor/ruby/v3.3.11/object.c:295`), which
+ * `init_copy` runs for `clone` and `dup`: `dest` takes a copy of `obj`'s table.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function hiddenIvarsCopy(dest: object, obj: object): void {
+  const ivars = hiddenIvars.get(obj);
+  if (ivars !== undefined) hiddenIvars.set(dest, new Map(ivars));
+}

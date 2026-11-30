@@ -1,6 +1,5 @@
 import { rbClassPath } from "./classpath.js";
-
-const mesgKey = Symbol("mesg");
+import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /**
@@ -17,19 +16,21 @@ const mesgKey = Symbol("mesg");
  */
 export class Exception extends Error {
   /**
-   * `exc_init` (`vendor/ruby/v3.3.11/error.c:1402-1408`) seats the `mesg` ivar.
-   * `Error`'s constructor seats an own `message` instead, which would shadow
-   * `exc_message`'s getter, so it is moved to the ivar's slot.
+   * `exc_init` (`vendor/ruby/v3.3.11/error.c:1402-1408`) seats the `mesg` and `bt`
+   * ivars. `Error`'s constructor seats an own `message` instead, which would
+   * shadow `exc_message`'s getter, so it is moved to `mesg`.
    *
    * @noRailsEquivalent PERMANENT
    */
   constructor(...args: ConstructorParameters<typeof Error>) {
     super(...args);
+    let mesg: unknown = null;
     if (Object.hasOwn(this, "message")) {
-      const mesg = Reflect.get(this, "message", this);
+      mesg = Reflect.get(this, "message", this);
       delete (this as { message?: string }).message;
-      Object.defineProperty(this, mesgKey, { value: mesg, writable: true, configurable: true });
     }
+    hiddenIvarSet(this, "mesg", mesg);
+    hiddenIvarSet(this, "bt", null);
   }
 }
 
@@ -78,7 +79,7 @@ Object.defineProperty(Exception.prototype, "name", {
  * @noRailsEquivalent PERMANENT
  */
 Exception.prototype.toString = function (this: Exception): string {
-  const mesg: unknown = Object.hasOwn(this, mesgKey) ? Reflect.get(this, mesgKey, this) : null;
+  const mesg = hiddenIvarGet(this, "mesg");
 
   if (mesg == null) {
     const klass = this.constructor;
@@ -103,7 +104,7 @@ Object.defineProperty(Exception.prototype, "message", {
     return this.toString();
   },
   set(this: Exception, value: unknown) {
-    Object.defineProperty(this, mesgKey, { value, writable: true, configurable: true });
+    hiddenIvarSet(this, "mesg", value);
   },
 });
 

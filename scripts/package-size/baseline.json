@@ -92,16 +92,16 @@
   },
   "did-you-mean": {
     "tarball": {
-      "value": 9994,
-      "reason": "ports did_you_mean's NameError Correctable wiring: name_error_checkers.rb and class_name_checker.rb"
+      "value": 12103,
+      "reason": "ports did_you_mean's VariableNameChecker (variable_name_checker.rb, trails#10942)"
     },
     "unpacked": {
-      "value": 36888,
-      "reason": "ports did_you_mean's NameError Correctable wiring: name_error_checkers.rb and class_name_checker.rb"
+      "value": 47387,
+      "reason": "ports did_you_mean's VariableNameChecker (variable_name_checker.rb, trails#10942)"
     },
     "entries": {
-      "value": 35,
-      "reason": "ports did_you_mean's NameError Correctable wiring: name_error_checkers.rb and class_name_checker.rb"
+      "value": 38,
+      "reason": "ports did_you_mean's VariableNameChecker (variable_name_checker.rb, trails#10942)"
     }
   },
   "ruby-compat": {

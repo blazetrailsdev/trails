@@ -28,14 +28,6 @@ export const DID_YOU_MEAN_UNPORTED_FILES: UnportedFile[] = [
   },
   {
     package: "did-you-mean",
-    pattern: "spell_checkers/name_error_checkers/variable_name_checker.rb",
-    testFile: "spell_checking/test_variable_name_check.rb",
-    reason:
-      "Suggests local/instance/class variable names from Binding#local_variables, " +
-      "Object#instance_variables, etc. Ruby-only introspection surface.",
-  },
-  {
-    package: "did-you-mean",
     pattern: "spell_checkers/pattern_key_name_checker.rb",
     testFile: "spell_checking/test_pattern_key_name_check.rb",
     reason:

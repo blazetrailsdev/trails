@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { NameError, hashAref } from "@blazetrails/ruby-compat";
+import { Marshal, NameError, NoMethodError, hashAref } from "@blazetrails/ruby-compat";
 import { correctError, spellCheckers } from "../../lib/did-you-mean.js";
 
 describe("NameErrorExtensionTest", () => {
@@ -49,5 +49,25 @@ describe("NameErrorExtensionTest", () => {
 
     getMessage(error);
     expect(getMessage(error).match(/Did you mean\?/g)!.length).toBe(1);
+  });
+
+  it("correctable error objects are dumpable", () => {
+    let error!: NoMethodError;
+    try {
+      throw new NoMethodError(
+        "undefined method `sizee' for #<File:test_name_error_extension.rb (closed)>",
+        "sizee",
+      );
+    } catch (e) {
+      error = e as NoMethodError;
+    }
+
+    getMessage(error);
+
+    expect(
+      (
+        Marshal.load(Marshal.dump(error)) as NoMethodError & { originalMessage(): string }
+      ).originalMessage(),
+    ).toBe("undefined method `sizee' for #<File:test_name_error_extension.rb (closed)>");
   });
 });
