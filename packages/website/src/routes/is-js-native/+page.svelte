@@ -4,8 +4,11 @@
   import "@fontsource-variable/jetbrains-mono";
   import "$lib/brand.css";
   import { base } from "$app/paths";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { startFlowField } from "$lib/flow-field";
+
+  let { data } = $props();
+  const trailsVersion = untrack(() => data.trailsVersion);
 
   const repo = "https://github.com/blazetrailsdev/trails";
   const tree = `${repo}/tree/main`;
@@ -46,7 +49,7 @@
     { out: "== 20261130155147 CreatePosts: migrated (0.0060s) =============" },
     { cmd: "trails server" },
     { out: "=> Booting Node" },
-    { out: "=> Trails 0.1.0.alpha0.3 application starting in development http://localhost:3000" },
+    { out: `=> Trails ${trailsVersion} application starting in development http://localhost:3000` },
     { out: "=> Run `bin/trails server --help` for more startup options" },
     { out: "* Listening on http://localhost:3000" },
   ];
