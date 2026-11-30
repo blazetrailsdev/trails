@@ -170,7 +170,7 @@ export abstract class MimePart {
     public name: string,
   ) {}
 
-  getData(cb: (data: any) => void): void {
+  getData<T>(cb: (data: any) => T): T | undefined {
     let data: any = this.body;
     if (this.filename === "") {
       return;
@@ -188,7 +188,7 @@ export abstract class MimePart {
       };
     }
 
-    cb(data);
+    return cb(data);
   }
 }
 

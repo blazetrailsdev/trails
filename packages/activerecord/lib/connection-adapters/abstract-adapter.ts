@@ -1381,8 +1381,8 @@ export class AbstractAdapter implements Quoting {
     return {};
   }
 
-  async disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
-    await fn();
+  async disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T | void> {
+    return await fn();
   }
 
   async checkAllForeignKeysValidBang(): Promise<void> {}

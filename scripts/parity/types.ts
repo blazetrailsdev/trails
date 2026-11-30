@@ -162,6 +162,10 @@ export interface MethodInfo {
    *  final statement is `yield`, a call whose block ends in `yield`, or a call
    *  forwarding `&block`. Gated by `parity:api:returns --gate`. */
   returnsBlock?: boolean;
+  /** Ruby side only (RFC 0260): set when `returnsBlock` holds only through
+   *  calls handed the block; each chain lists the callees one value-producing
+   *  position passes through, `super` named as the method itself. */
+  returnsBlockVia?: string[][];
   /** TS side only (RFC 0156): a class property assigned a callable
    *  (`static assertRaises = assertRaises`), or a `declare`d one typed by a
    *  function type (`declare transaction: (block: () => void) => void`),

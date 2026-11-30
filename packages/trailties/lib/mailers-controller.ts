@@ -182,8 +182,8 @@ export class MailersController extends ApplicationController {
   }
 
   /** @internal */
-  private async setLocale(block: () => Promise<void>): Promise<void> {
-    await I18n.withLocale(
+  private async setLocale<T>(block: () => Promise<T>): Promise<T> {
+    return await I18n.withLocale(
       (this.params.get("locale") as string | null | undefined) ?? I18n.defaultLocale(),
       block,
     );

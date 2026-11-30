@@ -39,8 +39,8 @@ export class Browser {
     return this._options;
   }
 
-  configure(block?: (options: LaunchOptions | undefined) => void): void {
-    if (block) block(this.options);
+  configure<T>(block?: (options: LaunchOptions | undefined) => T): T | undefined {
+    if (block) return block(this.options);
   }
 
   /** @missingRailsArgs resolve_driver_path — PERMANENT */
