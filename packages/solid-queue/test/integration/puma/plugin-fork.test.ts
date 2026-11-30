@@ -12,9 +12,7 @@ import "../../test-helper.js";
 
 describe("PluginForkTest", { timeout: 30_000 }, () => {
   const pid = { value: 0 };
-  pluginTesting("PluginForkTest", "fork", pid, {
-    restartBlockedBy: "cluster-restart-reboots-like-puma-exec",
-  });
+  pluginTesting("PluginForkTest", "fork", pid);
 
   it("stop puma when solid queue's supervisor dies", async () => {
     const supervisor = (await findProcessesRegisteredAs("Supervisor(fork)").toArray())[0];
