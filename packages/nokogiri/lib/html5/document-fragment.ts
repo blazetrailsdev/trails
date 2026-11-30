@@ -102,7 +102,7 @@ export class DocumentFragment extends XmlDocumentFragment {
     document.encoding = "UTF-8";
     input = HTML5.readAndEncode(input, encoding);
 
-    return new DocumentFragment(document, input, context, rest);
+    return new this(document, input, context, rest);
   }
 
   dup(): DocumentFragment {
