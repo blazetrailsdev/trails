@@ -17,6 +17,6 @@
     "src",
     "templates",
     "vite.config.ts",
-    "../node_modules/@blazetrails/browser-runtime/src/virtual.d.ts"
+    "../node_modules/@blazetrails/browser-runtime/lib/virtual.d.ts"
   ]
 }

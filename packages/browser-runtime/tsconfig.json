@@ -13,5 +13,5 @@
       "@blazetrails/trails-tsc/plugins/tse": ["../trails-tsc/dist/plugins/tse.d.ts"]
     }
   },
-  "include": ["src", "vite.ts"]
+  "include": ["lib", "vite.ts"]
 }

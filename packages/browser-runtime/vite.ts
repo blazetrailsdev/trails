@@ -4,7 +4,7 @@ import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, UserConfig } from "vite";
-import { FRAMEWORK_ROOT, PACKAGE_NAMES, SEAT_FRAMEWORK_DIR } from "./src/package-names.ts";
+import { FRAMEWORK_ROOT, PACKAGE_NAMES, SEAT_FRAMEWORK_DIR } from "./lib/package-names.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -16,7 +16,7 @@ function nodeBuiltinStubs(): Plugin {
     name: "node-builtin-stubs",
     enforce: "pre",
     resolveId(id) {
-      if (id === "node:module" || id === "module") return resolve("src/shims/node-module.ts");
+      if (id === "node:module" || id === "module") return resolve("lib/shims/node-module.ts");
       if (id === "buffer") return null;
       if (builtins.has(id)) return STUB_PREFIX + id.replace(/^node:/, "");
       return null;
@@ -53,7 +53,7 @@ function trailsPackageUrls(): Plugin {
     resolveId: (id) => (id === "virtual:trails-package-urls" ? PACKAGE_URLS : null),
     async load(id) {
       if (id !== PACKAGE_URLS) return null;
-      const importer = resolve("src/modules.ts");
+      const importer = resolve("lib/modules.ts");
       const entries: Record<string, string> = {};
       for (const name of PACKAGE_NAMES) {
         const resolved = await this.resolve(name, importer);
@@ -162,7 +162,7 @@ export function runtimeConfig(from = ""): UserConfig {
         { find: /^node:buffer$/, replacement: "buffer" },
         {
           find: /^nodemailer\/lib\/smtp-connection\/index\.js$/,
-          replacement: resolve("src/shims/smtp-connection.ts"),
+          replacement: resolve("lib/shims/smtp-connection.ts"),
         },
         {
           find: "@blazetrails/trails-tsc/plugins/tse",

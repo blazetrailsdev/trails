@@ -6,7 +6,7 @@
   "description": "Boots a trails application in a browser tab on SQLite (sql.js): a virtual filesystem, a service worker that serves the app, and the Vite config that bundles it",
   "exports": {
     "./vite": "./vite.ts",
-    "./*": "./src/*",
+    "./*": "./lib/*",
     "./package.json": "./package.json"
   },
   "scripts": {
