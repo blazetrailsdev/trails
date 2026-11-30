@@ -17,6 +17,7 @@ export const QrCodeHelper = {
           lightboxUrlValue: qrCodePath(id),
         },
       },
+      null,
       block,
     );
   },

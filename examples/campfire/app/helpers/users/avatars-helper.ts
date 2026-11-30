@@ -23,6 +23,7 @@ export const AvatarsHelper = {
     return this.linkTo(
       (this.userPath as (u: unknown) => string)(user),
       { title: user.title(), class: "btn avatar", data: { turboFrame: "_top" } },
+      null,
       () =>
         this.imageTag((this.freshUserAvatarPath as (u: unknown) => string)(user), {
           aria: { hidden: "true" },

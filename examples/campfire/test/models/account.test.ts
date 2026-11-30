@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { VariantWithRecord } from "@blazetrails/activestorage";
 import { StringIO } from "@blazetrails/ruby-compat";
-import { PIXEL_BMP, fileFixture, fixture, loadFixtures } from "../test-helper.ts";
+import { useTestCase, PIXEL_BMP, fileFixture, fixture } from "../test-helper.ts";
 import type { Account } from "../../app/models/account.ts";
 
 describe("AccountTest", () => {
-  beforeEach(loadFixtures);
+  useTestCase();
 
   it("settings", async () => {
     const signal = await fixture<Account>("accounts", "signal");

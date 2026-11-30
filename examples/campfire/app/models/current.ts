@@ -12,13 +12,17 @@ export class Current extends CurrentAttributes {
   declare static session: Session | null | undefined;
   declare static user: User | null | undefined;
   declare static request: CurrentRequest | null | undefined;
-  declare static requestHost: () => string | null;
-  declare static requestProtocol: () => string | null;
+  declare static requestHost: string | null;
+  declare static requestProtocol: string | null;
 
   static {
     this.attribute("session", "user", "request");
 
-    delegate.call(this, "host", "protocol", { to: "request", prefix: true, allowNil: true });
+    delegate.call(this.prototype, "host", "protocol", {
+      to: "request",
+      prefix: true,
+      allowNil: true,
+    });
   }
 
   static async setSession(value: Session | null | undefined): Promise<void> {

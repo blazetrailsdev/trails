@@ -1,3 +1,4 @@
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { MimeType } from "@blazetrails/actionpack";
 import { seconds } from "@blazetrails/activesupport";
@@ -11,7 +12,7 @@ import type { Message } from "./message.ts";
 import type { Room } from "./room.ts";
 import type { User } from "./user.ts";
 
-type Response = { body: unknown; code: string; contentType(): string | null };
+type Response = { body: unknown; code: string; contentType: string | null };
 type UrlHelpers = Record<string, (...args: unknown[]) => string>;
 
 export class Webhook extends ApplicationRecord {
@@ -49,7 +50,7 @@ export class Webhook extends ApplicationRecord {
   private async post(payload: string): Promise<Response> {
     const request = new HTTP.Post(this.uri(), { "Content-Type": "application/json" });
     request.body = payload;
-    return (await this.http().request(request)) as unknown as Response;
+    return await this.http().request(request);
   }
 
   private http(): HTTP {
@@ -68,14 +69,14 @@ export class Webhook extends ApplicationRecord {
   private async payload(message: Message): Promise<string> {
     const creator = await message.creator;
     const room = await message.room;
-    const body = await message.body;
-    return JSON.stringify({
+    await message.richTextBody;
+    return ActiveSupportJSON.encode({
       user: { id: creator.id, name: creator.name },
       room: { id: room.id, name: room.name, path: await this.roomBotMessagesPath(message) },
       message: {
         id: message.id,
         body: {
-          html: body?.body?.toString() ?? null,
+          html: message.body.body,
           plain: await this.withoutRecipientMentions(await message.plainTextBody()),
         },
         path: await this.messagePath(message),
@@ -98,7 +99,7 @@ export class Webhook extends ApplicationRecord {
   private extractTextFrom(response: Response): string | null {
     if (
       response.code === "200" &&
-      ["text/html", "text/plain"].includes(response.contentType() ?? "")
+      ["text/html", "text/plain"].includes(response.contentType ?? "")
     ) {
       const body = response.body;
       return body instanceof Uint8Array ? new TextDecoder().decode(body) : String(body ?? "");
@@ -112,7 +113,7 @@ export class Webhook extends ApplicationRecord {
   }
 
   private async extractAttachmentFrom(response: Response): Promise<unknown> {
-    const contentType = response.contentType();
+    const contentType = response.contentType;
     let mimeType: InstanceType<typeof MimeType> | null;
     if (response.code === "200" && contentType && (mimeType = MimeType.lookup(contentType))) {
       return await ActiveStorage.Blob!.createAndUploadBang({

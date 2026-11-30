@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seconds } from "@blazetrails/activesupport";
 import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
-import { fixture, loadFixtures } from "../test-helper.ts";
+import { useTestCase, fixture } from "../test-helper.ts";
 import { Membership } from "../../app/models/membership.ts";
 import { CONNECTION_TTL } from "../../app/models/membership/connectable.ts";
 
@@ -10,8 +10,9 @@ const pastTtl = () => CONNECTION_TTL.fromNow().plus(seconds(1));
 describe("MembershipTest", () => {
   let membership: Membership;
 
+  useTestCase();
+
   beforeEach(async () => {
-    await loadFixtures();
     membership = await fixture<Membership>("memberships", "david_watercooler");
   });
   afterEach(() => travelBack());

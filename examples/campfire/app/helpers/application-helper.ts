@@ -67,7 +67,7 @@ export const ApplicationHelper = {
   },
 
   linkBackTo(this: Host, destination: string): SafeBuffer {
-    return this.linkTo(destination, { class: "btn" }, () =>
+    return this.linkTo(destination, { class: "btn" }, null, () =>
       this.imageTag("arrow-left.svg", { aria: { hidden: "true" }, size: 20 }).plus(
         this.tag().span("Go Back", { class: "for-screen-reader" }),
       ),

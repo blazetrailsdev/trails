@@ -15,10 +15,10 @@ export const SetCurrentRequest = defineModule(
   {
     get defaultUrlOptions(): Record<string, unknown> {
       return compactBlank({
-        host: Current.requestHost(),
+        host: Current.requestHost,
         port: (Current.request as unknown as { optionalPort?: number | null } | null | undefined)
           ?.optionalPort,
-        protocol: Current.requestProtocol(),
+        protocol: Current.requestProtocol,
       });
     },
   },

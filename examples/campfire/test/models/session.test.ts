@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RecordInvalid } from "@blazetrails/activerecord";
-import { fixture, loadFixtures } from "../test-helper.ts";
+import { useTestCase, fixture } from "../test-helper.ts";
 import { Session } from "../../app/models/session.ts";
 import { User } from "../../app/models/user.ts";
 
 describe("SessionTest", () => {
-  beforeEach(loadFixtures);
+  useTestCase();
 
   it("start a session", async () => {
     const david = await fixture<User>("users", "david");

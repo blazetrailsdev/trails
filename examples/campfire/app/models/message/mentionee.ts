@@ -17,9 +17,9 @@ export const Mentionee = defineModule(
   undefined,
   {
     async mentionedUsers(this: Message): Promise<User[]> {
-      const body = await this.body;
-      if (body?.body) {
-        const attachables = await body.body.attachables();
+      await this.richTextBody;
+      if (this.body.body) {
+        const attachables = await this.body.body.attachables();
         return [...new Set(attachables.filter((a): a is User => a instanceof User))];
       } else {
         return [];

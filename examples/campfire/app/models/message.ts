@@ -30,7 +30,8 @@ export class Message extends ApplicationRecord {
   declare room: Promise<Room>;
   declare creator: Promise<User>;
   declare boosts: CollectionProxy<Boost>;
-  declare body: Promise<RichText | null>;
+  declare body: RichText;
+  declare richTextBody: RichText | null | Promise<RichText | null>;
   declare attachment: One;
   declare mentionees: () => Promise<Omit<Relation<User, boolean>, "then">>;
   declare broadcastCreate: OmitThisParameter<(typeof Broadcasts)["broadcastCreate"]>;
@@ -108,14 +109,16 @@ export class Message extends ApplicationRecord {
   }
 
   async plainTextBody(): Promise<string> {
-    const body = await this.body;
-    const text = body ? await body.toPlainText() : "";
+    await this.richTextBody;
+    const text = await this.body.toPlainText();
     if (isPresent(text)) return text;
+    await this.attachment.load();
     return this.attachment.isAttached() ? String(this.attachment.filename) : "";
   }
 
   async contentType(): Promise<ReturnType<typeof inquiry>> {
     let type: string;
+    await this.attachment.load();
     if (this.isAttachment()) type = "attachment";
     else if (isPresent(await this.sound())) type = "sound";
     else type = "text";

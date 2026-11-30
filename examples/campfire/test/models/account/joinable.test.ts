@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { fixture, loadFixtures } from "../../test-helper.ts";
+import { describe, expect, it } from "vitest";
+import { useTestCase, fixture } from "../../test-helper.ts";
 import { Account } from "../../../app/models/account.ts";
 
 describe("Account::JoinableTest", () => {
-  beforeEach(loadFixtures);
+  useTestCase();
 
   it("new accounts get a joinable code", async () => {
     await Account.destroyAll();

@@ -116,6 +116,12 @@ const { include } = await import("@blazetrails/ruby-compat");
 
 /** Campfire's `ActiveSupport::TestCase`, which includes `ActiveJob::TestHelper`. */
 export class CampfireTestCase extends ActiveJobTestCase {
+  static {
+    (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
+    (this as unknown as { fixturePaths: string[] }).fixturePaths = [FIXTURES];
+    (this as unknown as { fixtures(...names: string[]): void }).fixtures(":all");
+  }
+
   test(): void {}
 }
 
@@ -142,13 +148,74 @@ export function useTestCase<T extends CampfireTestCase>(
 ): () => T {
   let current: T;
   beforeEach(async () => {
+    cachedFixtures.clear();
     current = new klass("test");
     await current.beforeSetup();
     ((ActionCable.server() as { pubsub: unknown }).pubsub as { clear(): void }).clear();
-    await loadFixtures();
   });
   afterEach(async () => {
     await current.afterTeardown();
   });
   return () => current;
+}
+
+const { vi } = await import("vitest");
+const { HTTP } = await import("@blazetrails/ruby-compat/net/http");
+const { HTTPResponse } = await import("@blazetrails/ruby-compat/net/http/response");
+const { URI } = await import("@blazetrails/ruby-compat/uri");
+
+/**
+ * WebMock's `stub_request(method, url).to_return(...)`: a `Net::HTTP#request` to `url`
+ * answers the given response, and any other request raises, as `disable_net_connect!`
+ * does. Answers the requests it served.
+ */
+export function stubRequest(
+  method: string,
+  url: string,
+  {
+    status = 200,
+    body = "",
+    headers = {},
+  }: {
+    status?: number;
+    body?: string | Uint8Array;
+    headers?: Record<string, string>;
+  } = {},
+): { method: string; path: string; body: string | Uint8Array | null }[] {
+  const target = URI.parse(url) as { host: string; path: string };
+  const served: { method: string; path: string; body: string | Uint8Array | null }[] = [];
+  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
+    this: InstanceType<typeof HTTP>,
+    request: { method: string; path: string; body: string | Uint8Array | null },
+  ) {
+    if (
+      request.method !== method.toUpperCase() ||
+      this.address !== target.host ||
+      request.path !== target.path
+    ) {
+      throw new Error(
+        `Real HTTP connections are disabled. Unregistered request: ${request.method} ${this.address}${request.path}`,
+      );
+    }
+    served.push({ method: request.method, path: request.path, body: request.body });
+    const code = String(status);
+    const response = new (HTTPResponse.responseClass(code))("1.1", code, "");
+    for (const [key, value] of Object.entries(headers)) response.addField(key, value);
+    Object.assign(response as object, {
+      _body: typeof body === "string" ? new TextEncoder().encode(body) : body,
+      _read: true,
+    });
+    return response;
+  });
+  return served;
+}
+
+const { Trails: TrailsApp } = await import("@blazetrails/trailties");
+
+/** The application's route helpers, as `Rails.application.routes.url_helpers`. */
+export function urlHelpers(): Record<string, (...args: unknown[]) => string> {
+  return TrailsApp.application.routes().urlHelpers() as unknown as Record<
+    string,
+    (...args: unknown[]) => string
+  >;
 }

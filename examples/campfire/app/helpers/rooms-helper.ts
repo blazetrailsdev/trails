@@ -40,6 +40,7 @@ export const RoomsHelper = {
           ...(data ?? {}),
         },
       },
+      null,
       block,
     );
   },
@@ -52,6 +53,7 @@ export const RoomsHelper = {
         style: `view-transition-name: edit-room-${this.room.id}`,
         data: { roomId: this.room.id },
       },
+      null,
       block,
     );
   },
