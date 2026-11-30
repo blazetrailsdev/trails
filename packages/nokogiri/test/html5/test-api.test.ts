@@ -262,7 +262,7 @@ describe("TestHtml5API", () => {
     const doc = HTML5.parse("<!DOCTYPE html><body>");
     const frag = doc.fragment();
     expect(frag).toBeInstanceOf(DocumentFragment);
-    expect(frag.children).toHaveLength(0);
+    expect(frag.children).toBeEmpty();
   });
 
   // BLOCKED: nokogiri-gumbo-fragment-context-form-walk-and-encoding
@@ -360,7 +360,7 @@ describe("TestHtml5API", () => {
       it("drops tags that are not appropriate in a `body` context", () => {
         const doc = HTML5.parse("x");
         const frag = doc.fragment("<head></head>");
-        expect(frag.children).toHaveLength(0);
+        expect(frag.children).toBeEmpty();
       });
     });
 
