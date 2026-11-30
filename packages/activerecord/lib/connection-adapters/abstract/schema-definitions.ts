@@ -322,7 +322,9 @@ export interface ColumnOptions {
   as?: string;
   stored?: boolean;
   enumType?: string;
+  /** @internal */
   _usesLegacyReferenceIndexName?: boolean;
+  /** @internal */
   _skipValidateOptions?: boolean;
 }
 

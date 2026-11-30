@@ -16,11 +16,7 @@ import type { Base } from "../base.js";
 import type { Result } from "../result.js";
 import type { AssociationSpec } from "../relation/query-methods.js";
 import { Nodes, Table as ArelTable } from "@blazetrails/arel";
-import {
-  _reflectOnAssociation,
-  type AssociationReflection,
-  type ThroughReflection,
-} from "../reflection.js";
+import { type AssociationReflection, type ThroughReflection } from "../reflection.js";
 import { Associations } from "../namespaces.js";
 import { JoinBase } from "./join-dependency/join-base.js";
 import { JoinAssociation } from "./join-dependency/join-association.js";
@@ -415,7 +411,7 @@ export class JoinDependency {
 
   /** @internal */
   private findReflection(klass: typeof Base, name: string): any {
-    const reflection = _reflectOnAssociation(klass, name);
+    const reflection = klass._reflectOnAssociation(name);
     if (!rtest(reflection)) {
       throw new ConfigurationError(
         `Can't join '${klass.name}' to association named '${name}'; perhaps you misspelled it?`,

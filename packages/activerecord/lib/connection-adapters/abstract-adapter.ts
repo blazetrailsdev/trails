@@ -201,7 +201,9 @@ export interface AbstractAdapter
     Included<typeof Callbacks>,
     Required<Pick<DatabaseStatementsHost, "_transactionManager" | "transactionManager">>,
     Pick<QueryCacheHost, "_queryCache"> {
+  /** @internal */
   _runCheckoutCallbacks(block?: () => unknown): unknown;
+  /** @internal */
   _runCheckinCallbacks(block?: () => unknown): unknown;
   queryCache: Store | null;
   readonly queryCacheEnabled: boolean | undefined;

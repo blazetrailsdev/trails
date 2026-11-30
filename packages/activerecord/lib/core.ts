@@ -43,7 +43,7 @@ import {
   delegate,
 } from "@blazetrails/activesupport";
 import { AsynchronousQueriesTracker, type Session } from "./asynchronous-queries-tracker.js";
-import { _reflectOnAssociation, reflectOnAggregation } from "./reflection.js";
+import { reflectOnAggregation } from "./reflection.js";
 import { PredicateBuilder } from "./relation/predicate-builder.js";
 import { TableMetadata } from "./table-metadata.js";
 import type { PP } from "@blazetrails/ruby-compat/pp";
@@ -883,7 +883,7 @@ export async function findBy(this: CoreHost, ...args: any[]): Promise<any> {
 
     if (reflectOnAggregation(this as any, key)) return this.all().findBy(conditions);
 
-    const reflection = _reflectOnAssociation(this as any, key);
+    const reflection = (this as any)._reflectOnAssociation(key);
 
     if (!reflection) {
       if (respondsToId(value)) value = (value as any).id;
