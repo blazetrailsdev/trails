@@ -1,21 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import type { Plugin } from "vite";
 
 const LIB = /^(.*\/packages\/[^/]+)\/lib\/(.+?)(?<!\.d)\.ts$/;
 
-const built = new Map<string, boolean>();
-
-function isBuilt(packageDir: string): boolean {
-  let answer = built.get(packageDir);
-  if (answer === undefined) {
-    const manifest = JSON.parse(readFileSync(`${packageDir}/package.json`, "utf8")) as {
-      scripts?: Record<string, string>;
-    };
-    answer = manifest.scripts?.build != null;
-    built.set(packageDir, answer);
-  }
-  return answer;
-}
+const SOURCE_ONLY = new Set(["browser-runtime"]);
 
 /**
  * Maps a workspace package's `lib/*.ts` path to its built `dist/*.js`, and
@@ -23,14 +11,15 @@ function isBuilt(packageDir: string): boolean {
  * raises: loading it from source beside the rest from `dist` would give the
  * child two copies of a framework module. A generator template under
  * `templates/` is data the generator renders, never built, so it is answered
- * unchanged, and so is a file of a package with no `build` script, which
- * only ever runs from source.
+ * unchanged, and so is a file of a `SOURCE_ONLY` package, which has no
+ * build and only ever runs from source.
  *
  * @noRailsEquivalent PERMANENT
  */
 export function isolationDistPath(file: string): string {
   const match = LIB.exec(file);
-  if (!match || match[2].includes("/templates/") || !isBuilt(match[1])) return file;
+  if (!match || match[2].includes("/templates/") || SOURCE_ONLY.has(match[1].split("/").pop()!))
+    return file;
   const dist = `${match[1]}/dist/${match[2]}.js`;
   if (!existsSync(dist)) throw new Error(`ISOLATION_DIST=1 but ${dist} is not built`);
   return dist;

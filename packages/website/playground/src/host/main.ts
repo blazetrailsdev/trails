@@ -321,7 +321,8 @@ let code: Editor | null = null;
 const wide = matchMedia("(min-width: 861px)");
 async function loadEditor(): Promise<void> {
   if (code || !wide.matches) return;
-  wide.removeEventListener("change", loadEditor);
+  wide.removeEventListener("change", onWiden);
+  navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except: [] });
   const { Editor } = await import("./editor.ts");
   code = new Editor(
     $("code"),
@@ -335,7 +336,10 @@ async function loadEditor(): Promise<void> {
   Object.assign(globalThis, { playgroundEditor: code });
   open(current);
 }
-wide.addEventListener("change", loadEditor);
+function onWiden(): void {
+  loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+}
+wide.addEventListener("change", onWiden);
 
 function className(path: string): string {
   const base = path.split("/").at(-1)!.replace(/\.ts$/, "").replace(/^\d+_/, "");
@@ -859,7 +863,7 @@ async function start(): Promise<void> {
   await loadShared();
   open(current in files ? current : Object.keys(files).sort()[0]);
   restart();
-  loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+  onWiden();
 }
 
 start().catch((e: unknown) => {
