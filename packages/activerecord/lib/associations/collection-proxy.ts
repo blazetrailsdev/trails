@@ -436,7 +436,10 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this.loadTarget();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   override get _isRecordsSynchronous(): boolean {
     return super._isRecordsSynchronous || !this._association.isFindTarget();
   }

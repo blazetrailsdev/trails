@@ -488,7 +488,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._records;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   get _isRecordsSynchronous(): boolean {
     return this.isLoaded && !this.isScheduled && !this._loadResult;
   }
@@ -1099,7 +1102,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.withConnection((c) => this._materializeLimitedIds(c, jd, basePk));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _materializeDeferredDistinctPkPredicates(): Promise<void> | void {
     if (this.isNullRelation()) return;
     const predicates = this.whereClause.predicates;
@@ -1172,17 +1178,26 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._model._loadFromSql(rows, block);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency(options?: {
     eagerLoading?: boolean;
     limitedIds?: unknown[];
   }): Relation<T, G>;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency<R>(
     options: { eagerLoading?: boolean; limitedIds?: unknown[] },
     block: (relation: Relation<T, G>, joinDependency: JoinDependency) => R,
   ): R;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency<R>(
     {
       eagerLoading = this.groupValues.length === 0,
