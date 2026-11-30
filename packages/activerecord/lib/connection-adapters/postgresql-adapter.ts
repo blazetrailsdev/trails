@@ -1561,7 +1561,7 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     return pgQuoteDefaultExpression.call(this, value, column as DefaultExpressionColumn) as string;
   }
 
-  override disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
+  override disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T | void> {
     return disableReferentialIntegrity.call(this, fn);
   }
 
