@@ -37,7 +37,7 @@
     { out: "      create      app/views/posts/show.html.tse" },
     { out: "      create      app/views/posts/_form.html.tse" },
     { out: "      create      test/system/posts.test.ts" },
-    { cmd: "bin/dev" },
+    { cmd: "trails server" },
   ];
 
   const runtimes = ["Node", "Bun", "Cloudflare Workers", "AWS Lambda", "React Native", "Electron", "Your browser"];
@@ -161,7 +161,7 @@
     <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
     <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
-    <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, trails new blog, cd blog and bin/dev, which starts the trails server and the Vite dev server.">
+    <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, then trails new blog, then trails generate scaffold Post title:string body:text, which creates a migration, model, route, controller, views and tests, then trails server.">
       <div class="bar"><i></i><i></i><i></i><span>~/code</span></div>
       <pre>{#each script as l, i}{#if typed[i]}<span class={l.cmd ? "cmd" : "out"}>{#if l.cmd}<b>$</b> {/if}{typed[i]}{#if row === i}<span class="caret"></span>{/if}</span>
 {/if}{/each}{#if row >= script.length}<span class="cmd"><b>$</b> <span class="caret"></span></span>{/if}</pre>
