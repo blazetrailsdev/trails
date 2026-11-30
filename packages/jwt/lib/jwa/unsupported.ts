@@ -4,7 +4,7 @@ import { SigningAlgorithm } from "./signing-algorithm.js";
 
 export const Unsupported = extend(
   {
-    sign(this: SigningAlgorithm, ..._args: unknown[]): Uint8Array {
+    sign(this: SigningAlgorithm, ..._args: unknown[]): Uint8Array | string {
       this.raiseSignErrorBang("Unsupported signing method");
     },
 

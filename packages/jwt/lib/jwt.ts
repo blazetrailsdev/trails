@@ -1,5 +1,7 @@
 import { JWT as JWTSeat } from "./namespaces.js";
 import { Encode } from "./encode.js";
+import { Configuration } from "./configuration.js";
+import { extend } from "@blazetrails/ruby-compat";
 import "./constants.generated.js";
 
 export * from "./error.js";
@@ -7,10 +9,16 @@ export { Base64 } from "./base64.js";
 export { JSON } from "./json.js";
 export { JWA } from "./jwa.js";
 export { Ecdsa } from "./jwa/ecdsa.js";
+export { Hmac } from "./jwa/hmac.js";
+export { None } from "./jwa/none.js";
+export { VerifierContext } from "./jwa/verifier-context.js";
+export { Configuration } from "./configuration.js";
+export { Container } from "./configuration/container.js";
+export { DecodeConfiguration } from "./configuration/decode-configuration.js";
 export { SigningAlgorithm } from "./jwa/signing-algorithm.js";
 export { Token } from "./token.js";
 export { Encode } from "./encode.js";
-export { VERSION } from "./version.js";
+export { VERSION, gemVersion } from "./version.js";
 
 export function encode(
   payload: unknown,
@@ -21,4 +29,10 @@ export function encode(
   return new Encode({ payload, key, algorithm, headers: headerFields }).segments();
 }
 
-export const JWT = Object.assign(JWTSeat, { encode });
+extend(JWTSeat, Configuration);
+
+export const JWT = Object.assign(JWTSeat, { encode }) as typeof JWTSeat & {
+  encode: typeof encode;
+  configure: typeof Configuration.configure;
+  configuration(): import("./configuration/container.js").Container;
+};

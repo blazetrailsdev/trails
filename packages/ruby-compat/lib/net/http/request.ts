@@ -1,3 +1,4 @@
+import { rbStrBytesize } from "../../string/byte-methods.js";
 import { strip } from "../../string/method-table.js";
 import { rbStrToI } from "../../string/convert.js";
 import { ArgumentError } from "../../argument-error.js";
@@ -130,7 +131,6 @@ export class HTTPRequest {
   initializeHttpHeader(initheader: Record<string, string | null> | null): void {
     this._header = {};
     if (initheader == null) return;
-    const bytesize = (s: string) => new TextEncoder().encode(s).length;
     for (const [key, field] of Object.entries(initheader)) {
       if (this.isKey(key) && verbose() != null && verbose() !== false) {
         warn(`net/http: duplicated HTTP header: ${key}`, { uplevel: 3 });
@@ -141,13 +141,13 @@ export class HTTPRequest {
         continue;
       }
       const value = strip(field);
-      if (bytesize(key) > HTTPRequest.MAX_KEY_LENGTH) {
+      if (rbStrBytesize(key) > HTTPRequest.MAX_KEY_LENGTH) {
         throw new ArgumentError(
-          `too long (${bytesize(key)} bytes) header: ${JSON.stringify(key.slice(0, 30))}...`,
+          `too long (${rbStrBytesize(key)} bytes) header: ${JSON.stringify(key.slice(0, 30))}...`,
         );
       }
-      if (bytesize(value) > HTTPRequest.MAX_FIELD_LENGTH) {
-        throw new ArgumentError(`header ${key} has too long field value: ${bytesize(value)}`);
+      if (rbStrBytesize(value) > HTTPRequest.MAX_FIELD_LENGTH) {
+        throw new ArgumentError(`header ${key} has too long field value: ${rbStrBytesize(value)}`);
       }
       if (/[\r\n]/.test(value)) {
         throw new ArgumentError(

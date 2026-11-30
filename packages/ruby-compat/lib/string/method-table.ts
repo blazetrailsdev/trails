@@ -31,9 +31,8 @@ import {
   rbStrBytesplice,
   rbStrByteslice,
 } from "./byte-methods.js";
-import { rbStrGetbyte, rbStrSetbyte, rbStrSum } from "./byte-methods.js";
+import { rbStrBytesize, rbStrGetbyte, rbStrSetbyte, rbStrSum } from "./byte-methods.js";
 import { b } from "./b.js";
-import { bytes } from "./bytes.js";
 import { capitalize, casecmp, downcase, isCasecmp, swapcase, upcase } from "./case-mapping.js";
 import { chomp } from "./chomp.js";
 import { rbStrDump, rbStrHex, rbStrOct, rbStrToF, rbStrToI, strUndump } from "./convert.js";
@@ -119,7 +118,7 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
     insert: rbDefineMethod(2, rbStrInsert),
     length: rbDefineMethod(0, (self) => strlen(self.string)),
     size: rbDefineMethod(0, (self) => strlen(self.string)),
-    bytesize: rbDefineMethod(0, (self) => bytes(self.string).length),
+    bytesize: rbDefineMethod(0, (self) => rbStrBytesize(self.string)),
     isEmpty: rbDefineMethod(0, (self) => self.string.length === 0),
     matchOperator: rbDefineMethod(1, (self, y) => rbStrMatch(self.string, y)),
     match: rbStrMatchM,
@@ -261,7 +260,7 @@ export const BINARY_METHOD_TABLE: Record<
   plus: (self, str2) => rbStrPlus(self, str2),
   length: (self) => self.length,
   size: (self) => self.length,
-  bytesize: (self) => self.length,
+  bytesize: (self) => rbStrBytesize(self),
   getbyte: (self, index) => rbStrGetbyte(self, index),
   isEmpty: (self) => self.length === 0,
   byteslice: (self, ...args) => byteslice(self, ...args),

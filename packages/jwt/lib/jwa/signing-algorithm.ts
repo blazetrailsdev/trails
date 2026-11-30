@@ -7,7 +7,7 @@ export interface SigningAlgorithm {
   readonly alg: string | null;
   isValidAlg(algToCheck: string): boolean;
   header(...args: unknown[]): Record<string, string | null>;
-  sign(...args: unknown[]): Uint8Array;
+  sign(...args: unknown[]): Uint8Array | string;
   verify(...args: unknown[]): boolean;
   raiseVerifyErrorBang(message: string): never;
   raiseSignErrorBang(message: string): never;
@@ -30,7 +30,7 @@ export const SigningAlgorithm = {
     return { alg: this.alg };
   },
 
-  sign(this: SigningAlgorithm, ..._args: unknown[]): Uint8Array {
+  sign(this: SigningAlgorithm, ..._args: unknown[]): Uint8Array | string {
     this.raiseSignErrorBang("Algorithm implementation is missing the sign method");
   },
 
