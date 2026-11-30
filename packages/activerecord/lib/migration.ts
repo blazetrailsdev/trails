@@ -770,15 +770,17 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     }
   }
 
-  async changeTable(
+  async changeTable<T>(
     tableName: string,
-    options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
-    fn?: (t: TableOf<A>) => void | Promise<void>,
-  ): Promise<unknown> {
+    options?: ((t: TableOf<A>) => T | Promise<T>) | { bulk?: boolean },
+    fn?: (t: TableOf<A>) => T | Promise<T>,
+  ): Promise<T | undefined> {
     if (typeof options === "function") {
-      return await this.methodMissing("changeTable", tableName, {}, options);
+      return (await this.methodMissing("changeTable", tableName, {}, options)) as T | undefined;
     } else {
-      return await this.methodMissing("changeTable", tableName, options ?? {}, fn);
+      return (await this.methodMissing("changeTable", tableName, options ?? {}, fn)) as
+        | T
+        | undefined;
     }
   }
 
@@ -859,12 +861,12 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
 
   async revert(
     ...migrationClasses: Array<MigrationClass | ((...args: never[]) => Promise<void>)>
-  ): Promise<void | undefined> {
+  ): Promise<unknown> {
     const block = (
       rbBlockGivenP(migrationClasses[migrationClasses.length - 1])
         ? migrationClasses.pop()
         : undefined
-    ) as (() => Promise<void>) | undefined;
+    ) as (() => Promise<unknown>) | undefined;
     if (migrationClasses.length !== 0) {
       await this.run(...([...migrationClasses].reverse() as MigrationClass[]), { revert: true });
     }
@@ -2019,13 +2021,13 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
     }
   }
 
-  override async changeTable(
+  override async changeTable<T>(
     ...args: [
       tableName: string,
-      options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
-      fn?: (t: TableOf<A>) => void | Promise<void>,
+      options?: ((t: TableOf<A>) => T | Promise<T>) | { bulk?: boolean },
+      fn?: (t: TableOf<A>) => T | Promise<T>,
     ]
-  ): Promise<unknown> {
+  ): Promise<T | undefined> {
     const [tableName, options, fn] = args;
     const block = typeof options === "function" ? options : fn;
     if (block === undefined) {

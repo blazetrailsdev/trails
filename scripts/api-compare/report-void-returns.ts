@@ -146,7 +146,9 @@ export function rubyReturnsBlock(rubyApi: ApiManifest): Set<string> {
       seen.add(m);
       return m.returnsBlockVia.some((chain) =>
         chain.every((callee) => {
-          const defs = (byName.get(callee) ?? []).filter((d) => d !== m);
+          const named = (byName.get(callee) ?? []).filter((d) => d !== m);
+          const local = named.filter((d) => d.file === m.file);
+          const defs = local.length > 0 ? local : named;
           return defs.length === 0 || defs.some((d) => answers(d, new Set(seen)));
         }),
       );

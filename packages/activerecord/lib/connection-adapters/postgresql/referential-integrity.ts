@@ -2,7 +2,7 @@ import "../../constants.postgresql-referential-integrity.generated.js";
 import { ActiveRecordError, InvalidForeignKey } from "../../errors.js";
 
 export interface ReferentialIntegrity {
-  disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<void>;
+  disableReferentialIntegrity(fn: () => Promise<unknown>): Promise<void>;
   checkAllForeignKeysValidBang(): Promise<void>;
 }
 

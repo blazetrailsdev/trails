@@ -331,6 +331,30 @@ module ActiveRecord
         yields_back { stores(&block) }
       end
 
+      def lists_dir(path)
+        Dir.foreach(path) { |f| yield f }
+      end
+
+      def deletes(parts)
+        parts.delete_if { |p| yield p }
+      end
+
+      def keeps(parts)
+        parts.keep_if { |p| yield p }
+      end
+
+      def defines_singleton(object, &block)
+        object.define_singleton_method(:x, &block)
+      end
+
+      def uploads(object, &block)
+        object.upload_stream(&block)
+      end
+
+      def pipelines(c)
+        c.pipelined { |pipe| yield pipe }
+      end
+
       def loops
         loop do
           yield 1
@@ -430,6 +454,20 @@ end
     expect(names).not.toContain("loops");
     expect(names).not.toContain("forwards_to_each_header");
     expect(names).not.toContain("each");
+  });
+
+  it("drops foreach, delete_if, keep_if, define_singleton_method, upload_stream and pipelined", () => {
+    const names = [...rubyReturnsBlock(rubyApi)].map((k) => k.split("\u0000")[2]);
+    for (const name of [
+      "lists_dir",
+      "deletes",
+      "keeps",
+      "defines_singleton",
+      "uploads",
+      "pipelines",
+    ]) {
+      expect(names).not.toContain(name);
+    }
   });
 
   it("descends into a final if, unless, case, begin and rescue arm, not ensure or an iterator", () => {
