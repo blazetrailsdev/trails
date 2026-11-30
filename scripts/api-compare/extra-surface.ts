@@ -3347,10 +3347,21 @@ export function buildReport(
         .map(allowKeyOf),
     );
   const isJsProtocolReceipt = (e: TaggedEntry): boolean =>
-    e.name === "call" ||
-    e.name === "toJSON" ||
-    e.name === "valueOf" ||
-    e.name.startsWith("[Symbol.");
+    (e.name === "call" ||
+      e.name === "toJSON" ||
+      e.name === "valueOf" ||
+      e.name.startsWith("[Symbol.")) &&
+    !Object.values({
+      ...ruby.packages[e.package]?.classes,
+      ...ruby.packages[e.package]?.modules,
+    }).some(
+      (info) =>
+        info.file !== undefined &&
+        rubyFileToTs(info.file, e.package) === e.tsFile &&
+        [...info.instanceMethods, ...info.classMethods].some(
+          (m) => rubyMethodToTs(m.name)?.includes(e.name) === true,
+        ),
+    );
   const staleTagged = tagged.filter(
     (e) =>
       !e.inherited &&

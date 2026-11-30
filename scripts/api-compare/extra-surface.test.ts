@@ -3416,11 +3416,26 @@ describe("buildReport — @noRailsEquivalent tags", () => {
     expect(report.tagged.matched).toBe(1);
   });
 
-  it("keeps a JS-protocol receipt on an allowed name, neither redundant nor stale", () => {
+  it("reports a JS-protocol receipt on a name its Ruby file defines as redundant", () => {
     const m = makeManifests("no counterpart");
     m.ruby.packages.activemodel.classes["ActiveModel::Foo"].instanceMethods[0].name = "call";
     const own = m.ts.packages.activemodel.classes.Foo.instanceMethods[0];
     own.name = "call";
+    own.noRailsEquivalent = "PERMANENT";
+    const report = run(m);
+    expect(report.tagged.redundant.map((e) => e.name)).toEqual(["call"]);
+  });
+
+  it("keeps a JS-protocol receipt on a name its Ruby file does not define", () => {
+    const m = makeManifests("no counterpart");
+    m.ruby.packages.activemodel.classes["ActiveModel::Foo"].includes = ["ActiveModel::Encoder"];
+    m.ruby.packages.activemodel.modules["ActiveModel::Encoder"] = rubyClass({
+      name: "Encoder",
+      file: "encoder.rb",
+      instance: [method("to_json")],
+    });
+    const own = m.ts.packages.activemodel.classes.Foo.instanceMethods[0];
+    own.name = "toJSON";
     own.noRailsEquivalent = "PERMANENT";
     const report = run(m);
     expect(report.tagged.redundant).toEqual([]);

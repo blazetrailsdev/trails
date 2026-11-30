@@ -17,11 +17,8 @@ export interface ToJsonWithActiveSupportEncoderHost {
   asJson(options?: EncodeOptions | null): unknown;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function toJSON(this: ToJsonWithActiveSupportEncoderHost, options: string): unknown;
-/** @noRailsEquivalent PERMANENT */
 function toJSON(this: ToJsonWithActiveSupportEncoderHost, options?: EncodeOptions | null): string;
-/** @noRailsEquivalent PERMANENT */
 function toJSON(
   this: ToJsonWithActiveSupportEncoderHost,
   options?: EncodeOptions | string | null,
@@ -36,7 +33,6 @@ function toJSON(
 export const ToJsonWithActiveSupportEncoder = { toJSON };
 
 export interface ToJsonWithActiveSupportEncoder {
-  /** @noRailsEquivalent PERMANENT */
   toJSON(options: string): unknown;
   toJSON(options?: EncodeOptions | null): string;
 }

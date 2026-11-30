@@ -37,7 +37,6 @@ export class TSETracker {
     return true;
   }
 
-  /** @noRailsEquivalent PERMANENT */
   static call(name: string, template: Template, viewPaths: PathSet | null = null): string[] {
     return new TSETracker(name, template, viewPaths).dependencies();
   }
