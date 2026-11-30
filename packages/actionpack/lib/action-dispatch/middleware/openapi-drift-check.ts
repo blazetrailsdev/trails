@@ -84,14 +84,14 @@ function firstDifference(
     const target = document.components?.schemas?.[name];
     return target === undefined ? null : firstDifference(document, target, value, pointer);
   }
-  const branches = (schema.oneOf ?? schema.anyOf) as Schema[] | undefined;
-  if (branches !== undefined) {
+  for (const keyword of ["oneOf", "anyOf"] as const) {
+    const branches = schema[keyword] as Schema[] | undefined;
+    if (branches === undefined) continue;
     const misses = branches.map((branch) => firstDifference(document, branch, value, pointer));
     const matches = misses.filter((miss) => miss == null).length;
-    if (!(schema.oneOf !== undefined ? matches === 1 : matches > 0)) {
-      if (matches > 1) return pointer;
-      return misses.sort((a, b) => b!.length - a!.length)[0] ?? null;
-    }
+    if (keyword === "oneOf" ? matches === 1 : matches > 0) continue;
+    if (matches > 1) return pointer;
+    return misses.sort((a, b) => b!.length - a!.length)[0] ?? null;
   }
   if ("const" in schema && schema.const !== value) return pointer;
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return pointer;
