@@ -51,6 +51,7 @@
   let lit = $state(0);
   let typed = $state(script.map(() => ""));
   let row = $state(0);
+  let js = $state(false);
 
   onMount(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,6 +84,7 @@
   });
 
   onMount(() => {
+    js = true;
     const els = document.querySelectorAll(".reveal");
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))),
@@ -98,7 +100,7 @@
   <meta name="description" content="trails is Rails' conventions written as native TypeScript: ESM, async/await, Temporal, Vite, pnpm and bun, SQLite on every runtime, and deploys wherever JavaScript runs." />
 </svelte:head>
 
-<div class="page">
+<div class="page" class:js>
   <div class="bg" aria-hidden="true">
     <div class="grid-lines"></div>
     <div class="blob b1"></div>
@@ -271,8 +273,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .small { font-size: 20px; line-height: 1.55; max-width: 860px; margin: 1rem auto 0; color: var(--muted); }
   .fine { font-size: 14px; line-height: 1.5; max-width: 760px; margin: 1.5rem auto 0; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-  /* Background */
   .bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
   .grid-lines { position: absolute; inset: -50% -10% 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px; mask: radial-gradient(ellipse 70% 40% at 50% 12%, #000 10%, transparent 75%); transform: perspective(700px) rotateX(55deg); transform-origin: top; animation: drift 18s linear infinite; }
   .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.45; mix-blend-mode: screen; }
@@ -288,8 +288,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(-4200px); opacity: 0; } }
   @keyframes blink { 50% { opacity: 0; } }
   @keyframes pop { from { background: rgb(242 176 30 / 0.35); } }
-
-  /* Nav */
   .nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; padding: 20px 40px; }
   .nav ul { display: flex; gap: 32px; list-style: none; margin: 0; padding: 0; font-size: 15px; font-weight: 600; }
   .nav a { text-decoration: none; color: var(--muted); }
@@ -300,8 +298,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .blaze { color: var(--orange); }
   .trails { position: relative; display: inline-block; padding-bottom: 0.16em; }
   .trails::after { content: ""; position: absolute; left: 0; right: 0.04em; bottom: -0.02em; height: 0.16em; background: var(--mango); -webkit-mask: var(--bt-wordmark-underline) center / 100% 100% no-repeat; mask: var(--bt-wordmark-underline) center / 100% 100% no-repeat; }
-
-  /* Hero */
   .hero { padding: 70px 24px 110px; }
   .eyebrow { display: inline-block; font: 600 13px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mango); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 28px; background: rgb(242 176 30 / 0.06); }
   .lede { font-size: 24px; line-height: 1.4; max-width: 720px; margin: 28px auto 48px; color: var(--muted); }
@@ -318,8 +314,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .runtimes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; padding: 0; margin: 44px auto 0; max-width: 900px; }
   .runtimes li { font: 600 14px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); transition: all 0.4s ease; }
   .runtimes li.on { color: #1a0f08; background: var(--mango); border-color: var(--mango); box-shadow: 0 0 24px rgb(242 176 30 / 0.55); transform: translateY(-2px); }
-
-  /* Sections */
   section { padding: 100px 24px; }
   .statement { max-width: 1000px; margin: 0 auto; }
   .features { display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); justify-content: center; gap: 28px; text-align: left; }
@@ -357,15 +351,13 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .foot { padding: 50px 24px; font-size: 13px; border-top: 1px solid var(--line); }
   .foot ul { display: flex; justify-content: center; gap: 28px; list-style: none; margin: 0 0 12px; padding: 0; }
   .foot p { margin: 0 auto; max-width: 900px; color: var(--muted); }
-
-  /* Scroll reveal: only hidden once JS has marked it observable. */
-  .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.7s ease, transform 0.7s ease; }
-  .reveal:global(.in) { opacity: 1; transform: none; }
-  .card.reveal:global(.in):hover { transform: translateY(-6px) rotate(-0.4deg); }
+  .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  .js .reveal:global(.in) { opacity: 1; transform: none; }
+  .js .card.reveal:global(.in):hover { transform: translateY(-6px) rotate(-0.4deg); }
 
   @media (prefers-reduced-motion: reduce) {
     .page *, .page *::before, .page *::after { animation: none !important; transition: none !important; }
-    .reveal { opacity: 1; transform: none; }
+    .js .reveal { opacity: 1; transform: none; }
     .spark { display: none; }
   }
 
