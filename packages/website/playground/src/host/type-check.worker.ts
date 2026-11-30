@@ -6,5 +6,5 @@ self.onmessage = async (
 ) => {
   checker ??= import(/* @vite-ignore */ event.data.checker);
   const { typeProblems } = await checker;
-  self.postMessage(typeProblems(await declarations, event.data.files));
+  self.postMessage(await typeProblems(await declarations, event.data.files));
 };

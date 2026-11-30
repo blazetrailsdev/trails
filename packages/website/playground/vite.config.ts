@@ -30,6 +30,13 @@ function trailsTypeCheckUrl(): Plugin {
   };
 }
 
+/**
+ * Modules only the editor loads, emitted as `assets/editor-*` so a phone, which
+ * shows no editor, neither loads nor precaches them: Monaco, and the type
+ * checker with the model virtualizer it runs.
+ */
+const EDITOR_ONLY = ["/monaco-editor/", "/src/host/type-check.ts", "/activerecord-cli/"];
+
 const DECLARATIONS = "\0trails-declarations";
 
 function trailsDeclarations(): Plugin {
@@ -44,13 +51,32 @@ function trailsDeclarations(): Plugin {
 export default defineConfig(
   mergeConfig(runtimeConfig("@blazetrails/browser-runtime > "), {
     plugins: [trailsTypeCheckUrl(), trailsDeclarations()],
-    worker: { plugins: () => [trailsDeclarations()] },
+    resolve: {
+      alias: {
+        "typescript/unstable/ast": resolve("src/host/model-types/ast.ts"),
+        "typescript/unstable/sync": resolve("src/host/model-types/sync.ts"),
+      },
+    },
+    worker: {
+      plugins: () => [trailsDeclarations()],
+      rollupOptions: {
+        output: {
+          entryFileNames: "assets/editor-[name]-[hash].js",
+          chunkFileNames: "assets/editor-[name]-[hash].js",
+        },
+      },
+    },
     build: {
+      modulePreload: {
+        // The type checker runs in a worker, which has no `document` to preload into.
+        resolveDependencies: (_file: string, deps: string[], { hostId }: { hostId: string }) =>
+          hostId.includes("type-check") ? [] : deps,
+      },
       rollupOptions: {
         input: { index: resolve("index.html"), runtime: resolve("runtime.html") },
         output: {
           chunkFileNames: (chunk: { moduleIds: string[] }) =>
-            chunk.moduleIds.some((id) => id.includes("/monaco-editor/"))
+            chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
               ? "assets/editor-[name]-[hash].js"
               : "assets/[name]-[hash].js",
         },

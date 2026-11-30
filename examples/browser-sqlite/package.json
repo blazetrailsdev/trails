@@ -8,16 +8,18 @@
     "dev": "vite web",
     "build": "vite build web",
     "smoke": "pnpm --filter @blazetrails/trailties run build:templates && node scripts/smoke.mjs",
-    "typecheck": "tsc --noEmit -p web/tsconfig.json"
+    "typecheck": "trails-tsc --schema db/schema.ts --noEmit -p web/tsconfig.json"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/browser-runtime": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/activerecord-cli": "workspace:*",
     "playwright": "1.60.0",
     "vite": "^6.0.0"
   }

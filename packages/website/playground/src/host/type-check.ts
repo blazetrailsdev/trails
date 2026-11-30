@@ -1,5 +1,15 @@
+import "./model-types/fs.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
+import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
+
+/**
+ * The model virtualizer, loaded once `./model-types/fs.ts` has given
+ * ActiveSupport, which it imports, a filesystem: a static import would let the
+ * bundler evaluate ActiveSupport's chunk first.
+ */
+const virtualizer = import("./model-types/virtualizer.ts");
+let modelTypes: Awaited<typeof virtualizer>;
 
 export type TypeProblem = {
   path: string;
@@ -145,6 +155,73 @@ function viewScope(files: Record<string, string>, path: string): TseScope {
   return { view: view.join(" & "), resolved: false };
 }
 
+const SCHEMA = "/db/schema.ts";
+const MODELS = "/app/models/";
+
+/** Each model, as `trails-tsc` checks it: its attribute, association and scope declarations written in from `db/schema.ts`. */
+const models = new Map<
+  string,
+  { source: string; context: string; text: string; deltas: readonly LineDelta[] }
+>();
+
+/**
+ * The models under `app/models/`, by class name, and the classes a model can
+ * extend: `Base` and every class there that descends from it. `trails-tsc`
+ * asks its checker; the playground reads the `extends` clauses.
+ */
+function modelClasses(files: Record<string, string>): {
+  baseNames: string[];
+  registry: Map<string, string>;
+} {
+  const parents = new Map<string, [parent: string, path: string]>();
+  for (const [path, text] of Object.entries(files)) {
+    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
+    for (const m of text.matchAll(/\bclass\s+([\w$]+)\s+extends\s+([\w$.]+)/gu)) {
+      parents.set(m[1], [m[2].split(".").at(-1)!, path]);
+    }
+  }
+  const names = new Set(["Base"]);
+  const registry = new Map<string, string>();
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [name, [parent, path]] of parents) {
+      if (!names.has(parent) || names.has(name)) continue;
+      names.add(name);
+      registry.set(name, path);
+      grew = true;
+    }
+  }
+  return { baseNames: [...names], registry };
+}
+
+function virtualizeModels(files: Record<string, string>, out: Record<string, string>): void {
+  const { baseNames, registry } = modelClasses(files);
+  const schema = files[SCHEMA] ?? "";
+  const context = `${schema}\0${[...registry].join("\0")}`;
+  let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  for (const [path, text] of Object.entries(files)) {
+    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
+    let model = models.get(path);
+    if (model?.source !== text || model.context !== context) {
+      try {
+        columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
+        const { text: code, deltas } = modelTypes.virtualize(text, path, {
+          baseNames,
+          prependImports: modelTypes.resolveAutoImports(text, path, registry, baseNames),
+          schemaColumnsByTable: columns,
+        });
+        model = { source: text, context, text: code, deltas };
+      } catch {
+        models.delete(path);
+        continue;
+      }
+      models.set(path, model);
+    }
+    out[path] = model.text;
+  }
+  for (const key of models.keys()) if (!(key in files)) models.delete(key);
+}
+
 function virtualize(files: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [path, text] of Object.entries(files)) {
@@ -164,6 +241,7 @@ function virtualize(files: Record<string, string>): Record<string, string> {
     } else out[`${path}.ts`] = app[`${path}.ts`]!;
   }
   for (const key of views.keys()) if (!(key in out)) views.delete(key);
+  virtualizeModels(files, out);
   return out;
 }
 
@@ -196,10 +274,11 @@ function viewPosition(
  * them alongside. Syntax errors are left to the runtime, which stops the boot
  * on them. A view is checked as the module `trails-tsc` virtualizes it to.
  */
-export function typeProblems(
+export async function typeProblems(
   declarationFiles: Record<string, string>,
   files: Record<string, string>,
-): TypeProblem[] {
+): Promise<TypeProblem[]> {
+  modelTypes ??= await virtualizer;
   declarations = declarationFiles;
   const next = virtualize(files);
   for (const [path, text] of Object.entries(next)) {
@@ -216,9 +295,15 @@ export function typeProblems(
           if (d.file?.fileName !== path) return [];
           const generated = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
           const view = views.get(path);
+          const model = models.get(path);
+          const modelLine = model && modelTypes.remapLine(generated.line + 1, model.deltas);
           const at = view
             ? viewPosition(view.mappings, generated.line, generated.character)
-            : generated;
+            : model
+              ? modelLine == null
+                ? null
+                : { line: modelLine - 1, character: generated.character }
+              : generated;
           if (!at) return [];
           return {
             path: view ? path.slice(0, -3) : path,

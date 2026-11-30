@@ -202,10 +202,10 @@ try {
   const model = await source();
   await type(model.replace("export class Post", "export clas Post"));
   await page
-    .locator("#overlay", { hasText: "/app/models/post.ts:6:" })
+    .locator("#overlay", { hasText: "/app/models/post.ts:4:" })
     .waitFor({ timeout: 30_000 });
   if ((await status.getAttribute("data-state")) !== "error") throw new Error("status is not red");
-  await page.locator("#problems", { hasText: "Line 6" }).waitFor();
+  await page.locator("#problems", { hasText: "Line 4" }).waitFor();
   await shot("syntax-error");
   await type(model);
   await page.locator("#overlay").waitFor({ state: "hidden", timeout: 30_000 });
@@ -214,7 +214,7 @@ try {
 
   await type(model.replace("export class Post", 'const typo: number = "x";\nexport class Post'));
   await page
-    .locator("#problems button.warning", { hasText: "Line 6: Type 'string' is not assignable" })
+    .locator("#problems button.warning", { hasText: "Line 4: Type 'string' is not assignable" })
     .waitFor({ timeout: 60_000 });
   await page.locator("#code .squiggly-warning").first().waitFor();
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
@@ -368,7 +368,9 @@ try {
 
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
   const monacoRequests = [];
+  const checkerRequests = [];
   phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
+  phone.on("request", (r) => /type-check(?!-url)/.test(r.url()) && checkerRequests.push(r.url()));
   const small = await phone.newPage();
   await small.goto(url);
   await small
@@ -395,7 +397,10 @@ try {
   }
   await phone.close();
   if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
-  console.log("a phone boots the app without loading Monaco");
+  if (checkerRequests.length) {
+    throw new Error(`a phone loaded the type checker: ${checkerRequests[0]}`);
+  }
+  console.log("a phone boots the app without loading Monaco or the type checker");
 
   for (const [stub, expected] of [
     [

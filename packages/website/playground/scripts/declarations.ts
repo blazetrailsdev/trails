@@ -6,6 +6,9 @@ import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
 
+/** The adapter type `db/schema.ts` names, as SQLite's `SchemaDumper` writes it after a migration. */
+const SCHEMA_ADAPTER = "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
+
 type Manifest = { name: string; dependencies?: Record<string, string> };
 
 const printer = ts.createPrinter({ removeComments: true });
@@ -150,7 +153,9 @@ export async function declarationFiles(): Promise<Record<string, string>> {
     return target ? new URL(target, `file://${pkg.root}`).pathname : null;
   };
   const files: Record<string, string> = {};
-  const queue = PACKAGE_NAMES.map(resolveBare).filter((p): p is string => p !== null);
+  const queue = [...PACKAGE_NAMES, SCHEMA_ADAPTER]
+    .map(resolveBare)
+    .filter((p): p is string => p !== null);
   const visited = new Set<string>();
   while (queue.length) {
     const path = queue.pop()!;

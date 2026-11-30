@@ -13,6 +13,9 @@ Around that loop the page has:
   tree and in the editor's gutter; a template that does not compile says which one
 - **A console line**: `await Post.count()` runs in the booted app with every model in scope, as
   `trails console` does
+- **Type checking as `trails-tsc` does it**: a model declares no attributes, associations or
+  scopes; the checker writes them in from `db/schema.ts`, which the runtime dumps after every
+  migration, as `db:migrate` does. Phones, which show no editor, load no checker
 - **A database tab**: each table and its rows, read from the same SQLite database
 - **Routes**: the preview's Routes button opens `/trails/info/routes`
 - **One app per tab**: each tab runs its own runtime, and a preview keeps working after the

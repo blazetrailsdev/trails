@@ -105,7 +105,9 @@ let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
+/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(): void {
+  if (!wide.matches) return;
   if (!checker) {
     checker = new Worker(new URL("./type-check.worker.ts", import.meta.url), { type: "module" });
     checker.onmessage = (event: MessageEvent<Problem[]>) => {
@@ -336,6 +338,7 @@ async function loadEditor(): Promise<void> {
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+  if (wide.matches && !checker) checkTypes();
 }
 wide.addEventListener("change", onWiden);
 
@@ -731,6 +734,13 @@ addEventListener("message", (event: MessageEvent) => {
     case "tmp":
       tmp = { ...tmp, [data.path!]: data.text! };
       store(TMP_KEY, JSON.stringify(tmp));
+      break;
+    case "schema":
+      if (files[data.path!] === data.text) break;
+      files[data.path!] = data.text!;
+      saveFiles();
+      renderTree();
+      checkTypes();
       break;
     case "cookies":
       cookies = data.cookies!;
