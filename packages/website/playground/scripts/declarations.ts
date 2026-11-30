@@ -54,6 +54,40 @@ function exportTypes(pkg: Package, subpath: string): string | null {
   return null;
 }
 
+/**
+ * The module specifiers a declaration file names. `ts.preProcessFile` misses
+ * `export * as X from`, so the specifiers are read off the syntax tree.
+ */
+export function moduleSpecifiers(path: string, text: string): string[] {
+  const specs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specs.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal)
+    ) {
+      specs.push(node.argument.literal.text);
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference) &&
+      ts.isStringLiteral(node.moduleReference.expression)
+    ) {
+      specs.push(node.moduleReference.expression.text);
+    } else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
+      specs.push(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false));
+  return specs;
+}
+
 async function exists(path: string): Promise<boolean> {
   return stat(path).then(
     (s) => s.isFile(),
@@ -131,12 +165,11 @@ export async function declarationFiles(): Promise<Record<string, string>> {
       `${pkg.root}package.json`,
       "utf8",
     );
-    const info = ts.preProcessFile(text, true, true);
-    for (const ref of info.referencedFiles) {
+    for (const ref of ts.preProcessFile(text, false, false).referencedFiles) {
       const next = await relativeDeclaration(path, ref.fileName);
       if (next) queue.push(next);
     }
-    for (const { fileName: spec } of info.importedFiles) {
+    for (const spec of moduleSpecifiers(path, text)) {
       const next = spec.startsWith(".") ? await relativeDeclaration(path, spec) : resolveBare(spec);
       if (next) queue.push(next);
     }
