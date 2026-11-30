@@ -4,7 +4,8 @@ import "./jwa/ecdsa.js";
 import "./jwa/hmac.js";
 import "./jwa/none.js";
 import { SignerContext } from "./jwa/signer-context.js";
-import { rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { rbFArray, rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { JWA as SigningAlgorithmJWA, SigningAlgorithm } from "./jwa/signing-algorithm.js";
 import "./jwa/unsupported.js";
 import "./jwa/verifier-context.js";
@@ -31,13 +32,10 @@ export const JWA = {
     algorithms: unknown;
     preferredAlgorithm: string;
   }): SigningAlgorithm[] {
-    const list = (
-      algorithms == null ? [] : Array.isArray(algorithms) ? algorithms : [algorithms]
-    ).map((alg) => JWA.resolve(alg));
-    return [
-      ...list.filter((alg) => alg.isValidAlg(preferredAlgorithm)),
-      ...list.filter((alg) => !alg.isValidAlg(preferredAlgorithm)),
-    ];
+    return partition(
+      rbFArray(algorithms).map((alg) => JWA.resolve(alg as string | SigningAlgorithm)),
+      (alg) => alg.isValidAlg(preferredAlgorithm),
+    ).flat();
   },
 
   createSigner({

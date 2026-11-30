@@ -12,20 +12,10 @@ const MIN_KEY_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
   HS512: 64,
 });
 
-export const SecurityUtils = {
-  fixedLengthSecureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
-    return OpenSSL.fixedLengthSecureCompare(a, b);
-  },
-
-  secureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
-    return rbStrBytesize(a) === rbStrBytesize(b) && SecurityUtils.fixedLengthSecureCompare(a, b);
-  },
-};
-
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Hmac {
   static readonly MIN_KEY_LENGTHS = MIN_KEY_LENGTHS;
-  static readonly SecurityUtils = SecurityUtils;
+  declare static readonly SecurityUtils: typeof SecurityUtils;
 
   readonly alg: string;
 
@@ -81,6 +71,18 @@ export class Hmac {
     return null;
   }
 }
+
+const SecurityUtils = {
+  fixedLengthSecureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
+    return OpenSSL.fixedLengthSecureCompare(a, b);
+  },
+
+  secureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
+    return rbStrBytesize(a) === rbStrBytesize(b) && SecurityUtils.fixedLengthSecureCompare(a, b);
+  },
+};
+
+Object.defineProperty(Hmac, "SecurityUtils", { value: SecurityUtils });
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
 export interface Hmac extends SigningAlgorithm {}

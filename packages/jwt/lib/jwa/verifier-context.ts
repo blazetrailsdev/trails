@@ -1,4 +1,5 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
+import { rbFArray } from "@blazetrails/ruby-compat";
 import type { SigningAlgorithm } from "./signing-algorithm.js";
 
 export class VerifierContext {
@@ -7,7 +8,7 @@ export class VerifierContext {
 
   constructor({ jwa, keys }: { jwa: SigningAlgorithm; keys: unknown }) {
     this.jwa = jwa;
-    this.keys = keys == null ? [] : Array.isArray(keys) ? keys : [keys];
+    this.keys = rbFArray(keys);
   }
 
   verify(kwargs: Record<string, unknown>): boolean {

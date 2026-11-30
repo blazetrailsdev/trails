@@ -20,10 +20,10 @@ export class None {
 }
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
-export interface None extends Omit<SigningAlgorithm, "sign"> {}
+export interface None extends SigningAlgorithm {}
 
 include(None, SigningAlgorithm);
 
-(None as typeof None & typeof SigningAlgorithm.ClassMethods).registerAlgorithm(new None() as never);
+(None as typeof None & typeof SigningAlgorithm.ClassMethods).registerAlgorithm(new None());
 
 JWTJWASeat.None = None;

@@ -8,7 +8,7 @@ import { JSON } from "./json.js";
 export class Token {
   readonly header: Record<string, unknown>;
   readonly payload: unknown;
-  private _signature?: Uint8Array;
+  private _signature?: Uint8Array | string;
   private _encodedSignature?: string;
   private _encodedHeader?: string;
   private _encodedPayload?: string;
@@ -28,7 +28,7 @@ export class Token {
   }
 
   /** @inventedArm from — CONVERGEABLE base64-decoders-answer-uint8array */
-  signature(): Uint8Array {
+  signature(): Uint8Array | string {
     return (this._signature ??= Uint8Array.from(
       Base64.urlDecode(this.encodedSignature() || ""),
       (c) => c.charCodeAt(0),
@@ -53,7 +53,7 @@ export class Token {
 
   jwt(): string {
     if (this._jwt === undefined) {
-      if (!this._signature) throw new EncodeError("Token is not signed");
+      if (this._signature == null) throw new EncodeError("Token is not signed");
       this._jwt = [
         this.encodedHeader(),
         this._detachedPayload ? "" : this.encodedPayload(),
@@ -71,7 +71,7 @@ export class Token {
   }
 
   signBang({ key, algorithm }: { key: unknown; algorithm: string }): null {
-    if (this._signature) throw new EncodeError("Token already signed");
+    if (this._signature != null) throw new EncodeError("Token already signed");
 
     const signer = JWA.createSigner({ algorithm, key });
     for (const [k, v] of Object.entries(signer.jwa.header())) {
