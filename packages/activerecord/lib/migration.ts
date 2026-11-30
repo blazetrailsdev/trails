@@ -901,13 +901,14 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     }
   }
 
-  async reversible(fn: (dir: ReversibleBlockHelper) => void | Promise<void>): Promise<void> {
+  async reversible(fn: (dir: ReversibleBlockHelper) => unknown): Promise<unknown> {
     const helper = new ReversibleBlockHelper(this.isReverting());
-    await this.executeBlock(async () => fn(helper));
+    return await this.executeBlock(async () => fn(helper));
   }
 
-  async upOnly(block: () => Promise<void>): Promise<void> {
-    if (!this.isReverting()) await this.executeBlock(block);
+  async upOnly(block: () => Promise<unknown>): Promise<unknown> {
+    if (!this.isReverting()) return await this.executeBlock(block);
+    return null;
   }
 
   async migrate(direction: "up" | "down"): Promise<void> {
@@ -1270,13 +1271,12 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   /** @internal */
-  async executeBlock(fn: () => Promise<void>): Promise<void> {
+  async executeBlock(fn: () => Promise<unknown>): Promise<unknown> {
     const connection = (await this.connection) as unknown as Record<string, unknown>;
     if (typeof connection["executeBlock"] === "function") {
-      await this.methodMissing("executeBlock", fn);
-      return;
+      return await this.methodMissing("executeBlock", fn);
     }
-    await fn();
+    return await fn();
   }
 
   /** @internal */

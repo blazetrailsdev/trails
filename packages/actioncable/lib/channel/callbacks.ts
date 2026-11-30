@@ -11,25 +11,34 @@ interface CallbacksClass {
 }
 
 interface CallbacksClassMethodsHost {
-  setCallback(name: string, ...filterList: FilterListEntry[]): void;
+  setCallback(name: string, ...filterList: FilterListEntry[]): unknown[];
 }
 
 export class ClassMethods {
-  static beforeSubscribe(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("subscribe", "before", ...methods);
+  static beforeSubscribe(
+    this: CallbacksClassMethodsHost,
+    ...methods: FilterListEntry[]
+  ): unknown[] {
+    return this.setCallback("subscribe", "before", ...methods);
   }
 
-  static afterSubscribe(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("subscribe", "after", ...methods);
+  static afterSubscribe(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): unknown[] {
+    return this.setCallback("subscribe", "after", ...methods);
   }
   static onSubscribe = ClassMethods.afterSubscribe;
 
-  static beforeUnsubscribe(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("unsubscribe", "before", ...methods);
+  static beforeUnsubscribe(
+    this: CallbacksClassMethodsHost,
+    ...methods: FilterListEntry[]
+  ): unknown[] {
+    return this.setCallback("unsubscribe", "before", ...methods);
   }
 
-  static afterUnsubscribe(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("unsubscribe", "after", ...methods);
+  static afterUnsubscribe(
+    this: CallbacksClassMethodsHost,
+    ...methods: FilterListEntry[]
+  ): unknown[] {
+    return this.setCallback("unsubscribe", "after", ...methods);
   }
   static onUnsubscribe = ClassMethods.afterUnsubscribe;
 }

@@ -222,11 +222,11 @@ export class NullTransaction {
     return false;
   }
 
-  beforeCommit(fn?: () => void | Promise<void>): void | Promise<void> {
+  beforeCommit<R>(fn?: () => R): R | undefined {
     if (fn) return fn();
   }
 
-  afterCommit(fn?: () => void | Promise<void>): void | Promise<void> {
+  afterCommit<R>(fn?: () => R): R | undefined {
     if (fn) return fn();
   }
 
@@ -355,28 +355,31 @@ export class Transaction {
     }
   }
 
-  beforeCommit(fn: () => void | Promise<void>): void {
+  beforeCommit(fn: () => void | Promise<void>): Callback[] {
     if (this.state.finalized) {
       throw new ActiveRecordError("Cannot register callbacks on a finalized transaction");
     }
     if (!this._callbacks) this._callbacks = [];
     this._callbacks.push(new Callback("before_commit", fn));
+    return this._callbacks;
   }
 
-  afterCommit(fn: () => void | Promise<void>): void {
+  afterCommit(fn: () => void | Promise<void>): Callback[] {
     if (this.state.finalized) {
       throw new ActiveRecordError("Cannot register callbacks on a finalized transaction");
     }
     if (!this._callbacks) this._callbacks = [];
     this._callbacks.push(new Callback("after_commit", fn));
+    return this._callbacks;
   }
 
-  afterRollback(fn: () => void | Promise<void>): void {
+  afterRollback(fn: () => void | Promise<void>): Callback[] {
     if (this.state.finalized) {
       throw new ActiveRecordError("Cannot register callbacks on a finalized transaction");
     }
     if (!this._callbacks) this._callbacks = [];
     this._callbacks.push(new Callback("after_rollback", fn));
+    return this._callbacks;
   }
 
   get records(): TransactionRecord[] | null {
