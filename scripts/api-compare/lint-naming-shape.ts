@@ -27,7 +27,13 @@ import { extractPackage } from "./extract-ts-api.js";
 import { labelNamingShapes } from "./naming-shape.js";
 
 /** Package directories the gate holds. Only grows: a package joins at 0. */
-export const ENROLLED: readonly string[] = ["activerecord", "actionpack", "actionview"];
+export const ENROLLED: readonly string[] = [
+  "activerecord",
+  "actionpack",
+  "actionview",
+  "activemodel",
+  "activesupport",
+];
 
 export const DIMENSIONS = [
   "invented",

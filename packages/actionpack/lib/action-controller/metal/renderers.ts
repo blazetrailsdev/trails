@@ -37,6 +37,7 @@ export interface RenderersHost {
   contentType: string | null;
   readonly mediaType: string | undefined;
   readonly _renderers: ReadonlySet<string>;
+  /** @internal */
   _processOptions(options: Record<string, unknown>): unknown;
   _renderToBodyWithRenderer(options: Record<string, unknown>): unknown;
 }

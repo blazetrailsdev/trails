@@ -36,6 +36,7 @@ import * as MinitestAssertions from "./assertions.js";
 export class Assertion extends Error {
   override name = "Assertion";
 
+  /** @noRailsEquivalent PERMANENT */
   static [Symbol.hasInstance](instance: unknown): boolean {
     if (Function.prototype[Symbol.hasInstance].call(this, instance)) return true;
     return (

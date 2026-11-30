@@ -6,7 +6,9 @@ import { Range } from "@blazetrails/ruby-compat/range";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 
 export interface ValidatesHost {
+  /** @internal */
   _validatesDefaultKeys(): string[];
+  /** @internal */
   _parseValidatesOptions(options: unknown): Record<string, unknown>;
   validates(...args: unknown[]): void;
   validatesWith(...args: unknown[]): void;

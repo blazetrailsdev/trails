@@ -51,6 +51,7 @@ export class ExecutionWrapper {
     this.defineCallbacks("complete");
   }
 
+  /** @internal */
   static _activeKey?: symbol;
 
   #_hookState?: Map<ExecutionHook, unknown>;

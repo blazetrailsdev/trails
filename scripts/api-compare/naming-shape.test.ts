@@ -66,6 +66,11 @@ describe("nameShape", () => {
     expect(nameShape({ name: "then" }, pairing())).toBe("plain");
   });
 
+  it("labels a JS protocol name that pairs with a Ruby method plain, as a ported method", () => {
+    expect(nameShape({ name: "call", isStatic: true }, pairing({ call: false }))).toBe("plain");
+    expect(nameShape({ name: "toJSON" }, pairing({ to_json: false }))).toBe("plain");
+  });
+
   it("labels snake_case declaration names snake", () => {
     expect(nameShape({ name: "find_by" }, pairing())).toBe("snake");
     expect(nameShape({ name: "findBy" }, pairing())).toBe("plain");

@@ -13,6 +13,7 @@ export interface RendererController {
     setResponseBang(response: Response): void;
     renderToString(...args: unknown[]): unknown;
   };
+  /** @internal */
   _routes?: { defaultEnv(): Env; defaultUrlOptions: Record<string, unknown> } | null;
   makeResponseBang(request: Request): Promise<Response>;
 }

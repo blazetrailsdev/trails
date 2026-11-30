@@ -64,6 +64,7 @@ export interface ValidationsInternalsHost<TBase extends object = object> {
   errors: Errors<TBase>;
   /** @internal */
   _errors?: Errors<TBase>;
+  /** @internal */
   _validationContext: string | string[] | null;
   /** @internal */
   _contextForValidation?: ValidationContext;
