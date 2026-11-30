@@ -7,9 +7,6 @@ const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const script = `
 const { Base } = await import("@blazetrails/activerecord");
 await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
-await Base.withConnection((c) =>
-  c.execute("CREATE TABLE active_storage_blobs (id integer primary key, key varchar)"),
-);
 const { Blob } = await import("@blazetrails/activestorage");
 console.log(Blob.tableName);
 `;
