@@ -449,6 +449,34 @@ end
     expect(names).toContain("forwards_to_yielder");
   });
 
+  it("resolves a callee in the caller's own file before the rest of the package", () => {
+    const manifest = (localAnswers: boolean): ApiManifest =>
+      ({
+        packages: {
+          activerecord: {
+            fileFunctions: {
+              x: [
+                {
+                  name: "forwards",
+                  file: "a.rb",
+                  returnsBlock: true,
+                  returnsBlockVia: [["helper"]],
+                },
+                { name: "helper", file: "a.rb", returnsBlock: localAnswers },
+                { name: "helper", file: "b.rb", returnsBlock: !localAnswers },
+              ],
+            },
+          },
+        },
+      }) as unknown as ApiManifest;
+    const names = (localAnswers: boolean) =>
+      [...rubyReturnsBlock(manifest(localAnswers))].map((k) =>
+        k.split("\u0000").slice(1).join(":"),
+      );
+    expect(names(false)).not.toContain("a.rb:forwards");
+    expect(names(true)).toContain("a.rb:forwards");
+  });
+
   it("drops loop, an each_ call and a method named each", () => {
     const names = [...rubyReturnsBlock(rubyApi)].map((k) => k.split("\u0000")[2]);
     expect(names).not.toContain("loops");
