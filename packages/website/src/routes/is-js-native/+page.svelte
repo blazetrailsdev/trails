@@ -37,6 +37,13 @@
     { out: "      create      app/views/posts/show.html.tse" },
     { out: "      create      app/views/posts/_form.html.tse" },
     { out: "      create      test/system/posts.test.ts" },
+    { cmd: "trails db:create db:migrate db:test:prepare" },
+    { out: "Created database 'storage/development.sqlite3'" },
+    { out: "Created database 'storage/test.sqlite3'" },
+    { out: "== 20261130155147 CreatePosts: migrating ======================" },
+    { out: '-- createTable("posts")' },
+    { out: "   -> 0.0041s" },
+    { out: "== 20261130155147 CreatePosts: migrated (0.0060s) =============" },
     { cmd: "trails server" },
   ];
 
@@ -161,7 +168,7 @@
     <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
     <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
-    <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, then trails new blog, then trails generate scaffold Post title:string body:text, which creates a migration, model, route, controller, views and tests, then trails server.">
+    <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, then trails new blog, then trails generate scaffold Post title:string body:text, which creates a migration, model, route, controller, views and tests, then trails db:create db:migrate db:test:prepare, which creates the development and test SQLite databases and runs the CreatePosts migration, then trails server.">
       <div class="bar"><i></i><i></i><i></i><span>~/code</span></div>
       <pre>{#each script as l, i}{#if typed[i]}<span class={l.cmd ? "cmd" : "out"}>{#if l.cmd}<b>$</b> {/if}{typed[i]}{#if row === i}<span class="caret"></span>{/if}</span>
 {/if}{/each}{#if row >= script.length}<span class="cmd"><b>$</b> <span class="caret"></span></span>{/if}</pre>
@@ -362,7 +369,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .bar i:first-child { background: var(--orange); }
   .bar i:nth-child(2) { background: var(--mango); }
   .bar span { margin-left: 8px; font: 12px var(--mono); color: var(--muted); }
-  .term pre { margin: 0; padding: 20px 22px 24px; min-height: 520px; font: 15px/1.75 var(--mono); white-space: pre-wrap; }
+  .term pre { margin: 0; padding: 20px 22px 24px; min-height: 700px; font: 15px/1.75 var(--mono); white-space: pre-wrap; }
   .term .cmd b { color: var(--mango); font-weight: 400; }
   .term .out { color: var(--muted); }
   .caret { display: inline-block; width: 9px; height: 1.1em; vertical-align: -0.2em; background: var(--orange); animation: blink 1s steps(1) infinite; }
