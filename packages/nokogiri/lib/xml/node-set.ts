@@ -14,6 +14,10 @@ export class NodeSet implements Iterable<Node> {
   declare findAll: (block?: (node: Node) => unknown) => Node[];
   declare isInclude: (obj: unknown) => boolean;
   declare search: (...args: unknown[]) => NodeSet;
+  declare set: NodeSet["attr"];
+  declare attribute: NodeSet["attr"];
+  declare removeAttribute: NodeSet["removeAttr"];
+  declare toAry: NodeSet["toA"];
 
   static readonly IMPLIED_XPATH_CONTEXTS = [".//", "self::"] as const;
 
@@ -59,16 +63,29 @@ export class NodeSet implements Iterable<Node> {
     return this.last()!.after(datum);
   }
 
-  push(node: Node): this {
-    this._list.push(node);
-    return this;
+  css(...args: unknown[]): NodeSet {
+    const self = this as unknown as SearchableHost;
+    const [rules, handler, ns] = self.extractParams(args);
+    const paths = self.cssRulesToXpath(rules, ns);
+
+    return this._list.reduce(
+      (set, node) =>
+        set.plus(self.xpathInternal(node as unknown as SearchableHost, paths, handler, ns, null)),
+      new NodeSet(this.document),
+    );
   }
 
-  delete(node: Node): Node | null {
-    const i = this._list.indexOf(node);
-    if (i === -1) return null;
-    this._list.splice(i, 1);
-    return node;
+  xpath(...args: unknown[]): NodeSet {
+    const self = this as unknown as SearchableHost;
+    const [paths, handler, ns, binds] = self.extractParams(args);
+
+    return this._list.reduce(
+      (set, node) =>
+        set.plus(
+          self.xpathInternal(node as unknown as SearchableHost, paths, handler, ns, binds ?? null),
+        ),
+      new NodeSet(this.document),
+    );
   }
 
   at(...args: unknown[]): Node | undefined {
@@ -104,33 +121,27 @@ export class NodeSet implements Iterable<Node> {
     return this;
   }
 
-  set(
-    key: string | Record<string, unknown>,
-    value: unknown = null,
-    block?: (node: Node) => unknown,
-  ): unknown {
-    return this.attr(key, value, block);
-  }
-
-  attribute(
-    key: string | Record<string, unknown>,
-    value: unknown = null,
-    block?: (node: Node) => unknown,
-  ): unknown {
-    return this.attr(key, value, block);
-  }
-
   removeAttr(name: string): this {
     this.each((el) => el.delete(name));
     return this;
   }
 
-  removeAttribute(name: string): this {
-    return this.removeAttr(name);
+  /** @missingRailsArgs to_enum — PERMANENT */
+  each(block?: (node: Node) => void): this | Enumerator<Node> {
+    if (block === undefined) return toEnum(this, "each");
+
+    for (let x = 0; x <= this.length - 1; x++) {
+      block(this._list[x]);
+    }
+    return this;
   }
 
   get innerText(): string {
     return this.map((node) => node.innerText).join("");
+  }
+
+  get text(): string {
+    return this.innerText;
   }
 
   innerHtml(...args: unknown[]): string {
@@ -142,8 +153,28 @@ export class NodeSet implements Iterable<Node> {
     return this;
   }
 
-  toAry(): Node[] {
-    return this.toA();
+  /** @missingRailsArgs join — PERMANENT */
+  toString(): string {
+    return this.map((node) => node.toString()).join("");
+  }
+
+  /** @missingRailsArgs join — PERMANENT */
+  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+    return this.map((node) => node.toHtml(options)).join("");
+  }
+
+  /** @missingRailsArgs join — PERMANENT */
+  toXhtml(options: { saveWith?: number } = {}): string {
+    return this.map((x) => x.toXhtml(options)).join("");
+  }
+
+  /** @missingRailsArgs join — PERMANENT */
+  toXml(options: { saveWith?: number; encoding?: string | null } = {}): string {
+    return this.map((x) => x.toXml(options)).join("");
+  }
+
+  get size(): number {
+    return this.length;
   }
 
   pop(): Node | null {
@@ -174,31 +205,6 @@ export class NodeSet implements Iterable<Node> {
     return nodeSet;
   }
 
-  css(...args: unknown[]): NodeSet {
-    const self = this as unknown as SearchableHost;
-    const [rules, handler, ns] = self.extractParams(args);
-    const paths = self.cssRulesToXpath(rules, ns);
-
-    return this._list.reduce(
-      (set, node) =>
-        set.plus(self.xpathInternal(node as unknown as SearchableHost, paths, handler, ns, null)),
-      new NodeSet(this.document),
-    );
-  }
-
-  xpath(...args: unknown[]): NodeSet {
-    const self = this as unknown as SearchableHost;
-    const [paths, handler, ns, binds] = self.extractParams(args);
-
-    return this._list.reduce(
-      (set, node) =>
-        set.plus(
-          self.xpathInternal(node as unknown as SearchableHost, paths, handler, ns, binds ?? null),
-        ),
-      new NodeSet(this.document),
-    );
-  }
-
   plus(nodeSet: NodeSet): NodeSet {
     const list = [...this._list];
     for (const n2 of nodeSet) {
@@ -212,14 +218,20 @@ export class NodeSet implements Iterable<Node> {
     return new NodeSet(this.document, list);
   }
 
-  /** @missingRailsArgs to_enum — PERMANENT */
-  each(block?: (node: Node) => void): this | Enumerator<Node> {
-    if (block === undefined) return toEnum(this, "each");
+  deconstruct(): Node[] {
+    return this.toA();
+  }
 
-    for (let x = 0; x <= this.length - 1; x++) {
-      block(this._list[x]);
-    }
+  push(node: Node): this {
+    this._list.push(node);
     return this;
+  }
+
+  delete(node: Node): Node | null {
+    const i = this._list.indexOf(node);
+    if (i === -1) return null;
+    this._list.splice(i, 1);
+    return node;
   }
 
   unlink(): this {
@@ -235,10 +247,6 @@ export class NodeSet implements Iterable<Node> {
     return this._list.length;
   }
 
-  get size(): number {
-    return this.length;
-  }
-
   map<T>(fn: (node: Node) => T): T[] {
     return this._list.map(fn);
   }
@@ -250,35 +258,12 @@ export class NodeSet implements Iterable<Node> {
   toA(): Node[] {
     return [...this._list];
   }
-
-  deconstruct(): Node[] {
-    return this.toA();
-  }
-
-  get text(): string {
-    return this.innerText;
-  }
-
-  /** @missingRailsArgs join — PERMANENT */
-  toString(): string {
-    return this.map((node) => node.toString()).join("");
-  }
-
-  /** @missingRailsArgs join — PERMANENT */
-  toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
-    return this.map((node) => node.toHtml(options)).join("");
-  }
-
-  /** @missingRailsArgs join — PERMANENT */
-  toXhtml(options: { saveWith?: number } = {}): string {
-    return this.map((x) => x.toXhtml(options)).join("");
-  }
-
-  /** @missingRailsArgs join — PERMANENT */
-  toXml(options: { saveWith?: number; encoding?: string | null } = {}): string {
-    return this.map((x) => x.toXml(options)).join("");
-  }
 }
+
+NodeSet.prototype.set = NodeSet.prototype.attr;
+NodeSet.prototype.attribute = NodeSet.prototype.attr;
+NodeSet.prototype.removeAttribute = NodeSet.prototype.removeAttr;
+NodeSet.prototype.toAry = NodeSet.prototype.toA;
 
 include(NodeSet, Enumerable);
 include(NodeSet, Searchable);
