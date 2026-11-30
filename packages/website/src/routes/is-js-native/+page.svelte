@@ -376,7 +376,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .bar i:first-child { background: var(--orange); }
   .bar i:nth-child(2) { background: var(--mango); }
   .bar span { margin-left: 8px; font: 12px var(--mono); color: var(--muted); }
-  .term pre { margin: 0; padding: 20px 22px 24px; min-height: 800px; font: 15px/1.75 var(--mono); white-space: pre-wrap; font-variant-ligatures: none; }
+  .term pre { margin: 0; padding: 20px 22px 24px; min-height: calc(28 * 1.75em + 44px); font: 15px/1.75 var(--mono); white-space: pre; overflow-x: auto; font-variant-ligatures: none; }
   .term .cmd b { color: var(--mango); font-weight: 400; }
   .term .out { color: var(--muted); }
   .caret { display: inline-block; width: 9px; height: 1.1em; vertical-align: -0.2em; background: var(--orange); animation: blink 1s steps(1) infinite; }
@@ -448,6 +448,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
     .features, .cards, .code-pair { grid-template-columns: 1fr; }
     .panel { padding: 50px 20px; }
-    .term pre { font-size: 13px; }
+    .term pre { font-size: 12px; }
+    .nav a, .foot a { display: inline-block; padding: 4px 0; }
   }
 </style>

@@ -294,5 +294,6 @@
     .split > div + div { border-left: 0; border-top: 1px solid #4a3628; }
     .card { padding: 40px 24px; }
     .js-native a { font-size: 15px; gap: 8px; }
+    .nav a, .foot a, .announce a { display: inline-block; padding: 4px 0; }
   }
 </style>
