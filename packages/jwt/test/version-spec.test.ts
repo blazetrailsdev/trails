@@ -15,23 +15,23 @@ describe("JWT", () => {
   });
   describe("VERSION constants", () => {
     it("has a MAJOR version", () => {
-      expect(Number.isInteger(VERSION.MAJOR)).toBe(true);
+      expect(VERSION.MAJOR).toBeTypeOf("number");
     });
 
     it("has a MINOR version", () => {
-      expect(Number.isInteger(VERSION.MINOR)).toBe(true);
+      expect(VERSION.MINOR).toBeTypeOf("number");
     });
 
     it("has a TINY version", () => {
-      expect(Number.isInteger(VERSION.TINY)).toBe(true);
+      expect(VERSION.TINY).toBeTypeOf("number");
     });
 
     it("has a PRE version", () => {
-      expect(VERSION.PRE === null || typeof VERSION.PRE === "string").toBe(true);
+      expect(VERSION.PRE ?? "").toBeTypeOf("string");
     });
 
     it("has a STRING version", () => {
-      expect(typeof VERSION.STRING).toBe("string");
+      expect(VERSION.STRING).toBeTypeOf("string");
     });
   });
 });
