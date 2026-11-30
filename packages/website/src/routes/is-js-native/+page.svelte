@@ -5,6 +5,7 @@
   import "$lib/brand.css";
   import { base } from "$app/paths";
   import { onMount } from "svelte";
+  import { startFlowField } from "$lib/flow-field";
 
   const repo = "https://github.com/blazetrailsdev/trails";
   const tree = `${repo}/tree/main`;
@@ -52,6 +53,21 @@
   let typed = $state(script.map(() => ""));
   let row = $state(0);
   let js = $state(false);
+  let field;
+
+  onMount(() => {
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    let stop = startFlowField(field, mq.matches);
+    const restart = () => {
+      stop();
+      stop = startFlowField(field, mq.matches);
+    };
+    mq.addEventListener("change", restart);
+    return () => {
+      mq.removeEventListener("change", restart);
+      stop();
+    };
+  });
 
   onMount(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,12 +117,12 @@
 </svelte:head>
 
 <div class="page" class:js>
+  <canvas class="field" bind:this={field} aria-hidden="true"></canvas>
   <div class="bg" aria-hidden="true">
     <div class="grid-lines"></div>
     <div class="blob b1"></div>
     <div class="blob b2"></div>
     <div class="blob b3"></div>
-    {#each Array(18) as _, i}<span class="spark" style="--i:{i}"></span>{/each}
   </div>
 
   <nav class="nav">
@@ -120,8 +136,8 @@
 
   <header class="hero">
     <span class="eyebrow">trails is JS-native</span>
-    <h1>Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
-    <p class="lede">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
+    <h1 class="scrim">Rails&rsquo; conventions.<br /><span class="glow">JavaScript&rsquo;s runtime.</span></h1>
+    <p class="lede scrim">trails is not Ruby in disguise. It is TypeScript from the first line, built on the tools JavaScript developers already use, and it runs wherever JavaScript runs.</p>
 
     <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, trails new blog, cd blog and bin/dev, which starts the trails server and the Vite dev server.">
       <div class="bar"><i></i><i></i><i></i><span>~/code</span></div>
@@ -134,11 +150,11 @@
     </ul>
   </header>
 
-  <section class="statement reveal">
+  <section class="statement reveal"><div class="scrim">
     <h2>No Ruby anywhere.</h2>
     <p class="intro">No Ruby interpreter, no transpiler, no compatibility VM.</p>
     <p class="small">Each Rails framework is ported by hand to TypeScript, method by method, so a Rails developer recognizes every name. What runs is ordinary JavaScript. Templates (<code>.tse</code>, TypeScript Embedded) compile ahead of time to TypeScript functions, so nothing evaluates generated code at run time.</p>
-  </section>
+  </div></section>
 
   <section class="features">
     <article class="reveal">
@@ -173,8 +189,8 @@
   </section>
 
   <section class="sqlite reveal">
-    <h2>One SQLite.<br /><span class="glow">Every runtime.</span></h2>
-    <p class="intro">trails&rsquo; <code>sqlite3</code> package ports the Ruby gem&rsquo;s API once and runs it on six engines. Your models don&rsquo;t change. One line of config does.</p>
+    <h2 class="scrim">One SQLite.<br /><span class="glow">Every runtime.</span></h2>
+    <p class="intro scrim">trails&rsquo; <code>sqlite3</code> package ports the Ruby gem&rsquo;s API once and runs it on six engines. Your models don&rsquo;t change. One line of config does.</p>
     <div class="tabs" role="tablist">
       {#each engines as e, i}
         <button role="tab" aria-selected={engine === i} onclick={() => (engine = i)}>{e.name}</button>
@@ -200,12 +216,12 @@ export default &#123; development: db, test: db, production: db &#125;;</pre>
 await Post.createBang(&#123; title: "Hello" &#125;);</pre>
       </div>
     </div>
-    <p class="where">{engines[engine].where}</p>
-    <p class="fine">A few features depend on what the engine exposes. Interrupting a running query needs libsql or expo-sqlite, and user-defined SQL functions need better-sqlite3 or node:sqlite. Elsewhere those calls raise <code>NotImplementedError</code>. PostgreSQL and MySQL/MariaDB are supported too.</p>
+    <p class="where scrim">{engines[engine].where}</p>
+    <p class="fine scrim">A few features depend on what the engine exposes. Interrupting a running query needs libsql or expo-sqlite, and user-defined SQL functions need better-sqlite3 or node:sqlite. Elsewhere those calls raise <code>NotImplementedError</code>. PostgreSQL and MySQL/MariaDB are supported too.</p>
   </section>
 
   <section class="deploy">
-    <h2 class="reveal">Deploy wherever.</h2>
+    <h2 class="reveal scrim">Deploy wherever.</h2>
     <div class="cards">
       {#each targets as t, i}
         <a class="card reveal" style="--d:{i}" href={t.href}>
@@ -215,22 +231,22 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
         </a>
       {/each}
     </div>
-    <p class="fine">Each card links to a working example app in the repository.</p>
+    <p class="fine scrim">Each card links to a working example app in the repository.</p>
   </section>
 
-  <section class="statement reveal">
+  <section class="statement reveal"><div class="scrim">
     <h2>OpenAPI, from types you already wrote.</h2>
     <p class="small"><code>trails-tsc-views openapi</code> reads your routes and your controllers&rsquo; TypeScript types and writes an OpenAPI document to <code>tmp/openapi.json</code>, with no annotations to maintain. In development, <code>/trails/info/api</code> renders it. Add <code>--check</code> in CI to fail the build when the API changed and the document wasn&rsquo;t regenerated.</p>
-  </section>
+  </div></section>
 
-  <section class="cta reveal">
+  <section class="cta reveal"><div class="scrim">
     <h2>See it run.</h2>
     <p class="intro">The playground boots a full trails app, models to views, in this browser tab.</p>
     <div class="buttons">
       <a class="button" href="{base}/playground/">Open the playground</a>
       <a class="button ghost" href="{base}/docs/guides/">Read the guides</a>
     </div>
-  </section>
+  </div></section>
 
   <footer class="foot">
     <ul>
@@ -250,7 +266,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
     --night-2: #1d130d;
     --line: rgb(242 176 30 / 0.14);
     --text: #f6e9da;
-    --muted: #b8a08a;
+    --muted: #d2bfab;
     --display: var(--bt-font-display);
     --sans: var(--bt-font-sans);
     --mono: var(--bt-font-mono);
@@ -274,21 +290,23 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .fine { font-size: 14px; line-height: 1.5; max-width: 760px; margin: 1.5rem auto 0; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0.6; }
+  .bg { z-index: -2; }
+  .scrim { position: relative; }
+  .scrim::before { content: ""; position: absolute; inset: -16px -28px; z-index: -1; border-radius: 40px; background: rgb(18 11 7 / 0.86); filter: blur(22px); pointer-events: none; }
   .grid-lines { position: absolute; inset: -50% -10% 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px; mask: radial-gradient(ellipse 70% 40% at 50% 12%, #000 10%, transparent 75%); transform: perspective(700px) rotateX(55deg); transform-origin: top; animation: drift 18s linear infinite; }
-  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.45; mix-blend-mode: screen; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.22; mix-blend-mode: screen; }
   .b1 { width: 620px; height: 620px; background: var(--orange); top: -180px; left: -160px; animation: float1 22s ease-in-out infinite; }
-  .b2 { width: 520px; height: 520px; background: var(--mango); top: 900px; right: -200px; opacity: 0.25; animation: float2 26s ease-in-out infinite; }
-  .b3 { width: 700px; height: 700px; background: #b3261e; top: 2400px; left: -240px; opacity: 0.25; animation: float1 30s ease-in-out infinite reverse; }
-  .spark { position: absolute; bottom: -20px; left: calc(var(--i) * 5.6% + 1%); width: 4px; height: 4px; border-radius: 50%; background: var(--mango); box-shadow: 0 0 12px 2px var(--orange); opacity: 0; animation: rise calc(14s + var(--i) * 0.7s) linear infinite; animation-delay: calc(var(--i) * -1.9s); }
+  .b2 { width: 520px; height: 520px; background: var(--mango); top: 900px; right: -200px; opacity: 0.14; animation: float2 26s ease-in-out infinite; }
+  .b3 { width: 700px; height: 700px; background: #b3261e; top: 2400px; left: -240px; opacity: 0.18; animation: float1 30s ease-in-out infinite reverse; }
 
   @keyframes shimmer { to { background-position: -200% 0; } }
   @keyframes drift { to { background-position: 0 64px, 64px 0; } }
   @keyframes float1 { 50% { transform: translate(180px, 140px) scale(1.15); } }
   @keyframes float2 { 50% { transform: translate(-160px, -120px) scale(0.9); } }
-  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(-4200px); opacity: 0; } }
   @keyframes blink { 50% { opacity: 0; } }
   @keyframes pop { from { background: rgb(242 176 30 / 0.35); } }
-  .nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; padding: 20px 40px; }
+  .nav { display: grid; background: linear-gradient(rgb(18 11 7 / 0.9), rgb(18 11 7 / 0.6)); grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; padding: 20px 40px; }
   .nav ul { display: flex; gap: 32px; list-style: none; margin: 0; padding: 0; font-size: 15px; font-weight: 600; }
   .nav a { text-decoration: none; color: var(--muted); }
   .nav a:hover { color: var(--text); }
@@ -301,7 +319,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .hero { padding: 70px 24px 110px; }
   .eyebrow { display: inline-block; font: 600 13px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mango); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 28px; background: rgb(242 176 30 / 0.06); }
   .lede { font-size: 24px; line-height: 1.4; max-width: 720px; margin: 28px auto 48px; color: var(--muted); }
-  .term { max-width: 720px; margin: 0 auto; text-align: left; background: rgb(10 6 4 / 0.85); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(232 89 12 / 0.15), 0 0 60px rgb(232 89 12 / 0.18); backdrop-filter: blur(8px); }
+  .term { max-width: 720px; margin: 0 auto; text-align: left; background: rgb(10 6 4 / 0.96); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(232 89 12 / 0.15), 0 0 60px rgb(232 89 12 / 0.18); backdrop-filter: blur(8px); }
   .bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a2a1f; }
   .bar i:first-child { background: var(--orange); }
@@ -312,25 +330,26 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .term .out { color: var(--muted); }
   .caret { display: inline-block; width: 9px; height: 1.1em; vertical-align: -0.2em; background: var(--orange); animation: blink 1s steps(1) infinite; }
   .runtimes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; padding: 0; margin: 44px auto 0; max-width: 900px; }
-  .runtimes li { font: 600 14px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); transition: all 0.4s ease; }
+  .runtimes li { font: 600 14px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--night);
+    transition: all 0.4s ease; }
   .runtimes li.on { color: #1a0f08; background: var(--mango); border-color: var(--mango); box-shadow: 0 0 24px rgb(242 176 30 / 0.55); transform: translateY(-2px); }
   section { padding: 100px 24px; }
   .statement { max-width: 1000px; margin: 0 auto; }
   .features { display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); justify-content: center; gap: 28px; text-align: left; }
-  .features article { position: relative; padding: 34px 32px; border-radius: 14px; background: linear-gradient(160deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.01)); border: 1px solid var(--line); transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
+  .features article { position: relative; padding: 34px 32px; border-radius: 14px; background: linear-gradient(160deg, #241812, #1a110b); border: 1px solid var(--line); transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
   .features article:hover { transform: translateY(-4px); border-color: rgb(232 89 12 / 0.5); box-shadow: 0 20px 50px rgb(232 89 12 / 0.15); }
   .features p, .trio p { font-size: 17px; line-height: 1.6; margin: 0; color: var(--muted); }
-  .num { display: block; font: 700 13px var(--mono); color: var(--orange); margin-bottom: 14px; }
+  .num { display: block; font: 700 13px var(--mono); color: var(--mango); margin-bottom: 14px; }
 
   .panel { max-width: 1170px; margin: 0 auto; border-radius: 18px; background: radial-gradient(ellipse at top, rgb(232 89 12 / 0.18), transparent 60%), var(--night-2); border: 1px solid var(--line); padding: 80px 60px; }
   .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; text-align: left; margin-top: 40px; }
 
   .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 40px auto 20px; }
-  .tabs button { font: 600 14px var(--mono); color: var(--muted); background: rgb(255 255 255 / 0.04); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; transition: all 0.2s ease; }
+  .tabs button { font: 600 14px var(--mono); color: var(--muted); background: #1d130d; border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; transition: all 0.2s ease; }
   .tabs button:hover { color: var(--text); border-color: var(--orange); }
   .tabs button[aria-selected="true"] { color: #1a0f08; background: var(--orange); border-color: var(--orange); box-shadow: 0 0 22px rgb(232 89 12 / 0.5); }
   .code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); justify-content: center; gap: 20px; text-align: left; }
-  .code { background: rgb(10 6 4 / 0.85); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .code { background: rgb(10 6 4 / 0.96); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .file { font: 12px var(--mono); color: var(--muted); padding: 9px 16px; border-bottom: 1px solid var(--line); }
   .code pre { margin: 0; padding: 18px; font: 14px/1.65 var(--mono); overflow-x: auto; }
   .code s { text-decoration: none; color: var(--mango); }
@@ -344,11 +363,11 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .tag { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--mango); color: #1a0f08; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 3px; }
 
   .buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 24px; }
-  .button { background: linear-gradient(90deg, var(--orange), #f07a1a); color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; padding: 15px 28px; border-radius: 10px; box-shadow: 0 10px 30px rgb(232 89 12 / 0.4); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .button { background: linear-gradient(90deg, #c2410c, #b33f0a); color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; padding: 15px 28px; border-radius: 10px; box-shadow: 0 10px 30px rgb(194 65 12 / 0.45); transition: transform 0.2s ease, box-shadow 0.2s ease; }
   .button:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgb(232 89 12 / 0.55); }
   .button.ghost { background: none; color: var(--text); border: 1px solid var(--orange); box-shadow: none; }
 
-  .foot { padding: 50px 24px; font-size: 13px; border-top: 1px solid var(--line); }
+  .foot { padding: 50px 24px; background: rgb(18 11 7 / 0.94); font-size: 13px; border-top: 1px solid var(--line); }
   .foot ul { display: flex; justify-content: center; gap: 28px; list-style: none; margin: 0 0 12px; padding: 0; }
   .foot p { margin: 0 auto; max-width: 900px; color: var(--muted); }
   .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.7s ease, transform 0.7s ease; }
@@ -358,8 +377,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   @media (prefers-reduced-motion: reduce) {
     .page *, .page *::before, .page *::after { animation: none !important; transition: none !important; }
     .js .reveal { opacity: 1; transform: none; }
-    .spark { display: none; }
-  }
+    }
 
   @media (max-width: 1100px) {
     .cards { grid-template-columns: repeat(2, minmax(0, 320px)); }

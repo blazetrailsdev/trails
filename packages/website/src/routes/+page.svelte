@@ -71,7 +71,7 @@
   <header class="hero">
     <h1>Convention over configuration.<br />Now with types.</h1>
     <p class="lede">trails is Rails in TypeScript: the same names and conventions, plus a compiler that catches what your agents get wrong.</p>
-    <p class="js-native"><a href="{base}/is-js-native">Coming from JavaScript? trails is JS-native &rarr;</a></p>
+    <p class="js-native"><a href="{base}/is-js-native"><span class="new">New</span>Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
     <div class="stage" id="caught">
       <div class="pane">
@@ -207,9 +207,16 @@
   .hero { padding: 40px 24px 80px; }
   .lede { font-size: 30px; line-height: 1.3; max-width: 700px; margin: 0 auto 1.5rem; }
   .lede strong { display: block; }
-  .js-native { font-size: 18px; font-weight: 600; margin: -0.5rem auto 1.5rem; }
-  .js-native a { color: var(--orange); }
-  .pill { display: inline-block; background: var(--mango); border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: 600; margin-bottom: 56px; }
+  .js-native { margin: 0 auto 1.75rem; }
+  .js-native a { position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; border: 2px solid var(--mango); box-shadow: 0 8px 28px rgb(232 89 12 / 0.35); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .js-native a::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--orange); opacity: 0; animation: js-native-ping 2.4s ease-out infinite; pointer-events: none; }
+  .js-native a:hover, .js-native a:focus-visible { transform: translateY(-2px); box-shadow: 0 12px 36px rgb(232 89 12 / 0.5); }
+  .js-native .new { background: var(--mango); color: var(--ink); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
+  .js-native .arrow { color: var(--mango); transition: transform 0.2s ease; }
+  .js-native a:hover .arrow, .js-native a:focus-visible .arrow { transform: translateX(4px); }
+  @keyframes js-native-ping { 0% { opacity: 0.7; transform: scale(0.98); } 100% { opacity: 0; transform: scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .js-native a::after { animation: none; } .js-native a, .js-native .arrow { transition: none; } }
+  .pill { display: inline-block; background: var(--mango); color: var(--bt-ink); border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: 600; margin-bottom: 56px; }
   .stage { max-width: 1170px; margin: 0 auto; background: #211710; border-radius: 10px; overflow: hidden; text-align: left; box-shadow: 0 30px 60px rgb(0 0 0 / 0.2); }
   .note { margin: 0; padding: 0 22px 22px; font-size: 15px; color: #d9c6b0; }
   .note code { color: #fbf1e4; background: #2b1d14 !important; border-color: #4a3628 !important; }
@@ -286,5 +293,6 @@
     .split { grid-template-columns: minmax(0, 1fr); }
     .split > div + div { border-left: 0; border-top: 1px solid #4a3628; }
     .card { padding: 40px 24px; }
+    .js-native a { font-size: 15px; gap: 8px; }
   }
 </style>
