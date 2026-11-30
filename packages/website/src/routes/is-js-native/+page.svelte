@@ -106,7 +106,7 @@
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
       typed = script.map((l) => l.cmd ?? l.out);
-      row = script.length - 1;
+      row = script.length;
       return;
     }
     const timers = [];
@@ -125,7 +125,7 @@
         t += 110;
       }
     });
-    timers.push(setTimeout(() => (row = script.length - 1), t));
+    timers.push(setTimeout(() => (row = script.length), t));
     return () => {
       clearInterval(spin);
       timers.forEach(clearTimeout);
@@ -175,7 +175,7 @@
     <div class="term" role="img" aria-label="Terminal: pnpm add -g @blazetrails/trails, then trails new blog, then trails generate scaffold Post title:string body:text, which creates a migration, model, route, controller, views and tests, then trails db:create db:migrate db:test:prepare, which creates the development and test SQLite databases and runs the CreatePosts migration, then trails server, which boots the app and listens on http://localhost:3000.">
       <div class="bar"><i></i><i></i><i></i><span>~/code</span></div>
       <pre>{#each script as l, i}{#if typed[i]}<span class={l.cmd ? "cmd" : "out"}>{#if l.cmd}<b>$</b> {/if}{typed[i]}{#if row === i}<span class="caret"></span>{/if}</span>
-{/if}{/each}{#if row >= script.length}<span class="cmd"><b>$</b> <span class="caret"></span></span>{/if}</pre>
+{/if}{/each}{#if row >= script.length}<span class="caret"></span>{/if}</pre>
     </div>
 
     <ul class="runtimes" aria-label="Runtimes trails runs on">
