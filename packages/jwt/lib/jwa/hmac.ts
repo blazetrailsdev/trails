@@ -72,7 +72,7 @@ export class Hmac {
   }
 }
 
-const SecurityUtils = {
+export const SecurityUtils = {
   fixedLengthSecureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
     return OpenSSL.fixedLengthSecureCompare(a, b);
   },

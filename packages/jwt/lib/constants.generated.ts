@@ -38,6 +38,7 @@ defineConstants([
   [() => m9, "JWA", "JWT::JWA"],
   [() => m10, "Ecdsa", "JWT::JWA::Ecdsa"],
   [() => m11, "Hmac", "JWT::JWA::Hmac"],
+  [() => m11, "SecurityUtils", "JWT::JWA::Hmac::SecurityUtils"],
   [() => m12, "None", "JWT::JWA::None"],
   [() => m13, "SignerContext", "JWT::JWA::SignerContext"],
   [() => m14, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],

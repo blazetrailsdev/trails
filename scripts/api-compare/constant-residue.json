@@ -960,7 +960,7 @@
     }
   },
   "jwt": {
-    "rows": 31,
+    "rows": 32,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -988,6 +988,7 @@
       "jwa.ts::JWA": "JWT::JWA",
       "jwa/ecdsa.ts::Ecdsa": "JWT::JWA::Ecdsa",
       "jwa/hmac.ts::Hmac": "JWT::JWA::Hmac",
+      "jwa/hmac.ts::SecurityUtils": "JWT::JWA::Hmac::SecurityUtils",
       "jwa/none.ts::None": "JWT::JWA::None",
       "jwa/signer-context.ts::SignerContext": "JWT::JWA::SignerContext",
       "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
