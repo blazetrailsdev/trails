@@ -71,6 +71,7 @@
   <header class="hero">
     <h1>Convention over configuration.<br />Now with types.</h1>
     <p class="lede">trails is Rails in TypeScript: the same names and conventions, plus a compiler that catches what your agents get wrong.</p>
+    <p class="js-native"><a href="{base}/is-js-native">Coming from JavaScript? trails is JS-native &rarr;</a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
     <div class="stage" id="caught">
       <div class="pane">
@@ -206,6 +207,8 @@
   .hero { padding: 40px 24px 80px; }
   .lede { font-size: 30px; line-height: 1.3; max-width: 700px; margin: 0 auto 1.5rem; }
   .lede strong { display: block; }
+  .js-native { font-size: 18px; font-weight: 600; margin: -0.5rem auto 1.5rem; }
+  .js-native a { color: var(--orange); }
   .pill { display: inline-block; background: var(--mango); border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: 600; margin-bottom: 56px; }
   .stage { max-width: 1170px; margin: 0 auto; background: #211710; border-radius: 10px; overflow: hidden; text-align: left; box-shadow: 0 30px 60px rgb(0 0 0 / 0.2); }
   .note { margin: 0; padding: 0 22px 22px; font-size: 15px; color: #d9c6b0; }
