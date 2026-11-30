@@ -212,7 +212,7 @@ function fnv(text: string): string {
   return hash.toString(16).padStart(8, "0");
 }
 
-export function canonical(value: unknown): unknown {
+function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value === null || typeof value !== "object") return value;
   const sorted: Record<string, unknown> = {};

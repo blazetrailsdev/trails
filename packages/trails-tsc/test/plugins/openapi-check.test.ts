@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getFs, getPath, TopLevel } from "@blazetrails/ruby-compat";
-import { buildOpenapi, canonical, openapiChanges } from "../../lib/plugins/openapi.js";
+import { buildOpenapi, openapiChanges } from "../../lib/plugins/openapi.js";
 import { fixture, generate, routeSet } from "./openapi-fixture.js";
 
 const tmp = getPath().join(fixture, "tmp-check");
@@ -65,6 +65,5 @@ describe("openapi --check", { timeout: 60_000 }, () => {
     const reordered = reverse(document) as Record<string, unknown>;
     expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(document));
     expect(openapiChanges(reordered, document)).toEqual([]);
-    expect(JSON.stringify(canonical(reordered))).toBe(JSON.stringify(document));
   });
 });
