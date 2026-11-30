@@ -58,6 +58,7 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@fontsource-variable/fira-code": "5.3.0",
+    "@js-temporal/polyfill": "^0.5.1",
     "path-browserify": "^1.0.1",
     "typescript-5": "npm:typescript@5.9.3"
   }

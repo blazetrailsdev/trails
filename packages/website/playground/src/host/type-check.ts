@@ -1,10 +1,10 @@
-import "./model-types/fs.ts";
+import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
 
 /**
- * The model virtualizer, loaded once `./model-types/fs.ts` has given
+ * The model virtualizer, loaded once `./model-types/environment.ts` has given
  * ActiveSupport, which it imports, a filesystem: a static import would let the
  * bundler evaluate ActiveSupport's chunk first.
  */
