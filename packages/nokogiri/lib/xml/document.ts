@@ -1,6 +1,7 @@
 import type { XmlDocument as LibXmlDocument } from "libxml2-wasm";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 
 import { HTML5, XML, Nokogiri } from "../namespaces.js";
@@ -196,9 +197,16 @@ export class XmlDocument extends XmlNode {
     return nokoXmlNodeWrap(null, root, this);
   }
 
-  createElement(name: string, ...contentsOrAttrs: (string | Record<string, unknown>)[]): XmlNode {
+  createElement(
+    name: string,
+    ...contentsOrAttrs: (string | Record<string, unknown> | ((node: XmlNode) => void))[]
+  ): XmlNode {
+    const block = rbBlockGivenP(contentsOrAttrs.at(-1))
+      ? (contentsOrAttrs.pop() as (node: XmlNode) => void)
+      : undefined;
     const libxml = Nokogiri.LibXml2!;
     const elm = new Element(libxml.createNode(libxml.xmlNewDocNode(this.pointerId, 0, name)), this);
+    if (block) block(elm);
     for (const arg of contentsOrAttrs) {
       if (arg !== null && typeof arg === "object") {
         for (const [k, v] of Object.entries(arg)) {
@@ -222,25 +230,34 @@ export class XmlDocument extends XmlNode {
     return elm;
   }
 
-  createTextNode(string: unknown): XmlNode {
+  createTextNode(string: unknown, block?: (node: XmlNode) => void): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new Text(libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))), this);
+    const node = new Text(
+      libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))),
+      this,
+    );
+    if (block) block(node);
+    return node;
   }
 
-  createCdata(string: unknown): XmlNode {
+  createCdata(string: unknown, block?: (node: XmlNode) => void): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new CDATA(
+    const node = new CDATA(
       libxml.createNode(libxml.xmlNewCDataBlock(this.pointerId, String(string))),
       this,
     );
+    if (block) block(node);
+    return node;
   }
 
-  createComment(string: unknown): XmlNode {
+  createComment(string: unknown, block?: (node: XmlNode) => void): XmlNode {
     const libxml = Nokogiri.LibXml2!;
-    return new Comment(
+    const node = new Comment(
       libxml.createNode(libxml.xmlNewDocComment(this.pointerId, String(string))),
       this,
     );
+    if (block) block(node);
+    return node;
   }
 
   decorators(key: unknown): object[] {
