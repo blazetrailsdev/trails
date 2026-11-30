@@ -8,7 +8,7 @@ import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executo
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { ActiveRecord } from "./namespaces.js";
 import type { SQLWarning } from "./errors.js";
-import type { Transaction } from "./connection-adapters/abstract/transaction.js";
+import type { Callback, Transaction } from "./connection-adapters/abstract/transaction.js";
 import type { QueryTransformer } from "./query-transformers.js";
 import * as Marshalling from "./marshalling.js";
 import { DefaultStrategy } from "./migration/default-strategy.js";
@@ -483,15 +483,15 @@ export async function disconnectAllBang(): Promise<void> {
   await PoolConfig.disconnectAllBang();
 }
 
-export function afterAllTransactionsCommit(
-  block: () => void | Promise<void>,
-): void | Promise<void> {
+export function afterAllTransactionsCommit<T extends void | Promise<void>>(
+  block: () => T,
+): T | Callback[] | undefined {
   let openTransactions: Transaction[] | null = allOpenTransactions();
 
   if (openTransactions.length === 0) {
     return block();
   } else if (openTransactions.length === 1) {
-    openTransactions[0].afterCommit(block);
+    return openTransactions[0].afterCommit(block);
   } else {
     let count = openTransactions.length;
     const callback = () => {

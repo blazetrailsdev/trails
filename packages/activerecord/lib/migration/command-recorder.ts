@@ -64,12 +64,12 @@ export class CommandRecorder {
     await this.record("removeReference", args);
   }
 
-  async revert(fn: () => Promise<void>): Promise<void> {
+  async revert<T>(fn: () => Promise<T>): Promise<T> {
     this._reverting = !this._reverting;
     const previous = this._commands;
     this._commands = [];
     try {
-      await fn();
+      return await fn();
     } finally {
       const captured = this._commands.reverse();
       this._commands = previous.concat(captured);
@@ -99,11 +99,11 @@ export class CommandRecorder {
     ).call(this, args, block);
   }
 
-  async changeTable(
+  async changeTable<T>(
     tableName: string,
     options: Record<string, unknown> = {},
-    block?: (t: Table) => Promise<void> | void,
-  ): Promise<void> {
+    block?: (t: Table) => Promise<T> | T,
+  ): Promise<T | undefined> {
     const delegate = this.delegate as {
       supportsBulkAlter(): boolean;
       updateTableDefinition(tableName: string, base: unknown): Table;
@@ -124,7 +124,7 @@ export class CommandRecorder {
           ).bulkChangeTable(t.name, [...commands].reverse()),
       ]);
     } else {
-      await block!(delegate.updateTableDefinition(tableName, this));
+      return await block!(delegate.updateTableDefinition(tableName, this));
     }
   }
 

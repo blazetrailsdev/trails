@@ -774,11 +774,11 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     tableName: string,
     options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
     fn?: (t: TableOf<A>) => void | Promise<void>,
-  ): Promise<void> {
+  ): Promise<unknown> {
     if (typeof options === "function") {
-      await this.methodMissing("changeTable", tableName, {}, options);
+      return await this.methodMissing("changeTable", tableName, {}, options);
     } else {
-      await this.methodMissing("changeTable", tableName, options ?? {}, fn);
+      return await this.methodMissing("changeTable", tableName, options ?? {}, fn);
     }
   }
 
@@ -859,7 +859,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
 
   async revert(
     ...migrationClasses: Array<MigrationClass | ((...args: never[]) => Promise<void>)>
-  ): Promise<void> {
+  ): Promise<void | undefined> {
     const block = (
       rbBlockGivenP(migrationClasses[migrationClasses.length - 1])
         ? migrationClasses.pop()
@@ -870,7 +870,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     }
     if (block !== undefined) {
       if (rbObjRespondTo(this.connection, "revert")) {
-        await (this.connection as unknown as CommandRecorder).revert(block);
+        return await (this.connection as unknown as CommandRecorder).revert(block);
       } else {
         const recorder = await this.commandRecorder();
         this._connectionOverride = recorder;
@@ -2025,15 +2025,17 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
       options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
       fn?: (t: TableOf<A>) => void | Promise<void>,
     ]
-  ): Promise<void> {
+  ): Promise<unknown> {
     const [tableName, options, fn] = args;
     const block = typeof options === "function" ? options : fn;
     if (block === undefined) {
-      await super.changeTable(...args);
+      return await super.changeTable(...args);
     } else if (options === block) {
-      await super.changeTable(tableName, (t) => block(this.compatibleTableDefinition(t)));
+      return await super.changeTable(tableName, (t) => block(this.compatibleTableDefinition(t)));
     } else {
-      await super.changeTable(tableName, options, (t) => block(this.compatibleTableDefinition(t)));
+      return await super.changeTable(tableName, options, (t) =>
+        block(this.compatibleTableDefinition(t)),
+      );
     }
   }
 
