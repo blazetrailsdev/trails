@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setEnv } from "@blazetrails/ruby-compat";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { Dir } from "@blazetrails/ruby-compat";
 import { DSL } from "../lib/dsl.js";
 
 describe("DSL", () => {
@@ -28,6 +32,31 @@ describe("DSL", () => {
       plugins: ["tmp_restart"],
       pidfile: "tmp/pids/server.pid",
       workers: 2,
+    });
+  });
+
+  it("finds config/puma/<environment>.ts before config/puma.ts, and an explicit -C overrides both", async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "puma-config-")));
+    fs.mkdirSync(path.join(root, "config/puma"), { recursive: true });
+    fs.writeFileSync(path.join(root, "config/puma.ts"), "export default function () {}\n");
+    await Dir.chdir(root, async () => {
+      expect(await DSL.configFiles({ environment: "production" })).toEqual([
+        path.join(root, "config/puma.ts"),
+      ]);
+      fs.writeFileSync(
+        path.join(root, "config/puma/production.ts"),
+        "export default function () {}\n",
+      );
+      expect(await DSL.configFiles({ environment: "production" })).toEqual([
+        path.join(root, "config/puma/production.ts"),
+      ]);
+      expect(
+        await DSL.configFiles({ environment: "production", configFiles: ["other.ts"] }),
+      ).toEqual([path.join(root, "other.ts")]);
+      expect(await DSL.configFiles({ configFiles: ["-"] })).toEqual([]);
+      expect(await DSL.configFiles({ configFiles: "other.ts" })).toEqual([
+        path.join(root, "other.ts"),
+      ]);
     });
   });
 });

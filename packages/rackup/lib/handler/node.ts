@@ -1,6 +1,5 @@
 import {
   EOFError,
-  File,
   exit,
   getHttpAsync,
   stderr,
@@ -50,6 +49,10 @@ export interface Options {
   persistentTimeout?: number;
   /** @noRailsEquivalent PERMANENT */
   config?: string;
+  /** @noRailsEquivalent PERMANENT */
+  configFiles?: string | string[];
+  /** @noRailsEquivalent PERMANENT */
+  environment?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -140,15 +143,16 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     if (Cluster.workerIndex() === null) {
-      const path = File.expandPath("config/puma.ts");
-      if (await File.isExistAsync(path)) {
+      const configFiles = await DSL.configFiles(options);
+      if (configFiles.length > 0) {
         const dsl = new DSL();
-        await dsl.loadFrom(path);
+        for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
           const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
           const { config, Port, Host, persistentTimeout } = options;
           await new Cluster(entry, {
             ...dsl.options,
+            configFiles,
             rackup: { config, Port, Host, persistentTimeout },
           }).run();
           exit();
