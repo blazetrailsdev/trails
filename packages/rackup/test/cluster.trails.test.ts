@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Process, setEnv } from "@blazetrails/ruby-compat";
+import { Process, rbFSleep, setEnv } from "@blazetrails/ruby-compat";
 import { Cluster } from "../lib/cluster.js";
 import { Plugin, type Launcher } from "../lib/plugin.js";
 
@@ -71,11 +71,16 @@ describe("Cluster", () => {
 
   it("reboots plugins on USR2 as Puma's exec does", async () => {
     const log: string[] = [];
+    const ticks: number[] = [];
     class Counting extends Plugin {
       override start(launcher: Launcher): void {
         log.push("start");
+        const generation = ticks.push(0) - 1;
         this.inBackground(async () => {
-          for (;;) await new Promise((resolve) => setTimeout(resolve, 10));
+          for (;;) {
+            await rbFSleep(0.01);
+            ticks[generation] += 1;
+          }
         });
         launcher.events.afterBooted(() => log.push("booted"));
         launcher.events.beforeRestart(() => log.push("restart"));
@@ -91,10 +96,17 @@ describe("Cluster", () => {
     await cluster.restart();
     await until(() => log.filter((entry) => entry === "booted").length === 2);
     expect(log).toEqual(["start", "booted", "restart", "stopped", "start", "booted"]);
+    const firstTicks = ticks[0];
+    await rbFSleep(0.1);
+    expect(ticks[0]).toEqual(firstTicks);
+    expect(ticks[1]).toBeGreaterThan(0);
 
     await cluster.stop();
     await running;
     expect(log.at(-1)).toEqual("stopped");
     expect(log.filter((entry) => entry === "stopped")).toHaveLength(2);
+    const lastTicks = ticks[1];
+    await rbFSleep(0.1);
+    expect(ticks[1]).toEqual(lastTicks);
   }, 30000);
 });

@@ -27,7 +27,9 @@ export class DSL {
 
   /** @noRailsEquivalent PERMANENT */
   async loadFrom(path: string): Promise<void> {
-    const mod = (await import(path)) as { default: (this: DSL) => unknown };
+    const url = new URL("file:///");
+    url.pathname = path;
+    const mod = (await import(url.href)) as { default: (this: DSL) => unknown };
     await mod.default.call(this);
   }
 

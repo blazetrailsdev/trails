@@ -188,6 +188,7 @@ export class Cluster {
   stop(): Promise<void> {
     return (this.#stopped ??= (async () => {
       this.stopping = true;
+      for (const thread of this.#background.splice(0)) thread.kill();
       stdout.write("- Gracefully stopping, waiting for requests to finish\n");
       await Promise.all(this.workers.splice(0).map((worker) => this.stopWorker(worker!)));
       if (this.options.pidfile != null) await File.deleteAsync(this.options.pidfile);
