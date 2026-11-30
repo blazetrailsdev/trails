@@ -188,7 +188,9 @@ export class Cluster {
         if (path !== undefined) {
           const dsl = new DSL();
           await dsl.loadFrom(path);
-          delete this.options.plugins;
+          for (const key of Object.keys(this.options)) {
+            if (key !== "rackup" && key !== "configFiles") delete this.options[key];
+          }
           Object.assign(this.options, dsl.options);
         }
         await this.boot();
