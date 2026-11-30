@@ -27,6 +27,8 @@ mixin_keys=$(
       sed -E 's/.*[[:space:]]//' | tr '[:upper:]' '[:lower:]'
     { grep -rhoE '@inlinedFrom [^ ]+ [a-z_]+/' "$src" --include='*.ts' | grep -v ' rails/$' || true; } |
       sed -E 's/.*[[:space:]]//; s#/$##; s/_/-/g'
+    { grep -rhoE '@inlinedFrom [^ ]+ rails/[^/]+/[a-z_]+/' "$src" --include='*.ts' || true; } |
+      sed -E 's#.*[[:space:]]rails/[^/]+/##; s#/$##; s/^railties$/trailties/'
   } | sort -u | jq -R . | jq -sc .
 )
 LIB_PATHS_JSON=$(echo "$ALL_LIB_PATHS_JSON" | jq -c --arg pkg "$pkg" --argjson mixins "$mixin_keys" \

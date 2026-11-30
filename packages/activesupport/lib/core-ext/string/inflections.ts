@@ -36,3 +36,7 @@ export function classify(str: string): string {
 }
 
 STRING_METHOD_TABLE.classify = (self) => classify(self.string);
+STRING_METHOD_TABLE.pluralize = (self, count?: number | string | null, locale?: string) =>
+  pluralize(self.string, count, locale);
+STRING_METHOD_TABLE.camelize = (self, firstLetter?: "upper" | "lower") =>
+  camelize(self.string, firstLetter);

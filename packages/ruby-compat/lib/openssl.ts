@@ -1,6 +1,6 @@
 import { getCrypto, type CipherAdapter, type DecipherAdapter } from "./crypto-adapter.js";
 import { getFs, type Bytes } from "./fs-adapter.js";
-import { DigestClass, type DigestInstance } from "./digest.js";
+import { DigestClass, DigestInstance } from "./digest.js";
 import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
@@ -9,6 +9,10 @@ import { StandardError } from "./standard-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { stringSplit } from "./string/split.js";
 import type { HttpSslOptions } from "./http-adapter.js";
+import { ASN1 } from "./openssl-asn1.js";
+import { BN, BNError } from "./openssl-bn.js";
+import { KDF } from "./openssl-kdf.js";
+import { EC, ECError, PKeyError, pkeyRead } from "./openssl-pkey-ec.js";
 
 const AEAD_MODES = ["gcm", "ccm", "ocb", "chacha20-poly1305", "siv"];
 
@@ -1120,10 +1124,20 @@ export const OpenSSL = {
     verifyWildcard,
   },
   X509: { Store, Name, Certificate, Extension, ExtensionFactory, ...X509_VERIFY_RESULTS },
-  PKey: { RSA },
+  PKey: { RSA, EC, PKeyError, ECError, read: pkeyRead },
+  BN,
+  BNError,
+  ASN1,
+  KDF,
   HMAC,
   Random,
   Digest: {
+    /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
+    new(type: string, data: string | Uint8Array | null = null): DigestInstance {
+      const digest = new DigestInstance(type);
+      if (data !== null) return digest.update(data);
+      return digest;
+    },
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
     MD5: new DigestClass("md5", "OpenSSL::Digest::MD5"),
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
