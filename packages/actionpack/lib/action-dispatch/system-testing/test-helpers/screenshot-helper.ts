@@ -20,10 +20,7 @@ export interface ScreenshotPage {
 }
 
 export interface ScreenshotHelperHost {
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _page?: ScreenshotPage;
   methodName: string;
   isPassed(): boolean;
