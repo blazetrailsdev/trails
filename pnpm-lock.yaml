@@ -2446,6 +2446,12 @@ importers:
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake
+      '@blazetrails/rqrcode':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode
+      '@blazetrails/rqrcode-core':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode-core
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
