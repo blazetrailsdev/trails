@@ -1,3 +1,4 @@
+import type { Page } from "@blazetrails/geared-pagination";
 import { presence, isPresent, stripThenable } from "@blazetrails/activesupport";
 import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { ApplicationController } from "../application-controller.ts";
@@ -7,7 +8,7 @@ import { User, type UserRelation } from "../../models/user.ts";
 type Scope = Omit<UserRelation, "then">;
 
 export class UsersController extends ApplicationController {
-  declare page: unknown;
+  declare page: Page;
 
   async index(): Promise<void> {
     GearedPagination.setPageAndExtractPortionFrom.call(
