@@ -121,6 +121,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
         },
       }),
       strictLocals: ast.localsSignature !== null,
+      typesAnnotation: ast.typesAnnotation,
       resolved: false,
       ...(await templateScope(appDir, rel, path.dirname(outBase), helpers, controllers, mailers)),
     });
@@ -414,6 +415,7 @@ interface HandlerShim {
 interface ViewShim extends HandlerShim {
   handlerScope: Partial<TseScope>;
   strictLocals: boolean;
+  typesAnnotation: string | null;
   resolved: boolean;
   model?: { file: string; klass: string };
   view: string[];
@@ -426,9 +428,20 @@ interface ViewShim extends HandlerShim {
 async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
   const shimDir = path.dirname(shim.outBase);
   const locals = [...shim.locals].map(([name, types]) => `${name}: ${[...types].join(" | ")}`);
+  const sourceDir = path.dirname(path.join(viewsDir, shim.rel));
+  const declared =
+    shim.typesAnnotation === null
+      ? null
+      : shim.typesAnnotation.replace(
+          /import\("(\.{1,2}\/[^"]+)"\)/gu,
+          (_whole, target: string) => `import("${path.resolve(sourceDir, target)}")`,
+        );
   const scope: TseScope = {
     view: relocateImports(shim.view.join(" & "), shimDir),
-    locals: relocateImports(locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`, shimDir),
+    locals: relocateImports(
+      declared ?? (locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`),
+      shimDir,
+    ),
     resolved: shim.resolved,
     ...shim.handlerScope,
   };

@@ -1,4 +1,5 @@
-import { htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
+import { htmlSafe, isPresent, type SafeBuffer } from "@blazetrails/activesupport";
+import { capitalize } from "@blazetrails/ruby-compat";
 import { safeJoin } from "@blazetrails/actionview";
 import { Current } from "../models/current.ts";
 import { isAllEmoji } from "../../lib/trails-ext/string.ts";
@@ -14,6 +15,12 @@ type Host = ViewHost & {
 export const ApplicationHelper = {
   /** @noRailsEquivalent PERMANENT — `String#all_emoji?` (lib/rails_ext/string.rb), a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
   isAllEmoji,
+
+  /** @noRailsEquivalent PERMANENT — `Object#present?`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
+  isPresent,
+
+  /** @noRailsEquivalent PERMANENT — `String#capitalize`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
+  capitalize,
 
   pageTitleTag(this: Host): SafeBuffer {
     return this.tag().title(this.pageTitle ?? "Campfire");

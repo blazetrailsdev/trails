@@ -17,7 +17,7 @@ export const AllowBrowser = defineModule(
       base.allowBrowser({
         versions: VERSIONS,
         block: function (this: ActionController.Base) {
-          return this.render({ template: "sessions/incompatible_browser" });
+          return this.render({ template: "sessions/incompatible-browser" });
         },
       });
     },
