@@ -365,7 +365,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   /** @internal */
   _withIsRecursive = false;
   /** @internal */
-  _isNone = false;
+  _none = false;
   skipPreloadingValue = false;
   private _loaded = false;
   private _delegateToModel = false;
@@ -488,6 +488,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._records;
   }
 
+  /** @internal */
   get _isRecordsSynchronous(): boolean {
     return this.isLoaded && !this.isScheduled && !this._loadResult;
   }
@@ -767,7 +768,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
   private execMainQuery(async = false): Result | Promise<Result> | FutureResult | Complete {
-    if (this._isNone) {
+    if (this._none) {
       if (async) {
         return FutureResult.wrap(Result.empty());
       } else {
@@ -1181,6 +1182,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     options: { eagerLoading?: boolean; limitedIds?: unknown[] },
     block: (relation: Relation<T, G>, joinDependency: JoinDependency) => R,
   ): R;
+  /** @internal */
   _applyEagerJoinDependency<R>(
     {
       eagerLoading = this.groupValues.length === 0,
