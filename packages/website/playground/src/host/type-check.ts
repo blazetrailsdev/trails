@@ -161,7 +161,7 @@ const MODELS = "/app/models/";
 /** Each model, as `trails-tsc` checks it: its attribute, association and scope declarations written in from `db/schema.ts`. */
 const models = new Map<
   string,
-  { source: string; context: string; text: string; deltas: readonly LineDelta[] }
+  { source: string; context: string; text: string; deltas: readonly LineDelta[]; error?: string }
 >();
 
 /**
@@ -211,9 +211,9 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
           schemaColumnsByTable: columns,
         });
         model = { source: text, context, text: code, deltas };
-      } catch {
-        models.delete(path);
-        continue;
+      } catch (e) {
+        const error = `trails-tsc could not read this model: ${e instanceof Error ? e.message : String(e)}`;
+        model = { source: text, context, text, deltas: [], error };
       }
       models.set(path, model);
     }
@@ -288,30 +288,35 @@ export async function typeProblems(
   config = readConfig(files);
   const roots = [...config.fileNames, ...views.keys()];
   const ls = languageService();
-  return roots.flatMap((path) =>
-    ls.getSyntacticDiagnostics(path).length
-      ? []
-      : ls.getSemanticDiagnostics(path).flatMap((d) => {
-          if (d.file?.fileName !== path) return [];
-          const generated = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
-          const view = views.get(path);
-          const model = models.get(path);
-          const modelLine = model && modelTypes.remapLine(generated.line + 1, model.deltas);
-          const at = view
-            ? viewPosition(view.mappings, generated.line, generated.character)
-            : model
-              ? modelLine == null
-                ? null
-                : { line: modelLine - 1, character: generated.character }
-              : generated;
-          if (!at) return [];
-          return {
-            path: view ? path.slice(0, -3) : path,
-            line: at.line + 1,
-            column: at.character + 1,
-            message: ts.flattenDiagnosticMessageText(d.messageText, " "),
-            severity: "warning" as const,
-          };
-        }),
+  const unread: TypeProblem[] = [...models]
+    .filter(([, m]) => m.error !== undefined)
+    .map(([path, m]) => ({ path, line: 1, column: 1, message: m.error!, severity: "warning" }));
+  return unread.concat(
+    roots.flatMap((path) =>
+      ls.getSyntacticDiagnostics(path).length
+        ? []
+        : ls.getSemanticDiagnostics(path).flatMap((d) => {
+            if (d.file?.fileName !== path) return [];
+            const generated = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
+            const view = views.get(path);
+            const model = models.get(path);
+            const modelLine = model && modelTypes.remapLine(generated.line + 1, model.deltas);
+            const at = view
+              ? viewPosition(view.mappings, generated.line, generated.character)
+              : model
+                ? modelLine == null
+                  ? null
+                  : { line: modelLine - 1, character: generated.character }
+                : generated;
+            if (!at) return [];
+            return {
+              path: view ? path.slice(0, -3) : path,
+              line: at.line + 1,
+              column: at.character + 1,
+              message: ts.flattenDiagnosticMessageText(d.messageText, " "),
+              severity: "warning" as const,
+            };
+          }),
+    ),
   );
 }
