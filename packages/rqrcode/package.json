@@ -34,8 +34,8 @@
   },
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
-    "@blazetrails/rqrcode-core": "workspace:*",
-    "@blazetrails/ruby-compat": "workspace:*"
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/rqrcode-core": "workspace:*"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*"
