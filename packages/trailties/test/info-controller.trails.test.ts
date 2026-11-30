@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtemp, rm, writeFile } from "fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { RouteSet } from "@blazetrails/actionpack";
@@ -61,5 +61,69 @@ describe("Trails::InfoController#notes", () => {
     tc.assertSelect("#route_table tbody th[rowspan='2']", 1);
     tc.assertSelect("td.tag", "TODO");
     tc.assertSelect("td.tag", "FIXME");
+  });
+});
+
+describe("Trails::InfoController#api", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    Trails.application = InfoControllerNotesTestApp.instance();
+    Trails.application.config.secretKeyBase = "secret_key_base".repeat(4);
+    dir = await mkdtemp(join(tmpdir(), "trails-info-api-"));
+    Trails.application.config.setRoot(dir);
+  });
+
+  afterEach(async () => {
+    Trails.application = null;
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  async function get(task: { name: string }, format?: string): Promise<TestCase> {
+    const tc = new TestCase(task.name);
+    tc.controller = new InfoController();
+    await tc.beforeSetup();
+    tc.routes = new RouteSet();
+    tc.routes.draw(function () {
+      this.get("/trails/info/api", { to: "trails/info#api" });
+    });
+    tc.request.env["REMOTE_ADDR"] = "127.0.0.1";
+    await tc.get("api", format == null ? {} : { params: { format } });
+    return tc;
+  }
+
+  it("says how to generate the document when there is none", async ({ task }) => {
+    const tc = await get(task);
+    tc.assertResponse(":success");
+    tc.assertSelect("#openapi_missing", /trails-tsc-views openapi/);
+    const json = await get(task, "json");
+    json.assertResponse(":not_found");
+  });
+
+  it("renders every operation and serves the raw document", async ({ task }) => {
+    const document = JSON.stringify({
+      openapi: "3.1.0",
+      paths: {
+        "/posts": {
+          get: { operationId: "posts#index", responses: { "200": { description: "200" } } },
+          post: {
+            operationId: "posts#create",
+            requestBody: { required: true },
+            responses: { "201": { description: "201" } },
+          },
+        },
+      },
+    });
+    await mkdir(join(dir, "tmp"));
+    await writeFile(join(dir, "tmp", "openapi.json"), document);
+
+    const tc = await get(task);
+    tc.assertResponse(":success");
+    tc.assertSelect("#operation_table tr.operation", 2);
+    tc.assertSelect("td", "posts#create");
+
+    const json = await get(task, "json");
+    json.assertResponse(":success");
+    expect(json.response.body).toBe(document);
   });
 });

@@ -1,6 +1,7 @@
 import "./constants.info-controller.generated.js";
 import { isBlank } from "@blazetrails/activesupport";
 import { DebugView, RoutesInspector, RouteWrapper, type RouteSet } from "@blazetrails/actionpack";
+import { File } from "@blazetrails/ruby-compat/file";
 import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { ApplicationController } from "./application-controller.js";
 import { Trails } from "./trails.js";
@@ -17,6 +18,8 @@ export class InfoController extends ApplicationController {
   pageTitle?: string;
   routesInspector?: RoutesInspector;
   annotations?: Map<string, Annotation[]>;
+  /** @noRailsEquivalent PERMANENT */
+  openapi?: { paths?: Record<string, Record<string, unknown>> } | null;
 
   static override controllerPath(): string {
     return "trails/info";
@@ -59,6 +62,22 @@ export class InfoController extends ApplicationController {
     this.annotations = new SourceAnnotationExtractor(Annotation.tags.join("|")).find(
       Annotation.directories,
     );
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async api(): Promise<void> {
+    const path = Trails.root()!.join("tmp", "openapi.json").toString();
+    const document = (await File.isExistAsync(path)) ? await File.readAsync(path) : null;
+    if (this.params.get("format") === "json") {
+      if (document == null) {
+        await this.head(":not_found");
+      } else {
+        await this.render({ plain: document, contentType: "application/json" });
+      }
+      return;
+    }
+    this.openapi = document == null ? null : JSON.parse(document);
+    this.pageTitle = "API";
   }
 
   private matchingRoutes({ query, exactMatch }: { query: string; exactMatch: boolean }): string[] {

@@ -83,7 +83,7 @@ export class ScaffoldGenerator extends Base {
   }
 
   async createTestFiles(): Promise<void> {
-    const templateFile = this.options.api ? "api_functional_test" : "functional_test";
+    const templateFile = this.options.api ? "apiFunctionalTest" : "functionalTest";
     await this.createFile(
       File.join(
         "test/controllers",
@@ -100,7 +100,7 @@ export class ScaffoldGenerator extends Base {
           ...this.classPath(),
           `${dasherize(pluralize(this.fileName))}.test${this.ext()}`,
         ),
-        await this.insideTemplate(async () => TEMPLATES["system_test"].call(this)),
+        await this.insideTemplate(async () => TEMPLATES.systemTest.call(this)),
       );
     }
   }

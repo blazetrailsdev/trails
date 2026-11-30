@@ -30,6 +30,7 @@ export interface Base extends Included<typeof Actions>, ThorBase, Shell {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Base extends Thor {
+  /** @internal */
   declare static _namespace: string | undefined;
   declare private static _commandName: string | undefined;
   declare private static _baseName: string | null | undefined;

@@ -232,11 +232,8 @@ ${Object.entries(this.attributesHash())
 `;
 };
 
-export const TEMPLATES: Record<
-  "functional_test" | "api_functional_test" | "system_test",
-  Template
-> = {
-  system_test: systemTest,
-  functional_test: functionalTest,
-  api_functional_test: apiFunctionalTest,
+export const TEMPLATES: Record<"functionalTest" | "apiFunctionalTest" | "systemTest", Template> = {
+  systemTest,
+  functionalTest,
+  apiFunctionalTest,
 };

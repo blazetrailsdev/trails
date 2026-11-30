@@ -105,7 +105,9 @@ export abstract class Base extends (Group as unknown as (abstract new (
   GroupStatics) {
   /** @internal */
   declare static _sourcePaths?: string[];
+  /** @internal */
   declare static _sourceRoot?: string | null;
+  /** @internal */
   declare static _namespace?: string;
   /** @internal */
   declare static _hooks?: Record<string, [string | undefined, string | undefined]>;
@@ -116,7 +118,15 @@ export abstract class Base extends (Group as unknown as (abstract new (
    * @internal
    * @noRailsEquivalent PERMANENT
    */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _gemGroups: string[];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
