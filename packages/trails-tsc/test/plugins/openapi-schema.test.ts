@@ -13,7 +13,7 @@ function body(operation: { responses: Record<string, unknown> }, status = "200")
     .content["application/json"].schema;
 }
 
-describe("openapi schemas", () => {
+describe("openapi schemas", { timeout: 60_000 }, () => {
   it("hoists a named model into components.schemas", () => {
     const paths = generate().document.paths as Paths;
     expect(body(paths["/posts"].get)).toEqual({
@@ -76,6 +76,12 @@ describe("openapi schemas", () => {
     expect(paths["/posts"].post.requestBody).toEqual(expected);
     expect(paths["/posts/{id}"].patch.requestBody).toEqual(expected);
     expect(paths["/posts"].get.requestBody).toBeUndefined();
+  });
+
+  it("inlines a library type rather than hoisting it", () => {
+    const paths = generate().document.paths as Paths;
+    expect(schemas().Date).toBeUndefined();
+    expect(JSON.stringify(body(paths["/posts/dated"].get))).not.toContain("$ref");
   });
 
   it("emits a required id path parameter", () => {

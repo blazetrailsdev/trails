@@ -42,6 +42,7 @@ export class PostsController {
   }
 
   update(): void {
+    this.audit();
     this.postParams();
     this.render({ json: titles[0] });
   }
@@ -62,6 +63,14 @@ export class PostsController {
 
   ids(): void {
     this.render({ json: ids });
+  }
+
+  dated(): void {
+    this.render({ json: new Date() });
+  }
+
+  private audit() {
+    return params.require("post").permit("title");
   }
 
   private postParams() {

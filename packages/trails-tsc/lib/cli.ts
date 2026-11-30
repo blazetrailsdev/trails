@@ -11,7 +11,8 @@ const USAGE =
   "usage: trails-tsc-views <build|dev> [--cwd <dir>] [--views <dir>] [--out <dir>] [--in-place]\n" +
   "       trails-tsc-views build-templates <template|dir>...\n" +
   "       trails-tsc-views build-autoload [--cwd <dir>]\n" +
-  "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check]\n";
+  "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check]\n" +
+  "         --check compares against --output (default tmp/openapi.json, usually gitignored)\n";
 
 const VALUE_FLAGS = new Set(["--cwd", "--views", "--out"]);
 

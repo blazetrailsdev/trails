@@ -198,6 +198,24 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/posts/dated": {
+      "get": {
+        "operationId": "posts#dated",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "date-time",
+                  "type": "string",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts/feed": {
       "get": {
         "operationId": "posts#feed",

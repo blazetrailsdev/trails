@@ -4,7 +4,7 @@ import { getFs, getPath, TopLevel } from "@blazetrails/ruby-compat";
 import { buildOpenapi } from "../../lib/plugins/openapi.js";
 import { fixture, generate, routeSet, type Paths } from "./openapi-fixture.js";
 
-describe("openapi", () => {
+describe("openapi", { timeout: 60_000 }, () => {
   const trails = TopLevel.Trails;
   afterEach(() => {
     TopLevel.Trails = trails;

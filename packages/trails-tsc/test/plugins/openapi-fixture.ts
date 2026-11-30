@@ -20,6 +20,7 @@ export function routeSet(): RouteSet {
     this.get("posts/feed(/:locale)", { to: "posts#feed" });
     this.get("posts/titles", { to: "posts#titles" });
     this.get("posts/ids", { to: "posts#ids" });
+    this.get("posts/dated", { to: "posts#dated" });
     this.namespace("admin", function (this: Mapper) {
       this.resources("posts", { only: ["index"] });
     });

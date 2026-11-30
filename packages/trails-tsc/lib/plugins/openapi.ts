@@ -82,8 +82,9 @@ export function openapiDocument(
     if (!model) return { alias: source(text), text };
     const modelText = print(model.type);
     let name = model.name;
-    const existing = components.get(name);
-    if (existing && existing.text !== modelText) name = `${name}_${fnv(modelText)}`;
+    while (components.has(name) && components.get(name)!.text !== modelText) {
+      name = `${name}_${fnv(modelText)}`;
+    }
     let component = components.get(name);
     if (!component) {
       component = { alias: source(modelText), text: modelText };
@@ -199,7 +200,11 @@ function isModel(type: ts.Type): boolean {
   return (
     (type.flags & ts.TypeFlags.Object) !== 0 &&
     type.symbol !== undefined &&
-    (type.symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class)) !== 0
+    (type.symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class)) !== 0 &&
+    (type.symbol.declarations ?? []).some((declaration) => {
+      const file = declaration.getSourceFile();
+      return !file.isDeclarationFile && !file.fileName.includes("/node_modules/");
+    })
   );
 }
 
@@ -247,7 +252,11 @@ function findPermit(checker: ts.TypeChecker, method: ts.MethodDeclaration): stri
           return;
         }
       }
-      if (callee.expression.kind === ts.SyntaxKind.ThisKeyword && ts.isClassLike(klass)) {
+      if (
+        callee.expression.kind === ts.SyntaxKind.ThisKeyword &&
+        callee.name.text.endsWith("Params") &&
+        ts.isClassLike(klass)
+      ) {
         for (const member of klass.members) {
           if (
             ts.isMethodDeclaration(member) &&
