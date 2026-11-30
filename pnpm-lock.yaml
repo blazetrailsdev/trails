@@ -2455,6 +2455,9 @@ importers:
       '@blazetrails/bcrypt':
         specifier: workspace:*
         version: link:../../packages/bcrypt
+      '@blazetrails/browser-runtime':
+        specifier: workspace:*
+        version: link:../../packages/browser-runtime
       '@blazetrails/builder':
         specifier: workspace:*
         version: link:../../packages/builder
