@@ -22,10 +22,21 @@
 
   const script = [
     { cmd: "pnpm add -g @blazetrails/trails" },
-    { cmd: "trails new blog" },
-    { cmd: "cd blog && bin/dev" },
-    { out: "Procfile.dev  web   trails server" },
-    { out: "Procfile.dev  vite  bin/vite dev" },
+    { cmd: "trails new blog && cd blog" },
+    { cmd: "bin/trails generate scaffold Post title:string body:text" },
+    { out: "      invoke  active_record" },
+    { out: "      create    db/migrate/20261130155147_create_posts.ts" },
+    { out: "      create    app/models/post.ts" },
+    { out: "      invoke  resource_route" },
+    { out: '       route    this.resources("posts");' },
+    { out: "      invoke  scaffold-controller" },
+    { out: "      create    app/controllers/posts-controller.ts" },
+    { out: "      invoke    tse" },
+    { out: "      create      app/views/posts/index.html.tse" },
+    { out: "      create      app/views/posts/show.html.tse" },
+    { out: "      create      app/views/posts/_form.html.tse" },
+    { out: "      create      test/system/posts.test.ts" },
+    { cmd: "bin/dev" },
   ];
 
   const runtimes = ["Node", "Bun", "Cloudflare Workers", "AWS Lambda", "React Native", "Electron", "Your browser"];
@@ -49,6 +60,16 @@
   ];
 
   let engine = $state(0);
+  let tablist;
+
+  const onTabKey = (e) => {
+    const last = engines.length - 1;
+    const next = { ArrowRight: engine === last ? 0 : engine + 1, ArrowLeft: engine === 0 ? last : engine - 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    engine = next;
+    tablist.querySelectorAll('[role="tab"]')[next].focus();
+  };
   let lit = $state(0);
   let typed = $state(script.map(() => ""));
   let row = $state(0);
@@ -89,7 +110,7 @@
         t += 450;
       } else {
         timers.push(setTimeout(() => ((typed[i] = text), (row = i)), t));
-        t += 260;
+        t += 110;
       }
     });
     timers.push(setTimeout(() => (row = script.length), t));
@@ -170,7 +191,7 @@
     <article class="reveal">
       <span class="num">03</span>
       <h3>Temporal for dates and times.</h3>
-      <p>Active Support&rsquo;s time zones, durations and date math are built on <code>Temporal</code>: <code>Instant</code>, <code>PlainDate</code>, <code>ZonedDateTime</code>. No Moment, no hand-rolled offsets. Where a runtime doesn&rsquo;t ship Temporal yet, trails loads the official polyfill.</p>
+      <p>Active Support&rsquo;s time zones, durations and date math are built on <code>Temporal</code>: <code>Instant</code>, <code>PlainDate</code>, <code>ZonedDateTime</code>. Temporal was chosen for precision. JavaScript&rsquo;s <code>Date</code> stops at milliseconds, but database timestamps carry microseconds and Ruby&rsquo;s <code>Time</code> keeps nanoseconds. Temporal keeps every digit, so a timestamp isn&rsquo;t truncated on its way through your app. Where a runtime doesn&rsquo;t ship Temporal yet, trails loads the official polyfill.</p>
     </article>
     <article class="reveal">
       <span class="num">04</span>
@@ -181,6 +202,7 @@
 
   <section class="panel reveal">
     <h2>Modern frontend.<br />Your framework.</h2>
+    <p class="intro">One language, backend and frontend: models, controllers, views and UI are all TypeScript.</p>
     <div class="trio">
       <div><h3>Vite serves your assets.</h3><p>trails ports <code>vite_ruby</code> and <code>vite_rails</code>, so <code>trails new</code> gives you a Vite dev server with hot reloading and a production manifest. The app generator also accepts bun, webpack, esbuild or rollup.</p></div>
       <div><h3>Bring your own frontend.</h3><p>Use React, Ember.js, Svelte or Vue through Vite, or skip the single-page app and update pages over the wire with <a href="{base}/docs/packages/turbo">Turbo</a> and <a href="{base}/docs/packages/stimulus">Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
@@ -191,15 +213,27 @@
   <section class="sqlite reveal">
     <h2 class="scrim">One SQLite.<br /><span class="glow">Every runtime.</span></h2>
     <p class="intro scrim">trails&rsquo; <code>sqlite3</code> package ports the Ruby gem&rsquo;s API once and runs it on six engines. Your models don&rsquo;t change. One line of config does.</p>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" aria-label="SQLite engine" bind:this={tablist}>
       {#each engines as e, i}
-        <button role="tab" aria-selected={engine === i} onclick={() => (engine = i)}>{e.name}</button>
+        <button
+          role="tab"
+          id="engine-tab-{i}"
+          aria-selected={engine === i}
+          aria-controls="engine-panel"
+          tabindex={engine === i ? 0 : -1}
+          onclick={() => (engine = i)}
+          onkeydown={onTabKey}>{e.name}</button
+        >
       {/each}
     </div>
+    <div class="panel-tab" role="tabpanel" id="engine-panel" aria-labelledby="engine-tab-{engine}" tabindex="0">
     <div class="code-pair">
       <div class="code">
         <div class="file">config/database.ts</div>
-        <pre>{#key engine}<span class="flash">const db = &#123; adapter: <s>"{engines[engine].adapter}"</s>, database: "db/app.sqlite3" &#125;;</span>{/key}
+        <pre>{#key engine}const db = &#123;
+  adapter: <span class="flash"><s>"{engines[engine].adapter}"</s></span>,
+  database: "db/app.sqlite3",
+&#125;;{/key}
 export default &#123; development: db, test: db, production: db &#125;;</pre>
       </div>
       <div class="code">
@@ -217,6 +251,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
       </div>
     </div>
     <p class="where scrim">{engines[engine].where}</p>
+    </div>
     <p class="fine scrim">A few features depend on what the engine exposes. Interrupting a running query needs libsql or expo-sqlite, and user-defined SQL functions need better-sqlite3 or node:sqlite. Elsewhere those calls raise <code>NotImplementedError</code>. PostgreSQL and MySQL/MariaDB are supported too.</p>
   </section>
 
@@ -250,8 +285,8 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
 
   <footer class="foot">
     <ul>
-      <li><a href="{base}/">Home</a></li>
       <li><a href={repo}>Source</a></li>
+      <li>Built by <a href="https://dean.is">Dean Marano</a></li>
       <li><a href="{repo}/blob/main/LICENSES.md">License</a></li>
     </ul>
     <p>trails is an independent TypeScript re-implementation of Ruby on Rails. The Rails trademarks are exclusively licensed to the Rails Foundation. Uses of ‘Rails’ and ‘Ruby on Rails’ in this website are for identification purposes only and do not imply an endorsement by or affiliation with Rails, the trademark owner, or the Rails Foundation.</p>
@@ -325,7 +360,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .bar i:first-child { background: var(--orange); }
   .bar i:nth-child(2) { background: var(--mango); }
   .bar span { margin-left: 8px; font: 12px var(--mono); color: var(--muted); }
-  .term pre { margin: 0; padding: 20px 22px 24px; min-height: 190px; font: 15px/1.75 var(--mono); white-space: pre-wrap; }
+  .term pre { margin: 0; padding: 20px 22px 24px; min-height: 520px; font: 15px/1.75 var(--mono); white-space: pre-wrap; }
   .term .cmd b { color: var(--mango); font-weight: 400; }
   .term .out { color: var(--muted); }
   .caret { display: inline-block; width: 9px; height: 1.1em; vertical-align: -0.2em; background: var(--orange); animation: blink 1s steps(1) infinite; }
@@ -348,6 +383,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .tabs button { font: 600 14px var(--mono); color: var(--muted); background: #1d130d; border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; transition: all 0.2s ease; }
   .tabs button:hover { color: var(--text); border-color: var(--orange); }
   .tabs button[aria-selected="true"] { color: #1a0f08; background: var(--orange); border-color: var(--orange); box-shadow: 0 0 22px rgb(232 89 12 / 0.5); }
+  .panel-tab:focus-visible { outline: 2px solid var(--mango); outline-offset: 8px; border-radius: 12px; }
   .code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); justify-content: center; gap: 20px; text-align: left; }
   .code { background: rgb(10 6 4 / 0.96); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .file { font: 12px var(--mono); color: var(--muted); padding: 9px 16px; border-bottom: 1px solid var(--line); }
