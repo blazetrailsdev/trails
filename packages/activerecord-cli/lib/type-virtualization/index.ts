@@ -12,4 +12,5 @@ export type {
   EnumCall,
 } from "./walker.js";
 export { synthesizeDeclares } from "./synthesize.js";
+export { resolveAutoImports } from "./auto-import.js";
 export { ATTRIBUTE_TYPE_MAP, tsTypeFor } from "./type-registry.js";
