@@ -1,3 +1,4 @@
+import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { NameError } from "./name-error.js";
 
 /**
@@ -10,9 +11,6 @@ import { NameError } from "./name-error.js";
  * inherits rather than defines.
  */
 export class NoMethodError extends NameError {
-  #args: unknown;
-  #privateCall: boolean;
-
   /**
    * Ruby's `NoMethodError.new(msg=nil, name=nil, args=nil, private=false,
    * receiver: nil)` (`vendor/ruby/v3.3.11/error.c:2186` `nometh_err_initialize`):
@@ -29,8 +27,8 @@ export class NoMethodError extends NameError {
     options: { receiver?: unknown } = {},
   ) {
     super(message, name, options);
-    this.#args = args;
-    this.#privateCall = priv;
+    hiddenIvarSet(this, "args", args);
+    hiddenIvarSet(this, "private_call?", priv);
   }
 
   /**
@@ -39,7 +37,7 @@ export class NoMethodError extends NameError {
    * @noRailsEquivalent PERMANENT
    */
   args(): unknown {
-    return this.#args;
+    return hiddenIvarGet(this, "args");
   }
 
   /**
@@ -49,6 +47,6 @@ export class NoMethodError extends NameError {
    * @noRailsEquivalent PERMANENT
    */
   isPrivateCall(): boolean {
-    return this.#privateCall;
+    return hiddenIvarGet(this, "private_call?") as boolean;
   }
 }

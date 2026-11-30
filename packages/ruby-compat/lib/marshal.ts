@@ -1,6 +1,7 @@
 import { ArgumentError } from "./argument-error.js";
 import { classpaths } from "./classpath.js";
 import { Encoding } from "./encoding.js";
+import { Exception } from "./exception.js";
 import { Hash } from "./hash.js";
 import {
   Module,
@@ -152,6 +153,7 @@ interface LoadArg {
 function tObjectP(obj: unknown): obj is Set<unknown> | Record<string, unknown> {
   return (
     obj instanceof Set ||
+    obj instanceof Exception ||
     (Object.prototype.toString.call(obj) === "[object Object]" && rbObjClass(obj) !== Hash)
   );
 }
@@ -1679,4 +1681,5 @@ export const Marshal = {
 
 rbMarshalDefineCompat(Rational, Rational.compatible, nuratDumper, nuratLoader);
 rbDefineAllocFunc(Range, (klass) => Object.create(klass.prototype) as Range);
+rbDefineAllocFunc(Exception, (klass) => Reflect.construct(Error, [], klass) as Exception);
 rbMarshalDefineCompat(Range, RObject, rangeDumper, rangeLoader);
