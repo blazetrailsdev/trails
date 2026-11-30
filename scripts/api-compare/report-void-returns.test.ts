@@ -306,6 +306,44 @@ module ActiveRecord
           yield item if item
         end
       end
+
+      def stores(&block)
+        @stored = block
+      end
+
+      def yields_back
+        yield
+      end
+
+      def forwards_to_storer(&block)
+        stores(&block)
+      end
+
+      def forwards_to_yielder(&block)
+        yields_back(&block)
+      end
+
+      def blocks_into_storer
+        stores { yield }
+      end
+
+      def yields_into_storer(&block)
+        yields_back { stores(&block) }
+      end
+
+      def loops
+        loop do
+          yield 1
+        end
+      end
+
+      def forwards_to_each_header(&block)
+        @req.each_header(&block)
+      end
+
+      def each
+        File.open(path) { |f| yield f }
+      end
     end
   end
 end
@@ -322,7 +360,7 @@ end
         ex = ApiExtractor.new
         ex.process_file(File.join(${JSON.stringify(dir)}, "pessimistic.rb"), ${JSON.stringify(dir)})
         out = ex.modules.values.flat_map { |m| m[:instanceMethods] }.map do |m|
-          { name: m[:name], file: "locking/pessimistic.rb", returnsBlock: m[:returnsBlock] }
+          { name: m[:name], file: "locking/pessimistic.rb", returnsBlock: m[:returnsBlock], returnsBlockVia: m[:returnsBlockVia] }
         end
         puts JSON.generate(out)
       `;
@@ -372,9 +410,26 @@ end
       "final_unless",
       "forwards",
       "forwards_anonymously",
+      "forwards_to_yielder",
       "rescue_else",
       "with_lock",
+      "yields_back",
     ]);
+  });
+
+  it("drops a block handed to a method of the package that does not answer it", () => {
+    const names = [...rubyReturnsBlock(rubyApi)].map((k) => k.split("\u0000")[2]);
+    expect(names).not.toContain("forwards_to_storer");
+    expect(names).not.toContain("blocks_into_storer");
+    expect(names).not.toContain("yields_into_storer");
+    expect(names).toContain("forwards_to_yielder");
+  });
+
+  it("drops loop, an each_ call and a method named each", () => {
+    const names = [...rubyReturnsBlock(rubyApi)].map((k) => k.split("\u0000")[2]);
+    expect(names).not.toContain("loops");
+    expect(names).not.toContain("forwards_to_each_header");
+    expect(names).not.toContain("each");
   });
 
   it("descends into a final if, unless, case, begin and rescue arm, not ensure or an iterator", () => {

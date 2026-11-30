@@ -642,18 +642,18 @@ export class SchemaStatements {
     await this.dropTable(joinTableName, options);
   }
 
-  async changeTable(
+  async changeTable<T>(
     tableName: string,
     options: { bulk?: boolean } = {},
-    block: (t: TableOf<this>) => void | Promise<void>,
+    block: (t: TableOf<this>) => T | Promise<T>,
     base: unknown = this,
-  ): Promise<void> {
+  ): Promise<T | undefined> {
     if (this.supportsBulkAlter() && options.bulk) {
       const recorder = new CommandRecorder(this);
       await block(this.updateTableDefinition(tableName, recorder) as TableOf<this>);
       await this.bulkChangeTable(tableName, recorder.commands);
     } else {
-      await block(this.updateTableDefinition(tableName, base) as TableOf<this>);
+      return await block(this.updateTableDefinition(tableName, base) as TableOf<this>);
     }
   }
 

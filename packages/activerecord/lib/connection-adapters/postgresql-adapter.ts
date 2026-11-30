@@ -1122,11 +1122,11 @@ export class PostgreSQLAdapter
     });
   }
   /** @inventedArm nativeTypeNamesQuery — PERMANENT */
-  private async loadTypesQueries(
+  private async loadTypesQueries<T>(
     initializer: TypeMapInitializer,
     oids: number[] | null | undefined,
-    block: (query: string) => Promise<void>,
-  ): Promise<void> {
+    block: (query: string) => Promise<T>,
+  ): Promise<T> {
     const query = [
       "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typinput,",
       '       format_type(t.oid, NULL) AS "formatType",',
@@ -1136,12 +1136,12 @@ export class PostgreSQLAdapter
     ].join("\n");
 
     if (oids != null) {
-      await block(`${query}\nWHERE t.oid IN (${oids.join(", ")})`);
+      return await block(`${query}\nWHERE t.oid IN (${oids.join(", ")})`);
     } else {
       await block(`${query}\n${initializer.queryConditionsForKnownTypeNames()}`);
       await block(`${query}\n${initializer.queryConditionsForKnownTypeTypes()}`);
       await block(`${query}\n${initializer.queryConditionsForArrayTypes()}`);
-      await block(this.nativeTypeNamesQuery());
+      return await block(this.nativeTypeNamesQuery());
     }
   }
   /** @internal */
@@ -1561,7 +1561,7 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     return pgQuoteDefaultExpression.call(this, value, column as DefaultExpressionColumn) as string;
   }
 
-  override disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
+  override disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T | void> {
     return disableReferentialIntegrity.call(this, fn);
   }
 

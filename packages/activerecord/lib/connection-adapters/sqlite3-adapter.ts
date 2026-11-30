@@ -395,13 +395,13 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return true;
   }
 
-  override async disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
+  override async disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T> {
     const oldForeignKeys = await this.queryValue("PRAGMA foreign_keys");
     const oldDeferForeignKeys = await this.queryValue("PRAGMA defer_foreign_keys");
     try {
       await this.execute("PRAGMA defer_foreign_keys = ON");
       await this.execute("PRAGMA foreign_keys = OFF");
-      await fn();
+      return await fn();
     } finally {
       await this.execute(`PRAGMA defer_foreign_keys = ${String(oldDeferForeignKeys)}`);
       await this.execute(`PRAGMA foreign_keys = ${String(oldForeignKeys)}`);

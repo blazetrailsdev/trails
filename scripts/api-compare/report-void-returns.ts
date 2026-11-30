@@ -136,8 +136,23 @@ export function rubyPrivates(rubyApi: ApiManifest): Set<string> {
 export function rubyReturnsBlock(rubyApi: ApiManifest): Set<string> {
   const keys = new Set<string>();
   for (const [pkg, info] of Object.entries(rubyApi.packages)) {
-    for (const m of methodsOf(info)) {
-      if (m.returnsBlock === true) keys.add(key(pkg, m.file ?? "", m.name));
+    const methods = methodsOf(info);
+    const byName = new Map<string, typeof methods>();
+    for (const m of methods) byName.set(m.name, [...(byName.get(m.name) ?? []), m]);
+    const answers = (m: (typeof methods)[number], seen: Set<typeof m>): boolean => {
+      if (m.returnsBlock !== true) return false;
+      if (m.returnsBlockVia == null) return true;
+      if (seen.has(m)) return false;
+      seen.add(m);
+      return m.returnsBlockVia.some((chain) =>
+        chain.every((callee) => {
+          const defs = (byName.get(callee) ?? []).filter((d) => d !== m);
+          return defs.length === 0 || defs.some((d) => answers(d, new Set(seen)));
+        }),
+      );
+    };
+    for (const m of methods) {
+      if (answers(m, new Set())) keys.add(key(pkg, m.file ?? "", m.name));
     }
   }
   return keys;

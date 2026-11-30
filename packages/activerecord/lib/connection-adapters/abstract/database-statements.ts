@@ -205,7 +205,7 @@ export interface DatabaseStatementsHost {
     options: { isolation?: string | null; joinable?: boolean },
     block: (tx?: unknown) => Promise<T> | T,
   ): Promise<T>;
-  disableReferentialIntegrity(fn: () => Promise<void>): Promise<void>;
+  disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T | void>;
   /** @internal */
   executeBatch(
     statements: string[],
