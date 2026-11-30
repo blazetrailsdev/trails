@@ -121,6 +121,7 @@ export class XmlNode {
     }
   }
 
+  /** @missingRailsCall dup — CONVERGEABLE nokogiri-xml-node-new-by-name-and-dup */
   wrap(nodeOrTags: unknown): this {
     let newParent: XmlNode | undefined;
     if (typeof nodeOrTags === "string") {
@@ -187,6 +188,7 @@ export class XmlNode {
     return this;
   }
 
+  /** @missingRailsCall new — CONVERGEABLE nokogiri-xml-node-new-by-name-and-dup */
   replace(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
     if (!this.parent) throw new RuntimeError("Cannot replace a node with no parent");
 
@@ -650,7 +652,10 @@ export class XmlNode {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall new — CONVERGEABLE nokogiri-xml-node-new-by-name-and-dup
+   */
   protected addSibling(
     nextOrPrevious: "next" | "previous",
     nodeOrTags: XmlNode | NodeSet | DocumentFragment | string,
