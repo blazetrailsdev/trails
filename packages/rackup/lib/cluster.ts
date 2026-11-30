@@ -32,12 +32,6 @@ interface Worker {
   exited: Promise<void>;
 }
 
-function handOff(work: Promise<void>): void {
-  work.catch((error: unknown) => {
-    STDERR.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
-  });
-}
-
 /** @noRailsEquivalent PERMANENT */
 export class Cluster {
   /** @noRailsEquivalent PERMANENT */
@@ -75,6 +69,13 @@ export class Cluster {
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
     await this.boot();
+    const handOff = (work: Promise<void>): void => {
+      work.catch((error: unknown) => {
+        STDERR.write(
+          `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+        );
+      });
+    };
     trap("USR1", () => handOff(this.phasedRestart()));
     trap("USR2", () => handOff(this.restart()));
     trap("TERM", () => handOff(this.stop()));
@@ -92,11 +93,15 @@ export class Cluster {
     this.#background = Plugins.fireBackground();
     const count = this.options.workers ?? 0;
     for (let index = 0; index < count; index++) this.workers.push(this.spawnWorker(index));
-    handOff(
-      Promise.all(this.workers.map((worker) => worker!.listening)).then(async (listening) => {
+    Promise.all(this.workers.map((worker) => worker!.listening))
+      .then(async (listening) => {
         if (listening.every(Boolean)) await this.events.fireAfterBooted();
-      }),
-    );
+      })
+      .catch((error: unknown) => {
+        STDERR.write(
+          `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+        );
+      });
   }
 
   /** @noRailsEquivalent PERMANENT */
