@@ -40,8 +40,8 @@ export class Document {
     );
   }
 
-  /** @missingRailsCall meta_encoding — PERMANENT */
+  /** @missingRailsCall encode — PERMANENT */
   private sanitizeContent(content: string): string {
-    return content;
+    return this.html.metaEncoding ? content : content.replace(/[\u0080-\u{10ffff}]/gu, "");
   }
 }

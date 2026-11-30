@@ -164,6 +164,45 @@ const { HTTP } = await import("@blazetrails/ruby-compat/net/http");
 const { HTTPResponse } = await import("@blazetrails/ruby-compat/net/http/response");
 const { URI } = await import("@blazetrails/ruby-compat/uri");
 
+type StubbedRequest = { method: string; path: string; body: string | Uint8Array | null };
+type Stub = {
+  method: string;
+  host: string;
+  path: string;
+  status: number;
+  body: Uint8Array;
+  headers: Record<string, string>;
+  served: StubbedRequest[];
+};
+const stubs: Stub[] = [];
+const allowedHosts = new Set<string>();
+const realStart = HTTP.prototype.start;
+const realRequest = HTTP.prototype.request;
+
+afterEach(() => {
+  stubs.length = 0;
+  allowedHosts.clear();
+});
+
+/** WebMock's `disable_net_connect!(allow: [host])`: a request to `host` makes a real connection. */
+export function allowNetConnect(host: string): void {
+  allowedHosts.add(host);
+}
+
+function stubbedResponse(stub: Stub): unknown {
+  const code = String(stub.status);
+  const response = new (HTTPResponse.responseClass(code))("1.1", code, "");
+  for (const [key, value] of Object.entries(stub.headers)) response.addField(key, value);
+  Object.assign(response as object, {
+    async readBody(_dest: unknown = null, block: ((chunk: Uint8Array) => unknown) | null = null) {
+      if (block) await block(stub.body);
+      return stub.body;
+    },
+  });
+  Object.defineProperty(response, "body", { get: () => stub.body });
+  return response;
+}
+
 /**
  * WebMock's `stub_request(method, url).to_return(...)`: a `Net::HTTP#request` to `url`
  * answers the given response, and any other request raises, as `disable_net_connect!`
@@ -181,33 +220,50 @@ export function stubRequest(
     body?: string | Uint8Array;
     headers?: Record<string, string>;
   } = {},
-): { method: string; path: string; body: string | Uint8Array | null }[] {
+): StubbedRequest[] {
   const target = URI.parse(url) as { host: string; path: string };
-  const served: { method: string; path: string; body: string | Uint8Array | null }[] = [];
-  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
-    this: InstanceType<typeof HTTP>,
-    request: { method: string; path: string; body: string | Uint8Array | null },
-  ) {
-    if (
-      request.method !== method.toUpperCase() ||
-      this.address !== target.host ||
-      request.path !== target.path
+  const stub: Stub = {
+    method: method.toUpperCase(),
+    host: target.host,
+    path: target.path === "" ? "/" : target.path,
+    status,
+    body: typeof body === "string" ? new TextEncoder().encode(body) : body,
+    headers,
+    served: [],
+  };
+  stubs.push(stub);
+  if (!vi.isMockFunction(HTTP.prototype.request)) {
+    vi.spyOn(HTTP.prototype, "start").mockImplementation(async function (
+      this: InstanceType<typeof HTTP>,
+      block?: (http: InstanceType<typeof HTTP>) => unknown,
     ) {
-      throw new Error(
-        `Real HTTP connections are disabled. Unregistered request: ${request.method} ${this.address}${request.path}`,
-      );
-    }
-    served.push({ method: request.method, path: request.path, body: request.body });
-    const code = String(status);
-    const response = new (HTTPResponse.responseClass(code))("1.1", code, "");
-    for (const [key, value] of Object.entries(headers)) response.addField(key, value);
-    Object.assign(response as object, {
-      _body: typeof body === "string" ? new TextEncoder().encode(body) : body,
-      _read: true,
+      if (allowedHosts.has(this.address)) return await realStart.call(this, block as never);
+      return block ? await block(this) : this;
     });
-    return response;
-  });
-  return served;
+    vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
+      this: InstanceType<typeof HTTP>,
+      request: StubbedRequest,
+      _body?: unknown,
+      block?: (response: unknown) => unknown,
+    ) {
+      const match = stubs.find(
+        (s) => s.method === request.method && s.host === this.address && s.path === request.path,
+      );
+      if (!match && allowedHosts.has(this.address)) {
+        return await realRequest.call(this, request as never, _body as never, block as never);
+      }
+      if (!match) {
+        throw new Error(
+          `Real HTTP connections are disabled. Unregistered request: ${request.method} ${this.address}${request.path}`,
+        );
+      }
+      match.served.push({ method: request.method, path: request.path, body: request.body });
+      const response = stubbedResponse(match);
+      if (block) await block(response);
+      return response as never;
+    } as never);
+  }
+  return stub.served;
 }
 
 const { Trails: TrailsApp } = await import("@blazetrails/trailties");
