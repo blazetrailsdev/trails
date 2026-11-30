@@ -1,10 +1,13 @@
 import { JWA as JWTJWASeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import "./jwa/ecdsa.js";
+import "./jwa/hmac.js";
+import "./jwa/none.js";
 import { SignerContext } from "./jwa/signer-context.js";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat";
 import { JWA as SigningAlgorithmJWA, SigningAlgorithm } from "./jwa/signing-algorithm.js";
 import "./jwa/unsupported.js";
+import "./jwa/verifier-context.js";
 
 export const JWA = {
   resolve(algorithm: string | SigningAlgorithm | null | undefined): SigningAlgorithm {
@@ -19,6 +22,22 @@ export const JWA = {
     }
 
     return algorithm;
+  },
+
+  resolveAndSort({
+    algorithms,
+    preferredAlgorithm,
+  }: {
+    algorithms: unknown;
+    preferredAlgorithm: string;
+  }): SigningAlgorithm[] {
+    const list = (
+      algorithms == null ? [] : Array.isArray(algorithms) ? algorithms : [algorithms]
+    ).map((alg) => JWA.resolve(alg));
+    return [
+      ...list.filter((alg) => alg.isValidAlg(preferredAlgorithm)),
+      ...list.filter((alg) => !alg.isValidAlg(preferredAlgorithm)),
+    ];
   },
 
   createSigner({

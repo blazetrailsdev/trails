@@ -774,6 +774,33 @@ export const HMAC = {
 };
 
 /**
+ * `OpenSSL::HMACError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_hmac.c:294`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class HMACError extends StandardError {}
+
+/**
+ * `OpenSSL.fixed_length_secure_compare`
+ * (`vendor/ruby/v3.3.11/ext/openssl/ossl.c:568-584`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function fixedLengthSecureCompare(
+  str1: string | Uint8Array,
+  str2: string | Uint8Array,
+): boolean {
+  const p1 = typeof str1 === "string" ? new TextEncoder().encode(str1) : str1;
+  const p2 = typeof str2 === "string" ? new TextEncoder().encode(str2) : str2;
+
+  if (p1.length !== p2.length) {
+    throw new ArgumentError("inputs must be of equal length");
+  }
+
+  return getCrypto().timingSafeEqual(p1, p2);
+}
+
+/**
  * `OpenSSL::Random` (`vendor/ruby/v3.3.11/ext/openssl/ossl_rand.c:12`), the one
  * module function bcrypt calls (`vendor/bcrypt-ruby/v3.1.20/lib/bcrypt/engine.rb:90`).
  *
@@ -1153,6 +1180,8 @@ export const OpenSSL = {
   ASN1,
   KDF,
   HMAC,
+  HMACError,
+  fixedLengthSecureCompare,
   Random,
   Digest: {
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
@@ -1167,5 +1196,9 @@ export const OpenSSL = {
     SHA1: new DigestClass("sha1", "OpenSSL::Digest::SHA1"),
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
     SHA256: new DigestClass("sha256", "OpenSSL::Digest::SHA256"),
+    /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
+    SHA384: new DigestClass("sha384", "OpenSSL::Digest::SHA384"),
+    /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
+    SHA512: new DigestClass("sha512", "OpenSSL::Digest::SHA512"),
   },
 };
