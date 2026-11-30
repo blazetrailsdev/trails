@@ -114,7 +114,7 @@ Trails.application.routes().draw(function () {
   this.resource("unfurl_link", { only: "create" });
 
   this.get("webmanifest", { to: "pwa#manifest" });
-  this.get("service-worker", { to: "pwa#service_worker" });
+  this.get("service-worker", { to: "pwa#serviceWorker" });
 
   this.get("up", { to: "trails/health#show", as: "trails_health_check" });
 });

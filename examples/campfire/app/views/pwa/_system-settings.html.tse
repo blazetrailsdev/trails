@@ -1,0 +1,61 @@
+<details class="notifications-help hide-in-browser" data-notifications-target="details">
+  <summary class="btn">
+    <%= imageTag("external/gear.svg", { aria: { hidden: "true" }, size: 20 }) %>
+    <strong>Check your <%= platform().operatingSystem() %> settings</strong>
+    <%= imageTag("disclosure.svg", { aria: { hidden: "true" }, size: 10, class: "disclosure" }) %>
+  </summary>
+
+      <% if (platform().isFirefox() && platform().isAndroid()) { %>
+      <ol>
+        <li>Tap the <em><%= imageTag("menu-dots-vertical.svg", { alt: "More options", size: 16 }) %></em> menu button.</li>
+        <li>Tap <em>Settings</em>.</li>
+        <li>Tap <em>Notifications</em>.</li>
+        <li>Tap <em><%= imageTag("external/switch.svg", { alt: "the toggle button", size: 22 }) %></em> to <em>Allow <%= capitalize(platform().browser()!, []) %> notifications</em>.</li>
+      </ol>
+    <% } else if (platform().isEdge() && platform().isDesktop()) { %>
+      <ol>
+        <li>Click <em>Start</em>, then <em>Settings</em>.</li>
+        <li>Go to <em>System &gt; Notification</em>.</li>
+        <li>Click <em><%= imageTag("external/switch.svg", { alt: "the toggle button", size: 22 }) %></em> <em>ON</em> for Campfire.</li>
+      </ol>
+    <% } else if ((platform().isFirefox() || platform().isChrome()) && platform().isDesktop()) { %>
+      <ol>
+        <% if (platform().isWindows()) { %>
+          <li>Click <em>Start</em>, then <em>Settings</em>.</li>
+          <li>Go to <em>System &gt; Notification</em>.</li>
+          <li>Click <em><%= imageTag("external/switch.svg", { alt: "the toggle button", size: 22 }) %></em> <em>ON</em> for Campfire.</li>
+        <% } else { %>
+          <li>Click <em aria-label="the Apple menu"></em> in the top left.</li>
+          <li>Click <em>System Settings…</em>.</li>
+          <li>Click <em>Notifications</em>.</li>
+          <li>Click <em>Campfire</em>.</li>
+          <li>Click <em><%= imageTag("external/switch.svg", { alt: "the allow notifications switch", size: 22 }) %></em> to <em>Allow notifications</em>.</li>
+        <% } %>
+      </ol>
+    <% } else if (platform().isSafari() && platform().isDesktop()) { %>
+      <ol>
+        <li>Click <em aria-label="the Apple menu"></em> in the top left.</li>
+        <li>Click <em>System Settings…</em>.</li>
+        <li>Click <em>Notifications</em>.</li>
+        <li>Click <em>Campfire</em>.</li>
+        <li>Click <em><%= imageTag("external/switch.svg", { alt: "the allow notifications switch", size: 22 }) %></em> to <em>Allow notifications</em>.</li>
+      </ol>
+    <% } else if ((platform().isSafari() || platform().isChrome()) && platform().isIos()) { %>
+      <ol>
+        <li>Open the <em><%= imageTag("external/gear.svg", { aria: { hidden: "true" }, size: 20 }) %></em> Settings app.</li>
+        <li>Scroll to and tap <em>Campfire</em>.</li>
+        <li>Tap <em>Notifications</em>.</li>
+        <li>Tap <em><%= imageTag("external/switch.svg", { alt: "the allow notifications switch button", size: 22 }) %></em> to <em>Allow Notifications</em>.</li>
+      </ol>
+    <% } else if (platform().isChrome() && platform().isAndroid()) { %>
+      <ol>
+        <li>Open the <em><%= imageTag("external/gear.svg", { aria: { hidden: "true" }, size: 20 }) %></em> Settings app.</li>
+        <li>Tap <em>Notifications</em>.</li>
+        <li>Tap <em>App notifications</em>.</li>
+        <li>Scroll to <em>Campfire</em>.</li>
+        <li>Tap <em><%= imageTag("external/switch.svg", { alt: "the switch", size: 22 }) %></em> to <em>Allow Notifications</em>.</li>
+      </ol>
+    <% } else { %>
+      <p>Ensure notifications are allowed for <%= capitalize(platform().browser()!, []) %> in your system settings.</p>
+  <% } %>
+</details>

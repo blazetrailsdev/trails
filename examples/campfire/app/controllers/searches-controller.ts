@@ -1,3 +1,4 @@
+import type { Relation } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
 import { ApplicationController } from "./application-controller.ts";
 import { Current } from "../models/current.ts";
@@ -7,8 +8,8 @@ import type { Search } from "../models/search.ts";
 
 export class SearchesController extends ApplicationController {
   declare query: string | null | undefined;
-  declare messages: unknown;
-  declare recentSearches: unknown;
+  declare messages: Message[];
+  declare recentSearches: Relation<Search>;
   declare returnToRoom: Room | null;
 
   static {
@@ -17,7 +18,9 @@ export class SearchesController extends ApplicationController {
 
   async index(): Promise<void> {
     if (isPresent(this._query())) this.query = this._query();
-    this.recentSearches = (Current.user!.searches as unknown as { ordered(): unknown }).ordered();
+    this.recentSearches = (
+      Current.user!.searches as unknown as { ordered(): Relation<Search> }
+    ).ordered();
     this.returnToRoom = await this.lastRoomVisited();
   }
 
@@ -39,7 +42,7 @@ export class SearchesController extends ApplicationController {
         this._query()!,
       );
     } else {
-      this.messages = Message.none();
+      this.messages = await Message.none();
     }
   }
 
