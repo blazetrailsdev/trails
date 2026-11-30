@@ -290,6 +290,7 @@ export interface PerformQueryHost extends HandleWarningsHost {
   }): boolean;
   isInTransaction(): boolean;
   sqlKey(sql: string | null): string;
+  /** @internal */
   _statements: StatementPool;
   lock: { synchronize<T>(block: () => Promise<T>): Promise<T> };
   pool: ConnectionPool | NullPool;

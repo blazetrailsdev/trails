@@ -112,6 +112,7 @@ export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);
 
+/** @internal */
 export async function _loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
   seen: Set<object> = new Set(),

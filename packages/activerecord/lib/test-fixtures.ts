@@ -138,7 +138,9 @@ export interface TestFixtures {
   _savedPoolConfigs: Hash<string, Record<string, Record<string, PoolConfig>>>;
   /** @internal */
   _loadedFixtures: Record<string, FixtureSet>;
+  /** @internal */
   _asyncQueriesSession: unknown;
+  /** @internal */
   _pendingPins: Promise<void>[];
   beforeSetup: OmitThisParameter<typeof beforeSetup>;
   afterTeardown: OmitThisParameter<typeof afterTeardown>;

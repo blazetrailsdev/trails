@@ -190,6 +190,7 @@ export type OrderArg =
 
 export interface QueryMethodsHost {
   primaryKey: string | string[];
+  /** @internal */
   _values: Record<string, unknown>;
   /** @internal */
   _arel?: SelectManager;
