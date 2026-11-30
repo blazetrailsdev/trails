@@ -106,7 +106,7 @@ export class MessagePusher {
   private async relevantSubscriptions(): Promise<Omit<Relation<Subscription>, "then">> {
     const creator = await this.message.creator;
     return stripThenable(
-      Subscription.joins({ user: "memberships" })
+      Subscription.joins({ user: ":memberships" })
         .merge(User.active())
         .merge(
           Membership.visible()

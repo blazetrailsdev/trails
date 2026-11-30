@@ -56,7 +56,7 @@ export class Room extends ApplicationRecord {
           async grantTo(this: ExtensionHost, users: unknown): Promise<unknown> {
             const room = this.proxyAssociation.owner;
             return await Membership.insertAll(
-              kernelArray(users).map((user) => ({
+              kernelArray(await users).map((user) => ({
                 room_id: room.id,
                 user_id: (user as User).id,
                 involvement: room.defaultInvolvement(),

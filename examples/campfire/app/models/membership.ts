@@ -27,6 +27,10 @@ export class Membership extends ApplicationRecord {
   declare user_id: number;
   declare unread_at: Time | null;
   declare involvement: "invisible" | "nothing" | "mentions" | "everything";
+  declare isInvolvedInInvisible: () => boolean;
+  declare isInvolvedInNothing: () => boolean;
+  declare isInvolvedInMentions: () => boolean;
+  declare isInvolvedInEverything: () => boolean;
   declare connections: number;
   declare connected_at: Time | null;
   declare room: Promise<Room>;
@@ -59,16 +63,16 @@ export class Membership extends ApplicationRecord {
     );
 
     this.scope("withOrderedRoom", function () {
-      return this.includes("room").joins("room").order("LOWER(rooms.name)");
+      return this.includes("room").joins(":room").order("LOWER(rooms.name)");
     });
     this.scope("withDirectRooms", function () {
       return this.includes("room")
-        .joins("room")
+        .joins(":room")
         .merge(Room.directs())
         .order({ rooms: { updated_at: "desc" } });
     });
     this.scope("withoutDirectRooms", function () {
-      return this.joins("room").merge(Room.withoutDirects());
+      return this.joins(":room").merge(Room.withoutDirects());
     });
 
     this.scope("visible", function () {

@@ -101,3 +101,48 @@ export async function fixture<T>(set: keyof typeof FIXTURE_CLASSES, label: strin
 export function fileFixture(name: string): Buffer {
   return readFileSync(fileURLToPath(new URL(`fixtures/files/${name}`, import.meta.url)));
 }
+
+const { beforeEach, afterEach } = await import("vitest");
+const { TestCase: ActiveJobTestCase } = await import("@blazetrails/activejob/test-case");
+const { TestHelper: ActionCableTestHelper } = await import("@blazetrails/actioncable/test-helper");
+const { ActionCable } = await import("@blazetrails/actioncable");
+const { include } = await import("@blazetrails/ruby-compat");
+
+/** Campfire's `ActiveSupport::TestCase`, which includes `ActiveJob::TestHelper`. */
+export class CampfireTestCase extends ActiveJobTestCase {
+  test(): void {}
+}
+
+/** A Campfire test case that also includes `ActionCable::TestHelper`. */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class CampfireCableTestCase extends CampfireTestCase {
+  override async beforeSetup(): Promise<unknown> {
+    await super.beforeSetup();
+    return await ActionCableTestHelper.prototype.beforeSetup.call(this);
+  }
+
+  override async afterTeardown(): Promise<void> {
+    await ActionCableTestHelper.prototype.afterTeardown.call(this);
+    await super.afterTeardown();
+  }
+}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+export interface CampfireCableTestCase extends InstanceType<typeof ActionCableTestHelper> {}
+include(CampfireCableTestCase, ActionCableTestHelper);
+
+/** Runs Campfire's test setup and teardown around each test of the enclosing `describe`. */
+export function useTestCase<T extends CampfireTestCase>(
+  klass: new (name: string) => T = CampfireTestCase as never,
+): () => T {
+  let current: T;
+  beforeEach(async () => {
+    current = new klass("test");
+    await current.beforeSetup();
+    ((ActionCable.server() as { pubsub: unknown }).pubsub as { clear(): void }).clear();
+    await loadFixtures();
+  });
+  afterEach(async () => {
+    await current.afterTeardown();
+  });
+  return () => current;
+}

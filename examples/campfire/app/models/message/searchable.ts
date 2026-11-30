@@ -100,10 +100,10 @@ export const Searchable = defineModule(
     },
 
     isIndexedTextChanged(this: Message & { _attachmentReplaced?: boolean }): boolean {
-      const target = this.association("rich_text_body").target as {
-        savedChangeToBody?(): boolean;
+      const target = this.association("richTextBody").target as {
+        isSavedChangeToBody(): boolean;
       } | null;
-      return (target?.savedChangeToBody?.() ?? false) || this._attachmentReplaced === true;
+      return (target?.isSavedChangeToBody() ?? false) || this._attachmentReplaced === true;
     },
 
     async updateInIndex(this: Message): Promise<void> {
