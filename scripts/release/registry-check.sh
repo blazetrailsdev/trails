@@ -15,11 +15,16 @@ fail() {
   exit 1
 }
 
+unresolved() {
+  jq -r 'select(.private != true) | .name' "$TRAILS"/packages/*/package.json |
+    xargs -P 16 -I{} sh -c 'npm view "{}@$1" version >/dev/null 2>&1 || echo "{}"' _ "$VERSION"
+}
 for _ in $(seq 1 30); do
-  npm view "@blazetrails/trailties@$VERSION" version >/dev/null 2>&1 && break
+  missing=$(unresolved)
+  [ -z "$missing" ] && break
   sleep 10
 done
-npm view "@blazetrails/trailties@$VERSION" version >/dev/null || fail "not on the registry"
+[ -z "$missing" ] || fail "not on the registry: $(echo $missing)"
 
 block=$(awk '
   /<!-- #region npm-new -->/ { on = 1; next }
@@ -42,7 +47,7 @@ cd "$WORK/singletons"
 echo '{ "name": "singletons", "private": true }' >package.json
 pnpm add "@blazetrails/activerecord@$VERSION" "@blazetrails/actionpack@$VERSION"
 for name in ruby-compat activesupport; do
-  pnpm why "@blazetrails/$name" --depth Infinity
+  pnpm why "@blazetrails/$name"
   copies=$(find node_modules/.pnpm -maxdepth 1 -name "@blazetrails+$name@*" | wc -l)
   [ "$copies" -eq 1 ] || fail "@blazetrails/$name installed $copies times"
 done
