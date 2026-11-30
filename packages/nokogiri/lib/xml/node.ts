@@ -232,7 +232,7 @@ export class XmlNode {
   }
 
   get elements(): NodeSet {
-    return new NodeSet(this.document, this.elementChildren as Node[]);
+    return this.elementChildren;
   }
 
   get parent(): XmlNode | null {
@@ -440,8 +440,11 @@ export class XmlNode {
     return new NodeSet(this.document, result as Node[]);
   }
 
-  get elementChildren(): XmlNode[] {
-    return this.children.toA().filter((child) => child.isElement());
+  get elementChildren(): NodeSet {
+    return new NodeSet(
+      this.document,
+      this.children.toA().filter((child) => child.isElement()),
+    );
   }
 
   set children(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string) {
@@ -657,18 +660,21 @@ export class XmlNode {
   ): XmlNode | NodeSet {
     if (!this.parent) throw new RuntimeError("Cannot add sibling to a node with no parent");
 
-    const impl = (pivot: XmlNode, n: XmlNode): void =>
-      nextOrPrevious === "next" ? pivot.addNextSiblingNode(n) : pivot.addPreviousSiblingNode(n);
+    const impl = nextOrPrevious === "next" ? "addNextSiblingNode" : "addPreviousSiblingNode";
+    const iter = nextOrPrevious === "next" ? "reverseEach" : "each";
 
     const coerced = this.parent.coerce(nodeOrTags);
     if (coerced instanceof NodeSet) {
-      const pivot = this.isText() ? (this.document as XmlDocument).createElement("dummy") : this;
-      if (this.isText()) impl(this, pivot);
+      let pivot: XmlNode | undefined;
+      if (this.isText()) {
+        pivot = (this.document as XmlDocument).createElement("dummy");
+        this[impl](pivot);
+      }
       const nodes = coerced.toA();
-      for (const n of nextOrPrevious === "next" ? nodes.reverse() : nodes) impl(pivot, n);
-      if (this.isText()) pivot.unlink();
+      for (const n of iter === "reverseEach" ? nodes.reverse() : nodes) (pivot ?? this)[impl](n);
+      if (this.isText()) pivot!.unlink();
     } else {
-      impl(this, coerced);
+      this[impl](coerced);
     }
     return coerced;
   }

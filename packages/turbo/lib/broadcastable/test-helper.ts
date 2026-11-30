@@ -82,7 +82,7 @@ export const TestHelper = {
       const html = ActiveSupportJSON.decode(payload as string) as string;
       const document = HTML5.Document.parse(html);
 
-      return document.at("body")!.elementChildren as Html5Node[];
+      return document.at("body")!.elementChildren.toA();
     });
   },
 
