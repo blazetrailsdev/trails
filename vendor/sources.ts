@@ -1364,6 +1364,41 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "ruby-jwt",
+    origin: {
+      type: "git",
+      url: "https://github.com/jwt/ruby-jwt.git",
+      // web-push's Request#build_vapid_header signs with JWT.encode ES256 (RFC 0262).
+      ref: "v3.3.1",
+    },
+    packages: [
+      {
+        name: "jwt",
+        libPath: "lib/jwt",
+        libEntryFile: "lib/jwt.rb",
+        testPath: "spec/jwt",
+      },
+    ],
+  },
+  {
+    name: "jbuilder",
+    origin: {
+      type: "git",
+      url: "https://github.com/rails/jbuilder.git",
+      // Campfire's Gemfile.lock resolves jbuilder (2.14.1).
+      ref: "v2.14.1",
+    },
+    packages: [
+      {
+        name: "jbuilder",
+        libPath: "lib/jbuilder",
+        libEntryFile: "lib/jbuilder.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
 ];
 
 /**

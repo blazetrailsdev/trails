@@ -1,0 +1,54 @@
+{
+  "name": "@blazetrails/jwt",
+  "version": "0.1.0-alpha0.3",
+  "description": "JWT encoding for Trails, mirroring the jwt gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/jwt"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/jwt#readme",
+  "type": "module",
+  "main": "dist/jwt.js",
+  "types": "dist/jwt.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/jwt.d.ts",
+      "default": "./dist/jwt.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "ruby-jwt",
+      "ref": "v3.3.1",
+      "sha": "e8622566efecc6115fd20dedfa599e08d7b96171"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

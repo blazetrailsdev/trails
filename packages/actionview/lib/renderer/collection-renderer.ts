@@ -1,3 +1,4 @@
+import { each } from "@blazetrails/ruby-compat/array";
 import { Notifications, type SafeBuffer } from "@blazetrails/activesupport";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -67,7 +68,7 @@ export class CollectionIterator {
   }
 
   each(blk: (object: unknown) => void): void {
-    this.collection.forEach((object) => blk(object));
+    each(this.collection as object, blk);
   }
 
   size(): number {
@@ -105,7 +106,9 @@ export class SameCollectionIterator extends CollectionIterator {
     blk: (object: unknown, variables: IterationVariables) => Promise<void>,
   ): Promise<void> {
     const variables = [this.path, ...this.variables];
-    for (const o of this.collection) await blk(o, variables);
+    const objects: unknown[] = [];
+    each(this.collection as object, (o: unknown) => objects.push(o));
+    for (const o of objects) await blk(o, variables);
   }
 }
 
