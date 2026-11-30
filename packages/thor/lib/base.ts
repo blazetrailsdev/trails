@@ -147,8 +147,8 @@ export interface BaseClass {
   arguments(): Argument[];
   classOptions(options?: Record<string, unknown> | null): Record<string, Option>;
   classOption(name: string, options?: OptionOptions): Option;
-  classExclusive(...args: unknown[]): void;
-  classAtLeastOne(...args: unknown[]): void;
+  classExclusive(...args: unknown[]): string[][];
+  classAtLeastOne(...args: unknown[]): string[][];
   classExclusiveOptionNames(): string[][];
   classAtLeastOneOptionNames(): string[][];
   removeArgument(...names: unknown[]): void;
@@ -328,12 +328,12 @@ export const ClassMethods = {
     return this.buildOption(name, options, this.classOptions());
   },
 
-  classExclusive(this: BaseClass, ...args: unknown[]): void {
-    this.registerOptionsRelationFor("classOptions", "classExclusiveOptionNames", ...args);
+  classExclusive(this: BaseClass, ...args: unknown[]): string[][] {
+    return this.registerOptionsRelationFor("classOptions", "classExclusiveOptionNames", ...args);
   },
 
-  classAtLeastOne(this: BaseClass, ...args: unknown[]): void {
-    this.registerOptionsRelationFor("classOptions", "classAtLeastOneOptionNames", ...args);
+  classAtLeastOne(this: BaseClass, ...args: unknown[]): string[][] {
+    return this.registerOptionsRelationFor("classOptions", "classAtLeastOneOptionNames", ...args);
   },
 
   classExclusiveOptionNames(this: BaseClass): string[][] {

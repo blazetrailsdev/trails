@@ -103,76 +103,76 @@ export const Transactions = {
 export function beforeCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args);
-  setCallback.call(this, "before_commit", "before", ...args);
+  return setCallback.call(this, "before_commit", "before", ...args);
 }
 
 export function afterCommit<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, prependOption());
-  setCallback.call(this, "commit", "after", ...args);
+  return setCallback.call(this, "commit", "after", ...args);
 }
 
 export function afterSaveCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, {
     on: ["create", "update"],
     ...prependOption(),
   });
-  setCallback.call(this, "commit", "after", ...args);
+  return setCallback.call(this, "commit", "after", ...args);
 }
 
 export function afterCreateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, {
     on: "create",
     ...prependOption(),
   });
-  setCallback.call(this, "commit", "after", ...args);
+  return setCallback.call(this, "commit", "after", ...args);
 }
 
 export function afterUpdateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, {
     on: "update",
     ...prependOption(),
   });
-  setCallback.call(this, "commit", "after", ...args);
+  return setCallback.call(this, "commit", "after", ...args);
 }
 
 export function afterDestroyCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, {
     on: "destroy",
     ...prependOption(),
   });
-  setCallback.call(this, "commit", "after", ...args);
+  return setCallback.call(this, "commit", "after", ...args);
 }
 
 export function afterRollback<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
-): void {
+): unknown[] {
   setOptionsForCallbacksBang(args, prependOption());
-  setCallback.call(this, "rollback", "after", ...args);
+  return setCallback.call(this, "rollback", "after", ...args);
 }
 
 export function setCallback<T extends typeof Model>(
   this: T,
   name: string,
   ...filterList: FilterListEntry<any>[]
-): void {
+): ReturnType<(typeof Model)["setCallback"]> {
   const extracted = extractOptionsBang(filterList);
   const rest = filterList;
   const options = { ...extracted } as Record<string, unknown>;
@@ -187,12 +187,13 @@ export function setCallback<T extends typeof Model>(
   }
   delete options.on;
 
-  (Model.setCallback as (this: T, name: string, ...args: unknown[]) => void).call(
-    this,
-    name,
-    ...rest,
-    options,
-  );
+  return (
+    Model.setCallback as (
+      this: T,
+      name: string,
+      ...args: unknown[]
+    ) => ReturnType<(typeof Model)["setCallback"]>
+  ).call(this, name, ...rest, options);
 }
 
 export async function beforeCommittedBang(this: Base): Promise<void> {

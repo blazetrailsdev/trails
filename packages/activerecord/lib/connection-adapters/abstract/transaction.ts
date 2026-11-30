@@ -222,11 +222,11 @@ export class NullTransaction {
     return false;
   }
 
-  beforeCommit(fn?: () => void | Promise<void>): void | Promise<void> {
+  beforeCommit<R>(fn?: () => R): R | undefined {
     if (fn) return fn();
   }
 
-  afterCommit(fn?: () => void | Promise<void>): void | Promise<void> {
+  afterCommit<R>(fn?: () => R): R | undefined {
     if (fn) return fn();
   }
 
