@@ -16,14 +16,15 @@
     { label: "Playground", href: `${base}/playground/` },
   ];
   const navRight = [
-    { label: "Home", href: `${base}/` },
+    { label: "Docs", href: `${base}/docs/` },
     { label: "Guides", href: `${base}/docs/guides/` },
+    { label: "JS-native", href: `${base}/is-js-native`, current: true },
   ];
 
   const script = [
     { cmd: "pnpm add -g @blazetrails/trails" },
     { cmd: "trails new blog && cd blog" },
-    { cmd: "bin/trails generate scaffold Post title:string body:text" },
+    { cmd: "trails generate scaffold Post title:string body:text" },
     { out: "      invoke  active_record" },
     { out: "      create    db/migrate/20261130155147_create_posts.ts" },
     { out: "      create    app/models/post.ts" },
@@ -152,7 +153,7 @@
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
-    <ul class="right">{#each navRight as l}<li><a href={l.href}>{l.label}</a></li>{/each}</ul>
+    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={l.current ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
   </nav>
 
   <header class="hero">
@@ -202,7 +203,7 @@
 
   <section class="panel reveal">
     <h2>Modern frontend.<br />Your framework.</h2>
-    <p class="intro">One language, backend and frontend: models, controllers, views and UI are all TypeScript.</p>
+    <p class="intro">One language, backend and frontend: models, controllers and views are TypeScript, and your UI can be too.</p>
     <div class="trio">
       <div><h3>Vite serves your assets.</h3><p>trails ports <code>vite_ruby</code> and <code>vite_rails</code>, so <code>trails new</code> gives you a Vite dev server with hot reloading and a production manifest. The app generator also accepts bun, webpack, esbuild or rollup.</p></div>
       <div><h3>Bring your own frontend.</h3><p>Use React, Ember.js, Svelte or Vue through Vite, or skip the single-page app and update pages over the wire with <a href="{base}/docs/packages/turbo">Turbo</a> and <a href="{base}/docs/packages/stimulus">Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
@@ -344,7 +345,8 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
   .nav { display: grid; background: linear-gradient(rgb(18 11 7 / 0.9), rgb(18 11 7 / 0.6)); grid-template-columns: 1fr auto 1fr; align-items: center; gap: 40px; padding: 20px 40px; }
   .nav ul { display: flex; gap: 32px; list-style: none; margin: 0; padding: 0; font-size: 15px; font-weight: 600; }
   .nav a { text-decoration: none; color: var(--muted); }
-  .nav a:hover { color: var(--text); }
+  .nav a:hover, .nav a[aria-current="page"] { color: var(--text); }
+  .nav a[aria-current="page"] { text-decoration: underline; text-decoration-color: var(--mango); }
   .left { justify-content: flex-end; }
   .mark { text-decoration: none; }
   .wm { font: 800 40px/1 var(--display); letter-spacing: -0.045em; color: var(--text); }

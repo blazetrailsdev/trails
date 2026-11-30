@@ -36,6 +36,7 @@
   const navRight = [
     { label: "Docs", href: `${base}/docs/` },
     { label: "Guides", href: guides },
+    { label: "JS-native", href: `${base}/is-js-native` },
   ];
 
   const railsGems = new Set([
