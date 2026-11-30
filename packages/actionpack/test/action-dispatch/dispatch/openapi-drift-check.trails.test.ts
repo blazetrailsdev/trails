@@ -25,6 +25,7 @@ const document = {
           id: { type: "integer" },
           title: { type: "string" },
           tags: { type: "array", items: { type: "string" } },
+          label: { type: "string", oneOf: [{ type: "string" }, { type: "number" }] },
           score: { oneOf: [{ type: "number" }, { type: "integer" }] },
         },
         additionalProperties: false,
@@ -67,6 +68,13 @@ describe("OpenapiDriftCheck", () => {
       "OpenAPI drift: GET /posts/1 200 at /score",
     ]);
     expect(await check({ id: 1, title: "a", score: 2.5 })).toEqual([]);
+  });
+
+  it("checks a composition together with its sibling keywords", async () => {
+    expect(await check({ id: 1, title: "a", label: 3 })).toEqual([
+      "OpenAPI drift: GET /posts/1 200 at /label",
+    ]);
+    expect(await check({ id: 1, title: "a", label: "x" })).toEqual([]);
   });
 
   it("ignores a path the document does not describe", async () => {

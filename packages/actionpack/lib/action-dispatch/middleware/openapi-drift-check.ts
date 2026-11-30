@@ -88,9 +88,10 @@ function firstDifference(
   if (branches !== undefined) {
     const misses = branches.map((branch) => firstDifference(document, branch, value, pointer));
     const matches = misses.filter((miss) => miss == null).length;
-    if (schema.oneOf !== undefined ? matches === 1 : matches > 0) return null;
-    if (matches > 1) return pointer;
-    return misses.sort((a, b) => b!.length - a!.length)[0] ?? null;
+    if (!(schema.oneOf !== undefined ? matches === 1 : matches > 0)) {
+      if (matches > 1) return pointer;
+      return misses.sort((a, b) => b!.length - a!.length)[0] ?? null;
+    }
   }
   if ("const" in schema && schema.const !== value) return pointer;
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return pointer;
