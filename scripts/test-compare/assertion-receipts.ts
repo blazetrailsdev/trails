@@ -18,6 +18,7 @@ import { activemodel } from "./assertion-receipts/activemodel.js";
 import { activerecord } from "./assertion-receipts/activerecord.js";
 import { activestorage } from "./assertion-receipts/activestorage.js";
 import { activesupport } from "./assertion-receipts/activesupport.js";
+import { jbuilder } from "./assertion-receipts/jbuilder.js";
 import { imageProcessing } from "./assertion-receipts/image-processing.js";
 import { mail } from "./assertion-receipts/mail.js";
 import { msgpack } from "./assertion-receipts/msgpack.js";
@@ -67,6 +68,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   "did-you-mean": didYouMean,
   erubi,
   "image-processing": imageProcessing,
+  jbuilder,
   mail,
   msgpack,
   rack,

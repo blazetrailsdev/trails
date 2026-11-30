@@ -1505,6 +1505,16 @@ app's `ApplicationHelper`, which re-exports the free function under its trails
 name with a `@noRailsEquivalent PERMANENT` receipt citing this ruling. Ruled
 by the operator on 2026-11-29.
 
+## A branch on Rails::VERSION takes the vendored Rails version's arm
+
+trails mirrors one Rails version, the vendored `vendor/rails/v8.0.5.2`, and has
+no constant for it: `Trails.VERSION` is trails' own version. A gem body or test
+that branches on `Rails::VERSION` (jbuilder's scaffold templates and tests,
+`if Rails::VERSION::MAJOR >= 8`) ports the arm the vendored version takes, and
+drops the others. A Rails assertion in a dropped arm gets a row in
+`scripts/test-compare/assertion-receipts/<package>.ts` citing this section.
+Ruled by the operator on 2026-11-29.
+
 ## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
 
 Ruby's `case`/`in` and rightward `=>` pattern matching
