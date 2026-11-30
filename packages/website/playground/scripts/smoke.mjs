@@ -180,6 +180,19 @@ try {
   await consoleHas(/› await Post\.count\(\)\s[\s\S]*\b7\b/);
   console.log("the console ran a query against the app's models");
 
+  await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+  const index = await source();
+  await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
+  await see("body", "raised by the smoke test");
+  if ((await frame.locator("pre").count()) && !(await frame.locator("h1").count())) {
+    throw new Error("a raising route showed the bare <pre> fallback, not an error page");
+  }
+  await consoleHas(/GET \/posts → 500/);
+  await shot("exception");
+  await type(index);
+  await see("h1", "Edited posts");
+  console.log("a raising route renders the debug exceptions page, and logs → 500");
+
   await page.locator("#tab-database").click();
   await page.locator("#database .tables button", { hasText: "posts (7)" }).click();
   await page.locator("#database td", { hasText: "Hello from the smoke test" }).waitFor();

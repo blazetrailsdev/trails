@@ -225,6 +225,11 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
   }
   await serially(async () => {
     const started = performance.now();
+    const logRequest = (status: number) =>
+      post({
+        type: "request",
+        text: `${request.method} ${(url.pathname.startsWith(previewPath) ? url.pathname.slice(previewPath.length) : url.pathname) || "/"}${url.search} → ${status} (${Math.round(performance.now() - started)}ms)`,
+      });
     try {
       const env = rackEnv(request.method, request.url, request.headers, request.body, previewPath);
       const cookie = cookies.header();
@@ -236,18 +241,16 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         post({ type: "cookies", cookies: cookies.entries() });
       }
       respond(port, response.status, response.headers, response.body);
-      post({
-        type: "request",
-        text: `${request.method} ${(url.pathname.startsWith(previewPath) ? url.pathname.slice(previewPath.length) : url.pathname) || "/"}${url.search} → ${response.status} (${Math.round(performance.now() - started)}ms)`,
-      });
+      logRequest(response.status);
     } catch (e) {
       console.error(e);
       respond(
         port,
         500,
         [["content-type", "text/html; charset=utf-8"]],
-        `<pre>${escapeHtml(format([e]))}</pre>`,
+        `<h1>trails could not answer the request</h1><pre>${escapeHtml(format([e]))}</pre>`,
       );
+      logRequest(500);
     }
     const bytes = sqlite.exportDatabase("browser.db");
     if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
