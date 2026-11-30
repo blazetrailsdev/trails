@@ -64,7 +64,7 @@ export class Hmac {
   }
 
   /** @internal */
-  private validateKeyBang(key: unknown, block: (message: string) => never): void {
+  private validateKeyBang(key: unknown, block: (message: string) => never): null {
     if (typeof key !== "string" && !(key instanceof Uint8Array)) {
       block("HMAC key expected to be a String");
     }
@@ -74,13 +74,14 @@ export class Hmac {
       !(JWTSeat as unknown as { configuration(): Container }).configuration().decode
         .enforceHmacKeyLength
     ) {
-      return;
+      return null;
     }
 
     const minLength = MIN_KEY_LENGTHS[this.alg];
     if (bytesize(key) < minLength) {
       return block(`HMAC key must be at least ${minLength} bytes for ${this.alg} algorithm`);
     }
+    return null;
   }
 }
 
