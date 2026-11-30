@@ -806,7 +806,7 @@ export class CallbackSequence {
 
   /**
    * @internal
-   * @noRailsEquivalent PERMANENT
+   * @noRailsEquivalent CONVERGEABLE converge-callback-chain-backref-and-primary-abstract-reset
    */
   _callbackChain: CallbackChain | null = null;
 }

@@ -210,7 +210,7 @@ export function isFinderNeedsTypeCondition(
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT
+ * @noRailsEquivalent CONVERGEABLE converge-callback-chain-backref-and-primary-abstract-reset
  */
 export function __resetPrimaryAbstractClass(): void {
   setApplicationRecordClass(null);
