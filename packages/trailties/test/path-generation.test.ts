@@ -3,11 +3,17 @@ import { ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { Logger } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
-import type { RackEnv } from "@blazetrails/rack";
+import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 type Controller = { blogsPath(): string };
+type AdRequest = InstanceType<typeof ActionDispatch.Request>;
+type App = {
+  routes(): ReturnType<Application["routes"]>;
+  instance(): { controller: Controller };
+  call(env: RackEnv): Promise<unknown>;
+};
 
 class TestSet extends ActionDispatch.Routing.RouteSet {
   static Request = class Request extends DelegateClass(ActionDispatch.Request) {
@@ -20,14 +26,14 @@ class TestSet extends ActionDispatch.Routing.RouteSet {
       this._block = block;
     }
 
-    controllerClass(): unknown {
+    controllerClass(): ReturnType<AdRequest["controllerClass"]> {
       const urlHelpers = this._urlHelpers;
       const block = this._block;
       const klass = class extends ActionController.Base {
         async process(_name: string): Promise<unknown> {
           return block(this);
         }
-        toA(): unknown {
+        toA(): RackResponse {
           return [200, {}, []];
         }
       };
@@ -43,13 +49,13 @@ class TestSet extends ActionDispatch.Routing.RouteSet {
     this._block = block;
   }
 
-  makeRequest(env: RackEnv): ActionDispatch.Request {
+  makeRequest(env: RackEnv): AdRequest {
     return new TestSet.Request(super.makeRequest(env), this.urlHelpers(), this._block);
   }
 }
 
 describe("PathGenerationTest", () => {
-  let app: typeof Application & { instance(): { controller: Controller } };
+  let app: App;
 
   async function sendRequest(
     uriOrHost: URL,
@@ -99,7 +105,7 @@ describe("PathGenerationTest", () => {
         app(): ReturnType<Application["routes"]> {
           return this.routes();
         }
-      } as unknown as typeof app;
+      } as unknown as App;
 
       app.routes().draw(function () {
         this.resource("blogs");
