@@ -17,7 +17,8 @@ export interface PathOptions {
 
 export class Root {
   path: Pathname | null;
-  _entries: Map<string, Path> = new Map();
+  /** @internal */
+  _root: Map<string, Path> = new Map();
 
   constructor(path: Pathname | null) {
     this.path = path;
@@ -36,24 +37,24 @@ export class Root {
           ? options.with
           : [options.with];
     const node = new Path(this, path, with_, options);
-    this._entries.set(path, node);
+    this._root.set(path, node);
     return node;
   }
 
   get(path: string): Path | undefined {
-    return this._entries.get(path);
+    return this._root.get(path);
   }
 
   values(): Path[] {
-    return [...this._entries.values()];
+    return [...this._root.values()];
   }
 
   keys(): string[] {
-    return [...this._entries.keys()];
+    return [...this._root.keys()];
   }
 
   valuesAt(...list: string[]): Array<Path | undefined> {
-    return list.map((key) => this._entries.get(key));
+    return list.map((key) => this._root.get(key));
   }
 
   allPaths(): Path[] {

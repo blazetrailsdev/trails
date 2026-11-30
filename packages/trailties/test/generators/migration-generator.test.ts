@@ -445,7 +445,7 @@ describe("MigrationGeneratorTest", () => {
       await t.runGenerator([migration]);
       await t.assertMigration(`db2/migrate/${migration}.ts`, /.*/);
     } finally {
-      Trails.application!.config.paths()._entries.set("db/migrate", oldPaths!);
+      Trails.application!.config.paths()._root.set("db/migrate", oldPaths!);
     }
   });
 

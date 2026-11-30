@@ -24,7 +24,9 @@ export interface ActionsHost {
   findInSourcePaths(file: string): Promise<string>;
   /** @internal */
   _indentation: number;
+  /** @internal */
   _gemGroups: string[];
+  /** @internal */
   _githubRepos: { repo: string; options: Record<string, unknown> }[];
   prependFile(path: string, ...args: unknown[]): unknown;
   trailsCommand: OmitThisParameter<typeof trailsCommand>;

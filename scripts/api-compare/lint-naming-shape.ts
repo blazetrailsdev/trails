@@ -33,6 +33,7 @@ export const ENROLLED: readonly string[] = [
   "actionview",
   "activemodel",
   "activesupport",
+  "trailties",
 ];
 
 export const DIMENSIONS = [
