@@ -13,6 +13,7 @@ export class NodeSet implements Iterable<Node> {
   declare atCss: (...args: unknown[]) => Node | undefined;
   declare findAll: (block?: (node: Node) => unknown) => Node[];
   declare isInclude: (obj: unknown) => boolean;
+  declare search: (...args: unknown[]) => NodeSet;
 
   static readonly IMPLIED_XPATH_CONTEXTS = [".//", "self::"] as const;
 
@@ -35,6 +36,142 @@ export class NodeSet implements Iterable<Node> {
 
   isEmpty(): boolean {
     return this.length === 0;
+  }
+
+  index(node: Node | null = null, block?: (member: Node) => unknown): number | null {
+    if (node != null) {
+      if (block !== undefined) console.warn("given block not used");
+      for (const [j, member] of this._list.entries()) if (member.equals(node)) return j;
+    } else if (block !== undefined) {
+      for (const [j, member] of this._list.entries()) {
+        const r = block(member);
+        if (r != null && r !== false) return j;
+      }
+    }
+    return null;
+  }
+
+  before(datum: Parameters<Node["before"]>[0]): Node {
+    return this.first()!.before(datum);
+  }
+
+  after(datum: Parameters<Node["after"]>[0]): Node {
+    return this.last()!.after(datum);
+  }
+
+  push(node: Node): this {
+    this._list.push(node);
+    return this;
+  }
+
+  delete(node: Node): Node | null {
+    const i = this._list.indexOf(node);
+    if (i === -1) return null;
+    this._list.splice(i, 1);
+    return node;
+  }
+
+  at(...args: unknown[]): Node | undefined {
+    if (args.length === 1 && typeof args[0] === "number") {
+      return this._list.at(args[0]);
+    }
+
+    return this.search(...args).first();
+  }
+
+  filter(expr: string): Node[] {
+    return this.findAll((node) => node.isMatches(expr));
+  }
+
+  attr(
+    key: string | Record<string, unknown>,
+    value: unknown = null,
+    block?: (node: Node) => unknown,
+  ): unknown {
+    const isHash = typeof key === "object" && key !== null;
+    if (!(isHash || (key != null && ((value != null && value !== false) || block !== undefined)))) {
+      return this.first()?.attribute(key);
+    }
+
+    const hash: Record<string, unknown> = isHash ? key : { [key]: value };
+
+    for (const [k, v] of Object.entries(hash)) {
+      this.each((node) => {
+        node.set(k, v != null && v !== false ? v : block!(node));
+      });
+    }
+
+    return this;
+  }
+
+  set(
+    key: string | Record<string, unknown>,
+    value: unknown = null,
+    block?: (node: Node) => unknown,
+  ): unknown {
+    return this.attr(key, value, block);
+  }
+
+  attribute(
+    key: string | Record<string, unknown>,
+    value: unknown = null,
+    block?: (node: Node) => unknown,
+  ): unknown {
+    return this.attr(key, value, block);
+  }
+
+  removeAttr(name: string): this {
+    this.each((el) => el.delete(name));
+    return this;
+  }
+
+  removeAttribute(name: string): this {
+    return this.removeAttr(name);
+  }
+
+  get innerText(): string {
+    return this.map((node) => node.innerText).join("");
+  }
+
+  innerHtml(...args: unknown[]): string {
+    return this.map((j) => j.innerHtml(...(args as Parameters<Node["innerHtml"]>))).join("");
+  }
+
+  wrap(nodeOrTags: unknown): this {
+    this.map((node) => node.wrap(nodeOrTags));
+    return this;
+  }
+
+  toAry(): Node[] {
+    return this.toA();
+  }
+
+  pop(): Node | null {
+    if (this.length === 0) return null;
+
+    return this.delete(this.last()!);
+  }
+
+  shift(): Node | null {
+    if (this.length === 0) return null;
+
+    return this.delete(this.first()!);
+  }
+
+  get children(): NodeSet {
+    const nodeSet = new NodeSet(this.document);
+    this.each((node) => {
+      node.children.each((n) => nodeSet.push(n));
+    });
+    return nodeSet;
+  }
+
+  reverse(): NodeSet {
+    const nodeSet = new NodeSet(this.document);
+    for (let x = this.length - 1; x >= 0; x--) {
+      nodeSet.push(this._list[x]);
+    }
+    return nodeSet;
   }
 
   css(...args: unknown[]): NodeSet {
@@ -119,7 +256,7 @@ export class NodeSet implements Iterable<Node> {
   }
 
   get text(): string {
-    return this.map((node) => node.text).join("");
+    return this.innerText;
   }
 
   /** @missingRailsArgs join — PERMANENT */

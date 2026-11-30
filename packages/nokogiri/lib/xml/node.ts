@@ -514,6 +514,10 @@ export class XmlNode {
     return this.removeAttribute(name);
   }
 
+  attribute(name: string): this["attributeNodes"][number] | null {
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+  }
+
   getAttribute(name: string): string | null {
     return this.get(name);
   }
