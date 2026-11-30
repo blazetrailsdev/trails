@@ -11,18 +11,18 @@ type Controller = { blogsPath(): string };
 
 class TestSet extends ActionDispatch.Routing.RouteSet {
   static Request = class Request extends DelegateClass(ActionDispatch.Request) {
-    private urlHelpers: object;
-    private block: (c: unknown) => void;
+    private _urlHelpers: object;
+    private _block: (c: unknown) => void;
 
     constructor(target: unknown, urlHelpers: object, block: (c: unknown) => void) {
       super(target);
-      this.urlHelpers = urlHelpers;
-      this.block = block;
+      this._urlHelpers = urlHelpers;
+      this._block = block;
     }
 
     controllerClass(): unknown {
-      const urlHelpers = this.urlHelpers;
-      const block = this.block;
+      const urlHelpers = this._urlHelpers;
+      const block = this._block;
       const klass = class extends ActionController.Base {
         async process(_name: string): Promise<unknown> {
           return block(this);
@@ -36,15 +36,15 @@ class TestSet extends ActionDispatch.Routing.RouteSet {
     }
   };
 
-  private block: (c: unknown) => void;
+  private _block: (c: unknown) => void;
 
   constructor(block: (c: unknown) => void) {
     super();
-    this.block = block;
+    this._block = block;
   }
 
   makeRequest(env: RackEnv): ActionDispatch.Request {
-    return new TestSet.Request(super.makeRequest(env), this.urlHelpers(), this.block);
+    return new TestSet.Request(super.makeRequest(env), this.urlHelpers(), this._block);
   }
 }
 
@@ -90,10 +90,8 @@ describe("PathGenerationTest", () => {
 
         constructor() {
           super();
-          // eslint-disable-next-line @typescript-eslint/no-this-alias
-          const app = this;
           this._routes = new TestSet((c) => {
-            app.controller = c as Controller;
+            this.controller = c as Controller;
           });
           this.config.secretKeyBase = "foo";
         }
