@@ -29,7 +29,7 @@ export class DirectUploadsController extends BaseController {
   /** @internal */
   private async directUploadJson(blob: Blob): Promise<Record<string, unknown>> {
     return {
-      ...blob.asJson({ root: false, methods: "signed_id" as string }),
+      ...blob.asJson({ root: false, methods: "signed_id" }),
       direct_upload: {
         url: await blob.serviceUrlForDirectUpload(),
         headers: blob.serviceHeadersForDirectUpload(),

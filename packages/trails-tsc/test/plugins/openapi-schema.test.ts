@@ -49,6 +49,42 @@ describe("openapi schemas", { timeout: 60_000 }, () => {
     expect(Object.keys(all[ids.split("/").at(-1)!].properties)).toEqual(["id"]);
   });
 
+  it("keys a SerializedJson body by its model and options, not its Base", () => {
+    const all = schemas();
+    const paths = generate().document.paths as Paths;
+    const index = (body(paths["/articles"].get) as { items: { $ref: string } }).items.$ref;
+    const update = (body(paths["/articles/{id}"].patch) as { $ref: string }).$ref;
+    const show = (body(paths["/articles/{id}"].get) as { $ref: string }).$ref;
+    expect(index).toMatch(/^#\/components\/schemas\/Article_[0-9a-f]{8}$/);
+    expect(update).toEqual(index);
+    expect(show).not.toEqual(index);
+    expect(Object.keys(all).filter((name) => name.startsWith("Article"))).toHaveLength(2);
+    expect(Object.keys(all).some((name) => name.startsWith("ApplicationRecord"))).toBe(false);
+    const shown = all[show.split("/").at(-1)!];
+    expect(Object.keys(shown.properties).sort()).toEqual(["author", "title"]);
+    expect(shown.required).toEqual(["title"]);
+  });
+
+  it("hoists a nested model into components.schemas", () => {
+    const paths = generate().document.paths as Paths;
+    expect(schemas().Comment.properties.author).toEqual({ $ref: "#/components/schemas/Author" });
+    expect(body(paths["/posts/comments"].get)).toEqual({
+      type: "array",
+      items: { $ref: "#/components/schemas/Comment" },
+    });
+    expect(body(paths["/posts/envelope"].get)).toEqual({
+      type: "object",
+      properties: { posts: { type: "array", items: { $ref: "#/components/schemas/Post" } } },
+      required: ["posts"],
+    });
+  });
+
+  it("names a body declared by a non-exported interface", () => {
+    const paths = generate().document.paths as Paths;
+    expect(body(paths["/posts/feed"].get)).toEqual({ $ref: "#/components/schemas/Feed" });
+    expect(Object.keys(schemas().Feed.properties)).toEqual(["titles"]);
+  });
+
   it("emits the permitted params as the request body", () => {
     const paths = generate().document.paths as Paths;
     const expected = {
