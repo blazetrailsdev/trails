@@ -183,10 +183,8 @@ try {
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const index = await source();
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
+  await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  if ((await frame.locator("pre").count()) && !(await frame.locator("h1").count())) {
-    throw new Error("a raising route showed the bare <pre> fallback, not an error page");
-  }
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
   await type(index);
