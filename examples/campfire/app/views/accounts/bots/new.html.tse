@@ -1,0 +1,13 @@
+<% this.pageTitle = "New chat bot"; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBackTo(accountBotsPath()) %>
+  </div>
+<% }) %>
+
+<section class="panel">
+  <%= await formWith({ model: this.bot, url: accountBotsPath(), class: "flex flex-column gap" }, async (form) => { %>
+    <%= await render("accounts/bots/form", { form, bot: this.bot }) %>
+  <% }) %>
+</section>
