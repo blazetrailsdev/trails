@@ -9,12 +9,13 @@ import {
   type CacheStore,
   type Logger,
 } from "@blazetrails/activesupport";
-import { ActionController, AbstractController, OpenapiDriftCheck } from "@blazetrails/actionpack";
+import { ActionController, AbstractController } from "@blazetrails/actionpack";
 import type { TestCase } from "@blazetrails/actionpack/testing";
 import { except } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { QueryLogs } from "@blazetrails/activerecord";
+import { OpenapiDriftCheck } from "../rack/openapi-drift-check.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 
 export interface ActionControllerConfig {

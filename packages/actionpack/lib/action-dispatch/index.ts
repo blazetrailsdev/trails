@@ -111,7 +111,6 @@ export { AssumeSSL } from "./middleware/assume-ssl.js";
 export { ActionableExceptions } from "./middleware/actionable-exceptions.js";
 export { Callbacks } from "./middleware/callbacks.js";
 export { ServerTiming } from "./middleware/server-timing.js";
-export { OpenapiDriftCheck } from "./middleware/openapi-drift-check.js";
 export { DebugLocks } from "./middleware/debug-locks.js";
 export {
   Executor,

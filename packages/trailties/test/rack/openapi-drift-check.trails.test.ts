@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { OpenapiDriftCheck } from "../../../lib/action-dispatch/middleware/openapi-drift-check.js";
+import { OpenapiDriftCheck } from "../../lib/rack/openapi-drift-check.js";
 
 const document = {
   openapi: "3.1.0",
