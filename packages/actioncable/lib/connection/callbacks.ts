@@ -11,20 +11,20 @@ interface CallbacksClass {
 }
 
 interface CallbacksClassMethodsHost {
-  setCallback(name: string, ...filterList: FilterListEntry[]): void;
+  setCallback(name: string, ...filterList: FilterListEntry[]): unknown[];
 }
 
 export class ClassMethods {
-  static beforeCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("command", "before", ...methods);
+  static beforeCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): unknown[] {
+    return this.setCallback("command", "before", ...methods);
   }
 
-  static afterCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("command", "after", ...methods);
+  static afterCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): unknown[] {
+    return this.setCallback("command", "after", ...methods);
   }
 
-  static aroundCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): void {
-    this.setCallback("command", "around", ...methods);
+  static aroundCommand(this: CallbacksClassMethodsHost, ...methods: FilterListEntry[]): unknown[] {
+    return this.setCallback("command", "around", ...methods);
   }
 }
 

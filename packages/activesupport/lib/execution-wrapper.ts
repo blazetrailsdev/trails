@@ -59,12 +59,12 @@ export class ExecutionWrapper {
 
   #_previous?: ExecutionWrapper;
 
-  static toRun(...args: FilterListEntry[]): void {
-    this.setCallback("run", ...args);
+  static toRun(...args: FilterListEntry[]): unknown[] {
+    return this.setCallback("run", ...args);
   }
 
-  static toComplete(...args: FilterListEntry[]): void {
-    this.setCallback("complete", ...args);
+  static toComplete(...args: FilterListEntry[]): unknown[] {
+    return this.setCallback("complete", ...args);
   }
 
   static registerHook(hook: ExecutionHook, { outer = false }: { outer?: boolean } = {}): void {
