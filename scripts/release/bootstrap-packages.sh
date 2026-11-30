@@ -40,7 +40,6 @@ done
 pnpm install --frozen-lockfile
 pnpm build
 
-# Publish a package only after the missing packages it depends on.
 remaining=("${missing[@]}")
 while [ ${#remaining[@]} -gt 0 ]; do
   next=()
