@@ -53,6 +53,8 @@ const _wakeups = new WeakMap<object, (() => void) | true>();
 const _locals = new WeakMap<object, Map<string, unknown>>();
 const _pendingInterrupts = new WeakMap<object, { raised: unknown }>();
 const _unblockingFunctions = new WeakMap<object, (error: unknown) => void>();
+/** MRI's `RUBY_FATAL_THREAD_KILLED` (`vendor/ruby/v3.3.11/thread.c:2729-2730`), raised into a killed thread's blocking region. */
+const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
 function currentSlot(): AsyncContext<Thread> {
@@ -239,6 +241,7 @@ export class Thread<R = unknown> {
       };
       (value as PromiseLike<unknown>).then(die, (error) => {
         die();
+        if (error === _eKillSignal) return;
         report(error);
         if (this.abortOnException) this.#abort(error);
       });
@@ -386,9 +389,10 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#exit` / `#kill`
    * (`vendor/ruby/v3.3.11/thread.c:2710`), which terminates the thread and returns it.
    * MRI interrupts the thread wherever it is. JS cannot stop a running async
-   * body from outside, so this marks the thread dead and settles a pending
-   * `join`; a body parked in `Thread.stop` never resumes, and a body awaiting
-   * anything else runs on to its end.
+   * body from outside, so this marks the thread dead, settles a pending
+   * `join`, and raises `RUBY_FATAL_THREAD_KILLED` where the body blocks
+   * (`Thread.blockingRegion`, as `rb_threadptr_interrupt` wakes it); a body
+   * parked in `Thread.stop` never resumes.
    */
   exit(): this {
     if (this.status === "dead") return this;
@@ -396,6 +400,13 @@ export class Thread<R = unknown> {
     this.status = "dead";
     _threads.delete(this);
     this.#kill();
+    const ubf = _unblockingFunctions.get(this);
+    if (ubf) {
+      _unblockingFunctions.delete(this);
+      ubf(_eKillSignal);
+    } else {
+      _pendingInterrupts.set(this, { raised: _eKillSignal });
+    }
     return this;
   }
 
