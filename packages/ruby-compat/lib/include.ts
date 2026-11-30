@@ -71,6 +71,7 @@ import {
   type TopLevelConstants,
 } from "./object.js";
 import { isSymbol } from "./symbol.js";
+import { hiddenIvarsCopy } from "./ivar-table.js";
 
 type AnyClass = new (...args: never[]) => unknown;
 type ModuleObject = object;
@@ -1846,6 +1847,7 @@ export function rbObjClone<T>(obj: T): T {
   if (!frozen && !isClassConstructor(obj)) {
     const clone = _plainDataClone(obj);
     if (clone !== null) {
+      hiddenIvarsCopy(clone, obj);
       initCopyHook(clone, "initializeClone", obj);
       return clone as T;
     }
@@ -1858,6 +1860,7 @@ export function rbObjClone<T>(obj: T): T {
   const alloc = rbObjAlloc(obj, Object.getPrototypeOf(obj));
   if (isClassConstructor(obj)) copyMethodTable(obj, alloc, descriptors);
   const clone = Object.defineProperties(alloc, descriptors);
+  hiddenIvarsCopy(clone, obj);
   const defined = extendedOwners.get(obj);
   if (defined) extendedOwners.set(clone, new Map(defined));
   initCopyHook(clone, "initializeClone", obj);
@@ -1895,6 +1898,7 @@ export function rbObjDup<T>(obj: T): T {
   const alloc = rbObjAlloc(obj, proto);
   if (isClassConstructor(obj)) copyMethodTable(obj, alloc, descriptors);
   const dup = Object.defineProperties(alloc, descriptors);
+  hiddenIvarsCopy(dup, obj);
   initCopyHook(dup, "initializeDup", obj);
   return dup as T;
 }

@@ -293,6 +293,8 @@ a genuine gap:
   - `initialize`, `__queue__`, `count_via_java_runtime`, `count_via_win32`, `count_via_cpuinfo`, `count_via_sysctl`, `run`, `resolve_command`, `look_for_command`, `in_path_command` (only in: `thread_pool.rb`, `promise.rb`, `cpu_counter.rb`)
 - `Integer#xchr` and `String#to_xs` (builder xchar.rb:161-198) are the `else` arm of `if String.method_defined?(:encode)` (:97), a Ruby 1.8 fallback that no Ruby since 1.9 loads. Scoped to builder's xchar.rb.
   - `xchr`, `to_xs` (only in: `xchar.rb`)
+- `Correctable#to_s` and `original_message`'s `SKIP_TO_S_FOR_SUPER_LOOKUP` walk (did_you_mean core_ext/name_error.rb:26-46) are the `else` arm of `if Exception.method_defined?(:detailed_message)` (:3), a pre-3.2 Ruby fallback; ruby-compat's `Exception` defines `detailedMessage`. Scoped to name_error.rb.
+  - `to_s` (only in: `core_ext/name_error.rb`)
 - Node's event loop stands in for Action Cable's `NIO::Selector` and its thread (CLAUDE.md, "Node's event loop stands in for Action Cable's nio4r selector"). `spawn`, `run` and `wakeup` own and interrupt the selector thread (stream_event_loop.rb:62-133).
   - `spawn`, `run`, `wakeup` (only in: `connection/stream_event_loop.rb`)
 - redis.rb:212-252 switches on the redis-rb version. trails ports the redis-rb 5 arm (`extract_subscribed_client(conn)` answers `conn`), which matches ioredis: it subscribes on the connection itself and has no inner raw client to write to. The redis-rb 4 arm's `SubscribedClient#send_command` writes to `conn._client`, so it has no counterpart.

@@ -1,5 +1,6 @@
 import type { NameError } from "@blazetrails/ruby-compat/name-error";
 import { ClassNameChecker } from "./name-error-checkers/class-name-checker.js";
+import { VariableNameChecker } from "./name-error-checkers/variable-name-checker.js";
 import { NullChecker } from "./null-checker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -17,7 +18,7 @@ export class NameErrorCheckers {
       /uninitialized class variable/.test(message) ||
       /no member '.*' in struct/.test(message)
     ) {
-      checker = NullChecker;
+      checker = VariableNameChecker;
     } else {
       checker = NullChecker;
     }
