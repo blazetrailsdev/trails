@@ -64,6 +64,7 @@ export class TSE implements TemplateHandler {
     classAttribute.call(this, "stripTrailingNewlines", { default: false });
   }
 
+  /** @noRailsEquivalent PERMANENT */
   static call(template: TseTemplate, source: string): string {
     return new this().call(template, source);
   }

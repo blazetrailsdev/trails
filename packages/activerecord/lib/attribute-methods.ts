@@ -66,6 +66,7 @@ type ClassReadingHost = InstanceMethodHost & { constructor: typeof Base };
 
 /** @internal */
 export interface InstanceMethodHost {
+  /** @internal */
   _attributes?: {
     isKey(name: string): boolean;
     keys(): Iterable<string>;
@@ -190,8 +191,10 @@ export interface AttributeMethodsHost {
   /** @internal */
   _generatedAttributeMethods?: GeneratedAttributeMethods;
   attributeAliases?: Record<string, string>;
+  /** @internal */
   _dangerousAttributeMethods?: Set<string>;
   isDangerousAttributeMethod(name: string): boolean;
+  /** @internal */
   _ignoredColumns?: string[];
   prototype: any;
   isBaseClass(): boolean;

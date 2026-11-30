@@ -143,6 +143,7 @@ export interface AttributeMethodHost {
 export interface ClassMethodsHost extends AttributeMethodHost, Extended<typeof ClassMethods> {}
 
 export interface InstanceHost {
+  /** @internal */
   _attributes?: { isKey(name: string): boolean };
   attributes: Record<string, unknown>;
   attributeMethodPatterns?: AttributeMethodPattern[];

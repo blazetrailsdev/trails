@@ -180,6 +180,7 @@ type PermittedShape<T, F, S = UnionToIntersection<FilterShape<T, F>>> = { [K in 
 type ExpectedHash<K extends string> = true extends IsUnion<K> ? Parameters[] : Parameters;
 
 export interface Parameters<T extends object = Record<string, unknown>> {
+  /** @noRailsEquivalent PERMANENT */
   toJSON: Included<typeof ToJsonWithActiveSupportEncoder>["toJSON"];
   deepMerge(other: Parameters | Record<string, unknown>, block?: ConflictBlock<unknown>): this;
   deepMergeBang(other: Parameters | Record<string, unknown>, block?: ConflictBlock<unknown>): this;

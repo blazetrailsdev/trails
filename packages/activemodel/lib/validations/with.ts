@@ -29,6 +29,7 @@ type ValidatorClass = new (
 ) => ValidatorLike;
 
 export interface ValidatesWithClassHost {
+  /** @internal */
   _validators: Hash<string | null, ValidatorLike[]>;
   validate(
     filter: ValidatorLike | ((record: ValidatableRecord) => unknown),

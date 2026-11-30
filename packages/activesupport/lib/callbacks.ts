@@ -804,6 +804,10 @@ export class CallbackSequence {
     }
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _callbackChain: CallbackChain | null = null;
 }
 

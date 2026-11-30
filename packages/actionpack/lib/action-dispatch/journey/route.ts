@@ -47,6 +47,7 @@ export class Unknown implements VerbMatcher {
 }
 
 export class All {
+  /** @noRailsEquivalent PERMANENT */
   static call(_: VerbRequest): boolean {
     return true;
   }

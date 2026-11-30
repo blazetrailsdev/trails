@@ -35,6 +35,10 @@ export class Mock {
     return this;
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __call(name: string, data: MockCall | MockCall[]): string {
     if (Array.isArray(data)) return data.map((d) => this.__call(name, d)).join(", ");
     let args = rbInspect(data.args).slice(1, -1);

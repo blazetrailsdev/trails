@@ -3346,9 +3346,18 @@ export function buildReport(
         .names.filter((n) => n.receipted === true)
         .map(allowKeyOf),
     );
+  // CLAUDE.md § "A `?` or `_` in a name", rule 5: a JS protocol member carries
+  // its receipt whether or not the scorer allows the name, so the receipt
+  // `parity:api:naming-shape` demands is never stale or redundant here.
+  const isJsProtocolReceipt = (e: TaggedEntry): boolean =>
+    e.name === "call" ||
+    e.name === "toJSON" ||
+    e.name === "valueOf" ||
+    e.name.startsWith("[Symbol.");
   const staleTagged = tagged.filter(
     (e) =>
       !e.inherited &&
+      !isJsProtocolReceipt(e) &&
       scannedPkgs.has(e.package) &&
       !privatesRead.has(allowKeyOf(e)) &&
       !matchedTagKeys.has(allowKeyOf(e)) &&
@@ -3356,7 +3365,11 @@ export function buildReport(
   );
 
   const redundantTagged = tagged.filter(
-    (e) => !e.inherited && scannedPkgs.has(e.package) && redundantTagKeys.has(allowKeyOf(e)),
+    (e) =>
+      !e.inherited &&
+      !isJsProtocolReceipt(e) &&
+      scannedPkgs.has(e.package) &&
+      redundantTagKeys.has(allowKeyOf(e)),
   );
 
   const inheritedKeys = new Set(tagged.filter((e) => e.inherited).map(allowKeyOf));

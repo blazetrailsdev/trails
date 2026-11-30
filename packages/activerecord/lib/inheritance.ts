@@ -208,6 +208,10 @@ export function isFinderNeedsTypeCondition(
   return modelClass._finderNeedsTypeCondition === true;
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function __resetPrimaryAbstractClass(): void {
   setApplicationRecordClass(null);
 }

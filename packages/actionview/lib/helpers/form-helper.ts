@@ -634,6 +634,7 @@ export class FormBuilder {
     return this.multipart;
   }
 
+  /** @internal */
   static _toPartialPath(): string | null {
     if (!Object.hasOwn(this, "__toPartialPath")) {
       const name = underscore(demodulize(this.name));

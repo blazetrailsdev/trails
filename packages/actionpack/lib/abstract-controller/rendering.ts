@@ -92,6 +92,7 @@ export function viewAssigns<T extends object>(this: T): Record<string, unknown> 
   return out;
 }
 
+/** @internal */
 export function _normalizeArgs(action?: unknown, options: RenderOptions = {}): RenderOptions {
   if (rbObjRespondTo(action, "isPermitted")) {
     if ((action as { isPermitted(): boolean }).isPermitted()) {
@@ -105,10 +106,12 @@ export function _normalizeArgs(action?: unknown, options: RenderOptions = {}): R
   return options;
 }
 
+/** @internal */
 export function _normalizeOptions(options: RenderOptions): RenderOptions {
   return options;
 }
 
+/** @internal */
 export function _processOptions(options: RenderOptions): RenderOptions {
   return options;
 }

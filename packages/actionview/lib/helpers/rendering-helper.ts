@@ -5,6 +5,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 import { capture, type CaptureHelperHost } from "./capture-helper.js";
 
+/** @internal */
 export function _layoutFor(
   this: CaptureHelperHost,
   ...args: (string | null | undefined | ((...args: unknown[]) => unknown))[]

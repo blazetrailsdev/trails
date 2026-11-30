@@ -44,6 +44,10 @@ export type CompiledMethod = ((
 ) => unknown) & { parameters?: Array<[type: string, name?: string]> };
 
 export interface CompiledMethodContainer {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _compiledMethods: Map<string, CompiledMethod>;
 }
 
@@ -112,6 +116,10 @@ export class Base {
     delegate.call(this, "tseTrimMode=", { to: "::ActionView::Template::Handlers::TSE" });
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static _compiledMethods: Map<string, CompiledMethod> = new Map();
 
   static get cacheTemplateLoading(): boolean {
@@ -194,6 +202,7 @@ export class Base {
     return this.lookupContext?.viewPaths;
   }
 
+  /** @internal */
   _assigns: Record<string, unknown> = {};
 
   virtualPath: string | null = null;
@@ -201,12 +210,16 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   currentTemplate: Template | null = null;
 
+  /** @internal */
   _controller: Parameters<typeof assignController>[0] = null;
 
+  /** @internal */
   _request: unknown = null;
 
+  /** @internal */
   _config: unknown = null;
 
+  /** @internal */
   _defaultFormBuilder: unknown = null;
 
   declare defaultFormBuilder: unknown;
