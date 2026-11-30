@@ -76,11 +76,11 @@ export async function assertInstanceMethod(
   block?: (body: string) => unknown,
 ): Promise<void> {
   const match = new RegExp(
-    `(\\s+)(?:(?:private|protected) )?(?:async )?${method}(\\(.*?\\))?[^{\\n]*\\{(.*?)\\n\\1\\}`,
+    `(\\s+)(?:(?:private|protected) )?(?:async )?${method}(\\([^)]*\\))?[^{\\n]*\\{(?:\\}|(.*?)\\n\\1\\})`,
     "s",
   ).exec(content);
   assert(match, `Expected to have method ${method}`);
-  if (block) await assertNothingRaised(() => block(match![3].trim()));
+  if (block) await assertNothingRaised(() => block((match![3] ?? "").trim()));
 }
 
 export const assertMethod = assertInstanceMethod;

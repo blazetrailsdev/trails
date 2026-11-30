@@ -1351,6 +1351,10 @@ export class Enumerable<T = unknown, E = unknown> {
     });
   }
 
+  count<T, E = unknown>(this: Each<T, E>, ...argv: unknown[]) {
+    return count(this, ...argv);
+  }
+
   find<T, E = unknown>(this: Each<T, E>, ...argv: unknown[]) {
     return find(this, ...argv);
   }

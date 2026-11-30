@@ -1,0 +1,3 @@
+<div id="<%= domId(message, "presentation") %>" dir="auto" data-reply-target="body" data-messages-target="body">
+  <%= await messagePresentation(message!) %>
+</div>

@@ -826,6 +826,17 @@
       "ordered-options.ts::InheritableOptions": "ActiveSupport::InheritableOptions"
     }
   },
+  "addressable": {
+    "rows": 4,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "uri.ts::URI": "Addressable::URI",
+      "uri.ts::URI.CharacterClasses": "Addressable::URI::CharacterClasses",
+      "uri.ts::URI.CharacterClassesRegexps": "Addressable::URI::CharacterClassesRegexps",
+      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError"
+    }
+  },
   "arel": {
     "rows": 149,
     "excluded": [],
@@ -884,6 +895,22 @@
     "residue": { "time.ts::EoTime": "EtOrbi::EoTime" }
   },
   "fugit": { "rows": 13, "excluded": [], "unwalked": [], "residue": {} },
+  "geared-pagination": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "controller.ts::Controller": "GearedPagination::Controller",
+      "cursor.ts::Cursor": "GearedPagination::Cursor",
+      "headers.ts::Headers": "GearedPagination::Headers",
+      "order.ts::Order": "GearedPagination::Order",
+      "page.ts::Page": "GearedPagination::Page",
+      "portions/portion-at-cursor.ts::PortionAtCursor": "GearedPagination::PortionAtCursor",
+      "portions/portion-at-offset.ts::PortionAtOffset": "GearedPagination::PortionAtOffset",
+      "ratios.ts::Ratios": "GearedPagination::Ratios",
+      "recordset.ts::Recordset": "GearedPagination::Recordset"
+    }
+  },
   "globalid": {
     "rows": 12,
     "excluded": ["global-id.ts::GlobalID", "signed-global-id.ts::SignedGlobalID"],
@@ -945,6 +972,50 @@
       "chainable.ts::Chainable": "ImageProcessing::Chainable",
       "pipeline.ts::Pipeline": "ImageProcessing::Pipeline",
       "processor.ts::Processor": "ImageProcessing::Processor"
+    }
+  },
+  "jbuilder": {
+    "rows": 5,
+    "excluded": ["jbuilder.ts::Jbuilder"],
+    "unwalked": [],
+    "residue": {
+      "blank.ts::Blank": "Jbuilder::Blank",
+      "errors.ts::ArrayError": "Jbuilder::ArrayError",
+      "errors.ts::MergeError": "Jbuilder::MergeError",
+      "errors.ts::NullError": "Jbuilder::NullError",
+      "key-formatter.ts::KeyFormatter": "Jbuilder::KeyFormatter"
+    }
+  },
+  "jwt": {
+    "rows": 25,
+    "excluded": ["namespaces.ts::Claims"],
+    "unwalked": [],
+    "residue": {
+      "base64.ts::Base64": "JWT::Base64",
+      "claims/numeric.ts::Numeric": "JWT::Claims::Numeric",
+      "claims/verifier.ts::Verifier": "JWT::Claims::Verifier",
+      "encode.ts::Encode": "JWT::Encode",
+      "error.ts::Base64DecodeError": "JWT::Base64DecodeError",
+      "error.ts::ClaimValidationError": "JWT::ClaimValidationError",
+      "error.ts::DecodeError": "JWT::DecodeError",
+      "error.ts::EncodeError": "JWT::EncodeError",
+      "error.ts::Error": "JWT::Error",
+      "error.ts::IncorrectAlgorithm": "JWT::IncorrectAlgorithm",
+      "error.ts::InvalidPayload": "JWT::InvalidPayload",
+      "error.ts::MalformedTokenError": "JWT::MalformedTokenError",
+      "error.ts::SignatureError": "JWT::SignatureError",
+      "error.ts::TokenError": "JWT::TokenError",
+      "error.ts::UnsupportedEcdsaCurve": "JWT::UnsupportedEcdsaCurve",
+      "error.ts::VerificationError": "JWT::VerificationError",
+      "error.ts::VerificationKeyError": "JWT::VerificationKeyError",
+      "json.ts::JSON": "JWT::JSON",
+      "jwa.ts::JWA": "JWT::JWA",
+      "jwa/ecdsa.ts::Ecdsa": "JWT::JWA::Ecdsa",
+      "jwa/signer-context.ts::SignerContext": "JWT::JWA::SignerContext",
+      "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
+      "jwa/unsupported.ts::Unsupported": "JWT::JWA::Unsupported",
+      "token.ts::Token": "JWT::Token",
+      "version.ts::VERSION": "JWT::VERSION"
     }
   },
   "libxml-ruby": {
@@ -1655,6 +1726,24 @@
       "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod"
     }
   },
+  "useragent": {
+    "rows": 11,
+    "excluded": ["user-agent.ts::UserAgent"],
+    "unwalked": [],
+    "residue": {
+      "browsers.ts::Browsers": "UserAgent::Browsers",
+      "browsers/base.ts::Base": "UserAgent::Browsers::Base",
+      "browsers/chrome.ts::Chrome": "UserAgent::Browsers::Chrome",
+      "browsers/edge.ts::Edge": "UserAgent::Browsers::Edge",
+      "browsers/gecko.ts::Gecko": "UserAgent::Browsers::Gecko",
+      "browsers/internet-explorer.ts::InternetExplorer": "UserAgent::Browsers::InternetExplorer",
+      "browsers/opera.ts::Opera": "UserAgent::Browsers::Opera",
+      "browsers/webkit.ts::Webkit": "UserAgent::Browsers::Webkit",
+      "comparable.ts::Comparable": "UserAgent::Comparable",
+      "operating-systems.ts::OperatingSystems": "UserAgent::OperatingSystems",
+      "version.ts::Version": "UserAgent::Version"
+    }
+  },
   "vite-assets": {
     "rows": 12,
     "excluded": ["vite-assets.ts::ViteAssets"],
@@ -1682,6 +1771,25 @@
       "config.ts::Config": "ViteTrails::Config",
       "engine.ts::Engine": "ViteTrails::Engine",
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
+    }
+  },
+  "web-push": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "encryption.ts::Encryption": "WebPush::Encryption",
+      "errors.ts::ConfigurationError": "WebPush::ConfigurationError",
+      "errors.ts::Error": "WebPush::Error",
+      "errors.ts::ExpiredSubscription": "WebPush::ExpiredSubscription",
+      "errors.ts::InvalidSubscription": "WebPush::InvalidSubscription",
+      "errors.ts::PayloadTooLarge": "WebPush::PayloadTooLarge",
+      "errors.ts::PushServiceError": "WebPush::PushServiceError",
+      "errors.ts::ResponseError": "WebPush::ResponseError",
+      "errors.ts::TooManyRequests": "WebPush::TooManyRequests",
+      "errors.ts::Unauthorized": "WebPush::Unauthorized",
+      "request.ts::Request": "WebPush::Request",
+      "vapid-key.ts::VapidKey": "WebPush::VapidKey"
     }
   },
   "zeitwerk": { "rows": 20, "excluded": [], "unwalked": [], "residue": {} }
