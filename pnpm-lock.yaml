@@ -276,6 +276,9 @@ importers:
       '@hotwired/turbo-rails':
         specifier: ^8.0.12
         version: 8.0.23
+      '@rails/actioncable':
+        specifier: 8.0.200
+        version: 8.0.200
     devDependencies:
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
@@ -292,6 +295,9 @@ importers:
       vite:
         specifier: ^7.0.0
         version: 7.3.1(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
+      vite-plugin-ruby:
+        specifier: ^5.2.6
+        version: 5.2.6(vite@7.3.1(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3))
       vitest:
         specifier: ^3.0.0
         version: 3.2.4(@types/node@25.3.5)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.4.0))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
