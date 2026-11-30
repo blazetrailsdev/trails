@@ -10,7 +10,7 @@ describe("TmpRestart", () => {
   const cwd = Dir.pwd();
   afterEach(() => Dir.chdir(cwd));
 
-  it("does a rolling restart when tmp/restart.txt is touched", async () => {
+  it("restarts when tmp/restart.txt is touched", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "tmp-restart-"));
     fs.mkdirSync(path.join(root, "tmp"));
     Dir.chdir(root);
@@ -19,7 +19,7 @@ describe("TmpRestart", () => {
       options: {},
       events: new Events(),
       logWriter: new LogWriter(),
-      phasedRestart: async () => {
+      restart: async () => {
         restarts += 1;
       },
     };

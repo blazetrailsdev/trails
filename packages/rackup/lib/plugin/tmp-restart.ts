@@ -34,8 +34,8 @@ export class TmpRestart extends Plugin {
         }
         if (mtime > orig) {
           this.log("* Restarting...");
-          orig = mtime;
-          await launcher.phasedRestart();
+          await launcher.restart();
+          break;
         }
       }
     });

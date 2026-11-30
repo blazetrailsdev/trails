@@ -61,7 +61,7 @@ export interface Launcher {
   /** @noRailsEquivalent PERMANENT */
   readonly logWriter: LogWriter;
   /** @noRailsEquivalent PERMANENT */
-  phasedRestart(): Promise<void>;
+  restart(): Promise<void>;
 }
 
 /** @noRailsEquivalent PERMANENT */
