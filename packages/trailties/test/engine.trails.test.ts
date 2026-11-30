@@ -113,6 +113,19 @@ describe("Engine.findRoot", () => {
       new URL("../", import.meta.url).pathname.replace(/\/$/, ""),
     );
   });
+
+  it("does not take an application's root for an engine bundled into it", async () => {
+    const root = await mkdtemp(join(realpathSync(tmpdir()), "trails-bundled-engine-"));
+    try {
+      const assets = join(root, "dist-vite", "assets");
+      await mkdir(assets, { recursive: true });
+      await writeFile(join(root, "package.json"), "{}");
+      await writeFile(join(root, "config.ts"), "");
+      expect(Engine.findRoot(assets).toString()).toBe(assets);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Application.findRoot", () => {

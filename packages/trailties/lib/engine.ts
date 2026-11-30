@@ -181,6 +181,7 @@ export class Engine extends Trailtie {
   /**
    * @inventedArm loop — PERMANENT
    * @inventedArm if — PERMANENT
+   * @inventedArm resolveTsThenJs — PERMANENT
    */
   static findRoot(from: string | undefined): Pathname {
     let packageRoot = from;
@@ -198,6 +199,9 @@ export class Engine extends Trailtie {
       !File.isExist(`${packageRoot}/lib`) &&
       File.isExist(`${packageRoot}/package.json`)
     ) {
+      if (File.isExist(resolveTsThenJs(`${packageRoot}/config.ts`))) {
+        return new Pathname(File.realpath(from!));
+      }
       return new Pathname(File.realpath(packageRoot));
     }
     return this.findRootWithFlag("lib", from);

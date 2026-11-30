@@ -10,6 +10,7 @@ interface BootInitializer {
 }
 
 interface BootLoader {
+  enableReloading(): void;
   setup?(): Promise<void>;
   eagerLoad?(): Promise<void>;
 }
@@ -50,6 +51,15 @@ export async function buildAutoload({
 
   const trails = (TopLevel as { Trails?: { application?: BootApplication | null } }).Trails;
   const application = trails?.application;
+  let loaders: BootLoader[] = [];
+  if (application != null) {
+    loaders = [application.autoloaders?.once, application.autoloaders?.main].filter(
+      (loader): loader is BootLoader => loader != null,
+    );
+  }
+  if (views && application != null && !application.initialized?.()) {
+    for (const loader of loaders) loader.enableReloading();
+  }
   if (views && application != null) {
     for (const dir of application.paths?.().get("app/views")?.existent() ?? []) {
       if ((await File.isDirectoryAsync(dir)) && `${dir}/`.includes("/app/views/")) {
@@ -60,12 +70,6 @@ export async function buildAutoload({
         });
       }
     }
-  }
-  let loaders: BootLoader[] = [];
-  if (application != null) {
-    loaders = [application.autoloaders?.once, application.autoloaders?.main].filter(
-      (loader): loader is BootLoader => loader != null,
-    );
   }
   if (application != null && !application.initialized?.()) {
     const own = loaders.map((loader) => Object.getOwnPropertyDescriptors(loader));
