@@ -34,7 +34,7 @@ BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop ste
 
 The picker in the header switches between two example apps, each with its own saved files and
 database: `templates/library/` is an API-only app (`config.apiOnly`, `ActionController.API`, JSON
-responses) centred on associations and validations, and `templates/blog/` is a small blog, laid out the way `trails generate scaffold` lays one out
+responses) centred on associations and validations, and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
 and styled with the trails website's brand (orange and mango, Bricolage Grotesque, Instrument
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same
 under Node, and the editor's bundled fonts are not assets the app serves. Offline, the preview falls

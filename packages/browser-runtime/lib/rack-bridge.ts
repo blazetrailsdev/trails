@@ -1,7 +1,6 @@
 import type { RackBody, RackEnv, RackResponse } from "@blazetrails/rack";
 import { StringIO } from "@blazetrails/ruby-compat";
 
-/** The Rack env for a request the service worker forwarded, mounted at `scriptName`. */
 export function rackEnv(
   method: string,
   href: string,
@@ -39,7 +38,6 @@ export function rackEnv(
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
-/** A Rack response as the status, header pairs and bytes the service worker answers with. */
 export async function rackResult(
   response: RackResponse,
 ): Promise<{ status: number; headers: [string, string][]; body: Uint8Array | null }> {
