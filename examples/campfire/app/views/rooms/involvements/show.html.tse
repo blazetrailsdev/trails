@@ -1,0 +1,3 @@
+<%= await turboFrameForInvolvementTag(this.room, async () => { %>
+  <%= await buttonToChangeInvolvement(this.room, this.involvement) %>
+<% }) %>

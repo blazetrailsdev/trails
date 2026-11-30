@@ -1,0 +1,3 @@
+<%= await render({ layout: "rooms/layouts/edit", locals: { room: this.room } }, {}, async () => { %>
+  <%= await render("rooms/opens/form", { room: this.room, users: this.users, type_change_path: editRoomsClosedPath(this.room) }) %>
+<% }) %>
