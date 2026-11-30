@@ -68,16 +68,19 @@ export class InfoController extends ApplicationController {
   async api(): Promise<void> {
     const path = Trails.root()!.join("tmp", "openapi.json").toString();
     const document = (await File.isExistAsync(path)) ? await File.readAsync(path) : null;
-    if (this.params.get("format") === "json") {
-      if (document == null) {
-        await this.head(":not_found");
-      } else {
-        await this.render({ plain: document, contentType: "application/json" });
-      }
-      return;
-    }
-    this.openapi = document == null ? null : JSON.parse(document);
-    this.pageTitle = "API";
+    await this.respondTo((format) => {
+      format.html(() => {
+        this.openapi = document == null ? null : JSON.parse(document);
+        this.pageTitle = "API";
+      });
+      format.json(async () => {
+        if (document == null) {
+          await this.head(":not_found");
+        } else {
+          await this.render({ plain: document, contentType: "application/json" });
+        }
+      });
+    });
   }
 
   private matchingRoutes({ query, exactMatch }: { query: string; exactMatch: boolean }): string[] {

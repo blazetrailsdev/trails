@@ -123,6 +123,10 @@ describe("Trails::InfoController#api", () => {
     tc.assertSelect("td", "posts#create");
 
     const json = await get(task, "json");
+    json.assertRecognizes(
+      { controller: "trails/info", action: "api", format: "json" },
+      "/trails/info/api.json",
+    );
     json.assertResponse(":success");
     expect(json.response.body).toBe(document);
   });

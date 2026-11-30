@@ -118,15 +118,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
   _gemGroups: string[];
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
