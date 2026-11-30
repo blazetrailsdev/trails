@@ -113,6 +113,9 @@ describe("Serialized", () => {
       fullName: string;
       name: string;
     }>();
+    expectTypeOf<S<Author, { only: []; methods: ["save"] }>>().toEqualTypeOf<{
+      save: boolean;
+    }>();
   });
 
   it("camelizes acronym members the way the runtime's camelized does", () => {
@@ -143,7 +146,6 @@ describe("Serialized", () => {
       TypedSerializeOptions<Post, Model>
     >();
     expectTypeOf<{ methods: ["nope"] }>().not.toMatchTypeOf<TypedSerializeOptions<Author, Model>>();
-    expectTypeOf<{ methods: ["save"] }>().not.toMatchTypeOf<TypedSerializeOptions<Author, Model>>();
     expectTypeOf<{ include: ["save"] }>().not.toMatchTypeOf<TypedSerializeOptions<Post, Model>>();
     expectTypeOf<{
       include: { author: { only: ["title"] } };

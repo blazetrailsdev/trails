@@ -10,6 +10,7 @@ import {
 import { camelize } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath, rbFLoad, TopLevel } from "@blazetrails/ruby-compat";
+import { openapiClient } from "./openapi-client.js";
 
 export interface OpenapiRoute {
   verb: string;
@@ -29,6 +30,12 @@ interface Body {
   text: string;
   component?: string;
   array?: boolean;
+  type?: ts.Type;
+}
+
+interface Render {
+  type: ts.Type;
+  node: ts.Node;
 }
 
 interface Pending {
@@ -40,9 +47,9 @@ interface Pending {
 }
 
 const PRINT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
+const SCOPED = ts.TypeFormatFlags.NoTruncation;
+const ALIAS = "TrailsOpenapi";
 
-const VIRTUAL = "__trails_openapi__.ts";
-const IMPORT_TYPE = /import\("([^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
 const OPTIONAL = /\([^()]*\)/;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
@@ -68,29 +75,41 @@ export function openapiDocument(
   const checker = program.getTypeChecker();
   const warnings: string[] = [];
   const pending: Pending[] = [];
-  const sources: string[] = [];
+  const sources: { file: ts.SourceFile; text: string }[] = [];
   const paths: Record<string, Record<string, unknown>> = {};
-  const components = new Map<string, { alias: string; text: string }>();
-  const print = (type: ts.Type): string => checker.typeToString(type, undefined, PRINT);
-  const source = (text: string): string => {
-    const alias = `T${sources.length}`;
-    sources.push(`export type ${alias} = ${text.replace(IMPORT_TYPE, 'import("$1.js")')};`);
+  const components = new Map<string, { alias: string; type: ts.Type; key: string }>();
+  const named = new Map<ts.Type, string>();
+  const print = (type: ts.Type, node: ts.Node): string => checker.typeToString(type, node, SCOPED);
+  const source = (text: string, node: ts.Node): string => {
+    const alias = `${ALIAS}${sources.length}`;
+    sources.push({ file: node.getSourceFile(), text: `export type ${alias} = ${text};` });
     return alias;
   };
-  const body = (type: ts.Type, text: string): Body => {
-    const model = componentFor(checker, type);
-    if (!model) return { alias: source(text), text };
-    const modelText = print(model.type);
+  const component = (model: { name: string; type: ts.Type }, node: ts.Node): string => {
+    const key = checker.typeToString(model.type, undefined, PRINT);
     let name = model.name;
-    while (components.has(name) && components.get(name)!.text !== modelText) {
-      name = `${name}_${fnv(modelText)}`;
+    while (components.has(name) && components.get(name)!.key !== key) {
+      name = `${name}_${fnv(key)}`;
     }
-    let component = components.get(name);
-    if (!component) {
-      component = { alias: source(modelText), text: modelText };
-      components.set(name, component);
+    named.set(model.type, name);
+    if (!components.has(name)) {
+      const declaration = model.type.symbol?.declarations?.[0];
+      const text = model.type.aliasSymbol
+        ? checker.typeToString(model.type, node, SCOPED | ts.TypeFormatFlags.InTypeAlias)
+        : print(model.type, (node = declaration ?? node));
+      components.set(name, { alias: source(text, node), type: model.type, key });
+      for (const inner of nestedModels(checker, model.type)) component(inner, node);
     }
-    return { alias: component.alias, text, component: name, array: model.array };
+    return name;
+  };
+  const body = ({ type, node }: Render, text: string): Body => {
+    const model = componentFor(checker, type);
+    if (!model) {
+      for (const inner of nestedModels(checker, type)) component(inner, node);
+      return { alias: source(text, node), text, type };
+    }
+    const name = component(model, node);
+    return { alias: components.get(name)!.alias, text, component: name, array: model.array };
   };
 
   for (const route of routes) {
@@ -103,7 +122,7 @@ export function openapiDocument(
     const method = findAction(program, controller, action);
     const renders = method
       ? findRenders(checker, method, where, warnings)
-      : new Map<string, ts.Type[]>();
+      : new Map<string, Render[]>();
     const permitted = method ? findPermit(checker, method) : undefined;
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
@@ -116,20 +135,21 @@ export function openapiDocument(
         target: requestBody,
         key: "content",
         wrap: (schema) => ({ "application/json": { schema } }),
-        aliases: [{ alias: source(permitted), text: permitted }],
+        aliases: [{ alias: source(permitted, method!), text: permitted }],
         where,
       });
     }
     for (const [status, types] of renders) {
       const aliases: Pending["aliases"] = [];
-      for (const type of types) {
-        const text = print(type);
+      for (const render of types) {
+        const { type } = render;
+        const text = print(type, render.node);
         if (UNTYPED.has(text) || type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
           warnings.push(`${where}: json body is untyped (${text})`);
           aliases.length = 0;
           break;
         }
-        aliases.push(body(type, text));
+        aliases.push(body(render, text));
       }
       responses[status] = { description: status, content: { "application/json": {} } };
       if (aliases.length > 0) {
@@ -151,17 +171,60 @@ export function openapiDocument(
 
   const document: Record<string, unknown> = { openapi: "3.1.0", info, paths };
   if (pending.length > 0) {
-    const schemas = generateSchemas(program, sources.join("\n"));
+    const schemas = generateSchemas(program, sources);
     const used: Record<string, unknown> = {};
+    const hoist = (type: ts.Type | undefined, schema: unknown, depth = 0): unknown => {
+      if (!type || depth > 8 || schema === null || typeof schema !== "object") return schema;
+      const name = depth > 0 ? named.get(type) : undefined;
+      if (name !== undefined && schemas[components.get(name)!.alias] !== undefined) {
+        use(name);
+        return { $ref: `#/components/schemas/${name}` };
+      }
+      const node = schema as Record<string, unknown>;
+      if (type.isUnion()) {
+        const arms = type.types.filter(
+          (arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
+        );
+        if (arms.length !== 1) return schema;
+        if (!Array.isArray(node.anyOf)) return hoist(arms[0], schema, depth);
+        return {
+          ...node,
+          anyOf: node.anyOf.map((arm) =>
+            (arm as { type?: unknown }).type === "null" ? arm : hoist(arms[0], arm, depth),
+          ),
+        };
+      }
+      if (checker.isArrayType(type) && node.items !== undefined) {
+        const [element] = checker.getTypeArguments(type as ts.TypeReference);
+        return { ...node, items: hoist(element, node.items, depth + 1) };
+      }
+      if (!(type.flags & ts.TypeFlags.Object) || node.properties === undefined) return schema;
+      const properties = { ...(node.properties as Record<string, unknown>) };
+      for (const prop of checker.getPropertiesOfType(type)) {
+        if (!(prop.name in properties)) continue;
+        properties[prop.name] = hoist(
+          checker.getTypeOfSymbol(prop),
+          properties[prop.name],
+          depth + 1,
+        );
+      }
+      return { ...node, properties };
+    };
+    const use = (name: string): void => {
+      if (name in used) return;
+      const { alias, type } = components.get(name)!;
+      used[name] = null;
+      used[name] = hoist(type, schemas[alias]);
+    };
     for (const { target, key, wrap, aliases, where } of pending) {
       const unnamed = aliases.find(({ alias }) => schemas[alias] === undefined);
       if (unnamed) {
         warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
         continue;
       }
-      const [first, ...rest] = aliases.map(({ alias, component, array }) => {
-        if (component === undefined) return schemas[alias];
-        used[component] = schemas[alias];
+      const [first, ...rest] = aliases.map(({ alias, component, array, type }) => {
+        if (component === undefined) return hoist(type, schemas[alias]);
+        use(component);
         const ref = { $ref: `#/components/schemas/${component}` };
         return array ? { type: "array", items: ref } : ref;
       });
@@ -184,16 +247,49 @@ function componentFor(
   }
   const args = type.aliasTypeArguments ?? [];
   if (type.aliasSymbol && args.length > 0) {
-    const model = args.find(isModel);
+    const model = isModel(args[0]) ? args[0] : args.find(isModel);
     if (!model) return undefined;
     const options = args
       .filter((arg) => arg !== model)
-      .map((arg) => checker.typeToString(arg, undefined, PRINT))
+      .map((arg) => checker.typeToString(arg, undefined, SCOPED))
       .join(", ");
     const name = options === "" ? model.symbol.name : `${model.symbol.name}_${fnv(options)}`;
     return { name, type, array };
   }
   return isModel(type) ? { name: type.symbol.name, type, array } : undefined;
+}
+
+function nestedModels(
+  checker: ts.TypeChecker,
+  root: ts.Type,
+): { name: string; type: ts.Type; array: boolean }[] {
+  const found: { name: string; type: ts.Type; array: boolean }[] = [];
+  const seen = new Set<ts.Type>([root]);
+  const visit = (type: ts.Type, depth: number): void => {
+    if (depth > 8) return;
+    const arms = type.isUnion() ? type.types : [type];
+    for (const arm of arms) {
+      const inner = checker.isArrayType(arm)
+        ? checker.getTypeArguments(arm as ts.TypeReference)[0]
+        : arm;
+      if (seen.has(inner) || !(inner.flags & ts.TypeFlags.Object)) continue;
+      seen.add(inner);
+      const model = componentFor(checker, inner);
+      if (model) {
+        found.push(model);
+        continue;
+      }
+      if (inner.symbol?.declarations?.some((d) => d.getSourceFile().isDeclarationFile)) continue;
+      for (const prop of checker.getPropertiesOfType(inner)) {
+        visit(checker.getTypeOfSymbol(prop), depth + 1);
+      }
+    }
+  };
+  for (const prop of root.flags & ts.TypeFlags.Object ? checker.getPropertiesOfType(root) : []) {
+    visit(checker.getTypeOfSymbol(prop), 1);
+  }
+  if (checker.isArrayType(root) || root.isUnion()) visit(root, 0);
+  return found;
 }
 
 function isModel(type: ts.Type): boolean {
@@ -237,7 +333,7 @@ function findPermit(checker: ts.TypeChecker, method: ts.MethodDeclaration): stri
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
       if (callee.name.text === "permit") {
-        const shape = paramsShape(checker, checker.getTypeAtLocation(node));
+        const shape = paramsShape(checker, checker.getTypeAtLocation(node), node);
         if (shape !== undefined) {
           const receiver = callee.expression;
           const key =
@@ -277,14 +373,14 @@ function findPermit(checker: ts.TypeChecker, method: ts.MethodDeclaration): stri
   return found;
 }
 
-function paramsShape(checker: ts.TypeChecker, type: ts.Type): string | undefined {
+function paramsShape(checker: ts.TypeChecker, type: ts.Type, node: ts.Node): string | undefined {
   if (checker.isArrayType(type)) {
     const element = checker.getTypeArguments(type as ts.TypeReference)[0];
-    const inner = paramsShape(checker, element);
+    const inner = paramsShape(checker, element, node);
     return inner === undefined ? undefined : `(${inner})[]`;
   }
   if (type.isUnion()) {
-    const arms = type.types.map((arm) => paramsShape(checker, arm));
+    const arms = type.types.map((arm) => paramsShape(checker, arm, node));
     return arms.some((arm) => arm === undefined) ? undefined : arms.join(" | ");
   }
   if (type.symbol?.name !== "Parameters" || !(type.flags & ts.TypeFlags.Object)) return undefined;
@@ -292,7 +388,8 @@ function paramsShape(checker: ts.TypeChecker, type: ts.Type): string | undefined
   if (!shape) return undefined;
   const members = shape.getProperties().map((prop) => {
     const propType = checker.getTypeOfSymbol(prop);
-    const text = paramsShape(checker, propType) ?? checker.typeToString(propType, undefined, PRINT);
+    const text =
+      paramsShape(checker, propType, node) ?? checker.typeToString(propType, node, SCOPED);
     const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
     return `${JSON.stringify(prop.name)}${optional}: ${text}`;
   });
@@ -360,8 +457,8 @@ function findRenders(
   method: ts.MethodDeclaration,
   where: string,
   warnings: string[],
-): Map<string, ts.Type[]> {
-  const renders = new Map<string, ts.Type[]>();
+): Map<string, Render[]> {
+  const renders = new Map<string, Render[]>();
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -389,7 +486,7 @@ function findRenders(
       if (json) {
         const type = checker.getTypeAtLocation(json);
         const types = renders.get(status) ?? [];
-        if (!types.includes(type)) types.push(type);
+        if (!types.some((render) => render.type === type)) types.push({ type, node: json });
         renders.set(status, types);
       }
     }
@@ -424,23 +521,22 @@ function pathParameters(path: string): Record<string, unknown>[] {
   }));
 }
 
-function generateSchemas(program: ts.Program, source: string): Record<string, Schema> {
+function generateSchemas(
+  program: ts.Program,
+  sources: readonly { file: ts.SourceFile; text: string }[],
+): Record<string, Schema> {
   const options = program.getCompilerOptions();
   const host = ts.createCompilerHost(options, true);
-  const fileName = getPath().resolve(program.getCurrentDirectory(), VIRTUAL);
+  const virtual = new Map<string, string>();
+  for (const { file, text } of sources) {
+    virtual.set(file.fileName, `${virtual.get(file.fileName) ?? file.text}\n${text}`);
+  }
   const getSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (name, languageVersion, ...rest) =>
-    name === fileName
-      ? ts.createSourceFile(name, source, languageVersion, true)
+    virtual.has(name)
+      ? ts.createSourceFile(name, virtual.get(name)!, languageVersion, true)
       : getSourceFile(name, languageVersion, ...rest);
-  const fileExists = host.fileExists.bind(host);
-  host.fileExists = (name) => name === fileName || fileExists(name);
-  const typed = ts.createProgram({
-    rootNames: [...program.getRootFileNames(), fileName],
-    options,
-    host,
-    oldProgram: program,
-  });
+  const typed = ts.createProgram({ rootNames: program.getRootFileNames(), options, host });
   const config: CompletedConfig = {
     ...DEFAULT_CONFIG,
     additionalProperties: true,
@@ -456,29 +552,39 @@ function generateSchemas(program: ts.Program, source: string): Record<string, Sc
     config,
   );
   const schemas: Record<string, Schema> = {};
-  const sourceFile = typed.getSourceFile(fileName)!;
-  const unresolved = new Set(
-    ts
-      .getPreEmitDiagnostics(typed, sourceFile)
-      .map((d) => sourceFile.getLineAndCharacterOfPosition(d.start ?? 0).line),
-  );
-  for (const statement of sourceFile.statements) {
-    if (!ts.isTypeAliasDeclaration(statement)) continue;
-    if (unresolved.has(sourceFile.getLineAndCharacterOfPosition(statement.getStart()).line))
-      continue;
-    const {
-      $schema: _,
-      definitions,
-      ...schema
-    } = JSON.parse(JSON.stringify(generator.createSchemaFromNodes([statement]))) as Schema;
-    schemas[statement.name.text] =
-      definitions && Object.keys(definitions).length > 0 ? { ...schema, definitions } : schema;
+  for (const fileName of virtual.keys()) {
+    const sourceFile = typed.getSourceFile(fileName)!;
+    const unresolved = new Set(
+      ts
+        .getPreEmitDiagnostics(typed, sourceFile)
+        .map((d) => sourceFile.getLineAndCharacterOfPosition(d.start ?? 0).line),
+    );
+    for (const statement of sourceFile.statements) {
+      if (!ts.isTypeAliasDeclaration(statement) || !statement.name.text.startsWith(ALIAS)) continue;
+      if (unresolved.has(sourceFile.getLineAndCharacterOfPosition(statement.getStart()).line))
+        continue;
+      let generated: Schema;
+      try {
+        generated = generator.createSchemaFromNodes([statement]);
+      } catch {
+        continue;
+      }
+      const {
+        $schema: _,
+        definitions,
+        ...schema
+      } = JSON.parse(JSON.stringify(generated)) as Schema;
+      schemas[statement.name.text] =
+        definitions && Object.keys(definitions).length > 0 ? { ...schema, definitions } : schema;
+    }
   }
   return schemas;
 }
 
 export async function buildOpenapi(
-  opts: { cwd: string; project?: string; output?: string; check?: boolean } = { cwd: "." },
+  opts: { cwd: string; project?: string; output?: string; check?: boolean; client?: boolean } = {
+    cwd: ".",
+  },
 ): Promise<OpenapiResult> {
   const path = getPath();
   const fs = getFs();
@@ -531,5 +637,10 @@ export async function buildOpenapi(
   }
   await fs.mkdir!(path.dirname(output), { recursive: true });
   await fs.writeFile!(output, text);
+  if (opts.client) {
+    const client = path.join(cwd, "app/javascript/api.generated.ts");
+    await fs.mkdir!(path.dirname(client), { recursive: true });
+    await fs.writeFile!(client, openapiClient(result.document));
+  }
   return { ...result, output };
 }

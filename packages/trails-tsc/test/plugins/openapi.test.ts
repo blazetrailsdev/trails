@@ -40,7 +40,6 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
-      "PostsController#feed: json body type cannot be named (Feed)",
     ]);
   });
 

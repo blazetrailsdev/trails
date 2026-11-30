@@ -21,6 +21,9 @@ export function routeSet(): RouteSet {
     this.get("posts/titles", { to: "posts#titles" });
     this.get("posts/ids", { to: "posts#ids" });
     this.get("posts/dated", { to: "posts#dated" });
+    this.get("posts/envelope", { to: "posts#envelope" });
+    this.get("posts/comments", { to: "posts#comments" });
+    this.resources("articles", { only: ["index", "show", "update"] });
     this.namespace("admin", function (this: Mapper) {
       this.resources("posts", { only: ["index"] });
     });

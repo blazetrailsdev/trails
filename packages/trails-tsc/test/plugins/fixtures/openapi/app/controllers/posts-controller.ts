@@ -1,12 +1,14 @@
 import type { Parameters } from "../../../../../../../actionpack/lib/action-controller/metal/strong-parameters.js";
 import type { Post } from "../models/post.js";
 import type { Only } from "../models/only.js";
+import type { Comment } from "../models/comment.js";
 
 declare const posts: Post[];
 declare const query: { title: string; summary: string };
 declare const params: Parameters<{ post: { title: string; body: string; tags: string[] } }>;
 declare const titles: Only<Post, "id" | "title">[];
 declare const ids: Only<Post, "id">[];
+declare const comments: Comment[];
 declare const view: { render(options: { json: number }): void };
 
 interface Feed {
@@ -63,6 +65,14 @@ export class PostsController {
 
   ids(): void {
     this.render({ json: ids });
+  }
+
+  envelope(): void {
+    this.render({ json: { posts } });
+  }
+
+  comments(): void {
+    this.render({ json: comments });
   }
 
   dated(): void {

@@ -1,0 +1,27 @@
+import type { SerializedJson } from "../../../../../../../activemodel/lib/serialization.js";
+import type { ApplicationRecord } from "../models/application-record.js";
+import type { Article } from "../models/article.js";
+
+declare const listed: SerializedJson<Article, { only: ["id", "title"] }, ApplicationRecord>[];
+declare const shown: SerializedJson<
+  Article,
+  { only: ["title"]; include: ["author"] },
+  ApplicationRecord
+>;
+declare const updated: SerializedJson<Article, { only: ["id", "title"] }, ApplicationRecord>;
+
+export class ArticlesController {
+  declare render: <J>(options: { json?: J; status?: string | number }) => void;
+
+  index(): void {
+    this.render({ json: listed });
+  }
+
+  show(): void {
+    this.render({ json: shown });
+  }
+
+  update(): void {
+    this.render({ json: updated });
+  }
+}
