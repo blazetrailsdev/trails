@@ -58,12 +58,12 @@ describe("PathGenerationTest", () => {
     scriptName: string | null = null,
   ): Promise<unknown[]> {
     let host: string | undefined;
-    if (!path) host = uriOrHost.host;
-    path ||= uriOrHost.pathname;
+    if (path == null) host = uriOrHost.host;
+    path ??= uriOrHost.pathname;
 
     const params: RackEnv = { PATH_INFO: path, REQUEST_METHOD: method, HTTP_HOST: host };
 
-    if (scriptName) params["SCRIPT_NAME"] = scriptName;
+    if (scriptName != null) params["SCRIPT_NAME"] = scriptName;
 
     const [status, headers, body] = (await app.call(params)) as [
       number,
