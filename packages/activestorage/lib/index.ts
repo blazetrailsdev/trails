@@ -1,4 +1,5 @@
 import "./constants.generated.js";
+import "./engine.js";
 import "./app/controllers/active-storage/representations/redirect-controller.js";
 import "./app/controllers/active-storage/representations/proxy-controller.js";
 export * as Reflection from "./reflection.js";

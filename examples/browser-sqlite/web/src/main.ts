@@ -1,9 +1,15 @@
-import { templateFiles } from "@blazetrails/website/playground/runtime/templates.ts";
+const sources = import.meta.glob<string>(["../../{app,config,db}/**/*", "../../config.ts"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 const app = document.getElementById("app") as HTMLIFrameElement;
 const status = document.getElementById("status")!;
 const tab = crypto.randomUUID().slice(0, 8);
-const files = templateFiles("blog");
+const files = Object.fromEntries(
+  Object.entries(sources).map(([key, source]) => [key.slice("../..".length), source]),
+);
 let db: Uint8Array | null = null;
 let cookies: Record<string, string> = {};
 let runtime: HTMLIFrameElement | null = null;

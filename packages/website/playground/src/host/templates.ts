@@ -1,0 +1,31 @@
+const BLOG = "../../../../../examples/browser-sqlite/";
+const LIBRARY = "../../templates/library/";
+
+const EXAMPLES: Record<string, [string, Record<string, string>]> = {
+  blog: [
+    BLOG,
+    import.meta.glob<string>(
+      [
+        "../../../../../examples/browser-sqlite/{app,config,db}/**/*",
+        "../../../../../examples/browser-sqlite/{config.ts,tsconfig.json}",
+      ],
+      { query: "?raw", import: "default", eager: true },
+    ),
+  ],
+  library: [
+    LIBRARY,
+    import.meta.glob<string>("../../templates/library/**/*", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ],
+};
+
+/** An example app's files, keyed by their path in the app (`/app/models/post.ts`). */
+export function templateFiles(example: string): Record<string, string> {
+  const [prefix, files] = EXAMPLES[example];
+  return Object.fromEntries(
+    Object.entries(files).map(([key, source]) => [`/${key.slice(prefix.length)}`, source]),
+  );
+}

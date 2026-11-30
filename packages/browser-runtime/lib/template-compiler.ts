@@ -21,13 +21,6 @@ const MODULES: Record<string, unknown> = {
 
 let compiled = 0;
 
-/**
- * Compiles a `.tse` template from its source at first render. A trails
- * app precompiles its templates with `trails-tsc-views build`; here the
- * source is the one in the editor, so the runtime builds the same stand-in
- * module `build-views` would write (`virtualizeTse` → `transpileModule`) and
- * evaluates it.
- */
 export function installTemplateCompiler(): void {
   setTemplateCompiler(async (template: Template, _methodName, source) => {
     try {

@@ -30,25 +30,18 @@ function asBytes(data: string | Uint8Array): Bytes {
   return out;
 }
 
-/**
- * An in-memory filesystem rooted at `/`. Files hold strings or bytes;
- * directories are explicit entries, created for every file's parents.
- */
 export class VirtualFs {
   readonly entries = new Map<string, Entry>([["/", { kind: "dir", mtime: new Date() }]]);
   private fds = new Map<number, { path: string; pos: number; append: boolean }>();
   private nextFd = 10;
-  /** Called after every write, with the path written. */
   onWrite: ((p: string) => void) | null = null;
 
   constructor(files: Record<string, string | Uint8Array> = {}) {
     for (const [p, data] of Object.entries(files)) this.write(p, data);
   }
 
-  /** The working directory a relative path resolves against; `Dir.chdir` moves it. */
   cwd = "/";
 
-  /** `Dir.chdir`: raises `ENOENT` for a missing directory and `ENOTDIR` for a file, as `dir_s_chdir` does. */
   chdir(p: string): void {
     const entry = this.get(p);
     if (!entry) throw fsError("ENOENT", "chdir", p);
@@ -118,7 +111,6 @@ export class VirtualFs {
     this.onWrite?.(full);
   }
 
-  /** Every file, keyed by absolute path. */
   files(): Record<string, string | Uint8Array> {
     const out: Record<string, string | Uint8Array> = {};
     for (const [p, entry] of this.entries) if (entry.kind === "file") out[p] = entry.data;
