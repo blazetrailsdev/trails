@@ -3416,6 +3416,17 @@ describe("buildReport — @noRailsEquivalent tags", () => {
     expect(report.tagged.matched).toBe(1);
   });
 
+  it("keeps a JS-protocol receipt on an allowed name, neither redundant nor stale", () => {
+    const m = makeManifests("no counterpart");
+    m.ruby.packages.activemodel.classes["ActiveModel::Foo"].instanceMethods[0].name = "call";
+    const own = m.ts.packages.activemodel.classes.Foo.instanceMethods[0];
+    own.name = "call";
+    own.noRailsEquivalent = "PERMANENT";
+    const report = run(m);
+    expect(report.tagged.redundant).toEqual([]);
+    expect(report.tagged.stale).toEqual([]);
+  });
+
   it("reports a class-declaration tag on an allowed name as redundant rather than stale", () => {
     const m = makeManifests("no counterpart");
     m.ts.packages.activemodel.classes.Foo.noRailsEquivalent = "no counterpart";

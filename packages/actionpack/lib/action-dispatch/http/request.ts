@@ -859,7 +859,10 @@ export class PASS_NOT_FOUND {
   static action(_: unknown): typeof PASS_NOT_FOUND {
     return PASS_NOT_FOUND;
   }
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static call(_: RackEnv): RackResponse {
     return [404, { [X_CASCADE]: "pass" }, emptyRackBody()];
   }

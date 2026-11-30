@@ -124,8 +124,11 @@ export class Metal extends AbstractControllerBase {
     });
   }
 
+  /** @internal */
   _request!: Request;
+  /** @internal */
   _response!: Response;
+  /** @internal */
   _params: Parameters | Record<string, unknown> | null = null;
 
   constructor() {

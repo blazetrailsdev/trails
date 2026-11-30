@@ -14,6 +14,7 @@ import { ConditionalGet, type Etagger } from "./conditional-get.js";
 export interface EtagWithTemplateDigestHost {
   actionName: string;
   lookupContext: LookupContext;
+  /** @internal */
   _prefixes(): string[];
 }
 

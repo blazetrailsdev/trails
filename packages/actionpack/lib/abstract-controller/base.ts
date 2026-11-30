@@ -59,6 +59,7 @@ export class ActionNotFound extends StandardError {
 include(ActionNotFound, Correctable);
 
 export class Base {
+  /** @internal */
   _actionName: string = "";
 
   get actionName(): string {

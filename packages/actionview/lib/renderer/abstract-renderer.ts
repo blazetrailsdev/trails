@@ -32,6 +32,7 @@ export interface RenderableTemplate {
 
 export interface ViewContext {
   readonly lookupContext?: LookupContext | null;
+  /** @internal */
   _layoutFor?(...args: unknown[]): string | SafeBuffer | Uint8Array | null | Promise<SafeBuffer>;
   viewFlow?: { set(key: string, content: unknown): void };
   prefixPartialPathWithControllerNamespace?: boolean;
