@@ -1448,6 +1448,16 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason:
+      "`Correctable#to_s` and `original_message`'s `SKIP_TO_S_FOR_SUPER_LOOKUP` walk " +
+      "(did_you_mean core_ext/name_error.rb:26-46) are the `else` arm of " +
+      "`if Exception.method_defined?(:detailed_message)` (:3), a pre-3.2 Ruby fallback; " +
+      "ruby-compat's `Exception` defines `detailedMessage`. Scoped to name_error.rb.",
+    names: ["to_s"],
+    rubyFiles: ["core_ext/name_error.rb"],
+    packages: ["did-you-mean"],
+  },
+  {
+    reason:
       "Node's event loop stands in for Action Cable's `NIO::Selector` and its " +
       "thread (CLAUDE.md, \"Node's event loop stands in for Action Cable's nio4r " +
       'selector"). `spawn`, `run` and `wakeup` own and interrupt the selector ' +

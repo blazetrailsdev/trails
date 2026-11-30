@@ -3,21 +3,19 @@ import { toS } from "@blazetrails/ruby-compat/object";
 import { constGet, rbModConstants } from "@blazetrails/ruby-compat/variable";
 import { SpellChecker } from "../../spell-checker.js";
 
-class ClassName extends String {
-  readonly namespace: string;
-
-  constructor(name: string, namespace = "") {
-    super(name);
-    this.namespace = namespace;
-  }
-
-  fullName(): ClassName {
-    return new (this.constructor as typeof ClassName)(`${this.namespace}${this}`);
-  }
-}
-
 export class ClassNameChecker {
-  static ClassName = ClassName;
+  static ClassName = class ClassName extends String {
+    readonly namespace: string;
+
+    constructor(name: string, namespace = "") {
+      super(name);
+      this.namespace = namespace;
+    }
+
+    fullName(): ClassName {
+      return new (this.constructor as typeof ClassName)(`${this.namespace}${this}`);
+    }
+  };
 
   readonly className: string;
   /** @internal */
@@ -42,13 +40,17 @@ export class ClassNameChecker {
       dictionary: this.classNames() as unknown as string[],
     })
       .correct(this.className)
-      .map((name) => String((name as unknown as ClassName).fullName()))
+      .map((name) =>
+        String((name as unknown as InstanceType<typeof ClassNameChecker.ClassName>).fullName()),
+      )
       .filter((qualifiedName) => !this._originalMessage.includes(qualifiedName)));
   }
 
-  classNames(): ClassName[] {
+  classNames(): InstanceType<typeof ClassNameChecker.ClassName>[] {
     return this.scopes().flatMap((scope) =>
-      rbModConstants(scope).map((c) => new ClassName(c, scope === Object ? "" : `${toS(scope)}::`)),
+      rbModConstants(scope).map(
+        (c) => new ClassNameChecker.ClassName(c, scope === Object ? "" : `${toS(scope)}::`),
+      ),
     );
   }
 
