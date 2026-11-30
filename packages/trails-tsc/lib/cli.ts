@@ -11,7 +11,7 @@ const USAGE =
   "usage: trails-tsc-views <build|dev> [--cwd <dir>] [--views <dir>] [--out <dir>] [--in-place]\n" +
   "       trails-tsc-views build-templates <template|dir>...\n" +
   "       trails-tsc-views build-autoload [--cwd <dir>]\n" +
-  "       trails-tsc-views openapi [--cwd <dir>]\n";
+  "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check]\n";
 
 const VALUE_FLAGS = new Set(["--cwd", "--views", "--out"]);
 
@@ -50,14 +50,30 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   }
   if (cmd === "openapi") {
     try {
-      if (argv.length > 1 && (argv[1] !== "--cwd" || argv.length !== 3)) {
-        stderr.write(USAGE);
-        return 1;
+      const opts: { cwd: string; output?: string; check?: boolean } = { cwd: "." };
+      for (let i = 1; i < argv.length; i++) {
+        const flag = argv[i];
+        if (flag === "--check") opts.check = true;
+        else if ((flag === "--cwd" || flag === "--output") && i + 1 < argv.length) {
+          opts[flag === "--cwd" ? "cwd" : "output"] = argv[++i];
+        } else {
+          stderr.write(USAGE);
+          return 1;
+        }
       }
-      const { output, warnings } = await buildOpenapi({ cwd: argv.length === 3 ? argv[2] : "." });
+      const { output, warnings, changes } = await buildOpenapi(opts);
       for (const warning of warnings) stderr.write(`trails-tsc-views: ${warning}\n`);
-      stdout.write(`trails-tsc-views: wrote ${output}\n`);
-      return 0;
+      if (changes === undefined) {
+        stdout.write(`trails-tsc-views: wrote ${output}\n`);
+        return 0;
+      }
+      if (changes.length === 0) {
+        stdout.write(`trails-tsc-views: ${output} is up to date\n`);
+        return 0;
+      }
+      stderr.write(`trails-tsc-views: ${output} differs from the generated document:\n`);
+      for (const change of changes) stderr.write(`  ${change}\n`);
+      return 1;
     } catch (err) {
       stderr.write(`trails-tsc-views: ${err instanceof Error ? err.message : String(err)}\n`);
       return 1;

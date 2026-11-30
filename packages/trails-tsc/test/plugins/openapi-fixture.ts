@@ -1,0 +1,43 @@
+import ts from "typescript-5";
+import { Mapper, RouteSet, RoutesInspector } from "@blazetrails/actionpack";
+import { getPath } from "@blazetrails/ruby-compat";
+import { OpenapiFormatter, openapiDocument } from "../../lib/plugins/openapi.js";
+
+export const fixture = getPath().resolve(import.meta.dirname, "fixtures/openapi");
+
+export type Paths = Record<
+  string,
+  Record<
+    string,
+    { responses: Record<string, unknown>; requestBody?: unknown; parameters?: unknown }
+  >
+>;
+
+export function routeSet(): RouteSet {
+  const set = new RouteSet();
+  set.draw(function (this: Mapper) {
+    this.resources("posts", { only: ["index", "show", "create", "update", "destroy"] });
+    this.get("posts/feed(/:locale)", { to: "posts#feed" });
+    this.get("posts/titles", { to: "posts#titles" });
+    this.get("posts/ids", { to: "posts#ids" });
+    this.namespace("admin", function (this: Mapper) {
+      this.resources("posts", { only: ["index"] });
+    });
+  });
+  return set;
+}
+
+let memo: ReturnType<typeof openapiDocument> | undefined;
+
+export function generate(): ReturnType<typeof openapiDocument> {
+  return (memo ??= build());
+}
+
+export function build(): ReturnType<typeof openapiDocument> {
+  const routes = new RoutesInspector(routeSet().routes()).format(new OpenapiFormatter());
+  const configPath = getPath().join(fixture, "tsconfig.json");
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
+  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  return openapiDocument(program, routes);
+}
