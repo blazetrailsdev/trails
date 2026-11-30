@@ -806,12 +806,17 @@ picker.onchange = () => {
 async function start(): Promise<void> {
   if (!("serviceWorker" in navigator)) {
     throw new Error(
-      "this browser has no service workers here (a private window, perhaps), and the playground needs one to serve the app",
+      "this browser does not support service workers, and the playground needs one to serve the app (a private window can also turn them off)",
     );
   }
   const ready = await Promise.race([
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch((e: unknown) => {
+        throw new Error(
+          `this browser could not start the playground's service worker: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      })
       .then(() => navigator.serviceWorker.ready)
       .then(() => true),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000)),

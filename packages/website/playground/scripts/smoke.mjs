@@ -385,6 +385,34 @@ try {
   await phone.close();
   if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
   console.log("a phone boots the app without loading Monaco");
+
+  for (const [stub, expected] of [
+    [
+      () => {
+        delete globalThis.Navigator.prototype.serviceWorker;
+      },
+      /does not support service workers/,
+    ],
+    [
+      () => {
+        globalThis.navigator.serviceWorker.register = () =>
+          Promise.reject(new Error("TODO(Run Service Worker is not implemented)"));
+      },
+      /could not start the playground's service worker: TODO\(Run Service Worker is not implemented\)/,
+    ],
+  ]) {
+    const bare = await browser.newContext();
+    await bare.addInitScript(stub);
+    const p = await bare.newPage();
+    await p.goto(url);
+    await p
+      .locator("#status", { hasText: /^Could not start$/ })
+      .waitFor({ state: "attached", timeout: 30_000 });
+    const text = await p.locator("#overlay-text").textContent();
+    if (!expected.test(text ?? "")) throw new Error(`service worker boot message: ${text}`);
+    await bare.close();
+  }
+  console.log("a browser without working service workers is told so");
 } finally {
   console.log("--- console ---\n" + (await page.locator("#console").innerText()));
   await browser.close();
