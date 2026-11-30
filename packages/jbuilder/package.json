@@ -41,10 +41,10 @@
     "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/vitest-matchers": "workspace:*",
-    "@blazetrails/date": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
-    "@blazetrails/trails-tsc": "workspace:*"
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
     "node": ">=26"

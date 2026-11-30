@@ -34,7 +34,8 @@ echo "Checking npm login..."
 npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
-trap 'git checkout -- packages/*/package.json' EXIT
+TMPDIR_PACK=$(mktemp -d)
+trap 'git checkout -- packages/*/package.json; rm -rf "$TMPDIR_PACK"' EXIT
 for name in "${missing[@]}"; do
   (cd "$(dir_of "$name")" && npm pkg set version="$version")
 done
@@ -54,8 +55,9 @@ while [ ${#remaining[@]} -gt 0 ]; do
       [ "$other" != "$name" ] && grep -qx "$other" <<<"$deps" && blocked=1
     done
     if [ "$blocked" = 1 ]; then next+=("$name"); continue; fi
-    read -rp "OTP to publish $name@$version: " otp
-    pnpm --filter "$name" publish --access public --tag alpha --no-git-checks --otp="$otp"
+    tarball=$(cd "$(dir_of "$name")" && pnpm pack --pack-destination "$TMPDIR_PACK" | tail -1)
+    echo "Publishing $name@$version (npm asks for 2FA: a code, or a browser link for a passkey)."
+    npm publish "$tarball" --access public --tag alpha
     echo "Adding the Trusted Publisher for $name (npm asks for 2FA)."
     npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish
     progressed=1
