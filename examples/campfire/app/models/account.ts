@@ -44,6 +44,7 @@ export class Account extends ApplicationRecord {
   }
 
   async logoVariant(size: string): Promise<unknown> {
+    await this.logo.load();
     if (this.logo.isVariable()) return await this.logo.variant(size)!.processed();
     return null;
   }

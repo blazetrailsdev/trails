@@ -122,14 +122,14 @@ export class User extends ApplicationRecord {
 
     this.hasSecurePassword(undefined, { validations: false });
     this.validate(":passwordChallengeMatches", {
-      if: ":willSaveChangeToPasswordDigest",
+      if: ":isWillSaveChangeToPassword_digest",
       unless: function (this: User) {
         return this.password_challenge == null;
       },
     });
 
     this.afterCreateCommit(":grantMembershipToOpenRooms");
-    this.afterUpdate(":signOutAllSessions", { if: ":savedChangeToPasswordDigest" });
+    this.afterUpdate(":signOutAllSessions", { if: ":isSavedChangeToPassword_digest" });
 
     this.scope("ordered", function () {
       return this.order("LOWER(name)");

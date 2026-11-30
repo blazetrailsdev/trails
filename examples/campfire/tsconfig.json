@@ -29,6 +29,7 @@
     "lib",
     "config.ts",
     "vite.config.ts",
+    "vitest.config.ts",
     "Rakefile.ts",
     ".trails/template-registry-augmentation.d.ts",
     ".trails/routes-augmentation.d.ts",
