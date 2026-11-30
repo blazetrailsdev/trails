@@ -9,19 +9,18 @@ function underDist(key: string): string {
 }
 
 const MODULES = import.meta.glob<Record<string, unknown>>(
-  "../../../../../packages/trailties/dist/generators/**/*-generator.js",
+  "../../trailties/dist/generators/**/*-generator.js",
 );
 const FILES = import.meta.glob<string>(
   [
-    "../../../../../packages/trailties/dist/generators/**/templates/**",
-    "../../../../../packages/trailties/dist/generators/**/USAGE*",
+    "../../trailties/dist/generators/**/templates/**",
+    "../../trailties/dist/generators/**/USAGE*",
     "!**/*%*",
-    "!../../../../../packages/trailties/dist/generators/trails/{app,plugin,generator}/**",
+    "!../../trailties/dist/generators/trails/{app,plugin,generator}/**",
   ],
   { query: "?raw", import: "default" },
 );
 
-/** The global a served generator module reads its exports from. */
 const LOADED = "__trailsGenerators";
 const loaded: Record<string, Record<string, unknown>> = {};
 Object.assign(globalThis, { [LOADED]: loaded });
@@ -29,14 +28,6 @@ Object.assign(globalThis, { [LOADED]: loaded });
 const stubs = new Map<string, () => Promise<Record<string, unknown>>>();
 let seated: Promise<string[]> | undefined;
 
-/**
- * Seats trailties' generators in the virtual filesystem where Thor and
- * `Generators.lookup` look for them. A generator's templates and USAGE go
- * under `Base.baseRoot()`, the directory its `default_source_root` walks
- * from; its module goes under a `$LOAD_PATH` entry, as a file the runtime
- * answers with the bundled module's exports, so a generator is one class
- * whichever way it is reached. Answers the prefixes it seated.
- */
 function seat(vfs: VirtualFs, root: string): Promise<string[]> {
   return (seated ??= (async () => {
     const loadDir = root.slice(0, root.lastIndexOf("/")) || "/";
@@ -58,7 +49,6 @@ function seat(vfs: VirtualFs, root: string): Promise<string[]> {
   })());
 }
 
-/** The module source for a seated generator file, or `null` for any other path. */
 export async function generatorModule(path: string): Promise<string | null> {
   const load = stubs.get(path);
   if (!load) return null;
@@ -88,7 +78,6 @@ type Generators = {
   findByNamespace(name: string): Promise<GeneratorClass | null>;
 };
 
-/** A generator as the Generate dialog shows it: what `bin/trails generate --help` and `<name> --help` print. */
 export type GeneratorInfo = {
   name: string;
   description: string;
@@ -107,14 +96,10 @@ let loading: Promise<unknown> | undefined;
 
 async function ready(vfs: VirtualFs, trails: Parameters<typeof generate>[1]): Promise<string[]> {
   await (loading ??= trails.application.loadGenerators());
-  const { Base } = await import("../../../../../packages/trailties/dist/generators/base.js");
+  const { Base } = await import("../../trailties/dist/generators/base.js");
   return seat(vfs, Base.baseRoot());
 }
 
-/**
- * Every generator `bin/trails generate` lists, in its order, with the
- * arguments and class options its Thor definition declares.
- */
 export async function generators(
   vfs: VirtualFs,
   trails: Parameters<typeof generate>[1],
@@ -149,10 +134,6 @@ export async function generators(
   return list;
 }
 
-/**
- * Runs `bin/trails generate <args>` against the virtual filesystem and
- * answers every app file it wrote, with `null` for one it removed.
- */
 export async function generate(
   vfs: VirtualFs,
   trails: { Generators?: Generators; application: Application },

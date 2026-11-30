@@ -1,10 +1,3 @@
-/**
- * The preview's cookies. A response a service worker builds cannot set a
- * cookie (browsers drop its `Set-Cookie`), and a page cannot send a `Cookie`
- * header through `fetch`, so the runtime keeps the jar: it records every
- * `Set-Cookie` the app answers and hands the cookies back as `HTTP_COOKIE`.
- * Every cookie is treated as scoped to the whole preview.
- */
 export class CookieJar {
   private jar: Map<string, string>;
 
