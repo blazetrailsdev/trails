@@ -224,7 +224,8 @@ export interface QueryMethodsHost {
   distinctValue: boolean | null;
   createWithValue: Record<string, unknown>;
   skipQueryCacheValue: boolean | null;
-  _isNone: boolean;
+  /** @internal */
+  _none: boolean;
   /** @internal */
   _async?: boolean;
   readonly isLoaded: boolean;
@@ -886,7 +887,7 @@ function andBang<R extends QueryMethodsHost>(this: R, other: R): R {
 
 function or<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
-  if (this._isNone) return other.spawn();
+  if (this._none) return other.spawn();
   return (orBang<R>).call(this.spawn(), other);
 }
 
@@ -964,15 +965,15 @@ function none<R extends QueryMethodsHost>(this: R): R {
 }
 
 function noneBang<R extends QueryMethodsHost>(this: R): R {
-  if (!this._isNone) {
+  if (!this._none) {
     this.whereClause = this.whereClause.plus(new WhereClause([new Nodes.SqlLiteral("1=0")]));
-    this._isNone = true;
+    this._none = true;
   }
   return this;
 }
 
 function isNullRelation<R extends QueryMethodsHost>(this: R): boolean {
-  return this._isNone;
+  return this._none;
 }
 
 function readonly<R extends QueryMethodsHost>(this: R, value = true): R {

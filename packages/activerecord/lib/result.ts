@@ -101,9 +101,9 @@ export class Result {
   /** @internal */
   _hashRows: Record<string, unknown>[] | null = null;
   /** @internal */
-  _columnIndexes: Record<string, number> | null = null;
+  protected _columnIndexes: Record<string, number> | null = null;
   /** @internal */
-  _indexedRows: readonly IndexedRow[] | null = null;
+  protected _indexedRows: readonly IndexedRow[] | null = null;
 
   constructor(columns: string[], rows: unknown[][], columnTypes: ColumnTypes | null = null) {
     this.columns = columns;

@@ -21,7 +21,7 @@ export class HasManyThroughAssociation extends HasManyAssociation {
   /** @internal */
   _throughScope?: unknown;
   /** @internal */
-  _throughRecords: Hash<Base, Base>;
+  protected _throughRecords: Hash<Base, Base>;
 
   constructor(owner: Base, reflection: AssociationDefinition) {
     super(owner, reflection);
