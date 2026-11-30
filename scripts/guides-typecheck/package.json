@@ -62,6 +62,8 @@
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/net-smtp": "workspace:*",
+    "@blazetrails/jbuilder": "workspace:*",
+    "@blazetrails/jwt": "workspace:*",
     "@blazetrails/rqrcode": "workspace:*",
     "@blazetrails/rqrcode-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
