@@ -58,7 +58,7 @@ export async function buildAutoload({
     );
   }
   if (views && application != null && !application.initialized?.()) {
-    for (const loader of loaders) loader.enableReloading();
+    application.autoloaders?.main?.enableReloading();
   }
   if (views && application != null) {
     for (const dir of application.paths?.().get("app/views")?.existent() ?? []) {
