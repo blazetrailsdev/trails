@@ -127,7 +127,8 @@ interface CalculationRelation {
   limitValue: number | string | null;
   offsetValue: number | string | null;
   optimizerHintsValues: string[];
-  _isNone: boolean;
+  /** @internal */
+  _none: boolean;
   _async?: boolean;
   async(): CalculationRelation;
   /** @internal */

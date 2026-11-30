@@ -195,6 +195,7 @@ export function relationClassFor(this: FamilyCtor, model: typeof Base): FamilyCt
 export interface DelegationHost {
   readonly model: typeof Base;
   readonly isLoaded: boolean;
+  /** @internal */
   readonly _isRecordsSynchronous: boolean;
   readonly proxyAssociation?: { loadTarget(): unknown };
   readonly target?: Base[];

@@ -30,7 +30,7 @@ export class UniquenessValidator extends EachValidator {
   private _klass: typeof Base;
 
   /** @internal */
-  _covered: string[] | null = null;
+  protected _covered: string[] | null = null;
 
   /** @internal */
   declare isCoveredByUniqueIndex: typeof isCoveredByUniqueIndex;
