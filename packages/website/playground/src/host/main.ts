@@ -361,7 +361,6 @@ function starter(path: string): string {
   return "";
 }
 
-/** Whether a path names a file the editor can hold: absolute, with no `..` step and no trailing slash. */
 function isFilePath(path: string): boolean {
   return (
     path.startsWith("/") &&
