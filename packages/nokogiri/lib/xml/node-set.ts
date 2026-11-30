@@ -223,12 +223,23 @@ export class NodeSet implements Iterable<Node> {
   }
 
   push(node: Node): this {
-    this._list.push(node);
+    if (
+      !this._list.some((n1) =>
+        n1 instanceof Namespace && node instanceof Namespace
+          ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
+          : n1.pointerId === node.pointerId,
+      )
+    )
+      this._list.push(node);
     return this;
   }
 
   delete(node: Node): Node | null {
-    const i = this._list.indexOf(node);
+    const i = this._list.findIndex((n1) =>
+      n1 instanceof Namespace && node instanceof Namespace
+        ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
+        : n1.pointerId === node.pointerId,
+    );
     if (i === -1) return null;
     this._list.splice(i, 1);
     return node;
