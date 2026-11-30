@@ -54,6 +54,9 @@ describe("DSL", () => {
         await DSL.configFiles({ environment: "production", configFiles: ["other.ts"] }),
       ).toEqual([path.join(root, "other.ts")]);
       expect(await DSL.configFiles({ configFiles: ["-"] })).toEqual([]);
+      expect(await DSL.configFiles({ configFiles: "other.ts" })).toEqual([
+        path.join(root, "other.ts"),
+      ]);
     });
   });
 });

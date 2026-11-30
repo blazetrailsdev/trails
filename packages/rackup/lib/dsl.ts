@@ -20,9 +20,9 @@ let loads = 0;
 export class DSL {
   /** @noRailsEquivalent PERMANENT */
   static async configFiles(
-    options: { configFiles?: string[]; environment?: string } = {},
+    options: { configFiles?: string | string[]; environment?: string } = {},
   ): Promise<string[]> {
-    const files = options.configFiles ?? [];
+    const files = [options.configFiles ?? []].flat();
     if (files.length === 1 && files[0] === "-") return [];
     if (files.length > 0) return files.map((f) => File.expandPath(f));
     const environment =

@@ -50,7 +50,7 @@ export interface Options {
   /** @noRailsEquivalent PERMANENT */
   config?: string;
   /** @noRailsEquivalent PERMANENT */
-  configFiles?: string[];
+  configFiles?: string | string[];
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
 }
@@ -143,16 +143,16 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     if (Cluster.workerIndex() === null) {
-      const path = (await DSL.configFiles(options))[0];
-      if (path !== undefined) {
+      const configFiles = await DSL.configFiles(options);
+      if (configFiles.length > 0) {
         const dsl = new DSL();
-        await dsl.loadFrom(path);
+        for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
           const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
           const { config, Port, Host, persistentTimeout } = options;
           await new Cluster(entry, {
             ...dsl.options,
-            configFiles: [path],
+            configFiles,
             rackup: { config, Port, Host, persistentTimeout },
           }).run();
           exit();

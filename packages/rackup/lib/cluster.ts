@@ -184,10 +184,10 @@ export class Cluster {
         for (const thread of this.#background.splice(0)) thread.kill();
         await this.events.fireAfterStopped();
         this.events = new Events();
-        const path = this.options.configFiles?.[0];
-        if (path !== undefined) {
+        const configFiles = this.options.configFiles ?? [];
+        if (configFiles.length > 0) {
           const dsl = new DSL();
-          await dsl.loadFrom(path);
+          for (const f of configFiles) await dsl.loadFrom(f);
           for (const key of Object.keys(this.options)) {
             if (key !== "rackup" && key !== "configFiles") delete this.options[key];
           }
