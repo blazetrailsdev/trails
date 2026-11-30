@@ -25,6 +25,7 @@ const document = {
           id: { type: "integer" },
           title: { type: "string" },
           tags: { type: "array", items: { type: "string" } },
+          score: { oneOf: [{ type: "number" }, { type: "integer" }] },
         },
         additionalProperties: false,
       },
@@ -59,6 +60,13 @@ describe("OpenapiDriftCheck", () => {
     expect(await check({ id: 1, title: "a", extra: 1 })).toEqual([
       "OpenAPI drift: GET /posts/1 200 at /extra",
     ]);
+  });
+
+  it("reports a oneOf value that matches more than one branch", async () => {
+    expect(await check({ id: 1, title: "a", score: 2 })).toEqual([
+      "OpenAPI drift: GET /posts/1 200 at /score",
+    ]);
+    expect(await check({ id: 1, title: "a", score: 2.5 })).toEqual([]);
   });
 
   it("ignores a path the document does not describe", async () => {
