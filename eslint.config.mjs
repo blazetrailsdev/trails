@@ -242,6 +242,10 @@ export default defineConfig(
     languageOptions: { sourceType: "commonjs", globals: { module: "writable" } },
   },
   {
+    files: ["examples/campfire/app/views/pwa/service-worker.js"],
+    languageOptions: { globals: { self: "readonly", clients: "readonly" } },
+  },
+  {
     files: ["examples/chatter/app/javascript/**/*.js"],
     languageOptions: {
       globals: { document: "readonly", window: "readonly", MutationObserver: "readonly" },

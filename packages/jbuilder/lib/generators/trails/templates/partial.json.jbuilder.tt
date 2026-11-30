@@ -1,0 +1,16 @@
+await json.extractBang(<%= this.singularTableName() %>, <%= this.fullAttributesList() %>);
+await json.url(this.<%= ActiveSupport.Inflector.camelize(this.singularTableName(), false) %>Url(<%= this.singularTableName() %>, { format: "json" }));
+<% for (const attribute of this.virtualAttributes()) { -%>
+<% if (attribute.type === "rich_text") { -%>
+await json.<%= attribute.name %>(<%= this.singularTableName() %>.<%= attribute.name %>.toString());
+<% } else if (attribute.type === "attachment") { -%>
+await json.<%= attribute.name %>(this.urlFor(<%= this.singularTableName() %>.<%= attribute.name %>));
+<% } else if (attribute.type === "attachments") { -%>
+await json.<%= attribute.name %>(async () => {
+  await json.arrayBang(<%= this.singularTableName() %>.<%= attribute.name %>, async (<%= attribute.singularName() %>) => {
+    await json.id(<%= attribute.singularName() %>.id);
+    await json.url(this.urlFor(<%= attribute.singularName() %>));
+  });
+});
+<% } -%>
+<% } -%>
