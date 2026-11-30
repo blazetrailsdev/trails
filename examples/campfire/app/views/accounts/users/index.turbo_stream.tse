@@ -1,0 +1,5 @@
+<%= await turboStream.replace("next_page_container", null, { partial: "accounts/users/user", collection: this.page.records(), as: "user" }) %>
+
+<% if (!(await this.page.isLast())) { %>
+  <%= await turboStream.append("account_users", null, { partial: "accounts/users/next-page-container", locals: { page: await this.page.nextParam() } }) %>
+<% } %>
