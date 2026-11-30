@@ -159,8 +159,8 @@
   <section class="features">
     <article class="reveal">
       <span class="num">01</span>
-      <h3>TypeScript, all the way through.</h3>
-      <p>trails is compiled with the TypeScript 7 native compiler: the whole workspace builds cold in about ten seconds. Model attributes are <code>declare</code>d with real types, and <code>trails-tsc</code> type-checks your views, so a template that passes the wrong locals to a partial fails the build, not the request. ESLint runs on TypeScript 6.</p>
+      <h3>Typed from end to end.</h3>
+      <p>Types come straight from your database, through your app, and out into OpenAPI. <code>trails-tsc</code> reads <code>db/schema.ts</code>, the schema dumped from your real database, so every model attribute has its column&rsquo;s type with nothing to declare by hand. Views are type-checked, so a template that passes the wrong locals to a partial fails the build, not the request. The OpenAPI document is built from what each action passes to <code>render</code>, so your frontend, in whatever framework you choose, works from the database&rsquo;s real types. It&rsquo;s all compiled with the TypeScript 7 native compiler, which builds the whole workspace cold in about ten seconds.</p>
     </article>
     <article class="reveal">
       <span class="num">02</span>
