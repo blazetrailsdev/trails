@@ -13,12 +13,13 @@ cd "$TRAILS"
 tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main)
 version=${tag#v}
 
+echo "Checking which public packages are on npm..."
 missing=()
-for manifest in packages/*/package.json; do
-  name=$(jq -r 'select(.private != true) | .name' "$manifest")
-  [ -n "$name" ] || continue
-  npm view "$name" version >/dev/null 2>&1 || missing+=("$name")
-done
+while IFS= read -r name; do missing+=("$name"); done < <(
+  jq -r 'select(.private != true) | .name' packages/*/package.json |
+    xargs -P 16 -I{} sh -c 'npm view "{}" version >/dev/null 2>&1 || echo "{}"' |
+    sort
+)
 
 if [ ${#missing[@]} -eq 0 ]; then
   echo "Every public package is on npm."
@@ -29,6 +30,7 @@ echo "Each is published at $version, the last release tag ($tag)."
 [ "$DRY_RUN" = 1 ] && exit 0
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
+echo "Checking npm login..."
 npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
@@ -37,6 +39,7 @@ for name in "${missing[@]}"; do
   (cd "$(dir_of "$name")" && npm pkg set version="$version")
 done
 
+echo "Installing and building the workspace (several minutes)..."
 pnpm install --frozen-lockfile
 pnpm build
 
