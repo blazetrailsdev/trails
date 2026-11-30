@@ -143,7 +143,7 @@ export class Node {
       const path = File.expandPath("config/puma.ts");
       if (await File.isExistAsync(path)) {
         const dsl = new DSL();
-        await dsl._loadFrom(path);
+        await dsl.loadFrom(path);
         if ((dsl.options.workers ?? 0) > 1) {
           const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
           const { config, Port, Host, persistentTimeout } = options;
