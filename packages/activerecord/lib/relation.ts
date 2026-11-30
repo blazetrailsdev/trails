@@ -1,5 +1,5 @@
 import { Time as RubyTime } from "@blazetrails/date";
-import { _loadSerializedAttributes } from "./type/serialized.js";
+import { loadSerializedAttributes } from "./type/serialized.js";
 import { isBlank, isPresent, stripThenable } from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { uniq } from "@blazetrails/ruby-compat/array";
@@ -499,7 +499,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   /**
    * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
-   * @inventedArm _loadSerializedAttributes — PERMANENT
+   * @inventedArm loadSerializedAttributes — PERMANENT
    */
   loadAsync(): Relation<T, G> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
@@ -524,7 +524,7 @@ export class Relation<T extends Base, G extends boolean = false> {
           const records = this.instantiateRecords(result);
           this.loadRecords(records);
           const prewarm: Promise<T[]> = (async () => {
-            for (const record of records) await _loadSerializedAttributes(record);
+            for (const record of records) await loadSerializedAttributes(record);
             return records;
           })().finally(() => {
             if (this._loadResult === prewarm) this._loadResult = undefined;
@@ -721,7 +721,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @inventedArm _loadSerializedAttributes — PERMANENT
+   * @inventedArm loadSerializedAttributes — PERMANENT
    */
   async execQueries(block?: (record: T) => void): Promise<T[]> {
     return this.skipQueryCacheIfNecessary(async () => {
@@ -747,7 +747,7 @@ export class Relation<T extends Base, G extends boolean = false> {
       }
       if (token !== this._loadToken) return [];
       const records = this.instantiateRecords(rows, block);
-      for (const record of records) await _loadSerializedAttributes(record);
+      for (const record of records) await loadSerializedAttributes(record);
 
       if (!this.skipPreloadingValue) {
         await this.preloadAssociations(records);

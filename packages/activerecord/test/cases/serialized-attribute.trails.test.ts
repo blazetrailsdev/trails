@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { Base, _loadSerializedAttributes } from "../../lib/index.js";
+import { Base, loadSerializedAttributes } from "../../lib/index.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { buildColumnSerializer } from "../../lib/attribute-methods/serialization.js";
@@ -52,12 +52,12 @@ class AsyncCoderTopic extends Base {
 async function createTopicWithReply(): Promise<AsyncCoderTopic> {
   const topic = new AsyncCoderTopic();
   topic.content = new Loaded("parent");
-  await _loadSerializedAttributes(topic);
+  await loadSerializedAttributes(topic);
   await topic.saveBang();
   const reply = new AsyncCoderTopic();
   reply.content = new Loaded("reply");
   reply.parent_id = topic.id as number;
-  await _loadSerializedAttributes(reply);
+  await loadSerializedAttributes(reply);
   await reply.saveBang();
   return topic;
 }
@@ -107,7 +107,7 @@ describe("SerializedAttributeTest with an async coder", () => {
   it("loads an async coder's value when the record is built and after save", async () => {
     const topic = new AsyncCoderTopic();
     topic.content = new Loaded("hello");
-    await _loadSerializedAttributes(topic);
+    await loadSerializedAttributes(topic);
     expect(topic.content).toEqual(new Loaded("hello"));
 
     await topic.saveBang();
@@ -124,7 +124,7 @@ describe("SerializedAttributeTest with an async coder", () => {
   it("surfaces a rejection from the coder's load at the awaited find", async () => {
     const topic = new AsyncCoderTopic();
     topic.content = new Loaded("boom");
-    await _loadSerializedAttributes(topic);
+    await loadSerializedAttributes(topic);
     await topic.saveBang();
 
     AsyncCoder.rejectNext = true;
@@ -138,7 +138,7 @@ describe("SerializedAttributeTest with an async coder", () => {
   it("writes the value an async dump produced once the writer has awaited it", async () => {
     const topic = new AsyncDumpTopic();
     (topic as unknown as { content: unknown }).content = "shout";
-    await _loadSerializedAttributes(topic);
+    await loadSerializedAttributes(topic);
     expect(topic.content).toEqual(new Loaded("SHOUT"));
 
     await topic.saveBang();

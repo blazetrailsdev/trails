@@ -140,8 +140,11 @@ export interface TestFixtures {
   _loadedFixtures: Record<string, FixtureSet>;
   /** @internal */
   _asyncQueriesSession: unknown;
-  /** @internal */
-  _pendingPins: Promise<void>[];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  pendingPins: Promise<void>[];
   beforeSetup: OmitThisParameter<typeof beforeSetup>;
   afterTeardown: OmitThisParameter<typeof afterTeardown>;
   fixture: OmitThisParameter<typeof fixture>;
@@ -271,7 +274,7 @@ async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
     await pool.leaseConnection();
   }
 
-  this._pendingPins = [];
+  this.pendingPins = [];
   this._connectionSubscriber = Notifications.subscribe("!connection.active_record", (event) => {
     const payload = event.payload as { connection_name?: string; shard?: string };
     const connectionName = "connection_name" in payload ? payload.connection_name : undefined;
@@ -510,7 +513,7 @@ Concern.included.call(TestFixtures, null, function (this: TestCaseClass) {
 });
 
 function deferConnectionPoolPin(this: TestFixtures, pool: ConnectionPool): void {
-  this._pendingPins.push(
+  this.pendingPins.push(
     pool.leaseConnection().then((connection) =>
       connection.lock.synchronize(async () => {
         await pool.pinConnectionBang(this.lockThreads);
@@ -521,8 +524,8 @@ function deferConnectionPoolPin(this: TestFixtures, pool: ConnectionPool): void 
 }
 
 async function settlePendingPins(this: TestFixtures): Promise<PromiseRejectedResult | undefined> {
-  const pinResults = await Promise.allSettled(this._pendingPins);
-  this._pendingPins = [];
+  const pinResults = await Promise.allSettled(this.pendingPins);
+  this.pendingPins = [];
   return pinResults.find((r): r is PromiseRejectedResult => r.status === "rejected");
 }
 
