@@ -1,7 +1,7 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import ts from "typescript-5";
-import { PACKAGE_NAMES } from "../src/runtime/package-names.ts";
+import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
@@ -19,21 +19,66 @@ function slim(path: string, text: string): string {
   return printer.printFile(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false));
 }
 
-async function walk(dir: string, rel = ""): Promise<string[]> {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const path = `${rel}${entry.name}`;
-    if (entry.isDirectory()) out.push(...(await walk(`${dir}${entry.name}/`, `${path}/`)));
-    else if (path.endsWith(".d.ts")) out.push(path);
+type Exports = string | null | { [key: string]: Exports } | Exports[];
+type Package = { name: string; root: string; manifest: Manifest & { exports?: Exports } };
+
+function typesTarget(entry: Exports): string | null {
+  if (typeof entry === "string") return entry.endsWith(".d.ts") ? entry : null;
+  if (entry === null) return null;
+  if (Array.isArray(entry)) return entry.map(typesTarget).find((t) => t) ?? null;
+  for (const key of ["types", "import", "default"]) {
+    if (key in entry) {
+      const t = typesTarget(entry[key]);
+      if (t) return t;
+    }
   }
-  return out;
+  return null;
+}
+
+function exportTypes(pkg: Package, subpath: string): string | null {
+  const exports = pkg.manifest.exports;
+  if (exports === undefined || typeof exports === "string" || Array.isArray(exports)) {
+    return subpath === "." ? ((pkg.manifest as { types?: string }).types ?? null) : null;
+  }
+  if (exports && subpath in exports) return typesTarget(exports[subpath]);
+  for (const [key, value] of Object.entries(exports ?? {})) {
+    const star = key.indexOf("*");
+    if (star < 0) continue;
+    const [head, tail] = [key.slice(0, star), key.slice(star + 1)];
+    if (subpath.startsWith(head) && subpath.endsWith(tail) && subpath.length >= key.length - 1) {
+      const target = typesTarget(value);
+      if (target)
+        return target.replace("*", subpath.slice(head.length, subpath.length - tail.length));
+    }
+  }
+  return null;
+}
+
+async function exists(path: string): Promise<boolean> {
+  return stat(path).then(
+    (s) => s.isFile(),
+    () => false,
+  );
+}
+
+async function relativeDeclaration(from: string, spec: string): Promise<string | null> {
+  const base = new URL(spec, `file://${from}`).pathname;
+  const stem = base
+    .replace(/\.(m|c)?js$/, "")
+    .replace(/\.(m|c)?ts$/, "")
+    .replace(/\.d$/, "");
+  for (const candidate of [`${stem}.d.ts`, `${stem}.d.mts`, `${stem}/index.d.ts`]) {
+    if (await exists(candidate)) return candidate;
+  }
+  return null;
 }
 
 /**
  * The declarations the playground's type checker reads, keyed by the path it
- * sees them at: each `@blazetrails/*` package an app can import, and the
- * workspace packages those depend on, under `/node_modules/`, and
- * TypeScript's lib files under `/lib/`. Built once, at build time.
+ * sees them at: the `.d.ts` files reachable from the `PACKAGE_NAMES` entry
+ * points through their imports, re-exports and references, under
+ * `/node_modules/`, and TypeScript's lib files under `/lib/`. Built once, at
+ * build time.
  */
 export async function declarationFiles(): Promise<Record<string, string>> {
   const dirs = new Map<string, string>();
@@ -53,16 +98,47 @@ export async function declarationFiles(): Promise<Record<string, string>> {
     seen.add(name);
     wanted.push(...Object.keys(manifests.get(name)!.dependencies ?? {}));
   }
-  const files: Record<string, string> = {};
+  const packages = new Map<string, Package>();
   for (const name of seen) {
-    const root = `${PACKAGES_DIR}${dirs.get(name)}/`;
-    files[`/node_modules/${name}/package.json`] = await readFile(`${root}package.json`, "utf8");
-    const dist = await walk(`${root}dist/`).catch(() => []);
-    for (const path of dist) {
-      files[`/node_modules/${name}/dist/${path}`] = slim(
-        path,
-        await readFile(`${root}dist/${path}`, "utf8"),
-      );
+    packages.set(name, {
+      name,
+      root: `${PACKAGES_DIR}${dirs.get(name)}/`,
+      manifest: manifests.get(name)!,
+    });
+  }
+  const resolveBare = (spec: string): string | null => {
+    const parts = spec.split("/");
+    const name = spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+    const pkg = packages.get(name);
+    if (!pkg) return null;
+    const rest = spec.slice(name.length);
+    const target = exportTypes(pkg, rest ? `.${rest}` : ".");
+    return target ? new URL(target, `file://${pkg.root}`).pathname : null;
+  };
+  const files: Record<string, string> = {};
+  const queue = PACKAGE_NAMES.map(resolveBare).filter((p): p is string => p !== null);
+  const visited = new Set<string>();
+  while (queue.length) {
+    const path = queue.pop()!;
+    if (visited.has(path)) continue;
+    visited.add(path);
+    const pkg = [...packages.values()].find((p) => path.startsWith(p.root));
+    if (!pkg) continue;
+    const text = await readFile(path, "utf8").catch(() => null);
+    if (text === null) continue;
+    files[`/node_modules/${pkg.name}/${path.slice(pkg.root.length)}`] = slim(path, text);
+    files[`/node_modules/${pkg.name}/package.json`] ??= await readFile(
+      `${pkg.root}package.json`,
+      "utf8",
+    );
+    const info = ts.preProcessFile(text, true, true);
+    for (const ref of info.referencedFiles) {
+      const next = await relativeDeclaration(path, ref.fileName);
+      if (next) queue.push(next);
+    }
+    for (const { fileName: spec } of info.importedFiles) {
+      const next = spec.startsWith(".") ? await relativeDeclaration(path, spec) : resolveBare(spec);
+      if (next) queue.push(next);
     }
   }
   for (const path of await readdir(TS_LIB_DIR)) {

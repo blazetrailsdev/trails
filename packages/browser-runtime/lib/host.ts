@@ -15,13 +15,6 @@ import type { VirtualFs } from "./vfs.ts";
 export type LogLevel = "log" | "info" | "warn" | "error" | "debug";
 export type ConsoleSink = (level: LogLevel, text: string) => void;
 
-/**
- * Registers the browser's stand-ins for a Node process: a single process
- * whose stdout and stderr go to the editor's console, and a filesystem that
- * is the virtual one. A file's URL is the path the service worker serves its
- * transpiled module under, so `import(pathToFileURL(file))` — how Zeitwerk
- * and `Kernel#load` evaluate a file — loads the app's code from the VFS.
- */
 export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSink): void {
   const stream = (level: LogLevel) => ({
     isTTY: false,

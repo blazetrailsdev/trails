@@ -1,0 +1,41 @@
+{
+  "name": "@blazetrails/browser-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Boots a trails application in a browser tab on SQLite (sql.js): a virtual filesystem, a service worker that serves the app, and the Vite config that bundles it",
+  "exports": {
+    "./vite": "./vite.ts",
+    "./*": "./lib/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/sqlite3": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@noble/ciphers": "^2.0.0",
+    "@noble/hashes": "^2.0.0",
+    "buffer": "^6.0.3",
+    "path-browserify": "^1.0.1",
+    "sql.js": "^1.13.0",
+    "typescript-5": "npm:typescript@5.9.3",
+    "yaml": "^2.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "25.3.5",
+    "@types/path-browserify": "^1.0.3",
+    "@types/sql.js": "^1.4.9",
+    "vite": "^6.0.0"
+  }
+}
