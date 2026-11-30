@@ -32,6 +32,7 @@ export function correctError(errorClass: object, spellChecker: unknown): void {
 correctError(NameError, NameErrorCheckers);
 
 export { ClassNameChecker } from "./spell-checkers/name-error-checkers/class-name-checker.js";
+export { VariableNameChecker } from "./spell-checkers/name-error-checkers/variable-name-checker.js";
 export { Correctable, NameErrorCheckers };
 
 /** @internal */
