@@ -40,7 +40,6 @@ export class Document {
     );
   }
 
-  /** @missingRailsCall encode — PERMANENT */
   private sanitizeContent(content: string): string {
     return this.html.metaEncoding ? content : content.replace(/[\u0080-\u{10ffff}]/gu, "");
   }
