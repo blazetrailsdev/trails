@@ -106,15 +106,15 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 937300,
-      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
+      "value": 958000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "unpacked": {
-      "value": 4509500,
-      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
+      "value": 4630000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "entries": {
-      "value": 624
+      "value": 636
     }
   },
   "bundle:Base": {

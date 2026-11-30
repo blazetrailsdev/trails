@@ -9,7 +9,11 @@ import { StandardError } from "./standard-error.js";
  */
 export class KDFError extends StandardError {}
 
-function bytes(value: string | Uint8Array): Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_kdf.c:176
+ */
+function _bytes(value: string | Uint8Array): Uint8Array {
   return typeof value === "string"
     ? Uint8Array.from(value, (ch) => ch.charCodeAt(0) & 0xff)
     : value;
@@ -39,7 +43,7 @@ export const KDF = {
     if (length < 0) throw new KDFError("length must be non-negative");
     try {
       return new Uint8Array(
-        crypto.hkdfSync(hash.toLowerCase(), bytes(ikm), bytes(salt), bytes(info), length),
+        crypto.hkdfSync(hash.toLowerCase(), _bytes(ikm), _bytes(salt), _bytes(info), length),
       );
     } catch (e) {
       throw new KDFError((e as Error).message);

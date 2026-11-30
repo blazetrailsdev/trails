@@ -1,6 +1,5 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { DigestClass } from "@blazetrails/ruby-compat/digest";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { IncorrectAlgorithm, UnsupportedEcdsaCurve, VerificationError } from "../error.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
@@ -56,7 +55,7 @@ export class Ecdsa extends SigningAlgorithm {
     }
 
     return this.asn1ToRaw(
-      signingKey.dsaSignAsn1(new DigestClass(this.digest, this.digest).digest(data)),
+      signingKey.dsaSignAsn1(OpenSSL.Digest.new(this.digest).digest(data)),
       signingKey,
     );
   }
@@ -90,7 +89,7 @@ export class Ecdsa extends SigningAlgorithm {
       }
 
       return verificationKey.dsaVerifyAsn1(
-        new DigestClass(this.digest, this.digest).digest(data),
+        OpenSSL.Digest.new(this.digest).digest(data),
         this.rawToAsn1(bytes(signature), verificationKey),
       );
     } catch (e) {

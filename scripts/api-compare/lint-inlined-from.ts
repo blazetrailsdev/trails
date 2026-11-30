@@ -273,7 +273,7 @@ export function inlinedFromFindings(
 ): InlinedFromFinding[] {
   const modules = new Map(entities(ruby, "modules").map((mod) => [mod.fqn, mod]));
   const rubyClasses = new Map(entities(ruby, "classes").map((klass) => [klass.fqn, klass]));
-  const rubyEntities = [...rubyClasses.values(), ...modules.values()];
+  const rubyEntities = [...entities(ruby, "classes"), ...entities(ruby, "modules")];
   const byShort = new Map<string, string[]>();
   for (const fqn of modules.keys()) {
     byShort.set(shortName(fqn), [...(byShort.get(shortName(fqn)) ?? []), fqn]);

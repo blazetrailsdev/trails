@@ -54,86 +54,126 @@ const CURVES: Record<string, Curve> = {
 };
 const ALIASES: Record<string, string> = { secp256r1: "prime256v1", "P-256": "prime256v1" };
 
-function curveFor(name: string): Curve {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:625
+ */
+function _curveFor(name: string): Curve {
   const canonical = Object.hasOwn(ALIASES, name) ? ALIASES[name] : name;
   if (!Object.hasOwn(CURVES, canonical)) throw new ECError(`unknown curve name (${name})`);
   return CURVES[canonical];
 }
 
-function mod(a: bigint, m: bigint): bigint {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1495
+ */
+function _mod(a: bigint, m: bigint): bigint {
   const r = a % m;
   return r < 0n ? r + m : r;
 }
 
-function inv(a: bigint, m: bigint): bigint {
-  let [oldR, r] = [mod(a, m), m];
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1456
+ */
+function _inv(a: bigint, m: bigint): bigint {
+  let [oldR, r] = [_mod(a, m), m];
   let [oldS, s] = [1n, 0n];
   while (r !== 0n) {
     const q = oldR / r;
     [oldR, r] = [r, oldR - q * r];
     [oldS, s] = [s, oldS - q * s];
   }
-  return mod(oldS, m);
+  return _mod(oldS, m);
 }
 
 type Affine = { x: bigint; y: bigint } | null;
 
-function add(c: Curve, P: Affine, Q: Affine): Affine {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1456
+ */
+function _add(c: Curve, P: Affine, Q: Affine): Affine {
   if (P === null) return Q;
   if (Q === null) return P;
-  if (P.x === Q.x && mod(P.y + Q.y, c.p) === 0n) return null;
+  if (P.x === Q.x && _mod(P.y + Q.y, c.p) === 0n) return null;
   const l =
     P.x === Q.x && P.y === Q.y
-      ? mod((3n * P.x * P.x + c.a) * inv(2n * P.y, c.p), c.p)
-      : mod((Q.y - P.y) * inv(Q.x - P.x, c.p), c.p);
-  const x = mod(l * l - P.x - Q.x, c.p);
-  return { x, y: mod(l * (P.x - x) - P.y, c.p) };
+      ? _mod((3n * P.x * P.x + c.a) * _inv(2n * P.y, c.p), c.p)
+      : _mod((Q.y - P.y) * _inv(Q.x - P.x, c.p), c.p);
+  const x = _mod(l * l - P.x - Q.x, c.p);
+  return { x, y: _mod(l * (P.x - x) - P.y, c.p) };
 }
 
-function mul(c: Curve, k: bigint, P: Affine): Affine {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1495
+ */
+function _mul(c: Curve, k: bigint, P: Affine): Affine {
   let R: Affine = null;
   let A = P;
   while (k > 0n) {
-    if (k & 1n) R = add(c, R, A);
-    A = add(c, A, A);
+    if (k & 1n) R = _add(c, R, A);
+    A = _add(c, A, A);
     k >>= 1n;
   }
   return R;
 }
 
-function toInt(bytes: Uint8Array): bigint {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
+ */
+function _toInt(bytes: Uint8Array): bigint {
   return new BN(bytes, 2).toI();
 }
 
-function fixed(n: bigint, len: number): Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427
+ */
+function _fixed(n: bigint, len: number): Uint8Array {
   const raw = new BN(n).toS(2);
   const out = new Uint8Array(len);
   out.set(raw, len - raw.length);
   return out;
 }
 
-function decodePoint(c: Curve, bytes: Uint8Array): Affine {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
+ */
+function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
   if (bytes.length === 1 && bytes[0] === 0) return null;
   if (bytes[0] !== 4 || bytes.length !== 1 + 2 * c.bytes) {
     throw new ECError("EC_POINT_oct2point: invalid encoding");
   }
-  const P = { x: toInt(bytes.subarray(1, 1 + c.bytes)), y: toInt(bytes.subarray(1 + c.bytes)) };
-  if (mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) !== 0n) {
+  const P = { x: _toInt(bytes.subarray(1, 1 + c.bytes)), y: _toInt(bytes.subarray(1 + c.bytes)) };
+  if (_mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) !== 0n) {
     throw new ECError("EC_POINT_oct2point: point is not on curve");
   }
   return P;
 }
 
-function encodePoint(c: Curve, P: Affine): Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427
+ */
+function _encodePoint(c: Curve, P: Affine): Uint8Array {
   if (P === null) return Uint8Array.of(0);
   const out = new Uint8Array(1 + 2 * c.bytes);
   out[0] = 4;
-  out.set(fixed(P.x, c.bytes), 1);
-  out.set(fixed(P.y, c.bytes), 1 + c.bytes);
+  out.set(_fixed(P.x, c.bytes), 1);
+  out.set(_fixed(P.y, c.bytes), 1 + c.bytes);
   return out;
 }
 
-function ecdh(curve: string): EcdhAdapter {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1488
+ */
+function _ecdh(curve: string): EcdhAdapter {
   const crypto = getCrypto();
   if (crypto.createECDH === undefined) {
     throw new NotImplementedError("the crypto adapter has no ECDH");
@@ -141,13 +181,21 @@ function ecdh(curve: string): EcdhAdapter {
   return crypto.createECDH(curve);
 }
 
-function pem(label: string, der: Uint8Array): string {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
+ */
+function _pem(label: string, der: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...der));
   const lines = base64.match(/.{1,64}/g) ?? [];
   return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
 }
 
-function unpem(text: string): { label: string; der: Uint8Array } | null {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
+ */
+function _unpem(text: string): { label: string; der: Uint8Array } | null {
   const m = text.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
   if (!m) return null;
   const bin = atob(m[2].replace(/\s+/g, ""));
@@ -167,8 +215,8 @@ export class Group {
   /** @noRailsEquivalent PERMANENT */
   constructor(arg: string | Group | Uint8Array) {
     if (arg instanceof Group) this._curve = arg._curve;
-    else if (arg instanceof Uint8Array) this._curve = curveFor(String(ASN1.decode(arg).value));
-    else this._curve = curveFor(arg);
+    else if (arg instanceof Uint8Array) this._curve = _curveFor(String(ASN1.decode(arg).value));
+    else this._curve = _curveFor(arg);
   }
 
   /**
@@ -224,7 +272,7 @@ export class Point {
   constructor(group: Group, encoded: BN | Uint8Array) {
     this.group = group;
     const bytes = encoded instanceof BN ? encoded.toS(2) : encoded;
-    this._point = decodePoint(group._curve, bytes);
+    this._point = _decodePoint(group._curve, bytes);
   }
 
   /**
@@ -233,7 +281,7 @@ export class Point {
    * @noRailsEquivalent PERMANENT
    */
   toOctetString(_conversionForm: "uncompressed" = "uncompressed"): Uint8Array {
-    return encodePoint(this.group._curve, this._point);
+    return _encodePoint(this.group._curve, this._point);
   }
 
   /**
@@ -280,7 +328,7 @@ export class EC {
   static generate(arg: string | Group): EC {
     /** @noRailsEquivalent PERMANENT */
     const group = new Group(arg);
-    const e = ecdh(group.curveName);
+    const e = _ecdh(group.curveName);
     const pub = e.generateKeys();
     const key = new EC(group);
     key._privateKey = new BN(e.getPrivateKey(), 2);
@@ -303,7 +351,7 @@ export class EC {
     } else if (typeof arg === "string" && !arg.includes("-----BEGIN")) {
       this.group = new Group(arg);
     } else {
-      const parsed = typeof arg === "string" ? unpem(arg) : { label: "", der: arg };
+      const parsed = typeof arg === "string" ? _unpem(arg) : { label: "", der: arg };
       if (parsed === null) throw new ECError("invalid curve name");
       const loaded = EC._fromDer(parsed.der);
       this.group = loaded.group;
@@ -360,7 +408,7 @@ export class EC {
     const c = this.group._curve;
     return new Point(
       this.group,
-      encodePoint(c, mul(c, this._privateKey!.toI(), { x: c.gx, y: c.gy })),
+      _encodePoint(c, _mul(c, this._privateKey!.toI(), { x: c.gx, y: c.gy })),
     );
   }
 
@@ -425,8 +473,8 @@ export class EC {
    */
   dhComputeKey(pubkey: Point): Uint8Array {
     if (!this._privateKey) throw new ECError("private key needed");
-    const e = ecdh(this.group.curveName);
-    e.setPrivateKey(fixed(this._privateKey.toI(), this.group._curve.bytes));
+    const e = _ecdh(this.group.curveName);
+    e.setPrivateKey(_fixed(this._privateKey.toI(), this.group._curve.bytes));
     return new Uint8Array(e.computeSecret(pubkey.toOctetString("uncompressed")));
   }
 
@@ -441,11 +489,11 @@ export class EC {
     const z = this._digestInt(data);
     const d = this._privateKey.toI();
     for (;;) {
-      const k = mod(toInt(getCrypto().randomBytes(c.bytes + 8)), c.n - 1n) + 1n;
-      const R = mul(c, k, { x: c.gx, y: c.gy })!;
-      const r = mod(R.x, c.n);
+      const k = _mod(_toInt(getCrypto().randomBytes(c.bytes + 8)), c.n - 1n) + 1n;
+      const R = _mul(c, k, { x: c.gx, y: c.gy })!;
+      const r = _mod(R.x, c.n);
       if (r === 0n) continue;
-      const s = mod(inv(k, c.n) * (z + r * d), c.n);
+      const s = _mod(_inv(k, c.n) * (z + r * d), c.n);
       if (s === 0n) continue;
       return new ASN1.Sequence([new ASN1.Integer(new BN(r)), new ASN1.Integer(new BN(s))]).toDer();
     }
@@ -468,14 +516,14 @@ export class EC {
       throw new ECError("invalid signature");
     }
     if (r <= 0n || r >= c.n || s <= 0n || s >= c.n) return false;
-    const w = inv(s, c.n);
+    const w = _inv(s, c.n);
     const z = this._digestInt(data);
-    const X = add(
+    const X = _add(
       c,
-      mul(c, mod(z * w, c.n), { x: c.gx, y: c.gy }),
-      mul(c, mod(r * w, c.n), this._publicKey!._point),
+      _mul(c, _mod(z * w, c.n), { x: c.gx, y: c.gy }),
+      _mul(c, _mod(r * w, c.n), this._publicKey!._point),
     );
-    return X !== null && mod(X.x, c.n) === r;
+    return X !== null && _mod(X.x, c.n) === r;
   }
 
   /**
@@ -503,7 +551,7 @@ export class EC {
 
   private _digestInt(data: Uint8Array): bigint {
     const c = this.group._curve;
-    let z = toInt(data);
+    let z = _toInt(data);
     const excess = data.length * 8 - c.bytes * 8;
     if (excess > 0) z >>= BigInt(excess);
     return z;
@@ -518,7 +566,7 @@ export class EC {
     if (!this._privateKey) return this.publicToDer();
     const items: ASN1Data[] = [
       new ASN1.Integer(1),
-      new ASN1.OctetString(fixed(this._privateKey.toI(), this.group._curve.bytes)),
+      new ASN1.OctetString(_fixed(this._privateKey.toI(), this.group._curve.bytes)),
       new ASN1.ObjectId(this.group.curveName, 0, "EXPLICIT"),
     ];
     if (this._publicKey) {
@@ -529,7 +577,7 @@ export class EC {
 
   /** @noRailsEquivalent PERMANENT */
   toPem(): string {
-    return this._privateKey ? pem("EC PRIVATE KEY", this.toDer()) : this.publicToPem();
+    return this._privateKey ? _pem("EC PRIVATE KEY", this.toDer()) : this.publicToPem();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -545,7 +593,7 @@ export class EC {
 
   /** @noRailsEquivalent PERMANENT */
   publicToPem(): string {
-    return pem("PUBLIC KEY", this.publicToDer());
+    return _pem("PUBLIC KEY", this.publicToDer());
   }
 }
 

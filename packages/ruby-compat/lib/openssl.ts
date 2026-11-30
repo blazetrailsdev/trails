@@ -1,6 +1,6 @@
 import { getCrypto, type CipherAdapter, type DecipherAdapter } from "./crypto-adapter.js";
 import { getFs, type Bytes } from "./fs-adapter.js";
-import { DigestClass, type DigestInstance } from "./digest.js";
+import { DigestClass, DigestInstance } from "./digest.js";
 import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
@@ -1132,6 +1132,12 @@ export const OpenSSL = {
   HMAC,
   Random,
   Digest: {
+    /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
+    new(type: string, data: string | Uint8Array | null = null): DigestInstance {
+      const digest = new DigestInstance(type);
+      if (data !== null) return digest.update(data);
+      return digest;
+    },
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
     MD5: new DigestClass("md5", "OpenSSL::Digest::MD5"),
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */

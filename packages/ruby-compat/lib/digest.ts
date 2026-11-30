@@ -119,9 +119,10 @@ export class DigestInstance {
     return this.impl.digest("hex");
   }
 
-  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/digest/digest.c:225 */
-  digest(): Bytes {
-    return this.impl.digest();
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/digest/digest.c:243 */
+  digest(str?: string | Uint8Array): Bytes {
+    if (str === undefined) return this.impl.digest();
+    return getCrypto().createHash(this.algorithm).update(str).digest();
   }
 
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/digest/digest.c:402 */
