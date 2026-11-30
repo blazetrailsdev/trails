@@ -72,7 +72,7 @@ export class Document extends Node {
     const noscriptContentAsText =
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false;
 
-    const doc = new Document(parse(string, { scriptingEnabled: noscriptContentAsText }));
+    const doc = new this(parse(string, { scriptingEnabled: noscriptContentAsText }));
     doc.url = url;
     doc.encoding = "UTF-8";
     doc.parseNoscriptContentAsText = noscriptContentAsText;
@@ -87,7 +87,7 @@ export class Document extends Node {
   }
 
   dup(level = 1): Document {
-    const copy = new Document(super.dup(level)._node as never);
+    const copy = new (this.constructor as typeof Document)(super.dup(level)._node as never);
     copy.url = this.url;
     copy.encoding = this.encoding;
     return copy;
