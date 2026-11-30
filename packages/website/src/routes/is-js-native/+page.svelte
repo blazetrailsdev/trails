@@ -183,7 +183,7 @@
     <h2>Modern frontend.<br />Your framework.</h2>
     <div class="trio">
       <div><h3>Vite serves your assets.</h3><p>trails ports <code>vite_ruby</code> and <code>vite_rails</code>, so <code>trails new</code> gives you a Vite dev server with hot reloading and a production manifest. The app generator also accepts bun, webpack, esbuild or rollup.</p></div>
-      <div><h3>Bring your own frontend.</h3><p>Use React, Svelte or Vue through Vite, or skip the single-page app and update pages over the wire with <a href="{base}/docs/packages/turbo">Turbo</a> and <a href="{base}/docs/packages/stimulus">Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
+      <div><h3>Bring your own frontend.</h3><p>Use React, Svelte, Vue or Ember.js through Vite, or skip the single-page app and update pages over the wire with <a href="{base}/docs/packages/turbo">Turbo</a> and <a href="{base}/docs/packages/stimulus">Stimulus</a>, using Hotwire&rsquo;s official npm packages.</p></div>
       <div><h3>pnpm and bun.</h3><p>A new app is a pnpm project, and trails installs just as easily with bun. Move an app to bun and the generators follow: the install tasks see <code>bun.lockb</code> and use bun.</p></div>
     </div>
   </section>
