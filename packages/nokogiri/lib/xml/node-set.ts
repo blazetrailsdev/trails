@@ -41,7 +41,7 @@ export class NodeSet implements Iterable<Node> {
   index(node: Node | null = null, block?: (member: Node) => unknown): number | null {
     if (node != null) {
       if (block !== undefined) console.warn("given block not used");
-      for (const [j, member] of this._list.entries()) if (member === node) return j;
+      for (const [j, member] of this._list.entries()) if (member.equals(node)) return j;
     } else if (block !== undefined) {
       for (const [j, member] of this._list.entries()) {
         const r = block(member);
@@ -146,14 +146,14 @@ export class NodeSet implements Iterable<Node> {
     return this.toA();
   }
 
-  pop(): Node | null | undefined {
-    if (this.length === 0) return;
+  pop(): Node | null {
+    if (this.length === 0) return null;
 
     return this.delete(this.last()!);
   }
 
-  shift(): Node | null | undefined {
-    if (this.length === 0) return;
+  shift(): Node | null {
+    if (this.length === 0) return null;
 
     return this.delete(this.first()!);
   }
