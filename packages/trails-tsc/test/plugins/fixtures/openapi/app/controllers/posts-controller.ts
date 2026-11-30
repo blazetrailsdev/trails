@@ -1,4 +1,4 @@
-import type { Parameters } from "@blazetrails/actionpack";
+import type { Parameters } from "../../../../../../../actionpack/lib/action-controller/metal/strong-parameters.js";
 import type { Post } from "../models/post.js";
 import type { Only } from "../models/only.js";
 
