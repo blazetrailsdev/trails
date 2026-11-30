@@ -68,7 +68,6 @@ export default defineConfig(
     },
     build: {
       modulePreload: {
-        // The type checker runs in a worker, which has no `document` to preload into.
         resolveDependencies: (_file: string, deps: string[], { hostId }: { hostId: string }) =>
           hostId.includes("type-check") ? [] : deps,
       },
