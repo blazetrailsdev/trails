@@ -1,9 +1,9 @@
 # browser-sqlite
 
-The trails blog (`packages/website/playground/templates/blog`) running in a browser tab on
-SQLite (sql.js), and nothing else: no editor, files, console or sharing. It boots with the
-playground's runtime, imported from `@blazetrails/website/playground/runtime/*`, and its Vite
-config is the runtime's (`@blazetrails/website/playground/vite-plugins`).
+A trails blog that runs entirely in a browser tab, on SQLite through sql.js. The app is an
+ordinary trails app (`app/`, `config/`, `db/`). `web/` is the page that boots it with
+`@blazetrails/browser-runtime`, and it has no editor, files, console or sharing. The website
+playground opens this same app as its Blog example.
 
 ```sh
 pnpm --filter @blazetrails/trailties run build:templates

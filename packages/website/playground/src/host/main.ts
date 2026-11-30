@@ -1,11 +1,11 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
-import { Editor } from "./editor.ts";
+import type { Editor } from "./editor.ts";
 import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { applyChanges, decodeChanges, isFilePath } from "./share.ts";
-import { templateFiles as exampleFiles } from "../runtime/templates.ts";
+import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
 const EXAMPLES: Record<string, { title: string; open: string; path: string }> = {
@@ -139,12 +139,12 @@ function renderProblems(): void {
       const jump = document.createElement("button");
       jump.textContent = `Line ${p.line}: ${p.message}`;
       jump.classList.toggle("warning", p.severity === "warning");
-      jump.onclick = () => code.goToLine(p.line);
+      jump.onclick = () => code?.goToLine(p.line);
       item.append(jump);
       return item;
     }),
   );
-  code.mark(mine.map((p) => ({ ...p, warning: p.severity === "warning" })));
+  code?.mark(mine.map((p) => ({ ...p, warning: p.severity === "warning" })));
 }
 
 let dbWrites: Promise<void> = Promise.resolve();
@@ -288,8 +288,8 @@ tree.addEventListener("keydown", (e) => {
 function open(path: string): void {
   current = path;
   store(CURRENT_KEY, path);
-  code.prune(Object.keys(files));
-  code.open(path, files[path] ?? "");
+  code?.prune(Object.keys(files));
+  code?.open(path, files[path] ?? "");
   $("editor-path").textContent = path;
   renderTree();
   renderProblems();
@@ -317,16 +317,25 @@ function edited(value: string): void {
   }
   if ($<HTMLInputElement>("autorun").checked) restartTimer = setTimeout(restart, 800);
 }
-const code = new Editor(
-  $("code"),
-  edited,
-  () => {
-    clearTimeout(restartTimer);
-    restart();
-  },
-  () => $("back").focus(),
-);
-Object.assign(globalThis, { playgroundEditor: code });
+let code: Editor | null = null;
+const wide = matchMedia("(min-width: 861px)");
+async function loadEditor(): Promise<void> {
+  if (code || !wide.matches) return;
+  wide.removeEventListener("change", loadEditor);
+  const { Editor } = await import("./editor.ts");
+  code = new Editor(
+    $("code"),
+    edited,
+    () => {
+      clearTimeout(restartTimer);
+      restart();
+    },
+    () => $("back").focus(),
+  );
+  Object.assign(globalThis, { playgroundEditor: code });
+  open(current);
+}
+wide.addEventListener("change", loadEditor);
 
 function className(path: string): string {
   const base = path.split("/").at(-1)!.replace(/\.ts$/, "").replace(/^\d+_/, "");
@@ -376,7 +385,7 @@ $("new-file").onclick = () => {
   files[path] = starter(path);
   saveFiles();
   open(path);
-  code.focus();
+  code?.focus();
   if (!path.startsWith("/db/migrate/")) restart();
 };
 installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
@@ -797,12 +806,17 @@ picker.onchange = () => {
 async function start(): Promise<void> {
   if (!("serviceWorker" in navigator)) {
     throw new Error(
-      "this browser has no service workers here (a private window, perhaps), and the playground needs one to serve the app",
+      "this browser does not support service workers, and the playground needs one to serve the app (a private window can also turn them off)",
     );
   }
   const ready = await Promise.race([
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch((e: unknown) => {
+        throw new Error(
+          `this browser could not start the playground's service worker: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      })
       .then(() => navigator.serviceWorker.ready)
       .then(() => true),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000)),
@@ -824,7 +838,10 @@ async function start(): Promise<void> {
       return;
     }
   }
-  navigator.serviceWorker.controller?.postMessage({ type: "sw:precache" });
+  navigator.serviceWorker.controller?.postMessage({
+    type: "sw:precache",
+    except: wide.matches ? [] : ["assets/editor"],
+  });
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
   if (!owner) {
@@ -842,6 +859,7 @@ async function start(): Promise<void> {
   await loadShared();
   open(current in files ? current : Object.keys(files).sort()[0]);
   restart();
+  loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
 }
 
 start().catch((e: unknown) => {

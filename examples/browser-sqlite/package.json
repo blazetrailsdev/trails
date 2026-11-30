@@ -3,15 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A trails blog running in a browser tab on SQLite (sql.js), booted by the playground's runtime",
+  "description": "The trails blog the playground opens, as an app of its own that runs in a browser tab on SQLite (sql.js)",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "vite web",
+    "build": "vite build web",
     "smoke": "pnpm --filter @blazetrails/trailties run build:templates && node scripts/smoke.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p web/tsconfig.json"
   },
   "dependencies": {
-    "@blazetrails/website": "workspace:*"
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/browser-runtime": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
     "playwright": "1.60.0",

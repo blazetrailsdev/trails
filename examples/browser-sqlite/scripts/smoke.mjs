@@ -4,7 +4,7 @@ import { createServer } from "vite";
 let server;
 let url = process.argv[2];
 if (!url) {
-  server = await createServer({ server: { port: 4189, strictPort: true } });
+  server = await createServer({ root: "web", server: { port: 4189, strictPort: true } });
   await server.listen();
   url = "http://localhost:4189/";
 }
