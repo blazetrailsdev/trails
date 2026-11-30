@@ -468,6 +468,8 @@ const alias = {
   "@blazetrails/did-you-mean": path.resolve(__dirname, "packages/did-you-mean/lib/index.ts"),
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
+  "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
+  "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
@@ -575,6 +577,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/mini-magick$/,
     replacement: path.resolve(__dirname, "packages/mini-magick/lib/mini-magick.ts"),
+  },
+  {
+    find: /^@blazetrails\/jbuilder$/,
+    replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/jwt$/,
+    replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
   },
   {
     find: /^@blazetrails\/rqrcode-core$/,
@@ -822,6 +832,8 @@ export default defineConfig({
             "packages/actiontext/**",
             "packages/turbo/**",
             "packages/trailties/**",
+            "packages/jbuilder/test/jbuilder-generator.test.ts",
+            "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
             "packages/et-orbi/**",
             "packages/raabro/**",
@@ -886,6 +898,8 @@ export default defineConfig({
             "packages/actionmailbox/test/generators/**/*.test.ts",
             "packages/actiontext/test/generators/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
+            "packages/jbuilder/test/jbuilder-generator.test.ts",
+            "packages/jbuilder/test/scaffold-*.test.ts",
           ],
           exclude: process.env.TRAILTIES_EXCLUDE
             ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]

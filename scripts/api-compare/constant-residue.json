@@ -947,6 +947,50 @@
       "processor.ts::Processor": "ImageProcessing::Processor"
     }
   },
+  "jbuilder": {
+    "rows": 5,
+    "excluded": ["jbuilder.ts::Jbuilder"],
+    "unwalked": [],
+    "residue": {
+      "blank.ts::Blank": "Jbuilder::Blank",
+      "errors.ts::ArrayError": "Jbuilder::ArrayError",
+      "errors.ts::MergeError": "Jbuilder::MergeError",
+      "errors.ts::NullError": "Jbuilder::NullError",
+      "key-formatter.ts::KeyFormatter": "Jbuilder::KeyFormatter"
+    }
+  },
+  "jwt": {
+    "rows": 25,
+    "excluded": ["namespaces.ts::Claims"],
+    "unwalked": [],
+    "residue": {
+      "base64.ts::Base64": "JWT::Base64",
+      "claims/numeric.ts::Numeric": "JWT::Claims::Numeric",
+      "claims/verifier.ts::Verifier": "JWT::Claims::Verifier",
+      "encode.ts::Encode": "JWT::Encode",
+      "error.ts::Base64DecodeError": "JWT::Base64DecodeError",
+      "error.ts::ClaimValidationError": "JWT::ClaimValidationError",
+      "error.ts::DecodeError": "JWT::DecodeError",
+      "error.ts::EncodeError": "JWT::EncodeError",
+      "error.ts::Error": "JWT::Error",
+      "error.ts::IncorrectAlgorithm": "JWT::IncorrectAlgorithm",
+      "error.ts::InvalidPayload": "JWT::InvalidPayload",
+      "error.ts::MalformedTokenError": "JWT::MalformedTokenError",
+      "error.ts::SignatureError": "JWT::SignatureError",
+      "error.ts::TokenError": "JWT::TokenError",
+      "error.ts::UnsupportedEcdsaCurve": "JWT::UnsupportedEcdsaCurve",
+      "error.ts::VerificationError": "JWT::VerificationError",
+      "error.ts::VerificationKeyError": "JWT::VerificationKeyError",
+      "json.ts::JSON": "JWT::JSON",
+      "jwa.ts::JWA": "JWT::JWA",
+      "jwa/ecdsa.ts::Ecdsa": "JWT::JWA::Ecdsa",
+      "jwa/signer-context.ts::SignerContext": "JWT::JWA::SignerContext",
+      "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
+      "jwa/unsupported.ts::Unsupported": "JWT::JWA::Unsupported",
+      "token.ts::Token": "JWT::Token",
+      "version.ts::VERSION": "JWT::VERSION"
+    }
+  },
   "libxml-ruby": {
     "rows": 9,
     "excluded": [],

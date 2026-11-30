@@ -240,6 +240,8 @@ describe("vendor/sources.ts", () => {
       "vite-assets",
       "vite-trails",
       "rqrcode-core",
+      "jwt",
+      "jbuilder",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -429,6 +431,8 @@ describe("vendor/sources.ts", () => {
         "globalid",
         "i18n",
         "image-processing",
+        "jbuilder",
+        "jwt",
         "libxml-ruby",
         "listen",
         "loofah",
@@ -513,6 +517,8 @@ describe("vendor/sources.ts", () => {
         "fugit",
         "globalid",
         "i18n",
+        "jbuilder",
+        "jwt",
         "libxml-ruby",
         "listen",
         "loofah",

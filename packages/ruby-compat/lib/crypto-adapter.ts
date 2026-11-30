@@ -53,6 +53,24 @@ export interface CryptoAdapter {
   getCipherInfo?(name: string): { keyLength: number; ivLength: number; mode: string } | undefined;
   generateRsaKeyPair?(modulusLength: number): RsaKeyPair;
   sign?(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes;
+  createECDH?(curve: string): EcdhAdapter;
+  opensslVersion?(): string;
+  hkdfSync?(
+    digest: string,
+    ikm: Uint8Array,
+    salt: Uint8Array,
+    info: Uint8Array,
+    keylen: number,
+  ): Bytes;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface EcdhAdapter {
+  generateKeys(): Bytes;
+  getPublicKey(): Bytes;
+  getPrivateKey(): Bytes;
+  setPrivateKey(key: Uint8Array): void;
+  computeSecret(other: Uint8Array): Bytes;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -115,6 +133,14 @@ interface NodeCrypto {
     },
   ): { publicKey: Uint8Array; privateKey: string };
   sign(algorithm: string, data: Uint8Array, key: string): Bytes;
+  createECDH(curve: string): EcdhAdapter;
+  hkdfSync(
+    digest: string,
+    ikm: Uint8Array,
+    salt: Uint8Array,
+    info: Uint8Array,
+    keylen: number,
+  ): ArrayBuffer;
 }
 
 function wrapNodeCrypto(nodeCrypto: NodeCrypto): CryptoAdapter {
@@ -173,6 +199,16 @@ function wrapNodeCrypto(nodeCrypto: NodeCrypto): CryptoAdapter {
     },
     sign(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes {
       return nodeCrypto.sign(algorithm, data, privateKeyPem);
+    },
+    createECDH(curve: string): EcdhAdapter {
+      return nodeCrypto.createECDH(curve);
+    },
+    opensslVersion(): string {
+      return (globalThis as { process?: { versions?: { openssl?: string } } }).process!.versions!
+        .openssl!;
+    },
+    hkdfSync(digest, ikm, salt, info, keylen): Bytes {
+      return new Uint8Array(nodeCrypto.hkdfSync(digest, ikm, salt, info, keylen));
     },
   };
 }
