@@ -48,10 +48,14 @@ const FIXTURE = {
       LoaderRecords: ["loadRecords", "loaderQuery"],
     },
   },
+  ivarFiles: {
+    "packages/activerecord/lib/core.ts": ["_newRecord"],
+  },
 };
 setManifestForTests(FIXTURE);
 const inheritanceFile = path.join(REPO_ROOT, "packages/activerecord/lib/inheritance.ts");
 const baseFile = path.join(REPO_ROOT, "packages/activerecord/lib/base.ts");
+const coreFile = path.join(REPO_ROOT, "packages/activerecord/lib/core.ts");
 const lockFile = path.join(REPO_ROOT, "packages/rack/lib/lock.ts");
 const attributesFile = path.join(REPO_ROOT, "packages/activemodel/lib/attributes.ts");
 const preloaderAssociationFile = path.join(
@@ -111,6 +115,14 @@ tester.run("rails-private-jsdoc", rule, {
       filename: preloaderAssociationFile,
       code: `class Association {\n  loadRecords() {}\n}\n`,
     },
+    {
+      filename: coreFile,
+      code: `class Core {\n  private _newRecord = true;\n  /** @internal */\n  declare _x: number;\n}\n`,
+    },
+    {
+      filename: coreFile,
+      code: `interface CoreHost {\n  newRecord: boolean;\n}\n`,
+    },
     // Class method that's already tagged.
     {
       filename: baseFile,
@@ -118,6 +130,19 @@ tester.run("rails-private-jsdoc", rule, {
     },
   ],
   invalid: [
+    // A public ivar mirror, on the class and on its host interface.
+    {
+      filename: coreFile,
+      code: `class Core {\n  _newRecord = true;\n}\n`,
+      errors: [{ messageId: "ivarInternal" }],
+      output: `class Core {\n  /** @internal */\n  _newRecord = true;\n}\n`,
+    },
+    {
+      filename: coreFile,
+      code: `interface CoreHost {\n  _newRecord: boolean;\n}\n`,
+      errors: [{ messageId: "ivarInternal" }],
+      output: `interface CoreHost {\n  /** @internal */\n  _newRecord: boolean;\n}\n`,
+    },
     // The instance half IS private, and only `instanceFiles` records it.
     {
       filename: attributesFile,

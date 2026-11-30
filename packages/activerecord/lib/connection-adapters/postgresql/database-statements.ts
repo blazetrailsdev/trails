@@ -459,6 +459,7 @@ type SqlWarning = SQLWarning;
 
 /** @internal */
 interface HandleWarningsHost {
+  /** @internal */
   _noticeReceiverSqlWarnings?: SqlWarning[];
   /** @internal */
   isWarningIgnored(warning: { message: string; code?: string | number }): boolean;

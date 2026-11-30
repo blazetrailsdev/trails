@@ -34,6 +34,7 @@ export class Dirty {
     rbDeclareIvar(base, "@mutations_before_last_save", "_mutationsBeforeLastSave");
   }
 
+  /** @internal */
   declare _attributes: AttributeSet;
   /** @internal */
   declare _readAttribute: (attrName: string) => unknown;
@@ -182,11 +183,14 @@ export function initAttributes(
 }
 
 export interface DirtyInternalsHost {
+  /** @internal */
   _mutationsBeforeLastSave: AttributeMutationTracker | NullMutationTracker | null;
+  /** @internal */
   _mutationsFromDatabase: AttributeMutationTracker | null;
 }
 
 export interface DirtyDupHost extends DirtyInternalsHost {
+  /** @internal */
   _attributes: AttributeSet;
 }
 

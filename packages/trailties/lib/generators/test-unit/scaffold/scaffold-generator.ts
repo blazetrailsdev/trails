@@ -65,6 +65,7 @@ export class ScaffoldGenerator extends Base {
     ModelHelpers.skipWarn = true;
   }
 
+  /** @internal */
   _fixtureName?: string;
 
   static {

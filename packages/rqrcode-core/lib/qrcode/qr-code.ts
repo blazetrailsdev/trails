@@ -102,7 +102,7 @@ export class QRCode {
   readonly version: number;
 
   private _data: QRSegment | QRSegment[];
-  private _errorCorrectLevel: number;
+  private _errorCorrectLevel: number | null;
   private _dataList: Writer;
   private _dataCache: (number | null)[] | null;
   private _commonPatterns!: (boolean | null)[][];
@@ -110,8 +110,8 @@ export class QRCode {
   constructor(data: string | QRSegment | SegmentHash[], ...args: unknown[]) {
     const options = this.extractOptionsBang(args);
 
-    const level = String(options.level || "h");
-    const maxSize = options.maxSize || RQRCodeCore.QRUtil.maxSize();
+    const level = String(options.level ?? "h");
+    const maxSize = options.maxSize ?? RQRCodeCore.QRUtil.maxSize();
 
     if (typeof data === "string") {
       this._data = new QRSegment({ data, mode: options.mode });
@@ -131,13 +131,13 @@ export class QRCode {
     }
     this._errorCorrectLevel = Object.hasOwn(QRERRORCORRECTLEVEL, level)
       ? QRERRORCORRECTLEVEL[level as QRErrorCorrectLevel]
-      : (undefined as unknown as number);
+      : null;
 
     if (this._errorCorrectLevel == null) {
       throw new QRCodeArgumentError(`Unknown error correction level \`:${level}\``);
     }
 
-    const size = options.size || this.minimumVersion({ limit: maxSize });
+    const size = options.size ?? this.minimumVersion({ limit: maxSize });
 
     if (size > maxSize) {
       throw new QRCodeArgumentError(
@@ -172,9 +172,9 @@ export class QRCode {
       light?: string;
       quietZoneSize?: number;
     };
-    const dark = options.dark || "x";
-    const light = options.light || " ";
-    const quietZoneSize = options.quietZoneSize || 0;
+    const dark = options.dark ?? "x";
+    const light = options.light ?? " ";
+    const quietZoneSize = options.quietZoneSize ?? 0;
 
     const rows: string[] = [];
 
@@ -242,7 +242,7 @@ export class QRCode {
     if (this.version >= 7) this.placeVersionInfo(test);
 
     if (this._dataCache == null) {
-      this._dataCache = QRCode.createData(this.version, this._errorCorrectLevel, this._dataList);
+      this._dataCache = QRCode.createData(this.version, this._errorCorrectLevel!, this._dataList);
     }
 
     this.mapData(this._dataCache, maskPattern);
@@ -315,7 +315,7 @@ export class QRCode {
   }
 
   private placeFormatInfo(test: boolean, maskPattern: number): void {
-    const data = (this._errorCorrectLevel << 3) | maskPattern;
+    const data = (this._errorCorrectLevel! << 3) | maskPattern;
     const bits = RQRCodeCore.QRUtil.getBchFormatInfo(data);
 
     for (let i = 0; i < QRFORMATINFOLENGTH; i++) {

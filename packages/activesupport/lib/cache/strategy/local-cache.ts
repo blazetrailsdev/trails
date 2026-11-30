@@ -22,7 +22,9 @@ export interface LocalCacheHost {
 }
 
 interface Host extends LocalCacheHost {
+  /** @internal */
   _localCacheKey?: string;
+  /** @internal */
   _middleware?: Middleware;
   localCache(): LocalStore | null | undefined;
   localCacheKey(): string;

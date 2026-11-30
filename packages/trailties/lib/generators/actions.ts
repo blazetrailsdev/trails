@@ -22,6 +22,7 @@ export interface ActionsHost {
   injectIntoFile(destination: string, ...args: unknown[]): unknown;
   gsubFile: OmitThisParameter<typeof gsubFile>;
   findInSourcePaths(file: string): Promise<string>;
+  /** @internal */
   _indentation: number;
   _gemGroups: string[];
   _githubRepos: { repo: string; options: Record<string, unknown> }[];

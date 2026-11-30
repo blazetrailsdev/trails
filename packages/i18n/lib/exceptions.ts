@@ -68,6 +68,7 @@ export interface MissingTranslationOptions {
 }
 
 interface BaseHost extends Base {
+  /** @internal */
   _keys?: TranslationKey[];
 }
 

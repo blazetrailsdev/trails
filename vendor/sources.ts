@@ -1072,39 +1072,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
-    name: "rqrcode_core",
-    origin: {
-      type: "git",
-      url: "https://github.com/whomwah/rqrcode_core.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:338 resolves rqrcode_core (2.1.0).
-      ref: "v2.1.0",
-    },
-    packages: [
-      {
-        name: "rqrcode-core",
-        libPath: "lib/rqrcode_core",
-        libEntryFile: "lib/rqrcode_core.rb",
-        testPath: "test",
-      },
-    ],
-  },
-  {
-    name: "rqrcode",
-    origin: {
-      type: "git",
-      url: "https://github.com/whomwah/rqrcode.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:335 resolves rqrcode (3.2.0).
-      ref: "v3.2.0",
-    },
-    packages: [
-      {
-        name: "rqrcode",
-        libPath: "lib/rqrcode",
-        testPath: "spec/rqrcode",
-      },
-    ],
-  },
-  {
     name: "jbuilder",
     origin: {
       type: "git",
@@ -1549,6 +1516,38 @@ export const SOURCES: readonly UpstreamSource[] = [
         testPath: "test",
         compareApi: true,
         compareTests: true,
+      },
+    ],
+  },
+  {
+    name: "rqrcode_core",
+    origin: {
+      type: "git",
+      url: "https://github.com/whomwah/rqrcode_core.git",
+      // rqrcode 3.2.0's gemspec depends on rqrcode_core ~> 2.0.
+      ref: "v2.1.0",
+    },
+    packages: [
+      {
+        name: "rqrcode-core",
+        libPath: "lib/rqrcode_core",
+        libEntryFile: "lib/rqrcode_core.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "rqrcode",
+    origin: {
+      type: "git",
+      url: "https://github.com/whomwah/rqrcode.git",
+      ref: "v3.2.0",
+    },
+    packages: [
+      {
+        name: "rqrcode",
+        libPath: "lib/rqrcode",
+        testPath: "spec/rqrcode",
       },
     ],
   },

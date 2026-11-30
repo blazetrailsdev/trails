@@ -78,6 +78,7 @@
     "parity:bump:stories": "pnpm tsx scripts/parity/bump-dry-run/generate-stories.ts",
     "parity:app": "pnpm tsx scripts/parity/app-compare/app-compare.ts",
     "parity:packages": "tsx -e \"import('./scripts/parity/package-summary.ts').then((m) => m.main()).then(console.log)\"",
+    "parity:api:naming-shape": "tsx -e \"import('./scripts/api-compare/lint-naming-shape.ts').then((m) => m.main(process.argv.slice(1))).then(console.log)\" --",
     "parity:api:sends": "tsx -e \"import('./scripts/parity/send-count.ts').then((m) => m.main()).then(console.log)\"",
     "parity:api:blocks": "pnpm tsx scripts/api-compare/lint-block-params.ts",
     "parity:api:blocks:tighten": "pnpm tsx scripts/api-compare/lint-block-params.ts --tighten",

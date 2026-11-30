@@ -119,8 +119,11 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   supportsComments(): boolean {
     return true;
   }
+
+  /** @internal */
   declare _statements: MysqlStatementPool;
 
+  /** @internal */
   declare _affectedRowsBeforeWarnings: number | null;
 
   supportsCommentsInCreate(): boolean {

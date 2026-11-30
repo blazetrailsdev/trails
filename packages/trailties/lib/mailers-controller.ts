@@ -14,7 +14,10 @@ type Part = ReturnType<Message["allParts"]>[number];
 export class MailersController extends ApplicationController {
   declare previews: (typeof Preview)[];
   declare pageTitle: string;
-  /** @missingRailsName preview — PERMANENT */
+  /**
+   * @missingRailsName preview — PERMANENT
+   * @internal
+   */
   declare _preview: typeof Preview;
   declare emailAction: string;
   declare email: Message;

@@ -21,6 +21,7 @@ export interface TaggedFormatter {
   tagStack: TagStack;
   readonly currentTags: unknown[];
   readonly tagsText: string;
+  /** @internal */
   _threadKey?: string;
 }
 

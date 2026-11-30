@@ -22,6 +22,7 @@ export interface AttributeHostInternals {
   _cachedDefaultAttributes?: AttributeSet | null;
   _cachedAttributeTypes?: Record<string, ValueType> | Hash<string, ValueType> | null;
   _attributesBuilder?: unknown;
+  /** @internal */
   _pendingAttributeModifications?: PendingModification[];
   attributeAliases?: Record<string, string>;
   /** @internal */

@@ -134,7 +134,9 @@ export interface AttributeMethodHost {
   attributeNames(): string[];
   attributeMethodPatterns: AttributeMethodPattern[];
   attributeAliases: Record<string, string>;
+  /** @internal */
   _aliasesByAttributeName: Hash<string, string[]>;
+  /** @internal */
   _generatedAttributeMethods?: Module;
 }
 

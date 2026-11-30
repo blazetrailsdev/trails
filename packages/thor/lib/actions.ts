@@ -64,6 +64,7 @@ export interface ActionsClassHost {
   name: string;
   baseclass(): unknown;
   fromSuperclass(method: string, defaultValue?: unknown): unknown;
+  /** @internal */
   _sourcePaths?: string[];
   _sourceRoot?: string | null;
   sourcePaths(): string[];
@@ -85,6 +86,7 @@ export interface ActionsHost {
   action: typeof action;
   /** @internal */
   _cleanupOptionsAndSet(options: unknown[] | Record<string, unknown>, key: string): void;
+  /** @internal */
   _sourcePaths?: string[];
   sourcePaths(): Promise<string[]>;
   findInSourcePaths(file: string): Promise<string>;
