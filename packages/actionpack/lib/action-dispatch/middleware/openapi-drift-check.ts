@@ -82,7 +82,8 @@ function firstDifference(
   if (typeof schema.$ref === "string") {
     const name = schema.$ref.replace("#/components/schemas/", "");
     const target = document.components?.schemas?.[name];
-    return target === undefined ? null : firstDifference(document, target, value, pointer);
+    const miss = target === undefined ? null : firstDifference(document, target, value, pointer);
+    if (miss != null) return miss;
   }
   for (const keyword of ["oneOf", "anyOf"] as const) {
     const branches = schema[keyword] as Schema[] | undefined;

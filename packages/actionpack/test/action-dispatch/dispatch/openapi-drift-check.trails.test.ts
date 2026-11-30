@@ -30,6 +30,7 @@ const document = {
             oneOf: [{ type: "string" }, { type: "boolean" }],
             anyOf: [{ type: "string" }, { type: "number" }],
           },
+          parent: { $ref: "#/components/schemas/Post", required: ["tags"] },
           score: { oneOf: [{ type: "number" }, { type: "integer" }] },
         },
         additionalProperties: false,
@@ -86,6 +87,13 @@ describe("OpenapiDriftCheck", () => {
       "OpenAPI drift: GET /posts/1 200 at /code",
     ]);
     expect(await check({ id: 1, title: "a", code: "x" })).toEqual([]);
+  });
+
+  it("checks a $ref together with its sibling keywords", async () => {
+    expect(await check({ id: 1, title: "a", parent: { id: 2, title: "b" } })).toEqual([
+      "OpenAPI drift: GET /posts/1 200 at /parent/tags",
+    ]);
+    expect(await check({ id: 1, title: "a", parent: { id: 2, title: "b", tags: [] } })).toEqual([]);
   });
 
   it("ignores a path the document does not describe", async () => {
