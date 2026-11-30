@@ -8,6 +8,7 @@ import {
   stdout,
   trap,
 } from "@blazetrails/ruby-compat";
+import { DSL } from "./dsl.js";
 import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -18,6 +19,8 @@ export interface ClusterOptions {
   pidfile?: string | null;
   /** @noRailsEquivalent PERMANENT */
   plugins?: string[];
+  /** @noRailsEquivalent PERMANENT */
+  configFiles?: string[];
   /** @noRailsEquivalent PERMANENT */
   rackup?: { [key: string]: unknown };
   /** @noRailsEquivalent PERMANENT */
@@ -181,6 +184,13 @@ export class Cluster {
         for (const thread of this.#background.splice(0)) thread.kill();
         await this.events.fireAfterStopped();
         this.events = new Events();
+        const path = this.options.configFiles?.[0];
+        if (path !== undefined) {
+          const dsl = new DSL();
+          await dsl.loadFrom(path);
+          delete this.options.plugins;
+          Object.assign(this.options, dsl.options);
+        }
         await this.boot();
         await Promise.all(this.workers.map((worker) => worker!.listening));
       } finally {

@@ -1,4 +1,4 @@
-import { kernelInteger } from "@blazetrails/ruby-compat";
+import { File, kernelInteger } from "@blazetrails/ruby-compat";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
@@ -14,8 +14,26 @@ export interface DSLOptions extends ClusterOptions {
   environment?: string;
 }
 
+let loads = 0;
+
 /** @noRailsEquivalent PERMANENT */
 export class DSL {
+  /** @noRailsEquivalent PERMANENT */
+  static async configFiles(
+    options: { configFiles?: string[]; environment?: string } = {},
+  ): Promise<string[]> {
+    const files = options.configFiles ?? [];
+    if (files.length === 1 && files[0] === "-") return [];
+    if (files.length > 0) return files.map((f) => File.expandPath(f));
+    const environment =
+      options.environment ?? ENV["APP_ENV"] ?? ENV["RACK_ENV"] ?? ENV["RAILS_ENV"] ?? "development";
+    for (const f of [`config/puma/${environment}.ts`, "config/puma.ts"]) {
+      const path = File.expandPath(f);
+      if (await File.isExistAsync(path)) return [path];
+    }
+    return [];
+  }
+
   /** @noRailsEquivalent PERMANENT */
   readonly options: DSLOptions;
 
@@ -29,6 +47,7 @@ export class DSL {
   async loadFrom(path: string): Promise<void> {
     const url = new URL("file:///");
     url.pathname = path;
+    url.search = String((loads += 1));
     const mod = (await import(url.href)) as { default: (this: DSL) => unknown };
     await mod.default.call(this);
   }
