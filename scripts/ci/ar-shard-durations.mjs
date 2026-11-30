@@ -33,8 +33,6 @@ const LANES = {
 const FILE_LINE =
   /^\S+Z +[✓❯×↓] +\S+ +(packages\/\S+\.test\.ts) \([^)]*\)(?: (\d+(?:\.\d+)?)(ms|s))?\s*$/;
 
-// The log endpoint answers 503 ServerBusy ("Egress is over the account limit")
-// when many logs are read back to back, so a 5xx or 429 is retried with backoff.
 async function gh(args, attempt = 1) {
   try {
     const { stdout } = await run("gh", args, { maxBuffer: 512 * 1024 * 1024 });
