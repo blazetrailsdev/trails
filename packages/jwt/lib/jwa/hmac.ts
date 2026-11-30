@@ -1,6 +1,7 @@
 import { JWA as JWTJWASeat, JWT as JWTSeat } from "../namespaces.js";
 import { include } from "@blazetrails/ruby-compat";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import type { DigestClass } from "@blazetrails/ruby-compat/digest";
 import type { Container } from "../configuration/container.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
@@ -11,17 +12,13 @@ const MIN_KEY_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
   HS512: 64,
 });
 
-function bytesize(str: string | Uint8Array): number {
-  return typeof str === "string" ? new TextEncoder().encode(str).length : str.length;
-}
-
 export const SecurityUtils = {
   fixedLengthSecureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
     return OpenSSL.fixedLengthSecureCompare(a, b);
   },
 
   secureCompare(a: string | Uint8Array, b: string | Uint8Array): boolean {
-    return bytesize(a) === bytesize(b) && SecurityUtils.fixedLengthSecureCompare(a, b);
+    return rbStrBytesize(a) === rbStrBytesize(b) && SecurityUtils.fixedLengthSecureCompare(a, b);
   },
 };
 
@@ -78,7 +75,7 @@ export class Hmac {
     }
 
     const minLength = MIN_KEY_LENGTHS[this.alg];
-    if (bytesize(key) < minLength) {
+    if (rbStrBytesize(key) < minLength) {
       return block(`HMAC key must be at least ${minLength} bytes for ${this.alg} algorithm`);
     }
     return null;

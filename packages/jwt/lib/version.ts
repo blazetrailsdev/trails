@@ -25,6 +25,13 @@ export function isOpenssl3(): boolean {
   return 3 * 0x10000000 <= OpenSSL.OPENSSL_VERSION_NUMBER;
 }
 
+let _opensslVersion: InstanceType<typeof Gem.Version> | undefined;
+
+export function opensslVersion(): InstanceType<typeof Gem.Version> {
+  return (_opensslVersion ??= new Gem.Version(OpenSSL.VERSION));
+}
+
 JWTSeat.VERSION = VERSION;
+JWTSeat.opensslVersion = opensslVersion;
 JWTSeat.gemVersion = gemVersion;
 JWTSeat.isOpenssl3 = isOpenssl3;

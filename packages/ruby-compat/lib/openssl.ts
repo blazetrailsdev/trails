@@ -1174,6 +1174,8 @@ export const OpenSSL = {
       .map((part) => parseInt(part, 10));
     return major * 0x10000000 + minor * 0x100000 + patch * 0x10;
   },
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/lib/openssl/version.rb:4 */
+  VERSION: "3.2.2",
   PKey: { RSA, EC, PKeyError, ECError, read: pkeyRead },
   BN,
   BNError,
