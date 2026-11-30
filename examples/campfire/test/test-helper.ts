@@ -246,7 +246,7 @@ export function stubRequest(
       _body?: unknown,
       block?: (response: unknown) => unknown,
     ) {
-      const match = stubs.find(
+      const match = stubs.findLast(
         (s) => s.method === request.method && s.host === this.address && s.path === request.path,
       );
       if (!match && allowedHosts.has(this.address)) {
