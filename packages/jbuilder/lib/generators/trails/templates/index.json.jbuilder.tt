@@ -1,0 +1,1 @@
+await json.arrayBang(this.<%= ActiveSupport.Inflector.camelize(this.pluralTableName(), false) %>, { partial: "<%= this.partialPathName() %>", as: "<%= this.singularTableName() %>" });

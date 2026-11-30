@@ -106,15 +106,15 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 937300,
-      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
+      "value": 962600,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "unpacked": {
-      "value": 4509500,
-      "reason": "Process.waitpid / Process.wait for one child and Errno::EBADF (trails#10914), after Zlib::GzipFile framing (trails#10772) and the spawn Errno classes"
+      "value": 4630000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "entries": {
-      "value": 624
+      "value": 639
     }
   },
   "bundle:Base": {

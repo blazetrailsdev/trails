@@ -1,0 +1,15 @@
+<%# Files are posted as a message's own attachment, which gets its preview when it's posted; the composer adds none to
+    the rich text. One that's there anyway is shown by its name, with no preview: Action Text's partial links to a URL
+    that makes one on view, and nothing else in the app would make it. %>
+<%! types: { blob: import("@blazetrails/activestorage").Blob } !%>
+<figure class="attachment attachment--file attachment--<%= blob.filename.extension() %>">
+  <figcaption class="attachment__caption">
+    <% const caption = (blob as { caption?: unknown }).caption; %>
+    <% if (caption != null && caption !== false) { %>
+      <%= caption %>
+    <% } else { %>
+      <span class="attachment__name"><%= blob.filename %></span>
+      <span class="attachment__size"><%= numberToHumanSize(blob.byte_size) %></span>
+    <% } %>
+  </figcaption>
+</figure>
