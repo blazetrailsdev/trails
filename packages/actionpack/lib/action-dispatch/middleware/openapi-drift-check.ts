@@ -1,0 +1,144 @@
+import type { Logger } from "@blazetrails/activesupport";
+import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
+import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
+
+type Schema = Record<string, unknown>;
+type Operation = { responses?: Record<string, { content?: Record<string, { schema?: Schema }> }> };
+type Document = {
+  paths?: Record<string, Record<string, Operation>>;
+  components?: { schemas?: Record<string, Schema> };
+};
+
+/** @noRailsEquivalent PERMANENT */
+export class OpenapiDriftCheck {
+  private app: RackApp | { call: RackApp };
+  private path: string;
+  private logger: Logger;
+
+  constructor(app: RackApp | { call: RackApp }, path: string, logger: Logger) {
+    this.app = app;
+    this.path = path;
+    this.logger = logger;
+  }
+
+  async call(env: RackEnv): Promise<RackResponse> {
+    const response = await (rbProcCall(this.app, env) as Promise<RackResponse>);
+    const [status, headers] = response;
+    const contentType = String(headers["content-type"] ?? "");
+    if (!/^application\/(?:[\w.+-]+\+)?json\b/.test(contentType)) return response;
+    const body = rbCheckArrayType(response[2]) as Array<string | Uint8Array> | null;
+    if (body == null) return response;
+    response[2] = body;
+    if (!(await File.isExistAsync(this.path))) return response;
+
+    const document = JSON.parse(await File.readAsync(this.path)) as Document;
+    const route = `${String(env.REQUEST_METHOD)} ${String(env.PATH_INFO)}`;
+    const schema = responseSchema(document, env, status);
+    if (schema === undefined) return response;
+
+    const decoder = new TextDecoder();
+    const text = body
+      .map((part) => (typeof part === "string" ? part : decoder.decode(part)))
+      .join("");
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      this.logger.warn(`OpenAPI drift: ${route} ${status}: body is not JSON`);
+      return response;
+    }
+    const pointer = firstDifference(document, schema, json, "");
+    if (pointer != null) {
+      this.logger.warn(`OpenAPI drift: ${route} ${status} at ${pointer === "" ? "/" : pointer}`);
+    }
+    return response;
+  }
+}
+
+function responseSchema(document: Document, env: RackEnv, status: number): Schema | undefined {
+  const method = String(env.REQUEST_METHOD).toLowerCase();
+  const path = String(env.PATH_INFO).replace(/\.json$/, "");
+  for (const [template, operations] of Object.entries(document.paths ?? {})) {
+    const source = template
+      .split(/\{\w+\}/)
+      .map((segment) => segment.replace(/[.*+?^$()|[\]\\]/g, "\\$&"))
+      .join("[^/]+");
+    if (!new RegExp(`^${source}/?$`).test(path)) continue;
+    const responses = operations[method]?.responses;
+    const entry = responses?.[String(status)] ?? responses?.default;
+    return entry?.content?.["application/json"]?.schema;
+  }
+  return undefined;
+}
+
+function firstDifference(
+  document: Document,
+  schema: Schema,
+  value: unknown,
+  pointer: string,
+): string | null {
+  if (typeof schema.$ref === "string") {
+    const name = schema.$ref.replace("#/components/schemas/", "");
+    const target = document.components?.schemas?.[name];
+    return target === undefined ? null : firstDifference(document, target, value, pointer);
+  }
+  const branches = (schema.oneOf ?? schema.anyOf) as Schema[] | undefined;
+  if (branches !== undefined) {
+    const misses = branches.map((branch) => firstDifference(document, branch, value, pointer));
+    return misses.includes(null) ? null : (misses.sort((a, b) => b!.length - a!.length)[0] ?? null);
+  }
+  if ("const" in schema && schema.const !== value) return pointer;
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return pointer;
+  if (schema.type !== undefined) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (!types.some((type) => isType(type as string, value))) return pointer;
+  }
+  if (Array.isArray(value)) {
+    if (schema.items === undefined) return null;
+    for (const [index, item] of value.entries()) {
+      const miss = firstDifference(document, schema.items as Schema, item, `${pointer}/${index}`);
+      if (miss != null) return miss;
+    }
+    return null;
+  }
+  if (value === null || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const properties = (schema.properties ?? {}) as Record<string, Schema>;
+  for (const key of (schema.required ?? []) as string[]) {
+    if (!Object.hasOwn(record, key)) return `${pointer}/${escape(key)}`;
+  }
+  for (const [key, item] of Object.entries(record)) {
+    const child = `${pointer}/${escape(key)}`;
+    if (Object.hasOwn(properties, key)) {
+      const miss = firstDifference(document, properties[key], item, child);
+      if (miss != null) return miss;
+    } else if (schema.additionalProperties === false) {
+      return child;
+    } else if (typeof schema.additionalProperties === "object") {
+      const miss = firstDifference(document, schema.additionalProperties as Schema, item, child);
+      if (miss != null) return miss;
+    }
+  }
+  return null;
+}
+
+function isType(type: string, value: unknown): boolean {
+  switch (type) {
+    case "null":
+      return value === null;
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    case "integer":
+      return Number.isInteger(value);
+    default:
+      return typeof value === type;
+  }
+}
+
+function escape(key: string): string {
+  return key.replace(/~/g, "~0").replace(/\//g, "~1");
+}

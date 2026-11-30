@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { OpenapiDriftCheck } from "../../../lib/action-dispatch/middleware/openapi-drift-check.js";
+
+const document = {
+  openapi: "3.1.0",
+  paths: {
+    "/posts/{id}": {
+      get: {
+        responses: {
+          "200": {
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Post" } } },
+          },
+        },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Post: {
+        type: "object",
+        required: ["id", "title"],
+        properties: {
+          id: { type: "integer" },
+          title: { type: "string" },
+          tags: { type: "array", items: { type: "string" } },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+};
+
+async function check(body: unknown, path = "/posts/1"): Promise<string[]> {
+  const file = `${Dir.tmpdir()}/openapi-drift-${Math.random()}.json`;
+  await File.writeAsync(file, JSON.stringify(document));
+  const messages: string[] = [];
+  const logger = { warn: (m: string) => messages.push(m) } as never;
+  const app = async () => [200, { "content-type": "application/json" }, [JSON.stringify(body)]];
+  const middleware = new OpenapiDriftCheck(app as never, file, logger);
+  await middleware.call({ REQUEST_METHOD: "GET", PATH_INFO: path });
+  return messages;
+}
+
+describe("OpenapiDriftCheck", () => {
+  it("logs nothing when the body matches", async () => {
+    expect(await check({ id: 1, title: "a", tags: ["x"] })).toEqual([]);
+  });
+
+  it("logs the route, status and pointer of the first difference", async () => {
+    expect(await check({ id: 1, title: "a", tags: ["x", 2] })).toEqual([
+      "OpenAPI drift: GET /posts/1 200 at /tags/1",
+    ]);
+  });
+
+  it("reports a missing required key and an undeclared key", async () => {
+    expect(await check({ id: 1 })).toEqual(["OpenAPI drift: GET /posts/1 200 at /title"]);
+    expect(await check({ id: 1, title: "a", extra: 1 })).toEqual([
+      "OpenAPI drift: GET /posts/1 200 at /extra",
+    ]);
+  });
+
+  it("ignores a path the document does not describe", async () => {
+    expect(await check({ nope: true }, "/comments")).toEqual([]);
+  });
+});
