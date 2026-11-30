@@ -106,15 +106,15 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 962600,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "value": 958000,
+      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "unpacked": {
       "value": 4630000,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1 and KDF for web-push/jwt, IPAddr predicates, Resolv.getaddresses and Socket.getaddrinfo for surfguard (RFC 0262), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "entries": {
-      "value": 639
+      "value": 636
     }
   },
   "bundle:Base": {

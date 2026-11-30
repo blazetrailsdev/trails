@@ -35,7 +35,7 @@ export class Mock {
     return this;
   }
 
-  __call(name: string, data: MockCall | MockCall[]): string {
+  private __call(name: string, data: MockCall | MockCall[]): string {
     if (Array.isArray(data)) return data.map((d) => this.__call(name, d)).join(", ");
     let args = rbInspect(data.args).slice(1, -1);
     const kwargs = data.kwargs;

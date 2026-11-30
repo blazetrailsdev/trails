@@ -8,13 +8,21 @@ import { StandardError } from "./standard-error.js";
  */
 export class BNError extends StandardError {}
 
-function bytesToBigint(bytes: Uint8Array): bigint {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:251
+ */
+function _bytesToBigint(bytes: Uint8Array): bigint {
   let n = 0n;
   for (const b of bytes) n = (n << 8n) | BigInt(b);
   return n;
 }
 
-function bigintToBytes(n: bigint): Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:333
+ */
+function _bigintToBytes(n: bigint): Uint8Array {
   if (n < 0n) n = -n;
   if (n === 0n) return new Uint8Array(0);
   let hex = n.toString(16);
@@ -24,7 +32,11 @@ function bigintToBytes(n: bigint): Uint8Array {
   return out;
 }
 
-function binaryBytes(value: string | Uint8Array): Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:251
+ */
+function _binaryBytes(value: string | Uint8Array): Uint8Array {
   if (value instanceof Uint8Array) return value;
   const out = new Uint8Array(value.length);
   for (let i = 0; i < value.length; i++) out[i] = value.charCodeAt(i) & 0xff;
@@ -53,16 +65,16 @@ export class BN {
     } else {
       switch (base) {
         case 0: {
-          const mpi = binaryBytes(value);
+          const mpi = _binaryBytes(value);
           const body = mpi.subarray(4).slice();
           const negative = body.length > 0 && (body[0] & 0x80) !== 0;
           if (negative) body[0] &= 0x7f;
-          const magnitude = bytesToBigint(body);
+          const magnitude = _bytesToBigint(body);
           this._value = negative ? -magnitude : magnitude;
           break;
         }
         case 2:
-          this._value = bytesToBigint(binaryBytes(value));
+          this._value = _bytesToBigint(_binaryBytes(value));
           break;
         case 10:
           if (!/^-?\d+$/.test(value as string)) throw new BNError("invalid BN string");
@@ -90,7 +102,7 @@ export class BN {
   toS(base: number = 10): string | Uint8Array {
     switch (base) {
       case 0: {
-        const body = Array.from(bigintToBytes(this._value));
+        const body = Array.from(_bigintToBytes(this._value));
         if (body.length > 0 && body[0] & 0x80) body.unshift(0);
         if (this._value < 0n) body[0] |= 0x80;
         const n = body.length;
@@ -103,7 +115,7 @@ export class BN {
         ]);
       }
       case 2:
-        return bigintToBytes(this._value);
+        return _bigintToBytes(this._value);
       case 10:
         return this._value.toString(10);
       case 16: {
@@ -138,7 +150,7 @@ export class BN {
    * @noRailsEquivalent PERMANENT
    */
   numBytes(): number {
-    return bigintToBytes(this._value).length;
+    return _bigintToBytes(this._value).length;
   }
 
   /**

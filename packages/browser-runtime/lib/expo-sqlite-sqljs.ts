@@ -9,14 +9,12 @@ const databases = new Map<string, Database>();
 
 const key = (name: string) => name.replace(/^.*\//, "");
 
-/** The bytes the runtime restores before boot, and persists after each request. */
 export function seedDatabase(name: string, bytes: Uint8Array | null): void {
   databases.set(key(name), bytes ? new SQL.Database(bytes) : new SQL.Database());
 }
 
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
-/** Each table of a database with its row count, for the editor's database tab. */
 export function tables(name: string): { name: string; count: number }[] {
   const db = databases.get(key(name));
   if (!db) return [];
@@ -29,7 +27,6 @@ export function tables(name: string): { name: string; count: number }[] {
   }));
 }
 
-/** The first `limit` rows of a table, as column names and value rows. */
 export function rows(
   name: string,
   table: string,
@@ -78,13 +75,6 @@ function result<T>(rows: T[], changes: number, lastInsertRowId: number) {
   };
 }
 
-/**
- * The slice of expo-sqlite's async API that `@blazetrails/sqlite3`'s
- * expo-sqlite engine calls, answered by sql.js (SQLite compiled to wasm).
- * The runtime seats it where the `node:module` shim's `createRequire` and
- * runtime.html's import map find `expo-sqlite`, so the stock
- * `adapter: "expo-sqlite"` path runs unchanged in the browser.
- */
 export async function openDatabaseAsync(name: string) {
   let db = databases.get(key(name));
   if (!db) databases.set(key(name), (db = new SQL.Database()));

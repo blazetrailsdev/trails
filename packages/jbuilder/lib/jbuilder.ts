@@ -105,7 +105,7 @@ export class Jbuilder {
     return this._setValue(key, result);
   }
 
-  async keyFormatBang(...args: unknown[]): Promise<KeyFormatter> {
+  keyFormatBang(...args: unknown[]): KeyFormatter {
     return (this._keyFormatter = new KeyFormatter(...args));
   }
 
@@ -113,7 +113,7 @@ export class Jbuilder {
     return (Jbuilder._keyFormatter = new KeyFormatter(...args));
   }
 
-  async ignoreNilBang(value = true): Promise<boolean> {
+  ignoreNilBang(value = true): boolean {
     return (this._ignoreNil = value);
   }
 
@@ -121,7 +121,7 @@ export class Jbuilder {
     return (Jbuilder._ignoreNil = value);
   }
 
-  async deepFormatKeysBang(value = true): Promise<boolean> {
+  deepFormatKeysBang(value = true): boolean {
     return (this._deepFormatKeys = value);
   }
 
@@ -156,8 +156,8 @@ export class Jbuilder {
     return (this._attributes = this._mergeValues(this._attributes, array) as Attributes);
   }
 
-  async extractBang(object: unknown, ...attributes: unknown[]): Promise<void> {
-    await this._extract(object, attributes);
+  extractBang(object: unknown, ...attributes: unknown[]): void {
+    this._extract(object, attributes);
   }
 
   async call(object: unknown, ...args: unknown[]): Promise<unknown> {
@@ -165,23 +165,23 @@ export class Jbuilder {
     if (block) {
       return await this.arrayBang(object, block);
     } else {
-      return await this._extract(object, args);
+      return this._extract(object, args);
     }
   }
 
-  async nilBang(): Promise<null> {
+  nilBang(): null {
     return (this._attributes = null);
   }
 
-  async nullBang(): Promise<null> {
-    return await this.nilBang();
+  nullBang(): null {
+    return this.nilBang();
   }
 
   attributesBang(): Attributes {
     return this._attributes;
   }
 
-  async mergeBang(object: unknown): Promise<unknown> {
+  mergeBang(object: unknown): unknown {
     const hashOrArray = object instanceof Jbuilder ? object.attributesBang() : object;
     return (this._attributes = this._mergeValues(
       this._attributes,
@@ -199,7 +199,7 @@ export class Jbuilder {
   }
 
   /** @internal */
-  protected async _extract(object: unknown, attributes: unknown[]): Promise<void> {
+  protected _extract(object: unknown, attributes: unknown[]): void {
     if (isPlainObject(object)) {
       this._extractHashValues(object, attributes);
     } else {
@@ -333,12 +333,7 @@ Object.setPrototypeOf(
   Jbuilder.prototype,
   new Proxy(Object.create(Object.getPrototypeOf(Jbuilder.prototype) as object) as object, {
     get(target, prop, receiver: Jbuilder) {
-      if (
-        typeof prop === "symbol" ||
-        prop in target ||
-        PROTOCOL_PROBES.has(prop) ||
-        Object.hasOwn(receiver, "constructor")
-      ) {
+      if (typeof prop === "symbol" || prop in target || PROTOCOL_PROBES.has(prop)) {
         return Reflect.get(target, prop, receiver);
       }
       return (...args: unknown[]) => receiver.methodMissing(prop, ...args);

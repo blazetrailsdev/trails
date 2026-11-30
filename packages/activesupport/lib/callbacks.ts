@@ -804,6 +804,10 @@ export class CallbackSequence {
     }
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE converge-callback-chain-backref-and-primary-abstract-reset
+   */
   _callbackChain: CallbackChain | null = null;
 }
 
@@ -1016,7 +1020,7 @@ export interface ClassMethods<T extends object = object> {
     callback: AroundCallback<T> | CallbackObject,
     options?: CallbackOptions<T>,
   ): void;
-  setCallback(name: string, ...filterList: FilterListEntry<T>[]): void;
+  setCallback(name: string, ...filterList: FilterListEntry<T>[]): unknown[];
   skipCallback(name: string, ...filterList: FilterListEntry<T>[]): void;
   resetCallbacks(name: string): void;
 }
@@ -1030,7 +1034,7 @@ interface CallbacksClass extends AnyClass {
   __updateCallbacks(
     name: string,
     block: (target: CallbacksClass, chain: CallbackChain) => void,
-  ): void;
+  ): CallbacksClass[];
 }
 
 export type FilterListEntry<T extends object = object> =
@@ -1114,16 +1118,21 @@ export const ClassMethods = {
     this: CallbacksClass,
     name: string,
     block: (target: CallbacksClass, chain: CallbackChain) => void,
-  ): void {
+  ): CallbacksClass[] {
     const targets = this.descendants;
     targets.unshift(this);
-    targets.reverse().forEach((target) => {
+    for (const target of [...targets].reverse()) {
       const chain = target.getCallbacks(name);
       block(target, chain.dup());
-    });
+    }
+    return targets;
   },
 
-  setCallback(this: CallbacksClass, name: string, ...filterList: FilterListEntry<any>[]): void {
+  setCallback(
+    this: CallbacksClass,
+    name: string,
+    ...filterList: FilterListEntry<any>[]
+  ): CallbacksClass[] {
     const block = rbBlockGivenP(filterList[filterList.length - 1])
       ? (filterList.pop() as AnyCallback)
       : null;
@@ -1142,7 +1151,7 @@ export const ClassMethods = {
       ),
     );
 
-    this.__updateCallbacks(name, (target, chain) => {
+    return this.__updateCallbacks(name, (target, chain) => {
       if (options.prepend) {
         chain.prepend(...mapped);
       } else {

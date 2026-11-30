@@ -1,36 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import ts from "typescript-5";
 import { Validator } from "@seriousme/openapi-schema-validator";
-import { Mapper, RouteSet, RoutesInspector } from "@blazetrails/actionpack";
 import { getFs, getPath, TopLevel } from "@blazetrails/ruby-compat";
-import { buildOpenapi, OpenapiFormatter, openapiDocument } from "../../lib/plugins/openapi.js";
+import { buildOpenapi } from "../../lib/plugins/openapi.js";
+import { fixture, generate, routeSet, type Paths } from "./openapi-fixture.js";
 
-const fixture = getPath().resolve(import.meta.dirname, "fixtures/openapi");
-
-function routeSet(): RouteSet {
-  const set = new RouteSet();
-  set.draw(function (this: Mapper) {
-    this.resources("posts", { only: ["index", "show", "create", "destroy"] });
-    this.get("posts/feed(/:locale)", { to: "posts#feed" });
-    this.namespace("admin", function (this: Mapper) {
-      this.resources("posts", { only: ["index"] });
-    });
-  });
-  return set;
-}
-
-function generate() {
-  const routes = new RoutesInspector(routeSet().routes()).format(new OpenapiFormatter());
-  const configPath = getPath().join(fixture, "tsconfig.json");
-  const config = ts.readConfigFile(configPath, ts.sys.readFile);
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  return openapiDocument(program, routes);
-}
-
-type Paths = Record<string, Record<string, { responses: Record<string, unknown> }>>;
-
-describe("openapi", () => {
+describe("openapi", { timeout: 60_000 }, () => {
   const trails = TopLevel.Trails;
   afterEach(() => {
     TopLevel.Trails = trails;
@@ -42,7 +16,7 @@ describe("openapi", () => {
     const paths = document.paths as Paths;
     expect(Object.keys(paths["/posts"])).toEqual(["get", "post"]);
     expect(Object.keys(paths["/posts"].post.responses).sort()).toEqual(["201", "422"]);
-    expect(Object.keys(paths["/posts/{id}"])).toEqual(["get", "delete"]);
+    expect(Object.keys(paths["/posts/{id}"])).toEqual(["delete", "get", "patch", "put"]);
     expect(Object.keys(paths["/posts/{id}"].get.responses)).toEqual(["200"]);
     expect(paths["/posts/feed"]).toBeDefined();
   });

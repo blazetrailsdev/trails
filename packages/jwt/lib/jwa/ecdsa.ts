@@ -1,9 +1,10 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { DigestClass } from "@blazetrails/ruby-compat/digest";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { IncorrectAlgorithm, UnsupportedEcdsaCurve, VerificationError } from "../error.js";
+import { include } from "@blazetrails/ruby-compat";
 import { SigningAlgorithm } from "./signing-algorithm.js";
+import { isOpenssl3 } from "../version.js";
 
 type EC = InstanceType<typeof OpenSSL.PKey.EC>;
 type Point = InstanceType<typeof OpenSSL.PKey.EC.Point>;
@@ -22,25 +23,21 @@ function bytes(data: string | Uint8Array): Uint8Array {
   return typeof data === "string" ? new TextEncoder().encode(data) : data;
 }
 
-export class Ecdsa extends SigningAlgorithm {
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
+export class Ecdsa {
   static readonly NAMED_CURVES = NAMED_CURVES;
 
   /** @internal */
   private readonly digest: string;
 
+  readonly alg: string;
+
   constructor(alg: string, digest: string) {
-    super();
     this.alg = alg;
     this.digest = digest;
   }
 
-  override sign({
-    data,
-    signingKey,
-  }: {
-    data: string | Uint8Array;
-    signingKey: unknown;
-  }): Uint8Array {
+  sign({ data, signingKey }: { data: string | Uint8Array; signingKey: unknown }): Uint8Array {
     if (!(signingKey instanceof OpenSSL.PKey.EC)) {
       this.raiseSignErrorBang(
         `The given key is a ${rbObjClassname(signingKey)}. It has to be an OpenSSL::PKey::EC instance`,
@@ -56,12 +53,12 @@ export class Ecdsa extends SigningAlgorithm {
     }
 
     return this.asn1ToRaw(
-      signingKey.dsaSignAsn1(new DigestClass(this.digest, this.digest).digest(data)),
+      signingKey.dsaSignAsn1(OpenSSL.Digest.new(this.digest).digest(data)),
       signingKey,
     );
   }
 
-  override verify({
+  verify({
     data,
     signature,
     verificationKey,
@@ -90,7 +87,7 @@ export class Ecdsa extends SigningAlgorithm {
       }
 
       return verificationKey.dsaVerifyAsn1(
-        new DigestClass(this.digest, this.digest).digest(data),
+        OpenSSL.Digest.new(this.digest).digest(data),
         this.rawToAsn1(bytes(signature), verificationKey),
       );
     } catch (e) {
@@ -109,14 +106,19 @@ export class Ecdsa extends SigningAlgorithm {
   }
 
   static createPublicKeyFromPoint(point: Point): EC {
-    const sequence = new OpenSSL.ASN1.Sequence([
-      new OpenSSL.ASN1.Sequence([
-        new OpenSSL.ASN1.ObjectId("id-ecPublicKey"),
-        new OpenSSL.ASN1.ObjectId(point.group.curveName),
-      ]),
-      new OpenSSL.ASN1.BitString(point.toOctetString("uncompressed")),
-    ]);
-    return new OpenSSL.PKey.EC(sequence.toDer());
+    if (isOpenssl3()) {
+      const sequence = new OpenSSL.ASN1.Sequence([
+        new OpenSSL.ASN1.Sequence([
+          new OpenSSL.ASN1.ObjectId("id-ecPublicKey"),
+          new OpenSSL.ASN1.ObjectId(point.group.curveName),
+        ]),
+        new OpenSSL.ASN1.BitString(point.toOctetString("uncompressed")),
+      ]);
+      return new OpenSSL.PKey.EC(sequence.toDer());
+    }
+    const key = new OpenSSL.PKey.EC(point.group.curveName);
+    key.publicKey = point;
+    return key;
   }
 
   /** @internal */
@@ -165,8 +167,15 @@ export class Ecdsa extends SigningAlgorithm {
   }
 }
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+export interface Ecdsa extends SigningAlgorithm {}
+
+include(Ecdsa, SigningAlgorithm);
+
 for (const v of Object.values(NAMED_CURVES)) {
-  SigningAlgorithm.registerAlgorithm(new Ecdsa(v.algorithm, v.digest));
+  (Ecdsa as typeof Ecdsa & typeof SigningAlgorithm.ClassMethods).registerAlgorithm(
+    new Ecdsa(v.algorithm, v.digest),
+  );
 }
 
 JWTJWASeat.Ecdsa = Ecdsa;

@@ -77,7 +77,7 @@ export class JbuilderTemplate extends Jbuilder {
         this._scope(() => block!(this as never)),
       );
 
-      return await this.mergeBang(value);
+      return this.mergeBang(value);
     } else {
       return await block!();
     }

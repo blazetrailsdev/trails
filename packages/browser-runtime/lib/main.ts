@@ -41,15 +41,8 @@ function post(message: Record<string, unknown>, transfer: Transferable[] = []): 
   parent.postMessage(message, location.origin, transfer);
 }
 
-/** Separates an error's app frames from the framework's, which the console folds away as Rails' debug page does. */
 const FRAMEWORK_TRACE = "\n\u0000framework\n";
 
-/**
- * An error and its trace. App frames name the file in the app
- * (`/app/models/post.ts:6:3`, through the module's inline source map);
- * framework frames come from bundle chunks, so they follow
- * {@link FRAMEWORK_TRACE} and the console shows them as "Framework Trace".
- */
 function describe(e: Error): string {
   const head = `${e.name}: ${e.message}`;
   if (!e.stack) return head;
@@ -154,14 +147,14 @@ const { installTemplateCompiler } = await load(import("./template-compiler.ts"))
 installTemplateCompiler();
 const { DebugView } = await load(import("@blazetrails/actionpack"));
 const rescues = import.meta.glob(
-  "../../../../../packages/actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
+  "../../actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
   { query: "?raw", import: "default", eager: true },
 );
 for (const [p, source] of Object.entries(rescues)) {
   const relative = p.slice(p.indexOf("/templates/") + "/templates/".length);
   vfs.write(`${DebugView.RESCUES_TEMPLATE_PATHS[0]}/${relative}`, source as string, false);
 }
-const info = import.meta.glob("../../../../../packages/trailties/lib/templates/**/*.tse", {
+const info = import.meta.glob("../../trailties/lib/templates/**/*.tse", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -330,16 +323,11 @@ function inspect(value: unknown): string {
   }
 }
 
-/**
- * Runs a console line in the booted app, as `trails console` would: every
- * class under `app/models` is in scope, with `Trails` and `Base`. The line is
- * an expression when it parses as one, and a function body otherwise.
- */
 async function evaluate(code: string): Promise<unknown> {
   if (!app) throw new Error("the application is not running");
   const scope: Record<string, unknown> = { Trails, Base };
   for (const path of Object.keys(vfs.files()).filter((p) => /^\/app\/models\/.*\.ts$/.test(p))) {
-    Object.assign(scope, await import(/* @vite-ignore */ `${moduleBase}${path.slice(1)}`));
+    Object.assign(scope, await import(`${moduleBase}${path.slice(1)}`));
   }
   const names = Object.keys(scope).filter((n) => /^[A-Za-z_$][\w$]*$/.test(n));
   const run = new Function(...names, `return ${consoleLine(code)}`) as (
@@ -364,7 +352,7 @@ try {
   const trailties =
     (await import("@blazetrails/trailties")) as typeof import("@blazetrails/trailties");
   Trails = trailties.Trails;
-  await import(/* @vite-ignore */ `${moduleBase}config/environment.ts`);
+  await import(`${moduleBase}config/environment.ts`);
   status("Running migrations…");
   const activerecord = await import("@blazetrails/activerecord");
   const { DatabaseTasks } = await import("@blazetrails/activerecord/tasks/database-tasks.js");

@@ -272,15 +272,8 @@ export function inlinedFromFindings(
   pairs: readonly InlinedFromPair[] = [],
 ): InlinedFromFinding[] {
   const modules = new Map(entities(ruby, "modules").map((mod) => [mod.fqn, mod]));
-  const allClasses = entities(ruby, "classes");
-  const rubyClasses = new Map<string, Entity>();
-  for (const klass of allClasses) {
-    const seen = rubyClasses.get(klass.fqn);
-    if (seen === undefined || (seen.info.superclass == null && klass.info.superclass != null)) {
-      rubyClasses.set(klass.fqn, klass);
-    }
-  }
-  const rubyEntities = [...allClasses, ...modules.values()];
+  const rubyClasses = new Map(entities(ruby, "classes").map((klass) => [klass.fqn, klass]));
+  const rubyEntities = [...entities(ruby, "classes"), ...entities(ruby, "modules")];
   const byShort = new Map<string, string[]>();
   for (const fqn of modules.keys()) {
     byShort.set(shortName(fqn), [...(byShort.get(shortName(fqn)) ?? []), fqn]);

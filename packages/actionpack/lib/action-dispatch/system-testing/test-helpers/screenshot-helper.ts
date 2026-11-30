@@ -20,6 +20,7 @@ export interface ScreenshotPage {
 }
 
 export interface ScreenshotHelperHost {
+  /** @internal */
   _page?: ScreenshotPage;
   methodName: string;
   isPassed(): boolean;

@@ -1,7 +1,12 @@
+import type { Parameters } from "../../../../../../../actionpack/lib/action-controller/metal/strong-parameters.js";
 import type { Post } from "../models/post.js";
+import type { Only } from "../models/only.js";
 
 declare const posts: Post[];
-declare const params: { title: string; summary: string };
+declare const query: { title: string; summary: string };
+declare const params: Parameters<{ post: { title: string; body: string; tags: string[] } }>;
+declare const titles: Only<Post, "id" | "title">[];
+declare const ids: Only<Post, "id">[];
 declare const view: { render(options: { json: number }): void };
 
 interface Feed {
@@ -16,7 +21,7 @@ export class PostsController {
   }
 
   show(): void {
-    if (params.summary === "1") {
+    if (query.summary === "1") {
       this.render({ json: { title: posts[0].title } });
       return;
     }
@@ -28,20 +33,47 @@ export class PostsController {
   }
 
   create(): void {
-    if (params.title === "") {
+    this.postParams();
+    if (query.title === "") {
       this.render({ json: { errors: ["title can't be blank"] }, status: ":unprocessable_entity" });
       return;
     }
     this.render({ json: posts[0], status: ":created" });
   }
 
+  update(): void {
+    this.audit();
+    this.postParams();
+    this.render({ json: titles[0] });
+  }
+
   destroy(): void {
-    if (params.title === "") this.render({ json: null, status: ":bogus" });
+    if (query.title === "") this.render({ json: null, status: ":bogus" });
     this.render({ json: JSON.parse("{}") as Record<string, unknown> });
   }
 
   feed(): void {
     const feed: Feed = { titles: posts.map((post) => post.title) };
     this.render({ json: feed });
+  }
+
+  titles(): void {
+    this.render({ json: titles });
+  }
+
+  ids(): void {
+    this.render({ json: ids });
+  }
+
+  dated(): void {
+    this.render({ json: new Date() });
+  }
+
+  private audit() {
+    return params.require("post").permit("title");
+  }
+
+  private postParams() {
+    return params.require("post").permit("title", "body", { tags: [] });
   }
 }

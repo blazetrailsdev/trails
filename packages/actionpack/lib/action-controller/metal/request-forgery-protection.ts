@@ -394,6 +394,7 @@ export interface CsrfController {
   perFormCsrfTokens?: boolean;
   requestForgeryProtectionToken?: string;
   csrfTokenStorageStrategy?: CsrfTokenStorage;
+  /** @internal */
   _markedForSameOriginVerification?: boolean | null;
   logger?: { warn(msg: string): void } | null;
   logWarningOnCsrfFailure?: boolean;

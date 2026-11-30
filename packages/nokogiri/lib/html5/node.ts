@@ -1,4 +1,4 @@
-import { defaultTreeAdapter, html, parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 import { Attr } from "../xml/attr.js";
 import { Namespace } from "../xml/namespace.js";
@@ -64,6 +64,9 @@ export class Node extends XmlNode {
     if (this._node.nodeName === "#comment") return Node.COMMENT_NODE;
     if (this._node.nodeName === "#cdata-section") return Node.CDATA_SECTION_NODE;
     if ("tagName" in this._node) return Node.ELEMENT_NODE;
+    const nodeName: string = this._node.nodeName;
+    if (nodeName === "#document") return Node.HTML_DOCUMENT_NODE;
+    if (nodeName === "#document-fragment") return Node.DOCUMENT_FRAG_NODE;
     return 0;
   }
 
@@ -152,30 +155,6 @@ export class Node extends XmlNode {
     return nodeOrTags;
   }
 
-  replace(nodeOrTags: Node | DocumentFragment | NodeSet | string): Node | NodeSet {
-    if (!this.parent) throw new RuntimeError("Cannot replace a node with no parent");
-
-    if (this.isText()) {
-      const replacee = new Node(
-        defaultTreeAdapter.createElement("dummy", html.NS.HTML, []),
-        this.document,
-      );
-      this.addPreviousSiblingNode(replacee);
-      this.unlink();
-      return replacee.replace(nodeOrTags);
-    }
-
-    const coerced = this.parent.coerce(nodeOrTags);
-
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addPreviousSibling(n));
-      this.unlink();
-    } else {
-      this.replaceNode(coerced);
-    }
-    return coerced;
-  }
-
   get(name: string): string | null {
     const attrs = (this._node as { attrs?: Parse5Attr[] }).attrs ?? [];
     return attrs.find((attr) => attr.name === name)?.value ?? null;
@@ -186,14 +165,6 @@ export class Node extends XmlNode {
     const attr = attrs.find((a) => a.name === String(name));
     if (attr) attr.value = String(value);
     else attrs.push({ name: String(name), value: String(value) });
-  }
-
-  isKey(attribute: string): boolean {
-    return this.get(attribute) !== null;
-  }
-
-  isMatches(selector: string): boolean {
-    return this.ancestors().last()!.search(selector).isInclude(this);
   }
 
   /** @missingRailsArgs join — PERMANENT */
@@ -357,10 +328,6 @@ export class Node extends XmlNode {
     return _outputNode(this._node, preserveNewline, parseNoscriptContentAsText === true);
   }
 
-  get attributes(): Record<string, Attr> {
-    return Object.fromEntries(this.attributeNodes.map((attr) => [attr.nodeName, attr]));
-  }
-
   get attributeNodes(): Attr[] {
     const attrs = (this._node as { attrs?: Parse5Attr[] }).attrs ?? [];
     return attrs.map(
@@ -444,10 +411,9 @@ export class Node extends XmlNode {
     }, {});
   }
 
-  removeAttribute(name: string): Attr | undefined {
-    const attr = this.attributes[name];
-    attr?.remove();
-    return attr;
+  get nextSibling(): Node | null {
+    const sibling = this._node.parentNode ? _nextSibling(this._node) : null;
+    return sibling ? new Node(sibling, this.document) : null;
   }
 
   get parent(): Node | null {
@@ -457,24 +423,6 @@ export class Node extends XmlNode {
 
   set parent(parentNode: Node | DocumentFragment) {
     parentNode.addChild(this);
-  }
-
-  addPreviousSibling(
-    nodeOrTags: Node | DocumentFragment | NodeSet | string,
-  ): Node | DocumentFragment | NodeSet | string {
-    if (
-      this.parent?._node.nodeName === "#document" &&
-      !(nodeOrTags instanceof Node && nodeOrTags.type === Node.COMMENT_NODE)
-    ) {
-      throw new ArgumentError("A document may not have multiple root nodes.");
-    }
-
-    return this.addSibling("previous", nodeOrTags);
-  }
-
-  before(nodeOrTags: Node | DocumentFragment | NodeSet | string): this {
-    this.addPreviousSibling(nodeOrTags);
-    return this;
   }
 
   /** @internal */
@@ -500,25 +448,6 @@ export class Node extends XmlNode {
   }
 
   /** @internal */
-  private addSibling(
-    nextOrPrevious: "next" | "previous",
-    nodeOrTags: Node | DocumentFragment | NodeSet | string,
-  ): Node | NodeSet {
-    if (!this.parent) throw new RuntimeError("Cannot add sibling to a node with no parent");
-
-    const parent = this._node.parentNode as Parse5Parent;
-    const ref = nextOrPrevious === "next" ? _nextSibling(this._node) : this._node;
-
-    const coerced = this.parent.coerce(nodeOrTags);
-    const nodes = coerced instanceof NodeSet ? [...coerced] : [coerced];
-    for (const n of nodes) {
-      defaultTreeAdapter.detachNode(n._node);
-      defaultTreeAdapter.insertBefore(parent, n._node, ref as Parse5Node);
-    }
-    return coerced;
-  }
-
-  /** @internal */
   private isPrependNewline(): boolean {
     if (!["pre", "textarea", "listing"].includes(this.name)) return false;
     const first = this.children.first();
@@ -537,13 +466,23 @@ export class Node extends XmlNode {
   }
 
   /** @internal */
-  private addPreviousSiblingNode(node: Node): void {
+  protected override addNextSiblingNode(node: Node): void {
+    defaultTreeAdapter.detachNode(node._node);
+    defaultTreeAdapter.insertBefore(
+      this._node.parentNode as Parse5Parent,
+      node._node,
+      _nextSibling(this._node) as Parse5Node,
+    );
+  }
+
+  /** @internal */
+  protected override addPreviousSiblingNode(node: Node): void {
     defaultTreeAdapter.detachNode(node._node);
     defaultTreeAdapter.insertBefore(this._node.parentNode as Parse5Parent, node._node, this._node);
   }
 
   /** @internal */
-  private replaceNode(node: Node): void {
+  protected override replaceNode(node: Node): void {
     this.addPreviousSiblingNode(node);
     this.unlink();
   }

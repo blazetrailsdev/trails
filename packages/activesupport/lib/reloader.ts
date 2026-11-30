@@ -18,6 +18,7 @@ export class Reloader extends ExecutionWrapper {
 
   declare static check: () => boolean;
 
+  /** @internal */
   static _shouldReload?: boolean;
 
   static {
@@ -32,16 +33,16 @@ export class Reloader extends ExecutionWrapper {
     this.#locked = false;
   }
 
-  static toPrepare(...args: FilterListEntry[]): void {
-    this.setCallback("prepare", ...args);
+  static toPrepare(...args: FilterListEntry[]): unknown[] {
+    return this.setCallback("prepare", ...args);
   }
 
-  static beforeClassUnload(...args: FilterListEntry[]): void {
-    this.setCallback("class_unload", ...args);
+  static beforeClassUnload(...args: FilterListEntry[]): unknown[] {
+    return this.setCallback("class_unload", ...args);
   }
 
-  static afterClassUnload(...args: FilterListEntry[]): void {
-    this.setCallback("class_unload", "after", ...args);
+  static afterClassUnload(...args: FilterListEntry[]): unknown[] {
+    return this.setCallback("class_unload", "after", ...args);
   }
 
   static {

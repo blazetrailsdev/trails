@@ -2,6 +2,78 @@
 
 exports[`openapi > emits one operation per route with a response per status 1`] = `
 {
+  "components": {
+    "schemas": {
+      "Post": {
+        "properties": {
+          "author": {
+            "properties": {
+              "name": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "id": {
+            "type": "number",
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "published",
+            ],
+            "type": "string",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "publishedAt",
+        ],
+        "type": "object",
+      },
+      "Post_afa244c0": {
+        "properties": {
+          "id": {
+            "type": "number",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+          "id",
+        ],
+        "type": "object",
+      },
+      "Post_d0e13ec6": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+    },
+  },
   "info": {
     "title": "API",
     "version": "1.0.0",
@@ -42,34 +114,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               "application/json": {
                 "schema": {
                   "items": {
-                    "properties": {
-                      "id": {
-                        "type": "number",
-                      },
-                      "publishedAt": {
-                        "type": [
-                          "string",
-                          "null",
-                        ],
-                      },
-                      "status": {
-                        "enum": [
-                          "draft",
-                          "published",
-                        ],
-                        "type": "string",
-                      },
-                      "title": {
-                        "type": "string",
-                      },
-                    },
-                    "required": [
-                      "id",
-                      "title",
-                      "status",
-                      "publishedAt",
-                    ],
-                    "type": "object",
+                    "$ref": "#/components/schemas/Post",
                   },
                   "type": "array",
                 },
@@ -81,39 +126,49 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
       },
       "post": {
         "operationId": "posts#create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "post": {
+                    "properties": {
+                      "body": {
+                        "type": "string",
+                      },
+                      "tags": {
+                        "items": {
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "title": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                      "body",
+                      "tags",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "post",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
         "responses": {
           "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "id": {
-                      "type": "number",
-                    },
-                    "publishedAt": {
-                      "type": [
-                        "string",
-                        "null",
-                      ],
-                    },
-                    "status": {
-                      "enum": [
-                        "draft",
-                        "published",
-                      ],
-                      "type": "string",
-                    },
-                    "title": {
-                      "type": "string",
-                    },
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "status",
-                    "publishedAt",
-                  ],
-                  "type": "object",
+                  "$ref": "#/components/schemas/Post",
                 },
               },
             },
@@ -143,6 +198,24 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/posts/dated": {
+      "get": {
+        "operationId": "posts#dated",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "date-time",
+                  "type": "string",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts/feed": {
       "get": {
         "operationId": "posts#feed",
@@ -150,6 +223,46 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
           "200": {
             "content": {
               "application/json": {},
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/posts/ids": {
+      "get": {
+        "operationId": "posts#ids",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Post_d0e13ec6",
+                  },
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/posts/titles": {
+      "get": {
+        "operationId": "posts#titles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Post_afa244c0",
+                  },
+                  "type": "array",
+                },
+              },
             },
             "description": "200",
           },
@@ -218,36 +331,133 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                       "type": "object",
                     },
                     {
-                      "properties": {
-                        "id": {
-                          "type": "number",
-                        },
-                        "publishedAt": {
-                          "type": [
-                            "string",
-                            "null",
-                          ],
-                        },
-                        "status": {
-                          "enum": [
-                            "draft",
-                            "published",
-                          ],
-                          "type": "string",
-                        },
-                        "title": {
-                          "type": "string",
-                        },
-                      },
-                      "required": [
-                        "id",
-                        "title",
-                        "status",
-                        "publishedAt",
-                      ],
-                      "type": "object",
+                      "$ref": "#/components/schemas/Post",
                     },
                   ],
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+      "patch": {
+        "operationId": "posts#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "post": {
+                    "properties": {
+                      "body": {
+                        "type": "string",
+                      },
+                      "tags": {
+                        "items": {
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "title": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                      "body",
+                      "tags",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "post",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post_afa244c0",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+      "put": {
+        "operationId": "posts#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "post": {
+                    "properties": {
+                      "body": {
+                        "type": "string",
+                      },
+                      "tags": {
+                        "items": {
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "title": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                      "body",
+                      "tags",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "post",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post_afa244c0",
                 },
               },
             },

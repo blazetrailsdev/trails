@@ -141,15 +141,15 @@ export class CurrentAttributes {
   static beforeReset<T extends typeof CurrentAttributes>(
     this: T,
     ...methods: (string | ((this: InstanceType<T>) => void))[]
-  ): void {
-    this.setCallback("reset", "before", ...(methods as ResetCallback[]));
+  ): unknown[] {
+    return this.setCallback("reset", "before", ...(methods as ResetCallback[]));
   }
 
   static resets<T extends typeof CurrentAttributes>(
     this: T,
     ...methods: (string | ((this: InstanceType<T>) => void))[]
-  ): void {
-    this.setCallback("reset", "after", ...(methods as ResetCallback[]));
+  ): unknown[] {
+    return this.setCallback("reset", "after", ...(methods as ResetCallback[]));
   }
 
   static afterReset<T extends typeof CurrentAttributes>(

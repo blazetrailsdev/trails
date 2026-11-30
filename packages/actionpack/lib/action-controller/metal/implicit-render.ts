@@ -18,6 +18,7 @@ export interface ImplicitRenderHost {
     formats?: ReadonlyArray<{ toString(): string }>;
     variant?: unknown;
   };
+  /** @internal */
   _prefixes?(): string[];
   templateExists?(
     action: string,

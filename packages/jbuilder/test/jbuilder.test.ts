@@ -106,7 +106,7 @@ describe("JbuilderTest", () => {
     const person = new (Struct.new("name", "age"))("David", 32);
 
     const result = await jbuild(async (json: Json) => {
-      await json.extractBang(person, "name", "age");
+      json.extractBang(person, "name", "age");
     });
 
     expect(result["name"]).toEqual("David");
@@ -128,7 +128,7 @@ describe("JbuilderTest", () => {
     const person = { name: "Jim", age: 34 };
 
     const result = await jbuild(async (json: Json) => {
-      await json.extractBang(person, "name", "age");
+      json.extractBang(person, "name", "age");
     });
 
     expect(result["name"]).toEqual("Jim");
@@ -193,7 +193,7 @@ describe("JbuilderTest", () => {
 
   it("support merge! method", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.mergeBang({ foo: "bar" });
+      json.mergeBang({ foo: "bar" });
     });
 
     expect(result["foo"]).toEqual("bar");
@@ -202,7 +202,7 @@ describe("JbuilderTest", () => {
   it("support merge! method in a block", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.author(async () => {
-        await json.mergeBang({ name: "Pavel" });
+        json.mergeBang({ name: "Pavel" });
       });
     });
 
@@ -215,7 +215,7 @@ describe("JbuilderTest", () => {
     });
 
     const result = await jbuild(async (json: Json) => {
-      await json.mergeBang(obj);
+      json.mergeBang(obj);
     });
 
     expect(result["foo"]).toEqual("bar");
@@ -537,7 +537,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! with parameter", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: ["lower"] });
+      json.keyFormatBang({ camelize: ["lower"] });
       await json.camel_style("for JS");
     });
 
@@ -546,7 +546,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! with parameter not as an array", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
       await json.camel_style("for JS");
     });
 
@@ -555,7 +555,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! propagates to child elements", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang("upcase");
+      json.keyFormatBang("upcase");
       await json.level1("one");
       await json.level2(async () => {
         await json.value("two");
@@ -569,7 +569,7 @@ describe("JbuilderTest", () => {
   it("key_format! resets after child element", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.level2(async () => {
-        await json.keyFormatBang("upcase");
+        json.keyFormatBang("upcase");
         await json.value("two");
       });
       await json.level1("one");
@@ -581,10 +581,10 @@ describe("JbuilderTest", () => {
 
   it("key_format! can be changed in child elements", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
 
       await json.level_one(async () => {
-        await json.keyFormatBang("upcase");
+        json.keyFormatBang("upcase");
         await json.value("two");
       });
     });
@@ -595,11 +595,11 @@ describe("JbuilderTest", () => {
 
   it("key_format! can be changed in array!", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
 
       await json.level_one(async () => {
         await json.arrayBang([{ value: "two" }], async (object: Result) => {
-          await json.keyFormatBang("upcase");
+          json.keyFormatBang("upcase");
           await json.value(object["value"]);
         });
       });
@@ -611,7 +611,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! with no parameter", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang("upcase");
+      json.keyFormatBang("upcase");
       await json.lower("Value");
     });
 
@@ -620,7 +620,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! with multiple steps", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang("upcase", "pluralize");
+      json.keyFormatBang("upcase", "pluralize");
       await json.pill("foo");
     });
 
@@ -629,7 +629,7 @@ describe("JbuilderTest", () => {
 
   it("key_format! with lambda/proc", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang((key: string) => key + " and friends");
+      json.keyFormatBang((key: string) => key + " and friends");
       await json.oats("foo");
     });
 
@@ -639,7 +639,7 @@ describe("JbuilderTest", () => {
   it("key_format! is not applied deeply by default", async () => {
     const names = { first_name: "camel", last_name: "case" };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
       await json.setBang("all_names", names);
     });
 
@@ -649,9 +649,9 @@ describe("JbuilderTest", () => {
   it("applying key_format! deeply can be enabled per scope", async () => {
     const names = { first_name: "camel", last_name: "case" };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
       await json.scope(async () => {
-        await json.deepFormatKeysBang();
+        json.deepFormatKeysBang();
         await json.setBang("all_names", names);
       });
       await json.setBang("all_names", names);
@@ -664,11 +664,11 @@ describe("JbuilderTest", () => {
   it("applying key_format! deeply can be disabled per scope", async () => {
     const names = { first_name: "camel", last_name: "case" };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.setBang("all_names", names);
       await json.scope(async () => {
-        await json.deepFormatKeysBang(false);
+        json.deepFormatKeysBang(false);
         await json.setBang("all_names", names);
       });
     });
@@ -682,7 +682,7 @@ describe("JbuilderTest", () => {
 
     Jbuilder.deepFormatKeys(true);
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
+      json.keyFormatBang({ camelize: "lower" });
       await json.setBang("all_names", names);
     });
 
@@ -693,9 +693,9 @@ describe("JbuilderTest", () => {
   it("deep key_format! with merge!", async () => {
     const hash = { camel_style: "for JS" };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
-      await json.mergeBang(hash);
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
+      json.mergeBang(hash);
     });
 
     expect(Object.keys(result)).toEqual(["camelStyle"]);
@@ -704,9 +704,9 @@ describe("JbuilderTest", () => {
   it("deep key_format! with merge! deep", async () => {
     const hash = { camel_style: { sub_attr: "for JS" } };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
-      await json.mergeBang(hash);
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
+      json.mergeBang(hash);
     });
 
     expect(Object.keys(result["camelStyle"])).toEqual(["subAttr"]);
@@ -715,8 +715,8 @@ describe("JbuilderTest", () => {
   it("deep key_format! with set! array of hashes", async () => {
     const names = [{ first_name: "camel", last_name: "case" }];
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.setBang("names", names);
     });
 
@@ -726,8 +726,8 @@ describe("JbuilderTest", () => {
   it("deep key_format! with set! extracting hash from object", async () => {
     const comment = new (Struct.new("author"))({ first_name: "camel", last_name: "case" });
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.setBang("comment", comment, "author");
     });
 
@@ -737,8 +737,8 @@ describe("JbuilderTest", () => {
   it("deep key_format! with array! of hashes", async () => {
     const names = [{ first_name: "camel", last_name: "case" }];
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.arrayBang(names);
     });
 
@@ -749,10 +749,10 @@ describe("JbuilderTest", () => {
     const names = [{ first_name: "camel", last_name: "case" }];
     const newNames = [{ first_name: "snake", last_name: "case" }];
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.arrayBang(names);
-      await json.mergeBang(newNames);
+      json.mergeBang(newNames);
     });
 
     expect(Object.keys(result[1])).toEqual(["firstName", "lastName"]);
@@ -761,9 +761,9 @@ describe("JbuilderTest", () => {
   it("deep key_format! is applied to hash extracted from object", async () => {
     const comment = new (Struct.new("author"))({ first_name: "camel", last_name: "case" });
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
-      await json.extractBang(comment, "author");
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
+      json.extractBang(comment, "author");
     });
 
     expect(Object.keys(result["author"])).toEqual(["firstName", "lastName"]);
@@ -772,9 +772,9 @@ describe("JbuilderTest", () => {
   it("deep key_format! is applied to hash extracted from hash", async () => {
     const comment = { author: { first_name: "camel", last_name: "case" } };
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
-      await json.extractBang(comment, "author");
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
+      json.extractBang(comment, "author");
     });
 
     expect(Object.keys(result["author"])).toEqual(["firstName", "lastName"]);
@@ -783,8 +783,8 @@ describe("JbuilderTest", () => {
   it("deep key_format! is applied to hash extracted directly from array", async () => {
     const comments = [new (Struct.new("author"))({ first_name: "camel", last_name: "case" })];
     const result = await jbuild(async (json: Json) => {
-      await json.keyFormatBang({ camelize: "lower" });
-      await json.deepFormatKeysBang();
+      json.keyFormatBang({ camelize: "lower" });
+      json.deepFormatKeysBang();
       await json.arrayBang(comments, "author");
     });
 
@@ -807,7 +807,7 @@ describe("JbuilderTest", () => {
 
   it("ignore_nil! without a parameter", async () => {
     const result = await jbuild(async (json: Json) => {
-      await json.ignoreNilBang();
+      json.ignoreNilBang();
       await json.test(null);
     });
 
@@ -816,7 +816,7 @@ describe("JbuilderTest", () => {
 
   it("ignore_nil! with parameter", async () => {
     let result = await jbuild(async (json: Json) => {
-      await json.ignoreNilBang(true);
+      json.ignoreNilBang(true);
       await json.name("Bob");
       await json.dne(null);
     });
@@ -824,7 +824,7 @@ describe("JbuilderTest", () => {
     expect(Object.keys(result)).toEqual(["name"]);
 
     result = await jbuild(async (json: Json) => {
-      await json.ignoreNilBang(false);
+      json.ignoreNilBang(false);
       await json.name("Bob");
       await json.dne(null);
     });
@@ -847,7 +847,7 @@ describe("JbuilderTest", () => {
   it("nil!", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.key("value");
-      await json.nilBang();
+      json.nilBang();
     });
 
     expect(result).toBeNull();
@@ -856,7 +856,7 @@ describe("JbuilderTest", () => {
   it("null!", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.key("value");
-      await json.nullBang();
+      json.nullBang();
     });
 
     expect(result).toBeNull();
@@ -869,7 +869,7 @@ describe("JbuilderTest", () => {
       });
 
       await json.author(async () => {
-        await json.nullBang();
+        json.nullBang();
       });
     });
 
@@ -896,7 +896,7 @@ describe("JbuilderTest", () => {
   it("throws NullError when trying to add properties to null", async () => {
     await expect(
       jbuild(async (json: Json) => {
-        await json.nullBang();
+        json.nullBang();
         await json.foo("bar");
       }),
     ).rejects.toThrow(Jbuilder.NullError);
@@ -906,7 +906,7 @@ describe("JbuilderTest", () => {
     await expect(
       jbuild(async (json: Json) => {
         await json.author(async () => {
-          await json.nullBang();
+          json.nullBang();
         });
 
         await json.author(async () => {
@@ -920,7 +920,7 @@ describe("JbuilderTest", () => {
     await expect(
       jbuild(async (json: Json) => {
         await json.name("Daniel");
-        await json.mergeBang([]);
+        json.mergeBang([]);
       }),
     ).rejects.toThrow(Jbuilder.MergeError);
   });
@@ -929,7 +929,7 @@ describe("JbuilderTest", () => {
     await expect(
       jbuild(async (json: Json) => {
         await json.arrayBang();
-        await json.mergeBang({});
+        json.mergeBang({});
       }),
     ).rejects.toThrow(Jbuilder.MergeError);
   });
@@ -938,7 +938,7 @@ describe("JbuilderTest", () => {
     await expect(
       jbuild(async (json: Json) => {
         await json.name("Daniel");
-        await json.mergeBang("Nope");
+        json.mergeBang("Nope");
       }),
     ).rejects.toThrow(Jbuilder.MergeError);
   });

@@ -44,7 +44,8 @@ interface FinderRelation {
       options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
     ): Promise<R | undefined>;
   };
-  _isNone: boolean;
+  /** @internal */
+  _none: boolean;
   /** @internal */
   isNullRelation(): boolean;
   limitValue: number | string | null;

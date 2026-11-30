@@ -365,7 +365,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   /** @internal */
   _withIsRecursive = false;
   /** @internal */
-  _isNone = false;
+  _none = false;
   skipPreloadingValue = false;
   private _loaded = false;
   private _delegateToModel = false;
@@ -488,6 +488,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._records;
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   get _isRecordsSynchronous(): boolean {
     return this.isLoaded && !this.isScheduled && !this._loadResult;
   }
@@ -767,7 +771,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
   private execMainQuery(async = false): Result | Promise<Result> | FutureResult | Complete {
-    if (this._isNone) {
+    if (this._none) {
       if (async) {
         return FutureResult.wrap(Result.empty());
       } else {
@@ -1098,7 +1102,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.withConnection((c) => this._materializeLimitedIds(c, jd, basePk));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _materializeDeferredDistinctPkPredicates(): Promise<void> | void {
     if (this.isNullRelation()) return;
     const predicates = this.whereClause.predicates;
@@ -1171,16 +1178,26 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._model._loadFromSql(rows, block);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency(options?: {
     eagerLoading?: boolean;
     limitedIds?: unknown[];
   }): Relation<T, G>;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency<R>(
     options: { eagerLoading?: boolean; limitedIds?: unknown[] },
     block: (relation: Relation<T, G>, joinDependency: JoinDependency) => R,
   ): R;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _applyEagerJoinDependency<R>(
     {
       eagerLoading = this.groupValues.length === 0,

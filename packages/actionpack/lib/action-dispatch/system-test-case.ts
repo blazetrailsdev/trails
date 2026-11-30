@@ -47,7 +47,12 @@ export class SystemTestCase extends TestCase {
 
   declare static driver: Driver | undefined;
   declare static isDriver: boolean;
+  /** @internal */
   declare _context?: BrowserContext;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare _page?: Page;
   /** @internal */
   declare _screenshotCounter?: number;

@@ -799,3 +799,34 @@ describe("rbAryReplace", () => {
     expect(copy).toEqual(["x"]);
   });
 });
+
+describe("each over a plain object", () => {
+  it("yields a plain object's pairs, as Hash#each does", () => {
+    const seen: unknown[] = [];
+    each({ a: 1, b: 2 }, (pair: unknown) => seen.push(pair));
+    expect(seen).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+  });
+
+  it("walks a plain object that is iterable as an Enumerable, not as a Hash", () => {
+    const seen: unknown[] = [];
+    const enumerable = {
+      *[Symbol.iterator]() {
+        yield "x";
+        yield "y";
+      },
+    };
+    each(enumerable, (element: unknown) => seen.push(element));
+    expect(seen).toEqual(["x", "y"]);
+  });
+});
+
+describe("Array#size and Array#count through the method table", () => {
+  it("answers size and count as Ruby does", () => {
+    expect(rbFSend([1, 2, 3], "size")).toBe(3);
+    expect(rbFSend([1, 2, 2], "count")).toBe(3);
+    expect(rbFSend([1, 2, 2], "count", 2)).toBe(2);
+  });
+});

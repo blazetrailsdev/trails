@@ -19,6 +19,7 @@ import { contentTag, TagHelper, type TagHelperHost } from "./tag-helper.js";
 
 export interface TranslationHelperHost extends TagHelperHost {
   virtualPath?: string | null;
+  /** @internal */
   _scopeKeyByPartialCache?: Record<string, string>;
 }
 

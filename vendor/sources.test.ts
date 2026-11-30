@@ -222,10 +222,8 @@ describe("vendor/sources.ts", () => {
       "thor",
       "zeitwerk",
       "rails-dom-testing",
-      "jwt",
       "web-push",
       "useragent",
-      "jbuilder",
       "i18n",
       "erubi",
       "solid-cache",
@@ -244,6 +242,8 @@ describe("vendor/sources.ts", () => {
       "vite-assets",
       "vite-trails",
       "rqrcode-core",
+      "jwt",
+      "jbuilder",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

@@ -20,12 +20,7 @@ import { loadAppSchema } from "./queue-schema.js";
 
 const dummyRoot = `${import.meta.dirname}/dummy`;
 
-export function pluginTesting(
-  name: string,
-  solidQueueMode: string,
-  pid: { value: number },
-  { restartBlockedBy = null }: { restartBlockedBy?: string | null } = {},
-): void {
+export function pluginTesting(name: string, solidQueueMode: string, pid: { value: number }): void {
   class PluginTest extends TestCase {
     static {
       (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
@@ -75,7 +70,7 @@ export function pluginTesting(
     ).toEqual(1);
   });
 
-  (restartBlockedBy == null ? it : it.skip)("stop the queue on puma's restart", async () => {
+  it("stop the queue on puma's restart", async () => {
     RbProcess.kill("SIGUSR2", pid.value);
     await waitForRegisteredProcesses(0, { timeout: 5 });
     await waitForRegisteredProcesses(4, { timeout: 5 });

@@ -1323,7 +1323,8 @@
       "plugin.ts::Plugin",
       "plugin.ts::PluginLoader",
       "plugin.ts::PluginRegistry",
-      "plugin.ts::UnknownPlugin"
+      "plugin.ts::UnknownPlugin",
+      "plugin/tmp-restart.ts::TmpRestart"
     ],
     "unwalked": [],
     "residue": {

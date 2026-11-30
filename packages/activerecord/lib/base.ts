@@ -498,20 +498,6 @@ export class Base extends Model {
 
   static isCompositePrimaryKey = _isCompositePrimaryKey;
 
-  static _buildPkWhere(idValue: unknown): string {
-    return ModelSchema.buildPkWhere.call(this, idValue);
-  }
-
-  static _buildPkWhereNode(idValue: unknown): Nodes.Node | Nodes.SqlLiteral {
-    return ModelSchema.buildPkWhereNode.call(this, idValue);
-  }
-
-  static _buildQueryConstraintsWhereNode(
-    constraints: Record<string, unknown>,
-  ): InstanceType<typeof Nodes.Node> {
-    return ModelSchema.buildWhereNodeFromConstraints.call(this, constraints);
-  }
-
   /** @internal */
   static hookAttributeType(name: string, type: ValueType): ValueType {
     const tzType = tzHookAttributeType.call(this, name, type);
@@ -804,8 +790,16 @@ export class Base extends Model {
     ModelSchema.setIgnoredColumns.call(this, columns);
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static _suppressAbstractCheck = false;
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare static _suppressStiNewDispatch?: unknown;
 
   declare static attrReadonly: typeof ReadonlyAttributes.attrReadonly;
@@ -1470,6 +1464,7 @@ export class Base extends Model {
 
   declare static validatesUniquenessOf: typeof _Validations.validatesUniquenessOf;
 
+  /** @internal */
   _touchRecord: boolean | null = null;
   declare recordTimestamps: boolean;
 
@@ -1831,7 +1826,9 @@ export interface Base
           >)
       | null,
   ): SerializedJsonRecord<S, O>;
+  /** @internal */
   _touchAttrNames: Set<string> | null;
+  /** @internal */
   _skipDirtyTracking: boolean | null;
   /** @internal */
   _markedForDestruction: boolean;

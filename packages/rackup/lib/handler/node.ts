@@ -1,5 +1,6 @@
 import {
   EOFError,
+  File,
   exit,
   getHttpAsync,
   stderr,
@@ -37,6 +38,7 @@ import {
 import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrails/rack";
 import { Handler } from "../handler.js";
 import { Cluster } from "../cluster.js";
+import { DSL } from "../dsl.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -46,6 +48,8 @@ export interface Options {
   Host?: string;
   /** @noRailsEquivalent PERMANENT */
   persistentTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
+  config?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -135,6 +139,22 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
+    if (Cluster.workerIndex() === null) {
+      const path = File.expandPath("config/puma.ts");
+      if (await File.isExistAsync(path)) {
+        const dsl = new DSL();
+        await dsl.loadFrom(path);
+        if ((dsl.options.workers ?? 0) > 0) {
+          const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
+          const { config, Port, Host, persistentTimeout } = options;
+          await new Cluster(entry, {
+            ...dsl.options,
+            rackup: { config, Port, Host, persistentTimeout },
+          }).run();
+          exit();
+        }
+      }
+    }
     const handler = new Node(app);
     const http = await getHttpAsync();
     const server = http.createServer((req, res) => {

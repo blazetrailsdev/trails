@@ -12,32 +12,32 @@ interface CallbacksClass {
 }
 
 interface CallbacksClassMethodsHost {
-  setCallback(name: string, ...filterList: FilterListEntry[]): void;
+  setCallback(name: string, ...filterList: FilterListEntry[]): unknown[];
 }
 
 export class ClassMethods {
-  static beforePerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("perform", "before", ...filters);
+  static beforePerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("perform", "before", ...filters);
   }
 
-  static afterPerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("perform", "after", ...filters);
+  static afterPerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("perform", "after", ...filters);
   }
 
-  static aroundPerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("perform", "around", ...filters);
+  static aroundPerform(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("perform", "around", ...filters);
   }
 
-  static beforeEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("enqueue", "before", ...filters);
+  static beforeEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("enqueue", "before", ...filters);
   }
 
-  static afterEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("enqueue", "after", ...filters);
+  static afterEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("enqueue", "after", ...filters);
   }
 
-  static aroundEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): void {
-    this.setCallback("enqueue", "around", ...filters);
+  static aroundEnqueue(this: CallbacksClassMethodsHost, ...filters: FilterListEntry[]): unknown[] {
+    return this.setCallback("enqueue", "around", ...filters);
   }
 }
 
