@@ -1074,6 +1074,24 @@ describe("CI runs every tooling test suite", () => {
   // can't be read either — a stray push-event run on a feature branch. The
   // YAML stays valid, so nothing local catches it. Comments cost the same as
   // code here, so keep prose out of that step.
+  it("runs the guides typecheck for a guide-only or checker-only PR", async () => {
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const job = wf.jobs["examples-typecheck"];
+    const gate = job.steps.find((s: { id?: string }) => s.id === "gate").run as string;
+    const pattern = new RegExp(gate.match(/grep -qE '([^']+)'/)![1]);
+    for (const path of [
+      "packages/website/docs/guides/active-record-basics.md",
+      "scripts/guides-typecheck/check.ts",
+      "packages/activestorage/package.json",
+    ]) {
+      expect(pattern.test(path)).toBe(true);
+    }
+    expect(job.if).toBeUndefined();
+    expect(job.steps.some((s: { run?: string }) => s.run?.includes("pnpm guides:typecheck"))).toBe(
+      true,
+    );
+  });
+
   it("keeps the changes-job filter script clear of the Actions expression limit", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");

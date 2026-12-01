@@ -10,7 +10,8 @@ Type-checks every ` ```ts ` / ` ```typescript ` code block under
 - Syntax errors.
 
 Runs in CI as a step of the Examples Type Check job, on every PR that
-touches `packages/`, `examples/` or `scripts/guides-typecheck/`, and on main. Run locally with:
+touches `packages/`, `examples/` or `scripts/guides-typecheck/`, and on
+main. Run locally with:
 
 ```sh
 pnpm build && pnpm guides:typecheck
