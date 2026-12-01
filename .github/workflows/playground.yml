@@ -14,14 +14,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # webkit runs only when the PR touches packages/website/; the trailties
+  # generator and template paths above, and examples/browser-sqlite, get the
+  # chromium leg alone. A diff that cannot be read runs both.
+  browsers:
+    name: Playground browsers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: pick
+        run: |
+          set -euo pipefail
+          # --no-renames: a file moved out of packages/website/ still lists its old path.
+          if files=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
+            ! grep -qE '^packages/website/' <<<"$files"; then
+            echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["chromium","webkit"]' >> "$GITHUB_OUTPUT"
+          fi
+
   smoke:
     name: Playground smoke (${{ matrix.browser }})
+    needs: browsers
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        browser: ${{ fromJSON(needs.browsers.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
