@@ -394,7 +394,7 @@ export class DeleteRestrictionError extends ActiveRecordError {
   }
 }
 
-/** @noRailsEquivalent CONVERGEABLE sync-collection-mass-assignment-refuses-rails-replace */
+/** @noRailsEquivalent PERMANENT */
 export class CollectionPersistedAssignmentError extends ActiveRecordError {
   constructor(association: string) {
     super(
@@ -407,7 +407,7 @@ export class CollectionPersistedAssignmentError extends ActiveRecordError {
   }
 }
 
-/** @noRailsEquivalent CONVERGEABLE sync-collection-mass-assignment-refuses-rails-replace */
+/** @noRailsEquivalent PERMANENT */
 export class CollectionIdsAssignmentError extends ActiveRecordError {
   constructor(association: string) {
     const idsName = `${singularize(association)}Ids`;

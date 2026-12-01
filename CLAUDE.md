@@ -1372,6 +1372,11 @@ ratified here so no port re-derives them.
   reads `GC.stat(:total_allocated_objects)`, which only grows. V8's heap
   statistics report occupancy, which a collection lowers. `nowAllocations`
   answers 0, the arm Rails takes where `GC.stat` has no such key.
+- **Cumulative GC time.** `Event#now_gc` (`instrumenter.rb:219-227`) reads
+  `GC.total_time`. Node delivers `gc` performance entries only after the event
+  loop turns, so a read at `start!` and `finish!` of a synchronous block always
+  differs by 0. `nowGc` answers 0, the arm Rails takes without
+  `GC.total_time`. Ruled by the operator on 2026-12-01.
 - **Arity -1.** `Function.length` cannot express a method that takes any number
   of arguments, so an assertion on `arity == -1` is dropped.
 - **The errno behind a failed `IO#noecho`.** Node exposes termios only as
