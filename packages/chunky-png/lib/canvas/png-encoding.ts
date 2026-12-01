@@ -10,12 +10,10 @@ import type { Canvas } from "../canvas.js";
 import { End, Header, ImageData, type ChunkIO } from "../chunk.js";
 import { Color } from "../color.js";
 import { Datastream } from "../datastream.js";
-import type { Palette } from "../palette.js";
 import { ChunkyPNG } from "../namespaces.js";
 
 declare module "../canvas.js" {
   interface Canvas {
-    encodingPalette: Palette | null;
     write: (typeof PNGEncoding)["write"];
     save: (typeof PNGEncoding)["save"];
     toBlob: (typeof PNGEncoding)["toBlob"];

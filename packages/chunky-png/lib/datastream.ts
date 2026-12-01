@@ -1,4 +1,4 @@
-import { File, pack, StringIO } from "@blazetrails/ruby-compat";
+import { type Enumerator, File, pack, StringIO, toEnum } from "@blazetrails/ruby-compat";
 import type { Base, ChunkIO, End, Header, ImageData, Palette, Transparency } from "./chunk.js";
 
 export class Datastream {
@@ -33,10 +33,8 @@ export class Datastream {
     return block(this.endChunk!);
   }
 
-  chunks(): Base[] {
-    const chunks: Base[] = [];
-    this.eachChunk((chunk) => chunks.push(chunk));
-    return chunks;
+  chunks(): Enumerator<Base> {
+    return toEnum<Base>(this, "eachChunk");
   }
 
   metadata(): Record<string, unknown> {
