@@ -64,7 +64,7 @@ export const Loofah: LoofahModule = {
   },
 
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment {
-    return Loofah.xmlFragment(stringOrIo).scrubBang(method) as XmlDocumentFragment;
+    return Loofah.xmlFragment(stringOrIo).scrubBang(method);
   },
 
   removeExtraneousWhitespace(string: string): string {

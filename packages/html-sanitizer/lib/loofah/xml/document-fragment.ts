@@ -1,10 +1,9 @@
 import { XML } from "@blazetrails/nokogiri";
 
-import type { ScrubBehavior } from "../concerns.js";
 import { Document } from "./document.js";
 
 export class DocumentFragment extends XML.DocumentFragment {
-  declare scrubBang: (typeof ScrubBehavior.Node)["scrubBang"];
+  declare scrubBang: (scrubber: unknown) => this;
 
   /** @missingRailsCall encoding — PERMANENT */
   static override parse(tags: string | null): DocumentFragment {
