@@ -1,5 +1,6 @@
 import {
   EOFError,
+  IOError,
   exit,
   getHttpAsync,
   stderr,
@@ -9,6 +10,10 @@ import {
   TCPSocket,
   Queue,
   Thread,
+  Process,
+  rbFSleep,
+  rbForkPayload,
+  rbForkedPipe,
   rbObjAsString,
   rbProcCall,
   trap,
@@ -209,6 +214,21 @@ export class Node {
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : options.Port;
         stdout.write(`* Listening on http://${host}:${port}\n`);
+        const { workerCheckInterval } = (rbForkPayload() ?? {}) as { workerCheckInterval?: number };
+        if (workerCheckInterval != null) {
+          const [, io] = rbForkedPipe(0);
+          new Thread(async () => {
+            for (;;) {
+              try {
+                io.write(`p${Process.pid}\n`);
+              } catch (error) {
+                if (error instanceof IOError) break;
+                throw error;
+              }
+              await rbFSleep(workerCheckInterval);
+            }
+          });
+        }
         resolve(server);
       });
     });
