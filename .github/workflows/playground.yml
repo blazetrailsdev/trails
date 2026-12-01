@@ -54,8 +54,44 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Restore the browser's apt packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/playwright-apt
+          key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-
       - run: pnpm exec tsc --build tsconfig.json
-      - run: pnpm --filter @blazetrails/website exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Install the browser and its apt packages
+        id: install
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          store=$HOME/playwright-apt
+          mkdir -p "$store"
+          before=$(ls "$store" | sha256sum)
+          sudo cp -n "$store"/*.deb /var/cache/apt/archives/ 2>/dev/null || true
+          printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'DPkg::Lock::Timeout "60";' |
+            sudo tee /etc/apt/apt.conf.d/99playwright >/dev/null
+          status=1
+          for attempt in 1 2 3; do
+            if timeout 240 pnpm --filter @blazetrails/website exec playwright install --with-deps "$BROWSER"; then
+              status=0
+              break
+            fi
+            echo "attempt $attempt failed or timed out; retrying" >&2
+            sudo pkill -x apt-get || true
+            sleep 5
+          done
+          cp -n /var/cache/apt/archives/*.deb "$store"/ 2>/dev/null || true
+          [ "$(ls "$store" | sha256sum)" = "$before" ] || echo "changed=true" >>"$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Save the browser's apt packages
+        if: ${{ !cancelled() && steps.install.outputs.changed == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/playwright-apt
+          key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
       - run: pnpm --filter @blazetrails/website run playground:smoke
         env:
           BROWSER: ${{ matrix.browser }}
