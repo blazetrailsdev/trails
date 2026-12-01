@@ -1,4 +1,5 @@
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import { BlobServiceClient, StorageSharedKeyCredential } from "@azure/storage-blob";
 import { Storage } from "@google-cloud/storage";
 
 const s3 = new S3Client({
@@ -7,9 +8,23 @@ const s3 = new S3Client({
   region: "us-east-1",
   credentials: { accessKeyId: "trails", secretAccessKey: "trails-secret" },
 });
+const azure = new BlobServiceClient(
+  "http://127.0.0.1:10000/devstoreaccount1",
+  new StorageSharedKeyCredential(
+    "devstoreaccount1",
+    "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==",
+  ),
+);
 const gcs = new Storage({ apiEndpoint: "http://localhost:4443", projectId: "trails" });
 
 for (const bucket of ["trails-private", "trails-public"]) {
   await s3.send(new CreateBucketCommand({ Bucket: bucket }));
   await gcs.createBucket(bucket);
 }
+await azure.createContainer("trails-private");
+await azure.createContainer("trails-public", { access: "blob" });
+
+const probe = azure.getContainerClient("trails-private").getAppendBlobClient("append-probe");
+await probe.create();
+await probe.appendBlock(new Uint8Array(5 * 1024 * 1024), 5 * 1024 * 1024);
+await probe.delete();
