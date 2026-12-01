@@ -73,6 +73,10 @@ jobs:
           sudo cp -n "$store"/*.deb /var/cache/apt/archives/ 2>/dev/null || true
           printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'DPkg::Lock::Timeout "60";' |
             sudo tee /etc/apt/apt.conf.d/99playwright >/dev/null
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\tpriority:%s\n' https://mirrors.edge.kernel.org/ubuntu/ 1 http://archive.ubuntu.com/ubuntu/ 2 |
+              sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
           status=1
           for attempt in 1 2 3; do
             if timeout 240 pnpm --filter @blazetrails/website exec playwright install --with-deps "$BROWSER"; then
