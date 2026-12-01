@@ -19,25 +19,11 @@ import {
   isPresent,
 } from "@blazetrails/activesupport";
 import { schemaFormat } from "./active-record.js";
-import { ActiveRecordError } from "./errors.js";
 import { ActiveRecord } from "./namespaces.js";
-import type { Base } from "./base.js";
 import type {
   CheckConstraintDefinition,
   IndexDefinition,
 } from "./connection-adapters/abstract/schema-definitions.js";
-
-let _base: typeof Base | undefined;
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
-}
 
 export interface SchemaDumperConfig {
   tableNamePrefix?: string | null;
@@ -83,8 +69,8 @@ export abstract class SchemaDumper {
     }
     obj._options = options;
     obj._ignoreTables = [
-      baseClass().schemaMigrationsTableName,
-      baseClass().internalMetadataTableName,
+      ActiveRecord.Base.schemaMigrationsTableName,
+      ActiveRecord.Base.internalMetadataTableName,
       (obj.constructor as typeof SchemaDumper).ignoreTables,
     ].flat();
     return obj;
@@ -132,9 +118,9 @@ export abstract class SchemaDumper {
   }
 
   static async dump<S extends IO | StringIO = IO>(
-    pool: ConnectionPool = baseClass().connectionPool(),
+    pool: ConnectionPool = ActiveRecord.Base.connectionPool(),
     stream: S = STDOUT as S,
-    config: SchemaDumperConfig = baseClass(),
+    config: SchemaDumperConfig = ActiveRecord.Base,
   ): Promise<S> {
     await pool.withConnection(async (connection) => {
       await (await connection.createSchemaDumper(this.generateOptions(config))).dump(stream);

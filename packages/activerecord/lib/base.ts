@@ -36,12 +36,6 @@ import { Relation } from "./relation.js";
 import "./relation.js";
 import { DelegateCache } from "./relation/delegation.js";
 import { ActiveRecord } from "./namespaces.js";
-import { _registerBase as _registerBaseWithQueryCache } from "./query-cache.js";
-import { _registerBase as _registerBaseWithSchemaMigration } from "./schema-migration.js";
-import { _registerBase as _registerBaseWithInternalMetadata } from "./internal-metadata.js";
-import { _registerBase as _registerBaseWithSchemaDumper } from "./schema-dumper.js";
-import { _registerBase as _registerBaseWithAsynchronousQueriesTracker } from "./asynchronous-queries-tracker.js";
-import { _registerBase as _registerBaseWithDatabaseStatements } from "./connection-adapters/abstract/database-statements.js";
 import {
   discriminateClassForRecord as _discriminateClassForRecord,
   stiName,
@@ -64,9 +58,7 @@ import {
   AutosaveAssociation,
   computePrimaryKey as _computePrimaryKey,
   _ensureNoDuplicateErrors as _autosaveEnsureNoDuplicateErrors,
-  _registerAssociationBuilderExtension,
 } from "./autosave-association.js";
-import { Association as AssociationBuilder } from "./associations/builder/association.js";
 import {
   isValid as validationsIsValid,
   defaultValidationContext,
@@ -2394,7 +2386,6 @@ extend(Base, _StoreClassMethods);
 extend(Base, _AggregationsClassMethods);
 extend(Base, { loadSchemaBang: CounterCache.loadSchemaBang });
 extend(Base, { loadSchemaBang: _EncryptableRecord.loadSchemaBang });
-_registerAssociationBuilderExtension(AssociationBuilder.extensions);
 
 for (const [name, fn] of [
   [
@@ -2551,10 +2542,3 @@ Table.engine = {
     return Base.connectionPool().withConnectionSync(block);
   },
 };
-
-_registerBaseWithQueryCache(Base);
-_registerBaseWithSchemaMigration(Base);
-_registerBaseWithInternalMetadata(Base);
-_registerBaseWithSchemaDumper(Base);
-_registerBaseWithAsynchronousQueriesTracker(Base);
-_registerBaseWithDatabaseStatements(Base);

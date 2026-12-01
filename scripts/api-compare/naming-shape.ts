@@ -37,10 +37,25 @@ function pairsWith(rubyName: string, tsName: string): boolean {
   return rubyMethodToTs(rubyName)?.includes(tsName) === true;
 }
 
-/** First-match precedence, in the RFC's table order. */
+const COUNTERPART_SHAPES: ReadonlySet<NameShape> = new Set([
+  "rails-underscore",
+  "ivar",
+  "private-helper",
+]);
+
+/**
+ * First-match precedence, in the RFC's table order. A receipt on a name that
+ * pairs with a Ruby counterpart is `receipted-counterpart`: the receipt claims
+ * no Rails equivalent where one exists (operator ruling, 2026-12-01).
+ */
 export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
+  if (decl.noRailsEquivalent === undefined) return unreceiptedShape(decl, ruby);
+  const paired = unreceiptedShape(decl, ruby);
+  return COUNTERPART_SHAPES.has(paired) ? "receipted-counterpart" : "receipted";
+}
+
+function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   const { name } = decl;
-  if (decl.noRailsEquivalent !== undefined) return "receipted";
   const leading = name.startsWith("_");
   if (leading) {
     if (

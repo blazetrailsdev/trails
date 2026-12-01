@@ -19,7 +19,10 @@ export class BatchEnumerator<T extends BatchRelation> {
   private _cursor: string[];
   private _order: ":asc" | ":desc" | (":asc" | ":desc")[];
   private _useRanges: boolean | null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _generator!: () => AsyncGenerator<T>;
 
   constructor({

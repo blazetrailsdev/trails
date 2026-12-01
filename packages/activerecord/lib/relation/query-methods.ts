@@ -197,7 +197,10 @@ export interface QueryMethodsHost {
   whereClause: WhereClause;
   havingClause: WhereClause;
   fromClause: FromClause;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   */
   _fromLimitedIds: [from: object, ids: unknown[]] | null;
   includesValues: AssociationSpec[];
   eagerLoadValues: AssociationSpec[];

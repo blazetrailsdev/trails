@@ -9,7 +9,7 @@ import { awaitingAssignment } from "@blazetrails/activemodel";
 export class SingularAssociation extends Association<Base> {
   override reset(): void {
     super.reset();
-    this._writeTargetStore(null);
+    this._target = null;
   }
 
   writer(record: Base | null): Base | null | Promise<Base | null> {

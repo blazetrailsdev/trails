@@ -196,7 +196,10 @@ export interface SchemaHost {
   _columnsHash?: Record<string, Column>;
   /** @internal */
   _columns?: any[];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   */
   _returningColumnsForInsertCache?: string[];
   /** @internal */
   _attributesBuilder?: any;
