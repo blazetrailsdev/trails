@@ -548,6 +548,11 @@ function instantiated(
   const visit = (inner: ts.Node): void => {
     if (
       ts.isCallExpression(inner) &&
+      !(
+        inner.getSourceFile() === fn.getSourceFile() &&
+        inner.pos >= fn.pos &&
+        inner.end <= fn.end
+      ) &&
       checker.getSymbolAtLocation(inner.expression) === callee &&
       inner.arguments[index] !== undefined
     ) {

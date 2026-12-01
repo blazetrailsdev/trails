@@ -36,6 +36,23 @@ export class ArticlesController {
     this.respond(listed);
   }
 
+  plain(): void {
+    this.present(updated);
+  }
+
+  present(body: typeof updated): void {
+    this.render({ json: body });
+  }
+
+  recursive(): void {
+    this.repeat(updated, 1);
+  }
+
+  repeat<T>(body: T, times: number): void {
+    if (times > 0) this.repeat(body, times - 1);
+    this.render({ json: body });
+  }
+
   chained(): void {
     this.relay(shown);
   }
