@@ -486,7 +486,14 @@ type TrailsTsc = typeof import("@blazetrails/trails-tsc");
 
 async function importTrailsTsc(): Promise<TrailsTsc | undefined> {
   const specifier = "@blazetrails/trails-tsc";
-  return (import(specifier) as Promise<TrailsTsc>).catch(() => undefined);
+  return (import(specifier) as Promise<TrailsTsc>).catch((error: unknown) => {
+    const missing =
+      error instanceof Error &&
+      (error as { code?: unknown }).code === "ERR_MODULE_NOT_FOUND" &&
+      error.message.includes(`'${specifier}'`);
+    if (missing) return undefined;
+    throw error;
+  });
 }
 
 async function loadTseSourceMaps(
