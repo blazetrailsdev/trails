@@ -603,6 +603,51 @@ describe("MailerPreviewsTest", { concurrent: true, timeout: 120_000 }, () => {
     );
   });
 
+  it("locale menu selects correct option", async () => {
+    await t.appFile(
+      "config/initializers/available-locales.ts",
+      `
+        import { Trails } from "@blazetrails/trailties";
+        Trails.application!.configure(function () {
+          this.config.i18n.availableLocales = ["en", "ja"];
+        });
+      `,
+    );
+
+    await t.mailer("notifier", mailerSource("Notifier", `${FROM} ${FOO}`));
+
+    await t.htmlTemplate("notifier/foo", "<p>Hello, World!</p>");
+
+    await t.textTemplate("notifier/foo", "Hello, World!");
+
+    await t.mailerPreview(
+      "notifier",
+      previewSource("NotifierPreview", "foo() { return TopLevel.Notifier.foo(); }"),
+    );
+
+    await t.app("development");
+
+    await t.get("/trails/mailers/notifier/foo.html");
+    expect(t.lastResponse().status).toBe(200);
+    expect(t.lastResponse().body).toMatch('<option selected value="locale=en">en');
+    expect(t.lastResponse().body).toMatch('<option  value="locale=ja">ja');
+
+    await t.get("/trails/mailers/notifier/foo.html?locale=ja");
+    expect(t.lastResponse().status).toBe(200);
+    expect(t.lastResponse().body).toMatch('<option  value="locale=en">en');
+    expect(t.lastResponse().body).toMatch('<option selected value="locale=ja">ja');
+
+    await t.get("/trails/mailers/notifier/foo.txt");
+    expect(t.lastResponse().status).toBe(200);
+    expect(t.lastResponse().body).toMatch('<option selected value="locale=en">en');
+    expect(t.lastResponse().body).toMatch('<option  value="locale=ja">ja');
+
+    await t.get("/trails/mailers/notifier/foo.txt?locale=ja");
+    expect(t.lastResponse().status).toBe(200);
+    expect(t.lastResponse().body).toMatch('<option  value="locale=en">en');
+    expect(t.lastResponse().body).toMatch('<option selected value="locale=ja">ja');
+  });
+
   it("preview does not leak I18n global setting changes", async () => {
     await I18n.withLocale("en", async () => {
       await t.get("/trails/mailers/notifier/foo.txt?locale=ja");

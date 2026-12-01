@@ -38,6 +38,21 @@ const signIn = await request("POST", "/session", {
 const cookie = signIn.headers["set-cookie"].split(";")[0];
 const sessionsAfterSignIn = await Session.count();
 
+const { ActionMailer } = await import("@blazetrails/actionmailer");
+const { ActiveJob } = await import("@blazetrails/activejob");
+(ActiveJob.Base.queueAdapter as any).performEnqueuedJobs = true;
+const resetBody = "email_address=one%40example.com";
+const reset = await request("POST", "/passwords", {
+  CONTENT_TYPE: "application/x-www-form-urlencoded",
+  CONTENT_LENGTH: String(resetBody.length),
+  "rack.input": new StringIO(resetBody),
+});
+const deliveries = ActionMailer.Base.deliveries.map((mail: any) => ({
+  to: mail.to(),
+  from: mail.from(),
+  subject: mail.subject(),
+}));
+
 const anonymous = await request("DELETE", "/session");
 const sessionsAfterAnonymous = await Session.count();
 
@@ -46,6 +61,8 @@ const signOut = await request("DELETE", "/session", { HTTP_COOKIE: cookie });
 console.log(
   JSON.stringify({
     signIn,
+    reset,
+    deliveries,
     sessionsAfterSignIn,
     anonymous,
     sessionsAfterAnonymous,
@@ -90,6 +107,11 @@ describe("AuthenticationGenerator in a generated app", () => {
           encoding: "utf8",
           env: { PATH: "", TRAILS_ENV: "test" },
         });
+      const views = node([
+        path.resolve(PACKAGE_DIR, "../trails-tsc/bin/trails-tsc-views.js"),
+        ...["build", "--views", "app/views"],
+      ]);
+      expect(views.status).toBe(0);
       const migrate = node([path.join(app, "bin", "trails"), "db:migrate"]);
       expect(migrate.status).toBe(0);
 
@@ -104,6 +126,12 @@ describe("AuthenticationGenerator in a generated app", () => {
       const expires = /expires=([^;]+)/.exec(result.signIn.headers["set-cookie"])![1];
       expect(new Date(expires).getUTCFullYear()).toBeGreaterThan(new Date().getUTCFullYear() + 19);
       expect(result.sessionsAfterSignIn).toBe(1);
+
+      expect(result.reset.status).toBe(302);
+      expect(result.reset.headers.location).toBe("http://example.com/session/new");
+      expect(result.deliveries).toEqual([
+        { to: ["one@example.com"], from: ["from@example.com"], subject: "Reset your password" },
+      ]);
 
       expect(result.anonymous.status).toBe(302);
       expect(result.anonymous.headers.location).toBe("http://example.com/session/new");
