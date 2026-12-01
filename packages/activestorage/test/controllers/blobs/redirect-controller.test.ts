@@ -135,6 +135,16 @@ describe("ActiveStorage::Blobs::RedirectControllerWithOpenRedirectTest", () => {
     });
   });
 
+  it.skipIf(!SERVICE_CONFIGURATIONS.azure)("showing existing blob stored in azure", async () => {
+    await withRaiseOnOpenRedirects("azure", async () => {
+      const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "azure" });
+
+      await t.get(t.integrationSession.trailsStorageRedirectUrl(blob));
+
+      t.assertRedirectedTo(/racecar\.jpg/);
+    });
+  });
+
   it.skipIf(!SERVICE_CONFIGURATIONS.gcs)("showing existing blob stored in gcs", async () => {
     await withRaiseOnOpenRedirects("gcs", async () => {
       const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "gcs" });

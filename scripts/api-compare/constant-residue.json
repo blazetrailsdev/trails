@@ -674,7 +674,7 @@
     }
   },
   "activestorage": {
-    "rows": 92,
+    "rows": 93,
     "excluded": [],
     "unwalked": [
       "attached/changes.ts::Changes",

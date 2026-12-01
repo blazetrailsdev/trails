@@ -18,6 +18,7 @@ export const FIXTURE_DATA = Uint8Array.from(
 
 export function SharedServiceTests<T extends Service>(
   SERVICE: T | Promise<T>,
+  { emulatorGaps = [] }: { emulatorGaps?: string[] } = {},
 ): {
   service: T;
   key: string;
@@ -58,21 +59,24 @@ export function SharedServiceTests<T extends Service>(
     }
   });
 
-  it("uploading without integrity", async () => {
-    const key = base58(24);
-    const data = "Something else entirely!";
-    try {
-      await expect(
-        ctx.service.upload(key, new StringIO(data), {
-          checksum: OpenSSL.Digest.MD5.base64digest("bad data"),
-        }),
-      ).rejects.toThrow(IntegrityError);
+  it.skipIf(emulatorGaps.includes("uploading without integrity"))(
+    "uploading without integrity",
+    async () => {
+      const key = base58(24);
+      const data = "Something else entirely!";
+      try {
+        await expect(
+          ctx.service.upload(key, new StringIO(data), {
+            checksum: OpenSSL.Digest.MD5.base64digest("bad data"),
+          }),
+        ).rejects.toThrow(IntegrityError);
 
-      expect(await ctx.service.isExist(key)).toBe(false);
-    } finally {
-      await ctx.service.delete(key);
-    }
-  });
+        expect(await ctx.service.isExist(key)).toBe(false);
+      } finally {
+        await ctx.service.delete(key);
+      }
+    },
+  );
 
   it("uploading with integrity and multiple keys", async () => {
     const key = base58(24);
