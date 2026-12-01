@@ -35,7 +35,10 @@ export class Trailtie {
   declare static initializersFor: InitializableClass["initializersFor"];
   declare static initializer: InitializableClass["initializer"];
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE trailtie-subclasses-replaces-registry
+   */
   static readonly _registry: Array<typeof Trailtie> = [];
 
   protected _config?: Configuration;

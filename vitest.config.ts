@@ -180,6 +180,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/core-ext/date-time/calculations.ts",
   ),
+  "@blazetrails/activesupport/core-ext/time/conversions": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/core-ext/time/conversions.ts",
+  ),
   "@blazetrails/activesupport/core-ext/date-time/conversions": path.resolve(
     __dirname,
     "packages/activesupport/lib/core-ext/date-time/conversions.ts",

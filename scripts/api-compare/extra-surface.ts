@@ -595,6 +595,12 @@ export interface TaggedEntry {
    * make.
    */
   fileLevel?: boolean;
+  /**
+   * True on a `_`-prefixed member: its tag is the receipt
+   * CLAUDE.md § "A `?` or `_` in a name" rule 2(e) requires, read by
+   * `parity:api:naming-shape`, so it is never stale here.
+   */
+  namingShapeReceipt?: boolean;
 }
 
 /**
@@ -766,6 +772,7 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
     name: string,
     reason: string | undefined,
     inherited = false,
+    namingShapeReceipt = false,
   ): void => {
     if (reason === undefined) return;
     const entry: TaggedEntry = {
@@ -774,6 +781,7 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
       name,
       reason,
       ...(inherited ? { inherited } : {}),
+      ...(namingShapeReceipt ? { namingShapeReceipt } : {}),
     };
     const key = allowKeyOf(entry);
     if (seen.has(key)) return;
@@ -781,7 +789,14 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
     out.push(entry);
   };
   const pushMethod = (pkg: string, tsFile: string, m: MethodInfo): void =>
-    push(pkg, tsFile, m.name, m.noRailsEquivalent, m.noRailsEquivalentInherited === true);
+    push(
+      pkg,
+      tsFile,
+      m.name,
+      m.noRailsEquivalent,
+      m.noRailsEquivalentInherited === true,
+      m.name.startsWith("_"),
+    );
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     for (const container of [tsPkg.classes, tsPkg.modules]) {
       for (const c of Object.values(container)) {
@@ -3365,6 +3380,7 @@ export function buildReport(
   const staleTagged = tagged.filter(
     (e) =>
       !e.inherited &&
+      !e.namingShapeReceipt &&
       !isJsProtocolReceipt(e) &&
       scannedPkgs.has(e.package) &&
       !privatesRead.has(allowKeyOf(e)) &&

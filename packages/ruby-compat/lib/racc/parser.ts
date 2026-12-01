@@ -70,7 +70,7 @@ export abstract class Parser {
   }
 
   doParse(): unknown {
-    return this._raccDoParseRb(this._raccSetup(), false);
+    return this._raccDoParseJs(this._raccSetup(), false);
   }
 
   nextToken(): [string | false, unknown] | null | undefined {
@@ -78,7 +78,7 @@ export abstract class Parser {
   }
 
   /** @internal */
-  _raccDoParseRb(arg: RaccArg, _inDebug: boolean): unknown {
+  _raccDoParseJs(arg: RaccArg, _inDebug: boolean): unknown {
     const [actionTable, actionCheck, actionDefault, actionPointer, , , , , , , tokenTable] = arg;
 
     this._raccInitSysvars();

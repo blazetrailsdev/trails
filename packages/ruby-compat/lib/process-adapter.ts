@@ -1103,7 +1103,10 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
   };
 }
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function __INTERNAL_resetProcessAdapter_TEST_ONLY(): void {
   currentAdapter = null;
   nodeAutoRegistered = null;

@@ -189,7 +189,7 @@ export class Primitive extends ASN1Data {
   }
 
   /** @internal */
-  _contents(): Uint8Array {
+  protected _contents(): Uint8Array {
     return this.value as Uint8Array;
   }
 
@@ -203,7 +203,7 @@ export class Primitive extends ASN1Data {
   }
 
   /** @internal */
-  _constructedBit(): number {
+  protected _constructedBit(): number {
     return 0;
   }
 }
@@ -214,11 +214,11 @@ export class Primitive extends ASN1Data {
  * @noRailsEquivalent PERMANENT
  */
 export class Constructive extends Primitive {
-  override _contents(): Uint8Array {
+  protected override _contents(): Uint8Array {
     return _concat((this.value as ASN1Data[]).map((v) => v.toDer()));
   }
 
-  override _constructedBit(): number {
+  protected override _constructedBit(): number {
     return 0x20;
   }
 }
@@ -231,7 +231,7 @@ export class Constructive extends Primitive {
 export class ASN1Integer extends Primitive {
   static override readonly UNIVERSAL_TAG = 2;
 
-  override _contents(): Uint8Array {
+  protected override _contents(): Uint8Array {
     return _encodeInteger(this.value as BN | bigint | number);
   }
 }
@@ -256,7 +256,7 @@ export class BitString extends Primitive {
   /** @noRailsEquivalent PERMANENT */
   unusedBits = 0;
 
-  override _contents(): Uint8Array {
+  protected override _contents(): Uint8Array {
     return _concat([Uint8Array.of(this.unusedBits), this.value as Uint8Array]);
   }
 }
@@ -269,7 +269,7 @@ export class BitString extends Primitive {
 export class ObjectId extends Primitive {
   static override readonly UNIVERSAL_TAG = 6;
 
-  override _contents(): Uint8Array {
+  protected override _contents(): Uint8Array {
     return _encodeOid(this.value as string);
   }
 
@@ -292,7 +292,7 @@ export class ObjectId extends Primitive {
 export class ASN1Null extends Primitive {
   static override readonly UNIVERSAL_TAG = 5;
 
-  override _contents(): Uint8Array {
+  protected override _contents(): Uint8Array {
     return new Uint8Array(0);
   }
 }

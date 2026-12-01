@@ -64,9 +64,15 @@ export class Trails {
   declare static eagerLoadBang: () => Promise<void>;
   declare static autoload: (constName: string, path?: string | null) => void;
   declare static eagerAutoload: (block: () => void) => void;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare static _autoloads?: Record<string, () => Promise<string>>;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-extracts-railties-lib-rails-rb
+   */
   declare static _eagerloadedConstants?: string[] | null;
 
   static loadPath: Record<string, () => Promise<unknown>> = {
@@ -205,7 +211,10 @@ export function _resetEnv(): void {
   _env = undefined;
 }
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function _resetTrailsEnv(): void {
   _resetEnv();
   _backtraceCleaner = undefined;

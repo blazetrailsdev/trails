@@ -973,7 +973,11 @@ class ApiExtractor
       line: @current_line,
     }
     record_body_facts(method_info, node[3], find_params(node), fqn)
-    collect_assigned_ivars(node[3], @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new))
+    collect_assigned_ivars(
+      node[3],
+      @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new),
+      target[:classIvars] ||= Set.new,
+    )
     record_included_hook_mixins(target, node[3], find_params(node)) if @in_sclass && name == "included"
     if INLINED_HOOKS.include?(name) || (@modules[fqn] && !@in_sclass)
       @def_end_lines ||= DefEndLines.new(@source).tap(&:parse).ends
@@ -5559,14 +5563,16 @@ class ApiExtractor
     nil
   end
 
-  def collect_assigned_ivars(node, out)
+  def collect_assigned_ivars(node, out, cvars = nil)
     return unless node.is_a?(Array)
     if node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@ivar
       out << node[1][1].delete_prefix("@")
+    elsif cvars && node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@cvar
+      cvars << node[1][1].delete_prefix("@@")
     elsif node[0] == :method_add_arg && (name = self_ivar_set_target(node))
       out << name
     end
-    node.each { |child| collect_assigned_ivars(child, out) if child.is_a?(Array) }
+    node.each { |child| collect_assigned_ivars(child, out, cvars) if child.is_a?(Array) }
   end
 
   def self_ivar_set_target(node)

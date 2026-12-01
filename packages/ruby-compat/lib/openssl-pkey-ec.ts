@@ -209,7 +209,10 @@ function _unpem(text: string): { label: string; der: Uint8Array } | null {
  * @noRailsEquivalent PERMANENT
  */
 export class Group {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   readonly _curve: Curve;
 
   /** @noRailsEquivalent PERMANENT */
@@ -265,7 +268,10 @@ export class Group {
 export class Point {
   /** @noRailsEquivalent PERMANENT */
   readonly group: Group;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   readonly _point: Affine;
 
   /** @noRailsEquivalent PERMANENT */
@@ -361,7 +367,7 @@ export class EC {
   }
 
   /** @internal */
-  static _fromDer(der: Uint8Array): EC {
+  protected static _fromDer(der: Uint8Array): EC {
     let node: ASN1Data;
     try {
       node = ASN1.decode(der);

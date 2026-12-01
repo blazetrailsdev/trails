@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, onTestFinished, describe, expect, it } from "vitest";
 import { assertMatch, assertRaise } from "@blazetrails/activesupport/testing/assertions";
 import { toFs } from "@blazetrails/activesupport/core-ext/date/conversions";
 import { toFs as dateTimeToFs } from "@blazetrails/activesupport/core-ext/date-time/conversions";
 import { DateTime } from "@blazetrails/date";
+import { freezeTime, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { Base } from "@blazetrails/activerecord";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
@@ -109,6 +110,8 @@ describe("GeneratedAttributeTest", () => {
   });
 
   it("default value is datetime", () => {
+    freezeTime();
+    onTestFinished(() => travelBack());
     for (const attributeType of ["datetime", "timestamp", "time"]) {
       assertFieldDefaultValue(attributeType, dateTimeToFs(DateTime.now(), "db"));
     }
