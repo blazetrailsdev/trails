@@ -13,7 +13,7 @@ import { Ecdsa } from "../../lib/jwa/ecdsa.js";
 const testPkey = (name: string): InstanceType<typeof OpenSSL.PKey.EC> =>
   OpenSSL.PKey.read(
     readFileSync(join(import.meta.dirname, "..", "fixtures", "keys", name), "utf8"),
-  );
+  ) as InstanceType<typeof OpenSSL.PKey.EC>;
 
 describe("JWT::JWA::Ecdsa", () => {
   describe(".curve_by_name", () => {
