@@ -495,14 +495,10 @@ function findRenders(
         }
       }
       if (json) {
+        const instances = instantiated(checker, checker.getTypeAtLocation(json), json, helpers);
         for (const status of statuses) {
           const types = renders.get(status) ?? [];
-          for (const type of instantiated(
-            checker,
-            checker.getTypeAtLocation(json),
-            json,
-            helpers,
-          )) {
+          for (const type of instances) {
             if (!types.some((render) => render.type === type)) types.push({ type, node: json });
           }
           renders.set(status, types);
