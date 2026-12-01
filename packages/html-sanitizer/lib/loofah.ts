@@ -53,7 +53,10 @@ export const Loofah: LoofahModule = {
   },
 
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang(HTML5.DocumentFragment.parse(stringOrIo), method);
+    return ScrubBehavior.Node.scrubBang.call(
+      HTML5.DocumentFragment.parse(stringOrIo),
+      method,
+    ) as Html5DocumentFragment;
   },
 
   xmlFragment(tags: string | null): XmlDocumentFragment {
@@ -61,10 +64,10 @@ export const Loofah: LoofahModule = {
   },
 
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment {
-    return ScrubBehavior.Node.scrubBang(
+    return ScrubBehavior.Node.scrubBang.call(
       Loofah.xmlFragment(stringOrIo) as unknown as Html5DocumentFragment,
       method,
-    );
+    ) as Html5DocumentFragment;
   },
 
   removeExtraneousWhitespace(string: string): string {

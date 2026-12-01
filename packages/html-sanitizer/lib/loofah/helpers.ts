@@ -48,7 +48,7 @@ export const Helpers = {
 
   sanitize(stringOrIo: string): string {
     const loofahFragment = Loofah.html4Fragment(stringOrIo);
-    ScrubBehavior.Node.scrubBang(loofahFragment, "strip");
+    ScrubBehavior.Node.scrubBang.call(loofahFragment, "strip");
     loofahFragment.xpath("./form").each((node) => node.remove());
     return loofahFragment.toString();
   },

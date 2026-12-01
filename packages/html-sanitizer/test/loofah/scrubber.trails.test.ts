@@ -25,7 +25,7 @@ describe("Loofah::ScrubBehavior#scrub!", () => {
   test("traverses a document from its root", () => {
     const document = HTML5.Document.parse("<p>x</p>");
     const seen: string[] = [];
-    ScrubBehavior.Node.scrubBang(
+    ScrubBehavior.Node.scrubBang.call(
       document,
       new Loofah.Scrubber({}, (node) => {
         seen.push(node.name);

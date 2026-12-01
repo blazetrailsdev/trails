@@ -27,11 +27,6 @@ export {
   Unprintable,
   Whitewash,
 } from "./loofah/scrubbers.js";
-export {
-  ClassMethods as LoofahHelpersActionViewClassMethods,
-  FullSanitizer as LoofahHelpersFullSanitizer,
-  Helpers as LoofahHelpers,
-  SafeListSanitizer as LoofahHelpersSafeListSanitizer,
-} from "./loofah/helpers.js";
-export { Document as LoofahXmlDocument } from "./loofah/xml/document.js";
-export { DocumentFragment as LoofahXmlDocumentFragment } from "./loofah/xml/document-fragment.js";
+export { Helpers } from "./loofah/helpers.js";
+export { Document } from "./loofah/xml/document.js";
+export { DocumentFragment } from "./loofah/xml/document-fragment.js";

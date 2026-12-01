@@ -12,27 +12,27 @@ import { Scrubbers } from "./scrubbers.js";
 
 export const ScrubBehavior = {
   Node: {
-    scrubBang<T extends Html5Node | Html5DocumentFragment | Html5Document>(
-      self: T,
+    scrubBang(
+      this: Html5Node | Html5DocumentFragment | Html5Document,
       scrubber: unknown,
-    ): T {
+    ): Html5Node | Html5DocumentFragment | Html5Document {
       const resolved = ScrubBehavior.resolveScrubber(scrubber);
-      if (self instanceof XML.Document) {
-        const root = self.root;
+      if (this instanceof XML.Document) {
+        const root = this.root;
         if (root) resolved.traverse(root as Html5Node);
-      } else if (self instanceof XML.DocumentFragment) {
-        ScrubBehavior.NodeSet.scrubBang(self.children, resolved);
+      } else if (this instanceof XML.DocumentFragment) {
+        ScrubBehavior.NodeSet.scrubBang.call(this.children, resolved);
       } else {
-        resolved.traverse(self);
+        resolved.traverse(this);
       }
-      return self;
+      return this;
     },
   },
 
   NodeSet: {
-    scrubBang(self: NodeSet, scrubber: unknown): NodeSet {
-      for (const node of self) ScrubBehavior.Node.scrubBang(node, scrubber);
-      return self;
+    scrubBang(this: NodeSet, scrubber: unknown): NodeSet {
+      for (const node of this) ScrubBehavior.Node.scrubBang.call(node, scrubber);
+      return this;
     },
   },
 
