@@ -24,6 +24,7 @@ export class DocumentFragment extends XmlNode {
   /**
    * @inventedArm createRoot — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
+   * @inventedArm if — CONVERGEABLE html5-document-extends-xml-document-chain
    */
   constructor(
     document: XmlDocument | XmlNode,
@@ -38,6 +39,7 @@ export class DocumentFragment extends XmlNode {
         : defaultTreeAdapter.createDocumentFragment(),
       document,
     );
+    if (document.isXml()) (this.document as XmlDocument).decorate(this);
     if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);
