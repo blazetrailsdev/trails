@@ -14,6 +14,7 @@
     "types": ["node"],
     "rootDir": ".",
     "outDir": "dist",
+    "noEmit": true,
     "plugins": [
       {
         "name": "@blazetrails/trails-tsc/ts-plugin",

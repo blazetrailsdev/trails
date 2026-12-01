@@ -118,7 +118,7 @@ describe("AppGenerator (trails-only)", () => {
       { destinationRoot: tmpDir },
     ).invokeAll();
     const dockerfile = await File.readAsync(File.join(tmpDir, "my-app/Dockerfile"));
-    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build");
+    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build --no-check");
     expect(dockerfile).toContain("RUN pnpm prune --prod");
     expect(dockerfile).toContain("COPY --from=build /app/dist /app\n");
     expect(dockerfile).toContain("COPY --from=build /app/node_modules /app/node_modules\n");

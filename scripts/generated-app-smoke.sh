@@ -79,7 +79,7 @@ pnpm trails db:migrate
 pnpm build
 # As Dockerfile.tt does: copy what tsc does not emit into dist/, build its entry there, prune.
 tar --exclude=./dist --exclude=./node_modules --exclude="*.ts" -cf - . | tar -xf - -C dist
-(cd dist && ../node_modules/.bin/trails build)
+(cd dist && ../node_modules/.bin/trails build --no-check)
 pnpm prune --prod
 for dep in tsx typescript; do
   if (cd dist && node --input-type=module -e "import.meta.resolve('$dep')") 2>/dev/null; then
