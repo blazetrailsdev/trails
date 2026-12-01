@@ -275,3 +275,23 @@ export function urlHelpers(): Record<string, (...args: unknown[]) => string> {
     (...args: unknown[]) => string
   >;
 }
+
+const { Resolv } = await import("@blazetrails/ruby-compat");
+
+/** Campfire's `DnsTestHelper::WEB_PUSH_PUBLIC_TEST_IP`. */
+export const WEB_PUSH_PUBLIC_TEST_IP = "142.250.185.206";
+
+/** Campfire's `DnsTestHelper#stub_dns_resolution`: every lookup answers these addresses. */
+export function stubDnsResolution(...ips: string[]): void {
+  vi.spyOn(Resolv, "getaddresses").mockResolvedValue(ips.map(String));
+}
+
+/** Campfire's `DnsTestHelper#stub_dns_failure`: every lookup raises. */
+export function stubDnsFailure(error: new (message?: string) => Error = Resolv.ResolvError): void {
+  vi.spyOn(Resolv, "getaddresses").mockRejectedValue(new error("stubbed"));
+}
+
+/** Campfire's `DnsTestHelper#stub_web_push_dns_resolution`. */
+export function stubWebPushDnsResolution(): void {
+  stubDnsResolution(WEB_PUSH_PUBLIC_TEST_IP);
+}
