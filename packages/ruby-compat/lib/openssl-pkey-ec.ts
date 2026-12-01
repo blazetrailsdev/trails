@@ -125,7 +125,7 @@ function _mul(c: Curve, k: bigint, P: Affine): Affine {
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
  */
-function _toInt(bytes: Uint8Array): bigint {
+export function _toInt(bytes: Uint8Array): bigint {
   return new BN(bytes, 2).toI();
 }
 
@@ -133,7 +133,7 @@ function _toInt(bytes: Uint8Array): bigint {
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427
  */
-function _fixed(n: bigint, len: number): Uint8Array {
+export function _fixed(n: bigint, len: number): Uint8Array {
   const raw = new BN(n).toS(2);
   const out = new Uint8Array(len);
   out.set(raw, len - raw.length);
@@ -185,7 +185,7 @@ function _ecdh(curve: string): EcdhAdapter {
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
  */
-function _pem(label: string, der: Uint8Array): string {
+export function _pem(label: string, der: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...der));
   const lines = base64.match(/.{1,64}/g) ?? [];
   return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
@@ -195,7 +195,7 @@ function _pem(label: string, der: Uint8Array): string {
  * @internal
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
  */
-function _unpem(text: string): { label: string; der: Uint8Array } | null {
+export function _unpem(text: string): { label: string; der: Uint8Array } | null {
   const m = text.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
   if (!m) return null;
   const bin = atob(m[2].replace(/\s+/g, ""));
