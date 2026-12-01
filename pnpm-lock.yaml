@@ -2832,9 +2832,15 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../../packages/activesupport
+      '@blazetrails/addressable':
+        specifier: workspace:*
+        version: link:../../packages/addressable
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../../packages/arel
+      '@blazetrails/autolink':
+        specifier: workspace:*
+        version: link:../../packages/autolink
       '@blazetrails/bcrypt':
         specifier: workspace:*
         version: link:../../packages/bcrypt
@@ -2862,6 +2868,9 @@ importers:
       '@blazetrails/fugit':
         specifier: workspace:*
         version: link:../../packages/fugit
+      '@blazetrails/geared-pagination':
+        specifier: workspace:*
+        version: link:../../packages/geared-pagination
       '@blazetrails/globalid':
         specifier: workspace:*
         version: link:../../packages/globalid
@@ -2880,6 +2889,9 @@ importers:
       '@blazetrails/jwt':
         specifier: workspace:*
         version: link:../../packages/jwt
+      '@blazetrails/lexxy':
+        specifier: workspace:*
+        version: link:../../packages/lexxy
       '@blazetrails/libxml-ruby':
         specifier: workspace:*
         version: link:../../packages/libxml-ruby
@@ -2913,6 +2925,9 @@ importers:
       '@blazetrails/pg':
         specifier: workspace:*
         version: link:../../packages/pg
+      '@blazetrails/platform-agent':
+        specifier: workspace:*
+        version: link:../../packages/platform-agent
       '@blazetrails/raabro':
         specifier: workspace:*
         version: link:../../packages/raabro
@@ -2964,6 +2979,9 @@ importers:
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../../packages/stimulus
+      '@blazetrails/surfguard':
+        specifier: workspace:*
+        version: link:../../packages/surfguard
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../../packages/thor
@@ -2988,6 +3006,9 @@ importers:
       '@blazetrails/tzinfo':
         specifier: workspace:*
         version: link:../../packages/tzinfo
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../../packages/useragent
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets
@@ -2997,6 +3018,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../../packages/vitest-matchers
+      '@blazetrails/web-push':
+        specifier: workspace:*
+        version: link:../../packages/web-push
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../../packages/zeitwerk
