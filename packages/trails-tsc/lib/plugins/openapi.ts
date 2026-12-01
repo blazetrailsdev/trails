@@ -704,7 +704,7 @@ export async function buildOpenapi(
   const configPath = path.resolve(cwd, opts.project ?? "tsconfig.json");
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, path.dirname(configPath));
-  const plugins = await modelsPlugins(cwd);
+  const plugins = await modelsPlugins(cwd, parsed.fileNames);
   const program = createVirtualizedProgram({
     rootNames: parsed.fileNames,
     options: parsed.options,

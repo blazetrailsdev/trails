@@ -6,5 +6,6 @@ export class Post extends Base {
 export interface Post {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
+  constructor: typeof Post;
 }
 

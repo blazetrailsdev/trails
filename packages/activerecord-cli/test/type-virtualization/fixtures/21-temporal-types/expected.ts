@@ -57,5 +57,6 @@ export interface Event {
   isWillSaveChangeToDuration(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   durationChangeToBeSaved(): [import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time, import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time] | null;
   durationInDatabase(): import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time;
+  constructor: typeof Event;
 }
 

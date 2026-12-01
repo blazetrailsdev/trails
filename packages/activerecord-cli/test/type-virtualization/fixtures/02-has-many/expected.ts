@@ -7,3 +7,7 @@ export class Blog extends Base {
     this.hasMany("comments");
   }
 }
+export interface Blog {
+  constructor: typeof Blog;
+}
+

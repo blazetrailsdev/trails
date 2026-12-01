@@ -39,5 +39,6 @@ export interface Counter {
   isWillSaveChangeToUser_id(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   user_idChangeToBeSaved(): [import("@blazetrails/activerecord").PrimaryKeyValue, import("@blazetrails/activerecord").PrimaryKeyValue] | null;
   user_idInDatabase(): import("@blazetrails/activerecord").PrimaryKeyValue;
+  constructor: typeof Counter;
 }
 

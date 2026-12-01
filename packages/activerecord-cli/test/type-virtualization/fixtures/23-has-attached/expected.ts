@@ -23,6 +23,10 @@ export class User extends Base {
     this.hasManyAttached("highlights");
   }
 }
+export interface User {
+  constructor: typeof User;
+}
+
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
     withAttachedAvatar(this: import("@blazetrails/activerecord").Relation<User, boolean> | import("@blazetrails/activerecord").CollectionProxy<User>): import("@blazetrails/activerecord").Relation<User>;
