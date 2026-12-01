@@ -318,17 +318,6 @@ function gateRegex(yml: string, name: string): RegExp {
  *  its byte set and the ESLint rule's, and scripts/ci/ is carved out
  *  of the infra sweep (INFRA_CARVEOUT_RE).
  *
- *  GUIDES_PKGS_RE
- *  guides_affected gates the Guides Code Type Check job, which
- *  compiles fenced TS blocks in packages/website/docs/guides/**.
- *  Today guides only import @blazetrails/activerecord,
- *  @blazetrails/activemodel, and @blazetrails/activesupport — plus
- *  AR's transitive type deps. Confirmed via:
- *  grep -rhE "from ['\"]@blazetrails/[a-z-]+" packages/website/docs/guides
- *  scripts/guides-typecheck/ is the job's own implementation and is
- *  carved out of the infra sweep (INFRA_CARVEOUT_RE), so it must be
- *  named here or a checker-only change would stop running the checker.
- *
  *  WEBSITE_PKGS_RE
  *  website_affected gates the Website build (SvelteKit + typedoc +
  *  VitePress) and the home page hero check. Scoped to packages/website/,
@@ -948,34 +937,6 @@ describe("CI runs every tooling test suite", () => {
     expect(unmatched).toEqual([]);
   });
 
-  it("fires guides_affected only for paths that can reach the public type surface", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const gate = gateRegex(yml, "GUIDES_PKGS_RE");
-    const runGate = await gateRunner(yml);
-
-    const runs = [
-      "packages/activerecord/lib/relation.ts",
-      "packages/activemodel/lib/validations.ts",
-      "packages/website/docs/guides/active-record-basics.md",
-      "scripts/guides-typecheck/check.ts",
-    ];
-    const skips = [
-      "packages/activerecord/test/cases/relation.test.ts",
-      "packages/activerecord/test/models/topic.ts",
-      "packages/activerecord/test/fixtures/topics.yml",
-      "packages/arel/test/__snapshots__/visitors.test.ts.snap",
-      "packages/activerecord/lib/test-fixtures.ts",
-      "packages/activerecord/lib/test-fixtures/with-transactional-fixtures.ts",
-    ];
-    const fired = await Promise.all([...runs, ...skips].map((f) => runGate(f)));
-    const outcome = Object.fromEntries(
-      [...runs, ...skips].map((f, i) => [f, fired[i].guides_affected]),
-    );
-    expect(runs.filter((f) => outcome[f] !== "true")).toEqual([]);
-    expect(skips.filter((f) => outcome[f] !== "false")).toEqual([]);
-    expect(skips.filter((f) => !gate.test(f))).toEqual([]);
-  });
-
   // db_adapter_affected is the draft opt-IN for postgres-tests/maria-tests.
   // Under-firing only delays the PG/MySQL signal to the ready-for-review run,
   // but over-firing hands back the saving the deferral exists to capture, so
@@ -1087,7 +1048,6 @@ describe("CI runs every tooling test suite", () => {
     const fired = await Promise.all(paths.map((f) => runGate(f)));
     const ungated = paths.filter((_f, i) => fired[i].unit_tests_affected !== "true");
     expect(ungated).toEqual([]);
-    expect(fired.every((f) => f.guides_affected === "true")).toBe(true);
 
     const fannedOut = paths.flatMap((f, i) =>
       dependentGates.filter((gate) => fired[i][gate] !== "false").map((gate) => `${f} -> ${gate}`),
@@ -1187,42 +1147,6 @@ describe("CI runs every tooling test suite", () => {
       expect(optIn).toContain(jobClause);
       expect(deferred).toContain(aggregateClause);
     }
-  });
-
-  // guides-typecheck is off on PRs unless labelled, so its skip is the norm
-  // rather than the exception: a too-narrow aggregate clause wedges EVERY
-  // unlabelled PR on "unexpectedly skipped", and a too-wide one swallows a
-  // genuine failure on the labelled runs and on main. Job and aggregate are
-  // written at opposite polarity, so each clause is pinned on both sides.
-  it("keeps the guides-typecheck label opt-in and the ci aggregate in agreement", async () => {
-    const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const optIn = wf.jobs["guides-typecheck"].if.replace(/\s+/g, " ").trim();
-    const unlabelled = wf.jobs.ci.steps[0].env.GUIDES_UNLABELLED.replace(/\s+/g, " ");
-
-    for (const [jobClause, aggregateClause] of [
-      ["github.event_name != 'pull_request'", "github.event_name == 'pull_request'"],
-      [
-        "contains(github.event.pull_request.labels.*.name, 'run-guides')",
-        "!contains(github.event.pull_request.labels.*.name, 'run-guides')",
-      ],
-    ]) {
-      expect(optIn).toContain(jobClause);
-      expect(unlabelled).toContain(aggregateClause);
-    }
-
-    // `labeled` is what starts the run when the label goes on an open PR;
-    // without it the opt-in needs a fresh push to take effect.
-    expect(wf.on.pull_request.types).toContain("labeled");
-
-    // The relevance gate has to survive alongside the opt-in, or a labelled PR
-    // runs the job whether or not anything it compiles changed.
-    expect(optIn).toContain("needs.changes.outputs.guides_affected == 'true'");
-
-    // main / the Monday sweep / workflow_dispatch are the standing coverage
-    // that replaces the per-PR run — `changes` forces guides_affected true on
-    // all three, so the schedule trigger must stay for drift to be caught.
-    expect(Object.keys(wf.on)).toContain("schedule");
-    expect(wf.on.push.branches).toContain("main");
   });
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed

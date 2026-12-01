@@ -9,7 +9,8 @@ Type-checks every ` ```ts ` / ` ```typescript ` code block under
   when the guide is out of date).
 - Syntax errors.
 
-Runs in CI on every push. Run locally with:
+Runs in CI as a step of the Examples Type Check job, on every PR that
+touches `packages/`, `examples/` or `scripts/guides-typecheck/`, and on main. Run locally with:
 
 ```sh
 pnpm build && pnpm guides:typecheck
