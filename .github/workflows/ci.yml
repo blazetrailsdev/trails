@@ -893,9 +893,6 @@ jobs:
             fi
           fi
 
-  # Also runs the Guides Code Type Check (guide snippets vs. the published
-  # .d.ts surface), reusing this job's install and build: on its own the check
-  # is a ~5s `tsc -p`, so a PR that drifts the guides reds itself.
   examples-typecheck:
     name: Examples Type Check
     needs: changes
