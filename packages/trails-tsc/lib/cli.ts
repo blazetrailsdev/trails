@@ -76,7 +76,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         stdout.write(`trails-tsc-views: ${output} is up to date\n`);
         return 0;
       }
-      stderr.write(`trails-tsc-views: ${output} differs from the generated document:\n`);
+      stderr.write(`trails-tsc-views: ${output} differs from the generated output:\n`);
       for (const change of changes) stderr.write(`  ${change}\n`);
       return 1;
     } catch (err) {
