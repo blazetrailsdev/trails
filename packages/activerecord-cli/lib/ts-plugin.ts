@@ -287,6 +287,12 @@ function remappedLanguageService(
     ...d,
     textSpan: span(d.fileName, d.textSpan),
     ...(d.contextSpan && { contextSpan: span(d.fileName, d.contextSpan) }),
+    ...(d.originalFileName !== undefined &&
+      d.originalTextSpan && { originalTextSpan: span(d.originalFileName, d.originalTextSpan) }),
+    ...(d.originalFileName !== undefined &&
+      d.originalContextSpan && {
+        originalContextSpan: span(d.originalFileName, d.originalContextSpan),
+      }),
   });
   const locatedAll = <T extends ts.DocumentSpan>(defs: readonly T[] | undefined) =>
     defs?.map(located);
