@@ -491,9 +491,10 @@ function findRenders(
         }
       }
       if (json) {
-        const type = instantiated(checker, checker.getTypeAtLocation(json), json, method);
         const types = renders.get(status) ?? [];
-        if (!types.some((render) => render.type === type)) types.push({ type, node: json });
+        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, method)) {
+          if (!types.some((render) => render.type === type)) types.push({ type, node: json });
+        }
         renders.set(status, types);
       }
     }
@@ -508,8 +509,8 @@ function instantiated(
   type: ts.Type,
   node: ts.Node,
   method: ts.MethodDeclaration,
-): ts.Type {
-  if (!(type.flags & ts.TypeFlags.TypeParameter)) return type;
+): ts.Type[] {
+  if (!(type.flags & ts.TypeFlags.TypeParameter)) return [type];
   let fn: ts.Node | undefined = node.parent;
   while (
     fn &&
@@ -519,25 +520,24 @@ function instantiated(
   ) {
     fn = fn.parent;
   }
-  if (!fn || !ts.isArrowFunction(fn) || !ts.isVariableDeclaration(fn.parent)) return type;
+  if (!fn || !ts.isArrowFunction(fn) || !ts.isVariableDeclaration(fn.parent)) return [type];
   const index = fn.parameters.findIndex(
     (param) => param.type && checker.getTypeAtLocation(param.type) === type,
   );
   const callee = checker.getSymbolAtLocation(fn.parent.name);
-  let found: ts.Type | undefined;
+  const found: ts.Type[] = [];
   const visit = (inner: ts.Node): void => {
     if (
-      found === undefined &&
       ts.isCallExpression(inner) &&
       checker.getSymbolAtLocation(inner.expression) === callee &&
       inner.arguments[index] !== undefined
     ) {
-      found = checker.getTypeAtLocation(inner.arguments[index]);
+      found.push(checker.getTypeAtLocation(inner.arguments[index]));
     }
     ts.forEachChild(inner, visit);
   };
   if (index !== -1 && method.body) visit(method.body);
-  return found ?? type;
+  return found.length > 0 ? found : [type];
 }
 
 function statusCode(node: ts.Expression): string {

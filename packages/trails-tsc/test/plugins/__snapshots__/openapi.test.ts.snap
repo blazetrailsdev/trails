@@ -245,7 +245,17 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Article_84a09308",
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Article_84a09308",
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/Article_84a09308",
+                      },
+                      "type": "array",
+                    },
+                  ],
                 },
               },
             },

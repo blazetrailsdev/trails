@@ -28,6 +28,7 @@ export class ArticlesController {
   generic(): void {
     const respond = <T>(body: T): void => this.render({ json: body });
     respond(updated);
+    respond(listed);
   }
 
   anonymous(): void {
