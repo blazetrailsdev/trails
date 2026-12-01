@@ -521,8 +521,11 @@ function instantiated(
   type: ts.Type,
   node: ts.Node,
   helpers: ReadonlySet<ts.MethodDeclaration>,
+  seen = new Set<ts.Type>(),
 ): ts.Type[] {
   if (!(type.flags & ts.TypeFlags.TypeParameter)) return [type];
+  if (seen.has(type)) return [];
+  seen.add(type);
   let fn: ts.Node | undefined = node.parent;
   while (
     fn &&
@@ -545,26 +548,25 @@ function instantiated(
     (param) => param.type && checker.getTypeAtLocation(param.type) === type,
   );
   const found: ts.Type[] = [];
+  let called = false;
   const visit = (inner: ts.Node): void => {
     if (
       ts.isCallExpression(inner) &&
-      !(
-        inner.getSourceFile() === fn.getSourceFile() &&
-        inner.pos >= fn.pos &&
-        inner.end <= fn.end
-      ) &&
       checker.getSymbolAtLocation(inner.expression) === callee &&
       inner.arguments[index] !== undefined
     ) {
+      called = true;
       const argument = inner.arguments[index];
-      found.push(...instantiated(checker, checker.getTypeAtLocation(argument), argument, helpers));
+      found.push(
+        ...instantiated(checker, checker.getTypeAtLocation(argument), argument, helpers, seen),
+      );
     }
     ts.forEachChild(inner, visit);
   };
   if (index !== -1) {
     for (const helper of helpers) if (helper.body) visit(helper.body);
   }
-  return found.length > 0 ? found : [type];
+  return called ? found : [type];
 }
 
 function statusCode(node: ts.Expression): string {

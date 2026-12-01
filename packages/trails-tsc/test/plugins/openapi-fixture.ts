@@ -26,6 +26,7 @@ export function routeSet(): RouteSet {
     this.get("articles/generic", { to: "articles#generic" });
     this.get("articles/plain", { to: "articles#plain" });
     this.get("articles/recursive", { to: "articles#recursive" });
+    this.get("articles/mutual", { to: "articles#mutual" });
     this.get("articles/chained", { to: "articles#chained" });
     this.get("articles/helper", { to: "articles#helper" });
     this.get("articles/anonymous", { to: "articles#anonymous" });

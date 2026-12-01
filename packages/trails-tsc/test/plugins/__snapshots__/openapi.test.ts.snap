@@ -308,6 +308,23 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/articles/mutual": {
+      "get": {
+        "operationId": "articles#mutual",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/articles/plain": {
       "get": {
         "operationId": "articles#plain",

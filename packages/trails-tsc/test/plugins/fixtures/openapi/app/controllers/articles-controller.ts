@@ -53,6 +53,19 @@ export class ArticlesController {
     this.render({ json: body });
   }
 
+  mutual(): void {
+    this.ping(updated, 1);
+  }
+
+  ping<T>(body: T, times: number): void {
+    if (times > 0) this.pong(body, times - 1);
+    this.render({ json: body });
+  }
+
+  pong<U>(body: U, times: number): void {
+    if (times > 0) this.ping(body, times - 1);
+  }
+
   chained(): void {
     this.relay(shown);
   }
