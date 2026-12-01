@@ -237,6 +237,23 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/articles/chained": {
+      "get": {
+        "operationId": "articles#chained",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_9d2b2e07",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/articles/generic": {
       "get": {
         "operationId": "articles#generic",
@@ -256,6 +273,84 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                       "type": "array",
                     },
                   ],
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/helper": {
+      "get": {
+        "operationId": "articles#helper",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Article_84a09308",
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/Article_84a09308",
+                      },
+                      "type": "array",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/mutual": {
+      "get": {
+        "operationId": "articles#mutual",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/plain": {
+      "get": {
+        "operationId": "articles#plain",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/recursive": {
+      "get": {
+        "operationId": "articles#recursive",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
                 },
               },
             },

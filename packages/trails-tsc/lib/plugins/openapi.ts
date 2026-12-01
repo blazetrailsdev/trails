@@ -466,6 +466,7 @@ function findRenders(
   warnings: string[],
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
+  const helpers = new Set<ts.MethodDeclaration>([method]);
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -492,10 +493,21 @@ function findRenders(
       }
       if (json) {
         const types = renders.get(status) ?? [];
-        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, method)) {
+        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, helpers)) {
           if (!types.some((render) => render.type === type)) types.push({ type, node: json });
         }
         renders.set(status, types);
+      }
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      const helper = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
+      if (helper && ts.isMethodDeclaration(helper) && helper.body && !helpers.has(helper)) {
+        helpers.add(helper);
+        ts.forEachChild(helper.body, visit);
       }
     }
     ts.forEachChild(node, visit);
@@ -508,9 +520,12 @@ function instantiated(
   checker: ts.TypeChecker,
   type: ts.Type,
   node: ts.Node,
-  method: ts.MethodDeclaration,
+  helpers: ReadonlySet<ts.MethodDeclaration>,
+  seen = new Set<ts.Type>(),
 ): ts.Type[] {
   if (!(type.flags & ts.TypeFlags.TypeParameter)) return [type];
+  if (seen.has(type)) return [];
+  seen.add(type);
   let fn: ts.Node | undefined = node.parent;
   while (
     fn &&
@@ -520,24 +535,38 @@ function instantiated(
   ) {
     fn = fn.parent;
   }
-  if (!fn || !ts.isArrowFunction(fn) || !ts.isVariableDeclaration(fn.parent)) return [type];
+  if (!fn) return [type];
+  let callee: ts.Symbol | undefined;
+  if (ts.isArrowFunction(fn) && ts.isVariableDeclaration(fn.parent)) {
+    callee = checker.getSymbolAtLocation(fn.parent.name);
+  } else if (ts.isMethodDeclaration(fn)) {
+    callee = checker.getSymbolAtLocation(fn.name);
+  } else {
+    return [type];
+  }
   const index = fn.parameters.findIndex(
     (param) => param.type && checker.getTypeAtLocation(param.type) === type,
   );
-  const callee = checker.getSymbolAtLocation(fn.parent.name);
   const found: ts.Type[] = [];
+  let called = false;
   const visit = (inner: ts.Node): void => {
     if (
       ts.isCallExpression(inner) &&
       checker.getSymbolAtLocation(inner.expression) === callee &&
       inner.arguments[index] !== undefined
     ) {
-      found.push(checker.getTypeAtLocation(inner.arguments[index]));
+      called = true;
+      const argument = inner.arguments[index];
+      found.push(
+        ...instantiated(checker, checker.getTypeAtLocation(argument), argument, helpers, seen),
+      );
     }
     ts.forEachChild(inner, visit);
   };
-  if (index !== -1 && method.body) visit(method.body);
-  return found.length > 0 ? found : [type];
+  if (index !== -1) {
+    for (const helper of helpers) if (helper.body) visit(helper.body);
+  }
+  return called ? found : [type];
 }
 
 function statusCode(node: ts.Expression): string {
