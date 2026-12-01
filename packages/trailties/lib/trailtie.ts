@@ -37,7 +37,7 @@ export class Trailtie {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   * @noRailsEquivalent CONVERGEABLE trailtie-subclasses-replaces-registry
    */
   static readonly _registry: Array<typeof Trailtie> = [];
 

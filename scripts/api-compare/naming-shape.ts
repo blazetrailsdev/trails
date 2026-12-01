@@ -18,8 +18,6 @@ export interface RubyPairing {
   classIvars?: ReadonlySet<string>;
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
-  /** Every Ruby `_foo` in the package: a host interface types its host's `_read_attribute`. */
-  underscored?: ReadonlySet<string>;
 }
 
 export interface ShapeInput {
@@ -45,16 +43,18 @@ export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   if (decl.noRailsEquivalent !== undefined) return "receipted";
   const leading = name.startsWith("_");
   if (leading) {
-    if (/^_run[A-Z][A-Za-z]*Callbacks$/.test(name)) return "rails-underscore";
+    if (
+      (ruby.methods.has("run_callbacks") || ruby.methods.has("define_model_callbacks")) &&
+      /^_run[A-Z][A-Za-z]*Callbacks$/.test(name)
+    ) {
+      return "rails-underscore";
+    }
     for (const rubyName of ruby.methods.keys()) {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
     }
-    for (const rubyName of ruby.underscored ?? []) {
-      if (pairsWith(rubyName, name)) return "rails-underscore";
-    }
     const ivars = decl.isStatic === true ? [...ruby.ivars, ...(ruby.classIvars ?? [])] : ruby.ivars;
     for (const ivar of ivars) {
-      if (`_${snakeToCamel(ivar)}` === name) return "ivar";
+      if (`_${snakeToCamel(ivar.replace(/^_/, ""))}` === name) return "ivar";
     }
     for (const [rubyName, isPrivate] of ruby.methods) {
       if (isPrivate && !rubyName.startsWith("_") && pairsWith(rubyName, name)) {
@@ -219,24 +219,32 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * only, as Ruby sets them per class.
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
+  const everyEntity = new Map<string, ClassInfo>();
+  for (const rubyPkg of Object.values(ruby.packages)) {
+    for (const [fqn, info] of [
+      ...Object.entries(rubyPkg.modules),
+      ...Object.entries(rubyPkg.classes),
+    ]) {
+      if (!everyEntity.has(fqn)) everyEntity.set(fqn, info);
+    }
+  }
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     const rubyPkg = ruby.packages[pkg];
-    const entities = new Map<string, ClassInfo>(
+    const own = new Map<string, ClassInfo>(
       rubyPkg === undefined
         ? []
         : [...Object.entries(rubyPkg.modules), ...Object.entries(rubyPkg.classes)],
     );
+    const entities = new Map([...everyEntity, ...own]);
     const predicates = new Set<string>();
-    const underscored = new Set<string>();
-    for (const info of entities.values()) {
+    for (const info of own.values()) {
       for (const m of [...info.instanceMethods, ...info.classMethods]) {
         if (m.name.endsWith("?")) predicates.add(m.name);
-        if (m.name.startsWith("_")) underscored.add(m.name);
       }
     }
     const rubyClasses = new Set(rubyPkg === undefined ? [] : Object.keys(rubyPkg.classes));
     const includers = new Map<string, string[]>();
-    for (const [fqn, info] of entities) {
+    for (const [fqn, info] of own) {
       for (const name of [...(info.prepends ?? []), ...info.includes, ...info.extends]) {
         const resolved = resolveConst(entities, fqn, name.replace(/^::/, ""));
         if (resolved === undefined) continue;
@@ -246,7 +254,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       }
     }
     const byTsFile = new Map<string, string[]>();
-    for (const [fqn, info] of entities) {
+    for (const [fqn, info] of own) {
       const files = new Set(
         [info.file, ...[...info.instanceMethods, ...info.classMethods].map((m) => m.file)].filter(
           (f): f is string => f !== undefined,
@@ -267,7 +275,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         return {
           ...(vendored ? vendoredPairing(vendored) : EMPTY_PAIRING),
           predicates,
-          underscored,
         };
       }
       const matching =
@@ -297,7 +304,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         ivars: new Set(withHosts.flatMap((info) => info.ivars ?? [])),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
         predicates,
-        underscored,
       };
     };
     const pairings = new Map<string, RubyPairing>();

@@ -1,3 +1,4 @@
+import type { ReadWriteHost } from "./attribute-methods.js";
 import { HashWithIndifferentAccess, isDuplicable } from "@blazetrails/activesupport";
 import { rbObjClone } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -101,10 +102,7 @@ export class AttributeMutationTracker {
   }
 }
 
-export interface ForcedMutationTrackerHost {
-  /** @internal */
-  _readAttribute(attrName: string): unknown;
-}
+export type ForcedMutationTrackerHost = Pick<ReadWriteHost, "_readAttribute">;
 
 export class ForcedMutationTracker extends AttributeMutationTracker {
   private finalizedChanges: HashWithIndifferentAccess<[unknown, unknown]> | null = null;

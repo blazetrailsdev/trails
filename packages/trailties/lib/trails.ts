@@ -66,12 +66,12 @@ export class Trails {
   declare static eagerAutoload: (block: () => void) => void;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   * @noRailsEquivalent PERMANENT
    */
   declare static _autoloads?: Record<string, () => Promise<string>>;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   * @noRailsEquivalent CONVERGEABLE naming-shape-extracts-railties-lib-rails-rb
    */
   declare static _eagerloadedConstants?: string[] | null;
 

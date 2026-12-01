@@ -26,12 +26,12 @@ export interface ActionsHost {
   _indentation: number;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   * @noRailsEquivalent CONVERGEABLE generators-gem-group-github-indentation
    */
   _gemGroups: string[];
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   * @noRailsEquivalent CONVERGEABLE generators-gem-group-github-indentation
    */
   _githubRepos: { repo: string; options: Record<string, unknown> }[];
   prependFile(path: string, ...args: unknown[]): unknown;

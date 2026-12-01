@@ -18,31 +18,19 @@ function hasWriter(target: object, name: string): boolean {
 
 export class Configuration {
   /** @internal */
-  private static readonly _eagerLoadNamespaces: unknown[] = [];
+  static readonly _eagerLoadNamespaces: unknown[] = [];
   /** @internal */
-  private static readonly _watchableFiles: string[] = [];
+  static readonly _watchableFiles: string[] = [];
   /** @internal */
-  private static readonly _watchableDirs: Record<string, string[]> = {};
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
-   */
+  static readonly _watchableDirs: Record<string, string[]> = {};
+  /** @internal */
   static readonly _toPrepareBlocks: ConfigurationBlock[] = [];
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
-   */
+  /** @internal */
   static readonly _options: Record<string, unknown> = {};
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
-   */
+  /** @internal */
   static _appMiddleware?: MiddlewareStackProxy;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
-   */
+  /** @internal */
   static _appGenerators?: Generators;
 
   constructor() {
