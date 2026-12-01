@@ -238,8 +238,6 @@ filter.addEventListener("change", () => {
   consoleEl.scrollTop = consoleEl.scrollHeight;
 });
 
-// The precache fetches every build file; holding it until the app is running
-// keeps it from competing with boot for the network.
 let precacheExcept: string[] | null = null;
 let booted = false;
 function precache(except: string[]): void {
