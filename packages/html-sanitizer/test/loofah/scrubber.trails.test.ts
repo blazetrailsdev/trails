@@ -53,11 +53,3 @@ describe("Loofah::Scrubbers::MAP", () => {
     expect(doc.toString()).toBe("<p>a</p><p>b</p>");
   });
 });
-
-describe("Loofah::Scrubbers::DoubleBreakpoint", () => {
-  test("raises when a doubled br's paragraph ends in a br", () => {
-    expect(() => Loofah.scrubHtml5Fragment("<p>a<br><br>b<br></p>", "double-breakpoint")).toThrow(
-      TypeError,
-    );
-  });
-});

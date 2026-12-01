@@ -64,7 +64,11 @@ export class Whitewash extends Scrubber {
         break;
       case HTML5.Node.TEXT_NODE:
       case HTML5.Node.CDATA_SECTION_NODE:
-        return Scrubber.CONTINUE;
+        if (Scrub.isCdataNeedsEscaping(node)) {
+          node.before(Scrub.cdataEscape(node));
+        } else {
+          return Scrubber.CONTINUE;
+        }
     }
     node.remove();
     return Scrubber.STOP;
@@ -162,35 +166,32 @@ export class Unprintable extends Scrubber {
 export class DoubleBreakpoint extends Scrubber {
   constructor() {
     super();
-    this.direction = "top_down";
+    this.direction = "bottom_up";
   }
 
   override scrub(node: Html5Node): unknown {
     if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "p")) return Scrubber.CONTINUE;
+    if (!node.atXpath("./br[following-sibling::br]")) return Scrubber.CONTINUE;
 
-    const paragraphWithBreakPointNodes = node.xpath("//p[br[following-sibling::br]]");
+    let newParagraph = (node.addPreviousSibling("<p>") as NodeSet).first() as Html5Node;
 
-    for (const paragraphNode of paragraphWithBreakPointNodes as Iterable<Html5Node>) {
-      let newParagraph = (paragraphNode.addPreviousSibling("<p>") as NodeSet).first() as Html5Node;
-
-      for (const child of paragraphNode.children as Iterable<Html5Node>) {
-        this.removeBlankTextNodes(child);
-      }
-
-      for (const child of paragraphNode.children as Iterable<Html5Node>) {
-        if (child.parent == null) continue;
-
-        if (child.name === "br" && child.nextSibling!.name === "br") {
-          newParagraph = (paragraphNode.addPreviousSibling("<p>") as NodeSet).first() as Html5Node;
-          child.nextSibling!.unlink();
-          child.unlink();
-        } else {
-          child.parent = newParagraph;
-        }
-      }
-
-      paragraphNode.unlink();
+    for (const child of node.children as Iterable<Html5Node>) {
+      this.removeBlankTextNodes(child);
     }
+
+    for (const child of node.children as Iterable<Html5Node>) {
+      if (child.parent == null) continue;
+
+      if (child.name === "br" && child.nextSibling?.name === "br") {
+        newParagraph = (node.addPreviousSibling("<p>") as NodeSet).first() as Html5Node;
+        child.nextSibling.unlink();
+        child.unlink();
+      } else {
+        child.parent = newParagraph;
+      }
+    }
+
+    node.unlink();
 
     return Scrubber.CONTINUE;
   }
