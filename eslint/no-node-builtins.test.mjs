@@ -1,15 +1,16 @@
 import { RuleTester } from "eslint";
 import { describe, it, expect } from "vitest";
 import * as rubyCompat from "@blazetrails/ruby-compat";
-import rule, { RUBY_COMPAT_REPLACEMENTS } from "./no-node-builtins.mjs";
+import rule, { RUBY_COMPAT_REPLACEMENTS, importSourceFor } from "./no-node-builtins.mjs";
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: "module" } });
 
 tester.run("no-node-builtins", rule, {
   valid: [
+    'import { File } from "@blazetrails/ruby-compat/file";',
+    'import { Dir } from "@blazetrails/ruby-compat/dir";',
+    'import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";',
     'import { File } from "@blazetrails/ruby-compat";',
-    'import { Dir } from "@blazetrails/ruby-compat";',
-    'import { getCrypto } from "@blazetrails/ruby-compat";',
     'import { foo } from "./local.js";',
     'import lodash from "lodash";',
   ],
@@ -18,51 +19,51 @@ tester.run("no-node-builtins", rule, {
     {
       code: 'import * as fs from "fs";\nfs.existsSync("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.isExist("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.isExist("x");',
     },
     // node: prefix
     {
       code: 'import * as fs from "node:fs";\nfs.statSync("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.stat("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.stat("x");',
     },
     // Default import
     {
       code: 'import fs from "fs";\nfs.renameSync("x", "y");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.rename("x", "y");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.rename("x", "y");',
     },
     // A directory member takes its seat on Dir, not File
     {
       code: 'import * as fs from "fs";\nfs.readdirSync("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { Dir } from "@blazetrails/ruby-compat";\nDir.children("x");',
+      output: 'import { Dir } from "@blazetrails/ruby-compat/dir";\nDir.children("x");',
     },
     // Both seats at once
     {
       code: 'import * as fs from "fs";\nfs.readdirSync("x");\nfs.existsSync("y");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { Dir, File } from "@blazetrails/ruby-compat";\nDir.children("x");\nFile.isExist("y");',
+        'import { Dir } from "@blazetrails/ruby-compat/dir";\nimport { File } from "@blazetrails/ruby-compat/file";\nDir.children("x");\nFile.isExist("y");',
     },
     // Named imports
     {
       code: 'import { existsSync } from "fs";\nexistsSync("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.isExist("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.isExist("x");',
     },
     // Named imports — multiple
     {
       code: 'import { unlinkSync, existsSync } from "fs";\nunlinkSync("x");\nexistsSync("y");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { File } from "@blazetrails/ruby-compat";\nFile.delete("x");\nFile.isExist("y");',
+        'import { File } from "@blazetrails/ruby-compat/file";\nFile.delete("x");\nFile.isExist("y");',
     },
     // Aliased named import — uses original (imported) name, not alias
     {
       code: 'import { existsSync as ex } from "fs";\nex("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.isExist("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.isExist("x");',
     },
     // A member with no Ruby seat is reported without a fix
     {
@@ -70,36 +71,56 @@ tester.run("no-node-builtins", rule, {
       errors: [{ messageId: "useAdapter" }],
       output: null,
     },
-    // Merges into an existing ruby-compat named import
+    // Merges into an existing named import of the owning subpath
+    {
+      code: 'import { Stat } from "@blazetrails/ruby-compat/file";\nimport * as path from "path";\npath.join("a", "b");',
+      errors: [{ messageId: "useAdapter" }],
+      output: 'import { Stat, File } from "@blazetrails/ruby-compat/file";\n\nFile.join("a", "b");',
+    },
+    // Never widens a barrel import: the seat comes from its own subpath
     {
       code: 'import { StringIO } from "@blazetrails/ruby-compat";\nimport * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { StringIO, File } from "@blazetrails/ruby-compat";\n\nFile.join("a", "b");',
+      output:
+        'import { StringIO } from "@blazetrails/ruby-compat";\nimport { File } from "@blazetrails/ruby-compat/file";\nFile.join("a", "b");',
+    },
+    // A seat the barrel import already names is reused under its local name
+    {
+      code: 'import { File as F } from "@blazetrails/ruby-compat";\nimport * as path from "path";\npath.join("a", "b");',
+      errors: [{ messageId: "useAdapter" }],
+      output: 'import { File as F } from "@blazetrails/ruby-compat";\n\nF.join("a", "b");',
+    },
+    // A namespace import of the owning subpath cannot be merged into — autofix declines
+    {
+      code: 'import * as file from "@blazetrails/ruby-compat/file";\nimport * as path from "path";\npath.join("a", "b");',
+      errors: [{ messageId: "useAdapter" }],
+      output: null,
     },
     // path
     {
       code: 'import * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.join("a", "b");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.join("a", "b");',
     },
     {
       code: 'import { basename, extname } from "node:path";\nbasename("a");\nextname("a");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { File } from "@blazetrails/ruby-compat";\nFile.basename("a");\nFile.extname("a");',
+        'import { File } from "@blazetrails/ruby-compat/file";\nFile.basename("a");\nFile.extname("a");',
     },
     // crypto keeps the adapter accessor
     {
       code: 'import { createHash } from "crypto";\ncreateHash("sha256");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { getCrypto } from "@blazetrails/ruby-compat";\ngetCrypto().createHash("sha256");',
+        'import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";\ngetCrypto().createHash("sha256");',
     },
     // crypto with node: prefix
     {
       code: 'import * as crypto from "node:crypto";\ncrypto.randomBytes(16);',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { getCrypto } from "@blazetrails/ruby-compat";\ngetCrypto().randomBytes(16);',
+      output:
+        'import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";\ngetCrypto().randomBytes(16);',
     },
     // Namespace passed as value — autofix bails (reports error only)
     {
@@ -134,13 +155,13 @@ tester.run("no-node-builtins", rule, {
     {
       code: 'import { readFileSync } from "fs";\nreadFileSync("x", "utf-8");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.read("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.read("x");',
     },
     // writeFileSync's two-argument arm keeps its arguments
     {
       code: 'import * as fs from "fs";\nfs.writeFileSync("x", "y");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.write("x", "y");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.write("x", "y");',
     },
     // writeFileSync's options arm has no seat — autofix declines
     {
@@ -152,30 +173,31 @@ tester.run("no-node-builtins", rule, {
     {
       code: 'import * as fs from "fs";\nfs.chmodSync("x", 0o600);',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.chmod(0o600, "x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.chmod(0o600, "x");',
     },
     // path.resolve reorders: File.expandPath takes the name first
     {
       code: 'import { resolve } from "path";\nresolve(dir, name);',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.expandPath(name, dir);',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.expandPath(name, dir);',
     },
     // mkdirSync drops the recursive option — FileUtils.mkdirP is already recursive
     {
       code: 'import * as fs from "fs";\nfs.mkdirSync(d, { recursive: true });',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { FileUtils } from "@blazetrails/ruby-compat";\nFileUtils.mkdirP(d);',
+      output:
+        'import { FileUtils } from "@blazetrails/ruby-compat/file-utils";\nFileUtils.mkdirP(d);',
     },
     // Pure renames need no transform
     {
       code: 'import * as path from "path";\npath.isAbsolute("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.isAbsolutePath("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.isAbsolutePath("x");',
     },
     {
       code: 'import * as fs from "fs";\nfs.realpathSync("x");',
       errors: [{ messageId: "useAdapter" }],
-      output: 'import { File } from "@blazetrails/ruby-compat";\nFile.realpath("x");',
+      output: 'import { File } from "@blazetrails/ruby-compat/file";\nFile.realpath("x");',
     },
     // A transforming member passed as a value rather than called — autofix declines
     {
@@ -189,7 +211,7 @@ tester.run("no-node-builtins", rule, {
       code: 'import { createHash } from "node:crypto";\ncreateHash("sha256");',
       errors: [{ messageId: "useAdapter" }],
       output:
-        'import { getCrypto } from "@blazetrails/ruby-compat";\ngetCrypto().createHash("sha256");',
+        'import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";\ngetCrypto().createHash("sha256");',
     },
   ],
 });
@@ -203,6 +225,22 @@ describe("no-node-builtins seats", () => {
         const [receiver, name] = seat.split(".");
         expect(rubyCompat[receiver][name], seat).toBeDefined();
       }
+    }
+  });
+
+  it("every seat is exported by the subpath the autofix imports it from", async () => {
+    const receivers = new Set();
+    for (const replacement of Object.values(RUBY_COMPAT_REPLACEMENTS)) {
+      if (replacement.accessor) receivers.add(replacement.importName);
+      for (const member of Object.values(replacement.members ?? {})) {
+        const seat = typeof member === "string" ? member : member.seat;
+        receivers.add(seat.split(".")[0]);
+      }
+    }
+    for (const receiver of receivers) {
+      const source = importSourceFor(receiver);
+      expect(source).not.toBe("@blazetrails/ruby-compat");
+      expect((await import(source))[receiver], source).toBe(rubyCompat[receiver]);
     }
   });
 });

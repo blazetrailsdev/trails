@@ -2,7 +2,7 @@
  * ESLint rule: no-node-builtins
  *
  * Disallows direct imports of Node.js built-in modules in browser-compatible
- * packages. Points to the `@blazetrails/ruby-compat` seat for the builtin when
+ * packages. Points to the `@blazetrails/ruby-compat/<subpath>` seat for the builtin when
  * there is one and provides autofix that rewrites both the import and every
  * usage site.
  */
@@ -20,6 +20,10 @@
  * rather than autofixed into a call that does not type-check. `crypto` has no
  * Ruby class of its own, so it keeps the `getCrypto()` adapter accessor.
  *
+ * Each seat is imported from the ruby-compat subpath that owns it, read from
+ * `scripts/boot-graph/scc-map.json` ({@link importSourceFor}): the barrel
+ * loads every ruby-compat module, a subpath only what it names (RFC 0192).
+ *
  * The transforms, each read off the seat's own signature:
  *
  * - `readFileSync` — `File.read(name)` answers a String already, so the
@@ -32,7 +36,6 @@
  */
 export const RUBY_COMPAT_REPLACEMENTS = {
   fs: {
-    importSource: "@blazetrails/ruby-compat",
     importName: "File",
     message:
       'Use File / Dir from @blazetrails/ruby-compat instead of importing "{{module}}" directly.',
@@ -54,7 +57,6 @@ export const RUBY_COMPAT_REPLACEMENTS = {
     },
   },
   path: {
-    importSource: "@blazetrails/ruby-compat",
     importName: "File",
     message: 'Use File from @blazetrails/ruby-compat instead of importing "{{module}}" directly.',
     members: {
@@ -71,7 +73,6 @@ export const RUBY_COMPAT_REPLACEMENTS = {
     },
   },
   crypto: {
-    importSource: "@blazetrails/ruby-compat",
     importName: "getCrypto",
     accessor: true,
     message:
@@ -80,6 +81,16 @@ export const RUBY_COMPAT_REPLACEMENTS = {
 };
 
 import { builtinModules } from "node:module";
+import sccMap from "../scripts/boot-graph/scc-map.json" with { type: "json" };
+
+const RUBY_COMPAT = "@blazetrails/ruby-compat";
+
+/** The ruby-compat subpath that owns `name`, e.g. `@blazetrails/ruby-compat/file`. */
+export function importSourceFor(name) {
+  const owner = sccMap.bindings[name];
+  if (!owner) throw new Error(`no-node-builtins: scc-map.json has no owner for ${name}`);
+  return `${RUBY_COMPAT}/${owner.module.replace(/\.js$/, "")}`;
+}
 
 // All Node.js built-in module names (without node: prefix), including underscored internals
 const NODE_BUILTINS = new Set(builtinModules.filter((m) => !m.startsWith("_")));
@@ -118,20 +129,16 @@ const rule = {
       return variable.references.filter((ref) => ref.identifier !== spec.local);
     }
 
-    function findExistingAdapterImport(node, replacement) {
+    /** The value imports of `source` other than `node`, in program order. */
+    function findExistingAdapterImports(node, source) {
       const sourceCode = context.sourceCode || context.getSourceCode();
-      const program = sourceCode.ast;
-      for (const stmt of program.body) {
-        if (
+      return sourceCode.ast.body.filter(
+        (stmt) =>
           stmt !== node &&
           stmt.type === "ImportDeclaration" &&
-          stmt.source.value === replacement.importSource &&
-          stmt.importKind !== "type"
-        ) {
-          return stmt;
-        }
-      }
-      return null;
+          stmt.source.value === source &&
+          stmt.importKind !== "type",
+      );
     }
 
     function findAdapterSpecifier(existingImport, name) {
@@ -194,37 +201,33 @@ const rule = {
       return fixer.replaceText(call, `${callee}(${args.join(", ")})`);
     }
 
-    function replaceNodeImport(fixer, node, replacement, names) {
+    function replaceNodeImport(fixer, node, names) {
       const fixes = [];
       const localNames = {};
-      const existing = findExistingAdapterImport(node, replacement);
-      if (existing) {
-        const missing = [];
-        for (const name of names) {
-          const spec = findAdapterSpecifier(existing, name);
-          // Already imported (possibly aliased) — use the local name for rewrites
-          if (spec) localNames[name] = spec.local.name;
-          else {
-            localNames[name] = name;
-            missing.push(name);
-          }
+      const added = [];
+      for (const name of names) {
+        const source = importSourceFor(name);
+        // Already imported (possibly aliased), by subpath or through the barrel —
+        // use the local name for rewrites
+        const spec = [
+          ...findExistingAdapterImports(node, source),
+          ...findExistingAdapterImports(node, RUBY_COMPAT),
+        ]
+          .map((existing) => findAdapterSpecifier(existing, name))
+          .find(Boolean);
+        localNames[name] = spec ? spec.local.name : name;
+        if (spec) continue;
+        const existing = findExistingAdapterImports(node, source)[0];
+        if (!existing) {
+          added.push(`import { ${name} } from "${source}";`);
+          continue;
         }
         // Existing import uses default/namespace style — bail, can't safely merge
-        if (missing.length > 0 && !isNamedImportOnly(existing)) return null;
-        fixes.push(fixer.remove(node));
-        if (missing.length > 0) {
-          const lastSpec = existing.specifiers[existing.specifiers.length - 1];
-          fixes.push(fixer.insertTextAfter(lastSpec, `, ${missing.join(", ")}`));
-        }
-      } else {
-        for (const name of names) localNames[name] = name;
-        fixes.push(
-          fixer.replaceText(
-            node,
-            `import { ${names.join(", ")} } from "${replacement.importSource}";`,
-          ),
-        );
+        if (!isNamedImportOnly(existing)) return null;
+        const lastSpec = existing.specifiers[existing.specifiers.length - 1];
+        fixes.push(fixer.insertTextAfter(lastSpec, `, ${name}`));
       }
+      fixes.push(added.length > 0 ? fixer.replaceText(node, added.join("\n")) : fixer.remove(node));
       fixes._localNames = localNames;
       return fixes;
     }
@@ -247,7 +250,7 @@ const rule = {
         sites.map((site) => site.memberName),
       );
       if (!names) return null;
-      const fixes = replaceNodeImport(fixer, node, replacement, names);
+      const fixes = replaceNodeImport(fixer, node, names);
       if (!fixes) return null;
       for (const site of sites) {
         const fix = rewriteSite(fixer, fixes._localNames, replacement, site);
@@ -273,7 +276,7 @@ const rule = {
         sites.map((site) => site.memberName),
       );
       if (!names) return null;
-      const fixes = replaceNodeImport(fixer, node, replacement, names);
+      const fixes = replaceNodeImport(fixer, node, names);
       if (!fixes) return null;
       for (const site of sites) {
         const fix = rewriteSite(fixer, fixes._localNames, replacement, site);
