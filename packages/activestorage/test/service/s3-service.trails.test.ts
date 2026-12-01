@@ -86,9 +86,17 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.s3)("S3Service (trails)", () => {
       const destinationKey = base58(24);
 
       const started = Date.now();
-      await expect(service.compose([sourceKey, sourceKey], destinationKey)).rejects.toThrow(
-        "UploadPart failed",
-      );
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      const composed = Promise.race([
+        service.compose([sourceKey, sourceKey], destinationKey),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(
+            () => reject(new Error("compose did not settle within 15s after a failed part upload")),
+            15_000,
+          );
+        }),
+      ]).finally(() => clearTimeout(deadline));
+      await expect(composed).rejects.toThrow("UploadPart failed");
       expect(Date.now() - started).toBeLessThan(10_000);
 
       const { Uploads } = await service.client.send(

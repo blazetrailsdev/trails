@@ -370,7 +370,7 @@ export class S3Service extends Service {
           await block(out);
           await out.close();
         } catch (error) {
-          await out.abort(error);
+          await Promise.allSettled([out.abort(error), upload.abort()]);
           throw error;
         }
       })(),
