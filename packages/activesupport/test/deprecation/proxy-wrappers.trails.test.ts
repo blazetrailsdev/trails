@@ -182,8 +182,23 @@ describe("DeprecatedConstantProxy as an included module", () => {
   });
 
   it("delegates instance_methods to the target with its inherit argument", () => {
-    const proxy = new DeprecatedConstantProxy("OldGriddleModule", "GriddleModule", deprecator);
-    expect(proxy.instanceMethods()).toEqual(["isGriddle", "flip"]);
-    expect(proxy.instanceMethods(false)).toEqual(["isGriddle", "flip"]);
+    class Appliance {
+      plugIn(): boolean {
+        return true;
+      }
+    }
+    class Griddle extends Appliance {
+      flip(): string {
+        return "flipped";
+      }
+    }
+    constSet(TopLevel, "Griddle", Griddle);
+    try {
+      const proxy = new DeprecatedConstantProxy("OldGriddle", "Griddle", deprecator);
+      expect(proxy.instanceMethods()).toEqual(["flip", "plugIn"]);
+      expect(proxy.instanceMethods(false)).toEqual(["flip"]);
+    } finally {
+      rbModRemoveConst(TopLevel, "Griddle");
+    }
   });
 });
