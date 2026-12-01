@@ -68,7 +68,10 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static _i18nInited = false;
 
   static async initializeI18n(app: Application): Promise<void> {

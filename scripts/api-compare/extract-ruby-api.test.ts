@@ -206,6 +206,21 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(classIvars["ModelSchema::ClassMethods"] ?? null).toBeNull();
   });
 
+  it("records a class variable a method assigns under classIvars", () => {
+    const classIvars = rubyIncludes(
+      {
+        "railtie/configuration.rb": `
+          class Configuration
+            def eager_load_namespaces; @@eager_load_namespaces ||= []; end
+            def app_generators; @@app_generators ||= 1; @instance_side = 1; end
+          end
+        `,
+      },
+      "classIvars",
+    );
+    expect(classIvars["Configuration"]).toEqual(["app_generators", "eager_load_namespaces"]);
+  });
+
   it("does not file a def on a constant's object as a class method", () => {
     const fixtures = {
       "execution_wrapper.rb": `

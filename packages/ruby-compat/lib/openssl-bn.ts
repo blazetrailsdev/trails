@@ -46,7 +46,7 @@ function _binaryBytes(value: string | Uint8Array): Uint8Array {
 /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1218 */
 export class BN {
   /** @internal */
-  readonly _value: bigint;
+  protected readonly _value: bigint;
 
   /**
    * `ossl_bn_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:251`).

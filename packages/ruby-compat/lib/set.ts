@@ -30,6 +30,7 @@ interface HashRelop {
  * @noRailsEquivalent PERMANENT
  */
 export class Set<T> extends JsSet<T> {
+  /** @internal */
   _hash = new Hash<T, boolean>(false);
 
   /**

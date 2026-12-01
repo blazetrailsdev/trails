@@ -18,7 +18,10 @@ export class ActionableError extends Error {
     classAttribute.call(this, "_actions", { default: {} });
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static _registry: Map<string, typeof ActionableError> = new Map();
 
   constructor(message?: string) {
