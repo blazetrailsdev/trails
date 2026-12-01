@@ -94,6 +94,21 @@ describe("Array#pack", () => {
     expect(pack(["user:pass"], "m0")).toBe("dXNlcjpwYXNz");
   });
 
+  it("packs the x, N, n and X directives chunky_png encodes scanlines with", () => {
+    expect(pack([1, 2], "xN2X")).toEqual(Uint8Array.of(0, 0, 0, 0, 1, 0, 0, 0));
+    expect(pack([0x1234], "n")).toEqual(Uint8Array.of(0x12, 0x34));
+    expect(pack([255], "xC*")).toEqual(Uint8Array.of(0, 255));
+  });
+
+  it("packs the a, A and Z directives", () => {
+    expect(pack(["ab", "c"], "Z*a3")).toEqual(Uint8Array.of(97, 98, 0, 99, 0, 0));
+    expect(pack(["abc"], "A5")).toEqual(Uint8Array.of(97, 98, 99, 32, 32));
+  });
+
+  it("raises when X backs up past the start", () => {
+    expect(() => pack([], "X")).toThrow(new ArgumentError("X outside of string"));
+  });
+
   it("raises on an unknown directive", () => {
     expect(() => pack(["a"], "Y")).toThrow(new ArgumentError("unknown pack directive 'Y' in 'Y'"));
   });

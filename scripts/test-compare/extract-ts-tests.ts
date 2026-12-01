@@ -43,6 +43,7 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "marcel",
     "chronic",
     "jwt",
+    "chunky-png",
     "rqrcode-core",
     "jbuilder",
     "rqrcode",
