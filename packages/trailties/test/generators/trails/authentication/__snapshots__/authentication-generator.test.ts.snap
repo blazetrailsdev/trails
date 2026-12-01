@@ -144,6 +144,7 @@ export const Authentication = defineModule(
 
 === app/controllers/passwords-controller.ts ===
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
+import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { ApplicationController } from "./application-controller.ts";
 import { User } from "../models/user.ts";
 import { PasswordsMailer } from "../mailers/passwords-mailer.ts";
@@ -161,7 +162,9 @@ export class PasswordsController extends ApplicationController {
   async create(): Promise<void> {
     const user = await User.findBy({ email_address: this.params.get("email_address") });
     if (user) {
-      await PasswordsMailer.reset(user).deliverLater();
+      await (PasswordsMailer as unknown as Record<string, (user: User) => MessageDelivery>)
+        .reset(user)
+        .deliverLater();
     }
 
     await this.redirectTo(this.newSessionPath(), {
@@ -218,11 +221,6 @@ import { ApplicationMailer } from "./application-mailer.ts";
 export class PasswordsMailer extends ApplicationMailer {
   declare user: any;
 
-  // Trails reaches the instance method through ActionMailer's method_missing.
-  static reset(user: any): unknown {
-    return new PasswordsMailer().reset(user);
-  }
-
   reset(user: any): unknown {
     this.user = user;
     return this.mail({ subject: "Reset your password", to: user.email_address });
@@ -230,12 +228,15 @@ export class PasswordsMailer extends ApplicationMailer {
 }
 
 === test/mailers/previews/passwords-mailer-preview.ts ===
+import { ActionMailer } from "@blazetrails/actionmailer";
 import { PasswordsMailer } from "../../../app/mailers/passwords-mailer.ts";
 import { User } from "../../../app/models/user.ts";
 
-export class PasswordsMailerPreview {
+// Preview all emails at http://localhost:3000/trails/mailers/passwords_mailer
+export class PasswordsMailerPreview extends ActionMailer.Preview {
+  // Preview this email at http://localhost:3000/trails/mailers/passwords_mailer/reset
   async reset(): Promise<unknown> {
-    return PasswordsMailer.reset(await User.take());
+    return (PasswordsMailer as unknown as Record<string, (user: unknown) => unknown>).reset(await User.take());
   }
 }
 "

@@ -1,5 +1,8 @@
-export class ApplicationMailer {
-  defaultFrom = "from@example.com";
+import { ActionMailer } from "@blazetrails/actionmailer";
 
-  layout = "mailer";
+export class ApplicationMailer extends ActionMailer.Base {
+  static {
+    this.default({ from: "from@example.com" });
+    this.layout("mailer");
+  }
 }

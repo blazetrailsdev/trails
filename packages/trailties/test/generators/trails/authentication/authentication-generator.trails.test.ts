@@ -37,7 +37,7 @@ const APP_FILES: Record<string, string> = {
   "tsconfig.json": JSON.stringify({ compilerOptions, include: ["app/**/*.ts"] }),
   "app/controllers/application-controller.ts": `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {}\n`,
   "app/models/application-record.ts": `import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {}\n`,
-  "app/mailers/application-mailer.ts": "export class ApplicationMailer { mail(h: object) {} }",
+  "app/mailers/application-mailer.ts": `import { ActionMailer } from "@blazetrails/actionmailer";\nexport class ApplicationMailer extends ActionMailer.Base {}\n`,
   "config/routes.ts": "Trails.application!.routes().draw(function () {\n});\n",
   "app/routes.generated.d.ts": [
     "export {};",
@@ -79,7 +79,7 @@ describe("AuthenticationGenerator", () => {
         ...program.getSemanticDiagnostics(),
       ].map((d) => `${path.relative(appDir, d.fileName ?? "")}: TS${d.code}`);
 
-      expect(diagnostics).toEqual(["app/controllers/passwords-controller.ts: TS2571"]);
+      expect(diagnostics).toEqual([]);
     } finally {
       api.close();
       fs.rmSync(appDir, { recursive: true, force: true });
