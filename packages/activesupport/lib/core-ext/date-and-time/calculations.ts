@@ -4,7 +4,6 @@ import { ActiveSupport } from "../../namespaces.js";
 import { Tryable } from "../object/try.js";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { fetch } from "@blazetrails/ruby-compat/hash";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { actsLike } from "../object/acts-like.js";
@@ -389,25 +388,6 @@ function copyTimeTo(this: Receiver, other: Result): Result {
     nsec: (Tryable.try(this, "nsec") ?? undefined) as number | undefined,
   });
 }
-
-// boundary: `include DateAndTime::Calculations` (time/calculations.rb:12, date/calculations.rb:11). Spelled from this module's own bottom, not from core-ext/time/calculations.ts or core-ext/date/calculations.ts where Rails spells it, because an import edge in that direction closes a cycle through core-ext/date/calculations.ts and reads this module's bindings in TDZ.
-declare module "@blazetrails/date" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Date extends Included<typeof DateAndTimeCalculations> {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Time extends Included<typeof DateAndTimeCalculations> {}
-  namespace Date {
-    export const DAYS_INTO_WEEK: Record<string, number>;
-  }
-  namespace Time {
-    export const DAYS_INTO_WEEK: Record<string, number>;
-  }
-}
-
-include(RubyTime, DateAndTimeCalculations);
-include(RubyDate, DateAndTimeCalculations);
-Object.assign(RubyTime, { DAYS_INTO_WEEK });
-Object.assign(RubyDate, { DAYS_INTO_WEEK });
 
 (TopLevel.DateAndTime ??= { name: "DateAndTime" }).Calculations = DateAndTimeCalculations;
 

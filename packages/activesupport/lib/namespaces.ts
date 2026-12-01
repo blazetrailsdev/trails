@@ -54,6 +54,7 @@ export const ActiveSupport = {
       formatVersion: number;
       MemoryStore?: typeof import("./cache/memory-store.js").MemoryStore;
       FileStore?: typeof import("./cache/file-store.js").FileStore;
+      MemCacheStore?: new (...args: any[]) => import("./cache/index.js").CacheStore;
       RedisCacheStore?: typeof import("./cache/redis-cache-store.js").RedisCacheStore;
       NullStore?: typeof import("./cache/null-store.js").NullStore;
       SolidCacheStore?: new (...args: any[]) => import("./cache/index.js").CacheStore;
