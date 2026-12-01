@@ -113,6 +113,7 @@ const { TestCase: ActiveJobTestCase } = await import("@blazetrails/activejob/tes
 const { TestHelper: ActionCableTestHelper } = await import("@blazetrails/actioncable/test-helper");
 const { ActionCable } = await import("@blazetrails/actioncable");
 const { include } = await import("@blazetrails/ruby-compat");
+const { Pool } = await import("../lib/web-push/pool.ts");
 
 /** Campfire's `ActiveSupport::TestCase`, which includes `ActiveJob::TestHelper`. */
 export class CampfireTestCase extends ActiveJobTestCase {
@@ -152,6 +153,13 @@ export function useTestCase<T extends CampfireTestCase>(
     current = new klass("test");
     await current.beforeSetup();
     ((ActionCable.server() as { pubsub: unknown }).pubsub as { clear(): void }).clear();
+    const x = TrailsApp.application.config.x as unknown as {
+      webPushPool: InstanceType<typeof Pool>;
+    };
+    await x.webPushPool.shutdown();
+    x.webPushPool = new Pool({
+      invalidSubscriptionHandler: x.webPushPool.invalidSubscriptionHandler,
+    });
   });
   afterEach(async () => {
     await current.afterTeardown();
@@ -294,4 +302,18 @@ export function stubDnsFailure(error: new (message?: string) => Error = Resolv.R
 /** Campfire's `DnsTestHelper#stub_web_push_dns_resolution`. */
 export function stubWebPushDnsResolution(): void {
   stubDnsResolution(WEB_PUSH_PUBLIC_TEST_IP);
+}
+
+const { ApplicationController } = await import("../app/controllers/application-controller.ts");
+
+/** Campfire's `MentionTestHelper#mention_attachment_for`. */
+export async function mentionAttachmentFor(name: string): Promise<string> {
+  const user = await fixture<InstanceType<typeof User>>("users", name);
+  const attachmentBody = String(
+    await (ApplicationController as unknown as { render(o: object): Promise<unknown> }).render({
+      partial: "users/mention",
+      locals: { user },
+    }),
+  );
+  return `<action-text-attachment sgid="${user.attachableSgid()}" content-type="application/vnd.campfire.mention" content="${attachmentBody.replaceAll('"', "&quot;")}"></action-text-attachment>`;
 }
