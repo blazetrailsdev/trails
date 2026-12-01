@@ -26,7 +26,10 @@ type Coder = Pick<ColumnSerializer, "dump" | "load"> &
 export class Serialized extends DelegateClass(ValueType) {
   readonly subtype: ValueType | null;
   readonly coder: Coder;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   */
   _coderLoadsAsync?: boolean;
 
   constructor(subtype: ValueType | null, coder: Coder) {

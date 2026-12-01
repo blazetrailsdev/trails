@@ -197,7 +197,10 @@ export interface QueryMethodsHost {
   whereClause: WhereClause;
   havingClause: WhereClause;
   fromClause: FromClause;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _fromLimitedIds: [from: object, ids: unknown[]] | null;
   includesValues: AssociationSpec[];
   eagerLoadValues: AssociationSpec[];

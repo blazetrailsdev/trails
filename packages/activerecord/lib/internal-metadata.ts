@@ -1,8 +1,7 @@
 import { Time } from "@blazetrails/date";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { ConnectionPool, NullPool } from "./connection-adapters/abstract/connection-pool.js";
-import type { Base } from "./base.js";
-import { ActiveRecordError } from "./errors.js";
+import { ActiveRecord } from "./namespaces.js";
 import {
   Table,
   SelectManager,
@@ -12,18 +11,6 @@ import {
   Nodes,
   star,
 } from "@blazetrails/arel";
-
-let _base: typeof Base | undefined;
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
-}
 
 /** @internal */
 export class NullInternalMetadata {}
@@ -41,7 +28,7 @@ export class InternalMetadata {
   }
 
   get tableName(): string {
-    const base = baseClass();
+    const base = ActiveRecord.Base;
     return `${base.tableNamePrefix ?? ""}${base.internalMetadataTableName}${base.tableNameSuffix ?? ""}`;
   }
 

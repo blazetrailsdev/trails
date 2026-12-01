@@ -149,17 +149,7 @@ export function validOptions(): string[] {
   return ["autosave"];
 }
 
-/** @internal */
-export function _registerAssociationBuilderExtension(extensions: ExtensionList): void {
-  extensions.push({ build, validOptions });
-}
-
-interface ExtensionList {
-  push(extension: {
-    build(model: typeof Base, reflection: unknown): unknown;
-    validOptions(): string[];
-  }): void;
-}
+export const AssociationBuilderExtension = { build, validOptions };
 
 /** @internal */
 export async function saveCollectionAssociation(

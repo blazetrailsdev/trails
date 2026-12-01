@@ -768,25 +768,6 @@ function isPlainConfigHash(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-export const ABSTRACT_COLUMN_METHOD_NAMES: readonly string[] = [
-  "bigint",
-  "binary",
-  "boolean",
-  "date",
-  "datetime",
-  "decimal",
-  "float",
-  "integer",
-  "json",
-  "string",
-  "text",
-  "time",
-  "timestamp",
-  "virtual",
-  "blob",
-  "numeric",
-];
-
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AbstractAdapter implements Quoting {
   static readonly ADAPTER_NAME: string = "Abstract";
@@ -2061,11 +2042,6 @@ export class AbstractAdapter implements Quoting {
     const shardField = this.shard == "default" ? "" : ` shard=:${this.shard}`;
 
     return `#<${rbModName(this.constructor)}:${sprintf("%#016x", rbObjId(this) << 1)} env_name=${rbInspect(this.pool.dbConfig.envName)}${nameField} role=:${this.role}${shardField}>`;
-  }
-
-  /** @internal */
-  _columnMethodNames(): string[] {
-    return [...ABSTRACT_COLUMN_METHOD_NAMES];
   }
 
   async transaction<T>(
