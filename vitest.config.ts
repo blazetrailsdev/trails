@@ -329,6 +329,10 @@ const alias = {
     __dirname,
     "packages/activerecord/lib/encryption/index.ts",
   ),
+  "@blazetrails/activerecord-cli/ts-plugin": path.resolve(
+    __dirname,
+    "packages/activerecord-cli/lib/ts-plugin.ts",
+  ),
   "@blazetrails/activerecord-cli": path.resolve(
     __dirname,
     "packages/activerecord-cli/lib/index.ts",

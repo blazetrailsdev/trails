@@ -1,13 +1,19 @@
 import type ts from "typescript-5";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { Thread } from "@blazetrails/ruby-compat";
+import { loadModelsPlugin, MODELS_PLUGIN } from "./models-plugins.js";
 import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
 
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
   languageServiceHost: ts.LanguageServiceHost;
-  project: { getCurrentDirectory(): string };
-  config: { viewsDir?: string; outDir?: string };
+  project: {
+    getCurrentDirectory(): string;
+    refreshDiagnostics?(): void;
+    projectService?: { logger?: { info(message: string): void } };
+  };
+  config: { viewsDir?: string; outDir?: string; schema?: string };
 }
 
 export function init(modules: { typescript: typeof ts }): {
@@ -108,6 +114,21 @@ export function init(modules: { typescript: typeof ts }): {
 
       host.getScriptKind = (p) =>
         p.endsWith(".tse") ? tsLib.ScriptKind.TS : (origGetScriptKind?.(p) ?? inferKindFromExt(p));
+
+      const log = (message: string): void =>
+        info.project.projectService?.logger?.info(`[trails-tsc/ts-plugin] ${message}`);
+      new Thread(async () => {
+        try {
+          const plugin = await loadModelsPlugin();
+          if (plugin === null) return;
+          plugin.init({ typescript: tsLib }).create(info);
+          info.project.refreshDiagnostics?.();
+        } catch (err) {
+          log(
+            `could not compose ${MODELS_PLUGIN}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      });
 
       return info.languageService;
     },

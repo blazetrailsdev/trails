@@ -1056,6 +1056,9 @@ importers:
       '@types/node':
         specifier: ^25.3.5
         version: 25.3.5
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
 
   packages/activestorage:
     dependencies:
@@ -2063,6 +2066,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../activerecord-cli
       '@seriousme/openapi-schema-validator':
         specifier: 2.12.0
         version: 2.12.0
