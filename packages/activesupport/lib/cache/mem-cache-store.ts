@@ -8,6 +8,7 @@ import { b } from "@blazetrails/ruby-compat/string/b";
 import { ActiveSupport } from "../namespaces.js";
 import { extractOptionsBang } from "../core-ext/array/extract-options.js";
 import { Digest } from "../digest.js";
+import { minutes } from "../duration.js";
 import { currentErrorReporter } from "../error-reporter.js";
 import { Entry } from "./entry.js";
 import type { CacheStore } from "./index.js";
@@ -16,12 +17,12 @@ import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
 type MemCacheClient = Client | Pool<Client>;
-
 export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
-
 export const KEY_MAX_SIZE = 250;
 // eslint-disable-next-line no-control-regex
 export const ESCAPE_KEY_CHARS = /[\x00-\x20%\x7F-\xFF]/g;
+
+const MEMJS_ERROR = /^(MemJS |No servers available$|socket timed out )/;
 
 /** @noRailsEquivalent PERMANENT */
 async function _with<T>(data: MemCacheClient, block: (c: Client) => T | Promise<T>): Promise<T> {
@@ -164,9 +165,10 @@ export class MemCacheStore extends Store implements CacheStore {
       (c) =>
         new Promise((resolve) => {
           const ss: Record<string, Record<string, string> | null> = {};
+          let pending = c.servers.length;
           c.stats((_err, server, stats) => {
             ss[server] = stats;
-            if (Object.keys(ss).length === c.servers.length) resolve(ss);
+            if (--pending === 0) resolve(ss);
           });
         }),
     );
@@ -198,17 +200,19 @@ export class MemCacheStore extends Store implements CacheStore {
     payload: unknown,
     options: StoreOptions,
   ): Promise<boolean> {
-    const method = options.unlessExist ? "add" : "set";
     let expiresIn = Math.trunc(Number(options.expiresIn ?? 0));
     if (options.raceConditionTtl != null && expiresIn > 0 && !options.raw) {
-      expiresIn += 5 * 60;
+      expiresIn += minutes(5).toI();
     }
     return (await this.rescueErrorWith(null, () => {
       delete options.compress;
       const value = payload instanceof Uint8Array ? Buffer.from(payload) : (payload as string);
       return _with(
         this._data,
-        async (c) => !!(await c[method](key, value, { expires: expiresIn })),
+        async (c) =>
+          !!(await (options.unlessExist
+            ? c.add(key, value, { ...options, expires: expiresIn })
+            : c.set(key, value, { ...options, expires: expiresIn }))),
       );
     })) as boolean;
   }
@@ -303,7 +307,11 @@ export class MemCacheStore extends Store implements CacheStore {
       return await block();
     } catch (error) {
       if (
-        !(error instanceof Error && (error.constructor === Error || error.name === "TimeoutError"))
+        !(
+          error instanceof Error &&
+          ((error.constructor === Error && (MEMJS_ERROR.test(error.message) || "code" in error)) ||
+            error.name === "TimeoutError")
+        )
       ) {
         throw error;
       }

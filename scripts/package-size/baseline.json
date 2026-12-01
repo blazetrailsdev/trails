@@ -27,12 +27,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 461072,
-      "reason": "generateMethodMissing's pending-target and nilTargetClasses arms plus their JSDoc, in .js, .d.ts and maps (trails#10792)"
+      "value": 466639,
+      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
     },
     "unpacked": {
-      "value": 2323937,
-      "reason": "RFC 0192: ruby-compat subpath imports are longer specifiers than the barrel, in .js, .d.ts and maps (trails#10746)"
+      "value": 2359133,
+      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
     },
     "entries": {
       "value": 758,

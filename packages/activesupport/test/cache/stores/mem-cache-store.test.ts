@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "generic-pool";
+import { Time as RubyTime } from "@blazetrails/date";
 import { Client } from "memjs";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { minutes } from "../../../lib/duration.js";
+import { Entry } from "../../../lib/cache/entry.js";
+import { deflate, inflate } from "../../../lib/gzip.js";
 import { getEnv } from "../../../lib/environment.js";
 import { lookupStore as cacheLookupStore } from "../../../lib/cache.js";
 import { MemCacheStore } from "../../../lib/cache/mem-cache-store.js";
@@ -25,14 +30,6 @@ import { failureSafetyBehavior } from "../behaviors/failure-safety-behavior.js";
 const MEMCACHE_SERVERS = getEnv("MEMCACHE_SERVERS") ?? "localhost:11211";
 const logger = { log() {} };
 
-const MEMCACHE_UP = await new Promise<boolean>((resolve) => {
-  const probe = Client.create(MEMCACHE_SERVERS, { retries: 0, timeout: 0.5, logger });
-  probe.stats((err) => {
-    probe.close();
-    resolve(err == null);
-  });
-});
-
 type Private = {
   _data: Client | Pool<Client>;
   normalizeKey(key: unknown, options?: StoreOptions): Promise<string>;
@@ -43,11 +40,21 @@ function client(cache: MemCacheStore): Client {
   return (cache as unknown as Private)._data as Client;
 }
 
+function withMemcacheServersEnvironmentVariable(value: string, block: () => void) {
+  const originalValue = process.env.MEMCACHE_SERVERS;
+  process.env.MEMCACHE_SERVERS = value;
+  try {
+    block();
+  } finally {
+    process.env.MEMCACHE_SERVERS = originalValue ?? "";
+  }
+}
+
 function servers(cache: MemCacheStore): string[] {
   return client(cache).servers.map((server) => `${server.host}:${server.port}`);
 }
 
-describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
+describe("MemCacheStoreTest", () => {
   let namespace: string;
   let cache: MemCacheStore;
   let stores: MemCacheStore[] = [];
@@ -66,6 +73,8 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     stores.push(store);
     return store;
   };
+  const normalizeKey = (key: unknown, options?: StoreOptions): Promise<string> =>
+    (cache as unknown as Private).normalizeKey(key, options);
   const host = { lookupStore: (options?: StoreOptions) => lookupStore(options ?? {}) };
 
   beforeEach(() => {
@@ -99,7 +108,11 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
   });
   encodedKeyCacheBehavior(host);
   connectionPoolBehavior();
-  failureSafetyBehavior();
+  failureSafetyBehavior({
+    ...host,
+    emulatingUnavailability: (block) =>
+      block(lookupStore("localhost:1", { retries: 0, timeout: 0.05 })),
+  });
 
   it("validate pool arguments", () => {
     expect(() => new MemCacheStore({ pool: { size: [] } })).toThrow(TypeError);
@@ -115,14 +128,12 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
 
   it("short key normalization", async () => {
     const shortKey = "a".repeat(250);
-    expect(await (cache as unknown as Private).normalizeKey(shortKey, { namespace: null })).toEqual(
-      shortKey,
-    );
+    expect(await normalizeKey(shortKey, { namespace: null })).toEqual(shortKey);
   });
 
   it("long key normalization", async () => {
     const longKey = "b".repeat(251);
-    const normalizedKey = await (cache as unknown as Private).normalizeKey(longKey, {
+    const normalizedKey = await normalizeKey(longKey, {
       namespace: null,
     });
     expect(normalizedKey.length).toEqual(250);
@@ -131,7 +142,7 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
 
   it("namespaced key normalization", async () => {
     const shortKey = "a".repeat(250);
-    const normalizedKey = await (cache as unknown as Private).normalizeKey(shortKey, {
+    const normalizedKey = await normalizeKey(shortKey, {
       namespace: "ns",
     });
     expect(normalizedKey.length).toEqual(250);
@@ -142,7 +153,7 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     const multibyteKey = "c".repeat(100) + String.fromCodePoint(0x01f60f) + "c".repeat(149);
     expect([...multibyteKey].length).toEqual(250);
     expect(new TextEncoder().encode(multibyteKey).length).toEqual(253);
-    const normalizedKey = await (cache as unknown as Private).normalizeKey(multibyteKey, {
+    const normalizedKey = await normalizeKey(multibyteKey, {
       namespace: null,
     });
     expect(new TextEncoder().encode(normalizedKey).length).toEqual(250);
@@ -152,10 +163,10 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
   it("whole key digest on normalization", async () => {
     const keyOne = "d".repeat(1000) + "a";
     const keyTwo = "d".repeat(1000) + "b";
-    const normalizedOne = await (cache as unknown as Private).normalizeKey(keyOne, {
+    const normalizedOne = await normalizeKey(keyOne, {
       namespace: null,
     });
-    const normalizedTwo = await (cache as unknown as Private).normalizeKey(keyTwo, {
+    const normalizedTwo = await normalizeKey(keyTwo, {
       namespace: null,
     });
 
@@ -170,8 +181,18 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     expect(await cache.read("foo")).toEqual("2");
   });
 
-  it.skip("raw read entry compression");
-  it.skip("raw values with marshal");
+  it("raw read entry compression", async () => {
+    const cache = lookupStore({ raw: true });
+    await cache.write("foo", 2);
+
+    const compressed = vi.spyOn(Entry.prototype, "compressed");
+    await cache.read("foo");
+    expect(compressed).not.toHaveBeenCalled();
+  });
+
+  it.skip("raw values with marshal", () => {
+    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+  });
 
   it("local cache raw values", async () => {
     const cache = lookupStore({ raw: true });
@@ -186,7 +207,18 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     expect(await cache.read("foo", { raw: true })).toEqual("1");
   });
 
-  it.skip("write expires at");
+  it("write expires at", async () => {
+    const cache = lookupStore({ raw: true, namespace: null });
+    const set = vi.spyOn(client(cache), "set");
+    const now = vi.spyOn(RubyTime, "now").mockReturnValue(RubyTime.now());
+    await cache.write("key_with_expires_at", "bar", { expiresAt: minutes(30).fromNow() });
+    now.mockRestore();
+    expect(set).toHaveBeenCalledWith(
+      "key_with_expires_at",
+      "bar",
+      expect.objectContaining({ expires: 30 * 60 }),
+    );
+  });
 
   it("write with unless exist", async () => {
     expect(await cache.write("foo", 1)).toEqual(true);
@@ -222,16 +254,40 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     expect(await cache.fetch("not_nil_foo", () => "bar")).toBeNull();
   });
 
-  it.skip("local cache raw values with marshal");
-  it.skip("read should return a different object id each time it is called");
-  it.skip("no compress when below threshold");
-  it.skip("no multiple compress");
+  it.skip("local cache raw values with marshal", () => {
+    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+  });
+  it.skip("read should return a different object id each time it is called", () => {
+    // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
+  });
+  it("no compress when below threshold", async () => {
+    const compressor = { deflate: vi.fn(deflate), inflate };
+    const cache = lookupStore({
+      compress: true,
+      compressThreshold: 10 * 1024,
+      compressor,
+      serializer: ":marshal_7_1",
+    });
+    await cache.write("foo", SecureRandom.alphanumeric(2 * 1024));
+    expect(compressor.deflate).toHaveBeenCalledTimes(0);
+  });
+
+  it("no multiple compress", async () => {
+    const compressor = { deflate: vi.fn(deflate), inflate };
+    const cache = lookupStore({ compress: true, compressor, serializer: ":marshal_7_1" });
+    await cache.write("foo", SecureRandom.alphanumeric(100 * 1024));
+    expect(compressor.deflate).toHaveBeenCalledTimes(1);
+  });
 
   it("unless exist expires when configured", async () => {
     const cache = lookupStore({ namespace: null });
     const add = vi.spyOn(client(cache), "add");
     await cache.write("foo", "bar", { expiresIn: 1, unlessExist: true });
-    expect(add).toHaveBeenCalledWith("foo", expect.anything(), { expires: 1 });
+    expect(add).toHaveBeenCalledWith(
+      "foo",
+      expect.anything(),
+      expect.objectContaining({ expires: 1, expiresIn: 1, unlessExist: true }),
+    );
   });
 
   it("forwards string addresses if present", () => {
@@ -241,26 +297,56 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     expect(servers(cache)).toEqual(expectedAddresses);
   });
 
-  it.skip("falls back to localhost if no address provided and memcache servers undefined");
-  it.skip("falls back to localhost if address provided as nil");
-  it.skip("falls back to localhost if no address provided and memcache servers defined");
+  it("falls back to localhost if no address provided and memcache servers undefined", () => {
+    withMemcacheServersEnvironmentVariable("", () => {
+      const cache = cacheLookupStore(":mem_cache_store", { pool: false }) as MemCacheStore;
+      stores.push(cache);
+
+      expect(servers(cache)).toEqual(["localhost:11211"]);
+    });
+  });
+
+  it("falls back to localhost if address provided as nil", () => {
+    withMemcacheServersEnvironmentVariable("", () => {
+      const cache = lookupStore(null, {});
+
+      expect(servers(cache)).toEqual(["localhost:11211"]);
+    });
+  });
+
+  it("falls back to localhost if no address provided and memcache servers defined", () => {
+    withMemcacheServersEnvironmentVariable("custom_host", () => {
+      const cache = cacheLookupStore(":mem_cache_store", { pool: false }) as MemCacheStore;
+      stores.push(cache);
+
+      expect(servers(cache)).toEqual(["custom_host:11211"]);
+    });
+  });
 
   it("can load raw values from dalli store", async () => {
     const key = "test-with-value-the-way-the-dalli-store-did";
 
-    await client(cache).set(await (cache as unknown as Private).normalizeKey(key), "value", {
+    await client(cache).set(await normalizeKey(key), "value", {
       expires: 0,
     });
     expect(await cache.read(key)).toBeNull();
     expect(await cache.fetch(key, () => "value")).toEqual("value");
   });
 
-  it.skip("can load raw falsey values from dalli store");
+  it("can load raw falsey values from dalli store", async () => {
+    const key = "test-with-false-value-the-way-the-dalli-store-did";
+
+    await client(cache).set(await normalizeKey(key), Marshal.dump(false), {
+      expires: 0,
+    });
+    expect(await cache.read(key)).toBeNull();
+    expect(await cache.fetch(key, () => false)).toEqual(false);
+  });
 
   it("can load raw values from dalli store with local cache", async () => {
     const key = "test-with-value-the-way-the-dalli-store-did-with-local-cache";
 
-    await client(cache).set(await (cache as unknown as Private).normalizeKey(key), "value", {
+    await client(cache).set(await normalizeKey(key), "value", {
       expires: 0,
     });
     await cache.withLocalCache(async () => {
@@ -269,12 +355,30 @@ describe.skipIf(!MEMCACHE_UP)("MemCacheStoreTest", () => {
     });
   });
 
-  it.skip("can load raw falsey values from dalli store with local cache");
-  it.skip("can read multi entries raw values from dalli store");
+  it("can load raw falsey values from dalli store with local cache", async () => {
+    const key = "test-with-false-value-the-way-the-dalli-store-did-with-local-cache";
+
+    await client(cache).set(await normalizeKey(key), Marshal.dump(false), {
+      expires: 0,
+    });
+    await cache.withLocalCache(async () => {
+      expect(await cache.read(key)).toBeNull();
+      expect(await cache.fetch(key, () => false)).toEqual(false);
+    });
+  });
+
+  it("can read multi entries raw values from dalli store", async () => {
+    const key = "test-with-nil-value-the-way-the-dalli-store-did";
+
+    await client(cache).set(await normalizeKey(key), Marshal.dump(null), {
+      expires: 0,
+    });
+    expect(await (cache as unknown as Private).readMultiEntries([key], {})).toEqual(new Map());
+  });
 
   it("falls back to default value when client raises dalli error", async () => {
     const cache = lookupStore();
-    vi.spyOn(client(cache), "get").mockRejectedValue(new Error("test error"));
+    vi.spyOn(client(cache), "get").mockRejectedValue(new Error("MemJS GET: test error"));
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
