@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VariantWithRecord } from "@blazetrails/activestorage";
 import { StringIO } from "@blazetrails/ruby-compat";
-import { PIXEL_BMP, fileFixture, fixture, useTestCase } from "../../test-helper.ts";
+import { fileFixture, fixture, useTestCase } from "../../test-helper.ts";
 import type { User } from "../../../app/models/user.ts";
 
 describe("User::AvatarTest", () => {
@@ -21,7 +21,7 @@ describe("User::AvatarTest", () => {
   it("avatar_variant is nil when the avatar cannot be resized", async () => {
     const kevin = await fixture<User>("users", "kevin");
     await kevin.avatar.attach({
-      io: new StringIO(PIXEL_BMP),
+      io: new StringIO(fileFixture("pixel.bmp")),
       filename: "pixel.bmp",
       content_type: "image/bmp",
     });

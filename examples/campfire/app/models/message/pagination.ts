@@ -58,7 +58,7 @@ export const ClassMethods = {
   },
 
   async isPaged(this: typeof Base): Promise<boolean> {
-    return await this.offset(PAGE_SIZE).isExists();
+    return await this.offset(Pagination.PAGE_SIZE).isExists();
   },
 };
 
@@ -70,14 +70,17 @@ export const Pagination = defineModule({
     extend(base, ClassMethods);
 
     base.scope("lastPage", function () {
-      return (this as unknown as typeof ClassMethods).lastPageOf.call(this as never, PAGE_SIZE);
+      return (this as unknown as typeof ClassMethods).lastPageOf.call(
+        this as never,
+        Pagination.PAGE_SIZE,
+      );
     });
     base.scope("firstPage", function () {
       return Page.load(
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         (this as unknown as MessageRelation).ordered() as MessageRelation,
         "first",
-        PAGE_SIZE,
+        Pagination.PAGE_SIZE,
       );
     });
 
@@ -110,7 +113,7 @@ export const Pagination = defineModule({
           sql("+messages.created_at"),
         ) as unknown as MessageRelation,
         "last",
-        PAGE_SIZE,
+        Pagination.PAGE_SIZE,
       );
     });
   },

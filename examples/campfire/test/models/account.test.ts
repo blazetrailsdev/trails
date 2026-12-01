@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VariantWithRecord } from "@blazetrails/activestorage";
 import { StringIO } from "@blazetrails/ruby-compat";
-import { useTestCase, PIXEL_BMP, fileFixture, fixture } from "../test-helper.ts";
+import { useTestCase, fileFixture, fixture } from "../test-helper.ts";
 import type { Account } from "../../app/models/account.ts";
 
 describe("AccountTest", () => {
@@ -41,7 +41,7 @@ describe("AccountTest", () => {
   it("logo_variant is nil when the logo cannot be resized", async () => {
     const signal = await fixture<Account>("accounts", "signal");
     await signal.logo.attach({
-      io: new StringIO(PIXEL_BMP),
+      io: new StringIO(fileFixture("pixel.bmp")),
       filename: "pixel.bmp",
       content_type: "image/bmp",
     });

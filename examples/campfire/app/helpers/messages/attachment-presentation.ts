@@ -116,12 +116,11 @@ export class AttachmentPresentation {
   }
 
   private previewDimensions(): [number | null, number | null] {
-    const metadata = this.message.attachment.metadata as unknown as Record<
-      string,
-      number | undefined
-    >;
-    const width = metadata["width"];
-    const height = metadata["height"];
+    const metadata = this.message.attachment.metadata as unknown as {
+      get(key: string): number | undefined;
+    };
+    const width = metadata.get("width");
+    const height = metadata.get("height");
 
     if (width == null || height == null) {
       return [null, null];

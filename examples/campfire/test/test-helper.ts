@@ -97,12 +97,6 @@ export async function fixture<T>(set: keyof typeof FIXTURE_CLASSES, label: strin
   return cachedFixtures.get(key) as T;
 }
 
-/** Campfire's test/fixtures/files/pixel.bmp, a 1x1 bitmap, inline as the control-byte check refuses a raw .bmp. */
-export const PIXEL_BMP = Buffer.from(
-  "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAA==",
-  "base64",
-);
-
 /** Campfire's `file_fixture(name)`, read as bytes. */
 export function fileFixture(name: string): Buffer {
   return readFileSync(fileURLToPath(new URL(`fixtures/files/${name}`, import.meta.url)));
@@ -316,4 +310,15 @@ export async function mentionAttachmentFor(name: string): Promise<string> {
     }),
   );
   return `<action-text-attachment sgid="${user.attachableSgid()}" content-type="application/vnd.campfire.mention" content="${attachmentBody.replaceAll('"', "&quot;")}"></action-text-attachment>`;
+}
+
+const { fixtureFileUpload: _fixtureFileUpload } = await import("@blazetrails/actionpack/testing");
+
+/** `ActionDispatch::TestProcess#fixture_file_upload`, resolved against `test/fixtures/files`. */
+export function fixtureFileUpload(name: string, mimeType?: string): unknown {
+  return _fixtureFileUpload.call(
+    { constructor: {} } as never,
+    fileURLToPath(new URL(`fixtures/files/${name}`, import.meta.url)),
+    mimeType,
+  );
 }

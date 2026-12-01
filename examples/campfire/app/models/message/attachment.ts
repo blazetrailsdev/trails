@@ -83,10 +83,12 @@ export const Attachment = defineModule(
 
     isTooManyPixelsToPreview(this: Message): boolean | null {
       if (this.attachment.isImage() || this.attachment.isVideo()) {
-        const metadata = this.attachment.metadata as unknown as Record<string, number | undefined>;
-        const width = metadata["width"];
-        const height = metadata["height"];
-        return width == null || height == null || width * height > THUMBNAIL_MAX_PIXELS;
+        const [width, height] = (
+          this.attachment.metadata as unknown as {
+            valuesAt(...keys: string[]): (number | undefined)[];
+          }
+        ).valuesAt("width", "height");
+        return width == null || height == null || width * height > Attachment.THUMBNAIL_MAX_PIXELS;
       }
       return null;
     },

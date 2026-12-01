@@ -10,11 +10,29 @@ import { Current } from "./current.ts";
 import { Attachment, ClassMethods as AttachmentClassMethods } from "./message/attachment.ts";
 import { Broadcasts } from "./message/broadcasts.ts";
 import { Mentionee } from "./message/mentionee.ts";
-import { ClassMethods as PaginationClassMethods, Pagination } from "./message/pagination.ts";
+import {
+  ClassMethods as PaginationClassMethods,
+  type Page,
+  Pagination,
+} from "./message/pagination.ts";
 import { ClassMethods as SearchableClassMethods, Searchable } from "./message/searchable.ts";
 import type { Room } from "./room.ts";
 import { Sound } from "./sound.ts";
 import type { User } from "./user.ts";
+
+/** The scopes and class methods a relation of messages answers, as Ruby's relation delegation gives them. */
+export interface MessageScopes {
+  ordered(): Relation<Message> & MessageScopes;
+  withPresentation(): Relation<Message> & MessageScopes;
+  withRichTextBody(): Relation<Message> & MessageScopes;
+  search(query: string): Relation<Message> & MessageScopes;
+  lastPage(): Promise<Page>;
+  firstPage(): Promise<Page>;
+  pageUpdatedSince(time: unknown): Promise<Page>;
+  lastPageOfMatches(size: number): Promise<Page>;
+  isPaged(): Promise<boolean>;
+  createWithAttachmentBang(attributes: Record<string, unknown>): Promise<Message>;
+}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Message
@@ -48,7 +66,12 @@ export class Message extends ApplicationRecord {
   declare static lastPageOf: (typeof PaginationClassMethods)["lastPageOf"];
   declare static pageAround: (typeof PaginationClassMethods)["pageAround"];
   declare static isPaged: (typeof PaginationClassMethods)["isPaged"];
-  declare static searchReachable: (typeof SearchableClassMethods)["searchReachable"];
+  declare static searchReachable: OmitThisParameter<
+    (typeof SearchableClassMethods)["searchReachable"]
+  >;
+  declare static search: MessageScopes["search"];
+  declare static withPresentation: MessageScopes["withPresentation"];
+  declare static withRichTextBody: MessageScopes["withRichTextBody"];
   declare static matchTerms: (typeof SearchableClassMethods)["matchTerms"];
 
   static {
@@ -76,7 +99,7 @@ export class Message extends ApplicationRecord {
       return this.order("created_at");
     });
     this.scope("withCreator", function () {
-      return this.preload({ creator: "avatar_attachment" });
+      return this.preload({ creator: "avatarAttachment" });
     });
     this.scope("withAttachmentDetails", function () {
       return (
@@ -88,10 +111,10 @@ export class Message extends ApplicationRecord {
       )
         .withRichTextBodyAndEmbeds()
         .withAttachedAttachment()
-        .includes({ attachment_blob: "variant_records" });
+        .includes({ attachmentBlob: "variantRecords" });
     });
     this.scope("withBoosts", function () {
-      return this.includes({ boosts: { booster: "avatar_attachment" } });
+      return this.includes({ boosts: { booster: "avatarAttachment" } });
     });
     this.scope("withPresentation", function () {
       return (

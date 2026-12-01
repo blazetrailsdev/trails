@@ -4,7 +4,7 @@ import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
 import { Current } from "./current.ts";
 import { Membership, type MembershipScopes } from "./membership.ts";
-import type { Message } from "./message.ts";
+import type { Message, MessageScopes } from "./message.ts";
 import { User } from "./user.ts";
 import { DestroyJob } from "../jobs/room/destroy-job.ts";
 import { PushMessageJob } from "../jobs/room/push-message-job.ts";
@@ -37,7 +37,7 @@ export class Room extends ApplicationRecord {
   declare creator_id: number;
   declare memberships: CollectionProxy<Membership> & MembershipScopes & MembershipsExtension;
   declare users: CollectionProxy<User>;
-  declare messages: CollectionProxy<Message> & { isPaged(): Promise<boolean> };
+  declare messages: CollectionProxy<Message> & MessageScopes;
   declare creator: Promise<User>;
 
   declare static opens: () => RoomRelation;
