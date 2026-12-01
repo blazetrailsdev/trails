@@ -1430,17 +1430,16 @@ describe("FixturesBrokenRollbackTest", () => {
         expect((await Base.leaseConnection()).openTransactions()).toBe(0);
         await expect(this.arSetupFixtures()).rejects.toThrow(RuntimeError);
         expect((await Base.leaseConnection()).openTransactions()).toBe(0);
-        await this.arTeardownFixtures();
+        await assertNothingRaised(() => this.arTeardownFixtures());
         expect((await Base.leaseConnection()).openTransactions()).toBe(0);
       }
     };
 
     const result = await new testCase("testNoRollbackInTeardownUnlessTransactionActive").run();
 
-    expect(
-      result.isPassed(),
-      `Expected ${result.name} to pass:\n${rbInspect(result.failures)}`,
-    ).toBeTruthy();
+    result.failures.forEach((failure) => {
+      throw failure;
+    });
   });
 });
 
