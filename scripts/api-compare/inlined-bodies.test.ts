@@ -186,7 +186,7 @@ describe("same-file module bodies join by convention", () => {
             [
               {
                 ...api,
-                vendorFile: "rails/v8.0.2/activemodel/lib/active_model/api.rb",
+                vendorFile: "rails/v8.0.5.2/activemodel/lib/active_model/api.rb",
                 line: 80,
                 endLine: 84,
               },
@@ -200,7 +200,7 @@ describe("same-file module bodies join by convention", () => {
     module,
     hook: "initialize",
     source: "rails",
-    version: "v8.0.2",
+    version: "v8.0.5.2",
     file: `activemodel/lib/active_model/${file}`,
     firstLine,
     lastLine,
@@ -278,7 +278,7 @@ describe("same-file module bodies join by convention", () => {
     ["version", { ...tag("ActiveModel::API"), version: "v7.2.0" }],
   ])("reds on a citation whose %s is not the def's", (_what, stale) => {
     expect(() => taggedBodies(ruby, [stale], [], at)).toThrow(
-      /@inlinedFrom citation is stale: .* at rails\/v8\.0\.2\/activemodel\/lib\/active_model\/api\.rb:80-84\./,
+      /@inlinedFrom citation is stale: .* at rails\/v8\.0\.5\.2\/activemodel\/lib\/active_model\/api\.rb:80-84\./,
     );
   });
 
@@ -294,7 +294,7 @@ describe("same-file module bodies join by convention", () => {
       name: "save",
       line: 360,
       endLine: 362,
-      vendorFile: "rails/v8.0.2/activerecord/lib/active_record/transactions.rb",
+      vendorFile: "rails/v8.0.5.2/activerecord/lib/active_record/transactions.rb",
     });
     const manifest = {
       packages: {
@@ -310,7 +310,7 @@ describe("same-file module bodies join by convention", () => {
       module: "ActiveRecord::Transactions",
       hook: "save",
       source: "rails",
-      version: "v8.0.2",
+      version: "v8.0.5.2",
       file: "activerecord/lib/active_record/transactions.rb",
       firstLine: 360,
       lastLine,
@@ -504,7 +504,7 @@ describe("a module hook is credited through the tag on an includer's constructor
     module,
     hook,
     source: "rails",
-    version: "v8.0.2",
+    version: "v8.0.5.2",
     file: "x.rb",
     firstLine: 1,
     lastLine: 2,
@@ -529,7 +529,7 @@ describe("a module hook is credited through the tag on an includer's constructor
   const def = (name: string) => ({
     ...body([]),
     name,
-    vendorFile: "rails/v8.0.2/x.rb",
+    vendorFile: "rails/v8.0.5.2/x.rb",
     line: 1,
     endLine: 2,
   });

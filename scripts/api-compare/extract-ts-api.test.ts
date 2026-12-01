@@ -9037,9 +9037,10 @@ describe("staticClassExpressions", () => {
 });
 
 describe("extractClass — @inlinedFrom on a constructor", () => {
-  const api = "ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84";
+  const api =
+    "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84";
   const core =
-    "ActiveRecord::Core#initialize rails/v8.0.2/activerecord/lib/active_record/core.rb:471-482";
+    "ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482";
 
   it("registers the one-line form", () => {
     const [ctor] = extractFromSource(
@@ -9072,10 +9073,11 @@ describe("extractClass — @inlinedFrom on a constructor", () => {
 });
 
 describe("extractClass — @inlinedFrom on a static async new", () => {
-  const api = "ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84";
+  const api =
+    "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84";
 
   const NEW =
-    "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.2/activerecord/lib/active_record/inheritance.rb:56-78";
+    "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78";
 
   it("folds static new into a protected constructor at its new this(...) call", () => {
     const info = extractFromSource(
