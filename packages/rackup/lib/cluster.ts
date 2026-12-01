@@ -1,10 +1,10 @@
 import {
   File,
   IO,
+  type PipeIO,
   Process,
   STDERR,
   rbClusterFork,
-  rbFSleep,
   rbForkPayload,
   Thread,
   stdout,
@@ -69,11 +69,15 @@ export class Cluster {
   #background: Thread[] = [];
   #restarting: Promise<void> | null = null;
   #stopped: Promise<void> | null = null;
+  #nextCheck = 0;
+  readonly #read: PipeIO;
+  readonly #write: PipeIO;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(entry: string, options: ClusterOptions = {}) {
     this.entry = entry;
     this.options = options;
+    [this.#read, this.#write] = IO.pipe();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -83,11 +87,18 @@ export class Cluster {
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
     await this.boot();
-    const checker = new Thread(async () => {
-      for (;;) {
-        await rbFSleep(this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL);
-        if (this.stopping) return;
-        this.timeoutWorkers();
+    const monitor = new Thread(async () => {
+      while (!this.stopping) {
+        this.checkWorkers();
+        const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        if ((await this.#read.waitReadable(Math.max(0, this.#nextCheck - now))) == null) continue;
+        const result = await this.#read.getsAsync();
+        if (result == null) return;
+        const req = result[0];
+        const pid = Number.parseInt(result.slice(1), 10);
+        const w = this.workers.find((x) => x?.pid === pid);
+        if (w == null) continue;
+        if (req === "p") w.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
       }
     });
     const handOff = (work: Promise<void>): void => {
@@ -102,7 +113,7 @@ export class Cluster {
     trap("TERM", () => handOff(this.stop()));
     trap("INT", () => handOff(this.stop()));
     await stopped;
-    checker.kill();
+    monitor.kill();
   }
 
   #onStopped: () => void = () => {};
@@ -124,6 +135,14 @@ export class Cluster {
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
       });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  checkWorkers(): void {
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
+    if (this.#nextCheck >= now) return;
+    this.#nextCheck = now + (this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL);
+    this.timeoutWorkers();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -163,7 +182,6 @@ export class Cluster {
       listening: new Promise<boolean>((resolve) => (listened = resolve)),
       exited: new Promise<void>((resolve) => (exited = resolve)),
     };
-    const [reader, writer] = IO.pipe();
     worker.pid = rbClusterFork(
       this.entry,
       {
@@ -188,18 +206,8 @@ export class Cluster {
         stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
         if (this.workers[index] === worker) this.workers[index] = this.spawnWorker(index);
       },
-      [writer],
+      [this.#write],
     );
-    writer.close();
-    new Thread(async () => {
-      for (;;) {
-        const line = await reader.getsAsync();
-        if (line == null) break;
-        if (line.startsWith("p"))
-          worker.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
-      }
-      reader.close();
-    });
     return worker;
   }
 

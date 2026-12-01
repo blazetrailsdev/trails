@@ -1,5 +1,6 @@
 import {
   EOFError,
+  IOError,
   exit,
   getHttpAsync,
   stderr,
@@ -213,23 +214,23 @@ export class Node {
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : options.Port;
         stdout.write(`* Listening on http://${host}:${port}\n`);
-        if (Cluster.workerIndex() !== null) Node.checkIn();
+        const { workerCheckInterval } = (rbForkPayload() ?? {}) as { workerCheckInterval?: number };
+        if (workerCheckInterval != null) {
+          const [, io] = rbForkedPipe(0);
+          new Thread(async () => {
+            for (;;) {
+              try {
+                io.write(`p${Process.pid}\n`);
+              } catch (error) {
+                if (error instanceof IOError) break;
+                throw error;
+              }
+              await rbFSleep(workerCheckInterval);
+            }
+          });
+        }
         resolve(server);
       });
-    });
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static checkIn(): void {
-    const { workerCheckInterval } = rbForkPayload() as { workerCheckInterval?: number };
-    if (workerCheckInterval == null) return;
-    const [, writer] = rbForkedPipe(0);
-    new Thread(async () => {
-      for (;;) {
-        if (writer.isClosed()) return;
-        writer.write(`p${Process.pid}\n`);
-        await rbFSleep(workerCheckInterval);
-      }
     });
   }
 

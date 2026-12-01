@@ -128,7 +128,7 @@ describe("Cluster", () => {
     await running;
   }, 30000);
 
-  it("kills and re-forks a worker that stops checking in, as Puma's timeout_workers does", async () => {
+  it("worker timeout", async () => {
     const port = await freePort();
     setEnv("PORT", String(port));
     const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2, workerTimeout: 1 });
@@ -151,7 +151,7 @@ describe("Cluster", () => {
     await running;
   }, 30000);
 
-  it("kills and re-forks a worker that never boots, as Puma's worker_boot_timeout does", async () => {
+  it("worker boot timeout", async () => {
     setEnv("PORT", String(await freePort()));
     setEnv("CLUSTER_WORKER_NEVER_LISTENS", "1");
     try {
@@ -170,5 +170,20 @@ describe("Cluster", () => {
     } finally {
       setEnv("CLUSTER_WORKER_NEVER_LISTENS", undefined);
     }
+  }, 30000);
+
+  it("worker check interval", async () => {
+    setEnv("PORT", String(await freePort()));
+    const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0]!.listening;
+    const checkin1 = cluster.workers[0]!.lastCheckin;
+    await rbFSleep(0.5);
+    const checkin2 = cluster.workers[0]!.lastCheckin;
+    expect(checkin2).toBeGreaterThan(checkin1);
+
+    await cluster.stop();
+    await running;
   }, 30000);
 });

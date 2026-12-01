@@ -11,14 +11,6 @@ interface PipeMessage {
   data?: number[];
 }
 
-function relayPipeMessage(copies: ReturnType<typeof pipeWriterDup>[], message: unknown): void {
-  const { rubyCompatPipe, data } = (message ?? {}) as PipeMessage;
-  const copy = copies[rubyCompatPipe];
-  if (copy === undefined) return;
-  if (data === undefined) copy.close();
-  else copy.write(Uint8Array.from(data));
-}
-
 /**
  * `Kernel#fork` (`rb_f_fork`, `vendor/ruby/v3.3.11/process.c:4375`) over
  * `child_process.fork`. A Node child starts on a fresh heap rather than a copy
@@ -34,7 +26,13 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
   const pid = getChildProcess().fork!(
     entry,
     { ...processEnv, [FORK_ENV]: JSON.stringify(payload ?? null) },
-    (message) => relayPipeMessage(copies, message),
+    (message) => {
+      const { rubyCompatPipe, data } = (message ?? {}) as PipeMessage;
+      const copy = copies[rubyCompatPipe];
+      if (copy === undefined) return;
+      if (data === undefined) copy.close();
+      else copy.write(Uint8Array.from(data));
+    },
     (status) => {
       for (const copy of copies) copy.close();
       terminated.push(status);
@@ -72,7 +70,13 @@ export function rbClusterFork(
       for (const copy of copies) copy.close();
       exit(status);
     },
-    (message) => relayPipeMessage(copies, message),
+    (message) => {
+      const { rubyCompatPipe, data } = (message ?? {}) as PipeMessage;
+      const copy = copies[rubyCompatPipe];
+      if (copy === undefined) return;
+      if (data === undefined) copy.close();
+      else copy.write(Uint8Array.from(data));
+    },
   );
 }
 

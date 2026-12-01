@@ -1,4 +1,4 @@
-import { File, kernelInteger } from "@blazetrails/ruby-compat";
+import { File, RuntimeError, kernelInteger } from "@blazetrails/ruby-compat";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
@@ -107,7 +107,7 @@ export class DSL {
     const seconds = Number(kernelInteger(timeout));
     const min = this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL;
     if (seconds <= min) {
-      throw new Error(
+      throw new RuntimeError(
         `The minimum worker_timeout must be greater than the worker reporting interval (${min})`,
       );
     }
