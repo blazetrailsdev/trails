@@ -159,7 +159,11 @@ export class Association {
     });
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm for — PERMANENT
+   * @inventedArm defineProperty — PERMANENT
+   */
   static defineWriters(mixin: Module, name: string): void {
     const cap = name.charAt(0).toUpperCase() + name.slice(1);
     for (const methodName of [`${name}=`, `set${cap}`]) {

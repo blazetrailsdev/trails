@@ -22,7 +22,7 @@
   "activerecord": {
     "newModule": 4,
     "superMethod": 3,
-    "moduleImport": 12
+    "moduleImport": 11
   },
   "activesupport": {
     "newModule": 1,

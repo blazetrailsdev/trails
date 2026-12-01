@@ -1408,17 +1408,23 @@ describe("FixturesBrokenRollbackTest", () => {
       declare arSetupFixtures: TestCase["setupFixtures"];
       declare arTeardownFixtures: TestCase["teardownFixtures"];
 
-      async blankSetup() {
+      blankSetup(): void {
         this._fixtureConnectionPools = [Base.connectionPool()];
       }
 
-      async blankTeardown() {}
+      blankTeardown(): void {}
 
       static {
         this.prototype.arSetupFixtures = this.prototype.setupFixtures;
-        this.prototype.setupFixtures = this.prototype.blankSetup;
+        this.prototype.setupFixtures = async function (this: { blankSetup(): void }) {
+          this.blankSetup();
+        };
+        this.prototype.setup = this.prototype.blankSetup;
         this.prototype.arTeardownFixtures = this.prototype.teardownFixtures;
-        this.prototype.teardownFixtures = this.prototype.blankTeardown;
+        this.prototype.teardownFixtures = async function (this: { blankTeardown(): void }) {
+          this.blankTeardown();
+        };
+        this.prototype.teardown = this.prototype.blankTeardown;
         this.prototype.loadFixtures = () => {
           throw new RuntimeError("argh");
         };
