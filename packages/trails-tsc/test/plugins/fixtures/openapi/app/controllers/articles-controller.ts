@@ -36,6 +36,14 @@ export class ArticlesController {
     this.respond(listed);
   }
 
+  chained(): void {
+    this.relay(shown);
+  }
+
+  relay<U>(body: U): void {
+    this.respond(body);
+  }
+
   respond<T>(body: T): void {
     this.render({ json: body });
   }

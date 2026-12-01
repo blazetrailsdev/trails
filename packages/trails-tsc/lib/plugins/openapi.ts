@@ -466,6 +466,7 @@ function findRenders(
   warnings: string[],
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
+  const helpers = new Set<ts.MethodDeclaration>([method]);
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -492,7 +493,7 @@ function findRenders(
       }
       if (json) {
         const types = renders.get(status) ?? [];
-        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, method)) {
+        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, helpers)) {
           if (!types.some((render) => render.type === type)) types.push({ type, node: json });
         }
         renders.set(status, types);
@@ -504,20 +505,13 @@ function findRenders(
       node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
     ) {
       const helper = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
-      if (
-        helper &&
-        ts.isMethodDeclaration(helper) &&
-        helper.typeParameters &&
-        helper.body &&
-        !helpers.has(helper)
-      ) {
+      if (helper && ts.isMethodDeclaration(helper) && helper.body && !helpers.has(helper)) {
         helpers.add(helper);
         ts.forEachChild(helper.body, visit);
       }
     }
     ts.forEachChild(node, visit);
   };
-  const helpers = new Set<ts.MethodDeclaration>([method]);
   if (method.body) ts.forEachChild(method.body, visit);
   return renders;
 }
@@ -526,7 +520,7 @@ function instantiated(
   checker: ts.TypeChecker,
   type: ts.Type,
   node: ts.Node,
-  method: ts.MethodDeclaration,
+  helpers: ReadonlySet<ts.MethodDeclaration>,
 ): ts.Type[] {
   if (!(type.flags & ts.TypeFlags.TypeParameter)) return [type];
   let fn: ts.Node | undefined = node.parent;
@@ -557,11 +551,14 @@ function instantiated(
       checker.getSymbolAtLocation(inner.expression) === callee &&
       inner.arguments[index] !== undefined
     ) {
-      found.push(checker.getTypeAtLocation(inner.arguments[index]));
+      const argument = inner.arguments[index];
+      found.push(...instantiated(checker, checker.getTypeAtLocation(argument), argument, helpers));
     }
     ts.forEachChild(inner, visit);
   };
-  if (index !== -1 && method.body) visit(method.body);
+  if (index !== -1) {
+    for (const helper of helpers) if (helper.body) visit(helper.body);
+  }
   return found.length > 0 ? found : [type];
 }
 
