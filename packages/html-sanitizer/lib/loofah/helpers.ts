@@ -4,13 +4,13 @@ import { Loofah } from "../loofah.js";
 import { ScrubBehavior } from "./concerns.js";
 import { Scrub } from "./html5/scrub.js";
 
-class FullSanitizer {
+export class FullSanitizer {
   sanitize(html: string, ..._args: unknown[]): string {
     return Helpers.stripTags(html);
   }
 }
 
-class SafeListSanitizer {
+export class SafeListSanitizer {
   sanitize(html: string, ..._args: unknown[]): string {
     return Helpers.sanitize(html);
   }
@@ -19,6 +19,21 @@ class SafeListSanitizer {
     return Helpers.sanitizeCss(styleString);
   }
 }
+
+export const ClassMethods = {
+  fullSanitizer(): FullSanitizer {
+    return (_fullSanitizer ??= new FullSanitizer());
+  },
+
+  safeListSanitizer(): SafeListSanitizer {
+    return (_safeListSanitizer ??= new SafeListSanitizer());
+  },
+
+  whiteListSanitizer(): SafeListSanitizer {
+    warn("warning: white_list_sanitizer is deprecated, please use safe_list_sanitizer instead.");
+    return ClassMethods.safeListSanitizer();
+  },
+};
 
 let _fullSanitizer: FullSanitizer | undefined;
 let _safeListSanitizer: SafeListSanitizer | undefined;
