@@ -28,7 +28,6 @@ import {
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
-import { buildViews, decodeLineMappings } from "@blazetrails/trails-tsc";
 import type { TseSourceMap } from "./ar-program.js";
 
 type RichColumnValue = Extract<SchemaColumnValue, object>;
@@ -473,7 +472,28 @@ async function buildConfiguredViews(configPath: string): Promise<void> {
   const plugins = config?.compilerOptions?.plugins ?? [];
   const plugin = plugins.find((p) => p.name === "@blazetrails/trails-tsc/ts-plugin");
   if (plugin?.viewsDir === undefined) return;
-  await buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
+  const trailsTsc = await importTrailsTsc();
+  if (trailsTsc === undefined) {
+    process.stderr.write(
+      "trails-tsc: tsconfig names @blazetrails/trails-tsc/ts-plugin but the package is not installed; skipping the views build.\n",
+    );
+    return;
+  }
+  await trailsTsc.buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
+}
+
+type TrailsTsc = typeof import("@blazetrails/trails-tsc");
+
+async function importTrailsTsc(): Promise<TrailsTsc | undefined> {
+  const specifier = "@blazetrails/trails-tsc";
+  return (import(specifier) as Promise<TrailsTsc>).catch((error: unknown) => {
+    const missing =
+      error instanceof Error &&
+      (error as { code?: unknown }).code === "ERR_MODULE_NOT_FOUND" &&
+      error.message.includes(`'${specifier}'`);
+    if (missing) return undefined;
+    throw error;
+  });
 }
 
 async function loadTseSourceMaps(
@@ -481,6 +501,9 @@ async function loadTseSourceMaps(
 ): Promise<Map<string, TseSourceMap>> {
   const maps = new Map<string, TseSourceMap>();
   const shims = program.getSourceFileNames().filter((f) => f.endsWith(".tse.ts"));
+  if (shims.length === 0) return maps;
+  const trailsTsc = await importTrailsTsc();
+  if (trailsTsc === undefined) return maps;
   await Promise.all(
     shims.map(async (fileName) => {
       const text = program.getSourceFile(fileName)?.text ?? "";
@@ -496,7 +519,7 @@ async function loadTseSourceMaps(
       const sourceContent = raw.sourcesContent[0];
       if (sourceContent == null) return;
       const lines = new Map<number, { line: number; genCol: number; srcCol: number }[]>();
-      for (const m of decodeLineMappings(raw.mappings)) {
+      for (const m of trailsTsc.decodeLineMappings(raw.mappings)) {
         if (!lines.has(m.genLine)) lines.set(m.genLine, []);
         lines
           .get(m.genLine)!

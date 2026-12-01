@@ -396,6 +396,7 @@ const alias = {
   "@blazetrails/solid-queue/": path.resolve(__dirname, "packages/solid-queue/lib") + "/",
   "@blazetrails/solid-queue": path.resolve(__dirname, "packages/solid-queue/lib/index.ts"),
   "@blazetrails/trails-tsc": path.resolve(__dirname, "packages/trails-tsc/lib/index.ts"),
+  "@blazetrails/tsc-core": path.resolve(__dirname, "packages/tsc-core/lib/index.ts"),
   "@blazetrails/trailties/code-statistics": path.resolve(
     __dirname,
     "packages/trailties/lib/code-statistics.ts",
@@ -535,7 +536,11 @@ const COVERAGE_INCLUDE = AR_COVERAGE
   : AR_CLI_COVERAGE
     ? ["packages/activerecord-cli/lib/**/*.ts", "packages/activerecord-cli/lib/**/*.mts"]
     : TRAILS_TSC_COVERAGE
-      ? ["packages/trails-tsc/lib/**/*.ts", "packages/trails-tsc/lib/**/*.mts"]
+      ? [
+          "packages/trails-tsc/lib/**/*.ts",
+          "packages/trails-tsc/lib/**/*.mts",
+          "packages/tsc-core/lib/**/*.ts",
+        ]
       : ["packages/*/lib/**/*.ts", "packages/*/lib/**/*.mts"];
 const COVERAGE_EXCLUDE = [
   "**/*.test.ts",
@@ -560,7 +565,7 @@ const COVERAGE_EXCLUDE = [
   // in every other run its subprocess-spawning watcher/build tests aren't
   // executed, so exclude its source so `--coverage.all` doesn't count it at 0%
   // and skew the baseline.
-  ...(TRAILS_TSC_COVERAGE ? [] : ["packages/trails-tsc/**"]),
+  ...(TRAILS_TSC_COVERAGE ? [] : ["packages/trails-tsc/**", "packages/tsc-core/**"]),
   "packages/*/dx-tests/**",
   "packages/*/virtualized-dx-tests/**",
 ];

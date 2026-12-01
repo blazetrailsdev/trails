@@ -291,6 +291,7 @@ describe("package-summary", () => {
       "browser-runtime",
       "trails",
       "trails-tsc",
+      "tsc-core",
       "vitest-matchers",
       "website",
     ];

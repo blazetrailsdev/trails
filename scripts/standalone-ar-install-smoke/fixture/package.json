@@ -1,0 +1,5 @@
+{
+  "name": "standalone-ar-install-smoke",
+  "private": true,
+  "type": "module"
+}

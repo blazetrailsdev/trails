@@ -1,0 +1,9 @@
+export type { LineDelta, TscPlugin, VirtualizeOutput } from "./plugin.js";
+export { remapLine } from "./remap.js";
+export { ExitStatus, type TscDiagnostic, type TscDiagnosticPosition } from "./diagnostic.js";
+export {
+  createTrailsSolutionBuilder,
+  type PluginFactory,
+  type TrailsBuildOptions,
+  type TrailsSolutionBuilder,
+} from "./build.js";

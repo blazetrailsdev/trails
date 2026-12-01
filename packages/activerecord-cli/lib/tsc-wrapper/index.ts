@@ -17,5 +17,5 @@ export {
   type SchemaColumnsByTable,
 } from "./schema-ts-parser.js";
 
-export type { LineDelta, TscPlugin, VirtualizeOutput } from "@blazetrails/trails-tsc";
-export { remapLine } from "@blazetrails/trails-tsc";
+export type { LineDelta, TscPlugin, VirtualizeOutput } from "@blazetrails/tsc-core";
+export { remapLine } from "@blazetrails/tsc-core";

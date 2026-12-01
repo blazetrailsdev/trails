@@ -60,6 +60,7 @@
     "@blazetrails/pg": "workspace:*",
     "@blazetrails/mysql2": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/tsc-core": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/net-smtp": "workspace:*",

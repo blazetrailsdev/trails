@@ -1043,13 +1043,16 @@ importers:
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../thor
-      '@blazetrails/trails-tsc':
+      '@blazetrails/tsc-core':
         specifier: workspace:*
-        version: link:../trails-tsc
+        version: link:../tsc-core
       typescript:
         specifier: 7.1.0-dev.20260920.1
         version: 7.1.0-dev.20260920.1
     devDependencies:
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@types/node':
         specifier: ^25.3.5
         version: 25.3.5
@@ -2025,6 +2028,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/tsc-core':
+        specifier: workspace:*
+        version: link:../tsc-core
       '@blazetrails/tse-compiler':
         specifier: workspace:*
         version: link:../tse-compiler
@@ -2153,6 +2159,16 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/tsc-core:
+    dependencies:
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
+    devDependencies:
+      '@types/node':
+        specifier: 25.3.5
+        version: 25.3.5
 
   packages/tse-compiler:
     dependencies:
@@ -2611,6 +2627,9 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/tsc-core':
+        specifier: workspace:*
+        version: link:../../packages/tsc-core
       '@blazetrails/tse-compiler':
         specifier: workspace:*
         version: link:../../packages/tse-compiler

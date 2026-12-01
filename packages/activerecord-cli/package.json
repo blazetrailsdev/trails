@@ -48,10 +48,19 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/thor": "workspace:*",
-    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/tsc-core": "workspace:*",
     "typescript": "7.1.0-dev.20260920.1"
   },
+  "peerDependencies": {
+    "@blazetrails/trails-tsc": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/trails-tsc": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@blazetrails/trails-tsc": "workspace:*",
     "@types/node": "^25.3.5"
   },
   "engines": {
