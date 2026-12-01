@@ -1325,6 +1325,10 @@
       "module": "array.js",
       "scc": 0
     },
+    "rbAryInitialize": {
+      "module": "array.js",
+      "scc": 0
+    },
     "rbAryReplace": {
       "module": "array.js",
       "scc": 0
