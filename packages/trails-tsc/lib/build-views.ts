@@ -34,6 +34,7 @@ export interface BuildViewsOptions {
   viewsDir?: string;
   outDir?: string;
   inPlace?: boolean;
+  types?: boolean;
 }
 
 export interface BuildViewsResult {
@@ -172,9 +173,10 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     key,
     localsType: types.length === 1 ? types[0] : types.map((t) => `(${t})`).join(" & "),
   }));
+  const keepTypes = opts.types === true && !besideTemplates;
   if (opts.inPlace) {
     for (const view of [...views, ...handled]) {
-      for (const ext of [".ts", ".ts.map", ".d.ts", ".d.ts.map"]) {
+      for (const ext of keepTypes ? [] : [".ts", ".ts.map", ".d.ts", ".d.ts.map"]) {
         await fs.rm(view.outBase + ext, { force: true });
       }
       if (besideTemplates) continue;
@@ -182,7 +184,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
         await fs.rm(path.join(viewsDir, view.rel) + ext, { force: true });
       }
     }
-    return { count: files.length, files, skipped };
+    if (!keepTypes) return { count: files.length, files, skipped };
   }
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(

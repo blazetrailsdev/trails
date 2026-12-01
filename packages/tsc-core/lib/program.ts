@@ -1,5 +1,5 @@
 import ts from "typescript-5";
-import type { LineDelta, TscPlugin } from "./plugin.js";
+import type { LineDelta, TscPlugin, VirtualizeOutput } from "./plugin.js";
 import { remapDiagnostics, type RemapHost } from "./remap.js";
 
 export interface VirtualizedProgramOptions {
@@ -37,14 +37,13 @@ export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Pr
     if (source === undefined) return null;
     const hit = cache.get(fileName);
     if (hit?.source === source) return hit.text;
-    let text: string | null = null;
-    let deltas: readonly LineDelta[] | undefined;
+    let output: VirtualizeOutput | null = null;
     for (const plugin of plugins) {
-      const output = plugin.virtualize(fileName, source);
-      text = output?.ts ?? null;
-      deltas = output?.deltas;
-      if (text !== null) break;
+      output = plugin.virtualize(fileName, source);
+      if (output !== null) break;
     }
+    const text = output?.ts ?? null;
+    const deltas = output?.deltas;
     cache.set(fileName, { source, text, deltas });
     return text;
   };
@@ -63,7 +62,7 @@ export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Pr
     oldProgram: opts.oldProgram,
   });
   const entry = (fileName: string) => {
-    const hit = cache.get(fileName) ?? cache.get(ts.sys.resolvePath(fileName));
+    const hit = cache.get(fileName);
     return hit?.text == null ? undefined : hit;
   };
   remapHosts.set(program, {

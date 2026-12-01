@@ -2,7 +2,8 @@ import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { exit, stderr } from "@blazetrails/ruby-compat/process-adapter";
+import { exit, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Base } from "../command/base.js";
 
 function report(err: Error): void {
@@ -34,22 +35,31 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async perform(): Promise<void> {
-    const { buildAutoload, buildViews, watchViews } = await import("@blazetrails/trails-tsc");
+    const { buildAutoload, watchViews } = await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
     const check = this.options?.check !== false;
     if (this.options?.watch !== true) {
-      await buildViews({ cwd });
-      await buildAutoload({ cwd });
+      await buildAutoload({ cwd, views: true, types: check });
       const status = check ? await this.typecheck(cwd) : 0;
       if (status !== 0) exit(status);
       return;
     }
-    await watchViews({
+    let checking: Thread | null = null;
+    const handle = await watchViews({
       cwd,
       onRebuild: ({ kind }) => {
-        if (kind === "change" && check) this.typecheck(cwd).catch(report);
+        if (kind !== "change" || !check) return;
+        const previous = checking;
+        checking = new Thread(async () => {
+          await previous?.join();
+          await this.typecheck(cwd);
+        });
       },
       onError: report,
+    });
+    trap("INT", () => {
+      handle.close();
+      exit();
     });
     await buildAutoload({ cwd });
     if (check) await this.typecheck(cwd);
