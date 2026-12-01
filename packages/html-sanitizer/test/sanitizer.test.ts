@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
-import { NotImplementedError } from "@blazetrails/ruby-compat";
+import { describe, expect, test, vi } from "vitest";
+import { ArgumentError, NotImplementedError, stderr } from "@blazetrails/ruby-compat";
+import * as Nokogiri from "@blazetrails/nokogiri";
 import { XML } from "@blazetrails/nokogiri";
 import { Loofah } from "../lib/loofah.js";
 import { HTML, HTML4, HTML5, Sanitizer, type SanitizeOptions } from "../lib/index.js";
@@ -49,6 +50,7 @@ describe("BaseSanitizerTest", () => {
 });
 
 type ModuleUnderTest = typeof HTML4 | typeof HTML5;
+type SafeList = InstanceType<ModuleUnderTest["SafeListSanitizer"]>;
 
 function FullSanitizerTest(moduleUnderTest: ModuleUnderTest) {
   const fullSanitize = (input: string | null) =>
@@ -209,4 +211,906 @@ describe("HTML4LinkSanitizerTest", () => {
 
 describe.skipIf(!loofahHtml5Support)("HTML5LinkSanitizerTest", () => {
   LinkSanitizerTest(HTML5);
+});
+
+function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
+  const safeListSanitize = (input: string | null, options: SanitizeOptions = {}) =>
+    new moduleUnderTest.SafeListSanitizer().sanitize(input, options);
+
+  const assertSanitized = (input: string, expected: string | null = null) => {
+    expect(safeListSanitize(input)).toBe(expected ?? input);
+  };
+
+  const scopeAllowedTags = <T>(tags: Iterable<string>, block: (s: SafeList) => T): T => {
+    const oldTags = moduleUnderTest.SafeListSanitizer.allowedTags;
+    moduleUnderTest.SafeListSanitizer.allowedTags = new Set(tags);
+    try {
+      return block(new moduleUnderTest.SafeListSanitizer());
+    } finally {
+      moduleUnderTest.SafeListSanitizer.allowedTags = oldTags;
+    }
+  };
+
+  const scopeAllowedAttributes = <T>(
+    attributes: Iterable<string>,
+    block: (s: SafeList) => T,
+  ): T => {
+    const oldAttributes = moduleUnderTest.SafeListSanitizer.allowedAttributes;
+    moduleUnderTest.SafeListSanitizer.allowedAttributes = new Set(attributes);
+    try {
+      return block(new moduleUnderTest.SafeListSanitizer());
+    } finally {
+      moduleUnderTest.SafeListSanitizer.allowedAttributes = oldAttributes;
+    }
+  };
+
+  const sanitizeCss = (input: string) => new moduleUnderTest.SafeListSanitizer().sanitizeCss(input);
+
+  const convertToCssHex = (string: string, escapeParens = false) =>
+    [...string]
+      .map((c) =>
+        !escapeParens && (c === "(" || c === ")")
+          ? c
+          : `\\00${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+      )
+      .join("");
+
+  const assertIncludes = (acceptableResults: string[], result: string | null | undefined) =>
+    expect(acceptableResults).toContain(result);
+
+  test("sanitize nested script", () => {
+    expect(
+      safeListSanitize(
+        '<script><script></script>alert("XSS");<script><</script>/</script><script>script></script>',
+        { tags: ["em"] },
+      ),
+    ).toBe('&lt;script&gt;alert("XSS");&lt;/script&gt;');
+  });
+
+  test("sanitize nested script in style", () => {
+    const input =
+      '<style><script></style>alert("XSS");<style><</style>/</style><style>script></style>';
+    assertIncludes(
+      [
+        `&lt;script&gt;alert("XSS");&lt;/script&gt;`,
+        `&amp;lt;script&amp;gt;alert("XSS");&amp;lt;&amp;lt;/style&amp;gt;/script&amp;gt;`,
+      ],
+      safeListSanitize(input, { tags: ["em"] }),
+    );
+  });
+
+  test("strip unclosed cdata", () => {
+    assertIncludes(
+      [
+        "This has an unclosed &lt;![CDATA[]] here...",
+        "This has an unclosed ]] here...",
+        "This has an unclosed ",
+      ],
+      safeListSanitize("This has an unclosed <![CDATA[<section>]] here..."),
+    );
+  });
+
+  test("sanitize form", () => {
+    assertSanitized('<form action="/foo/bar" method="post"><input></form>', "");
+  });
+
+  test("sanitize plaintext", () => {
+    assertIncludes(
+      [
+        "<span>foo</span>",
+        "&lt;span&gt;foo&lt;/span&gt;&lt;/plaintext&gt;",
+        "&lt;span&gt;foo&lt;/span&gt;",
+      ],
+      safeListSanitize("<plaintext><span>foo</span></plaintext>"),
+    );
+  });
+
+  test("sanitize script", () => {
+    assertSanitized(
+      'a b c<script language="Javascript">blah blah blah</script>d e f',
+      "a b cblah blah blahd e f",
+    );
+  });
+
+  test("sanitize js handlers", () => {
+    const raw = `onthis="do that" <a href="#" onclick="hello" name="foo" onbogus="remove me">hello</a>`;
+    assertSanitized(raw, `onthis="do that" <a href="#" name="foo">hello</a>`);
+  });
+
+  test("sanitize javascript href", () => {
+    const raw = `href="javascript:bang" <a href="javascript:bang" name="hello">foo</a>, <span href="javascript:bang">bar</span>`;
+    assertSanitized(raw, `href="javascript:bang" <a name="hello">foo</a>, <span>bar</span>`);
+  });
+
+  test("sanitize image src", () => {
+    const raw = `src="javascript:bang" <img src="javascript:bang" width="5">foo</img>, <span src="javascript:bang">bar</span>`;
+    assertSanitized(raw, `src="javascript:bang" <img width="5">foo, <span>bar</span>`);
+  });
+
+  test("should allow anchors", () => {
+    assertSanitized(
+      `<a href="foo" onclick="bar"><script>baz</script></a>`,
+      `<a href="foo">baz</a>`,
+    );
+  });
+
+  test("video poster sanitization", () => {
+    scopeAllowedTags(["video"], () =>
+      scopeAllowedAttributes(["src", "poster"], () => {
+        assertSanitized(
+          `<video src="videofile.ogg" autoplay  poster="posterimage.jpg"></video>`,
+          `<video src="videofile.ogg" poster="posterimage.jpg"></video>`,
+        );
+        assertSanitized(
+          `<video src="videofile.ogg" poster=javascript:alert(1)></video>`,
+          `<video src="videofile.ogg"></video>`,
+        );
+      }),
+    );
+  });
+
+  test("allow colons in path component", () => {
+    assertSanitized(`<a href="./this:that">foo</a>`);
+  });
+
+  for (const imgAttr of ["src", "width", "height", "alt"]) {
+    test(`should allow image ${imgAttr} attribute`, () => {
+      assertSanitized(`<img ${imgAttr}="foo" onclick="bar" />`, `<img ${imgAttr}="foo">`);
+    });
+  }
+
+  test("lang and xml lang", () => {
+    assertSanitized(`<div lang="en" xml:lang="en">foo</div>`);
+  });
+
+  test("should handle non html", () => {
+    assertSanitized("abc");
+  });
+
+  test("should handle blank text", () => {
+    expect(safeListSanitize(null)).toBeNull();
+    expect(safeListSanitize("")).toBe("");
+    expect(safeListSanitize("   ")).toBe("   ");
+  });
+
+  test("setting allowed tags affects sanitization", () => {
+    scopeAllowedTags(["u"], (sanitizer) => {
+      expect(sanitizer.sanitize("<a><u></u></a>")).toBe("<u></u>");
+    });
+  });
+
+  test("setting allowed attributes affects sanitization", () => {
+    scopeAllowedAttributes(["foo"], (sanitizer) => {
+      expect(sanitizer.sanitize('<a foo="hello" bar="world"></a>')).toBe('<a foo="hello"></a>');
+    });
+  });
+
+  test("custom tags overrides allowed tags", () => {
+    scopeAllowedTags(["u"], (sanitizer) => {
+      expect(sanitizer.sanitize("<a><u></u></a>", { tags: ["a"] })).toBe("<a></a>");
+    });
+  });
+
+  test("custom attributes overrides allowed attributes", () => {
+    scopeAllowedAttributes(["foo"], (sanitizer) => {
+      const input = '<a foo="hello" bar="world"></a>';
+      expect(sanitizer.sanitize(input, { attributes: ["bar"] })).toBe('<a bar="world"></a>');
+    });
+  });
+
+  test("should allow prune", () => {
+    const sanitizer = new moduleUnderTest.SafeListSanitizer({ prune: true });
+    const text = "<u>leave me <b>now</b></u>";
+    expect(sanitizer.sanitize(text, { tags: ["u"] })).toBe("<u>leave me </u>");
+  });
+
+  test("should allow custom tags", () => {
+    expect(safeListSanitize("<u>foo</u>", { tags: ["u"] })).toBe("<u>foo</u>");
+  });
+
+  test("should allow only custom tags", () => {
+    const text = "<u>foo</u> with <i>bar</i>";
+    expect(safeListSanitize(text, { tags: ["u"] })).toBe("<u>foo</u> with bar");
+  });
+
+  test("should allow custom tags with attributes", () => {
+    const text = `<blockquote cite="http://example.com/">foo</blockquote>`;
+    expect(safeListSanitize(text)).toBe(text);
+  });
+
+  test("should allow custom tags with custom attributes", () => {
+    const text = `<blockquote foo="bar">Lorem ipsum</blockquote>`;
+    expect(safeListSanitize(text, { attributes: ["foo"] })).toBe(text);
+  });
+
+  test("scrub style if style attribute option is passed", () => {
+    const input =
+      '<p style="color: #000; background-image: url(http://www.ragingplatypus.com/i/cam-full.jpg);"></p>';
+    assertIncludes(
+      ['<p style="color: #000;"></p>', '<p style="color:#000;"></p>'],
+      safeListSanitize(input, { attributes: ["style"] }),
+    );
+  });
+
+  test("should raise argument error if tags is not enumerable", () => {
+    expect(() =>
+      safeListSanitize("<a>some html</a>", { tags: "foo" as unknown as string[] }),
+    ).toThrow(ArgumentError);
+  });
+
+  test("should raise argument error if attributes is not enumerable", () => {
+    expect(() =>
+      safeListSanitize("<a>some html</a>", { attributes: "foo" as unknown as string[] }),
+    ).toThrow(ArgumentError);
+  });
+
+  test("should not accept non loofah inheriting scrubber", () => {
+    const scrubber = {
+      scrub(node: { name: string }) {
+        node.name = "h1";
+      },
+    };
+    expect(() =>
+      safeListSanitize("<a>some html</a>", {
+        scrubber: scrubber as unknown as InstanceType<typeof Loofah.Scrubber>,
+      }),
+    ).toThrow(Loofah.ScrubberNotFound);
+  });
+
+  test("should accept loofah inheriting scrubber", () => {
+    const scrubber = new Loofah.Scrubber();
+    scrubber.scrub = (node) => node.replace(`<h1>${node.innerHtml()}</h1>`);
+    expect(safeListSanitize("<script>hello!</script>", { scrubber })).toBe("<h1>hello!</h1>");
+  });
+
+  test("should accept loofah scrubber that wraps a block", () => {
+    const scrubber = new Loofah.Scrubber((node) => node.replace(`<h1>${node.innerHtml()}</h1>`));
+    expect(safeListSanitize("<script>hello!</script>", { scrubber })).toBe("<h1>hello!</h1>");
+  });
+
+  test("custom scrubber takes precedence over other options", () => {
+    const scrubber = new Loofah.Scrubber((node) => node.replace(`<h1>${node.innerHtml()}</h1>`));
+    expect(safeListSanitize("<script>hello!</script>", { scrubber, tags: ["foo"] })).toBe(
+      "<h1>hello!</h1>",
+    );
+  });
+
+  test("should strip src attribute in img with bad protocols", () => {
+    assertSanitized(`<img src="javascript:bang" title="1">`, `<img title="1">`);
+  });
+
+  test("should strip href attribute in a with bad protocols", () => {
+    assertSanitized(`<a href="javascript:bang" title="1">boo</a>`, `<a title="1">boo</a>`);
+  });
+
+  test("should block script tag", () => {
+    assertSanitized(`<SCRIPT\nSRC=http://ha.ckers.org/xss.js></SCRIPT>`, "");
+  });
+
+  test("should not fall for xss image hack with uppercase tags", () => {
+    assertSanitized(`<IMG """><SCRIPT>alert("XSS")</SCRIPT>">`, `<img>alert("XSS")"&gt;`);
+  });
+
+  for (const imgHack of [
+    `<IMG SRC="javascript:alert('XSS');">`,
+    `<IMG SRC=javascript:alert('XSS')>`,
+    `<IMG SRC=JaVaScRiPt:alert('XSS')>`,
+    `<IMG SRC=javascript:alert(&quot;XSS&quot;)>`,
+    `<IMG SRC=javascript:alert(String.fromCharCode(88,83,83))>`,
+    `<IMG SRC=&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;&#97;&#108;&#101;&#114;&#116;&#40;&#39;&#88;&#83;&#83;&#39;&#41;>`,
+    `<IMG SRC=&#0000106&#0000097&#0000118&#0000097&#0000115&#0000099&#0000114&#0000105&#0000112&#0000116&#0000058&#0000097&#0000108&#0000101&#0000114&#0000116&#0000040&#0000039&#0000088&#0000083&#0000083&#0000039&#0000041>`,
+    `<IMG SRC=&#x6A&#x61&#x76&#x61&#x73&#x63&#x72&#x69&#x70&#x74&#x3A&#x61&#x6C&#x65&#x72&#x74&#x28&#x27&#x58&#x53&#x53&#x27&#x29>`,
+    `<IMG SRC="jav\tascript:alert('XSS');">`,
+    `<IMG SRC="jav&#x09;ascript:alert('XSS');">`,
+    `<IMG SRC="jav&#x0A;ascript:alert('XSS');">`,
+    `<IMG SRC="jav&#x0D;ascript:alert('XSS');">`,
+    `<IMG SRC=" &#14;  javascript:alert('XSS');">`,
+    `<IMG SRC="javascript&#x3a;alert('XSS');">`,
+    "<IMG SRC=`javascript:alert(\"RSnake says, 'XSS'\")`>",
+  ]) {
+    test(`should not fall for xss image hack ${imgHack}`, () => {
+      assertSanitized(imgHack, "<img>");
+    });
+  }
+
+  test("should sanitize tag broken up by null", () => {
+    assertIncludes(["", 'alert("XSS")'], safeListSanitize(`<SCR\0IPT>alert("XSS")</SCR\0IPT>`));
+  });
+
+  test("should sanitize invalid script tag", () => {
+    assertSanitized(`<SCRIPT/XSS SRC="http://ha.ckers.org/xss.js"></SCRIPT>`, "");
+  });
+
+  test("should sanitize script tag with multiple open brackets", () => {
+    assertSanitized(`<<SCRIPT>alert("XSS");//<</SCRIPT>`, `&lt;alert("XSS");//&lt;`);
+  });
+
+  test("should sanitize script tag with multiple open brackets 2", () => {
+    const input = `<iframe src=http://ha.ckers.org/scriptlet.html\n<a`;
+    assertIncludes(["", "&lt;a"], safeListSanitize(input));
+  });
+
+  test("should sanitize unclosed script", () => {
+    assertSanitized(`<SCRIPT SRC=http://ha.ckers.org/xss.js?<B>`, "");
+  });
+
+  test("should sanitize half open scripts", () => {
+    assertIncludes(["<img>", ""], safeListSanitize(`<IMG SRC="javascript:alert('XSS')"`));
+  });
+
+  test("should not fall for ridiculous hack", () => {
+    const imgHack = `<IMG\nSRC\n=\n"\nj\na\nv\na\ns\nc\nr\ni\np\nt\n:\na\nl\ne\nr\nt\n(\n'\nX\nS\nS\n'\n)\n"\n>`;
+    assertSanitized(imgHack, "<img>");
+  });
+
+  test("should sanitize attributes", () => {
+    assertIncludes(
+      [
+        `<span title="'&gt;&lt;script&gt;alert()&lt;/script&gt;">blah</span>`,
+        `<span title="'><script>alert()</script>">blah</span>`,
+      ],
+      safeListSanitize(`<SPAN title="'><script>alert()</script>">blah</SPAN>`),
+    );
+  });
+
+  test("should sanitize invalid tag names", () => {
+    assertSanitized(
+      `a b c<script/XSS src="http://ha.ckers.org/xss.js"></script>d e f`,
+      "a b cd e f",
+    );
+  });
+
+  test("should sanitize non alpha and non digit characters in tags", () => {
+    assertSanitized('<a onclick!#$%&()*~+-_.,:;?@[/|\\]^`=alert("XSS")>foo</a>', "<a>foo</a>");
+  });
+
+  test("should sanitize invalid tag names in single tags", () => {
+    assertIncludes(
+      ["<img>", `<img src="http://ha.ckers.org/xss.js">`],
+      safeListSanitize(`<img/src="http://ha.ckers.org/xss.js"/>`),
+    );
+  });
+
+  test("should sanitize img dynsrc lowsrc", () => {
+    assertSanitized(`<img lowsrc="javascript:alert('XSS')" />`, "<img>");
+  });
+
+  test("should sanitize img vbscript", () => {
+    assertSanitized(`<img src='vbscript:msgbox("XSS")' />`, "<img>");
+  });
+
+  test("should sanitize cdata section", () => {
+    assertIncludes(
+      ["&lt;![CDATA[<span>section</span>]]&gt;", "section]]&gt;", ""],
+      safeListSanitize("<![CDATA[<span>section</span>]]>"),
+    );
+  });
+
+  test("should sanitize unterminated cdata section", () => {
+    assertIncludes(
+      ["&lt;![CDATA[<span>neverending...</span>", "neverending...", ""],
+      safeListSanitize("<![CDATA[<span>neverending..."),
+    );
+  });
+
+  test("should not mangle urls with ampersand", () => {
+    assertSanitized(`<a href="http://www.domain.com?var1=1&amp;var2=2">my link</a>`);
+  });
+
+  test("should sanitize neverending attribute", () => {
+    expect(safeListSanitize('<span class="\\">')).toBe('<span class="\\"></span>');
+  });
+
+  [
+    `<a href="javascript&#x3a;alert('XSS');">`,
+    `<a href="javascript&#x003a;alert('XSS');">`,
+    `<a href="javascript&#x3A;alert('XSS');">`,
+    `<a href="javascript&#x003A;alert('XSS');">`,
+  ].forEach((encHack, i) => {
+    test(`x03a handling ${i + 1}`, () => {
+      assertSanitized(encHack, "<a></a>");
+    });
+  });
+
+  test("x03a legitimate", () => {
+    assertSanitized(`<a href="http&#x3a;//legit">asdf</a>`, `<a href="http://legit">asdf</a>`);
+    assertSanitized(`<a href="http&#x3A;//legit">asdf</a>`, `<a href="http://legit">asdf</a>`);
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  test.skip("sanitize ascii 8bit string", () => {});
+
+  test("sanitize data attributes", () => {
+    assertSanitized(`<a href="/blah" data-method="post">foo</a>`, `<a href="/blah">foo</a>`);
+    assertSanitized(
+      `<a data-remote="true" data-type="script" data-method="get" data-cross-domain="true" href="attack.js">Launch the missiles</a>`,
+      `<a href="attack.js">Launch the missiles</a>`,
+    );
+  });
+
+  test("allow data attribute if requested", () => {
+    const text = `<a data-foo="foo">foo</a>`;
+    expect(safeListSanitize(text, { attributes: ["data-foo"] })).toBe(`<a data-foo="foo">foo</a>`);
+  });
+
+  const VOID_ELEMENTS = [
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "keygen",
+    "link",
+    "meta",
+    "param",
+    "source",
+    "track",
+    "wbr",
+  ];
+
+  for (const tagName of "strong em b i p code pre tt samp kbd var sub sup dfn cite big small address hr br div span h1 h2 h3 h4 h5 h6 ul ol li dl dt dd abbr acronym a img blockquote del ins time".split(
+    " ",
+  )) {
+    const input = VOID_ELEMENTS.includes(tagName) ? `<${tagName}>` : `<${tagName}>foo</${tagName}>`;
+    test(`default safelist should allow ${tagName}`, () => {
+      assertSanitized(input);
+    });
+  }
+
+  test("datetime attribute", () => {
+    assertSanitized(`<time datetime="2023-01-01">Today</time>`);
+  });
+
+  test("abbr attribute", () => {
+    scopeAllowedTags(["table", "tr", "th", "td"], () => {
+      assertSanitized(`<table><tr><td abbr="UK">United Kingdom</td></tr></table>`);
+    });
+  });
+
+  for (const attr of ["href", "src", "name", "action"]) {
+    test(`uri escaping of ${attr === "action" ? "name action" : `${attr} attr`} in a tag in safe list sanitizer`, () => {
+      const html = `<a ${attr}='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
+      const text = safeListSanitize(html, attr === "action" ? { attributes: ["action"] } : {});
+      assertIncludes(
+        [
+          `<a ${attr}="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+          `<a ${attr}="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
+          `<a ${attr}="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+        ],
+        text,
+      );
+    });
+  }
+
+  test("exclude node type processing instructions", () => {
+    assertIncludes(
+      ["<div>text</div>", "<div>text</div><b>text</b>"],
+      safeListSanitize("<div>text</div><?div content><b>text</b>"),
+    );
+  });
+
+  test("exclude node type comment", () => {
+    expect(safeListSanitize("<div>text</div><!-- comment --><b>text</b>")).toBe(
+      "<div>text</div><b>text</b>",
+    );
+  });
+
+  const PAYLOAD = "base64,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=";
+
+  for (const mediatype of ["text/plain", "text/css", "image/png", "image/gif", "image/jpeg"]) {
+    test(`mediatype ${mediatype} allowed`, () => {
+      for (const scheme of ["data", "DATA"]) {
+        const input = `<img src="${scheme}:${mediatype};${PAYLOAD}">`;
+        expect(safeListSanitize(input)).toBe(input);
+      }
+    });
+  }
+
+  test("mediatype text html disallowed", () => {
+    for (const scheme of ["data", "DATA"]) {
+      expect(safeListSanitize(`<img src="${scheme}:text/html;${PAYLOAD}">`)).toBe("<img>");
+    }
+  });
+
+  test("mediatype image svg xml disallowed", () => {
+    for (const scheme of ["data", "DATA"]) {
+      expect(safeListSanitize(`<img src="${scheme}:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
+    }
+  });
+
+  test("mediatype other disallowed", () => {
+    for (const scheme of ["data", "DATA"]) {
+      expect(safeListSanitize(`<a href="${scheme}:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
+    }
+  });
+
+  test("mediatype missing treated as text plain", () => {
+    for (const scheme of ["data", "DATA"]) {
+      const input = `<a href="${scheme}:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>`;
+      expect(safeListSanitize(input)).toBe(input);
+    }
+  });
+
+  test("mediatype invalid treated as text plain", () => {
+    for (const scheme of ["data", "DATA"]) {
+      const input = `<a href="${scheme}:foo;${PAYLOAD}">foo</a>`;
+      expect(safeListSanitize(input)).toBe(input);
+    }
+  });
+
+  test("scrubbing svg attr values that allow ref", () => {
+    const actual = scopeAllowedAttributes(["fill"], () =>
+      safeListSanitize('<div fill="yellow url(http://bad.com/) #fff">hey</div>'),
+    );
+    expect(actual).toBe('<div fill="yellow #fff">hey</div>');
+  });
+
+  const svgUseCases: [string, string, string | null, string[]][] = [
+    [
+      "use xlink href local ref is preserved",
+      '<use xlink:href="#p">',
+      null,
+      ["href", "xlink:href"],
+    ],
+    [
+      "use xlink href external ref is scrubbed",
+      '<use xlink:href="http://bad.com/x#p">',
+      "<use>",
+      ["href", "xlink:href"],
+    ],
+    ["use href local ref is preserved", '<use href="#p">', null, ["href"]],
+    ["use href external ref is scrubbed", '<use href="http://bad.com/x#p">', "<use>", ["href"]],
+    [
+      "use href external ref with leading newline is scrubbed",
+      '<use href="\nhttp://bad.com/x#p">',
+      "<use>",
+      ["href"],
+    ],
+    [
+      "use href external ref after a local ref is scrubbed",
+      '<use href="#p\nhttp://bad.com/x">',
+      "<use>",
+      ["href"],
+    ],
+    [
+      "use href removal does not skip the next attribute",
+      '<use href="http://bad.com/x" fill="url(http://bad.com/) #fff">',
+      '<use fill="#fff">',
+      ["href", "fill"],
+    ],
+    ["use href unsafe uri is scrubbed", '<use href="javascript:alert(1)">', "<use>", ["href"]],
+    [
+      "use xlink href unsafe uri is scrubbed",
+      '<use xlink:href="javascript:alert(1)">',
+      "<use>",
+      ["href", "xlink:href"],
+    ],
+    [
+      "use href unsafe uri removal does not skip the next attribute",
+      '<use href="javascript:alert(1)" fill="url(http://bad.com/) #fff">',
+      '<use fill="#fff">',
+      ["href", "fill"],
+    ],
+  ];
+  for (const [name, use, expectedUse, attributes] of svgUseCases) {
+    test(name, () => {
+      const input = `<svg>${use}</use></svg>`;
+      const expected = expectedUse === null ? input : `<svg>${expectedUse}</use></svg>`;
+      expect(safeListSanitize(input, { tags: ["svg", "use"], attributes })).toBe(expected);
+    });
+  }
+
+  const payloadCases: [string, string, string[], string[]][] = [
+    [
+      "style with css payload",
+      `<style>div > span { background: "red"; }</style>`,
+      ["style"],
+      [
+        `<style>div &gt; span { background: "red"; }</style>`,
+        `<style>div > span { background: "red"; }</style>`,
+      ],
+    ],
+    [
+      "combination of select and style with css payload",
+      `<select><style>div > span { background: "red"; }</style></select>`,
+      ["select", "style"],
+      [
+        `<select><style>div &gt; span { background: "red"; }</style></select>`,
+        `<select>div &gt; span { background: "red"; }</select>`,
+      ],
+    ],
+    [
+      "combination of select and style with script payload",
+      "<select><style><script>alert(1)</script></style></select>",
+      ["select", "style"],
+      [
+        "<select><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></select>",
+        "<select>alert(1)</select>",
+      ],
+    ],
+    [
+      "combination of svg and style with script payload",
+      "<svg><style><script>alert(1)</script></style></svg>",
+      ["svg", "style"],
+      [
+        "<svg><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></svg>",
+        "<svg><style></style></svg>",
+      ],
+    ],
+    [
+      "combination of math and style with img payload",
+      "<math><style><img src=x onerror=alert(1)></style></math>",
+      ["math", "style"],
+      [
+        "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
+        "<math><style></style></math>",
+      ],
+    ],
+    [
+      "combination of math and style with img payload 2",
+      "<math><style><img src=x onerror=alert(1)></style></math>",
+      ["math", "style", "img"],
+      [
+        "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
+        '<math><style></style></math><img src="x">',
+      ],
+    ],
+    [
+      "combination of svg and style with img payload",
+      "<svg><style><img src=x onerror=alert(1)></style></svg>",
+      ["svg", "style"],
+      [
+        "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
+        "<svg><style></style></svg>",
+      ],
+    ],
+    [
+      "combination of svg and style with img payload 2",
+      "<svg><style><img src=x onerror=alert(1)></style></svg>",
+      ["svg", "style", "img"],
+      [
+        "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
+        '<svg><style></style></svg><img src="x">',
+      ],
+    ],
+    [
+      "combination of svg and style with escaped img payload",
+      "<svg><style>&lt;img src onerror=alert(1)>",
+      ["svg", "style"],
+      [
+        "<svg><style>&amp;lt;img src onerror=alert(1)&gt;</style></svg>",
+        "<svg><style>&lt;img src onerror=alert(1)&gt;</style></svg>",
+      ],
+    ],
+    [
+      "combination of math and style with escaped img payload",
+      "<math><style>&lt;img src onerror=alert(1)>",
+      ["math", "style"],
+      [
+        "<math><style>&amp;lt;img src onerror=alert(1)&gt;</style></math>",
+        "<math><style>&lt;img src onerror=alert(1)&gt;</style></math>",
+      ],
+    ],
+    [
+      "combination of style and disallowed svg with script payload",
+      "<svg><style><style class='</style><script>alert(1)</script>'>",
+      ["style"],
+      ["<style>&lt;style class='</style>alert(1)'&gt;", ""],
+    ],
+    [
+      "combination of style and disallowed math with script payload",
+      "<math><style><style class='</style><script>alert(1)</script>'>",
+      ["style"],
+      ["<style>&lt;style class='</style>alert(1)'&gt;", ""],
+    ],
+    [
+      "math with disallowed mtext and img payload",
+      "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>",
+      ["math", "style"],
+      ["<math><style>&lt;img src=: onerror=alert(1)&gt;</style></math>", "<math></math>"],
+    ],
+  ];
+  // BLOCKED: html-sanitizer-foreign-content-style-scrubbing
+  const blockedPayloadCases = [
+    "combination of svg and style with script payload",
+    "combination of style and disallowed svg with script payload",
+    "combination of style and disallowed math with script payload",
+    "math with disallowed mtext and img payload",
+  ];
+  for (const [name, input, tags, acceptableResults] of payloadCases) {
+    test.skipIf(blockedPayloadCases.includes(name))(name, () => {
+      assertIncludes(acceptableResults, safeListSanitize(input, { tags }));
+    });
+  }
+
+  test("should sanitize illegal style properties", () => {
+    const raw = `display:block; position:absolute; left:0; top:0; width:100%; height:100%; z-index:1; background-color:black; background-image:url(http://www.ragingplatypus.com/i/cam-full.jpg); background-x:center; background-y:center; background-repeat:repeat;`;
+    const expected = `display:block;width:100%;height:100%;background-color:black;background-x:center;background-y:center;`;
+    expect(sanitizeCss(raw)).toBe(expected);
+  });
+
+  test("should sanitize with trailing space", () => {
+    expect(sanitizeCss("display:block; ")).toBe("display:block;");
+  });
+
+  test("should sanitize xul style attributes", () => {
+    expect(sanitizeCss(`-moz-binding:url('http://ha.ckers.org/xssmoz.xml#xss')`)).toBe("");
+  });
+
+  test("should sanitize div background image unicode encoded", () => {
+    for (const propval of [
+      convertToCssHex("url(javascript:alert(1))", false),
+      convertToCssHex("url(javascript:alert(1))", true),
+      convertToCssHex("url(https://example.com)", false),
+      convertToCssHex("url(https://example.com)", true),
+    ]) {
+      expect(sanitizeCss("background-image:" + propval)).toBe("");
+    }
+  });
+
+  test("should allow div background image unicode encoded safe functions", () => {
+    for (const propval of [
+      convertToCssHex("rgb(255,0,0)", false),
+      convertToCssHex("rgb(255,0,0)", true),
+    ]) {
+      expect(sanitizeCss("background-image:" + propval)).toContain("background-image");
+    }
+  });
+
+  test("should sanitize div style expression", () => {
+    expect(sanitizeCss(`width: expression(alert('XSS'));`)).toBe("");
+  });
+
+  test("should sanitize across newlines", () => {
+    expect(sanitizeCss(`\nwidth:\nexpression(alert('XSS'));\n`)).toBe("");
+  });
+
+  const pruneCases: [string, string, string[], SanitizeOptions, string[]][] = [
+    [
+      "mglyph",
+      "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>",
+      ["math", "mtext", "table", "mglyph", "style"],
+      {},
+      [
+        "<math><mtext><table><style>&lt;img src=: onerror=alert(1)&gt;</style></table></mtext></math>",
+        "<math><mtext><style><img src=: onerror=alert(1)></style><table></table></mtext></math>",
+      ],
+    ],
+    [
+      "malignmark",
+      "<math><mtext><table><malignmark><style><img src=: onerror=alert(1)>",
+      ["math", "mtext", "table", "malignmark", "style"],
+      {},
+      [
+        "<math><mtext><table><style>&lt;img src=: onerror=alert(1)&gt;</style></table></mtext></math>",
+        "<math><mtext><style><img src=: onerror=alert(1)></style><table></table></mtext></math>",
+      ],
+    ],
+    [
+      "noscript",
+      "<div><noscript><p id='</noscript><script>alert(1)</script>'></noscript>",
+      ["p", "div", "noscript"],
+      { attributes: ["id"] },
+      [
+        `<div><p id="&lt;/noscript&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></p></div>`,
+        `<div><p id="</noscript><script>alert(1)</script>"></p></div>`,
+      ],
+    ],
+  ];
+  for (const [tag, input, tags, options, acceptableResults] of pruneCases) {
+    test(`should prune ${tag}`, () => {
+      let actual: string | null | undefined = null;
+      assertOutput(
+        new RegExp(`WARNING: '${tag}' tags cannot be allowed by the PermitScrubber`),
+        () => {
+          actual = safeListSanitize(input, { tags, ...options });
+        },
+      );
+      assertIncludes(acceptableResults, actual);
+    });
+  }
+
+  test("reentrant sanitize call does not share scrubber configuration", () => {
+    const sanitizer = new moduleUnderTest.SafeListSanitizer();
+    let permissiveResult: string | null | undefined = null;
+
+    const strictOptions = {
+      tags: ["div"],
+      get attributes(): string[] {
+        if (permissiveResult == null) {
+          permissiveResult = sanitizer.sanitize("<script>alert(2)</script>", {
+            tags: ["script"],
+            attributes: [],
+          });
+        }
+        return [];
+      },
+    };
+
+    const strictResult = sanitizer.sanitize("<div>x</div><script>alert(1)</script>", strictOptions);
+
+    expect(permissiveResult).toBe("<script>alert(2)</script>");
+    expect(strictResult).toBe("<div>x</div>alert(1)");
+  });
+
+  return { safeListSanitize };
+}
+
+function assertOutput(stderrPattern: RegExp, block: () => void): void {
+  let err = "";
+  const write = vi.spyOn(stderr, "write").mockImplementation((s: string) => {
+    err += s;
+    return true;
+  });
+  try {
+    block();
+  } finally {
+    write.mockRestore();
+  }
+  expect(err).toMatch(stderrPattern);
+}
+
+describe("HTML4SafeListSanitizerTest", () => {
+  SafeListSanitizerTest(HTML4);
+});
+
+describe.skipIf(!loofahHtml5Support)("HTML5SafeListSanitizerTest", () => {
+  const { safeListSanitize } = SafeListSanitizerTest(HTML5);
+
+  const assertNoXss = (
+    result: string | null | undefined,
+    xpath: string,
+    options: Record<string, unknown> = {},
+  ) => {
+    const browser = Nokogiri.HTML5.Document.parse(result ?? null, null, null, options);
+    expect(browser.atXpath(xpath) ?? null).toBeNull();
+  };
+
+  test("should not be vulnerable to nokogiri foreign style serialization bug", () => {
+    const input = "<svg><style>&lt;img src onerror=alert(1)>";
+    assertNoXss(
+      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["svg", "style"] }),
+      "//img/@onerror",
+    );
+  });
+
+  test("should not be vulnerable to ns confusion 2519936", () => {
+    const input = "<math><style><style class='</style><script>alert(1)</script>'>";
+    assertNoXss(new HTML5.SafeListSanitizer().sanitize(input, { tags: ["style"] }), "//script");
+  });
+
+  // BLOCKED: html-sanitizer-foreign-content-style-scrubbing
+  test.skip("should not be vulnerable to ns confusion 2519941", () => {
+    const input = "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>";
+    assertNoXss(
+      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["math", "style"] }),
+      "//img/@onerror",
+    );
+  });
+
+  for (const tag of ["mglyph", "malignmark"]) {
+    test(`should not be vulnerable to ${tag} namespace confusion`, () => {
+      const input = `<math><mtext><table><${tag}><style><img src=: onerror=alert(1)>`;
+      let result: string | null | undefined = null;
+      assertOutput(/WARNING/, () => {
+        result = safeListSanitize(input, { tags: ["math", "mtext", "table", tag, "style"] });
+      });
+      assertNoXss(result, "//img/@onerror");
+    });
+  }
+
+  test("should not be vulnerable to noscript attacks", () => {
+    const input = '<noscript><p id="</noscript><script>alert(1)</script>"></noscript>';
+    let result: string | null | undefined = null;
+    assertOutput(/WARNING/, () => {
+      result = new HTML5.SafeListSanitizer().sanitize(input, {
+        tags: ["p", "div", "noscript"],
+        attributes: ["id", "class", "style"],
+      });
+    });
+    assertNoXss(result, "//script", { parseNoscriptContentAsText: true });
+  });
 });

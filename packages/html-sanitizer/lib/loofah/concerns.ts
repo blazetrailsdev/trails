@@ -1,5 +1,5 @@
 import {
-  HTML5,
+  XML,
   type Html5Document,
   type Html5DocumentFragment,
   type Html5Node,
@@ -17,10 +17,10 @@ export const ScrubBehavior = {
       scrubber: unknown,
     ): T {
       const resolved = ScrubBehavior.resolveScrubber(scrubber);
-      if (self instanceof HTML5.Document) {
+      if (self instanceof XML.Document) {
         const root = self.root;
-        if (root) resolved.traverse(root);
-      } else if (self instanceof HTML5.DocumentFragment) {
+        if (root) resolved.traverse(root as Html5Node);
+      } else if (self instanceof XML.DocumentFragment) {
         ScrubBehavior.NodeSet.scrubBang(self.children, resolved);
       } else {
         resolved.traverse(self);

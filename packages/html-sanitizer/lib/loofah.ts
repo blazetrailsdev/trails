@@ -10,6 +10,8 @@ import { Scrub } from "./loofah/html5/scrub.js";
 import { MetaHelpers } from "./loofah/metahelpers.js";
 import { Scrubber, ScrubberNotFound } from "./loofah/scrubber.js";
 import { Scrubbers } from "./loofah/scrubbers.js";
+import { Document as XmlDocument } from "./loofah/xml/document.js";
+import { DocumentFragment as XmlDocumentFragment } from "./loofah/xml/document-fragment.js";
 interface LoofahModule {
   Scrubber: typeof Scrubber;
   ScrubberNotFound: typeof ScrubberNotFound;
@@ -22,6 +24,10 @@ interface LoofahModule {
   html4Fragment(string: string): Html5DocumentFragment;
   html5Fragment(string: string): Html5DocumentFragment;
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment;
+  xmlFragment(tags: string | null): XmlDocumentFragment;
+  scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
+  removeExtraneousWhitespace(string: string): string;
+  XML: { Document: typeof XmlDocument; DocumentFragment: typeof XmlDocumentFragment };
 }
 
 export const Loofah: LoofahModule = {
@@ -33,6 +39,7 @@ export const Loofah: LoofahModule = {
   MetaHelpers,
   ScrubBehavior,
   Scrubbers,
+  XML: { Document: XmlDocument, DocumentFragment: XmlDocumentFragment },
 
   /** @missingRailsCall parse — CONVERGEABLE html-sanitizer-parser-concerns */
   html4Fragment(string: string): Html5DocumentFragment {
@@ -45,6 +52,21 @@ export const Loofah: LoofahModule = {
 
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment {
     return ScrubBehavior.Node.scrubBang(HTML5.DocumentFragment.parse(stringOrIo), method);
+  },
+
+  xmlFragment(tags: string | null): XmlDocumentFragment {
+    return XmlDocumentFragment.parse(tags);
+  },
+
+  scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment {
+    return ScrubBehavior.Node.scrubBang(
+      Loofah.xmlFragment(stringOrIo) as unknown as Html5DocumentFragment,
+      method,
+    );
+  },
+
+  removeExtraneousWhitespace(string: string): string {
+    return string.replace(/\n\s*\n\s*\n/g, "\n\n");
   },
 };
 
