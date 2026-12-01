@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { XML } from "../../lib/namespaces.js";
-import type { Text } from "../../lib/xml/text.js";
+import { Text } from "../../lib/xml/text.js";
 
 describe("Nokogiri::XML::Node attribute values", () => {
   it("values lists the attribute values, and value? asks whether one is among them", () => {
@@ -62,7 +62,8 @@ describe("Nokogiri::XML::Node wrapping", () => {
     try {
       const [pi, text] = doc.root!.children.toA();
       expect(pi).toBeInstanceOf(XML.ProcessingInstruction);
-      expect((text as Text).inspect()).toMatch(/^#<Nokogiri::XML::Text:0x[0-9a-f]+ "c">$/);
+      if (!(text instanceof Text)) throw new TypeError("expected a Text");
+      expect(text.inspect()).toMatch(/^#<Nokogiri::XML::Text:0x[0-9a-f]+ "c">$/);
     } finally {
       doc.dispose();
     }
