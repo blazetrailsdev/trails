@@ -190,6 +190,12 @@ describe("ScaffoldGenerator (type-check)", () => {
           "}",
         ].join("\n"),
       );
+      const { execFileSync } = await import("node:child_process");
+      execFileSync(
+        process.execPath,
+        [path.join(packagesDir, "trails-tsc/bin/trails-tsc-views.js"), "build"],
+        { cwd: appDir, stdio: "pipe" },
+      );
       const code = await run(
         [
           "typecheck",

@@ -27,7 +27,9 @@ describe("BuildCommand", () => {
     expect(buildAutoload).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ views: true, types: true }),
     );
-    expect(typecheck).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ noEmit: true }));
+    expect(typecheck).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ configPath: expect.stringMatching(/tsconfig\.json$/u) }),
+    );
     expect(buildAutoload.mock.invocationCallOrder[0]).toBeLessThan(
       typecheck.mock.invocationCallOrder[0],
     );

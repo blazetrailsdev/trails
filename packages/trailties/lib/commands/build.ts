@@ -72,7 +72,6 @@ export class BuildCommand extends Base {
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],
-      noEmit: true,
     });
     if (output !== "") stderr.write(output);
     return exitStatus;
