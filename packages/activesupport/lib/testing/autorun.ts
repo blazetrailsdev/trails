@@ -1,3 +1,4 @@
+import "vitest";
 import { afterEach, beforeEach, expect } from "vitest";
 import type { TestContext } from "vitest";
 import { getFn, setFn } from "vitest/suite";
