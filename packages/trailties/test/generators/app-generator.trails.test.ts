@@ -270,7 +270,7 @@ describe("AppGenerator (trails-only)", () => {
     ).invokeAll();
 
     const pkg = JSON.parse(File.read(File.join(tmpDir, "my-app", "package.json")));
-    expect(pkg.scripts.build).toBe("trails-tsc --schema db/schema.ts && cp -R bin dist/");
+    expect(pkg.scripts.build).toBe("trails build && cp -R bin dist/");
     expect(pkg.devDependencies["@blazetrails/activerecord-cli"]).toBeDefined();
     expect(File.isExist(File.join(tmpDir, "my-app", "db", "schema.ts"))).toBe(false);
   });
