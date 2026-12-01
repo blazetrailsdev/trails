@@ -1410,6 +1410,7 @@ describe("virtualize — constructor", () => {
       "interface Base { constructor: typeof Base; }\n" +
       "export class Post extends Base {\n" +
       "  static override includeRootInJson = true as const;\n" +
+      "  constructor() { super(); }\n" +
       "}\n" +
       "export class Plain extends Base {}\n" +
       "type Root<T extends Base> = T['constructor']['includeRootInJson'];\n" +

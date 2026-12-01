@@ -196,5 +196,7 @@ describe("activerecord-cli ts-plugin positions", () => {
     const info = ls.getQuickInfoAtPosition(user, position);
     expect(ts.displayPartsToString(info?.displayParts)).toContain("validatesUniquenessOf");
     expect(info?.textSpan.start).toBe(position);
+    const renames = ls.findRenameLocations(user, userText.indexOf("broken"), false, false, {});
+    expect(renames?.map((r) => r.textSpan.start)).toEqual([userText.indexOf("broken")]);
   });
 });
