@@ -63,8 +63,6 @@ export function dimensionOf(m: MethodInfo): Dimension | null {
   const hidden = m.internal === true || m.visibility !== "public";
   switch (m.shape) {
     case "invented":
-      // A receipted name labels `receipted`, so bare `@internal` is not
-      // enough (CLAUDE.md § "A `?` or `_` in a name", rule 2(e)).
       return m.visibility !== "public" ? null : "invented";
     case "ivar":
       return hidden ? null : "ivarPublic";
