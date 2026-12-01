@@ -11,7 +11,7 @@ import {
   type LocalEntry,
   type LineMapping,
 } from "@blazetrails/tse-compiler";
-import type { LineDelta } from "../plugin.js";
+import type { LineDelta } from "@blazetrails/tsc-core";
 
 export { parseLocalsSignature };
 export { LocalsSignatureError as TseLocalsSignatureError };
