@@ -205,6 +205,7 @@ async function setupFixtures(this: TestFixtures, config: typeof Base = Base): Pr
   ];
   this._fixtureConnectionPools = [];
   this._connectionSubscriber = null;
+  this.pendingPins = [];
   this._savedPoolConfigs = new Hash((hash, key) => {
     const value = {};
     hash.set(key, value);
@@ -274,7 +275,6 @@ async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
     await pool.leaseConnection();
   }
 
-  this.pendingPins = [];
   this._connectionSubscriber = Notifications.subscribe("!connection.active_record", (event) => {
     const payload = event.payload as { connection_name?: string; shard?: string };
     const connectionName = "connection_name" in payload ? payload.connection_name : undefined;
@@ -302,9 +302,8 @@ async function teardownTransactionalFixtures(this: TestFixtures): Promise<void> 
   if (this._connectionSubscriber) Notifications.unsubscribe(this._connectionSubscriber);
 
   const pinFailure = await settlePendingPins.call(this);
-  const unpinned = await Promise.all(
-    this._fixtureConnectionPools.map((pool) => pool.unpinConnectionBang()),
-  );
+  const unpinned: boolean[] = [];
+  for (const pool of this._fixtureConnectionPools) unpinned.push(await pool.unpinConnectionBang());
   if (!unpinned.every(Boolean)) {
     alreadyLoadedFixtures.clear();
   }

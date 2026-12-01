@@ -1,6 +1,8 @@
 import { describe, it, expect, expectTypeOf, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Minitest } from "@blazetrails/activesupport/testing/assertions";
 import "../../lib/relation.js";
 import { TestCase } from "./test-case.js";
@@ -1119,5 +1121,44 @@ describe("useFixtures reconciles the PK column against the schema", () => {
       ).selectAll(`SELECT weight FROM ${(await Base.leaseConnection()).quoteTableName("mateys")}`)
     ).toArray();
     expect(rows.length).toBe(1);
+  });
+});
+
+describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixtures", () => {
+  it("unpins the pools it pinned before a later pool raised", async () => {
+    const k = class extends Minitest.Test {};
+    include(k, TestFixtures);
+    const instance = new k("a test") as unknown as {
+      useTransactionalTests: boolean;
+      setupFixtures(): Promise<void>;
+      teardownFixtures(): Promise<void>;
+      teardownSharedConnectionPool(): void;
+    };
+    instance.useTransactionalTests = true;
+
+    const pool = Base.connectionPool();
+    const connection = await pool.leaseConnection();
+    const openBefore = connection.openTransactions();
+    const raising = {
+      pinConnectionBang: async () => {
+        throw new NotImplementedError("pin");
+      },
+      unpinConnectionBang: async () => {
+        throw new RuntimeError("There isn't a pinned connection");
+      },
+    };
+    const list = vi
+      .spyOn(Base.connectionHandler, "connectionPoolList")
+      .mockReturnValueOnce([pool, raising] as never);
+    try {
+      await expect(instance.setupFixtures()).rejects.toThrow(NotImplementedError);
+      expect(connection.openTransactions()).toBe(openBefore + 1);
+
+      await expect(instance.teardownFixtures()).rejects.toThrow(RuntimeError);
+      expect(connection.openTransactions()).toBe(openBefore);
+    } finally {
+      list.mockRestore();
+      instance.teardownSharedConnectionPool();
+    }
   });
 });
