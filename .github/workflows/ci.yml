@@ -1130,6 +1130,7 @@ jobs:
           packages/surfguard
           packages/addressable
           packages/platform-agent
+          packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
@@ -1443,6 +1444,7 @@ jobs:
           packages/surfguard
           packages/addressable
           packages/platform-agent
+          packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder

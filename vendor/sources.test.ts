@@ -242,6 +242,7 @@ describe("vendor/sources.ts", () => {
       "vite-assets",
       "vite-trails",
       "rqrcode-core",
+      "chunky-png",
       "jwt",
       "jbuilder",
     ]);
@@ -465,6 +466,7 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rails-html-sanitizer",
         "rake",
+        "chunky-png",
         "rqrcode",
         "rqrcode-core",
         "sqlite3",
@@ -560,6 +562,7 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rails-html-sanitizer",
         "rake",
+        "chunky-png",
         "rqrcode",
         "rqrcode-core",
         "ruby-compat",

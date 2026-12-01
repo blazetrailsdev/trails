@@ -129,6 +129,8 @@
     { "path": "packages/autolink/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },
+    { "path": "packages/chunky-png" },
+    { "path": "packages/chunky-png/tsconfig.test.json" },
     { "path": "packages/rqrcode-core" },
     { "path": "packages/rqrcode-core/tsconfig.test.json" },
     { "path": "packages/rqrcode" },

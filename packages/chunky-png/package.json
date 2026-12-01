@@ -1,0 +1,55 @@
+{
+  "name": "@blazetrails/chunky-png",
+  "version": "0.1.0-alpha0.4",
+  "description": "PNG encoding for Trails, mirroring the chunky_png gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/chunky-png"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/chunky-png#readme",
+  "type": "module",
+  "main": "dist/chunky-png.js",
+  "types": "dist/chunky-png.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/chunky-png.d.ts",
+      "default": "./dist/chunky-png.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "chunky_png",
+      "ref": "v1.4.0",
+      "sha": "d4e26463290a5e7824840517b1c664b9b8742da5"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

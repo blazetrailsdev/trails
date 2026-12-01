@@ -1473,6 +1473,19 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/chunky-png:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/date:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2014,6 +2027,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/chunky-png':
+        specifier: workspace:*
+        version: link:../chunky-png
       '@blazetrails/rqrcode-core':
         specifier: workspace:*
         version: link:../rqrcode-core
@@ -2795,6 +2811,9 @@ importers:
       '@blazetrails/chronic':
         specifier: workspace:*
         version: link:../../packages/chronic
+      '@blazetrails/chunky-png':
+        specifier: workspace:*
+        version: link:../../packages/chunky-png
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date

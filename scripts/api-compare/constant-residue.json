@@ -865,6 +865,38 @@
     "unwalked": [],
     "residue": { "repeaters/repeater-time.ts::Tick": "Chronic::RepeaterTime::Tick" }
   },
+  "chunky-png": {
+    "rows": 25,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "canvas.ts::Canvas": "ChunkyPNG::Canvas",
+      "canvas/adam7-interlacing.ts::Adam7Interlacing": "ChunkyPNG::Canvas::Adam7Interlacing",
+      "canvas/png-encoding.ts::PNGEncoding": "ChunkyPNG::Canvas::PNGEncoding",
+      "canvas/resampling.ts::Resampling": "ChunkyPNG::Canvas::Resampling",
+      "chunk.ts::Base": "ChunkyPNG::Chunk::Base",
+      "chunk.ts::CompressedText": "ChunkyPNG::Chunk::CompressedText",
+      "chunk.ts::End": "ChunkyPNG::Chunk::End",
+      "chunk.ts::Generic": "ChunkyPNG::Chunk::Generic",
+      "chunk.ts::Header": "ChunkyPNG::Chunk::Header",
+      "chunk.ts::ImageData": "ChunkyPNG::Chunk::ImageData",
+      "chunk.ts::Palette": "ChunkyPNG::Chunk::Palette",
+      "chunk.ts::Text": "ChunkyPNG::Chunk::Text",
+      "chunk.ts::Transparency": "ChunkyPNG::Chunk::Transparency",
+      "chunky-png.ts::CRCMismatch": "ChunkyPNG::CRCMismatch",
+      "chunky-png.ts::Exception": "ChunkyPNG::Exception",
+      "chunky-png.ts::ExpectationFailed": "ChunkyPNG::ExpectationFailed",
+      "chunky-png.ts::InvalidUTF8": "ChunkyPNG::InvalidUTF8",
+      "chunky-png.ts::NotSupported": "ChunkyPNG::NotSupported",
+      "chunky-png.ts::OutOfBounds": "ChunkyPNG::OutOfBounds",
+      "chunky-png.ts::SignatureMismatch": "ChunkyPNG::SignatureMismatch",
+      "chunky-png.ts::UnitsUnknown": "ChunkyPNG::UnitsUnknown",
+      "color.ts::Color": "ChunkyPNG::Color",
+      "datastream.ts::Datastream": "ChunkyPNG::Datastream",
+      "image.ts::Image": "ChunkyPNG::Image",
+      "palette.ts::Palette": "ChunkyPNG::Palette"
+    }
+  },
   "date": {
     "rows": 1,
     "excluded": [
@@ -1355,12 +1387,13 @@
     }
   },
   "rqrcode": {
-    "rows": 7,
+    "rows": 8,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "export/ansi.ts::ANSI": "RQRCode::Export::ANSI",
       "export/html.ts::HTML": "RQRCode::Export::HTML",
+      "export/png.ts::PNG": "RQRCode::Export::PNG",
       "export/svg.ts::BaseOutputSVG": "RQRCode::Export::SVG::BaseOutputSVG",
       "export/svg.ts::Path": "RQRCode::Export::SVG::Path",
       "export/svg.ts::Rect": "RQRCode::Export::SVG::Rect",

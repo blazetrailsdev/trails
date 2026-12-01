@@ -476,6 +476,7 @@ const alias = {
   "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
+  "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
@@ -484,7 +485,6 @@ const alias = {
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "packages/surfguard/lib") + "/",
-  "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
@@ -608,6 +608,12 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jwt$/,
     replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
+  },
+  {
+    find: /^@blazetrails\/chunky-png$/,
+    replacement: path.resolve(__dirname, "packages/chunky-png/lib/chunky-png.ts"),
+  },
+  {
     find: /^@blazetrails\/rqrcode-core$/,
     replacement: path.resolve(__dirname, "packages/rqrcode-core/lib/rqrcode-core.ts"),
   },
@@ -634,10 +640,6 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/surfguard$/,
     replacement: path.resolve(__dirname, "packages/surfguard/lib/surfguard.ts"),
-  },
-  {
-    find: /^@blazetrails\/jwt$/,
-    replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
   },
   {
     find: /^@blazetrails\/web-push$/,

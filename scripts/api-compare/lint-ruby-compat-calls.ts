@@ -123,6 +123,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "lexxy",
   "campfire",
   "platform-agent",
+  "chunky-png",
   "rqrcode-core",
   "jbuilder",
   "rqrcode",

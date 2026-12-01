@@ -2,6 +2,7 @@ import { constSet, TopLevel } from "@blazetrails/ruby-compat";
 import "@blazetrails/rqrcode-core";
 import type { ANSI } from "./export/ansi.js";
 import type { HTML } from "./export/html.js";
+import type { PNG } from "./export/png.js";
 import type { SVG } from "./export/svg.js";
 import * as Export from "./export.js";
 import { QRCode } from "./qrcode.js";
@@ -12,6 +13,7 @@ declare module "./qrcode/qrcode.js" {
   interface QRCode {
     asAnsi: (typeof ANSI)["asAnsi"];
     asHtml: (typeof HTML)["asHtml"];
+    asPng: (typeof PNG)["asPng"];
     asSvg: (typeof SVG)["asSvg"];
   }
 }

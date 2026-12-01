@@ -1978,6 +1978,7 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   addressable: "packages/addressable/test/",
   autolink: "packages/autolink/test/",
   jbuilder: "packages/jbuilder/test/",
+  "chunky-png": "packages/chunky-png/test/",
   "rqrcode-core": "packages/rqrcode-core/test/",
   rqrcode: "packages/rqrcode/test/",
   "platform-agent": "packages/platform-agent/test/",

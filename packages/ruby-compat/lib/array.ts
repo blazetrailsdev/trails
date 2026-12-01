@@ -98,8 +98,10 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
  * words with (`vendor/msgpack/v1.8.0/lib/msgpack/bigint.rb:8`), and the `q>` `MessagePack::Timestamp`
  * packs a timestamp96's seconds with (`vendor/msgpack/v1.8.0/lib/msgpack/timestamp.rb:65`), and the `v`
  * `Rack::Session::Encryptor` packs its padding length with (`vendor/rack-session/v2.1.1/lib/rack/session/encryptor.rb:173`): `C`, `l`,
- * `L`, `q`, `Q`, `S` (`pack.c:483-487`) and `v` through `pack_integer` (`pack.c:477-551`), `E` (`pack.c:575-583`), and `@` growing or shrinking to
- * an absolute byte position (`pack.c:617-639`), and to `u` (`pack.c:662-691`,
+ * `L`, `q`, `Q`, `S` (`pack.c:483-487`), `n`, `N` and `v` through `pack_integer` (`pack.c:477-551`), `E` (`pack.c:575-583`), `x` and `X`
+ * (`pack.c:617-632`), `@` growing or shrinking to an absolute byte position
+ * (`pack.c:634-639`), `a`, `A` and `Z` (`pack.c:312-347`), which chunky_png packs
+ * its PNG chunks with, and to `u` (`pack.c:662-691`,
  * uuencoded, its String read as its UTF-8 bytes) and `M` (`pack.c:693-698`,
  * quoted-printable over `qpencode`), which the mail gem's
  * `UnixToUnix` and `QuotedPrintable` encode with. Every other directive is a
@@ -229,6 +231,7 @@ export function pack(
     }
 
     let len: number;
+    const star = fmt[p] === "*";
     if (fmt[p] === "*") {
       len = "@Xxu".includes(type) ? 0 : "PMm".includes(type) ? 1 : ary.length - idx;
       p++;
@@ -254,8 +257,29 @@ export function pack(
       }
       continue;
     }
+    if (type === "A" || type === "a" || type === "Z") {
+      const from = nextfrom();
+      const ptr =
+        from == null
+          ? ""
+          : from instanceof Uint8Array
+            ? String.fromCharCode(...from)
+            : String.fromCharCode(...b(String(from)));
+      const plen = ptr.length;
+      if (star) len = plen;
+      if (plen >= len) {
+        res.push(ptr.slice(0, len));
+        if (star && type === "Z") res.push("\0");
+      } else {
+        res.push(ptr);
+        res.push((type === "A" ? " " : "\0").repeat(len - plen));
+      }
+      continue;
+    }
     if (
       type === "C" ||
+      type === "n" ||
+      type === "N" ||
       type === "l" ||
       type === "L" ||
       type === "q" ||
@@ -264,9 +288,21 @@ export function pack(
       type === "v"
     ) {
       const integerSize =
-        type === "C" ? 1 : type === "v" || type === "S" ? 2 : type === "q" || type === "Q" ? 8 : 4;
+        type === "C"
+          ? 1
+          : type === "v" || type === "S" || type === "n"
+            ? 2
+            : type === "q" || type === "Q"
+              ? 8
+              : 4;
       const bigendianP =
-        type === "v" ? false : explicitEndian ? explicitEndian === ">" : BIGENDIAN_P;
+        type === "v"
+          ? false
+          : type === "n" || type === "N"
+            ? true
+            : explicitEndian
+              ? explicitEndian === ">"
+              : BIGENDIAN_P;
       while (len-- > 0) {
         const from = nextfrom();
         if (typeof from !== "number" && typeof from !== "bigint") {
@@ -293,6 +329,17 @@ export function pack(
         tmp.setFloat64(0, Number(from), true);
         for (let i = 0; i < 8; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
       }
+      continue;
+    }
+    if (type === "x") {
+      res.push("\0".repeat(len));
+      continue;
+    }
+    if (type === "X") {
+      const str = res.join("");
+      if (str.length < len) throw new ArgumentError("X outside of string");
+      res.length = 0;
+      res.push(str.slice(0, str.length - len));
       continue;
     }
     if (type === "@") {
@@ -887,6 +934,21 @@ export function deleteAt<T>(ary: T[], pos: number): T | null {
   const del = ary[pos];
   ary.splice(pos, 1);
   return del;
+}
+
+/**
+ * Ruby `Array.new(size, val)` (`rb_ary_initialize`,
+ * `vendor/ruby/v3.3.11/array.c:1085`): `size` copies of `val`, `ArgumentError`
+ * for a negative size (`array.c:1111`) and for one past the largest array
+ * (`array.c:1114`), here a JS array's length limit.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[] {
+  const len = num2long(size);
+  if (len < 0) throw new ArgumentError("negative array size");
+  if (len > 2 ** 32 - 1) throw new ArgumentError("array size too big");
+  return new Array<T>(len).fill(val);
 }
 
 /**
