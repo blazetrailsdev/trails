@@ -1,4 +1,4 @@
-import type { TscPlugin, VirtualizeOutput } from "@blazetrails/trails-tsc";
+import type { TscPlugin, VirtualizeOutput } from "@blazetrails/tsc-core";
 import { camelize, singularize, underscore } from "@blazetrails/activesupport";
 
 export interface FixtureFile {

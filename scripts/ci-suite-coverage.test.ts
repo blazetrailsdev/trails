@@ -1562,6 +1562,12 @@ describe("CI runs every tooling test suite", () => {
       expect((await runGate("packages/trails-tsc/lib/index.ts")).ar_scope).toBe(
         "packages/activerecord-cli packages/solid-cable packages/solid-queue",
       );
+      const tscCore = await runGate("packages/tsc-core/lib/build.ts");
+      expect(tscCore.trails_tsc_affected).toBe("true");
+      expect(tscCore.activerecord_affected).toBe("true");
+      expect(tscCore.ar_scope).toBe(
+        "packages/activerecord-cli packages/solid-cable packages/solid-queue",
+      );
       expect(
         (await runGate("packages/solid-queue/lib/a.ts\npackages/activerecord/lib/b.ts")).ar_scope,
       ).toBe("");

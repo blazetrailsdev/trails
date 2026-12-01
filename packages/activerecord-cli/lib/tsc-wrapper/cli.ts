@@ -28,7 +28,6 @@ import {
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
-import { buildViews, decodeLineMappings } from "@blazetrails/trails-tsc";
 import type { TseSourceMap } from "./ar-program.js";
 
 type RichColumnValue = Extract<SchemaColumnValue, object>;
@@ -466,21 +465,45 @@ async function handleBuildMode(args: string[]): Promise<void> {
   process.exit(status);
 }
 
-async function buildConfiguredViews(configPath: string): Promise<void> {
+async function buildConfiguredViews(configPath: string): Promise<TrailsTsc | undefined> {
   const { config } = tsApi().readConfigFile(configPath) as {
     config?: { compilerOptions?: { plugins?: { name?: string; viewsDir?: string }[] } };
   };
   const plugins = config?.compilerOptions?.plugins ?? [];
   const plugin = plugins.find((p) => p.name === "@blazetrails/trails-tsc/ts-plugin");
-  if (plugin?.viewsDir === undefined) return;
-  await buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
+  if (plugin?.viewsDir === undefined) return undefined;
+  const trailsTsc = await importTrailsTsc();
+  if (trailsTsc === undefined) {
+    process.stderr.write(
+      "trails-tsc: tsconfig names @blazetrails/trails-tsc/ts-plugin but the package is not installed; skipping the views build.\n",
+    );
+    return undefined;
+  }
+  await trailsTsc.buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
+  return trailsTsc;
+}
+
+type TrailsTsc = typeof import("@blazetrails/trails-tsc");
+
+async function importTrailsTsc(): Promise<TrailsTsc | undefined> {
+  const specifier = "@blazetrails/trails-tsc";
+  return (import(specifier) as Promise<TrailsTsc>).catch((error: unknown) => {
+    const missing =
+      error instanceof Error &&
+      (error as { code?: unknown }).code === "ERR_MODULE_NOT_FOUND" &&
+      error.message.includes(`'${specifier}'`);
+    if (missing) return undefined;
+    throw error;
+  });
 }
 
 async function loadTseSourceMaps(
   program: ArTrailsProgram["program"],
+  trailsTsc: TrailsTsc | undefined,
 ): Promise<Map<string, TseSourceMap>> {
   const maps = new Map<string, TseSourceMap>();
   const shims = program.getSourceFileNames().filter((f) => f.endsWith(".tse.ts"));
+  if (trailsTsc === undefined || shims.length === 0) return maps;
   await Promise.all(
     shims.map(async (fileName) => {
       const text = program.getSourceFile(fileName)?.text ?? "";
@@ -496,7 +519,7 @@ async function loadTseSourceMaps(
       const sourceContent = raw.sourcesContent[0];
       if (sourceContent == null) return;
       const lines = new Map<number, { line: number; genCol: number; srcCol: number }[]>();
-      for (const m of decodeLineMappings(raw.mappings)) {
+      for (const m of trailsTsc.decodeLineMappings(raw.mappings)) {
         if (!lines.has(m.genLine)) lines.set(m.genLine, []);
         lines
           .get(m.genLine)!
@@ -541,7 +564,7 @@ export async function main(): Promise<void> {
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
-  await buildConfiguredViews(configPath);
+  const trailsTsc = await buildConfiguredViews(configPath);
   const { program, host, configDiagnostics } = createArTrailsProgram(configPath, {
     schemaColumnsByTable,
     schemaScopes,
@@ -567,7 +590,7 @@ export async function main(): Promise<void> {
     diagnostics.push(...emitResult.diagnostics);
   }
 
-  const tseSourceMaps = await loadTseSourceMaps(program);
+  const tseSourceMaps = await loadTseSourceMaps(program, trailsTsc);
   const remapped = remapDiagnostics(diagnostics, {
     ...host,
     getTseSourceMap: (fileName) => tseSourceMaps.get(fileName),

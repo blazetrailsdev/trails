@@ -167,6 +167,7 @@ export default defineConfig(
       "**/*.tt.js",
       "packages/thor/test/fixtures/doc/*.rb.js",
       "packages/vite-assets/test/test_app/**",
+      "scripts/standalone-ar-install-smoke/fixture/**",
       "packages/vite-assets/templates/**",
       "packages/vite-trails/templates/**",
       "packages/solid-queue/lib/generators/solid-queue/update/templates/**",
@@ -1401,6 +1402,44 @@ export default defineConfig(
                 "**/vite-trails/dist/**",
               ],
               message: VITE_APP_ASSETS_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/activerecord-cli/lib/**/*.{ts,tsx,mts,cts,js,mjs,cjs}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@blazetrails/vite-assets",
+                "@blazetrails/vite-assets/*",
+                "@blazetrails/vite-trails",
+                "@blazetrails/vite-trails/*",
+              ],
+              message: VITE_APP_ASSETS_MESSAGE,
+            },
+            {
+              group: [
+                "@blazetrails/trails-tsc",
+                "@blazetrails/trails-tsc/*",
+                "@blazetrails/actionview",
+                "@blazetrails/actionview/*",
+                "@blazetrails/actionpack",
+                "@blazetrails/actionpack/*",
+                "@blazetrails/zeitwerk",
+                "@blazetrails/zeitwerk/*",
+                "@blazetrails/tse-compiler",
+                "@blazetrails/tse-compiler/*",
+              ],
+              allowTypeImports: true,
+              message:
+                "activerecord-cli installs without the views stack (RFC 0264): load it with a dynamic import() where the tsconfig asks for it.",
             },
           ],
         },

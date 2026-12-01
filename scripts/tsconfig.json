@@ -9,6 +9,7 @@
     "rootDir": ".."
   },
   "include": ["**/*.ts", "**/*.mts", "../vendor/*.ts"],
+  "exclude": ["standalone-ar-install-smoke/fixture"],
   "references": [
     {
       "path": "../packages/activesupport"
