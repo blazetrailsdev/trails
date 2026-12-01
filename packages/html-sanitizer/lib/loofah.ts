@@ -3,6 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet } from "@blazetrails/ruby-compat/include";
 
 import { ScrubBehavior } from "./loofah/concerns.js";
+import { Elements } from "./loofah/elements.js";
 import { LibxmlWorkarounds } from "./loofah/html5/libxml2-workarounds.js";
 import { SafeList } from "./loofah/html5/safelist.js";
 import { Scrub } from "./loofah/html5/scrub.js";
@@ -12,6 +13,7 @@ import { Scrubbers } from "./loofah/scrubbers.js";
 interface LoofahModule {
   Scrubber: typeof Scrubber;
   ScrubberNotFound: typeof ScrubberNotFound;
+  Elements: typeof Elements;
   HTML5: { SafeList: typeof SafeList; Scrub: typeof Scrub };
   LibxmlWorkarounds: typeof LibxmlWorkarounds;
   MetaHelpers: typeof MetaHelpers;
@@ -25,6 +27,7 @@ interface LoofahModule {
 export const Loofah: LoofahModule = {
   Scrubber,
   ScrubberNotFound,
+  Elements,
   HTML5: { SafeList, Scrub },
   LibxmlWorkarounds,
   MetaHelpers,
