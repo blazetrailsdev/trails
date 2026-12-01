@@ -124,25 +124,6 @@
     {/each}
   </section>
 
-  <section class="band api" id="openapi">
-    <div class="card">
-      <h2>Your API documents itself.</h2>
-      <p class="intro"><strong>trails writes your OpenAPI spec from the types you already have.</strong> No schema to maintain by hand, and none recorded from test traffic.</p>
-      <div class="pair">
-        <div class="code">
-          <a class="file" href={data.openapi.href}>examples/homepage/{data.openapi.file}</a>
-          {@html data.openapi.controller}
-        </div>
-        <div class="code">
-          <div class="file">app/javascript/feed.ts</div>
-          {@html data.openapi.client}
-        </div>
-      </div>
-      <p class="small"><code>asJson</code> and <code>render</code> carry the type of the JSON they produce, so <code>bin/trails openapi</code> reads every action&rsquo;s responses, pairs them with <code>config/routes.ts</code>, and writes an OpenAPI 3.1 document. Request bodies come from your strong parameters.</p>
-      <p class="small"><strong>The frontend gets a typed client for free.</strong> <code>bin/trails openapi --client</code> generates one function per action, and <code>--check</code> fails CI when the API changes without the spec. Rename a column, and the compiler points at every caller.</p>
-    </div>
-  </section>
-
   <section class="band">
     <div class="card">
       <h2>Built for Rails developers, new and seasoned.</h2>
@@ -277,9 +258,6 @@
   .code :global(pre) { flex: 1; margin: 0; padding: 20px; font: 13px/1.6 var(--mono); overflow-x: auto; background: #3a2a1f !important; }
   .block p { font-size: 21px; line-height: 26px; margin: 0 auto; max-width: 500px; }
 
-  .api { padding-top: 0; padding-bottom: 0; }
-  .pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; margin-top: 2.5rem; }
-
   .start { padding: 90px 24px; }
   .cards { display: grid; grid-template-columns: repeat(2, 340px); justify-content: center; gap: 30px; margin-top: 40px; }
   .start-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 40px 24px 28px; border-radius: 8px; box-shadow: 0 6px 24px var(--bt-shadow); text-decoration: none; font-size: 18px; line-height: 23px; }
@@ -311,7 +289,7 @@
     .nav ul { justify-content: center; flex-wrap: wrap; gap: 16px; }
     .tiles { grid-template-columns: repeat(2, 1fr); }
     .tiles li:nth-last-child(2) { grid-column: auto; }
-    .blocks, .cards, .pair { grid-template-columns: 1fr; }
+    .blocks, .cards { grid-template-columns: 1fr; }
     .split { grid-template-columns: minmax(0, 1fr); }
     .split > div + div { border-left: 0; border-top: 1px solid #4a3628; }
     .card { padding: 40px 24px; }

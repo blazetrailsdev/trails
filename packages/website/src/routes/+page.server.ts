@@ -39,16 +39,13 @@ const blocks = [
     title: "Typed templates, even in email.",
     body: "A mailer view is checked like any other: `post` has the type `PostMailer` declares, and `render` checks the partial's locals against its `locals:` signature.",
   },
+  {
+    file: "app/controllers/feeds-controller.ts",
+    lang: "ts",
+    title: "Your API documents itself.",
+    body: "`asJson` and `render` carry the type of the JSON they produce, so `bin/trails openapi` writes an OpenAPI 3.1 spec from your actions and routes, and `--client` generates a typed client for the frontend.",
+  },
 ];
-
-const OPENAPI_CONTROLLER = "app/controllers/feeds-controller.ts";
-const OPENAPI_CLIENT = `import { api } from "~/api.generated";
-
-const { body: posts } = await api.feeds.show();
-
-for (const post of posts) {
-  console.log(post.title);
-}`;
 
 const HERO = path.join(EXAMPLE_ROOT, "hero");
 
@@ -99,15 +96,6 @@ function withError(
   });
 }
 
-async function exampleHtml(file: string, lang: string) {
-  return codeToHtml(
-    (await fs.readFile(path.join(EXAMPLE_ROOT, file), "utf8"))
-      .replace(/^(import [^;]*;\n)+\n?/, "")
-      .trimEnd(),
-    { lang, theme: "github-dark" },
-  );
-}
-
 export async function load() {
   const parity = await loadParity();
   const { version } = JSON.parse(
@@ -122,18 +110,17 @@ export async function load() {
       check: await heroPane("app/controllers/posts-controller.ts", "posts-controller.ts", "ts"),
       view: await heroPane("app/views/post-mailer/published.html.tse", "published.html.tse", "erb"),
     },
-    openapi: {
-      href: `${GITHUB_REPO}/blob/${parity.buildRef}/${EXAMPLE}/${OPENAPI_CONTROLLER}`,
-      file: OPENAPI_CONTROLLER,
-      controller: await exampleHtml(OPENAPI_CONTROLLER, "ts"),
-      client: await codeToHtml(OPENAPI_CLIENT, { lang: "ts", theme: "github-dark" }),
-    },
     blocks: await Promise.all(
       blocks.map(async ({ lang, ...rest }) => ({
         ...rest,
         body: rest.body.split("`"),
         href: `${GITHUB_REPO}/blob/${parity.buildRef}/${EXAMPLE}/${rest.file}`,
-        html: await exampleHtml(rest.file, lang),
+        html: await codeToHtml(
+          (await fs.readFile(path.join(EXAMPLE_ROOT, rest.file), "utf8"))
+            .replace(/^(import [^;]*;\n)+\n?/, "")
+            .trimEnd(),
+          { lang, theme: "github-dark" },
+        ),
       })),
     ),
   };
