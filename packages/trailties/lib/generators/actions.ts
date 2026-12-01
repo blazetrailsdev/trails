@@ -24,7 +24,9 @@ export interface ActionsHost {
   findInSourcePaths(file: string): Promise<string>;
   /** @internal */
   _indentation: number;
+  /** @internal */
   _gemGroups: string[];
+  /** @internal */
   _githubRepos: { repo: string; options: Record<string, unknown> }[];
   prependFile(path: string, ...args: unknown[]): unknown;
   trailsCommand: OmitThisParameter<typeof trailsCommand>;
@@ -459,13 +461,13 @@ export function indentation(this: Pick<ActionsHost, "_indentation">): string {
   return "  ".repeat(this._indentation);
 }
 
-export async function withIndentation<H extends Pick<ActionsHost, "_indentation">>(
+export async function withIndentation<H extends Pick<ActionsHost, "_indentation">, T>(
   this: H,
-  block: (this: H, host: H) => unknown,
-): Promise<void> {
+  block: (this: H, host: H) => T,
+): Promise<Awaited<T>> {
   this._indentation += 1;
   try {
-    await block.call(this, this);
+    return await block.call(this, this);
   } finally {
     this._indentation -= 1;
   }

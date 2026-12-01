@@ -741,23 +741,23 @@ export class DatabaseTasks {
     });
   }
 
-  static async withTemporaryPoolForEach(
+  static async withTemporaryPoolForEach<T>(
     {
       env = DatabaseTasks.env,
       name,
       clobber = false,
     }: { env?: string | StringInquirer; name?: string; clobber?: boolean } = {},
-    block: (pool: ConnectionPool) => Promise<void>,
-  ): Promise<void> {
+    block: (pool: ConnectionPool) => Promise<T>,
+  ): Promise<T | HashConfig[]> {
     if (name != null) {
       const dbConfig = this.migrationClass().configurations().configsFor({ envName: env, name });
-      await this.withTemporaryPool(dbConfig!, block, { clobber });
+      return await this.withTemporaryPool(dbConfig!, block, { clobber });
     } else {
-      for (const dbConfig of this.migrationClass()
-        .configurations()
-        .configsFor({ envName: env, name })) {
+      const dbConfigs = this.migrationClass().configurations().configsFor({ envName: env, name });
+      for (const dbConfig of dbConfigs) {
         await this.withTemporaryPool(dbConfig, block, { clobber });
       }
+      return dbConfigs;
     }
   }
 

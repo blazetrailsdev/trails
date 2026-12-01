@@ -2837,60 +2837,76 @@ class ApiExtractor
     record_file_hash_keys(collect_ivar_option_keys(body))
     digest = body_digest(body)
     entry[:bodyDigest] = digest if digest
-    entry[:returnsBlock] = true if returns_block?(body)
+    @returns_block_self = entry[:name]
+    chains = entry[:name] == "each" ? nil : returns_block_chains(body)
+    if chains
+      entry[:returnsBlock] = true
+      entry[:returnsBlockVia] = chains.uniq unless chains.any?(&:empty?)
+    end
   end
 
   # Every value-producing position of a body: its last statement, each arm of
   # a final `if` / `unless` / ternary / `case`, and a `begin` / `def` body's
   # main statements, `rescue` arms and `else`. An `ensure` produces no value.
-  def returns_block?(body)
+  # How each value-producing position answers the block, or nil: `[]` for a
+  # `yield`, and for a block handed on, the methods it passes through, every
+  # one of which must answer its own block for the value to arrive.
+  def returns_block_chains(body)
     if body.is_a?(Array) && body[0] == :bodystmt
-      return true if returns_block?(body[1])
+      arms = [body[1]]
       rescue_arm = body[2]
       while rescue_arm.is_a?(Array) && rescue_arm[0] == :rescue
-        return true if returns_block?(rescue_arm[3])
+        arms << rescue_arm[3]
         rescue_arm = rescue_arm[4]
       end
-      return body[3].is_a?(Array) && returns_block?(body[3])
+      arms << body[3] if body[3].is_a?(Array)
+      return any_chains(arms)
     end
     last = body.is_a?(Array) && body[0].is_a?(Array) ? body.last : body
-    return false unless last.is_a?(Array)
+    return nil unless last.is_a?(Array)
     case last[0]
     when :yield, :yield0
-      true
+      [[]]
     when :method_add_block
-      return false if ITERATOR_CALLS.include?(block_call_name(last[1]))
-      returns_block?(last[2].is_a?(Array) ? last[2][2] : nil)
+      return nil if iterator_call?(block_call_name(last[1]))
+      inner = returns_block_chains(last[2].is_a?(Array) ? last[2][2] : nil)
+      inner&.map { |chain| [returns_block_callee(last[1]), *chain] }
     when :method_add_arg, :command, :command_call, :call
-      forwards_block?(last)
-    when :if, :unless, :elsif
-      returns_block?(last[2]) || returns_block?(last[3])
-    when :else
-      returns_block?(last[1])
-    when :if_mod, :unless_mod
-      returns_block?(last[2])
-    when :ifop
-      returns_block?(last[2]) || returns_block?(last[3])
-    when :case
-      returns_block?(last[2])
-    when :when, :in
-      returns_block?(last[2]) || returns_block?(last[3])
-    when :begin
-      returns_block?(last[1])
-    when :paren
-      returns_block?(last[1])
-    else
-      false
+      forwards_block?(last) ? [[returns_block_callee(last)]] : nil
+    when :if, :unless, :elsif, :ifop, :when, :in
+      any_chains([last[2], last[3]])
+    when :else, :begin, :paren
+      returns_block_chains(last[1])
+    when :if_mod, :unless_mod, :case
+      returns_block_chains(last[2])
     end
   end
 
+  def any_chains(arms)
+    chains = arms.filter_map { |arm| returns_block_chains(arm) }.flatten(1)
+    chains.empty? ? nil : chains
+  end
+
   # A call whose own return value is not its block's: an iterator answers its
-  # receiver (or an Enumerator), and `define_method` its Symbol.
+  # receiver (or an Enumerator), `define_method` its Symbol, aws-sdk-s3's
+  # `upload_stream` a boolean and redis-rb's `pipelined` the replies.
   ITERATOR_CALLS = %w[
     each each_with_index each_with_object each_pair each_key each_value
     each_line each_char each_slice each_child each_entry reverse_each times upto downto step
-    define_method
+    loop foreach delete_if keep_if
+    define_method define_singleton_method upload_stream pipelined
   ].freeze
+
+  def iterator_call?(name)
+    ITERATOR_CALLS.include?(name) || name&.start_with?("each_")
+  end
+
+  # The method a block is handed to, for the reporter to ask whether it in
+  # turn answers its block: `super` is the method itself.
+  def returns_block_callee(call)
+    return @returns_block_self if call.is_a?(Array) && %i[super zsuper].include?(call[0])
+    block_call_name(call)
+  end
 
   def block_call_name(call)
     return nil unless call.is_a?(Array)
@@ -2904,7 +2920,7 @@ class ApiExtractor
   # A `&block` (or anonymous `&`) handed on, not a `&:sym` proc, to a call
   # that answers its block's value.
   def forwards_block?(call)
-    return false if ITERATOR_CALLS.include?(block_call_name(call))
+    return false if iterator_call?(block_call_name(call))
     args = call.find { |el| el.is_a?(Array) && %i[arg_paren args_add_block].include?(el[0]) }
     args = args[1] if args && args[0] == :arg_paren
     return false unless args.is_a?(Array) && args[0] == :args_add_block && args[2] != false

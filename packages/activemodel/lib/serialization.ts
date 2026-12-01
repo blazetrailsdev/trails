@@ -375,14 +375,14 @@ export type AttributeKeys<M, B = object> = Exclude<DataKeys<M>, keyof B>;
 
 export type AssociationKeys<M, B = object> = Exclude<ThenableKeys<M>, keyof B>;
 
-export type MethodNames<M, B = object> = RailsMethodName<Exclude<ReaderKeys<M>, keyof B>>;
+export type MethodNames<M> = RailsMethodName<ReaderKeys<M>>;
 
 export type AssociationTarget<M, A extends keyof M> = NonNullable<Elements<Awaited<M[A]>>>;
 
 export interface TypedSerializeOptions<M, B = object> {
   only?: AttributeKeys<M, B> | readonly AttributeKeys<M, B>[] | null;
   except?: AttributeKeys<M, B> | readonly AttributeKeys<M, B>[] | null;
-  methods?: MethodNames<M, B> | readonly MethodNames<M, B>[] | null;
+  methods?: MethodNames<M> | readonly MethodNames<M>[] | null;
   include?:
     | AssociationKeys<M, B>
     | TypedIncludeHash<M, B>
@@ -490,4 +490,6 @@ export type Serialized<M, O = object, B = object> = Flatten<
   { [K in SelectedKeys<M, O, B>]: M[K] } & MethodsPart<M, O> & IncludesPart<M, O, B>
 >;
 
-export type SerializedJson<M, O = object, B = object> = JsonValue<Serialized<M, O, B>>;
+export type SerializedJson<M, O = object, B = object> = {
+  [K in keyof Serialized<M, O, B>]: JsonValue<Serialized<M, O, B>[K]>;
+};

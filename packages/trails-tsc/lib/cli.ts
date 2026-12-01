@@ -11,8 +11,9 @@ const USAGE =
   "usage: trails-tsc-views <build|dev> [--cwd <dir>] [--views <dir>] [--out <dir>] [--in-place]\n" +
   "       trails-tsc-views build-templates <template|dir>...\n" +
   "       trails-tsc-views build-autoload [--cwd <dir>]\n" +
-  "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check]\n" +
-  "         --check compares against --output (default tmp/openapi.json, usually gitignored)\n";
+  "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check] [--client]\n" +
+  "         --check compares against --output (default tmp/openapi.json, usually gitignored)\n" +
+  "         --client also writes typed fetch helpers to app/javascript/api.generated.ts\n";
 
 const VALUE_FLAGS = new Set(["--cwd", "--views", "--out"]);
 
@@ -51,10 +52,13 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   }
   if (cmd === "openapi") {
     try {
-      const opts: { cwd: string; output?: string; check?: boolean } = { cwd: "." };
+      const opts: { cwd: string; output?: string; check?: boolean; client?: boolean } = {
+        cwd: ".",
+      };
       for (let i = 1; i < argv.length; i++) {
         const flag = argv[i];
         if (flag === "--check") opts.check = true;
+        else if (flag === "--client") opts.client = true;
         else if ((flag === "--cwd" || flag === "--output") && i + 1 < argv.length) {
           opts[flag === "--cwd" ? "cwd" : "output"] = argv[++i];
         } else {
@@ -72,7 +76,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         stdout.write(`trails-tsc-views: ${output} is up to date\n`);
         return 0;
       }
-      stderr.write(`trails-tsc-views: ${output} differs from the generated document:\n`);
+      stderr.write(`trails-tsc-views: ${output} differs from the generated output:\n`);
       for (const change of changes) stderr.write(`  ${change}\n`);
       return 1;
     } catch (err) {

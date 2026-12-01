@@ -149,10 +149,16 @@ importers:
       '@blazetrails/browser-runtime':
         specifier: workspace:*
         version: link:../../packages/browser-runtime
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../../packages/date
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
     devDependencies:
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../../packages/activerecord-cli
       playwright:
         specifier: 1.60.0
         version: 1.60.0
@@ -1197,13 +1203,16 @@ importers:
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../thor
-      '@blazetrails/trails-tsc':
+      '@blazetrails/tsc-core':
         specifier: workspace:*
-        version: link:../trails-tsc
+        version: link:../tsc-core
       typescript:
         specifier: 7.1.0-dev.20260920.1
         version: 7.1.0-dev.20260920.1
     devDependencies:
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@types/node':
         specifier: ^25.3.5
         version: 25.3.5
@@ -2290,6 +2299,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/tsc-core':
+        specifier: workspace:*
+        version: link:../tsc-core
       '@blazetrails/tse-compiler':
         specifier: workspace:*
         version: link:../tse-compiler
@@ -2418,6 +2430,16 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/tsc-core:
+    dependencies:
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
+    devDependencies:
+      '@types/node':
+        specifier: 25.3.5
+        version: 25.3.5
 
   packages/tse-compiler:
     dependencies:
@@ -2612,12 +2634,18 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../activerecord-cli
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
       '@blazetrails/browser-runtime':
         specifier: workspace:*
         version: link:../browser-runtime
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
@@ -2636,6 +2664,12 @@ importers:
       '@fontsource-variable/fira-code':
         specifier: 5.3.0
         version: 5.3.0
+      '@js-temporal/polyfill':
+        specifier: ^0.5.1
+        version: 0.5.1
+      path-browserify:
+        specifier: ^1.0.1
+        version: 1.0.1
       typescript-5:
         specifier: npm:typescript@5.9.3
         version: typescript@5.9.3
@@ -2664,6 +2698,9 @@ importers:
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
+      '@types/path-browserify':
+        specifier: ^1.0.3
+        version: 1.0.3
       monaco-editor:
         specifier: 0.57.0
         version: 0.57.0
@@ -2749,6 +2786,9 @@ importers:
       '@blazetrails/bcrypt':
         specifier: workspace:*
         version: link:../../packages/bcrypt
+      '@blazetrails/browser-runtime':
+        specifier: workspace:*
+        version: link:../../packages/browser-runtime
       '@blazetrails/builder':
         specifier: workspace:*
         version: link:../../packages/builder
@@ -2881,6 +2921,9 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/tsc-core':
+        specifier: workspace:*
+        version: link:../../packages/tsc-core
       '@blazetrails/tse-compiler':
         specifier: workspace:*
         version: link:../../packages/tse-compiler

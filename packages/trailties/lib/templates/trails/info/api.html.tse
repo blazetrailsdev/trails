@@ -1,0 +1,66 @@
+<style>
+  h2, h3, p, pre {
+    padding-left: 30px;
+  }
+  table {
+    margin: 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+  }
+  table thead tr {
+    border-bottom: 2px solid #ddd;
+  }
+  table th {
+    padding-left: 30px;
+    text-align: left;
+  }
+  table tbody tr {
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+  }
+  table td {
+    padding: 4px 30px;
+  }
+  table td pre {
+    padding: 0;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+</style>
+
+<h2>
+  API
+</h2>
+
+<% if (this.openapi == null) { %>
+  <p id="openapi_missing">
+    No OpenAPI document has been generated. Run <code>trails-tsc-views openapi</code>
+    to write <code>tmp/openapi.json</code>, then reload this page.
+  </p>
+<% } else { %>
+  <p><a href="/trails/info/api.json">Raw OpenAPI document</a></p>
+  <table id="operation_table" class="table">
+    <thead>
+      <th>Verb</th>
+      <th>Path</th>
+      <th>Controller#Action</th>
+      <th>Request</th>
+      <th>Responses</th>
+    </thead>
+    <tbody>
+      <% for (const [path, operations] of Object.entries(this.openapi.paths ?? {})) { %>
+        <% for (const [verb, operation] of Object.entries(operations)) { %>
+          <% const op = operation as { operationId?: string; requestBody?: unknown; responses?: unknown }; %>
+          <tr class="operation">
+            <td><%= verb.toUpperCase() %></td>
+            <td><%= path %></td>
+            <td><%= op.operationId ?? "" %></td>
+            <td><pre><%= op.requestBody == null ? "" : JSON.stringify(op.requestBody, null, 2) %></pre></td>
+            <td><pre><%= JSON.stringify(op.responses ?? {}, null, 2) %></pre></td>
+          </tr>
+        <% } %>
+      <% } %>
+    </tbody>
+  </table>
+<% } %>

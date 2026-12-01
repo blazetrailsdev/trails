@@ -14,6 +14,7 @@ import { rbEql, rbEqual } from "./rb-equal.js";
 import { TypeError } from "./type-error.js";
 import { NameError } from "./name-error.js";
 import { FrozenError } from "./frozen-error.js";
+import { hiddenIvarGet, hiddenIvarSet, hiddenIvars } from "./ivar-table.js";
 import { temporalTag } from "./temporal-tag.js";
 import { rbRegToS } from "./regexp.js";
 import { NoMethodError } from "./no-method-error.js";
@@ -2237,8 +2238,6 @@ export function rbObjIvarSet(obj: object, iv: string, val: unknown): unknown {
  */
 export class RObject {}
 
-const hiddenIvars = new WeakMap<object, Map<string, unknown>>();
-
 /**
  * `rb_ivar_set` (`vendor/ruby/v3.3.11/variable.c:1923`). An `@` name is the
  * object's own field; any other ID is a hidden ivar (`id_excl`, `id_beg`,
@@ -2253,10 +2252,7 @@ export function rbIvarSet(obj: object, id: string, val: unknown): unknown {
       receiver: obj,
     });
   }
-  let ivars = hiddenIvars.get(obj);
-  if (ivars === undefined) hiddenIvars.set(obj, (ivars = new Map()));
-  ivars.set(id, val);
-  return val;
+  return hiddenIvarSet(obj, id, val);
 }
 
 /**
@@ -2267,8 +2263,7 @@ export function rbIvarSet(obj: object, id: string, val: unknown): unknown {
  */
 export function rbIvarGet(obj: object, id: string): unknown {
   if (id[0] === "@") return rbObjIvarGet(obj, id);
-  const ivars = hiddenIvars.get(obj);
-  return ivars !== undefined && ivars.has(id) ? ivars.get(id) : null;
+  return hiddenIvarGet(obj, id);
 }
 
 /**

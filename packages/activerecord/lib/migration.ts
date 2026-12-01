@@ -770,15 +770,17 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     }
   }
 
-  async changeTable(
+  async changeTable<T>(
     tableName: string,
-    options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
-    fn?: (t: TableOf<A>) => void | Promise<void>,
-  ): Promise<void> {
+    options?: ((t: TableOf<A>) => T | Promise<T>) | { bulk?: boolean },
+    fn?: (t: TableOf<A>) => T | Promise<T>,
+  ): Promise<T | undefined> {
     if (typeof options === "function") {
-      await this.methodMissing("changeTable", tableName, {}, options);
+      return (await this.methodMissing("changeTable", tableName, {}, options)) as T | undefined;
     } else {
-      await this.methodMissing("changeTable", tableName, options ?? {}, fn);
+      return (await this.methodMissing("changeTable", tableName, options ?? {}, fn)) as
+        | T
+        | undefined;
     }
   }
 
@@ -859,18 +861,18 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
 
   async revert(
     ...migrationClasses: Array<MigrationClass | ((...args: never[]) => Promise<void>)>
-  ): Promise<void> {
+  ): Promise<unknown> {
     const block = (
       rbBlockGivenP(migrationClasses[migrationClasses.length - 1])
         ? migrationClasses.pop()
         : undefined
-    ) as (() => Promise<void>) | undefined;
+    ) as (() => Promise<unknown>) | undefined;
     if (migrationClasses.length !== 0) {
       await this.run(...([...migrationClasses].reverse() as MigrationClass[]), { revert: true });
     }
     if (block !== undefined) {
       if (rbObjRespondTo(this.connection, "revert")) {
-        await (this.connection as unknown as CommandRecorder).revert(block);
+        return await (this.connection as unknown as CommandRecorder).revert(block);
       } else {
         const recorder = await this.commandRecorder();
         this._connectionOverride = recorder;
@@ -2019,21 +2021,23 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
     }
   }
 
-  override async changeTable(
+  override async changeTable<T>(
     ...args: [
       tableName: string,
-      options?: ((t: TableOf<A>) => void | Promise<void>) | { bulk?: boolean },
-      fn?: (t: TableOf<A>) => void | Promise<void>,
+      options?: ((t: TableOf<A>) => T | Promise<T>) | { bulk?: boolean },
+      fn?: (t: TableOf<A>) => T | Promise<T>,
     ]
-  ): Promise<void> {
+  ): Promise<T | undefined> {
     const [tableName, options, fn] = args;
     const block = typeof options === "function" ? options : fn;
     if (block === undefined) {
-      await super.changeTable(...args);
+      return await super.changeTable(...args);
     } else if (options === block) {
-      await super.changeTable(tableName, (t) => block(this.compatibleTableDefinition(t)));
+      return await super.changeTable(tableName, (t) => block(this.compatibleTableDefinition(t)));
     } else {
-      await super.changeTable(tableName, options, (t) => block(this.compatibleTableDefinition(t)));
+      return await super.changeTable(tableName, options, (t) =>
+        block(this.compatibleTableDefinition(t)),
+      );
     }
   }
 

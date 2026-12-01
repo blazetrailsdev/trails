@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/did-you-mean",
-  "version": "0.1.0-alpha0.3",
+  "version": "0.1.0-alpha0.4",
   "description": "Port of Ruby's did_you_mean: SpellChecker, Jaro/JaroWinkler, Levenshtein",
   "license": "MIT",
   "repository": {
@@ -25,7 +25,8 @@
   "sideEffects": [
     "./dist/constants.generated.js",
     "./dist/did-you-mean.js",
-    "./dist/index.js"
+    "./dist/index.js",
+    "./dist/spell-checkers/name-error-checkers/variable-name-checker.js"
   ],
   "scripts": {
     "build": "tsc"

@@ -188,7 +188,11 @@ the host application and takes the application's `lib/` for the engine's root.
 **`Engine.findRoot` stops at the nearest ancestor holding `lib/` or
 `package.json`**: a `lib/` there is Rails' answer, and a `package.json` with no
 `lib/` is the package root. Anything else falls through to Rails'
-`findRootWithFlag("lib", from)` and its error. An engine registers with
+`findRootWithFlag("lib", from)` and its error. A `package.json` beside an
+application's `config.ts` is not an engine's root: that is a framework engine
+bundled into the application, whose `called_from` is the bundle's own
+directory, and `findRoot` answers `called_from` itself, so the engine does not
+claim the application's `config/routes.ts`. An engine registers with
 `Engine.register(this, import.meta.dirname)`, the `called_from` Rails reads off
 `caller_locations` (`engine.rb:354-366`). A per-engine `findRoot` override was
 rejected because every package-shipped engine would carry the same one.

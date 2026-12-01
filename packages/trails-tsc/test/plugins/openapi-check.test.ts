@@ -5,6 +5,7 @@ import { fixture, generate, routeSet } from "./openapi-fixture.js";
 
 const tmp = getPath().join(fixture, "tmp-check");
 const output = getPath().join(tmp, "openapi.json");
+const client = getPath().join(fixture, "app/javascript/api.generated.ts");
 
 describe("openapi --check", { timeout: 60_000 }, () => {
   const trails = TopLevel.Trails;
@@ -21,6 +22,7 @@ describe("openapi --check", { timeout: 60_000 }, () => {
   afterEach(async () => {
     TopLevel.Trails = trails;
     await getFs().rm!(tmp, { recursive: true, force: true });
+    await getFs().rm!(getPath().join(fixture, "app/javascript"), { recursive: true, force: true });
   });
 
   it("passes when the committed copy matches", async () => {
@@ -48,6 +50,17 @@ describe("openapi --check", { timeout: 60_000 }, () => {
     const result = await buildOpenapi({ cwd: fixture, output, check: true });
     expect(result.changes).toEqual([`+ ${output}`]);
     expect(await getFs().exists(output)).toBe(false);
+  });
+
+  it("fails when the committed client differs", async () => {
+    await buildOpenapi({ cwd: fixture, output, client: true });
+    expect(
+      (await buildOpenapi({ cwd: fixture, output, check: true, client: true })).changes,
+    ).toEqual([]);
+    await getFs().writeFile!(client, "// stale\n");
+    const result = await buildOpenapi({ cwd: fixture, output, check: true, client: true });
+    expect(result.changes).toEqual([`~ ${client}`]);
+    expect(await getFs().readFile(client, "utf8")).toBe("// stale\n");
   });
 
   it("orders keys deterministically", () => {

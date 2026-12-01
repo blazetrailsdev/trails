@@ -22,6 +22,16 @@ function strEnsureBytePos(b: number[], pos: number): void {
 }
 
 /**
+ * `String#bytesize` (`rb_str_bytesize`, `vendor/ruby/v3.3.11/string.c:2225`): a JS
+ * string's UTF-8 length, or a binary String's (`Uint8Array`) byte count.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbStrBytesize(str: string | Uint8Array): number {
+  return typeof str === "string" ? new TextEncoder().encode(str).length : str.length;
+}
+
+/**
  * `String#getbyte` (`vendor/ruby/v3.3.11/string.c:6141` `rb_str_getbyte`). A
  * `Uint8Array`, the binary String seat, is read as its own bytes.
  *

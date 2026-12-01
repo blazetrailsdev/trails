@@ -16,6 +16,7 @@ import {
 } from "../lib/object.js";
 import { Rational, ZeroDivisionError } from "../lib/rational.js";
 import { Range } from "../lib/range.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { RuntimeError } from "../lib/runtime-error.js";
 import { Set as RbSet } from "../lib/set.js";
 import { Struct } from "../lib/struct.js";
@@ -166,6 +167,8 @@ const VALUES: Record<string, unknown> = {
   "object link": [shared, shared],
   "user marshal": [cache, cache],
   rational: [half, half, new Rational(-3, 4), new Rational(2n ** 70n, 3)],
+  exception: new RuntimeError("hi"),
+  "no method error": new NoMethodError("undefined method x", "sizee"),
   "schema cache": [
     20240101000000,
     new Map([["posts", [new Column("id", ":integer")]]]),

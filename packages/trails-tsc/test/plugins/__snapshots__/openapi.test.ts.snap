@@ -4,6 +4,90 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
 {
   "components": {
     "schemas": {
+      "Article_84a09308": {
+        "properties": {
+          "id": {
+            "type": "number",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+          "id",
+        ],
+        "type": "object",
+      },
+      "Article_9d2b2e07": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+        ],
+        "type": "object",
+      },
+      "Author": {
+        "properties": {
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "Comment": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Author",
+          },
+          "body": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "body",
+          "author",
+        ],
+        "type": "object",
+      },
+      "Feed": {
+        "properties": {
+          "titles": {
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "titles",
+        ],
+        "type": "object",
+      },
       "Post": {
         "properties": {
           "author": {
@@ -61,7 +145,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         "type": "object",
       },
       "Post_d0e13ec6": {
-        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "number",
@@ -97,6 +180,159 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "count",
                   ],
                   "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles": {
+      "get": {
+        "operationId": "articles#index",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Article_84a09308",
+                  },
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/anonymous": {
+      "get": {
+        "operationId": "articles#anonymous",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "number",
+                    },
+                    "title": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/generic": {
+      "get": {
+        "operationId": "articles#generic",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Article_84a09308",
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/Article_84a09308",
+                      },
+                      "type": "array",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/{id}": {
+      "get": {
+        "operationId": "articles#show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_9d2b2e07",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+      "patch": {
+        "operationId": "articles#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+      "put": {
+        "operationId": "articles#update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
                 },
               },
             },
@@ -198,6 +434,26 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/posts/comments": {
+      "get": {
+        "operationId": "posts#comments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Comment",
+                  },
+                  "type": "array",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts/dated": {
       "get": {
         "operationId": "posts#dated",
@@ -216,13 +472,45 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/posts/envelope": {
+      "get": {
+        "operationId": "posts#envelope",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "posts": {
+                      "items": {
+                        "$ref": "#/components/schemas/Post",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "posts",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/posts/feed": {
       "get": {
         "operationId": "posts#feed",
         "responses": {
           "200": {
             "content": {
-              "application/json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed",
+                },
+              },
             },
             "description": "200",
           },

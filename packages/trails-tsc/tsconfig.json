@@ -12,6 +12,7 @@
     { "path": "../rack" },
     { "path": "../ruby-compat" },
     { "path": "../tse-compiler" },
+    { "path": "../tsc-core" },
     { "path": "../zeitwerk" },
     { "path": "../actionview" }
   ]

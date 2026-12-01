@@ -10,7 +10,7 @@ export class SignerContext {
     this.key = key;
   }
 
-  sign(kwargs: Record<string, unknown>): Uint8Array {
+  sign(kwargs: Record<string, unknown>): Uint8Array | string {
     return this.jwa.sign({ ...kwargs, signingKey: this.key });
   }
 }

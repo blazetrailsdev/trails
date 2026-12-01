@@ -15,6 +15,7 @@ import { except } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { QueryLogs } from "@blazetrails/activerecord";
+import { OpenapiDriftCheck } from "../rack/openapi-drift-check.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 
 export interface ActionControllerConfig {
@@ -37,6 +38,8 @@ export interface ActionControllerConfig {
   permitAllParameters?: boolean;
   alwaysPermittedParameters?: string[] | null;
   actionOnUnpermittedParameters?: false | "log" | "raise" | null;
+  /** @noRailsEquivalent PERMANENT */
+  openapiDriftCheck?: boolean;
 }
 
 type QueryLogsController = { controllerName(): string | null; actionName: string };
@@ -124,6 +127,7 @@ export class Trailtie extends BaseTrailtie {
           "actionOnUnpermittedParameters",
           "alwaysPermittedParameters",
           "wrapParametersByDefault",
+          "openapiDriftCheck",
         );
 
         for (const [key, v] of Object.entries(filteredOptions)) {
@@ -135,6 +139,16 @@ export class Trailtie extends BaseTrailtie {
           }
         }
       });
+    });
+
+    this.initializer("action_controller.openapi_drift_check", (app) => {
+      if (!app.config.actionController.openapiDriftCheck) return;
+      if (TopLevel.Trails!.env.isProduction()) return;
+      app.config.middleware.use(
+        OpenapiDriftCheck,
+        app.config.root!.join("tmp", "openapi.json").toString(),
+        TopLevel.Trails!.logger,
+      );
     });
 
     this.initializer("action_controller.compile_config_methods", () => {

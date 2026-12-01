@@ -1681,18 +1681,12 @@ export function clearReflectionsCache(modelClass: typeof Base): void {
   _normalizedReflectionsCache.delete(modelClass);
 }
 
+/** @internal */
 export function _reflectOnAssociation(
-  modelClass: typeof Base,
-  association: string,
-): AssociationReflection | ThroughReflection | null {
-  return modelClass._reflections[toS(association)] ?? null;
-}
-
-export function _reflectOnAssociationClassMethod(
   this: typeof Base,
   association: string,
 ): AssociationReflection | ThroughReflection | null {
-  return _reflectOnAssociation(this, association);
+  return this._reflections[toS(association)] ?? null;
 }
 
 export function reflectOnAssociation(
@@ -1795,7 +1789,7 @@ export const ClassMethods = {
   reflectOnAllAutosaveAssociations(this: typeof Base): AssociationLikeReflection[] {
     return reflectOnAllAutosaveAssociations(this);
   },
-  _reflectOnAssociation: _reflectOnAssociationClassMethod,
+  _reflectOnAssociation,
 };
 
 ActiveRecord.Reflection = ReflectionModule;

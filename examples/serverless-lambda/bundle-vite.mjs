@@ -25,6 +25,7 @@ for (const inlineDynamicImports of [false, true]) {
       target: "node22",
       minify: false,
       rollupOptions: {
+        external: ["better-sqlite3", "libsql"],
         output: {
           format: "es",
           inlineDynamicImports,

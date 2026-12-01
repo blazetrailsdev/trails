@@ -64,7 +64,9 @@ export class Trails {
   declare static eagerLoadBang: () => Promise<void>;
   declare static autoload: (constName: string, path?: string | null) => void;
   declare static eagerAutoload: (block: () => void) => void;
+  /** @internal */
   declare static _autoloads?: Record<string, () => Promise<string>>;
+  /** @internal */
   declare static _eagerloadedConstants?: string[] | null;
 
   static loadPath: Record<string, () => Promise<unknown>> = {

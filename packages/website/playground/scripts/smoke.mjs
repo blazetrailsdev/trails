@@ -180,6 +180,17 @@ try {
   await consoleHas(/› await Post\.count\(\)\s[\s\S]*\b7\b/);
   console.log("the console ran a query against the app's models");
 
+  await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+  const index = await source();
+  await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
+  await see("h1", "Error in Posts#index");
+  await see("body", "raised by the smoke test");
+  await consoleHas(/GET \/posts → 500/);
+  await shot("exception");
+  await type(index);
+  await see("h1", "Edited posts");
+  console.log("a raising route renders the debug exceptions page, and logs → 500");
+
   await page.locator("#tab-database").click();
   await page.locator("#database .tables button", { hasText: "posts (7)" }).click();
   await page.locator("#database td", { hasText: "Hello from the smoke test" }).waitFor();
@@ -191,10 +202,10 @@ try {
   const model = await source();
   await type(model.replace("export class Post", "export clas Post"));
   await page
-    .locator("#overlay", { hasText: "/app/models/post.ts:6:" })
+    .locator("#overlay", { hasText: "/app/models/post.ts:4:" })
     .waitFor({ timeout: 30_000 });
   if ((await status.getAttribute("data-state")) !== "error") throw new Error("status is not red");
-  await page.locator("#problems", { hasText: "Line 6" }).waitFor();
+  await page.locator("#problems", { hasText: "Line 4" }).waitFor();
   await shot("syntax-error");
   await type(model);
   await page.locator("#overlay").waitFor({ state: "hidden", timeout: 30_000 });
@@ -203,7 +214,7 @@ try {
 
   await type(model.replace("export class Post", 'const typo: number = "x";\nexport class Post'));
   await page
-    .locator("#problems button.warning", { hasText: "Line 6: Type 'string' is not assignable" })
+    .locator("#problems button.warning", { hasText: "Line 4: Type 'string' is not assignable" })
     .waitFor({ timeout: 60_000 });
   await page.locator("#code .squiggly-warning").first().waitFor();
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
@@ -357,7 +368,9 @@ try {
 
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
   const monacoRequests = [];
+  const checkerRequests = [];
   phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
+  phone.on("request", (r) => /type-check(?!-url)/.test(r.url()) && checkerRequests.push(r.url()));
   const small = await phone.newPage();
   await small.goto(url);
   await small
@@ -365,8 +378,9 @@ try {
     .waitFor({ state: "attached", timeout: 120_000 });
   await small.frameLocator("#preview").locator("h1").first().waitFor({ timeout: 30_000 });
   if (dist && engine === "chromium") {
-    const cached = await small.waitForFunction(
-      async () => {
+    let keys = null;
+    for (const deadline = Date.now() + 120_000; !keys && Date.now() < deadline; ) {
+      keys = await small.evaluate(async () => {
         const sw = await (await fetch("sw.js")).text();
         const { version, files } = JSON.parse(/const PRECACHE = (\{.*?\});/.exec(sw)[1]);
         const cache = await caches.open(`trails-playground-${version}`);
@@ -375,16 +389,19 @@ try {
           (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
         );
         return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
-      },
-      null,
-      { timeout: 120_000, polling: 1000 },
-    );
-    const editorFiles = (await cached.jsonValue()).filter((k) => k.includes("/assets/editor"));
+      });
+      if (!keys) await small.waitForTimeout(1000);
+    }
+    if (!keys) throw new Error("a phone did not precache the app within 120s");
+    const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
     if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
   }
   await phone.close();
   if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
-  console.log("a phone boots the app without loading Monaco");
+  if (checkerRequests.length) {
+    throw new Error(`a phone loaded the type checker: ${checkerRequests[0]}`);
+  }
+  console.log("a phone boots the app without loading Monaco or the type checker");
 
   for (const [stub, expected] of [
     [

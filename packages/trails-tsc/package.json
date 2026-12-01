@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trails-tsc",
-  "version": "0.1.0-alpha0.3",
+  "version": "0.1.0-alpha0.4",
   "description": "Plugin-driven TypeScript compiler wrapper for trails framework packages",
   "license": "MIT",
   "repository": {
@@ -30,6 +30,7 @@
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/rack": "workspace:*",
+    "@blazetrails/tsc-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",

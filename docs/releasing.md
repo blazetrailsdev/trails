@@ -32,29 +32,37 @@ npm trust list @blazetrails/<pkg>
 
 npm accepts a Trusted Publisher only on a package that already exists, so a
 new public package cannot be created by the workflow. Before the first tag
-that includes it, an owner of the `blazetrails` npm org:
+that includes it, an owner of the `blazetrails` npm org runs, from a clean
+checkout of `main`:
 
-1. Publishes it once from their machine, logged in interactively
-   (`npm login --auth-type=web`), from a build of the last release tag:
+```sh
+pnpm release:bootstrap --dry-run   # lists the public packages not on npm
+pnpm release:bootstrap
+```
 
-   ```sh
-   pnpm --filter @blazetrails/<pkg> publish --access public --tag alpha --otp=<code>
-   ```
+`scripts/release/bootstrap-packages.sh` logs in (`npm login --auth-type=web`)
+if needed, then for each public package npm does not have, in dependency
+order:
 
-2. Adds the Trusted Publisher, which needs 2FA and is refused to a token that
-   bypasses it:
+1. publishes it from a build of `main`, at the version of the last release
+   tag and under the `alpha` dist-tag, asking for an OTP;
+2. adds its Trusted Publisher
+   (`npm trust github <pkg> --file release.yml --repo blazetrailsdev/trails --allow-publish`),
+   which needs 2FA and is refused to a token that bypasses it.
 
-   ```sh
-   npm trust github @blazetrails/<pkg> --file release.yml --repo blazetrailsdev/trails --allow-publish
-   ```
+It restores the `package.json` files it changed when it exits. A package that
+was published but whose Trusted Publisher step failed is no longer "missing",
+so add its Trusted Publisher by hand with the command above.
 
-3. Pushes the next release tag within two days. npm expires a Trusted
-   Publisher configuration that has not completed a publish in that window,
-   and it must then be deleted and added again.
+Then push the next release tag within two days. npm expires a Trusted
+Publisher configuration that has not completed a publish in that window, and
+it must then be deleted and added again.
 
-Publish the new package at the version the repo is already on, the last
-released tag, not the coming one. The workflow's `pnpm -r publish` skips a
-version the registry already has, so the next tag publishes the new package's
-second version through OIDC, which is what validates its Trusted Publisher.
-npm points `latest` at a new package's first version whatever `--tag` says,
-so no `npm dist-tag` step is needed.
+The new package is published at the last released version, not the coming
+one, because the workflow's `pnpm -r publish` skips a version the registry
+already has. The next tag then publishes its second version through OIDC,
+which is what validates its Trusted Publisher. That first version's
+`@blazetrails` dependencies resolve to the last release, which may predate
+what the new code needs; it exists only to hold the Trusted Publisher. npm
+points `latest` at a new package's first version whatever `--tag` says, so no
+`npm dist-tag` step is needed.

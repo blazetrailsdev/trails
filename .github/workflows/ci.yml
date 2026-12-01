@@ -20,6 +20,9 @@ on:
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
     #                         the nightly / the weekly sweep / workflow_dispatch).
+    #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
+    #                         Generated App Tests (otherwise only the nightly /
+    #                         workflow_dispatch).
     #   run-guides          — the Guides Code Type Check (otherwise only
     #                         main / the weekly sweep / workflow_dispatch).
     #                         Opting in also gates the merge on it: the job is
@@ -125,12 +128,12 @@ jobs:
           ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
           INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|sync-stats|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|api-compare|test-compare|fixtures-compare|schema-compare|parity)/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|strip-asany|ci-suite-coverage|deprecated-manifest-diff|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
-          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|addressable|lexxy|solid-queue|sqlite3|trails-tsc|tzinfo|vitest-matchers)/'
+          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|addressable|lexxy|solid-queue|sqlite3|trails-tsc|tzinfo|vitest-matchers|tsc-core)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
           AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
-          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|vitest-matchers)/'
-          TRAILS_TSC_PKGS_RE='^packages/trails-tsc/'
+          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|vitest-matchers|tsc-core)/'
+          TRAILS_TSC_PKGS_RE='^packages/(trails-tsc|tsc-core)/'
           TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
           RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|rack-session|rack-cache|rack-test|rackup|activesupport|date|vitest-matchers)/'
           ACTIONCABLE_PKGS_RE='^(packages/(actioncable|actionpack|actionview|activemodel|activerecord|arel|activesupport|bcrypt|date|did-you-mean|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-session|rack-test|ruby-compat|tse-compiler|vitest-matchers)/|scripts/parity/unported-files/actioncable\.ts$)'
@@ -1324,9 +1327,10 @@ jobs:
     name: Generated App Tests
     needs: changes
     if: >-
-      needs.changes.outputs.docs_only != 'true' &&
+      contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') ||
+      (needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')
+      needs.changes.outputs.activerecord_affected == 'true'))
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -1337,10 +1341,11 @@ jobs:
       - run: pnpm build
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
       # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
-      # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly only.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
+      # `run-vite-bundle` label.
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
         run: pnpm --filter @blazetrails/example-serverless-lambda build
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
   bun-tests:
@@ -1725,9 +1730,29 @@ jobs:
       # vitest.config.ts) stays OFF — an unhandled error is real signal here.
       # TRAILS_TEST_FORKS=1 removes fork contention and --test-timeout=60000
       # absorbs the heavy tsc compiles these tests drive.
-      - run: pnpm vitest run packages/trails-tsc --test-timeout=60000
+      - run: pnpm vitest run packages/trails-tsc packages/tsc-core --test-timeout=60000
         env:
           TRAILS_TEST_FORKS: "1"
+
+  standalone-ar-install:
+    name: Standalone activerecord install
+    needs: changes
+    # RFC 0264's third boundary guard: a package.json edge or a lint rule can be
+    # defeated by a transitive dependency, so pack activerecord-cli's runtime
+    # closure, install it into an empty directory, and type-check a two-model
+    # app with no views stack present.
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (needs.changes.outputs.activerecord_affected == 'true' ||
+      needs.changes.outputs.trails_tsc_affected == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm build
+      - run: bash scripts/standalone-ar-install-smoke/run.sh
 
   trails-tsc-coverage:
     name: trails-tsc Coverage (reporting-only)
@@ -3123,6 +3148,7 @@ jobs:
       - changes
       - build-and-typecheck
       - lint
+      - standalone-ar-install
       - promise-counts
       - preflight
       - guides-typecheck
@@ -3367,6 +3393,11 @@ jobs:
                   #     continue
                   #   fi
                   continue
+                  ;;
+                standalone-ar-install)
+                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; then
+                    continue
+                  fi
                   ;;
                 trails-tsc-tests)
                   # Legitimate skip when neither trails-tsc nor tse-compiler changed.

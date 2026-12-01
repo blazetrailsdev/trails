@@ -235,6 +235,7 @@ Finisher.initializer("add_internal_routes", async function (this: FinisherHost) 
     this.get("/trails/info/properties", { to: "trails/info#properties", internal: true });
     this.get("/trails/info/routes", { to: "trails/info#routes", internal: true });
     this.get("/trails/info/notes", { to: "trails/info#notes", internal: true });
+    this.get("/trails/info/api", { to: "trails/info#api", internal: true });
     this.get("/trails/info", { to: "trails/info#index", internal: true });
   });
 
@@ -316,6 +317,10 @@ Finisher.initializer(
   },
 );
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export async function _registerAutoloaded(_cpath: unknown, value: unknown): Promise<void> {
   if (typeof value !== "function") return;
   if (value.prototype instanceof ActionController.Metal) {

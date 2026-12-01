@@ -4,7 +4,6 @@ import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
 import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
-import { applyChanges, decodeChanges, isFilePath } from "./share.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -26,7 +25,6 @@ const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
 const HINT_KEY = "trails-browser:hint-seen";
-const SHARE_PREFIX = "#code=";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -107,7 +105,9 @@ let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
+/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(): void {
+  if (!wide.matches) return;
   if (!checker) {
     checker = new Worker(new URL("./type-check.worker.ts", import.meta.url), { type: "module" });
     checker.onmessage = (event: MessageEvent<Problem[]>) => {
@@ -238,7 +238,27 @@ filter.addEventListener("change", () => {
   consoleEl.scrollTop = consoleEl.scrollHeight;
 });
 
+let precacheExcept: string[] | null = null;
+let booted = false;
+function precache(except: string[]): void {
+  precacheExcept = except;
+  if (booted) flushPrecache();
+}
+function flushPrecache(): void {
+  const except = precacheExcept;
+  if (!except) return;
+  precacheExcept = null;
+  const post = (): void =>
+    navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except });
+  if ("requestIdleCallback" in window) requestIdleCallback(post, { timeout: 5000 });
+  else setTimeout(post, 1000);
+}
+
 function setStatus(text: string): void {
+  if (text === "Running" && !booted) {
+    booted = true;
+    flushPrecache();
+  }
   statusEl.textContent = text;
   statusEl.dataset.state =
     text === "Running" ? "ok" : /failed|could not/i.test(text) ? "error" : "busy";
@@ -322,7 +342,7 @@ const wide = matchMedia("(min-width: 861px)");
 async function loadEditor(): Promise<void> {
   if (code || !wide.matches) return;
   wide.removeEventListener("change", onWiden);
-  navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except: [] });
+  precache([]);
   const { Editor } = await import("./editor.ts");
   code = new Editor(
     $("code"),
@@ -338,6 +358,7 @@ async function loadEditor(): Promise<void> {
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+  if (wide.matches && !checker) checkTypes();
 }
 wide.addEventListener("change", onWiden);
 
@@ -361,6 +382,14 @@ function starter(path: string): string {
     return `import { Migration } from "@blazetrails/activerecord";\n\nexport class ${name} extends Migration.get(8.0) {\n  async change(): Promise<void> {}\n}\n`;
   }
   return "";
+}
+
+function isFilePath(path: string): boolean {
+  return (
+    path.startsWith("/") &&
+    !path.endsWith("/") &&
+    path.split("/").every((part, i) => i === 0 || (part !== "" && part !== ".."))
+  );
 }
 
 function askPath(message: string, suggestion: string): string | null {
@@ -726,6 +755,13 @@ addEventListener("message", (event: MessageEvent) => {
       tmp = { ...tmp, [data.path!]: data.text! };
       store(TMP_KEY, JSON.stringify(tmp));
       break;
+    case "schema":
+      if (files[data.path!] === data.text) break;
+      files[data.path!] = data.text!;
+      saveFiles();
+      renderTree();
+      checkTypes();
+      break;
     case "cookies":
       cookies = data.cookies!;
       store(COOKIES_KEY, JSON.stringify(cookies));
@@ -761,25 +797,6 @@ function restart(): void {
   runtime = document.createElement("iframe");
   runtime.src = `${import.meta.env.BASE_URL}runtime.html?tab=${tabId}&session=${session}`;
   $("runtime-holder").append(runtime);
-}
-
-async function loadShared(): Promise<void> {
-  if (!location.hash.startsWith(SHARE_PREFIX)) return;
-  const code = location.hash.slice(SHARE_PREFIX.length);
-  window.history.replaceState(null, "", location.pathname + location.search);
-  try {
-    const changes = await decodeChanges(code);
-    const count = Object.keys(changes).length;
-    const ok = confirm(
-      `Load the shared app from this link (${count} changed file${count === 1 ? "" : "s"})? It replaces the files you have here, and its code runs in this tab.`,
-    );
-    if (!ok) return;
-    files = applyChanges(templateFiles(), changes);
-    saveFiles();
-    saveDb(null);
-  } catch {
-    log("warn", "The link's shared files could not be read; showing your own files.");
-  }
 }
 
 /**
@@ -842,10 +859,7 @@ async function start(): Promise<void> {
       return;
     }
   }
-  navigator.serviceWorker.controller?.postMessage({
-    type: "sw:precache",
-    except: wide.matches ? [] : ["assets/editor"],
-  });
+  precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
   if (!owner) {
@@ -860,7 +874,6 @@ async function start(): Promise<void> {
   current = localStorage.getItem(CURRENT_KEY) ?? current;
   db = await loadDatabase(example);
   if (!localStorage.getItem(FILES_KEY)) urlInput.value = EXAMPLES[example].path;
-  await loadShared();
   open(current in files ? current : Object.keys(files).sort()[0]);
   restart();
   onWiden();

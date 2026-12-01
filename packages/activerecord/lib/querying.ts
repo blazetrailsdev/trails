@@ -1,5 +1,5 @@
 import { Nodes } from "@blazetrails/arel";
-import { _loadSerializedAttributes } from "./type/serialized.js";
+import { loadSerializedAttributes } from "./type/serialized.js";
 import { hasKey } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import type { TouchAllArgs } from "./timestamp.js";
@@ -140,7 +140,7 @@ export const QUERYING_METHODS = [
   "upsertAll",
 ] as const;
 
-/** @inventedArm _loadSerializedAttributes — PERMANENT */
+/** @inventedArm loadSerializedAttributes — PERMANENT */
 export async function findBySql<T extends typeof Base>(
   this: T,
   sql: string | [string, ...unknown[]],
@@ -163,11 +163,11 @@ export async function findBySql<T extends typeof Base>(
     result,
     block,
   );
-  for (const record of records) await _loadSerializedAttributes(record);
+  for (const record of records) await loadSerializedAttributes(record);
   return records;
 }
 
-/** @inventedArm _loadSerializedAttributes — PERMANENT */
+/** @inventedArm loadSerializedAttributes — PERMANENT */
 export async function asyncFindBySql<T extends typeof Base>(
   this: T,
   sql: string | [string, ...unknown[]],
@@ -191,7 +191,7 @@ export async function asyncFindBySql<T extends typeof Base>(
       result,
       block,
     );
-    for (const record of records) await _loadSerializedAttributes(record);
+    for (const record of records) await loadSerializedAttributes(record);
     return records;
   });
 }

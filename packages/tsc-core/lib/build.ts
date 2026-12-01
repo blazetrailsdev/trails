@@ -3,21 +3,19 @@ import * as path from "node:path";
 import { buildCompilerHost, type TrailsCompilerHost } from "./host.js";
 import type { TscPlugin } from "./plugin.js";
 import { remapDiagnostics } from "./remap.js";
+import { ExitStatus, fromTs5Diagnostic, type TscDiagnostic } from "./diagnostic.js";
 
 export interface TrailsSolutionBuilder {
-  build(): ts.ExitStatus;
-  clean(): ts.ExitStatus;
+  build(): ExitStatus;
+  clean(): ExitStatus;
 }
 
-export type PluginFactory = (
-  plainProgram: ts.Program,
-  options: ts.CompilerOptions,
-) => readonly TscPlugin[];
+export type PluginFactory = (configFilePath: string) => readonly TscPlugin[];
 
 export interface TrailsBuildOptions {
   verbose?: boolean;
-  onDiagnostic?: (d: ts.Diagnostic) => void;
-  onStatus?: (d: ts.Diagnostic) => void;
+  onDiagnostic?: (d: TscDiagnostic) => void;
+  onStatus?: (d: TscDiagnostic) => void;
   pluginFactory?: PluginFactory;
 }
 
@@ -42,14 +40,7 @@ export function createTrailsSolutionBuilder(
       );
     }
 
-    const pass1Host = ts.createCompilerHost(options, true);
-    const pass1Program = ts.createProgram({
-      rootNames: [...rootNames],
-      options,
-      host: pass1Host,
-      projectReferences: projectReferences ? [...projectReferences] : undefined,
-    });
-    const plugins = buildOpts.pluginFactory?.(pass1Program, options) ?? [];
+    const plugins = buildOpts.pluginFactory?.(options.configFilePath as string) ?? [];
 
     const host = buildCompilerHost(options, { plugins });
     const configFilePath = options.configFilePath;
@@ -89,9 +80,9 @@ export function createTrailsSolutionBuilder(
   const reportDiagnostic: ts.DiagnosticReporter = (d) => {
     if (!buildOpts.onDiagnostic) return;
     const remapped = remapDiagnostics([d], compositeRemapHost, originalSfCache)[0];
-    buildOpts.onDiagnostic(remapped);
+    buildOpts.onDiagnostic(fromTs5Diagnostic(remapped));
   };
-  const reportStatus: ts.DiagnosticReporter = (d) => buildOpts.onStatus?.(d);
+  const reportStatus: ts.DiagnosticReporter = (d) => buildOpts.onStatus?.(fromTs5Diagnostic(d));
 
   const solutionHost = ts.createSolutionBuilderHost(
     ts.sys,

@@ -261,6 +261,7 @@ describe("Finisher", () => {
       "get /trails/info/properties -> trails/info#properties (internal)",
       "get /trails/info/routes -> trails/info#routes (internal)",
       "get /trails/info/notes -> trails/info#notes (internal)",
+      "get /trails/info/api -> trails/info#api (internal)",
       "get /trails/info -> trails/info#index (internal)",
     ]);
   });

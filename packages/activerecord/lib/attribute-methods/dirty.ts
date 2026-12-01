@@ -1,4 +1,4 @@
-import { _loadSerializedAttributes } from "../type/serialized.js";
+import { loadSerializedAttributes } from "../type/serialized.js";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -150,7 +150,7 @@ export async function reload<T extends DirtyPrivateHost>(this: T, ...args: unkno
 
 /**
  * @internal
- * @inventedArm _loadSerializedAttributes — PERMANENT
+ * @inventedArm loadSerializedAttributes — PERMANENT
  */
 export async function _touchRow(
   this: DirtyPrivateHost,
@@ -181,7 +181,7 @@ export async function _touchRow(
     }
 
     this.changesApplied();
-    await _loadSerializedAttributes(this as never);
+    await loadSerializedAttributes(this as never);
     for (const [attrName, value] of changes) {
       this._writeAttribute(attrName, value);
     }
@@ -195,7 +195,7 @@ export async function _touchRow(
 
 /**
  * @internal
- * @inventedArm _loadSerializedAttributes — PERMANENT
+ * @inventedArm loadSerializedAttributes — PERMANENT
  */
 export async function _updateRecord(
   this: DirtyPrivateHost,
@@ -205,13 +205,13 @@ export async function _updateRecord(
   attributeNames ??= attributeNamesForPartialUpdates.call(this);
   const affectedRows = await superFn(attributeNames);
   this.changesApplied();
-  await _loadSerializedAttributes(this as never);
+  await loadSerializedAttributes(this as never);
   return affectedRows;
 }
 
 /**
  * @internal
- * @inventedArm _loadSerializedAttributes — PERMANENT
+ * @inventedArm loadSerializedAttributes — PERMANENT
  */
 export async function _createRecord(
   this: DirtyPrivateHost,
@@ -221,7 +221,7 @@ export async function _createRecord(
   attributeNames ??= attributeNamesForPartialInserts.call(this);
   const id = await superFn(attributeNames);
   this.changesApplied();
-  await _loadSerializedAttributes(this as never);
+  await loadSerializedAttributes(this as never);
   return id;
 }
 

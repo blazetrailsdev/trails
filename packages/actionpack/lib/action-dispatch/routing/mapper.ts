@@ -1313,29 +1313,29 @@ export class Mapper {
     }
   }
 
-  member(callback: MapperCallback): void {
+  member<T>(callback: (this: Mapper) => T): T {
     if (!this.isResourceScope()) {
       throw new ArgumentError("can't use member outside resource(s) scope");
     }
 
-    this.withScopeLevel("member", () => {
+    return this.withScopeLevel("member", () => {
       if (this.isShallow()) {
-        this.shallowScope(() => {
-          this.pathScope(this.parentResource()!.memberScope(), () => callback.call(this));
+        return this.shallowScope(() => {
+          return this.pathScope(this.parentResource()!.memberScope(), () => callback.call(this));
         });
       } else {
-        this.pathScope(this.parentResource()!.memberScope(), () => callback.call(this));
+        return this.pathScope(this.parentResource()!.memberScope(), () => callback.call(this));
       }
     });
   }
 
-  collection(callback: MapperCallback): void {
+  collection<T>(callback: (this: Mapper) => T): T {
     if (!this.isResourceScope()) {
       throw new ArgumentError("can't use collection outside resource(s) scope");
     }
 
-    this.withScopeLevel("collection", () => {
-      this.pathScope(this.parentResource()!.collectionScope(), () => callback.call(this));
+    return this.withScopeLevel("collection", () => {
+      return this.pathScope(this.parentResource()!.collectionScope(), () => callback.call(this));
     });
   }
 

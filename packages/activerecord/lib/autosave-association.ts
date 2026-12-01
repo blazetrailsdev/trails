@@ -33,6 +33,7 @@ interface AutosaveAssociationHost {
   markedForDestruction(): boolean;
   isValidatingBelongsToFor(association: unknown): boolean;
   isAutosavingBelongsToFor(association: unknown): boolean;
+  /** @internal */
   _alreadyCalled?: Record<string, boolean> | null;
   /** @internal */
   _newRecordBeforeSave?: boolean;
@@ -82,6 +83,7 @@ export interface AutosaveAssociation {
     typeof isInversePolymorphicAssociationChanged
   >;
   saveBelongsToAssociation: OmitThisParameter<typeof saveBelongsToAssociation>;
+  /** @internal */
   _alreadyCalled?: Record<string, boolean> | null;
 }
 

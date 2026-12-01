@@ -18,6 +18,7 @@
 // per-file overhead to every file either way.
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -32,9 +33,15 @@ const LANES = {
 const FILE_LINE =
   /^\S+Z +[✓❯×↓] +\S+ +(packages\/\S+\.test\.ts) \([^)]*\)(?: (\d+(?:\.\d+)?)(ms|s))?\s*$/;
 
-async function gh(args) {
-  const { stdout } = await run("gh", args, { maxBuffer: 512 * 1024 * 1024 });
-  return stdout;
+async function gh(args, attempt = 1) {
+  try {
+    const { stdout } = await run("gh", args, { maxBuffer: 512 * 1024 * 1024 });
+    return stdout;
+  } catch (error) {
+    if (attempt >= 6 || !/HTTP (5\d\d|429)/.test(error.stderr ?? "")) throw error;
+    await sleep(2 ** attempt * 5000);
+    return gh(args, attempt + 1);
+  }
 }
 
 const args = process.argv.slice(2);

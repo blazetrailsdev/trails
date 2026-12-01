@@ -513,9 +513,9 @@ describe("DatabaseStatements", () => {
         executeBatch: async (statements: string[]) => {
           executed.push(...statements);
         },
-        disableReferentialIntegrity: async (fn: () => Promise<void>) => {
+        disableReferentialIntegrity: async <T>(fn: () => Promise<T>) => {
           wrapped = true;
-          await fn();
+          return await fn();
         },
         quoteTableName: (n: string) => `"${n}"`,
       };

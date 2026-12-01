@@ -879,12 +879,14 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "did-you-mean": {
-    "rows": 9,
+    "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],
     "unwalked": [],
     "residue": {
       "core-ext/name-error.ts::Correctable": "DidYouMean::Correctable",
       "spell-checkers/name-error-checkers/class-name-checker.ts::ClassNameChecker": "DidYouMean::ClassNameChecker",
+      "spell-checkers/name-error-checkers/class-name-checker.ts::ClassNameChecker.ClassName": "DidYouMean::ClassNameChecker::ClassName",
+      "spell-checkers/name-error-checkers/variable-name-checker.ts::VariableNameChecker": "DidYouMean::VariableNameChecker",
       "spell-checkers/null-checker.ts::NullChecker": "DidYouMean::NullChecker"
     }
   },
@@ -987,13 +989,16 @@
     }
   },
   "jwt": {
-    "rows": 25,
+    "rows": 32,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
       "base64.ts::Base64": "JWT::Base64",
       "claims/numeric.ts::Numeric": "JWT::Claims::Numeric",
       "claims/verifier.ts::Verifier": "JWT::Claims::Verifier",
+      "configuration.ts::Configuration": "JWT::Configuration",
+      "configuration/container.ts::Container": "JWT::Configuration::Container",
+      "configuration/decode-configuration.ts::DecodeConfiguration": "JWT::Configuration::DecodeConfiguration",
       "encode.ts::Encode": "JWT::Encode",
       "error.ts::Base64DecodeError": "JWT::Base64DecodeError",
       "error.ts::ClaimValidationError": "JWT::ClaimValidationError",
@@ -1011,9 +1016,13 @@
       "json.ts::JSON": "JWT::JSON",
       "jwa.ts::JWA": "JWT::JWA",
       "jwa/ecdsa.ts::Ecdsa": "JWT::JWA::Ecdsa",
+      "jwa/hmac.ts::Hmac": "JWT::JWA::Hmac",
+      "jwa/hmac.ts::SecurityUtils": "JWT::JWA::Hmac::SecurityUtils",
+      "jwa/none.ts::None": "JWT::JWA::None",
       "jwa/signer-context.ts::SignerContext": "JWT::JWA::SignerContext",
       "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
       "jwa/unsupported.ts::Unsupported": "JWT::JWA::Unsupported",
+      "jwa/verifier-context.ts::VerifierContext": "JWT::JWA::VerifierContext",
       "token.ts::Token": "JWT::Token",
       "version.ts::VERSION": "JWT::VERSION"
     }

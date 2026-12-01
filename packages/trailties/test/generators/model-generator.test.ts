@@ -436,7 +436,7 @@ describe("ModelGeneratorTest", () => {
         /class CreateAccounts extends Migration\.get\([0-9.]+\)/,
       );
     } finally {
-      Trails.application!.config.paths()._entries.set("db/migrate", oldPaths!);
+      Trails.application!.config.paths()._root.set("db/migrate", oldPaths!);
     }
   });
 

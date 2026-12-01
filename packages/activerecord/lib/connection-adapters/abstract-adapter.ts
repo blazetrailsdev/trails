@@ -201,7 +201,9 @@ export interface AbstractAdapter
     Included<typeof Callbacks>,
     Required<Pick<DatabaseStatementsHost, "_transactionManager" | "transactionManager">>,
     Pick<QueryCacheHost, "_queryCache"> {
+  /** @internal */
   _runCheckoutCallbacks(block?: () => unknown): unknown;
+  /** @internal */
   _runCheckinCallbacks(block?: () => unknown): unknown;
   queryCache: Store | null;
   readonly queryCacheEnabled: boolean | undefined;
@@ -1381,8 +1383,8 @@ export class AbstractAdapter implements Quoting {
     return {};
   }
 
-  async disableReferentialIntegrity(fn: () => Promise<void>): Promise<void> {
-    await fn();
+  async disableReferentialIntegrity<T>(fn: () => Promise<T>): Promise<T | void> {
+    return await fn();
   }
 
   async checkAllForeignKeysValidBang(): Promise<void> {}

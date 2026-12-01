@@ -109,4 +109,22 @@ describe("Cluster", () => {
     await rbFSleep(0.1);
     expect(ticks[1]).toEqual(lastTicks);
   }, 30000);
+
+  it("re-reads the config file on USR2 as Puma's exec does", async () => {
+    setEnv("PORT", String(await freePort()));
+    const config = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cluster-")), "puma.mjs");
+    fs.writeFileSync(config, "export default function () { this.workers(1); }\n");
+    const cluster = new Cluster(entry, { workers: 1, configFiles: [config] });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0]!.listening;
+
+    fs.writeFileSync(config, "export default function () { this.workers(2); }\n");
+    await cluster.restart();
+    expect(cluster.workers).toHaveLength(2);
+    expect(cluster.options.workers).toBe(2);
+
+    await cluster.stop();
+    await running;
+  }, 30000);
 });

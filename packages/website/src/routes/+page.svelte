@@ -36,6 +36,7 @@
   const navRight = [
     { label: "Docs", href: `${base}/docs/` },
     { label: "Guides", href: guides },
+    { label: "JS-native", href: `${base}/is-js-native` },
   ];
 
   const railsGems = new Set([
@@ -71,6 +72,7 @@
   <header class="hero">
     <h1>Convention over configuration.<br />Now with types.</h1>
     <p class="lede">trails is Rails in TypeScript: the same names and conventions, plus a compiler that catches what your agents get wrong.</p>
+    <p class="js-native"><a href="{base}/is-js-native">Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
     <div class="stage" id="caught">
       <div class="pane">
@@ -91,7 +93,7 @@
 
   <section class="company">
     <h2>All the familiar gems, dressed in TypeScript.</h2>
-    <p class="intro">trails ports the Rails frameworks to TypeScript, one package per framework.</p>
+    <p class="intro">Keep your mental model: the same patterns, classes, API, params and app structure, now in TypeScript on the JavaScript runtime.</p>
     <ul class="tiles">{#each tiles as t}<li><a href="{base}/docs/packages/{t}"><span>{t}</span>{#if data.coverage[t] && data.coverage[t] !== "—"}<small>{data.coverage[t]} of the {railsGems.has(t) ? "Rails" : "Ruby gem"} API names</small>{/if}</a></li>{/each}</ul>
     <p class="small"><strong>And more.</strong> We&rsquo;re bringing all the friends along.</p>
     <p class="fine">Percentages count the upstream gem&rsquo;s public classes, modules, methods and constants that trails matches by name, measured at {data.measuredAt}.</p>
@@ -206,7 +208,15 @@
   .hero { padding: 40px 24px 80px; }
   .lede { font-size: 30px; line-height: 1.3; max-width: 700px; margin: 0 auto 1.5rem; }
   .lede strong { display: block; }
-  .pill { display: inline-block; background: var(--mango); border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: 600; margin-bottom: 56px; }
+  .js-native { margin: 0 auto 1.75rem; }
+  .js-native a { position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 10px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; border: 2px solid var(--mango); box-shadow: 0 8px 28px rgb(232 89 12 / 0.35); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .js-native a::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--orange); opacity: 0; animation: js-native-ping 2.4s ease-out infinite; pointer-events: none; }
+  .js-native a:hover, .js-native a:focus-visible { transform: translateY(-2px); box-shadow: 0 12px 36px rgb(232 89 12 / 0.5); }
+  .js-native .arrow { color: var(--mango); transition: transform 0.2s ease; }
+  .js-native a:hover .arrow, .js-native a:focus-visible .arrow { transform: translateX(4px); }
+  @keyframes js-native-ping { 0% { opacity: 0.7; transform: scale(0.98); } 100% { opacity: 0; transform: scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .js-native a::after { animation: none; } .js-native a, .js-native .arrow { transition: none; } }
+  .pill { display: inline-block; background: var(--mango); color: var(--bt-ink); border-radius: 6px; padding: 6px 14px; font-size: 15px; font-weight: 600; margin-bottom: 56px; }
   .stage { max-width: 1170px; margin: 0 auto; background: #211710; border-radius: 10px; overflow: hidden; text-align: left; box-shadow: 0 30px 60px rgb(0 0 0 / 0.2); }
   .note { margin: 0; padding: 0 22px 22px; font-size: 15px; color: #d9c6b0; }
   .note code { color: #fbf1e4; background: #2b1d14 !important; border-color: #4a3628 !important; }
@@ -283,5 +293,7 @@
     .split { grid-template-columns: minmax(0, 1fr); }
     .split > div + div { border-left: 0; border-top: 1px solid #4a3628; }
     .card { padding: 40px 24px; }
+    .js-native a { font-size: 15px; gap: 8px; }
+    .nav a, .foot a, .announce a { display: inline-block; padding: 4px 0; }
   }
 </style>
