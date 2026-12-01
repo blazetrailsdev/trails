@@ -290,7 +290,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
 
   it("statement timeout error codes", async () => {
     await adapter.execute("SELECT 1");
-    const rawConn = adapter._clientForTest()!;
+    const rawConn = adapter._rawConnection!;
     vi.spyOn(rawConn, "query").mockRejectedValueOnce(
       Object.assign(new Error("fail"), { errno: AbstractMysqlAdapter.ER_FILSORT_ABORT }),
     );

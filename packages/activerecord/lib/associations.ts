@@ -77,19 +77,6 @@ export interface ReflectionLike {
   sourceReflection?: { belongsTo?: () => boolean; isPolymorphic?: () => boolean } | null;
 }
 
-/** @internal */
-export function _cacheSingularTarget(record: Base, assocName: string, target: Base | null): void {
-  const macro = record.constructor._reflectOnAssociation?.(assocName)?.macro;
-  if (macro === "belongsTo" || macro === "hasOne") {
-    const assoc = record.association(assocName);
-    assoc.inversedFrom(target);
-    return;
-  }
-  (associationInstanceGet.call(record, assocName) as AssociationInstance | null)?.inversedFrom(
-    target,
-  );
-}
-
 export class Associations {
   static belongsTo(
     this: typeof Base,
@@ -215,15 +202,7 @@ export function isAssociationCached(this: Base, name: string): boolean {
 }
 
 /** @internal */
-export function _scopeForAssociation(model: typeof Base): Relation<Base> {
-  return (
-    (model as unknown as { scopeForAssociation?(): Relation<Base> }).scopeForAssociation?.() ??
-    model.all()
-  );
-}
-
-/** @internal */
-export function _buildAssociationInstance(
+function _buildAssociationInstance(
   this: Base,
   assocDef: AssociationDefinition,
 ): AssociationInstance {

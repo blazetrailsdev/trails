@@ -24,7 +24,10 @@ export interface ViewPathsClass {
   _prefixes(): string[];
   /** @internal */
   localPrefixes(): string[];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _prefixesMemo?: string[];
 }
 

@@ -69,10 +69,7 @@ export class Trails {
    * @noRailsEquivalent PERMANENT
    */
   declare static _autoloads?: Record<string, () => Promise<string>>;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-extracts-railties-lib-rails-rb
-   */
+  /** @internal */
   declare static _eagerloadedConstants?: string[] | null;
 
   static loadPath: Record<string, () => Promise<unknown>> = {

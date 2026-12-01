@@ -205,6 +205,7 @@ describe("vendor/sources.ts", () => {
       "activestorage",
       "actionmailbox",
       "actiontext",
+      "trailties",
       "rack-cors",
       "rack-proxy",
       "rack-test",

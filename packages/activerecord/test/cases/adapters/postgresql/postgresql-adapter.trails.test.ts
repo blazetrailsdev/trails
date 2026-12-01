@@ -1299,7 +1299,7 @@ describeIfPg("PostgreSQLAdapter", () => {
         await disconnecting;
 
         expect(endSpy).toHaveBeenCalled();
-        expect(a._rawConnectionForTest()).toBeNull();
+        expect(a._rawConnection).toBeNull();
       } finally {
         spy.mockRestore();
         await client.close().catch(() => {});
@@ -1310,14 +1310,14 @@ describeIfPg("PostgreSQLAdapter", () => {
       const a = new PostgreSQLAdapter({ ...PG_TEST_CONFIG });
       try {
         await a.connect();
-        const raw = a._rawConnectionForTest() as Connection;
+        const raw = a._rawConnection as Connection;
         const client = raw.client;
         const pid = (await raw.query("SELECT pg_backend_pid() AS pid")).getvalue(0, 0);
         await raw.query("BEGIN");
 
         await a.reconnect();
 
-        expect(a._rawConnectionForTest()).toBe(raw);
+        expect(a._rawConnection).toBe(raw);
         expect(raw.client).not.toBe(client);
         expect(raw.transactionStatus()).toBe(0);
         expect((await raw.query("SELECT pg_backend_pid() AS pid")).getvalue(0, 0)).not.toBe(pid);
@@ -1330,7 +1330,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       const a = new PostgreSQLAdapter({ ...PG_TEST_CONFIG });
       try {
         await a.connect();
-        const raw = a._rawConnectionForTest()!;
+        const raw = a._rawConnection!;
         const connect = vi.spyOn(pg.Client.prototype, "connect");
         try {
           connect.mockRejectedValue(new Error("connect ECONNREFUSED"));
@@ -1348,10 +1348,8 @@ describeIfPg("PostgreSQLAdapter", () => {
           reset.mockRestore();
         }
 
-        expect(a._rawConnectionForTest()).not.toBe(raw);
-        expect((await a._rawConnectionForTest()!.query("SELECT 1 AS one")).getvalue(0, 0)).toBe(
-          "1",
-        );
+        expect(a._rawConnection).not.toBe(raw);
+        expect((await a._rawConnection!.query("SELECT 1 AS one")).getvalue(0, 0)).toBe("1");
       } finally {
         await a.disconnectBang();
       }

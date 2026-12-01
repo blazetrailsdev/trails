@@ -84,11 +84,9 @@ type RawDriverHandle = { query(sql: string): Promise<unknown> } | null;
 
 function rawDriverHandle(conn: DatabaseAdapter): RawDriverHandle {
   if (adapterType === "postgres") {
-    return (
-      conn as unknown as { _rawConnectionForTest(): RawDriverHandle }
-    )._rawConnectionForTest();
+    return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
   }
-  return (conn as unknown as { _clientForTest(): RawDriverHandle })._clientForTest();
+  return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
 }
 
 async function rawTransactionOpen(conn: DatabaseAdapter): Promise<boolean> {
@@ -124,9 +122,9 @@ async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
     }
     const raw = (
       conn as unknown as {
-        _rawConnectionForTest(): { query(sql: string): Promise<unknown> } | null;
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
       }
-    )._rawConnectionForTest();
+    )._rawConnection;
     if (!raw) return;
     if (!(await rawTransactionOpen(conn))) {
       await raw.query("begin");
@@ -171,9 +169,9 @@ async function activePredicate(conn: DatabaseAdapter): Promise<boolean> {
   if (adapterType === "postgres") {
     const raw = (
       conn as unknown as {
-        _rawConnectionForTest(): { query(sql: string): Promise<unknown> } | null;
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
       }
-    )._rawConnectionForTest();
+    )._rawConnection;
     if (!raw) return false;
     try {
       await raw.query(";");
@@ -183,9 +181,8 @@ async function activePredicate(conn: DatabaseAdapter): Promise<boolean> {
     }
   }
   if (adapterType === "mysql") {
-    const raw = (
-      conn as unknown as { _clientForTest(): { ping(): Promise<boolean> } | null }
-    )._clientForTest();
+    const raw = (conn as unknown as { _rawConnection: { ping(): Promise<boolean> } | null })
+      ._rawConnection;
     if (!raw) return false;
     try {
       return await raw.ping();
