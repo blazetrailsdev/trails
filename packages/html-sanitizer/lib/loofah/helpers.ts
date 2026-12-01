@@ -69,3 +69,5 @@ export const Helpers = {
     WhiteListSanitizer: SafeListSanitizer,
   },
 };
+
+Loofah.Helpers = Helpers;

@@ -10,6 +10,7 @@ import { Scrub } from "./loofah/html5/scrub.js";
 import { MetaHelpers } from "./loofah/metahelpers.js";
 import { Scrubber, ScrubberNotFound } from "./loofah/scrubber.js";
 import { Scrubbers } from "./loofah/scrubbers.js";
+import type { Helpers } from "./loofah/helpers.js";
 import { Document as XmlDocument } from "./loofah/xml/document.js";
 import { DocumentFragment as XmlDocumentFragment } from "./loofah/xml/document-fragment.js";
 interface LoofahModule {
@@ -28,6 +29,7 @@ interface LoofahModule {
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
   removeExtraneousWhitespace(string: string): string;
   XML: { Document: typeof XmlDocument; DocumentFragment: typeof XmlDocumentFragment };
+  Helpers?: typeof Helpers;
 }
 
 export const Loofah: LoofahModule = {
