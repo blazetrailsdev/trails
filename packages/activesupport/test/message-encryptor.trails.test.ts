@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { afterEach, describe, expect, it } from "vitest";
 import { InvalidMessage, MessageEncryptor } from "../lib/message-encryptor.js";
 
