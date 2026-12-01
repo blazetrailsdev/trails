@@ -15,7 +15,7 @@ describeIfPg("PostgresqlConnectionTest (trails)", () => {
   it("disconnectBang closes the persistent connection", async () => {
     const a = new PostgreSQLAdapter({ ...PG_TEST_CONFIG });
     await a.execute("SELECT 1");
-    const conn = a._rawConnectionForTest();
+    const conn = a._rawConnection;
     try {
       expect(await a.active()).toBe(true);
       expect(a.isConnected()).toBe(true);
@@ -30,7 +30,7 @@ describeIfPg("PostgresqlConnectionTest (trails)", () => {
   it("discardBang abandons the connection without closing the socket", async () => {
     const a = new PostgreSQLAdapter({ ...PG_TEST_CONFIG });
     await a.execute("SELECT 1");
-    const conn = a._rawConnectionForTest();
+    const conn = a._rawConnection;
     const endSpy = conn ? vi.spyOn(conn, "close") : null;
     const socket = (
       conn?.client as unknown as {

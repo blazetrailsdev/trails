@@ -38,7 +38,7 @@ describe("SQLite3Adapter hash-only constructor", () => {
 
   it("threads adapter options from the config hash", () => {
     adapter = new SQLite3Adapter({ database: ":memory:", strict: true, statementLimit: 7 });
-    expect(adapter._strictStrings).toBe(true);
+    expect((adapter as unknown as { _config: { strict?: unknown } })._config.strict).toBe(true);
     const pool = adapter.buildStatementPool();
     expect((pool as unknown as { _statementLimit: number })._statementLimit).toBe(7);
   });
