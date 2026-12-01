@@ -50,6 +50,7 @@
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/globalid": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/marcel": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
