@@ -119,10 +119,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4223944
+      "value": 4264383,
+      "reason": "main measured 4258720 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 5663"
     },
     "gzip": {
-      "value": 1306047
+      "value": 1319157,
+      "reason": "main measured 1317153 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 2004"
     }
   }
 }

@@ -51,7 +51,7 @@ export interface CryptoAdapter {
   ): Promise<Bytes>;
   timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
   getCipherInfo?(name: string): { keyLength: number; ivLength: number; mode: string } | undefined;
-  generateRsaKeyPair?(modulusLength: number): RsaKeyPair;
+  generateRsaKeyPair?(modulusLength: number, publicExponent?: number): RsaKeyPair;
   sign?(algorithm: string, data: Uint8Array, privateKeyPem: string): Bytes;
   createECDH?(curve: string): EcdhAdapter;
   opensslVersion?(): string;
@@ -128,6 +128,7 @@ interface NodeCrypto {
     type: "rsa",
     options: {
       modulusLength: number;
+      publicExponent?: number;
       publicKeyEncoding: { type: "spki"; format: "der" };
       privateKeyEncoding: { type: "pkcs8"; format: "pem" };
     },
@@ -189,9 +190,10 @@ function wrapNodeCrypto(nodeCrypto: NodeCrypto): CryptoAdapter {
       if (!info || info.keyLength == null || info.ivLength == null) return undefined;
       return { keyLength: info.keyLength, ivLength: info.ivLength, mode: info.mode ?? "" };
     },
-    generateRsaKeyPair(modulusLength: number): RsaKeyPair {
+    generateRsaKeyPair(modulusLength: number, publicExponent: number = 0x10001): RsaKeyPair {
       const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync("rsa", {
         modulusLength,
+        publicExponent,
         publicKeyEncoding: { type: "spki", format: "der" },
         privateKeyEncoding: { type: "pkcs8", format: "pem" },
       });
