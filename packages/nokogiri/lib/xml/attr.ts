@@ -1,6 +1,7 @@
 import { parse5PointerId } from "../html5/node.js";
 import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
+import { XmlNode } from "./node.js";
 
 interface AttrStruct {
   readonly name: string;
@@ -9,20 +10,20 @@ interface AttrStruct {
   readonly namespace?: string;
 }
 
-export class Attr {
+export class Attr extends XmlNode {
+  declare readonly _node: AttrStruct;
+
   constructor(
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _node: AttrStruct,
-    readonly document: unknown = null,
+    _node: AttrStruct,
+    document: unknown = null,
     /**
      * @internal
      * @noRailsEquivalent PERMANENT
      */
     readonly _parent: { attrs: AttrStruct[] } | null = null,
-  ) {}
+  ) {
+    super(_node, document);
+  }
 
   get pointerId(): number {
     const ptr = (this._node as { _nodePtr?: number })._nodePtr;
@@ -47,6 +48,10 @@ export class Attr {
     return this._node.value;
   }
 
+  set content(value: string) {
+    this.value = value;
+  }
+
   get value(): string {
     return this.content;
   }
@@ -62,8 +67,13 @@ export class Attr {
     return this;
   }
 
-  toString(): string {
+  override toString(): string {
     return this.content;
+  }
+
+  /** @internal */
+  protected override inspectAttributes(): string[] {
+    return ["name", "namespace", "value"];
   }
 }
 
