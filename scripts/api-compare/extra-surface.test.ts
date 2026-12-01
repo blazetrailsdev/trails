@@ -3587,6 +3587,65 @@ describe("collectTaggedEntries", () => {
     ]);
   });
 
+  it("marks a _-prefixed internal or interface receipt as the naming-shape gate's", () => {
+    const ts: ApiManifest = {
+      source: "typescript",
+      generatedAt: "",
+      packages: {
+        trailties: {
+          classes: {},
+          modules: {
+            ActionsHost: {
+              name: "ActionsHost",
+              file: "actions.ts",
+              isInterface: true,
+              includes: [],
+              extends: [],
+              instanceMethods: [{ ...method("_gemGroups"), noRailsEquivalent: "PERMANENT" }],
+              classMethods: [],
+            },
+          },
+          fileFunctions: {
+            "trails.ts": [
+              { ...method("_resetTrailsEnv"), internal: true, noRailsEquivalent: "PERMANENT" },
+            ],
+            "index.ts": [
+              {
+                ...method("_resetTrailsEnv"),
+                internal: true,
+                noRailsEquivalent: "PERMANENT",
+                reExportedFrom: "trails.ts:_resetTrailsEnv",
+              },
+            ],
+          },
+        },
+      },
+    } as unknown as ApiManifest;
+    expect(collectTaggedEntries(ts)).toEqual([
+      {
+        package: "trailties",
+        tsFile: "actions.ts",
+        name: "_gemGroups",
+        reason: "PERMANENT",
+        namingShapeReceipt: true,
+      },
+      {
+        package: "trailties",
+        tsFile: "trails.ts",
+        name: "_resetTrailsEnv",
+        reason: "PERMANENT",
+        namingShapeReceipt: true,
+      },
+      {
+        package: "trailties",
+        tsFile: "index.ts",
+        name: "_resetTrailsEnv",
+        reason: "PERMANENT",
+        namingShapeReceipt: true,
+      },
+    ]);
+  });
+
   it("keeps the member's reason when a member shares the container's name", () => {
     // Both spellings occupy the one key the extra set has for the name, so
     // only one reason can be reported; the member's is the specific one.

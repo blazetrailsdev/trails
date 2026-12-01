@@ -839,7 +839,7 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
       }
     }
     for (const [file, fns] of Object.entries(tsPkg.fileFunctions ?? {})) {
-      for (const fn of fns) if (fn.reExportedFrom === undefined) pushMethod(pkg, file, fn);
+      for (const fn of fns) pushMethod(pkg, file, fn);
     }
     for (const [file, receipts] of Object.entries(tsPkg.fileConstantNoRailsEquivalent ?? {})) {
       for (const [name, reason] of Object.entries(receipts)) push(pkg, file, name, reason);
