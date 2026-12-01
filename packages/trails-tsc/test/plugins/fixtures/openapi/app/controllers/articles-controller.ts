@@ -24,4 +24,18 @@ export class ArticlesController {
   update(): void {
     this.render({ json: updated });
   }
+
+  generic(): void {
+    const respond = <T>(body: T): void => this.render({ json: body });
+    respond(updated);
+  }
+
+  anonymous(): void {
+    this.render({
+      json: new (class {
+        id = 1;
+        title = "anonymous";
+      })(),
+    });
+  }
 }

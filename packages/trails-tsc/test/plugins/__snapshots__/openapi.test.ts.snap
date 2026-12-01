@@ -208,6 +208,52 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/articles/anonymous": {
+      "get": {
+        "operationId": "articles#anonymous",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "number",
+                    },
+                    "title": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/generic": {
+      "get": {
+        "operationId": "articles#generic",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article_84a09308",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
     "/articles/{id}": {
       "get": {
         "operationId": "articles#show",

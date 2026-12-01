@@ -79,7 +79,13 @@ export function openapiDocument(
   const paths: Record<string, Record<string, unknown>> = {};
   const components = new Map<string, { alias: string; type: ts.Type; key: string }>();
   const named = new Map<ts.Type, string>();
-  const print = (type: ts.Type, node: ts.Node): string => checker.typeToString(type, node, SCOPED);
+  const print = (type: ts.Type, node: ts.Node): string =>
+    type.symbol?.escapedName === ts.InternalSymbolName.Class
+      ? `{ ${checker
+          .getPropertiesOfType(type)
+          .map((prop) => `${prop.name}: ${print(checker.getTypeOfSymbol(prop), node)}`)
+          .join("; ")} }`
+      : checker.typeToString(type, node, SCOPED);
   const source = (text: string, node: ts.Node): string => {
     const alias = `${ALIAS}${sources.length}`;
     sources.push({ file: node.getSourceFile(), text: `export type ${alias} = ${text};` });
@@ -296,6 +302,7 @@ function isModel(type: ts.Type): boolean {
   return (
     (type.flags & ts.TypeFlags.Object) !== 0 &&
     type.symbol !== undefined &&
+    type.symbol.escapedName !== ts.InternalSymbolName.Class &&
     (type.symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class)) !== 0 &&
     (type.symbol.declarations ?? []).some((declaration) => {
       const file = declaration.getSourceFile();
@@ -484,7 +491,7 @@ function findRenders(
         }
       }
       if (json) {
-        const type = checker.getTypeAtLocation(json);
+        const type = instantiated(checker, checker.getTypeAtLocation(json), json, method);
         const types = renders.get(status) ?? [];
         if (!types.some((render) => render.type === type)) types.push({ type, node: json });
         renders.set(status, types);
@@ -494,6 +501,43 @@ function findRenders(
   };
   if (method.body) ts.forEachChild(method.body, visit);
   return renders;
+}
+
+function instantiated(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Node,
+  method: ts.MethodDeclaration,
+): ts.Type {
+  if (!(type.flags & ts.TypeFlags.TypeParameter)) return type;
+  let fn: ts.Node | undefined = node.parent;
+  while (
+    fn &&
+    !(
+      ts.isFunctionLike(fn) && fn.typeParameters?.some((p) => checker.getTypeAtLocation(p) === type)
+    )
+  ) {
+    fn = fn.parent;
+  }
+  if (!fn || !ts.isArrowFunction(fn) || !ts.isVariableDeclaration(fn.parent)) return type;
+  const index = fn.parameters.findIndex(
+    (param) => param.type && checker.getTypeAtLocation(param.type) === type,
+  );
+  const callee = checker.getSymbolAtLocation(fn.parent.name);
+  let found: ts.Type | undefined;
+  const visit = (inner: ts.Node): void => {
+    if (
+      found === undefined &&
+      ts.isCallExpression(inner) &&
+      checker.getSymbolAtLocation(inner.expression) === callee &&
+      inner.arguments[index] !== undefined
+    ) {
+      found = checker.getTypeAtLocation(inner.arguments[index]);
+    }
+    ts.forEachChild(inner, visit);
+  };
+  if (index !== -1 && method.body) visit(method.body);
+  return found ?? type;
 }
 
 function statusCode(node: ts.Expression): string {
@@ -626,21 +670,33 @@ export async function buildOpenapi(
   const result = openapiDocument(program, routes);
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   const text = JSON.stringify(result.document, null, 2) + "\n";
+  const client = path.join(cwd, "app/javascript/api.generated.ts");
+  const clientText = openapiClient(result.document);
   if (opts.check) {
     const committed = (await fs.exists(output)) ? await fs.readFile(output, "utf8") : undefined;
-    if (committed === text) return { ...result, output, changes: [] };
     const changes =
-      committed === undefined
-        ? [`+ ${output}`]
-        : openapiChanges(JSON.parse(committed) as Record<string, unknown>, result.document);
-    return { ...result, output, changes: changes.length > 0 ? changes : ["~ formatting"] };
+      committed === text
+        ? []
+        : committed === undefined
+          ? [`+ ${output}`]
+          : openapiChanges(JSON.parse(committed) as Record<string, unknown>, result.document);
+    if (committed !== undefined && committed !== text && changes.length === 0) {
+      changes.push("~ formatting");
+    }
+    if (opts.client) {
+      const committedClient = (await fs.exists(client))
+        ? await fs.readFile(client, "utf8")
+        : undefined;
+      if (committedClient === undefined) changes.push(`+ ${client}`);
+      else if (committedClient !== clientText) changes.push(`~ ${client}`);
+    }
+    return { ...result, output, changes };
   }
   await fs.mkdir!(path.dirname(output), { recursive: true });
   await fs.writeFile!(output, text);
   if (opts.client) {
-    const client = path.join(cwd, "app/javascript/api.generated.ts");
     await fs.mkdir!(path.dirname(client), { recursive: true });
-    await fs.writeFile!(client, openapiClient(result.document));
+    await fs.writeFile!(client, clientText);
   }
   return { ...result, output };
 }
