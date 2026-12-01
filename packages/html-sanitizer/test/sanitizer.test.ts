@@ -702,43 +702,40 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
 
   for (const mediatype of ["text/plain", "text/css", "image/png", "image/gif", "image/jpeg"]) {
     test(`mediatype ${mediatype} allowed`, () => {
-      for (const scheme of ["data", "DATA"]) {
-        const input = `<img src="${scheme}:${mediatype};${PAYLOAD}">`;
-        expect(safeListSanitize(input)).toBe(input);
-      }
+      let input = `<img src="data:${mediatype};${PAYLOAD}">`;
+      expect(safeListSanitize(input)).toBe(input);
+      input = `<img src="DATA:${mediatype};${PAYLOAD}">`;
+      expect(safeListSanitize(input)).toBe(input);
     });
   }
 
   test("mediatype text html disallowed", () => {
-    for (const scheme of ["data", "DATA"]) {
-      expect(safeListSanitize(`<img src="${scheme}:text/html;${PAYLOAD}">`)).toBe("<img>");
-    }
+    expect(safeListSanitize(`<img src="data:text/html;${PAYLOAD}">`)).toBe("<img>");
+    expect(safeListSanitize(`<img src="DATA:text/html;${PAYLOAD}">`)).toBe("<img>");
   });
 
   test("mediatype image svg xml disallowed", () => {
-    for (const scheme of ["data", "DATA"]) {
-      expect(safeListSanitize(`<img src="${scheme}:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
-    }
+    expect(safeListSanitize(`<img src="data:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
+    expect(safeListSanitize(`<img src="DATA:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
   });
 
   test("mediatype other disallowed", () => {
-    for (const scheme of ["data", "DATA"]) {
-      expect(safeListSanitize(`<a href="${scheme}:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
-    }
+    expect(safeListSanitize(`<a href="data:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
+    expect(safeListSanitize(`<a href="DATA:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
   });
 
   test("mediatype missing treated as text plain", () => {
-    for (const scheme of ["data", "DATA"]) {
-      const input = `<a href="${scheme}:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>`;
-      expect(safeListSanitize(input)).toBe(input);
-    }
+    let input = `<a href="data:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>`;
+    expect(safeListSanitize(input)).toBe(input);
+    input = `<a href="DATA:,PHNjcmlwdD5hbGVydCgnWFNTJyk8L3NjcmlwdD4=">foo</a>`;
+    expect(safeListSanitize(input)).toBe(input);
   });
 
   test("mediatype invalid treated as text plain", () => {
-    for (const scheme of ["data", "DATA"]) {
-      const input = `<a href="${scheme}:foo;${PAYLOAD}">foo</a>`;
-      expect(safeListSanitize(input)).toBe(input);
-    }
+    let input = `<a href="data:foo;${PAYLOAD}">foo</a>`;
+    expect(safeListSanitize(input)).toBe(input);
+    input = `<a href="DATA:foo;${PAYLOAD}">foo</a>`;
+    expect(safeListSanitize(input)).toBe(input);
   });
 
   test("scrubbing svg attr values that allow ref", () => {
@@ -947,7 +944,7 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
       convertToCssHex("url(https://example.com)", false),
       convertToCssHex("url(https://example.com)", true),
     ]) {
-      expect(sanitizeCss("background-image:" + propval)).toBe("");
+      expect(sanitizeCss("background-image:" + propval)).toBeEmpty();
     }
   });
 
@@ -1060,35 +1057,29 @@ describe("HTML4SafeListSanitizerTest", () => {
 describe.skipIf(!loofahHtml5Support)("HTML5SafeListSanitizerTest", () => {
   const { safeListSanitize } = SafeListSanitizerTest(HTML5);
 
-  const assertNoXss = (
-    result: string | null | undefined,
-    xpath: string,
-    options: Record<string, unknown> = {},
-  ) => {
-    const browser = Nokogiri.HTML5.Document.parse(result ?? null, null, null, options);
-    expect(browser.atXpath(xpath) ?? null).toBeNull();
-  };
-
   test("should not be vulnerable to nokogiri foreign style serialization bug", () => {
     const input = "<svg><style>&lt;img src onerror=alert(1)>";
-    assertNoXss(
-      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["svg", "style"] }),
-      "//img/@onerror",
+    const browser = Nokogiri.HTML5.Document.parse(
+      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["svg", "style"] }) ?? null,
     );
+    expect(browser.atXpath("//img/@onerror") ?? null).toBeNull();
   });
 
   test("should not be vulnerable to ns confusion 2519936", () => {
     const input = "<math><style><style class='</style><script>alert(1)</script>'>";
-    assertNoXss(new HTML5.SafeListSanitizer().sanitize(input, { tags: ["style"] }), "//script");
+    const browser = Nokogiri.HTML5.Document.parse(
+      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["style"] }) ?? null,
+    );
+    expect(browser.atXpath("//script") ?? null).toBeNull();
   });
 
   // BLOCKED: html-sanitizer-foreign-content-style-scrubbing
   test.skip("should not be vulnerable to ns confusion 2519941", () => {
     const input = "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>";
-    assertNoXss(
-      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["math", "style"] }),
-      "//img/@onerror",
+    const browser = Nokogiri.HTML5.Document.parse(
+      new HTML5.SafeListSanitizer().sanitize(input, { tags: ["math", "style"] }) ?? null,
     );
+    expect(browser.atXpath("//img/@onerror") ?? null).toBeNull();
   });
 
   for (const tag of ["mglyph", "malignmark"]) {
@@ -1098,7 +1089,8 @@ describe.skipIf(!loofahHtml5Support)("HTML5SafeListSanitizerTest", () => {
       assertOutput(/WARNING/, () => {
         result = safeListSanitize(input, { tags: ["math", "mtext", "table", tag, "style"] });
       });
-      assertNoXss(result, "//img/@onerror");
+      const browser = Nokogiri.HTML5.Document.parse(result ?? null);
+      expect(browser.atXpath("//img/@onerror") ?? null).toBeNull();
     });
   }
 
@@ -1111,6 +1103,9 @@ describe.skipIf(!loofahHtml5Support)("HTML5SafeListSanitizerTest", () => {
         attributes: ["id", "class", "style"],
       });
     });
-    assertNoXss(result, "//script", { parseNoscriptContentAsText: true });
+    const browser = Nokogiri.HTML5.Document.parse(result ?? null, null, null, {
+      parseNoscriptContentAsText: true,
+    });
+    expect(browser.atXpath("//script") ?? null).toBeNull();
   });
 });
