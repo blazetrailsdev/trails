@@ -24,9 +24,15 @@ export interface ActionsHost {
   findInSourcePaths(file: string): Promise<string>;
   /** @internal */
   _indentation: number;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   _gemGroups: string[];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   _githubRepos: { repo: string; options: Record<string, unknown> }[];
   prependFile(path: string, ...args: unknown[]): unknown;
   trailsCommand: OmitThisParameter<typeof trailsCommand>;

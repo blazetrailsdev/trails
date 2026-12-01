@@ -45,8 +45,6 @@ export function nameShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   if (decl.noRailsEquivalent !== undefined) return "receipted";
   const leading = name.startsWith("_");
   if (leading) {
-    // `define_callbacks` generates `_run_#{name}_callbacks`
-    // (`activesupport/lib/active_support/callbacks.rb:912`).
     if (/^_run[A-Z][A-Za-z]*Callbacks$/.test(name)) return "rails-underscore";
     for (const rubyName of ruby.methods.keys()) {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
@@ -198,7 +196,6 @@ function hostClasses(
       if (!rubyClasses.has(by)) walk(by);
     }
   };
-  // A concern's `ClassMethods` is extended onto whatever includes the concern.
   const concern = fqn.replace(/::ClassMethods$/, "");
   if (concern !== fqn) out.push(concern);
   walk(concern);
@@ -249,8 +246,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       }
     }
     const byTsFile = new Map<string, string[]>();
-    // A reopened module records one `file`; each method keeps its own, so the
-    // entity also pairs with every file that reopens it (`validates.rb`).
     for (const [fqn, info] of entities) {
       const files = new Set(
         [info.file, ...[...info.instanceMethods, ...info.classMethods].map((m) => m.file)].filter(
@@ -289,8 +284,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       const paired = [...new Set(roots.flatMap((fqn) => ancestors(entities, fqn)))];
       const methods = new Map<string, boolean>();
       for (const info of paired) addMethods(methods, info);
-      // A module reads the ivars its host's `initialize` sets
-      // (`Deprecation::Reporting`'s `@silence_counter`, `deprecation.rb:77`).
       const withHosts = [
         ...new Set([
           ...paired,

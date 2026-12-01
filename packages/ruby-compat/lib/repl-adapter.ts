@@ -18,7 +18,10 @@ export interface ReplServerLike {
   on(event: "exit", listener: () => void): unknown;
   close(): void;
   setPrompt(prompt: string): void;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _handleError?(error: unknown): void;
   eval: (
     cmd: string,

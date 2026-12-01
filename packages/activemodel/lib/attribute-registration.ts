@@ -19,12 +19,13 @@ export interface AttributeRegistrationClassMethods {
 }
 
 export interface AttributeHostInternals {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _cachedDefaultAttributes?: AttributeSet | null;
   /** @internal */
   _attributeTypes?: Record<string, ValueType> | Hash<string, ValueType> | null;
-  /** @internal */
-  _attributesBuilder?: unknown;
   /** @internal */
   _pendingAttributeModifications?: PendingModification[];
   attributeAliases?: Record<string, string>;
@@ -228,7 +229,6 @@ export const ClassMethods = {
   resetDefaultAttributesBang(this: AttributeHostInternals): void {
     this._cachedDefaultAttributes = null;
     this._attributeTypes = null;
-    this._attributesBuilder = undefined;
   },
 
   /** @internal */
