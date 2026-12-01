@@ -34,6 +34,11 @@ describe("OpenSSL::PKey::RSA", () => {
       new OpenSSL.ASN1.Sequence([new OpenSSL.ASN1.ObjectId("id-ecPublicKey")]),
     ]).toDer();
     expect(() => new OpenSSL.PKey.RSA(ec)).toThrow(OpenSSL.PKey.RSAError);
+    const noOid = new OpenSSL.ASN1.Sequence([
+      new OpenSSL.ASN1.Sequence([new OpenSSL.ASN1.Integer(1)]),
+      new OpenSSL.ASN1.BitString(new Uint8Array(1)),
+    ]).toDer();
+    expect(() => new OpenSSL.PKey.RSA(noOid)).toThrow(OpenSSL.PKey.RSAError);
   });
 
   it("OpenSSL::PKey.read falls through to EC", () => {
@@ -105,6 +110,12 @@ describe("OpenSSL::PKey::RSA", () => {
     expect(() =>
       key.publicKey.signPss("sha256", data, { saltLength: "digest", mgf1Hash: "sha256" }),
     ).toThrow(OpenSSL.PKey.RSAError);
+  });
+
+  it("answers false verifying, and raises signing, a digest too big for the key", () => {
+    const small = OpenSSL.PKey.RSA.generate(512);
+    expect(small.verify("sha512", new Uint8Array(64), data)).toBe(false);
+    expect(() => small.sign("sha512", data)).toThrow(OpenSSL.PKey.PKeyError);
   });
 
   it("generates with an explicit exponent", () => {

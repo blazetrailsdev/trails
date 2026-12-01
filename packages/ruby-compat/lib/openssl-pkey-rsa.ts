@@ -1,6 +1,6 @@
 import { getCrypto } from "./crypto-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
-import { ASN1, type ASN1Data, type ObjectId } from "./openssl-asn1.js";
+import { ASN1, type ASN1Data } from "./openssl-asn1.js";
 import { BN } from "./openssl-bn.js";
 import { rbObjClassname } from "./object.js";
 import { TypeError } from "./type-error.js";
@@ -151,8 +151,9 @@ export class RSA {
   }
 
   private static _checkAlgorithm(algorithm: ASN1Data): void {
-    const oid = (algorithm.value as ASN1Data[])[0] as ObjectId;
-    if (oid.oid() !== RSA_ENCRYPTION) throw new RSAError("Neither PUB key nor PRIV key");
+    const oid = (algorithm.value as ASN1Data[])[0];
+    if (!(oid instanceof ASN1.ObjectId) || oid.oid() !== RSA_ENCRYPTION)
+      throw new RSAError("Neither PUB key nor PRIV key");
   }
 
   /**
@@ -222,13 +223,15 @@ export class RSA {
     const name = _digestName(digest);
     const em = this._public(_bytes(signature));
     if (em === null) return false;
+    const k = this._size();
+    if (k < DIGEST_INFO_PREFIXES[name].length / 2 + _hash(name, data).length + 11) return false;
     return _equal(em, this._emsaPkcs1(name, data));
   }
 
   private _emsaPkcs1(name: string, data: string | Uint8Array): Uint8Array {
     const k = this._size();
     const t = _concatBytes(_hex(DIGEST_INFO_PREFIXES[name]), _hash(name, data));
-    if (k < t.length + 11) throw new PKeyError("digest too big for rsa key");
+    if (k < t.length + 11) throw new PKeyError("EVP_DigestSign: RSA lib");
     const em = new Uint8Array(k).fill(0xff);
     em[0] = 0;
     em[1] = 1;
