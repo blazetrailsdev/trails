@@ -5602,8 +5602,6 @@ class ApiExtractor
     end
   end
 
-  # `@details_keys = Concurrent::Map.new` in a class body
-  # (action_view/lookup_context.rb:57) sets an ivar on the class object.
   def record_class_body_ivar(node)
     lhs = node[1]
     return unless lhs.is_a?(Array) && lhs[0] == :var_field && lhs[1].is_a?(Array) && lhs[1][0] == :@ivar
