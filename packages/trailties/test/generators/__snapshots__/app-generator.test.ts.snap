@@ -171,10 +171,19 @@ exports[`AppGeneratorTest > snapshots emitted TypeScript sources > config/storag
   //   bucket: \`your_own_bucket-\${Trails.env}\`,
   // },
 
+  // Use trails credentials:edit to set the Azure Storage secret (as azure_storage:storage_access_key)
+  // Requires the @azure/storage-blob peer dependency
+  // microsoft: {
+  //   service: "AzureStorage",
+  //   storageAccountName: "your_account_name",
+  //   storageAccessKey: Trails.application.credentials.dig("azure_storage", "storage_access_key"),
+  //   container: \`your_container_name-\${Trails.env}\`,
+  // },
+
   // mirror: {
   //   service: "Mirror",
   //   primary: "local",
-  //   mirrors: ["amazon", "google"],
+  //   mirrors: ["amazon", "google", "microsoft"],
   // },
 };
 "
