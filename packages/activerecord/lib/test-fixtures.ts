@@ -205,6 +205,7 @@ async function setupFixtures(this: TestFixtures, config: typeof Base = Base): Pr
   ];
   this._fixtureConnectionPools = [];
   this._connectionSubscriber = null;
+  this.pendingPins = [];
   this._savedPoolConfigs = new Hash((hash, key) => {
     const value = {};
     hash.set(key, value);
