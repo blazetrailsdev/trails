@@ -161,7 +161,6 @@ export class Association {
 
   /**
    * @inventedArm if — PERMANENT
-   * @inventedArm for — PERMANENT
    * @inventedArm defineProperty — PERMANENT
    */
   static defineWriters(mixin: Module, name: string): void {
