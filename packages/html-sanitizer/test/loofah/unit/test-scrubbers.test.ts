@@ -9,7 +9,7 @@ describe("UnitTestScrubbers", () => {
   describe("bad scrub method", () => {
     it("raise a ScrubberNotFound exception", () => {
       const doc = HTML5.Document.parse("<p>foo</p>");
-      expect(() => ScrubBehavior.Node.scrubBang(doc, "frippery")).toThrow(ScrubberNotFound);
+      expect(() => ScrubBehavior.Node.scrubBang.call(doc, "frippery")).toThrow(ScrubberNotFound);
     });
   });
 });

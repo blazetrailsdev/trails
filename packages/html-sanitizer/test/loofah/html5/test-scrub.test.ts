@@ -545,7 +545,7 @@ describe("UnitHTML5Scrub", () => {
         `<svg><use href="http://bad.com/x" fill="url(http://bad.com/) #fff"></use></svg>`,
       );
 
-      expect(ScrubBehavior.Node.scrubBang(fragment, "strip").toString()).toEqual(
+      expect(ScrubBehavior.Node.scrubBang.call(fragment, "strip").toString()).toEqual(
         `<svg><use fill="#fff"></use></svg>`,
       );
     });
@@ -555,7 +555,7 @@ describe("UnitHTML5Scrub", () => {
         `<svg><use href="javascript:alert(1)" fill="url(http://bad.com/) #fff"></use></svg>`,
       );
 
-      expect(ScrubBehavior.Node.scrubBang(fragment, "strip").toString()).toEqual(
+      expect(ScrubBehavior.Node.scrubBang.call(fragment, "strip").toString()).toEqual(
         `<svg><use fill="#fff"></use></svg>`,
       );
     });

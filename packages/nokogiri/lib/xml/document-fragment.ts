@@ -38,6 +38,7 @@ export class DocumentFragment extends XmlNode {
         : defaultTreeAdapter.createDocumentFragment(),
       document,
     );
+    if (document.isXml()) (this.document as XmlDocument).decorate(this);
     if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);
