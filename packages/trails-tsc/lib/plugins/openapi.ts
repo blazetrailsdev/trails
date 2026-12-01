@@ -1,4 +1,6 @@
 import ts from "typescript-5";
+import { createVirtualizedProgram, type TscPlugin } from "@blazetrails/tsc-core";
+import { modelsPlugins } from "../models-plugins.js";
 import {
   SchemaGenerator,
   createFormatter,
@@ -71,6 +73,7 @@ export function openapiDocument(
   program: ts.Program,
   routes: readonly OpenapiRoute[],
   info: { title: string; version: string } = { title: "API", version: "1.0.0" },
+  plugins: readonly TscPlugin[] = [],
 ): OpenapiResult {
   const checker = program.getTypeChecker();
   const warnings: string[] = [];
@@ -177,7 +180,7 @@ export function openapiDocument(
 
   const document: Record<string, unknown> = { openapi: "3.1.0", info, paths };
   if (pending.length > 0) {
-    const schemas = generateSchemas(program, sources);
+    const schemas = generateSchemas(program, sources, plugins);
     const used: Record<string, unknown> = {};
     const hoist = (type: ts.Type | undefined, schema: unknown, depth = 0): unknown => {
       if (!type || depth > 8 || schema === null || typeof schema !== "object") return schema;
@@ -597,6 +600,7 @@ function pathParameters(path: string): Record<string, unknown>[] {
 function generateSchemas(
   program: ts.Program,
   sources: readonly { file: ts.SourceFile; text: string }[],
+  plugins: readonly TscPlugin[],
 ): Record<string, Schema> {
   const options = program.getCompilerOptions();
   const host = ts.createCompilerHost(options, true);
@@ -609,7 +613,12 @@ function generateSchemas(
     virtual.has(name)
       ? ts.createSourceFile(name, virtual.get(name)!, languageVersion, true)
       : getSourceFile(name, languageVersion, ...rest);
-  const typed = ts.createProgram({ rootNames: program.getRootFileNames(), options, host });
+  const typed = createVirtualizedProgram({
+    rootNames: program.getRootFileNames(),
+    options,
+    plugins,
+    host,
+  });
   const config: CompletedConfig = {
     ...DEFAULT_CONFIG,
     additionalProperties: true,
@@ -695,8 +704,13 @@ export async function buildOpenapi(
   const configPath = path.resolve(cwd, opts.project ?? "tsconfig.json");
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, path.dirname(configPath));
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  const result = openapiDocument(program, routes);
+  const plugins = await modelsPlugins(cwd);
+  const program = createVirtualizedProgram({
+    rootNames: parsed.fileNames,
+    options: parsed.options,
+    plugins,
+  });
+  const result = openapiDocument(program, routes, undefined, plugins);
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   const text = JSON.stringify(result.document, null, 2) + "\n";
   const client = path.join(cwd, "app/javascript/api.generated.ts");
