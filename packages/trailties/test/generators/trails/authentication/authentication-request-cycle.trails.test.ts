@@ -11,6 +11,7 @@ const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 
 const REQUEST_CYCLE = `import { Trails } from "@blazetrails/trailties";
 import { StringIO } from "@blazetrails/ruby-compat";
+import type { TestAdapter } from "@blazetrails/activejob/queue-adapters/test-adapter";
 
 await import("./config/environment.ts");
 const { User } = await import("./app/models/user.ts");
@@ -40,14 +41,14 @@ const sessionsAfterSignIn = await Session.count();
 
 const { ActionMailer } = await import("@blazetrails/actionmailer");
 const { ActiveJob } = await import("@blazetrails/activejob");
-(ActiveJob.Base.queueAdapter as any).performEnqueuedJobs = true;
+(ActiveJob.Base.queueAdapter as TestAdapter).performEnqueuedJobs = true;
 const resetBody = "email_address=one%40example.com";
 const reset = await request("POST", "/passwords", {
   CONTENT_TYPE: "application/x-www-form-urlencoded",
   CONTENT_LENGTH: String(resetBody.length),
   "rack.input": new StringIO(resetBody),
 });
-const deliveries = ActionMailer.Base.deliveries.map((mail: any) => ({
+const deliveries = ActionMailer.Base.deliveries.map((mail) => ({
   to: mail.to(),
   from: mail.from(),
   subject: mail.subject(),
