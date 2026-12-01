@@ -31,6 +31,7 @@ export interface Task {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["low" | "high", "low" | "high"] | null;
   statusInDatabase(): "low" | "high";
+  constructor: typeof Task;
 }
 
 declare module "@blazetrails/activerecord" {

@@ -144,6 +144,10 @@ export function synthesizeDeclares(
       progressed = true;
     }
   }
+  if (!info.existingMembers.has("constructor")) {
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: typeof ${info.name};`);
+    else out.push(`${INDENT}declare ["constructor"]: typeof ${info.name};`);
+  }
   return { classLines: out, interfaceLines, relationScopeLines };
 }
 

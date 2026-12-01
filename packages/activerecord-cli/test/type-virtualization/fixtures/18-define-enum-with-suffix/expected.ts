@@ -30,6 +30,7 @@ export interface Article {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["draft" | "published", "draft" | "published"] | null;
   statusInDatabase(): "draft" | "published";
+  constructor: typeof Article;
 }
 
 

@@ -30,6 +30,7 @@ export interface Conversation {
   isWillSaveChangeToStatus(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   statusChangeToBeSaved(): ["active" | "archived", "active" | "archived"] | null;
   statusInDatabase(): "active" | "archived";
+  constructor: typeof Conversation;
 }
 
 

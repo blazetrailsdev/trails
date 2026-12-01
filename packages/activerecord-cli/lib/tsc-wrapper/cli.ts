@@ -428,10 +428,6 @@ async function handleBuildMode(args: string[]): Promise<void> {
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
-  for (const root of rootConfigs) {
-    const isDir = fs.existsSync(root) && fs.statSync(root).isDirectory();
-    await buildConfiguredViews(isDir ? path.join(root, "tsconfig.json") : root);
-  }
   const appRoots = await Promise.all(
     rootConfigs.map(async (root) =>
       (await fs.promises.stat(root).catch(() => null))?.isDirectory() ? root : path.dirname(root),
@@ -463,23 +459,6 @@ async function handleBuildMode(args: string[]): Promise<void> {
   const status = clean ? builder.clean() : builder.build();
   reporter.flush();
   process.exit(status);
-}
-
-async function buildConfiguredViews(configPath: string): Promise<void> {
-  const { config } = tsApi().readConfigFile(configPath) as {
-    config?: { compilerOptions?: { plugins?: { name?: string; viewsDir?: string }[] } };
-  };
-  const plugins = config?.compilerOptions?.plugins ?? [];
-  const plugin = plugins.find((p) => p.name === "@blazetrails/trails-tsc/ts-plugin");
-  if (plugin?.viewsDir === undefined) return;
-  const trailsTsc = await importTrailsTsc();
-  if (trailsTsc === undefined) {
-    process.stderr.write(
-      "trails-tsc: tsconfig names @blazetrails/trails-tsc/ts-plugin but the package is not installed; skipping the views build.\n",
-    );
-    return;
-  }
-  await trailsTsc.buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
 }
 
 type TrailsTsc = typeof import("@blazetrails/trails-tsc");
@@ -561,10 +540,44 @@ export async function main(): Promise<void> {
     }
   }
 
+  const schema = schemaFlags(args).map(({ file, base }) => (base ? `${file}=${base}` : file));
+  const { exitStatus, output } = await typecheck({
+    configPath,
+    schema,
+    noEmit: args.includes("--noEmit"),
+    pretty: args.some((a) => a === "--pretty" || a.startsWith("--pretty="))
+      ? parsePretty(args, {})
+      : undefined,
+  });
+  process.stderr.write(output);
+  process.exit(exitStatus);
+}
+
+export interface TypecheckOptions {
+  configPath: string;
+  schema?: string | readonly string[];
+  noEmit?: boolean;
+  pretty?: boolean;
+}
+
+export interface TypecheckResult {
+  diagnostics: Diagnostic[];
+  exitStatus: number;
+  output: string;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export async function typecheck({
+  configPath,
+  schema = [],
+  noEmit = false,
+  pretty,
+}: TypecheckOptions): Promise<TypecheckResult> {
+  const args = (typeof schema === "string" ? [schema] : schema).flatMap((s) => ["--schema", s]);
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
-  await buildConfiguredViews(configPath);
+
   const { program, host, configDiagnostics } = createArTrailsProgram(configPath, {
     schemaColumnsByTable,
     schemaScopes,
@@ -574,18 +587,25 @@ export async function main(): Promise<void> {
   });
   reporter.flush();
 
-  const fh = formatHost();
-
+  const format = (diagnostics: readonly Diagnostic[]): string =>
+    diagnostics.length === 0
+      ? ""
+      : parsePretty([], {
+            pretty: pretty ?? (program.getCompilerOptions() as { pretty?: unknown }).pretty,
+          })
+        ? formatDiagnosticsWithColorAndContext(diagnostics, formatHost())
+        : formatDiagnostics(diagnostics, formatHost());
   if (configDiagnostics.length > 0) {
-    process.stderr.write(formatDiagnostics(configDiagnostics, fh));
-    process.exit(1);
+    return {
+      diagnostics: [...configDiagnostics],
+      exitStatus: 1,
+      output: format(configDiagnostics),
+    };
   }
 
   const diagnostics = getPreEmitDiagnostics(program);
 
-  const noEmit = args.includes("--noEmit") || program.getCompilerOptions().noEmit;
-
-  if (!noEmit) {
+  if (!noEmit && !program.getCompilerOptions().noEmit) {
     const emitResult = program.emit();
     diagnostics.push(...emitResult.diagnostics);
   }
@@ -596,15 +616,5 @@ export async function main(): Promise<void> {
     getTseSourceMap: (fileName) => tseSourceMaps.get(fileName),
   });
   const sorted = sortAndDeduplicateDiagnostics(remapped);
-
-  if (sorted.length > 0) {
-    const pretty = parsePretty(args, program.getCompilerOptions());
-    const output = pretty
-      ? formatDiagnosticsWithColorAndContext(sorted, fh)
-      : formatDiagnostics(sorted, fh);
-    process.stderr.write(output);
-    process.exit(1);
-  }
-
-  process.exit(0);
+  return { diagnostics: sorted, exitStatus: sorted.length > 0 ? 1 : 0, output: format(sorted) };
 }

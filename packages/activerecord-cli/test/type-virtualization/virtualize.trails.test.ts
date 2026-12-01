@@ -47,7 +47,7 @@ describe("virtualize — deltas", () => {
       "}\n";
     const { deltas } = virtualize(src, "post.ts");
     expect(deltas).toHaveLength(1);
-    expect(deltas[0].lineCount).toBe(37);
+    expect(deltas[0].lineCount).toBe(38);
   });
 
   test("no deltas when no class matches Base", () => {
@@ -1400,4 +1400,35 @@ test("resolves same-named intermediates to their own parents by class identity",
       (m) => m.fileName,
     ),
   ).toEqual(["hub/pull-request.ts"]);
+});
+
+describe("virtualize — constructor", () => {
+  test("types an instance's constructor as its own class", async () => {
+    const { default: ts5 } = await import("typescript-5");
+    const src =
+      "declare class Base { static includeRootInJson: boolean | string; }\n" +
+      "interface Base { constructor: typeof Base; }\n" +
+      "export class Post extends Base {\n" +
+      "  static override includeRootInJson = true as const;\n" +
+      "  constructor() { super(); }\n" +
+      "}\n" +
+      "export class Plain extends Base {}\n" +
+      "type Root<T extends Base> = T['constructor']['includeRootInJson'];\n" +
+      "export const rooted: true = new Post().constructor.includeRootInJson;\n" +
+      "export const viaThis: Root<Post> = true;\n" +
+      "export const plain: Root<Plain> = 'x';\n";
+    const { text } = virtualize(src, "/m/post.ts");
+    expect(text).toContain("constructor: typeof Post;");
+    const options = { strict: true, noEmit: true, noLib: true, types: [] };
+    const host = ts5.createCompilerHost(options, true);
+    host.readFile = (name) => (name === "/m/post.ts" ? text : undefined);
+    host.fileExists = (name) => name === "/m/post.ts";
+    host.getSourceFile = (name, version) =>
+      name === "/m/post.ts" ? ts5.createSourceFile(name, text, version, true) : undefined;
+    const program = ts5.createProgram({ rootNames: ["/m/post.ts"], options, host });
+    const messages = program
+      .getSemanticDiagnostics()
+      .map((d) => ts5.flattenDiagnosticMessageText(d.messageText, "\n"));
+    expect(messages.filter((m) => /includeRootInJson|assignable/.test(m))).toEqual([]);
+  });
 });
