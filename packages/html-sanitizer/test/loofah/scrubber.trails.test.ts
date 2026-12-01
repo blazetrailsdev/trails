@@ -43,3 +43,21 @@ describe("Loofah::Scrubber.new", () => {
     expect(scrubber.direction).toBe("top_down");
   });
 });
+
+describe("Loofah::Scrubbers::MAP", () => {
+  test("resolves the kebab-case keys", () => {
+    expect(Loofah.Scrubbers.scrubberSymbols()).toContain("newline-block-elements");
+    const fragment = Loofah.scrubHtml5Fragment("<div>a</div>b<br>c", "newline-block-elements");
+    expect(fragment.toString()).toBe("\na\nb\nc");
+    const doc = Loofah.scrubHtml5Fragment("<p>a<br><br>b</p>", "double-breakpoint");
+    expect(doc.toString()).toBe("<p>a</p><p>b</p>");
+  });
+});
+
+describe("Loofah::Scrubbers::DoubleBreakpoint", () => {
+  test("raises when a doubled br's paragraph ends in a br", () => {
+    expect(() => Loofah.scrubHtml5Fragment("<p>a<br><br>b<br></p>", "double-breakpoint")).toThrow(
+      TypeError,
+    );
+  });
+});

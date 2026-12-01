@@ -227,4 +227,8 @@ export const Scrubbers = {
     unprintable: Unprintable,
     "double-breakpoint": DoubleBreakpoint,
   } as Record<string, new () => Scrubber>,
+
+  scrubberSymbols(): string[] {
+    return Object.keys(Scrubbers.MAP);
+  },
 };

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { HTML5 } from "@blazetrails/nokogiri";
 
+import { Loofah } from "../../../lib/loofah.js";
 import { ScrubBehavior } from "../../../lib/loofah/concerns.js";
 
 const INVALID_FRAGMENT = "<invalid>foo<p>bar</p>bazz</invalid><div>quux</div>";
@@ -55,7 +56,114 @@ const BREAKPOINT_FRAGMENT =
 const BREAKPOINT_RESULT =
   "<p>Some text here in a logical paragraph.</p><p>Some more text, apparently a second paragraph.</p><p>Et cetera...</p>";
 
+const ENTITY_FRAGMENT =
+  "<p>this is &lt; that &quot;&amp;&quot; the other &gt; boo&apos;ya</p><div>w00t</div>";
+
 describe("IntegrationTestScrubbers", () => {
+  describe("scrubbing shortcuts", () => {
+    describe("#scrub_html5_fragment", () => {
+      it("is a shortcut for parse-and-scrub", () => {
+        const mockDoc = HTML5.DocumentFragment.parse("");
+        const parse = vi.spyOn(HTML5.DocumentFragment, "parse").mockReturnValue(mockDoc);
+        const scrubBang = vi.spyOn(ScrubBehavior.Node, "scrubBang").mockReturnValue(mockDoc);
+        try {
+          Loofah.scrubHtml5Fragment("string", "method");
+          expect(parse).toHaveBeenCalledWith("string");
+          expect(scrubBang).toHaveBeenCalledWith(mockDoc, "method");
+        } finally {
+          parse.mockRestore();
+          scrubBang.mockRestore();
+        }
+      });
+    });
+  });
+
+  for (const klass of [HTML5.Document, HTML5.DocumentFragment]) {
+    const wrap = (html: string) =>
+      klass === HTML5.Document ? `<html><body>${html}</body></html>` : html;
+
+    describe("Node", () => {
+      describe("#scrub!", () => {
+        it("only scrub subtree", () => {
+          const xml = klass.parse(
+            wrap(
+              "<div class='scrub'><script>I should be removed</script></div><div class='noscrub'><script>I should remain</script></div>",
+            ),
+          );
+          const node = xml.atCss("div.scrub") as never;
+          ScrubBehavior.Node.scrubBang(node, "prune");
+
+          expect(xml.toString()).toMatch(/I should remain/);
+          expect(xml.toString()).not.toMatch(/I should be removed/);
+        });
+      });
+    });
+
+    describe("NodeSet", () => {
+      describe("#scrub!", () => {
+        it("only scrub subtrees", () => {
+          const xml = klass.parse(
+            wrap(
+              "<div class='scrub'><script>I should be removed</script></div><div class='noscrub'><script>I should remain</script></div><div class='scrub'><script>I should also be removed</script></div>",
+            ),
+          );
+          const nodeSet = xml.css("div.scrub");
+
+          expect(nodeSet.length).toBe(2);
+          ScrubBehavior.NodeSet.scrubBang(nodeSet, "prune");
+
+          expect(xml.toString()).toMatch(/I should remain/);
+          expect(xml.toString()).not.toMatch(/I should be removed/);
+          expect(xml.toString()).not.toMatch(/I should also be removed/);
+        });
+      });
+    });
+  }
+
+  describe("#to_s", () => {
+    it("generate HTML", () => {
+      const doc = HTML5.Document.parse(
+        "<html><head><title>quux</title></head><body><div>foo</div></body></html>",
+      );
+      const string = doc.toString();
+
+      expect(doc.xpath("/html").first()).not.toBeUndefined();
+      expect(doc.xpath("/html/head").first()).not.toBeUndefined();
+      expect(doc.xpath("/html/body").first()).not.toBeUndefined();
+
+      expect(string).not.toMatch(/<!DOCTYPE/);
+
+      expect(string).toMatch(/<html>/);
+      expect(string).toMatch(/<head>/);
+      expect(string).toMatch(/<body>/);
+    });
+  });
+  describe("#serialize", () => {
+    it("generate HTML", () => {
+      const doc = HTML5.Document.parse(
+        "<html><head><title>quux</title></head><body><div>foo</div></body></html>",
+      );
+      const string = doc.serialize();
+
+      expect(doc.xpath("/html").first()).not.toBeUndefined();
+      expect(doc.xpath("/html/head").first()).not.toBeUndefined();
+      expect(doc.xpath("/html/body").first()).not.toBeUndefined();
+
+      expect(string).not.toMatch(/<!DOCTYPE/);
+
+      expect(string).toMatch(/<html>/);
+      expect(string).toMatch(/<head>/);
+      expect(string).toMatch(/<body>/);
+    });
+  });
+  describe("#to_s", () => {
+    it("not remove entities", () => {
+      const string = HTML5.DocumentFragment.parse(ENTITY_FRAGMENT).toString();
+
+      expect(string).toMatch(/this is &lt;/);
+    });
+  });
+
   {
     const scrubbed = (fragment: string, method: string) => {
       const doc = HTML5.Document.parse(`<html><body>${fragment}</body></html>`);
