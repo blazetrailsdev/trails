@@ -66,6 +66,7 @@ export const Helpers = {
 
     FullSanitizer,
     SafeListSanitizer,
+    /** @missingRailsCall deprecate_constant — PERMANENT */
     WhiteListSanitizer: SafeListSanitizer,
   },
 };
