@@ -143,11 +143,19 @@ export { ArgumentError, TypeError, NameError, NoMethodError, NotImplementedError
  * @internal
  * @noRailsEquivalent CONVERGEABLE update-must-call-assign-attributes-carried-from-0087
  */
-export function assertAssignedSynchronously(pending: unknown, methodName: string): void {
-  if (!(pending instanceof Promise)) return;
-  const error = new RuntimeError(
+export function synchronousAssignmentError(methodName: string): RuntimeError {
+  return new RuntimeError(
     `${methodName} cannot assign this attribute synchronously; use \`await record.setAttributes(...)\` instead.`,
   );
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE update-must-call-assign-attributes-carried-from-0087
+ */
+export function assertAssignedSynchronously(pending: unknown, methodName: string): void {
+  if (!(pending instanceof Promise)) return;
+  const error = synchronousAssignmentError(methodName);
   pending.catch((reason: unknown) => {
     error.cause = reason;
   });

@@ -1,5 +1,5 @@
 import type { MacroType, AssociationReflection } from "../../reflection.js";
-import { ArgumentError } from "@blazetrails/activemodel";
+import { ArgumentError, assigningSynchronously } from "@blazetrails/activemodel";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import type { Module } from "@blazetrails/ruby-compat/include";
@@ -12,12 +12,14 @@ import type { Base } from "../../base.js";
 /** @internal */
 export interface AssociationInstanceHost {
   association(name: string): AssociationProxyLike;
+  [assigningSynchronously]?: boolean;
 }
 
 /** @internal */
 export interface AssociationProxyLike {
   reader: unknown;
-  writer(value: unknown): void;
+  writer(value: unknown): unknown;
+  syncWrite(value: unknown): void;
   idsReader(): unknown;
   idsWriter(ids: unknown): void;
   forceReloadReader(): unknown;
@@ -157,12 +159,25 @@ export class Association {
     });
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm for — PERMANENT
+   * @inventedArm defineProperty — PERMANENT
+   */
   static defineWriters(mixin: Module, name: string): void {
+    const cap = name.charAt(0).toUpperCase() + name.slice(1);
+    for (const methodName of [`${name}=`, `set${cap}`]) {
+      mixin.defineMethod(methodName, function (this: AssociationInstanceHost, value: unknown) {
+        const association = this.association(name);
+        if (this[assigningSynchronously]) return association.syncWrite(value);
+        return association.writer(value);
+      });
+    }
     mixin.moduleEval((m) => {
       Object.defineProperty(m, name, {
         get: Object.getOwnPropertyDescriptor(m, name)?.get,
         set(this: AssociationInstanceHost, value: unknown) {
-          this.association(name).writer(value);
+          this.association(name).syncWrite(value);
         },
         configurable: true,
       });

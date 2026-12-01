@@ -235,7 +235,13 @@ The alternatives were tried:
   `performQuery`, not `withRawConnection`'s `connectBang` (three concurrent
   opens) nor the post-`rawExecute` `_lastInsertRowid` read, and it existed on
   one adapter only.
-- **Leasing per promise** has no Ruby counterpart and no JS hook to key on.
+- **Leasing per flow** can key on an async-context scope opened at
+  `with_connection`, which tells apart flows that enter the lease separately.
+  It cannot tell apart sibling promises started under one open lease (a
+  transaction, a sticky lease, a pinned connection), because nothing fires when
+  a promise is created. Those siblings still share one adapter, so the lock
+  stays a monitor. The design and its measurements are in
+  [docs/infrastructure/per-flow-connection-lease.md](infrastructure/per-flow-connection-lease.md).
 
 ## `inherited` is deferred to own-property memo guards
 

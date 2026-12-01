@@ -36,6 +36,7 @@ type FixtureAccessor<T extends BaseClass, K extends string> = {
 };
 
 type JoinTableAccessor<K extends string> = {
+  (name: K, forceReload: true): Promise<Record<string, unknown>>;
   (name: K): Record<string, unknown>;
   all(): Record<string, unknown>[];
 };

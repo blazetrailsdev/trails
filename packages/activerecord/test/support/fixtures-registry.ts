@@ -301,7 +301,7 @@ export const fixtureRegistry = {
     data: FixtureData.friendshipFixtureData,
   },
   funnyJokes: {
-    model: () => import("../models/joke.js").then((m) => m.Joke),
+    joinTable: "funny_jokes",
     data: FixtureData.funnyJokeFixtureData,
   },
   humans: {
