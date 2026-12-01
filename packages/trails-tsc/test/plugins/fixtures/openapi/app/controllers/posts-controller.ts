@@ -47,7 +47,7 @@ export class PostsController {
     this.audit();
     this.postParams();
     if (query.title === "gone") {
-      this.render({ json: null, status: query.id === "" ? 404 : ":gone" });
+      this.render({ json: null, status: query.summary === "" ? 404 : ":gone" });
       return;
     }
     const conflict: { status: 409 | 423 } = { status: 409 };
