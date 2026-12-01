@@ -273,11 +273,6 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   /** @internal */
   declare _rawConnection: Mysql2Client | null;
 
-  /** @internal */
-  _clientForTest(): Mysql2Client | null {
-    return this._rawConnection;
-  }
-
   private async _ensureClient(): Promise<unknown> {
     if (this._rawConnection) return this._rawConnection;
     let conn: Mysql2Client;

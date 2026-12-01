@@ -877,7 +877,7 @@ export class ConnectionPool implements ReapablePool {
   }
 
   /** @internal */
-  _trackCloseDrain(drain: Promise<void> | undefined): void {
+  private _trackCloseDrain(drain: Promise<void> | undefined): void {
     if (!drain) return;
     this._pendingCloseDrains.add(drain);
     const forget = (): void => {

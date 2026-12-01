@@ -5,9 +5,9 @@ import { PostgreSQLAdapter } from "../../../lib/connection-adapters/postgresql-a
 async function inTransaction(adapter: PostgreSQLAdapter): Promise<boolean> {
   const raw = (
     adapter as unknown as {
-      _rawConnectionForTest(): { query(sql: string): Promise<unknown> } | null;
+      _rawConnection: { query(sql: string): Promise<unknown> } | null;
     }
-  )._rawConnectionForTest();
+  )._rawConnection;
   if (!raw) return false;
   try {
     await raw.query("SAVEPOINT transaction_test");
@@ -19,7 +19,7 @@ async function inTransaction(adapter: PostgreSQLAdapter): Promise<boolean> {
 }
 
 function client(adapter: PostgreSQLAdapter): unknown {
-  return (adapter as unknown as { _rawConnectionForTest(): unknown })._rawConnectionForTest();
+  return (adapter as unknown as { _rawConnection: unknown })._rawConnection;
 }
 
 describeIfPg("PostgreSQLAdapter exec_rollback_db_transaction", () => {

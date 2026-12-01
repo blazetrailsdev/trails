@@ -31,7 +31,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     it("active after discard", async () => {
       await adapter.execute("SELECT 1");
       const socket = (
-        adapter._clientForTest() as unknown as {
+        adapter._rawConnection as unknown as {
           connection?: { connection?: { stream?: { destroy?: () => void } } };
         }
       )?.connection?.connection?.stream;
@@ -43,7 +43,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
 
     it("discard abandons the raw connection without closing it", async () => {
       await adapter.execute("SELECT 1");
-      const raw = adapter._clientForTest();
+      const raw = adapter._rawConnection;
       expect(raw).not.toBeNull();
       const endSpy = vi.spyOn(raw!, "close");
       const socket = (

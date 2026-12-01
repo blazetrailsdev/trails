@@ -53,9 +53,6 @@ type HelperModule = object;
 type Parser = ((rendered: string) => unknown) | null | undefined;
 
 export class TestController extends ActionController.Base {
-  /** @internal */
-  declare _testCase: () => TestCase;
-
   override get request(): ActionController.Base["request"] {
     return this._request;
   }
@@ -123,7 +120,10 @@ export interface Behavior {
   viewFlow: OutputFlow;
   /** @internal */
   _renderedViews?: RenderedViewsCollection;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __view?: LocalsView;
   /** @internal */
   _helpers: HelperModule;
@@ -310,7 +310,7 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
         return false;
       },
 
-      _testCase(this: { controller: TestController }): TestCase {
+      _testCase(this: { controller: { _testCase(): TestCase } }): TestCase {
         return this.controller._testCase();
       },
     });

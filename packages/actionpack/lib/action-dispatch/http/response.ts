@@ -573,7 +573,10 @@ export class Response {
   declare handleConditionalGetBang: () => void;
   /** @internal */
   declare mergeAndNormalizeCacheControlBang: (cacheControl: CacheControlHash) => void;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare _cacheControlHash: CacheControlHash;
   declare readonly cacheControl: CacheControlHash;
   /** @internal */
