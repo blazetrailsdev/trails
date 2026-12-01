@@ -1,5 +1,8 @@
 import { underscore } from "@blazetrails/activesupport";
-import { NestedError as ActiveModelNestedError } from "@blazetrails/activemodel";
+import {
+  Error as ActiveModelError,
+  NestedError as ActiveModelNestedError,
+} from "@blazetrails/activemodel";
 import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { indexNestedAttributeErrors } from "../active-record.js";
@@ -13,20 +16,11 @@ interface AssociationLike {
   options?: Record<string, unknown>;
 }
 
-interface InnerErrorLike {
-  attribute: string;
-  type: string;
-  rawType?: string | null;
-  message: string | null;
-  options?: Record<string, unknown>;
-  base?: unknown;
-}
-
 export class NestedError extends ActiveModelNestedError {
   private readonly _association: AssociationLike;
 
   /** @inventedArm create — PERMANENT */
-  constructor(association: AssociationLike, innerError: InnerErrorLike) {
+  constructor(association: AssociationLike, innerError: ActiveModelError) {
     const self: NestedError = Object.assign(Object.create(NestedError.prototype) as NestedError, {
       _association: association,
       innerError,
@@ -42,7 +36,7 @@ export class NestedError extends ActiveModelNestedError {
 }
 
 /** @internal */
-function computeAttribute(this: NestedError, innerError: InnerErrorLike): string {
+function computeAttribute(this: NestedError, innerError: ActiveModelError): string {
   const associationName = underscore(this.association.reflection.name);
 
   if (
@@ -68,7 +62,7 @@ function indexErrorsSetting(this: NestedError): boolean | "nestedAttributesOrder
 /** @internal */
 function index(this: NestedError): number | undefined {
   const records = orderedRecords.call(this);
-  const base = (this.innerError as InnerErrorLike).base;
+  const base = this.innerError.base;
   if (!records || !base) return undefined;
   const idx = records.findIndex((r) => r === base);
   return idx >= 0 ? idx : undefined;
