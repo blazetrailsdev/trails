@@ -43,39 +43,6 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
   },
   {
     testFile: "fixtures_test.rb",
-    className: "TransactionalFixturesOnConnectionNotification",
-    tests: [
-      "notification established transactions are rolled back",
-      "transaction created on connection notification",
-      "transaction created on connection notification for shard",
-    ],
-    reason:
-      "Each drives setup_fixtures/teardown_fixtures as instance methods against a " +
-      "mock pool and asserts pin_connection!(true) (fixtures_test.rb:1085-1177). " +
-      "trails' transactional fixtures are vitest hooks (with-transactional-fixtures.ts), " +
-      "so there is no teardown_fixtures to call mid-test, and pinConnectionPool calls " +
-      "pinConnectionBang() without Rails' lock_threads argument.",
-  },
-  {
-    testFile: "fixtures_test.rb",
-    className: "InvalidTableNameFixturesTest",
-    tests: ["raises error"],
-    reason:
-      "Asserts ActiveRecord::FixtureClassNotFound when a set has no resolvable class " +
-      "(fixtures_test.rb:1180-1184). trails has no FixtureClassNotFound: the registry " +
-      "binds every set name to a model, so there is no unresolved class to raise on.",
-  },
-  {
-    testFile: "fixtures_test.rb",
-    className: "FixturesBrokenRollbackTest",
-    tests: ["no rollback in teardown unless transaction active"],
-    reason:
-      "Aliases setup_fixtures/teardown_fixtures and overrides load_fixtures to raise " +
-      "(fixtures_test.rb:1206-1234). trails' fixture lifecycle is vitest hooks registered " +
-      "by fixtures(), with no overridable load_fixtures or callable setup_fixtures.",
-  },
-  {
-    testFile: "fixtures_test.rb",
     className: "LoadAllFixturesWithPathnameTest",
     tests: ["all there"],
     reason:
