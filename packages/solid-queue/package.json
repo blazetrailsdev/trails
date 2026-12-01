@@ -51,7 +51,8 @@
   "devDependencies": {
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "25.3.5"
   },
   "engines": {
     "node": ">=26"

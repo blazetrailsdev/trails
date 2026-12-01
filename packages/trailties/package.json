@@ -173,7 +173,8 @@
     "@blazetrails/rack-cache": "workspace:*",
     "@blazetrails/rack-cors": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "25.3.5"
   },
   "peerDependencies": {
     "@blazetrails/actioncable": "workspace:*",
