@@ -309,6 +309,7 @@ export async function saveBelongsToAssociation(
 
 Object.assign(AutosaveAssociation, {
   reload,
+  AssociationBuilderExtension,
 });
 
 /** @internal */
