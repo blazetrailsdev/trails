@@ -4,6 +4,9 @@ import { ScrubBehavior } from "../concerns.js";
 
 export class Document extends XML.Document {
   scrubBang(scrubber: unknown): this {
-    return ScrubBehavior.Node.scrubBang(this as unknown as Html5Node, scrubber) as unknown as this;
+    const resolved = ScrubBehavior.resolveScrubber(scrubber);
+    const root = this.root;
+    if (root) resolved.traverse(root as Html5Node);
+    return this;
   }
 }
