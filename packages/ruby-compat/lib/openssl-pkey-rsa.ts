@@ -44,21 +44,45 @@ type DigestArg = string | { algorithm: string } | null;
  * @noRailsEquivalent PERMANENT
  */
 export class RSA {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _n: bigint = 0n;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _e: bigint = 0n;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _d: bigint | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _p: bigint | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _q: bigint | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _dmp1: bigint | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _dmq1: bigint | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _iqmp: bigint | null = null;
 
   /**
@@ -324,12 +348,18 @@ export class RSA {
       : _pem("PUBLIC KEY", this.toDer());
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   get _publicKeyDer(): Uint8Array {
     return this.publicToDer();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   get _privateKeyPem(): string | null {
     return this.isPrivate() ? this.toPem() : null;
   }
