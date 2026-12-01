@@ -1,10 +1,9 @@
-import { Hash } from "@blazetrails/ruby-compat/hash";
 import { afterEach, describe, expect, it } from "vitest";
 import { InvalidMessage, MessageEncryptor } from "../lib/message-encryptor.js";
 
 describe("MessageEncryptor default cipher", () => {
   const secret = "a".repeat(32);
-  const data = new Hash<string, unknown>().set("some", "data");
+  const data = { some: "data" };
 
   afterEach(() => {
     MessageEncryptor.useAuthenticatedMessageEncryption = false;
