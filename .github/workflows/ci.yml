@@ -23,10 +23,6 @@ on:
     #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
-    #   run-guides          — the Guides Code Type Check (otherwise only
-    #                         main / the weekly sweep / workflow_dispatch).
-    #                         Opting in also gates the merge on it: the job is
-    #                         in the `ci` aggregator's `needs:`.
     #   run-db-adapters     — force the PostgreSQL + MariaDB AR suites on a
     #                         draft PR that doesn't touch adapter paths; they
     #                         run unconditionally once it is ready for review.
@@ -75,7 +71,6 @@ jobs:
       trails_tsc_affected: ${{ steps.filter.outputs.trails_tsc_affected }}
       tse_compiler_affected: ${{ steps.filter.outputs.tse_compiler_affected }}
       unit_tests_affected: ${{ steps.filter.outputs.unit_tests_affected }}
-      guides_affected: ${{ steps.filter.outputs.guides_affected }}
       website_affected: ${{ steps.filter.outputs.website_affected }}
       comparison_affected: ${{ steps.filter.outputs.comparison_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
@@ -149,8 +144,6 @@ jobs:
           # connection-adapters/column.ts, and the red surfaced a push later
           # on main against an unrelated diff (#6989).
           UNIT_TESTS_PKGS_RE='^(packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/(sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$)'
-          GUIDES_PKGS_RE='^(packages/(activerecord|activemodel|actionpack|actioncable|bcrypt|activesupport|arel|globalid|date|did-you-mean|trails-tsc|actionmailer|actionmailbox|actiontext|actionview|i18n|activejob|activestorage|solid-queue|trailties|ruby-compat|rake|rack)/|packages/website/docs/guides/|scripts/guides-typecheck/)'
-          GUIDES_EXCL_RE='(/(src|lib)/test-helpers(/|\.ts$)|^packages/[^/]+/test/|/test-fixtures?(/|\.ts$)|/__fixtures__/|/__snapshots__/|\.test\.ts$)'
           WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
           # Files that make a scoped ESLint run unsound, so the whole tree is
           # linted instead. Three classes, all "the changed file is an INPUT to
@@ -198,7 +191,6 @@ jobs:
             echo "trails_tsc_affected=true"   >> "$GITHUB_OUTPUT"
             echo "tse_compiler_affected=true" >> "$GITHUB_OUTPUT"
             echo "unit_tests_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "guides_affected=true"       >> "$GITHUB_OUTPUT"
             echo "website_affected=true"      >> "$GITHUB_OUTPUT"
             echo "comparison_affected=true"   >> "$GITHUB_OUTPUT"
           }
@@ -276,7 +268,6 @@ jobs:
                   echo "trails_tsc_affected=false"   >> "$GITHUB_OUTPUT"
                   echo "tse_compiler_affected=false" >> "$GITHUB_OUTPUT"
                   echo "unit_tests_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "guides_affected=false"       >> "$GITHUB_OUTPUT"
                   echo "website_affected=false"      >> "$GITHUB_OUTPUT"
                   echo "comparison_affected=false"   >> "$GITHUB_OUTPUT"
                 else
@@ -319,7 +310,6 @@ jobs:
                   set_gate trails_tsc_affected   "$TRAILS_TSC_PKGS_RE"
                   set_gate tse_compiler_affected "$TSE_COMPILER_PKGS_RE"
                   set_gate unit_tests_affected   "$UNIT_TESTS_PKGS_RE"
-                  set_gate guides_affected       "$GUIDES_PKGS_RE" "$GUIDES_EXCL_RE"
                   set_gate website_affected      "$WEBSITE_PKGS_RE"
                   set_gate comparison_affected   "$COMPARISON_RE" '^packages/website/'
                   bash scripts/ci/scoped-only.sh - "$(grep -E "$INFRA_RE" <<<"$infra_files" || true)" "$AR_PKGS_RE" <<<"$files" >> "$GITHUB_OUTPUT"
@@ -903,32 +893,6 @@ jobs:
             fi
           fi
 
-  # Off on PRs entirely. This is a documentation-drift gate — guide snippets vs.
-  # the public type surface — not review signal, and GUIDES_PKGS_RE spans every
-  # AR-adjacent package, so it fired on nearly every source PR to tell nobody
-  # anything. It runs on `main`, on the Monday sweep (where `changes` forces
-  # every gate true), on `workflow_dispatch`, and on a PR labelled
-  # `run-guides`. It is in the `ci` aggregator's `needs:`, so whenever it does
-  # run a failure blocks the merge; drift introduced by a PR is caught by the
-  # push-to-main run and the weekly sweep instead of by that PR.
-  guides-typecheck:
-    name: Guides Code Type Check
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.guides_affected == 'true' &&
-      (github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'run-guides'))
-    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: ./.github/actions/cache-build
-      - run: pnpm build
-      - run: pnpm guides:typecheck
-
   examples-typecheck:
     name: Examples Type Check
     needs: changes
@@ -943,7 +907,7 @@ jobs:
       - id: gate
         run: |
           if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples)/'; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples|scripts/guides-typecheck)/'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.run == 'true'
@@ -965,6 +929,9 @@ jobs:
             (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
             echo "::endgroup::"
           done
+          echo "::group::guides"
+          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
+          echo "::endgroup::"
           echo "::group::website playground"
           pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
           echo "::endgroup::"
@@ -3143,7 +3110,6 @@ jobs:
       - standalone-ar-install
       - promise-counts
       - preflight
-      - guides-typecheck
       - examples-typecheck
       - leaf-tests
       - virtualized-dx-type-tests
@@ -3193,7 +3159,6 @@ jobs:
           TRAILS_TSC_AFFECTED: ${{ needs.changes.outputs.trails_tsc_affected }}
           TSE_COMPILER_AFFECTED: ${{ needs.changes.outputs.tse_compiler_affected }}
           UNIT_TESTS_AFFECTED: ${{ needs.changes.outputs.unit_tests_affected }}
-          GUIDES_AFFECTED: ${{ needs.changes.outputs.guides_affected }}
           WEBSITE_AFFECTED: ${{ needs.changes.outputs.website_affected }}
           COMPARISON_AFFECTED: ${{ needs.changes.outputs.comparison_affected }}
           THOR_ONLY: ${{ needs.changes.outputs.thor_only }}
@@ -3214,7 +3179,6 @@ jobs:
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
           PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' }}
           TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
-          GUIDES_UNLABELLED: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-guides') }}
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON"
@@ -3357,12 +3321,6 @@ jobs:
                     continue
                   fi
                   ;;
-                guides-typecheck)
-                  if [ "$GUIDES_AFFECTED" = "false" ] || \
-                     [ "$GUIDES_UNLABELLED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
                 rails-comparison)
                   # Legitimate skip when no comparison-relevant path changed
                   # (no packages/**, scripts/{api,test,fixtures,schema}-compare/**,
@@ -3411,7 +3369,7 @@ jobs:
                   fi
                   ;;
               esac
-              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED guides_affected=$GUIDES_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL db_adapters_draft_deferred=$DB_ADAPTERS_DRAFT_DEFERRED guides_unlabelled=$GUIDES_UNLABELLED)"
+              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL db_adapters_draft_deferred=$DB_ADAPTERS_DRAFT_DEFERRED)"
               unexpected=1
             done < <(echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key) \(.value.result)"')
           fi
