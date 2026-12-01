@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { loadSchemaColumns, loadSchemaScopes } from "../../lib/tsc-wrapper/cli.js";
+import { loadSchemaColumns, loadSchemaScopes, typecheck } from "../../lib/tsc-wrapper/cli.js";
 
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scopes-")), "s.json");
 fs.writeFileSync(file, JSON.stringify({ posts: { title: "string" } }));
@@ -37,5 +37,32 @@ describe("--schema <path>=<Base>", () => {
 
   test("refuses two files for one base", () => {
     exits(() => loadSchemaScopes(["--schema", `${file}=Stats`, "--schema", `${file}=Stats`]));
+  });
+});
+
+describe("typecheck", () => {
+  test("types a model under the base its schema is paired with", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "typecheck-"));
+    fs.writeFileSync(
+      path.join(root, "post.ts"),
+      "export declare class Base {}\n" +
+        "export class Stats extends Base {}\n" +
+        "export class Post extends Stats {}\n" +
+        "export const title: number = new Post().title;\n",
+    );
+    fs.writeFileSync(
+      path.join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { strict: true, noEmit: true, types: [] },
+        files: ["post.ts"],
+      }),
+    );
+    const { exitStatus, output } = await typecheck({
+      configPath: path.join(root, "tsconfig.json"),
+      schema: `${file}=Stats`,
+      pretty: false,
+    });
+    expect(exitStatus).toBe(1);
+    expect(output).toContain("Type 'string' is not assignable to type 'number'");
   });
 });

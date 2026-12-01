@@ -16,9 +16,11 @@ export function remapLine(virtualLine: number, deltas: readonly LineDelta[]): nu
   return line;
 }
 
+export type RemapHost = Pick<TrailsCompilerHost, "getDeltasForFile" | "getOriginalText">;
+
 export function remapDiagnostics(
   diagnostics: readonly ts.Diagnostic[],
-  host: TrailsCompilerHost,
+  host: RemapHost,
   originalSfCache: Map<string, ts.SourceFile> = new Map(),
 ): ts.Diagnostic[] {
   return diagnostics.map((d) => remapOneDiagnostic(d, host, originalSfCache));
@@ -27,7 +29,7 @@ export function remapDiagnostics(
 function getOrCreateOriginalSf(
   resolved: string,
   virtualSf: ts.SourceFile,
-  host: TrailsCompilerHost,
+  host: RemapHost,
   cache: Map<string, ts.SourceFile>,
 ): ts.SourceFile | undefined {
   if (cache.has(resolved)) return cache.get(resolved)!;
@@ -40,7 +42,7 @@ function getOrCreateOriginalSf(
 
 function remapOneDiagnostic(
   d: ts.Diagnostic,
-  host: TrailsCompilerHost,
+  host: RemapHost,
   originalSfCache: Map<string, ts.SourceFile>,
 ): ts.Diagnostic {
   const remappedRelated = d.relatedInformation?.map((ri) =>

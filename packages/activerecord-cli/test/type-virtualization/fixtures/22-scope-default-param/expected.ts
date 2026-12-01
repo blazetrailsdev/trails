@@ -23,6 +23,10 @@ export class Topic extends Base {
     });
   }
 }
+export interface Topic {
+  constructor: typeof Topic;
+}
+
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
     withKwargs(this: import("@blazetrails/activerecord").Relation<Topic, boolean> | import("@blazetrails/activerecord").CollectionProxy<Topic>, approved?: boolean): import("@blazetrails/activerecord").Relation<Topic>;

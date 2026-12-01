@@ -38,7 +38,8 @@ interface BootApplication extends BootEngine {
 export async function buildAutoload({
   cwd = Dir.pwd(),
   views = false,
-}: { cwd?: string; views?: boolean } = {}): Promise<string[]> {
+  types = false,
+}: { cwd?: string; views?: boolean; types?: boolean } = {}): Promise<string[]> {
   let applicationFile: string | undefined;
   for (const ext of ["ts", "js"]) {
     const application = File.expandPath(`config/application.${ext}`, cwd);
@@ -67,6 +68,7 @@ export async function buildAutoload({
           cwd: application.config.root?.toString() ?? cwd,
           viewsDir: dir,
           inPlace: true,
+          types,
         });
       }
     }

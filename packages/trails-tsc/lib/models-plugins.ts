@@ -37,14 +37,34 @@ async function modelFiles(dir: string, files: Map<string, string>): Promise<void
   }
 }
 
+async function projectFileNames(appRoot: string): Promise<readonly string[] | null> {
+  const fs = getFs();
+  const path = getPath();
+  const configPath = path.join(appRoot, "tsconfig.json");
+  if (!(await fs.exists(configPath))) return null;
+  const configFile = ts.parseConfigFileTextToJson(
+    configPath,
+    await fs.readFile(configPath, "utf8"),
+  );
+  if (configFile.error !== undefined) return null;
+  return ts.parseJsonConfigFileContent(configFile.config, ts.sys, appRoot).fileNames;
+}
+
 /** @noRailsEquivalent PERMANENT */
-export async function modelsPlugins(appRoot: string): Promise<TscPlugin[]> {
+export async function modelsPlugins(
+  appRoot: string,
+  fileNames?: readonly string[],
+): Promise<TscPlugin[]> {
   const mod = await loadModelsPlugin();
   if (mod === null) return [];
   const fs = getFs();
   const path = getPath();
   const files = new Map<string, string>();
   await modelFiles(path.join(appRoot, "app"), files);
+  for (const file of fileNames ?? (await projectFileNames(appRoot)) ?? []) {
+    if (files.has(file) || !/\.[cm]?tsx?$/u.test(file) || file.endsWith(".d.ts")) continue;
+    files.set(file, await fs.readFile(file, "utf8"));
+  }
   if (files.size === 0) return [];
   const schemaPath = path.join(appRoot, "db/schema.ts");
   const schema = (await fs.exists(schemaPath))
