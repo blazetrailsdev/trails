@@ -6,9 +6,26 @@ import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
   languageServiceHost: ts.LanguageServiceHost;
-  project: { getCurrentDirectory(): string };
-  config: { viewsDir?: string; outDir?: string };
+  project: { getCurrentDirectory(): string; refreshDiagnostics?(): void };
+  config: { viewsDir?: string; outDir?: string; schema?: string };
 }
+
+interface ModelsPlugin {
+  init(modules: { typescript: typeof ts }): { create(info: PluginCreateInfo): ts.LanguageService };
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function loadModelsPlugin(): Promise<ModelsPlugin | null> {
+  try {
+    const specifier = "@blazetrails/activerecord-cli/ts-plugin";
+    return (await import(specifier)) as ModelsPlugin;
+  } catch {
+    return null;
+  }
+}
+
+/** @internal */
+export let composeModels: Promise<void> = Promise.resolve();
 
 export function init(modules: { typescript: typeof ts }): {
   create(info: PluginCreateInfo): ts.LanguageService;
@@ -108,6 +125,16 @@ export function init(modules: { typescript: typeof ts }): {
 
       host.getScriptKind = (p) =>
         p.endsWith(".tse") ? tsLib.ScriptKind.TS : (origGetScriptKind?.(p) ?? inferKindFromExt(p));
+
+      const origGetVersion = host.getScriptVersion.bind(host);
+      let modelsComposed = false;
+      host.getScriptVersion = (p) => `${origGetVersion(p)}${modelsComposed ? "+models" : ""}`;
+      composeModels = loadModelsPlugin().then((plugin) => {
+        if (plugin === null) return;
+        plugin.init({ typescript: tsLib }).create(info);
+        modelsComposed = true;
+        info.project.refreshDiagnostics?.();
+      });
 
       return info.languageService;
     },
