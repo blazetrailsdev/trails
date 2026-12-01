@@ -1928,6 +1928,38 @@ export class Time extends rbCTime {
     return this.strftime(this.isUtc() ? "%Y-%m-%d %H:%M:%S UTC" : "%Y-%m-%d %H:%M:%S %z");
   }
 
+  /**
+   * Mirrors: `time_inspect` (`vendor/ruby/v3.3.11/time.c:4379-4415`).
+   */
+  inspect(): string {
+    let str = this.strftime("%Y-%m-%d %H:%M:%S");
+    const subsec = new Rational(this.nsec, 1).add(this.#subnano);
+    if (subsec.numerator !== 0n) {
+      if (subsec.denominator === 1n) {
+        str += `.${String(subsec.numerator).padStart(9, "0")}`.replace(/0+$/, "");
+      } else {
+        str += ` ${subsec.quo(1_000_000_000).toString()}`;
+      }
+    }
+    if (this.isUtc()) {
+      str += " UTC";
+    } else {
+      let off = Math.round(this.#utcOffset);
+      let sign = "+";
+      if (off < 0) {
+        off = -off;
+        sign = "-";
+      }
+      const sec = off % 60;
+      off = Math.trunc(off / 60);
+      const min = off % 60;
+      off = Math.trunc(off / 60);
+      str += ` ${sign}${String(off).padStart(2, "0")}${String(min).padStart(2, "0")}`;
+      if (sec) str += String(sec).padStart(2, "0");
+    }
+    return str;
+  }
+
   asctime(): string {
     return this.strftime("%a %b %e %H:%M:%S %Y");
   }

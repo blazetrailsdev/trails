@@ -1181,6 +1181,9 @@ importers:
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0(supports-color@8.1.1)
+      memjs:
+        specifier: ^1.3.2
+        version: 1.3.2
 
   packages/arel:
     dependencies:
