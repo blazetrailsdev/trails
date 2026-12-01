@@ -20,23 +20,26 @@ export class SafeListSanitizer {
   }
 }
 
+interface ClassMethodsHost {
+  _fullSanitizer?: FullSanitizer;
+  _safeListSanitizer?: SafeListSanitizer;
+  safeListSanitizer(): SafeListSanitizer;
+}
+
 export const ClassMethods = {
-  fullSanitizer(): FullSanitizer {
-    return (_fullSanitizer ??= new FullSanitizer());
+  fullSanitizer(this: ClassMethodsHost): FullSanitizer {
+    return (this._fullSanitizer ??= new FullSanitizer());
   },
 
-  safeListSanitizer(): SafeListSanitizer {
-    return (_safeListSanitizer ??= new SafeListSanitizer());
+  safeListSanitizer(this: ClassMethodsHost): SafeListSanitizer {
+    return (this._safeListSanitizer ??= new SafeListSanitizer());
   },
 
-  whiteListSanitizer(): SafeListSanitizer {
+  whiteListSanitizer(this: ClassMethodsHost): SafeListSanitizer {
     warn("warning: white_list_sanitizer is deprecated, please use safe_list_sanitizer instead.");
-    return ClassMethods.safeListSanitizer();
+    return this.safeListSanitizer();
   },
 };
-
-let _fullSanitizer: FullSanitizer | undefined;
-let _safeListSanitizer: SafeListSanitizer | undefined;
 
 export const Helpers = {
   stripTags(stringOrIo: string): string {
@@ -59,22 +62,7 @@ export const Helpers = {
   },
 
   ActionView: {
-    ClassMethods: {
-      fullSanitizer(): FullSanitizer {
-        return (_fullSanitizer ??= new Helpers.ActionView.FullSanitizer());
-      },
-
-      safeListSanitizer(): SafeListSanitizer {
-        return (_safeListSanitizer ??= new Helpers.ActionView.SafeListSanitizer());
-      },
-
-      whiteListSanitizer(): SafeListSanitizer {
-        warn(
-          "warning: white_list_sanitizer is deprecated, please use safe_list_sanitizer instead.",
-        );
-        return Helpers.ActionView.ClassMethods.safeListSanitizer();
-      },
-    },
+    ClassMethods,
 
     FullSanitizer,
     SafeListSanitizer,
