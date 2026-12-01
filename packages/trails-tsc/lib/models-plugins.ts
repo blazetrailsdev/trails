@@ -46,6 +46,7 @@ async function projectFileNames(appRoot: string): Promise<readonly string[] | nu
     configPath,
     await fs.readFile(configPath, "utf8"),
   );
+  if (configFile.error !== undefined) return null;
   return ts.parseJsonConfigFileContent(configFile.config, ts.sys, appRoot).fileNames;
 }
 
@@ -59,14 +60,10 @@ export async function modelsPlugins(
   const fs = getFs();
   const path = getPath();
   const files = new Map<string, string>();
-  const roots = fileNames ?? (await projectFileNames(appRoot));
-  if (roots === null) await modelFiles(path.join(appRoot, "app"), files);
-  else {
-    for (const file of roots) {
-      if (/\.[cm]?tsx?$/u.test(file) && !file.endsWith(".d.ts")) {
-        files.set(file, await fs.readFile(file, "utf8"));
-      }
-    }
+  await modelFiles(path.join(appRoot, "app"), files);
+  for (const file of fileNames ?? (await projectFileNames(appRoot)) ?? []) {
+    if (files.has(file) || !/\.[cm]?tsx?$/u.test(file) || file.endsWith(".d.ts")) continue;
+    files.set(file, await fs.readFile(file, "utf8"));
   }
   if (files.size === 0) return [];
   const schemaPath = path.join(appRoot, "db/schema.ts");

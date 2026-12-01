@@ -225,6 +225,7 @@ export function init(modules: { typescript: typeof ts }): {
 
       const virtualized = new Map<string, Virtualized>();
       const virtualize = (p: string, text: string): string => {
+        virtualized.delete(p);
         if (!isSource(p)) return text;
         const { plugin } = pluginFor();
         if (plugin === null || !plugin.models.has(p)) return text;
@@ -282,25 +283,32 @@ function remappedLanguageService(
     const end = toSource(v, textSpan.start + textSpan.length);
     return { start, length: Math.max(0, end - start) };
   };
-  const diagnostics =
-    <D extends ts.Diagnostic>(get: (fileName: string) => D[]) =>
-    (fileName: string): D[] =>
-      get(fileName).map((d) => {
-        if (d.start === undefined || entry(fileName) === undefined) return d;
-        return { ...d, ...span(fileName, { start: d.start, length: d.length ?? 0 }) };
-      });
-  const definitions = <T extends ts.DocumentSpan>(defs: readonly T[] | undefined) =>
-    defs?.map((d) => ({ ...d, textSpan: span(d.fileName, d.textSpan) }));
+  const located = <T extends ts.DocumentSpan>(d: T): T => ({
+    ...d,
+    textSpan: span(d.fileName, d.textSpan),
+    ...(d.contextSpan && { contextSpan: span(d.fileName, d.contextSpan) }),
+  });
+  const locatedAll = <T extends ts.DocumentSpan>(defs: readonly T[] | undefined) =>
+    defs?.map(located);
+  const diagnostic = <D extends ts.Diagnostic | ts.DiagnosticRelatedInformation>(d: D): D => {
+    const fileName = d.file?.fileName;
+    const related = (d as ts.Diagnostic).relatedInformation?.map(diagnostic);
+    const out = related ? { ...d, relatedInformation: related } : d;
+    if (fileName === undefined || d.start === undefined || entry(fileName) === undefined) {
+      return out;
+    }
+    return { ...out, ...span(fileName, { start: d.start, length: d.length ?? 0 }) };
+  };
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
-  proxy.getSyntacticDiagnostics = diagnostics((f) => service.getSyntacticDiagnostics(f));
-  proxy.getSemanticDiagnostics = diagnostics((f) => service.getSemanticDiagnostics(f));
-  proxy.getSuggestionDiagnostics = diagnostics((f) => service.getSuggestionDiagnostics(f));
+  proxy.getSyntacticDiagnostics = (f) => service.getSyntacticDiagnostics(f).map(diagnostic);
+  proxy.getSemanticDiagnostics = (f) => service.getSemanticDiagnostics(f).map(diagnostic);
+  proxy.getSuggestionDiagnostics = (f) => service.getSuggestionDiagnostics(f).map(diagnostic);
   proxy.getQuickInfoAtPosition = (fileName, position, ...rest) => {
     const info = service.getQuickInfoAtPosition(fileName, forward(fileName, position), ...rest);
     return info && { ...info, textSpan: span(fileName, info.textSpan) };
   };
   proxy.getDefinitionAtPosition = (fileName, position, ...rest) =>
-    definitions(service.getDefinitionAtPosition(fileName, forward(fileName, position), ...rest));
+    locatedAll(service.getDefinitionAtPosition(fileName, forward(fileName, position), ...rest));
   proxy.getDefinitionAndBoundSpan = (fileName, position, ...rest) => {
     const result = service.getDefinitionAndBoundSpan(
       fileName,
@@ -309,13 +317,61 @@ function remappedLanguageService(
     );
     return (
       result && {
-        definitions: definitions(result.definitions),
+        definitions: locatedAll(result.definitions),
         textSpan: span(fileName, result.textSpan),
       }
     );
   };
-  proxy.getCompletionsAtPosition = (fileName, position, ...rest) =>
-    service.getCompletionsAtPosition(fileName, forward(fileName, position), ...rest);
+  proxy.getTypeDefinitionAtPosition = (fileName, position) =>
+    locatedAll(service.getTypeDefinitionAtPosition(fileName, forward(fileName, position)));
+  proxy.getImplementationAtPosition = (fileName, position) =>
+    locatedAll(service.getImplementationAtPosition(fileName, forward(fileName, position)));
+  proxy.getReferencesAtPosition = (fileName, position) =>
+    locatedAll(service.getReferencesAtPosition(fileName, forward(fileName, position)));
+  proxy.findReferences = (fileName, position) =>
+    service.findReferences(fileName, forward(fileName, position))?.map((symbol) => ({
+      definition: located(symbol.definition),
+      references: symbol.references.map(located),
+    }));
+  proxy.findRenameLocations = (fileName: string, position: number, ...rest: never[]) =>
+    locatedAll(
+      (service.findRenameLocations as (...args: unknown[]) => readonly ts.RenameLocation[])(
+        fileName,
+        forward(fileName, position),
+        ...rest,
+      ),
+    );
+  proxy.getRenameInfo = (fileName, position, ...rest) => {
+    const info = service.getRenameInfo(fileName, forward(fileName, position), ...rest);
+    return info.canRename ? { ...info, triggerSpan: span(fileName, info.triggerSpan) } : info;
+  };
+  proxy.getDocumentHighlights = (fileName, position, filesToSearch) =>
+    service
+      .getDocumentHighlights(fileName, forward(fileName, position), filesToSearch)
+      ?.map((h) => ({
+        ...h,
+        highlightSpans: h.highlightSpans.map((hs) => ({
+          ...hs,
+          textSpan: span(h.fileName, hs.textSpan),
+        })),
+      }));
+  proxy.getSignatureHelpItems = (fileName, position, ...rest) => {
+    const help = service.getSignatureHelpItems(fileName, forward(fileName, position), ...rest);
+    return help && { ...help, applicableSpan: span(fileName, help.applicableSpan) };
+  };
+  proxy.getCompletionsAtPosition = (fileName, position, ...rest) => {
+    const info = service.getCompletionsAtPosition(fileName, forward(fileName, position), ...rest);
+    if (info === undefined || entry(fileName) === undefined) return info;
+    return {
+      ...info,
+      ...(info.optionalReplacementSpan && {
+        optionalReplacementSpan: span(fileName, info.optionalReplacementSpan),
+      }),
+      entries: info.entries.map((e) =>
+        e.replacementSpan ? { ...e, replacementSpan: span(fileName, e.replacementSpan) } : e,
+      ),
+    };
+  };
   proxy.getCompletionEntryDetails = (fileName, position, ...rest) =>
     service.getCompletionEntryDetails(fileName, forward(fileName, position), ...rest);
   return proxy;

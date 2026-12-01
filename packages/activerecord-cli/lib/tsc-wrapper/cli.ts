@@ -541,18 +541,15 @@ export async function main(): Promise<void> {
   }
 
   const schema = schemaFlags(args).map(({ file, base }) => (base ? `${file}=${base}` : file));
-  const { diagnostics, exitStatus, pretty } = await typecheck({
+  const { exitStatus, output } = await typecheck({
     configPath,
     schema,
     noEmit: args.includes("--noEmit"),
+    pretty: args.some((a) => a === "--pretty" || a.startsWith("--pretty="))
+      ? parsePretty(args, {})
+      : undefined,
   });
-  if (diagnostics.length > 0) {
-    const fh = formatHost();
-    const output = parsePretty(args, { pretty })
-      ? formatDiagnosticsWithColorAndContext(diagnostics, fh)
-      : formatDiagnostics(diagnostics, fh);
-    process.stderr.write(output);
-  }
+  process.stderr.write(output);
   process.exit(exitStatus);
 }
 
@@ -560,13 +557,13 @@ export interface TypecheckOptions {
   configPath: string;
   schema?: string | readonly string[];
   noEmit?: boolean;
+  pretty?: boolean;
 }
 
 export interface TypecheckResult {
   diagnostics: Diagnostic[];
   exitStatus: number;
   output: string;
-  pretty?: boolean;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -574,6 +571,7 @@ export async function typecheck({
   configPath,
   schema = [],
   noEmit = false,
+  pretty,
 }: TypecheckOptions): Promise<TypecheckResult> {
   const args = (typeof schema === "string" ? [schema] : schema).flatMap((s) => ["--schema", s]);
   const schemaColumnsByTable = loadSchemaColumns(args);
@@ -589,9 +587,20 @@ export async function typecheck({
   });
   reporter.flush();
 
+  const format = (diagnostics: readonly Diagnostic[]): string =>
+    diagnostics.length === 0
+      ? ""
+      : parsePretty([], {
+            pretty: pretty ?? (program.getCompilerOptions() as { pretty?: unknown }).pretty,
+          })
+        ? formatDiagnosticsWithColorAndContext(diagnostics, formatHost())
+        : formatDiagnostics(diagnostics, formatHost());
   if (configDiagnostics.length > 0) {
-    const output = formatDiagnostics(configDiagnostics, formatHost());
-    return { diagnostics: [...configDiagnostics], exitStatus: 1, output };
+    return {
+      diagnostics: [...configDiagnostics],
+      exitStatus: 1,
+      output: format(configDiagnostics),
+    };
   }
 
   const diagnostics = getPreEmitDiagnostics(program);
@@ -607,11 +616,5 @@ export async function typecheck({
     getTseSourceMap: (fileName) => tseSourceMaps.get(fileName),
   });
   const sorted = sortAndDeduplicateDiagnostics(remapped);
-  const pretty = (program.getCompilerOptions() as { pretty?: unknown }).pretty;
-  return {
-    diagnostics: sorted,
-    exitStatus: sorted.length > 0 ? 1 : 0,
-    output: sorted.length > 0 ? formatDiagnostics(sorted, formatHost()) : "",
-    pretty: typeof pretty === "boolean" ? pretty : undefined,
-  };
+  return { diagnostics: sorted, exitStatus: sorted.length > 0 ? 1 : 0, output: format(sorted) };
 }
