@@ -2,7 +2,9 @@ import type { Dirent } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import ts from "typescript-5";
+import { createVirtualizedProgram } from "@blazetrails/tsc-core";
 import { Encoding, getPath, rbFLoad } from "@blazetrails/ruby-compat";
+import { modelsPlugins } from "./models-plugins.js";
 import {
   TopLevel,
   camelize,
@@ -142,14 +144,26 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
       ...mailers.classes.map((m) => m.file),
       ...helperFiles,
     ];
-    let program = ts.createProgram(roots, EMIT_OPTIONS, host);
+    const plugins = await modelsPlugins(cwd);
+    let program = createVirtualizedProgram({
+      rootNames: roots,
+      options: EMIT_OPTIONS,
+      plugins,
+      host,
+    });
     for (
       let pass = 0;
       pass <= views.length && bindCheckedTypes(views, controllers, helperFiles, program);
       pass++
     ) {
       for (const view of views) await writeShim(view, viewsDir);
-      program = ts.createProgram(roots, EMIT_OPTIONS, host, program);
+      program = createVirtualizedProgram({
+        rootNames: roots,
+        options: EMIT_OPTIONS,
+        plugins,
+        host,
+        oldProgram: program,
+      });
     }
     emitViews(program, host, outViews);
     for (const view of [...views, ...handled]) await chainSourceMap(view, viewsDir);

@@ -7,3 +7,4 @@ export {
   type TrailsBuildOptions,
   type TrailsSolutionBuilder,
 } from "./build.js";
+export { createVirtualizedProgram, type VirtualizedProgramOptions } from "./program.js";

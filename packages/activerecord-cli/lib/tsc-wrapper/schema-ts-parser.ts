@@ -1,5 +1,4 @@
-import * as ts from "typescript/unstable/ast";
-import { tsApi } from "../type-virtualization/ts-api.js";
+import * as ts from "../type-virtualization/ts-ast.js";
 import { ATTRIBUTE_TYPE_MAP } from "../type-virtualization/type-registry.js";
 
 export interface DumpColumnSchema {
@@ -199,7 +198,7 @@ function visitNode(node: ts.Node, result: SchemaColumnsByTable): void {
 }
 
 export function parseSchemaTs(source: string, filePath: string): SchemaColumnsByTable {
-  const sourceFile = tsApi().createSourceFile(filePath, source);
+  const sourceFile = ts.tsParser().createSourceFile(filePath, source);
   const result: SchemaColumnsByTable = Object.create(null);
   visitNode(sourceFile, result);
   return result;

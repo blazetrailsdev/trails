@@ -73,6 +73,21 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
   });
 
   itIfCliBin(
+    "CLI binary checks examples/twitter-clone against its schema",
+    async () => {
+      const { execFileSync } = await import("node:child_process");
+      const cwd = path.resolve(CURRENT_DIR, "../../../../examples/twitter-clone");
+      const result = execFileSync("node", [CLI_BIN_PATH, "--schema", "db/schema.ts", "--noEmit"], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      expect(result).toBe("");
+    },
+    120_000,
+  );
+
+  itIfCliBin(
     "CLI binary exits 0 on clean fixture",
     async () => {
       const { execFileSync } = await import("node:child_process");

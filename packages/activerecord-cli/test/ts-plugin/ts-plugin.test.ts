@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import ts from "typescript-5";
+import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
+import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
+import { parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
+
+const app = new URL("../../../../examples/twitter-clone/", import.meta.url).pathname.replace(
+  /\/$/u,
+  "",
+);
+const probe = `${app}/app/probe.ts`;
+const probeText = 'import { Tweet } from "./models/tweet.ts";\ndeclare const t: Tweet;\nt.body;\n';
+
+function languageService(): ts.LanguageService {
+  const roots = [
+    ...ts.sys.readDirectory(`${app}/app/models`, [".ts"]),
+    `${app}/db/schema.ts`,
+    probe,
+  ];
+  const host: ts.LanguageServiceHost = {
+    getScriptFileNames: () => roots,
+    getScriptVersion: () => "1",
+    getScriptSnapshot: (f) => {
+      const text = f === probe ? probeText : ts.sys.readFile(f);
+      return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
+    },
+    getCurrentDirectory: () => app,
+    getCompilationSettings: () => ({
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      target: ts.ScriptTarget.ESNext,
+      allowImportingTsExtensions: true,
+      noEmit: true,
+      strict: true,
+    }),
+    getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
+    fileExists: (f) => f === probe || ts.sys.fileExists(f),
+    readFile: (f) => (f === probe ? probeText : ts.sys.readFile(f)),
+    directoryExists: ts.sys.directoryExists,
+    getDirectories: ts.sys.getDirectories,
+    realpath: ts.sys.realpath,
+  };
+  const service = ts.createLanguageService(host);
+  return init({ typescript: ts }).create({
+    languageService: service,
+    languageServiceHost: host,
+    project: { getCurrentDirectory: () => app },
+    config: {},
+  });
+}
+
+describe("activerecord-cli ts-plugin", () => {
+  it("shows a schema attribute's type on a generated app's model in a TypeScript 5 tsserver", () => {
+    const service = languageService();
+    const info = service.getQuickInfoAtPosition(probe, probeText.lastIndexOf("body"));
+    const text = ts.displayPartsToString(info?.displayParts);
+    expect(text).toContain("Tweet.body");
+    expect(text).toMatch(/: string \| null/u);
+  });
+});
+
+describe("activerecord-cli ts-plugin inputs", () => {
+  it("re-reads a model after db/schema.ts changes", () => {
+    const model = "/app/app/models/post.ts";
+    const schemaFile = "/app/db/schema.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      [schemaFile]:
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const versions: Record<string, number> = { [model]: 1, [schemaFile]: 1 };
+    const host = {
+      getScriptFileNames: () => Object.keys(files),
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+    } as unknown as ts.LanguageServiceHost;
+    init({ typescript: ts }).create({
+      languageService: {} as ts.LanguageService,
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const before = host.getScriptVersion(model);
+    const text = (): string => {
+      const snap = host.getScriptSnapshot(model)!;
+      return snap.getText(0, snap.getLength());
+    };
+    expect(text()).toContain("get title()");
+    files[schemaFile] = files[schemaFile].replace('t.string("title")', 't.string("headline")');
+    versions[schemaFile] = 2;
+    expect(host.getScriptVersion(model)).not.toBe(before);
+    expect(text()).toContain("get headline()");
+    expect(text()).not.toContain("get title()");
+  });
+
+  it("reads a model extending an aliased Base and ignores extends clauses in strings", () => {
+    const files = new Map([
+      [
+        "/app/app/models/post.ts",
+        'import { Base as Record } from "@blazetrails/activerecord";\nexport class Post extends Record {}\nconst note = "class Fake extends Base {}";\n',
+      ],
+    ]);
+    const plugin = appModelsPlugin(ts, files);
+    expect([...plugin.models]).toEqual(["/app/app/models/post.ts"]);
+  });
+
+  it("virtualizes every electron-writebook model the same under TypeScript 5 and 7", () => {
+    const app = new URL("../../../../examples/electron-writebook/", import.meta.url).pathname;
+    const files = new Map(
+      ts.sys.readDirectory(`${app}app/models`, [".ts"]).map((f) => [f, ts.sys.readFile(f)!]),
+    );
+    const schema = { path: `${app}db/schema.ts`, text: ts.sys.readFile(`${app}db/schema.ts`)! };
+    const ts5 = appModelsPlugin(ts, files, schema);
+    const registry = new Map<string, string>();
+    for (const file of ts5.models) {
+      for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) registry.set(m[1], file);
+    }
+    const ts7 = createArModelsPlugin({
+      baseNames: ["Base", ...registry.keys()],
+      modelRegistry: registry,
+      schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
+    });
+    expect(ts5.models.size).toBe(11);
+    for (const file of ts5.models) {
+      expect(ts5.virtualize(file, files.get(file)!)?.ts).toBe(
+        ts7.virtualize(file, files.get(file)!)?.ts,
+      );
+    }
+  });
+});
+
+describe("activerecord-cli ts-plugin registry", () => {
+  it("keeps both files when two declare a model class of the same name", () => {
+    const files = new Map([
+      ["/app/app/models/admin/post.ts", "export class Post extends Base {}\n"],
+      ["/app/app/models/post.ts", "export class Post extends Base {}\n"],
+      ["/app/lib/post.ts", "export class Post extends Helper {}\n"],
+    ]);
+    expect([...appModelsPlugin(ts, files).models].sort()).toEqual([
+      "/app/app/models/admin/post.ts",
+      "/app/app/models/post.ts",
+    ]);
+  });
+});

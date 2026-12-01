@@ -1,8 +1,7 @@
-import * as ts from "typescript/unstable/ast";
+import * as ts from "./ts-ast.js";
 import { walk, findIncludeCalls, type WalkOptions, type ClassInfo } from "./walker.js";
 import { pluralize, underscore } from "@blazetrails/activesupport";
 import { synthesizeDeclares } from "./synthesize.js";
-import { tsApi } from "./ts-api.js";
 import { classKey, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
@@ -129,7 +128,7 @@ export function virtualize(
   fileName: string,
   options: VirtualizeOptions = {},
 ): VirtualizeResult {
-  const sf = tsApi().createSourceFile(fileName, originalText);
+  const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, options);
   const { superNameOf: inFileSuperNameOf, ancestorsOf } = buildInheritance(classes);
   const superNameOf: ReadonlyMap<string, string> = (() => {
