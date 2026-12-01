@@ -1,0 +1,77 @@
+first:
+  room: designers
+  creator: jason
+  client_message_id: "0001"
+  created_at: <%= ActiveSupport.Duration.hours(1).ago() %>
+
+second:
+  room: designers
+  creator: david
+  client_message_id: "0002"
+  created_at: <%= ActiveSupport.Duration.minutes(36).ago() %>
+
+third:
+  room: designers
+  creator: jz
+  client_message_id: "0003"
+  created_at: <%= ActiveSupport.Duration.minutes(7).ago() %>
+
+fourth:
+  room: watercooler
+  creator: jz
+  client_message_id: "0004"
+  created_at: <%= ActiveSupport.Duration.minutes(30).ago() %>
+
+fifth:
+  room: watercooler
+  creator: jason
+  client_message_id: "0005"
+  created_at: <%= ActiveSupport.Duration.minutes(29).ago() %>
+
+sixth:
+  room: watercooler
+  creator: david
+  client_message_id: "0006"
+  created_at: <%= ActiveSupport.Duration.minutes(27).ago() %>
+
+seventh:
+  room: watercooler
+  creator: jason
+  client_message_id: "0007"
+  created_at: <%= ActiveSupport.Duration.minutes(26).ago() %>
+
+eighth:
+  room: watercooler
+  creator: jz
+  client_message_id: "0008"
+  created_at: <%= ActiveSupport.Duration.minutes(25).ago() %>
+
+ninth:
+  room: watercooler
+  creator: jz
+  client_message_id: "0009"
+  created_at: <%= ActiveSupport.Duration.minutes(24).ago() %>
+
+tenth:
+  room: watercooler
+  creator: david
+  client_message_id: "0010"
+  created_at: <%= ActiveSupport.Duration.minutes(23).ago() %>
+
+eleventh:
+  room: watercooler
+  creator: jason
+  client_message_id: "0011"
+  created_at: <%= ActiveSupport.Duration.minutes(22).ago() %>
+
+twelfth:
+  room: watercooler
+  creator: jason
+  client_message_id: "0012"
+  created_at: <%= ActiveSupport.Duration.minutes(21).ago() %>
+
+thirteenth:
+  room: watercooler
+  creator: jz
+  client_message_id: "0013"
+  created_at: <%= ActiveSupport.Duration.minutes(5).ago() %>
