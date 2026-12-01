@@ -8,10 +8,7 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["vite/client"],
-    "paths": {
-      "@blazetrails/trails-tsc/plugins/tse": ["../../trails-tsc/dist/plugins/tse.d.ts"]
-    }
+    "types": ["vite/client"]
   },
   "include": [
     "src",

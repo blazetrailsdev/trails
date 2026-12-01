@@ -19,3 +19,4 @@ export {
 
 export type { LineDelta, TscPlugin, VirtualizeOutput } from "@blazetrails/tsc-core";
 export { remapLine } from "@blazetrails/tsc-core";
+export { typecheck, type TypecheckOptions, type TypecheckResult } from "./cli.js";
