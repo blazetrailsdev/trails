@@ -10,6 +10,10 @@ export class Message extends Base {
     this.hasRichText("content");
   }
 }
+export interface Message {
+  constructor: typeof Message;
+}
+
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
     withRichTextContent(this: import("@blazetrails/activerecord").Relation<Message, boolean> | import("@blazetrails/activerecord").CollectionProxy<Message>): import("@blazetrails/activerecord").Relation<Message>;

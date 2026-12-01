@@ -5,6 +5,7 @@ import { buildViews } from "../../lib/build-views.js";
 import { buildOpenapi } from "../../lib/plugins/openapi.js";
 
 const fixture = getPath().resolve(import.meta.dirname, "fixtures/declare-free");
+const outsideApp = getPath().resolve(import.meta.dirname, "fixtures/model-outside-app");
 
 function routes(): RouteSet {
   const set = new RouteSet();
@@ -17,8 +18,10 @@ function routes(): RouteSet {
 describe("declare-free models", () => {
   afterEach(async () => {
     delete (TopLevel as { Trails?: unknown }).Trails;
-    for (const dir of ["tmp", ".trails"]) {
-      await getFs().rm!(getPath().join(fixture, dir), { recursive: true, force: true });
+    for (const root of [fixture, outsideApp]) {
+      for (const dir of ["tmp", ".trails"]) {
+        await getFs().rm!(getPath().join(root, dir), { recursive: true, force: true });
+      }
     }
   });
 
@@ -32,6 +35,25 @@ describe("declare-free models", () => {
       },
     } as never;
     const { document } = await buildOpenapi({ cwd: fixture });
+    const schemas = (document as { components?: { schemas: Record<string, unknown> } }).components
+      ?.schemas;
+    expect(Object.values(schemas ?? {})).toEqual([
+      expect.objectContaining({
+        properties: { id: { type: "number" }, title: { type: ["string", "null"] } },
+      }),
+    ]);
+  });
+
+  it("types a component from a model outside app/ through the project's root files", async () => {
+    const set = routes();
+    TopLevel.Trails = {
+      application: {
+        initialized: () => true,
+        reloadRoutesUnlessLoaded: async () => true,
+        routes: () => set,
+      },
+    } as never;
+    const { document } = await buildOpenapi({ cwd: outsideApp });
     const schemas = (document as { components?: { schemas: Record<string, unknown> } }).components
       ?.schemas;
     expect(Object.values(schemas ?? {})).toEqual([

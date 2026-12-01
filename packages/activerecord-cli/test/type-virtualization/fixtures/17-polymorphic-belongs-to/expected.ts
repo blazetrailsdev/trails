@@ -6,5 +6,6 @@ export class Comment extends Base {
 export interface Comment {
   get commentable(): Base | null | Promise<Base | null>;
   set commentable(value: Base | null);
+  constructor: typeof Comment;
 }
 

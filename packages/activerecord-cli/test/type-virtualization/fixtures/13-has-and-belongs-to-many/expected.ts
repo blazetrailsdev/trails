@@ -5,3 +5,7 @@ export class Post extends Base {
     this.hasAndBelongsToMany("tags");
   }
 }
+export interface Post {
+  constructor: typeof Post;
+}
+

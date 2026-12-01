@@ -5,6 +5,6 @@
     "rootDir": "."
   },
   "include": ["test"],
-  "exclude": ["test/plugins/fixtures/declare-free"],
+  "exclude": ["test/plugins/fixtures/declare-free", "test/plugins/fixtures/model-outside-app"],
   "references": [{ "path": "./tsconfig.json" }, { "path": "../actionpack" }]
 }
