@@ -41,6 +41,25 @@ const blocks = [
   },
 ];
 
+const openapi = {
+  controller: `class PostsController extends ApplicationController {
+  async show(): Promise<void> {
+    const post = await Post.find(this.params.expect("id"));
+    await this.render({
+      json: post.asJson({ only: ["id", "title"] }),
+    });
+  }
+}`,
+  client: `import { api } from "~/api.generated";
+
+const { body: post } = await api.posts.show({ id: 1 });
+
+post.title;
+//   ^? string
+post.draftNotes;
+//   ^ not in the response, so not in the type`,
+};
+
 const HERO = path.join(EXAMPLE_ROOT, "hero");
 
 async function heroPane(file: string, source: string, lang: string) {
@@ -103,6 +122,10 @@ export async function load() {
     hero: {
       check: await heroPane("app/controllers/posts-controller.ts", "posts-controller.ts", "ts"),
       view: await heroPane("app/views/post-mailer/published.html.tse", "published.html.tse", "erb"),
+    },
+    openapi: {
+      controller: await codeToHtml(openapi.controller, { lang: "ts", theme: "github-dark" }),
+      client: await codeToHtml(openapi.client, { lang: "ts", theme: "github-dark" }),
     },
     blocks: await Promise.all(
       blocks.map(async ({ lang, ...rest }) => ({
