@@ -55,46 +55,50 @@ export function tsParser(): Parser {
   return parser ?? tsApi();
 }
 
-interface Bindings {
-  SyntaxKind: typeof SyntaxKind;
-  getLeadingCommentRanges: typeof getLeadingCommentRanges;
-  isArrayLiteralExpression: typeof isArrayLiteralExpression;
-  isArrowFunction: typeof isArrowFunction;
-  isBinaryExpression: typeof isBinaryExpression;
-  isBlock: typeof isBlock;
-  isCallExpression: typeof isCallExpression;
-  isClassDeclaration: typeof isClassDeclaration;
-  isClassStaticBlockDeclaration: typeof isClassStaticBlockDeclaration;
-  isEnumDeclaration: typeof isEnumDeclaration;
-  isExportAssignment: typeof isExportAssignment;
-  isExportDeclaration: typeof isExportDeclaration;
-  isExpressionStatement: typeof isExpressionStatement;
-  isExpressionWithTypeArguments: typeof isExpressionWithTypeArguments;
-  isFunctionDeclaration: typeof isFunctionDeclaration;
-  isFunctionExpression: typeof isFunctionExpression;
-  isIdentifier: typeof isIdentifier;
-  isImportDeclaration: typeof isImportDeclaration;
-  isImportEqualsDeclaration: typeof isImportEqualsDeclaration;
-  isInterfaceDeclaration: typeof isInterfaceDeclaration;
-  isModuleBlock: typeof isModuleBlock;
-  isModuleDeclaration: typeof isModuleDeclaration;
-  isNamedImports: typeof isNamedImports;
-  isNamespaceImport: typeof isNamespaceImport;
-  isNoSubstitutionTemplateLiteral: typeof isNoSubstitutionTemplateLiteral;
-  isNumericLiteral: typeof isNumericLiteral;
-  isObjectLiteralExpression: typeof isObjectLiteralExpression;
-  isPrefixUnaryExpression: typeof isPrefixUnaryExpression;
-  isPropertyAccessExpression: typeof isPropertyAccessExpression;
-  isPropertyAssignment: typeof isPropertyAssignment;
-  isPropertyDeclaration: typeof isPropertyDeclaration;
-  isSourceFile: typeof isSourceFile;
-  isStringLiteral: typeof isStringLiteral;
-  isStringLiteralLikeNode: typeof isStringLiteralLikeNode;
-  isTypeAliasDeclaration: typeof isTypeAliasDeclaration;
-  isVariableStatement: typeof isVariableStatement;
-  createScanner: typeof createScanner;
-  parser: Parser | undefined;
+function current() {
+  return {
+    SyntaxKind,
+    getLeadingCommentRanges,
+    isArrayLiteralExpression,
+    isArrowFunction,
+    isBinaryExpression,
+    isBlock,
+    isCallExpression,
+    isClassDeclaration,
+    isClassStaticBlockDeclaration,
+    isEnumDeclaration,
+    isExportAssignment,
+    isExportDeclaration,
+    isExpressionStatement,
+    isExpressionWithTypeArguments,
+    isFunctionDeclaration,
+    isFunctionExpression,
+    isIdentifier,
+    isImportDeclaration,
+    isImportEqualsDeclaration,
+    isInterfaceDeclaration,
+    isModuleBlock,
+    isModuleDeclaration,
+    isNamedImports,
+    isNamespaceImport,
+    isNoSubstitutionTemplateLiteral,
+    isNumericLiteral,
+    isObjectLiteralExpression,
+    isPrefixUnaryExpression,
+    isPropertyAccessExpression,
+    isPropertyAssignment,
+    isPropertyDeclaration,
+    isSourceFile,
+    isStringLiteral,
+    isStringLiteralLikeNode,
+    isTypeAliasDeclaration,
+    isVariableStatement,
+    createScanner,
+    parser,
+  };
 }
+
+type Bindings = ReturnType<typeof current>;
 
 function seat(b: Bindings): void {
   SyntaxKind = b.SyntaxKind;
@@ -140,46 +144,7 @@ function seat(b: Bindings): void {
 /** @noRailsEquivalent PERMANENT */
 export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
   const t = typescript as unknown as typeof Ast;
-  const previous: Bindings = {
-    SyntaxKind,
-    getLeadingCommentRanges,
-    isArrayLiteralExpression,
-    isArrowFunction,
-    isBinaryExpression,
-    isBlock,
-    isCallExpression,
-    isClassDeclaration,
-    isClassStaticBlockDeclaration,
-    isEnumDeclaration,
-    isExportAssignment,
-    isExportDeclaration,
-    isExpressionStatement,
-    isExpressionWithTypeArguments,
-    isFunctionDeclaration,
-    isFunctionExpression,
-    isIdentifier,
-    isImportDeclaration,
-    isImportEqualsDeclaration,
-    isInterfaceDeclaration,
-    isModuleBlock,
-    isModuleDeclaration,
-    isNamedImports,
-    isNamespaceImport,
-    isNoSubstitutionTemplateLiteral,
-    isNumericLiteral,
-    isObjectLiteralExpression,
-    isPrefixUnaryExpression,
-    isPropertyAccessExpression,
-    isPropertyAssignment,
-    isPropertyDeclaration,
-    isSourceFile,
-    isStringLiteral,
-    isStringLiteralLikeNode,
-    isTypeAliasDeclaration,
-    isVariableStatement,
-    createScanner,
-    parser,
-  };
+  const previous = current();
   seat({
     SyntaxKind: t.SyntaxKind,
     getLeadingCommentRanges: t.getLeadingCommentRanges,
