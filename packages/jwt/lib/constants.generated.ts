@@ -12,12 +12,14 @@ import * as m9 from "./jwa.js";
 import * as m10 from "./jwa/ecdsa.js";
 import * as m11 from "./jwa/hmac.js";
 import * as m12 from "./jwa/none.js";
-import * as m13 from "./jwa/signer-context.js";
-import * as m14 from "./jwa/signing-algorithm.js";
-import * as m15 from "./jwa/unsupported.js";
-import * as m16 from "./jwa/verifier-context.js";
-import * as m17 from "./token.js";
-import * as m18 from "./version.js";
+import * as m13 from "./jwa/ps.js";
+import * as m14 from "./jwa/rsa.js";
+import * as m15 from "./jwa/signer-context.js";
+import * as m16 from "./jwa/signing-algorithm.js";
+import * as m17 from "./jwa/unsupported.js";
+import * as m18 from "./jwa/verifier-context.js";
+import * as m19 from "./token.js";
+import * as m20 from "./version.js";
 
 defineConstants([
   [() => m0, "Base64", "JWT::Base64"],
@@ -40,16 +42,18 @@ defineConstants([
   [() => m11, "Hmac", "JWT::JWA::Hmac"],
   [() => m11, "SecurityUtils", "JWT::JWA::Hmac::SecurityUtils"],
   [() => m12, "None", "JWT::JWA::None"],
-  [() => m13, "SignerContext", "JWT::JWA::SignerContext"],
-  [() => m14, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],
-  [() => m15, "Unsupported", "JWT::JWA::Unsupported"],
-  [() => m16, "VerifierContext", "JWT::JWA::VerifierContext"],
+  [() => m13, "Ps", "JWT::JWA::Ps"],
+  [() => m14, "Rsa", "JWT::JWA::Rsa"],
+  [() => m15, "SignerContext", "JWT::JWA::SignerContext"],
+  [() => m16, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],
+  [() => m17, "Unsupported", "JWT::JWA::Unsupported"],
+  [() => m18, "VerifierContext", "JWT::JWA::VerifierContext"],
   [() => m7, "MalformedTokenError", "JWT::MalformedTokenError"],
   [() => m7, "SignatureError", "JWT::SignatureError"],
-  [() => m17, "Token", "JWT::Token"],
+  [() => m19, "Token", "JWT::Token"],
   [() => m7, "TokenError", "JWT::TokenError"],
   [() => m7, "UnsupportedEcdsaCurve", "JWT::UnsupportedEcdsaCurve"],
   [() => m7, "VerificationError", "JWT::VerificationError"],
   [() => m7, "VerificationKeyError", "JWT::VerificationKeyError"],
-  [() => m18, "VERSION", "JWT::VERSION"],
+  [() => m20, "VERSION", "JWT::VERSION"],
 ]);
