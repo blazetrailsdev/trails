@@ -58,9 +58,7 @@ import {
   AutosaveAssociation,
   computePrimaryKey as _computePrimaryKey,
   _ensureNoDuplicateErrors as _autosaveEnsureNoDuplicateErrors,
-  AssociationBuilderExtension,
 } from "./autosave-association.js";
-import { Association as AssociationBuilder } from "./associations/builder/association.js";
 import {
   isValid as validationsIsValid,
   defaultValidationContext,
@@ -2388,7 +2386,6 @@ extend(Base, _StoreClassMethods);
 extend(Base, _AggregationsClassMethods);
 extend(Base, { loadSchemaBang: CounterCache.loadSchemaBang });
 extend(Base, { loadSchemaBang: _EncryptableRecord.loadSchemaBang });
-AssociationBuilder.extensions.push(AssociationBuilderExtension);
 
 for (const [name, fn] of [
   [

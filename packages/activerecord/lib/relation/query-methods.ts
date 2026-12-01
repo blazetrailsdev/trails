@@ -199,7 +199,7 @@ export interface QueryMethodsHost {
   fromClause: FromClause;
   /**
    * @internal
-   * @noRailsEquivalent PERMANENT
+   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
    */
   _fromLimitedIds: [from: object, ids: unknown[]] | null;
   includesValues: AssociationSpec[];

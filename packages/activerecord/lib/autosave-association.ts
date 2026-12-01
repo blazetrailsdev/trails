@@ -14,7 +14,8 @@ import { Rollback } from "./errors.js";
 import { NestedError as AssociationsNestedError } from "./associations/nested-error.js";
 import { associationInstanceGet } from "./associations.js";
 import { hasQueryConstraints, queryConstraintsList } from "./persistence.js";
-import { kernelArray, wrap } from "@blazetrails/activesupport";
+import { included, kernelArray, wrap } from "@blazetrails/activesupport";
+import { Association as BuilderAssociation } from "./associations/builder/association.js";
 
 const VALIDATING_BELONGS_TO_FOR = Symbol.for("blazetrails.validatingBelongsToFor");
 const AUTOSAVING_BELONGS_TO_FOR = Symbol.for("blazetrails.autosavingBelongsToFor");
@@ -310,6 +311,9 @@ export async function saveBelongsToAssociation(
 Object.assign(AutosaveAssociation, {
   reload,
   AssociationBuilderExtension,
+  [included](): void {
+    BuilderAssociation.extensions.push(AssociationBuilderExtension);
+  },
 });
 
 /** @internal */
