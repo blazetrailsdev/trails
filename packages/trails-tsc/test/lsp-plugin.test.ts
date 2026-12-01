@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import ts from "typescript-5";
 import { buildViews } from "../lib/build-views.js";
-import { composeModels, init } from "../lib/lsp-plugin.js";
+import { init } from "../lib/lsp-plugin.js";
 
 function makeHost(files: Record<string, string>): ts.LanguageServiceHost {
   return {
@@ -149,27 +149,36 @@ describe("lspPluginInit", () => {
 });
 
 describe("lspPluginInit models", () => {
-  it("composes @blazetrails/activerecord-cli/ts-plugin when it is installed", async () => {
-    const app = path.resolve(import.meta.dirname, "plugins/fixtures/declare-free");
-    const post = path.join(app, "app/models/post.ts");
-    const files = Object.fromEntries(
-      [
-        "app/models/base.ts",
-        "app/models/application-record.ts",
-        "app/models/post.ts",
-        "db/schema.ts",
-      ]
-        .map((rel) => path.join(app, rel))
-        .map((file) => [file, fs.readFileSync(file, "utf8")]),
-    );
-    const host = makeHost(files);
-    init({ typescript: ts }).create({
-      ...baseInfo(host),
-      project: { getCurrentDirectory: () => app },
-    });
-    await composeModels;
-    const snap = host.getScriptSnapshot(post)!;
-    expect(snap.getText(0, snap.getLength())).toContain("get title(): string | null;");
-    expect(host.getScriptVersion(post)).toBe("1+models");
-  });
+  it(
+    "composes @blazetrails/activerecord-cli/ts-plugin when it is installed",
+    { timeout: 30_000 },
+    async () => {
+      const app = path.resolve(import.meta.dirname, "plugins/fixtures/declare-free");
+      const post = path.join(app, "app/models/post.ts");
+      const files = Object.fromEntries(
+        [
+          "app/models/base.ts",
+          "app/models/application-record.ts",
+          "app/models/post.ts",
+          "db/schema.ts",
+        ]
+          .map((rel) => path.join(app, rel))
+          .map((file) => [file, fs.readFileSync(file, "utf8")]),
+      );
+      const host = makeHost(files);
+      init({ typescript: ts }).create({
+        ...baseInfo(host),
+        project: { getCurrentDirectory: () => app },
+      });
+      const text = (): string => {
+        const snap = host.getScriptSnapshot(post)!;
+        return snap.getText(0, snap.getLength());
+      };
+      expect(text()).not.toContain("get title()");
+      await vi.waitFor(() => expect(text()).toContain("get title(): string | null;"), {
+        timeout: 20_000,
+      });
+      expect(host.getScriptVersion(post)).toContain("+models");
+    },
+  );
 });

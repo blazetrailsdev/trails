@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import ts from "typescript-5";
-import { init } from "../../lib/ts-plugin.js";
+import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
+import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
+import { parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
 
 const app = new URL("../../../../examples/twitter-clone/", import.meta.url).pathname.replace(
   /\/$/u,
@@ -54,5 +56,78 @@ describe("activerecord-cli ts-plugin", () => {
     const text = ts.displayPartsToString(info?.displayParts);
     expect(text).toContain("Tweet.body");
     expect(text).toMatch(/: string \| null/u);
+  });
+});
+
+describe("activerecord-cli ts-plugin inputs", () => {
+  it("re-reads a model after db/schema.ts changes", () => {
+    const model = "/app/app/models/post.ts";
+    const schemaFile = "/app/db/schema.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      [schemaFile]:
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const versions: Record<string, number> = { [model]: 1, [schemaFile]: 1 };
+    const host = {
+      getScriptFileNames: () => Object.keys(files),
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+    } as unknown as ts.LanguageServiceHost;
+    init({ typescript: ts }).create({
+      languageService: {} as ts.LanguageService,
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const before = host.getScriptVersion(model);
+    const text = (): string => {
+      const snap = host.getScriptSnapshot(model)!;
+      return snap.getText(0, snap.getLength());
+    };
+    expect(text()).toContain("get title()");
+    files[schemaFile] = files[schemaFile].replace('t.string("title")', 't.string("headline")');
+    versions[schemaFile] = 2;
+    expect(host.getScriptVersion(model)).not.toBe(before);
+    expect(text()).toContain("get headline()");
+    expect(text()).not.toContain("get title()");
+  });
+
+  it("reads a model extending an aliased Base and ignores extends clauses in strings", () => {
+    const files = new Map([
+      [
+        "/app/app/models/post.ts",
+        'import { Base as Record } from "@blazetrails/activerecord";\nexport class Post extends Record {}\nconst note = "class Fake extends Base {}";\n',
+      ],
+    ]);
+    const plugin = appModelsPlugin(ts, files);
+    expect([...plugin.models]).toEqual(["/app/app/models/post.ts"]);
+  });
+
+  it("virtualizes every electron-writebook model the same under TypeScript 5 and 7", () => {
+    const app = new URL("../../../../examples/electron-writebook/", import.meta.url).pathname;
+    const files = new Map(
+      ts.sys.readDirectory(`${app}app/models`, [".ts"]).map((f) => [f, ts.sys.readFile(f)!]),
+    );
+    const schema = { path: `${app}db/schema.ts`, text: ts.sys.readFile(`${app}db/schema.ts`)! };
+    const ts5 = appModelsPlugin(ts, files, schema);
+    const registry = new Map<string, string>();
+    for (const file of ts5.models) {
+      for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) registry.set(m[1], file);
+    }
+    const ts7 = createArModelsPlugin({
+      baseNames: ["Base", ...registry.keys()],
+      modelRegistry: registry,
+      schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
+    });
+    expect(ts5.models.size).toBe(11);
+    for (const file of ts5.models) {
+      expect(ts5.virtualize(file, files.get(file)!)?.ts).toBe(
+        ts7.virtualize(file, files.get(file)!)?.ts,
+      );
+    }
   });
 });
