@@ -3,6 +3,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Associations } from "../namespaces.js";
 import type { Base } from "../base.js";
 import { DeleteRestrictionError } from "./errors.js";
@@ -11,12 +12,18 @@ import { kernelArray } from "@blazetrails/activesupport";
 import { ForeignAssociation } from "./foreign-association.js";
 import { SingularAssociation } from "./singular-association.js";
 import { queryConstraintsList } from "../persistence.js";
-import { assertAssignedSynchronously, type PermittedAttributes } from "@blazetrails/activemodel";
+import type { PermittedAttributes } from "@blazetrails/activemodel";
 
 export class HasOneAssociation extends SingularAssociation {
   /** @noRailsEquivalent CONVERGEABLE base-constructor-assigns-associations-through-writer */
-  syncWrite(record: Base | null): void {
-    assertAssignedSynchronously(this.replace(record, false), `${this.reflection.name}=`);
+  override syncWrite(record: Base | null): void {
+    if (record) this.raiseOnTypeMismatchBang(record);
+    if (this.owner.isPersisted()) {
+      throw new RuntimeError(
+        `${this.reflection.name}= cannot assign this attribute synchronously; use \`await record.setAttributes(...)\` instead.`,
+      );
+    }
+    super.syncWrite(record);
   }
 
   async handleDependency(): Promise<void> {

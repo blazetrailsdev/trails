@@ -4,7 +4,7 @@ import { Association } from "./association.js";
 import { exceptBang, kernelArray } from "@blazetrails/activesupport";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RecordInvalid } from "../validations.js";
-import { awaitingAssignment } from "@blazetrails/activemodel";
+import { assertAssignedSynchronously, awaitingAssignment } from "@blazetrails/activemodel";
 
 export class SingularAssociation extends Association<Base> {
   override reset(): void {
@@ -14,6 +14,11 @@ export class SingularAssociation extends Association<Base> {
 
   writer(record: Base | null): Base | null | Promise<Base | null> {
     return this.replace(record);
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE base-constructor-assigns-associations-through-writer */
+  syncWrite(record: Base | null): void {
+    assertAssignedSynchronously(this.replace(record, false), `${this.reflection.name}=`);
   }
 
   /**

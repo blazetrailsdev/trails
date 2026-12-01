@@ -3,7 +3,10 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll } from "vitest";
 import { CollectionAssociation } from "../../../lib/associations/collection-association.js";
 import { RecordNotFound } from "../../../lib/index.js";
-import { CollectionIdsAssignmentError } from "../../../lib/associations/errors.js";
+import {
+  CollectionIdsAssignmentError,
+  CollectionPersistedAssignmentError,
+} from "../../../lib/associations/errors.js";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
 import { Comment } from "../../models/comment.js";
@@ -52,7 +55,7 @@ describe("CollectionAwaitableWriters", () => {
     const post = await Post.create({ title: "t", body: "b" });
     expect(() => {
       (author as unknown as { posts: unknown }).posts = [post];
-    }).toThrow(TypeError);
+    }).toThrow(CollectionPersistedAssignmentError);
     expect(postsOf(author)).toBeDefined();
   });
 

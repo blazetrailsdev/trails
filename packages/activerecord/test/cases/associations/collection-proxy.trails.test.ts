@@ -8,7 +8,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Time as RubyTime } from "@blazetrails/date";
 import { describe, it, expect } from "vitest";
-import { Base, RecordNotFound } from "../../../lib/index.js";
+import { Base, CollectionPersistedAssignmentError, RecordNotFound } from "../../../lib/index.js";
 import { Relation } from "../../../lib/relation.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import "../../support/canonical-model-index.js";
@@ -343,7 +343,7 @@ describe("CollectionProxy — array-likeness (Phase R.1)", () => {
     });
     expect(() => {
       (author as any).posts = [replacement];
-    }).toThrow(TypeError);
+    }).toThrow(CollectionPersistedAssignmentError);
     await author.posts.replace([replacement]);
     const reader = (author as any).posts;
     expect(reader.target.length).toBe(1);
