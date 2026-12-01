@@ -6,6 +6,7 @@ import {
   aryCount,
   rbAryReplace,
   aryReject,
+  ARRAY_METHOD_TABLE,
   rbFArray,
   toH,
   aryDelete,
@@ -34,6 +35,7 @@ import {
   sortByBang,
 } from "../lib/array.js";
 import { Range } from "../lib/range.js";
+import { Enumerable } from "../lib/enumerable.js";
 import type { Enumerator } from "../lib/enumerator.js";
 import { rbFSend, rbObjId, rbObjRespondTo } from "../lib/object.js";
 import { byteslice } from "../lib/string/byte-methods.js";
@@ -855,5 +857,62 @@ describe("Array#size and Array#count through the method table", () => {
     expect(rbFSend([1, 2, 3], "size")).toBe(3);
     expect(rbFSend([1, 2, 2], "count")).toBe(3);
     expect(rbFSend([1, 2, 2], "count", 2)).toBe(2);
+  });
+  it("answers every Enumerable-module name as the module does over each", () => {
+    const a = [3, 1, 2, 1];
+    const each = (block: (i: unknown) => void): void => a.forEach((i) => block(i));
+    const lt3 = (i: number): boolean => i < 3;
+    const sends: [string, ...unknown[]][] = [
+      ["first"],
+      ["first", 2],
+      ["take", 2],
+      ["takeWhile", (i: number) => i > 1],
+      ["drop", 1],
+      ["isAny", lt3],
+      ["isNone", lt3],
+      ["isOne", 3],
+      ["sum"],
+      ["sum", 10],
+      ["select", lt3],
+      ["findAll", lt3],
+      ["grep", Number],
+      ["groupBy", lt3],
+      ["tally"],
+      ["filterMap", (i: number) => (i < 3 ? i * 2 : null)],
+      ["toH", (i: number) => [String(i), i]],
+    ];
+    const module = Enumerable.prototype as unknown as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
+    for (const [mid, ...args] of sends) {
+      expect(Object.hasOwn(ARRAY_METHOD_TABLE, mid), mid).toBe(true);
+      expect(rbObjRespondTo(a, mid), mid).toBe(true);
+      expect(rbFSend(a, mid, ...args), mid).toEqual(module[mid].call({ each }, ...args));
+    }
+    const slices: number[][] = [];
+    expect(rbFSend(a, "eachSlice", 3, (slice: number[]) => slices.push(slice))).toBe(a);
+    expect(slices).toEqual([[3, 1, 2], [1]]);
+    expect(rbFSend([], "first")).toBeNull();
+    expect(() => rbFSend(a, "first", -1)).toThrow("negative array size");
+  });
+
+  it("answers respond_to? for every name a send finds in the table", () => {
+    for (const mid of Object.keys(ARRAY_METHOD_TABLE)) {
+      expect(rbObjRespondTo([1], mid), mid).toBe(true);
+    }
+  });
+
+  it("leaves an own member and a subclass's method ahead of the table", () => {
+    const m = "abc".match(/b/)!;
+    expect(rbFSend(m, "index")).toBe(1);
+    class Stack extends Array<number> {
+      first(): string {
+        return "top";
+      }
+    }
+    expect(rbFSend(Stack.from([1, 2]), "first")).toBe("top");
+    expect(rbFSend(Stack.from([1, 2]), "size")).toBe(2);
+    expect(rbFSend([1, 2], "length")).toBe(2);
   });
 });

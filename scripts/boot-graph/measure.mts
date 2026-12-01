@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { ratchet, type Marks } from "./marks.ts";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +15,7 @@ const RC_DIST = join(ROOT, "packages/ruby-compat/dist");
 const BASELINE = join(HERE, "baseline.json");
 const SCC_MAP = join(HERE, "scc-map.json");
 const MIN_NODE = 24;
+const SUBPATHS = ["range", "rb-equal", "hash"];
 
 interface Measurement {
   entry: string;
@@ -181,7 +183,7 @@ async function sccMap() {
   };
 }
 
-async function rcLoaded(modules: Set<string>): Promise<number> {
+async function rcLoadedBy(modules: Set<string>): Promise<number> {
   const dir = await mkdtemp(join(tmpdir(), "boot-graph-union-"));
   const entry = join(dir, "union.mjs");
   try {
@@ -236,12 +238,23 @@ async function unionTarget(app: Measurement, map: Awaited<ReturnType<typeof sccM
     }
   }
   return {
-    target: await rcLoaded(modules),
+    target: await rcLoadedBy(modules),
     withWholeBarrelImports: wholeBarrel.size
-      ? await rcLoaded(new Set([...modules, "index.js"]))
-      : await rcLoaded(modules),
+      ? await rcLoadedBy(new Set([...modules, "index.js"]))
+      : await rcLoadedBy(modules),
     wholeBarrelImports: [...wholeBarrel].sort(),
   };
+}
+
+interface Baseline {
+  app: string;
+  total: number;
+  packages: Record<string, number>;
+  rubyCompatTarget: number;
+  rubyCompatTargetWithWholeBarrelImports: number;
+  wholeBarrelImports: string[];
+  appTarget: number;
+  rubyCompatMarks?: Marks;
 }
 
 async function main(): Promise<void> {
@@ -270,7 +283,11 @@ async function main(): Promise<void> {
   const union = await unionTarget(app, map);
   const rcTarget = union.target;
   const rcLoaded = app.packages["ruby-compat"]?.loaded ?? 0;
-  const baseline = {
+  const measured: Marks = { largestCycle: map.sccs[0]?.size ?? 0 };
+  for (const sub of SUBPATHS) measured[`/${sub}`] = await rcLoadedBy(new Set([`${sub}.js`]));
+  const committed = JSON.parse(await readFile(BASELINE, "utf8")) as Baseline;
+  const { marks, rises } = ratchet(committed.rubyCompatMarks ?? {}, measured);
+  const baseline: Baseline = {
     app: APP_ENTRY,
     total: app.total,
     packages: Object.fromEntries(Object.entries(app.packages).map(([p, v]) => [p, v.loaded])),
@@ -278,7 +295,24 @@ async function main(): Promise<void> {
     rubyCompatTargetWithWholeBarrelImports: union.withWholeBarrelImports,
     wholeBarrelImports: union.wholeBarrelImports,
     appTarget: app.total - (rcLoaded - rcTarget),
+    rubyCompatMarks: marks,
   };
+  console.log(
+    `\nruby-compat marks (only-shrink): ` +
+      Object.entries(measured)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(", "),
+  );
+  if (rises.length) {
+    console.error(
+      `\nA ruby-compat mark rose; marks only shrink and --write does not raise one:\n  ` +
+        rises.join("\n  ") +
+        "\nlargestCycle is the biggest strongly connected component in scc-map.json; " +
+        "/<subpath> is the ruby-compat modules importing that subpath alone loads. " +
+        "Remove the new import edge, or make it an `import type`.",
+    );
+    process.exitCode = 1;
+  }
   console.log(
     `\nruby-compat target (union of owning modules the app's consumers import): ${rcTarget}` +
       `; derived full-app target: ${baseline.appTarget}` +
@@ -292,7 +326,6 @@ async function main(): Promise<void> {
     return;
   }
 
-  const committed = JSON.parse(await readFile(BASELINE, "utf8")) as typeof baseline;
   const diffs: string[] = [];
   for (const pkg of new Set([
     ...Object.keys(committed.packages),
@@ -308,6 +341,7 @@ async function main(): Promise<void> {
     "rubyCompatTargetWithWholeBarrelImports",
     "appTarget",
     "wholeBarrelImports",
+    "rubyCompatMarks",
   ] as const) {
     const was = JSON.stringify(committed[key]);
     const now = JSON.stringify(baseline[key]);

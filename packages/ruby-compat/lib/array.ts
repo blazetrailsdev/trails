@@ -4,7 +4,26 @@ import { rbHash } from "./rb-hash.js";
 import { ArgumentError } from "./argument-error.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { Hash } from "./hash.js";
-import { count as enumCount, eachCons, find, partition, sortBy } from "./enumerable.js";
+import {
+  Enumerable,
+  count as enumCount,
+  drop,
+  eachCons,
+  eachSlice,
+  filterMap,
+  find,
+  findAll,
+  grep,
+  groupBy,
+  isAny,
+  isNone,
+  isOne,
+  partition,
+  sortBy,
+  sum,
+  takeWhile,
+  tally,
+} from "./enumerable.js";
 import { rbBigNorm, rbPlus } from "./numeric.js";
 import { NoMethodError } from "./no-method-error.js";
 import {
@@ -1460,7 +1479,8 @@ type Block = (...args: unknown[]) => unknown;
  * (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/relation/delegation.rb:98-103`)
  * and by `include Enumerable`
  * (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/relation.rb:67`).
- * A name the ported `Enumerable` module answers is not repeated here. `-`, `|` and `&` go by the method Ruby
+ * A name the ported `Enumerable` module answers is repeated here, so an Array
+ * send finds it without building an `each` receiver. `-`, `|` and `&` go by the method Ruby
  * also names them (`difference`, `union`, `intersection`) and `+` is `plus`;
  * a block is a trailing `rbObjIsProc` function, and with no block an
  * entry answers a copy of the Array its enumerator would yield. A package
@@ -1563,4 +1583,39 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
     block ? eachCons(self, n, (cons) => block(cons)) : eachCons(self, n),
   /** `Enumerable#to_set` (`vendor/ruby/v3.3.11/prelude.rb:28`). */
   toSet: (self) => new Set(self),
+  /** `rb_ary_first` (`vendor/ruby/v3.3.11/array.c:1888`). */
+  first: (self, ...argv: [number?]) =>
+    argv.length === 0 ? first(self) : rbAryFirst(self, argv[0]!),
+  /** `rb_ary_take` (`vendor/ruby/v3.3.11/array.c:7532`). */
+  take: (self, n: number) => take(self, n),
+  /** `rb_ary_take_while` (`vendor/ruby/v3.3.11/array.c:7565`). */
+  takeWhile: (self, block: Block) => takeWhile(self, block),
+  /** `rb_ary_drop` (`vendor/ruby/v3.3.11/array.c:7594`). */
+  drop: (self, n: number) => drop(self, n),
+  /** `rb_ary_any_p` (`vendor/ruby/v3.3.11/array.c:7677`). */
+  isAny: (self, ...argv: unknown[]) => isAny(self, ...argv),
+  /** `rb_ary_none_p` (`vendor/ruby/v3.3.11/array.c:7800`). */
+  isNone: (self, ...argv: unknown[]) => isNone(self, ...argv),
+  /** `rb_ary_one_p` (`vendor/ruby/v3.3.11/array.c:7864`). */
+  isOne: (self, ...argv: unknown[]) => isOne(self, ...argv),
+  /** `rb_ary_sum` (`vendor/ruby/v3.3.11/array.c:7985`). */
+  sum: (self, ...argv: unknown[]) => sum(self, ...argv),
+  /** `rb_ary_select` (`vendor/ruby/v3.3.11/array.c:3802`). */
+  select: (self, block?: Block) => findAll(self, block),
+  /** `enum_find_all` (`vendor/ruby/v3.3.11/enum.c:509`). */
+  findAll: (self, block?: Block) => findAll(self, block),
+  /** `rb_ary_to_h` (`vendor/ruby/v3.3.11/array.c:2988`), answering the plain object `Enumerable#toH` does. */
+  toH: (self, block?: Block) =>
+    Enumerable.prototype.toH.call({ each: (i: Block) => self.forEach((e) => i(e)) }, block),
+  /** `enum_grep` (`vendor/ruby/v3.3.11/enum.c:173`). */
+  grep: (self, pat: unknown, block?: Block) => grep(self, pat, block),
+  /** `enum_group_by` (`vendor/ruby/v3.3.11/enum.c:1157`). */
+  groupBy: (self, block?: Block) => groupBy(self, block),
+  /** `enum_tally` (`vendor/ruby/v3.3.11/enum.c:1229`). */
+  tally: (self) => tally(self),
+  /** `enum_filter_map` (`vendor/ruby/v3.3.11/enum.c:550`). */
+  filterMap: (self, block: Block) => filterMap(self, block),
+  /** `enum_each_slice` (`vendor/ruby/v3.3.11/enum.c:3166`). */
+  eachSlice: (self, n: number, block?: Block) =>
+    block ? eachSlice(self, n, block) : eachSlice(self, n),
 } satisfies Record<string, ArrayMethod>);

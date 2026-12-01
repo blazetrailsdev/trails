@@ -1016,6 +1016,7 @@ jobs:
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
+          scripts/boot-graph-marks.test.ts
           scripts/ruby-compat-leaf.test.ts
           scripts/ruby-compat-entry-modules.test.ts
           scripts/actionview-test-case-dist.test.ts
