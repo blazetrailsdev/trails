@@ -41,24 +41,14 @@ const blocks = [
   },
 ];
 
-const openapi = {
-  controller: `class PostsController extends ApplicationController {
-  async show(): Promise<void> {
-    const post = await Post.find(this.params.expect("id"));
-    await this.render({
-      json: post.asJson({ only: ["id", "title"] }),
-    });
-  }
-}`,
-  client: `import { api } from "~/api.generated";
+const OPENAPI_CONTROLLER = "app/controllers/feeds-controller.ts";
+const OPENAPI_CLIENT = `import { api } from "~/api.generated";
 
-const { body: post } = await api.posts.show({ id: 1 });
+const { body: posts } = await api.feeds.show();
 
-post.title;
-//   ^? string
-post.draftNotes;
-//   ^ not in the response, so not in the type`,
-};
+for (const post of posts) {
+  console.log(post.title);
+}`;
 
 const HERO = path.join(EXAMPLE_ROOT, "hero");
 
@@ -109,6 +99,15 @@ function withError(
   });
 }
 
+async function exampleHtml(file: string, lang: string) {
+  return codeToHtml(
+    (await fs.readFile(path.join(EXAMPLE_ROOT, file), "utf8"))
+      .replace(/^(import [^;]*;\n)+\n?/, "")
+      .trimEnd(),
+    { lang, theme: "github-dark" },
+  );
+}
+
 export async function load() {
   const parity = await loadParity();
   const { version } = JSON.parse(
@@ -124,20 +123,17 @@ export async function load() {
       view: await heroPane("app/views/post-mailer/published.html.tse", "published.html.tse", "erb"),
     },
     openapi: {
-      controller: await codeToHtml(openapi.controller, { lang: "ts", theme: "github-dark" }),
-      client: await codeToHtml(openapi.client, { lang: "ts", theme: "github-dark" }),
+      href: `${GITHUB_REPO}/blob/${parity.buildRef}/${EXAMPLE}/${OPENAPI_CONTROLLER}`,
+      file: OPENAPI_CONTROLLER,
+      controller: await exampleHtml(OPENAPI_CONTROLLER, "ts"),
+      client: await codeToHtml(OPENAPI_CLIENT, { lang: "ts", theme: "github-dark" }),
     },
     blocks: await Promise.all(
       blocks.map(async ({ lang, ...rest }) => ({
         ...rest,
         body: rest.body.split("`"),
         href: `${GITHUB_REPO}/blob/${parity.buildRef}/${EXAMPLE}/${rest.file}`,
-        html: await codeToHtml(
-          (await fs.readFile(path.join(EXAMPLE_ROOT, rest.file), "utf8"))
-            .replace(/^(import [^;]*;\n)+\n?/, "")
-            .trimEnd(),
-          { lang, theme: "github-dark" },
-        ),
+        html: await exampleHtml(rest.file, lang),
       })),
     ),
   };

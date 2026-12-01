@@ -130,11 +130,11 @@
       <p class="intro"><strong>trails writes your OpenAPI spec from the types you already have.</strong> No schema to maintain by hand, and none recorded from test traffic.</p>
       <div class="pair">
         <div class="code">
-          <div class="file">app/controllers/posts-controller.ts</div>
+          <a class="file" href={data.openapi.href}>examples/homepage/{data.openapi.file}</a>
           {@html data.openapi.controller}
         </div>
         <div class="code">
-          <div class="file">app/javascript/posts.ts</div>
+          <div class="file">app/javascript/feed.ts</div>
           {@html data.openapi.client}
         </div>
       </div>
@@ -278,7 +278,7 @@
   .block p { font-size: 21px; line-height: 26px; margin: 0 auto; max-width: 500px; }
 
   .api { padding-top: 0; padding-bottom: 0; }
-  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 2.5rem; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; margin-top: 2.5rem; }
 
   .start { padding: 90px 24px; }
   .cards { display: grid; grid-template-columns: repeat(2, 340px); justify-content: center; gap: 30px; margin-top: 40px; }
