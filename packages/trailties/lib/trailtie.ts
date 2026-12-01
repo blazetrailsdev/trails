@@ -1,5 +1,10 @@
 import "./constants.trailtie.generated.js";
-import { DescendantsTracker, moduleParents, underscore } from "@blazetrails/activesupport";
+import {
+  DescendantsTracker,
+  _deleteSubclass,
+  moduleParents,
+  underscore,
+} from "@blazetrails/activesupport";
 import { DSL } from "@blazetrails/rake";
 import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -214,14 +219,17 @@ function eachRegisteredBlock(
 
 /** @noRailsEquivalent PERMANENT */
 export function resetTrailtieRegistry(): () => void {
-  const registry = new Set(DescendantsTracker.descendants(Trailtie));
+  const registry = new Set<typeof Trailtie>([
+    Trailtie,
+    ...(DescendantsTracker.descendants(Trailtie) as Array<typeof Trailtie>),
+  ]);
   const toPrepareBlocks = [...Configuration._toPrepareBlocks];
   const options = { ...Configuration._options };
 
   return () => {
-    DescendantsTracker.clear(
-      DescendantsTracker.descendants(Trailtie).filter((klass) => !registry.has(klass)),
-    );
+    for (const klass of DescendantsTracker.descendants(Trailtie) as Array<typeof Trailtie>) {
+      if (!registry.has(klass)) _deleteSubclass(Object.getPrototypeOf(klass), klass);
+    }
     Configuration._toPrepareBlocks.length = 0;
     Configuration._toPrepareBlocks.push(...toPrepareBlocks);
     for (const key of Object.keys(Configuration._options)) delete Configuration._options[key];
