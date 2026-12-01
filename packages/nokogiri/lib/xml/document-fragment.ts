@@ -24,7 +24,6 @@ export class DocumentFragment extends XmlNode {
   /**
    * @inventedArm createRoot — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
-   * @inventedArm if — CONVERGEABLE html5-document-extends-xml-document-chain
    */
   constructor(
     document: XmlDocument | XmlNode,
