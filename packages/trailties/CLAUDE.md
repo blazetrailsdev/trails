@@ -378,6 +378,13 @@ asserting one (`railties/test/application/configuration_test.rb:2687`,
 `:2698`, `:2723`) is parked as `it.skip` under a `PERMANENT-SKIP:` line citing
 this section. Ruled by the operator on 2026-11-25.
 
+A generator that writes a config file writes the `.ts` module too. solid_cable's
+install generator
+(`vendor/solid_cable/v3.0.12/lib/generators/solid_cable/install/install_generator.rb:8`,
+`template "config/cable.yml"`) writes `config/cable.ts`, which actioncable's
+engine reads, and its `template` call carries `@missingRailsArgs template —
+PERMANENT`. Ruled by the operator on 2026-12-01.
+
 ## A sqlite `db:drop` in a read-only directory fails upstream too (`dbs_test.rb`'s bad permissions)
 
 `test "db:drop failure because bad permissions"`
