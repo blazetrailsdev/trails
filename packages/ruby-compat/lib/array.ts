@@ -5,7 +5,6 @@ import { ArgumentError } from "./argument-error.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { Hash } from "./hash.js";
 import {
-  Enumerable,
   count as enumCount,
   drop,
   eachCons,
@@ -1604,9 +1603,8 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   select: (self, block?: Block) => findAll(self, block),
   /** `enum_find_all` (`vendor/ruby/v3.3.11/enum.c:509`). */
   findAll: (self, block?: Block) => findAll(self, block),
-  /** `rb_ary_to_h` (`vendor/ruby/v3.3.11/array.c:2988`), answering the plain object `Enumerable#toH` does. */
-  toH: (self, block?: Block) =>
-    Enumerable.prototype.toH.call({ each: (i: Block) => self.forEach((e) => i(e)) }, block),
+  /** `rb_ary_to_h` (`vendor/ruby/v3.3.11/array.c:2988`). */
+  toH: (self, block?: (e: unknown) => readonly [unknown, unknown]) => toH(self, block),
   /** `enum_grep` (`vendor/ruby/v3.3.11/enum.c:173`). */
   grep: (self, pat: unknown, block?: Block) => grep(self, pat, block),
   /** `enum_group_by` (`vendor/ruby/v3.3.11/enum.c:1157`). */

@@ -879,7 +879,6 @@ describe("Array#size and Array#count through the method table", () => {
       ["groupBy", lt3],
       ["tally"],
       ["filterMap", (i: number) => (i < 3 ? i * 2 : null)],
-      ["toH", (i: number) => [String(i), i]],
     ];
     const module = Enumerable.prototype as unknown as Record<
       string,
@@ -895,6 +894,14 @@ describe("Array#size and Array#count through the method table", () => {
     expect(slices).toEqual([[3, 1, 2], [1]]);
     expect(rbFSend([], "first")).toBeNull();
     expect(() => rbFSend(a, "first", -1)).toThrow("negative array size");
+    const hash = rbFSend(a, "toH", (i: number) => [String(i), i]) as Hash<string, number>;
+    expect(hash).toBeInstanceOf(Hash);
+    expect(hash.toA()).toEqual([
+      ["3", 3],
+      ["1", 1],
+      ["2", 2],
+    ]);
+    expect(() => rbFSend(a, "toH")).toThrow("wrong element type Integer at 0 (expected array)");
   });
 
   it("answers respond_to? for every name a send finds in the table", () => {
