@@ -395,7 +395,7 @@
     }
   },
   "activerecord": {
-    "rows": 576,
+    "rows": 577,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -466,6 +466,7 @@
       "attribute-methods/serialization.ts::ClassMethods": "ActiveRecord::AttributeMethods::Serialization::ClassMethods",
       "attribute-methods/serialization.ts::ColumnNotSerializableError": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
       "attribute-methods/time-zone-conversion.ts::TimeZoneConverter": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
+      "autosave-association.ts::AssociationBuilderExtension": "ActiveRecord::AutosaveAssociation::AssociationBuilderExtension",
       "callbacks.ts::ClassMethods": "ActiveRecord::Callbacks::ClassMethods",
       "connection-adapters/abstract-adapter.ts::Version": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version",
       "connection-adapters/abstract-mysql-adapter.ts::StatementPool": "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::StatementPool",
