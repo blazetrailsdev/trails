@@ -1025,19 +1025,18 @@ describe("TimeExtCalculationsTest", () => {
     expect(change(twoAm, { hour: 0 }).equals(midnight)).toBe(true);
   });
 
-  it.skip("change preserves fractional seconds on zoned time", () => {
-    // BLOCKED: activesupport-time-new-timezone-object-argument
+  it("change preserves fractional seconds on zoned time", () => {
     withTzDefault("US/Eastern", () => {
-      const time = (RubyTime.new as any)(
+      const time = RubyTime.new(
         2005,
         10,
         30,
         0,
         0,
         new Rational(99, 100),
-        timeZone(),
+        timeZone() as TimeZone,
       ).plus(0);
-      const time2 = change(time, { month: 1 }) as any;
+      const time2 = time.change({ month: 1 });
 
       expect(time.inspect()).toEqual("2005-10-30 00:00:00.99 -0400");
       expect(time2.inspect()).toEqual("2005-01-30 00:00:00.99 -0500");
@@ -2062,8 +2061,7 @@ describe("TimeExtCalculationsTest", () => {
     );
   });
 
-  it.skip("advance", () => {
-    // BLOCKED: activesupport-time-new-timezone-object-argument
+  it("advance", () => {
     expect(RubyTime.local(2005, 2, 28, 15, 15, 10).advance({ years: 1 })).toEqual(
       RubyTime.local(2006, 2, 28, 15, 15, 10),
     );

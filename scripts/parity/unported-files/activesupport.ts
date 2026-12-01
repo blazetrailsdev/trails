@@ -5,9 +5,6 @@
 
 import type { UnportedFile } from "./types.js";
 
-const SOLID_STACK_ONLY =
-  "PERMANENT: trails targets the Solid stack (Solid Cache/Queue/Cable); memcached and Redis backends are deferred by owner ruling (2026-10-17).";
-
 export const ACTIVESUPPORT_UNPORTED_FILES: UnportedFile[] = [
   {
     pattern: "core_ext/thread/backtrace/location.rb",
@@ -33,12 +30,6 @@ export const ACTIVESUPPORT_UNPORTED_FILES: UnportedFile[] = [
   // `dependencies/interlock.rb`, `testing/parallelization*.rb`) and
   // `log_subscriber/test_helper.rb`, which AR's own log_subscriber and enum
   // tests include.
-  {
-    pattern: "cache/mem_cache_store.rb",
-    testFile: "mem_cache_store_test.rb",
-    package: "activesupport",
-    reason: SOLID_STACK_ONLY,
-  },
   {
     pattern: "xml_mini/jdom.rb",
     testFile: "jdom_engine_test.rb",
@@ -83,16 +74,6 @@ export const ACTIVESUPPORT_UNPORTED_FILES: UnportedFile[] = [
   // child process. Their sibling cases in the same file stay counted and are
   // owned by the RFC 0105 porting stories.
   // ---------------------------------------------------------------------------
-  {
-    testFile: "cache/cache_store_setting_test.rb",
-    tests: [
-      "mem cache fragment cache store",
-      "mem cache fragment cache store with not dalli client",
-      "mem cache fragment cache store with multiple servers",
-      "mem cache fragment cache store with options",
-    ],
-    reason: SOLID_STACK_ONLY,
-  },
   {
     testFile: "share_lock_test.rb",
     tests: ["killed thread loses lock"],

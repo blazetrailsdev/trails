@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import { ActiveSupport } from "../../../lib/namespaces.js";
 import { assertNil } from "../../../lib/testing/assertions.js";
 
 function uniqueKey(): string {
@@ -38,10 +39,12 @@ export function cacheIncrementDecrementBehavior(host: CacheIncrementDecrementBeh
     expect(await cache.decrement(key)).toBe(1);
     expect(Number(await cache.read(key, { raw: true }))).toBe(1);
 
+    const MemCacheStore = ActiveSupport.Cache.MemCacheStore;
+    const isMemCacheStore = MemCacheStore != null && cache instanceof MemCacheStore;
     let missing = await cache.decrement(uniqueKey());
-    expect(missing).toBe(-1);
+    expect(missing).toBe(isMemCacheStore ? 0 : -1);
     missing = await cache.decrement(uniqueKey(), 100);
-    expect(missing).toBe(-100);
+    expect(missing).toBe(isMemCacheStore ? 0 : -100);
   });
 
   it("ttl isnt updated", async () => {
