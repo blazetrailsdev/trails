@@ -18,6 +18,7 @@ export interface ReplServerLike {
   on(event: "exit", listener: () => void): unknown;
   close(): void;
   setPrompt(prompt: string): void;
+  /** @internal */
   _handleError?(error: unknown): void;
   eval: (
     cmd: string,
@@ -75,8 +76,9 @@ export class UndefinedPromptMode extends StandardError {
  * @noRailsEquivalent PERMANENT
  */
 export class HelperMethodBase {
+  /** @internal */
   static _description: string | null;
-  static _instance: HelperMethodBase | undefined;
+  private static _instance: HelperMethodBase | undefined;
 
   /** @noRailsEquivalent PERMANENT */
   static description(description: string | null = null): string | null {

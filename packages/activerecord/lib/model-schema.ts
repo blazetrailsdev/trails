@@ -503,7 +503,7 @@ function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void 
     _attributesBuilder?: unknown;
     _yamlEncoder?: unknown;
     _cachedDefaultAttributes?: unknown;
-    _cachedAttributeTypes?: unknown;
+    _attributeTypes?: unknown;
     _columnsHash?: unknown;
     _columns?: unknown;
     _columnNames?: unknown;
@@ -516,7 +516,7 @@ function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void 
   bag._attributesBuilder = undefined;
   bag._yamlEncoder = undefined;
   bag._cachedDefaultAttributes = null;
-  bag._cachedAttributeTypes = null;
+  bag._attributeTypes = null;
   bag._columns = undefined;
   bag._columnNames = undefined;
   bag._contentColumns = undefined;
