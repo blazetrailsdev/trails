@@ -150,7 +150,12 @@ describe("activerecord-cli ts-plugin registry", () => {
 
 describe("activerecord-cli ts-plugin positions", () => {
   const user = `${app}/app/models/user.ts`;
-  const userText = `${ts.sys.readFile(user)}export const broken: number = "x";\n`;
+  const userText = `${ts.sys
+    .readFile(user)!
+    .replace(
+      "extends ApplicationRecord {\n",
+      "extends ApplicationRecord {\n  declare nickname: string;\n",
+    )}export const broken: number = "x";\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
@@ -196,6 +201,8 @@ describe("activerecord-cli ts-plugin positions", () => {
     const info = ls.getQuickInfoAtPosition(user, position);
     expect(ts.displayPartsToString(info?.displayParts)).toContain("validatesUniquenessOf");
     expect(info?.textSpan.start).toBe(position);
+    const boundary = userText.indexOf("nickname");
+    expect(ls.getQuickInfoAtPosition(user, boundary)?.textSpan.start).toBe(boundary);
     const renames = ls.findRenameLocations(user, userText.indexOf("broken"), false, false, {});
     expect(renames?.map((r) => r.textSpan.start)).toEqual([userText.indexOf("broken")]);
   });
