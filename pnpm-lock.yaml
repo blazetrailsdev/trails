@@ -2501,6 +2501,9 @@ importers:
       '@blazetrails/chronic':
         specifier: workspace:*
         version: link:../../packages/chronic
+      '@blazetrails/chunky-png':
+        specifier: workspace:*
+        version: link:../../packages/chunky-png
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date

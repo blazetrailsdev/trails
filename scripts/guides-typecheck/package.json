@@ -65,6 +65,7 @@
     "@blazetrails/net-smtp": "workspace:*",
     "@blazetrails/jbuilder": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
+    "@blazetrails/chunky-png": "workspace:*",
     "@blazetrails/rqrcode": "workspace:*",
     "@blazetrails/rqrcode-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
