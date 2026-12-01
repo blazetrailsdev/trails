@@ -319,6 +319,11 @@ defineConstants([
   [() => m47, "Write", "ActiveRecord::AttributeMethods::Write"],
   [() => m48, "Attributes", "ActiveRecord::Attributes"],
   [() => m49, "AutosaveAssociation", "ActiveRecord::AutosaveAssociation"],
+  [
+    () => m49,
+    "AssociationBuilderExtension",
+    "ActiveRecord::AutosaveAssociation::AssociationBuilderExtension",
+  ],
   [() => m50, "Base", "ActiveRecord::Base"],
   [() => m150, "Batches", "ActiveRecord::Batches"],
   [() => m151, "BatchEnumerator", "ActiveRecord::Batches::BatchEnumerator"],

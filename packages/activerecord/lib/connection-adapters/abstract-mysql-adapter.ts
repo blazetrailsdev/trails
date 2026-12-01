@@ -1402,23 +1402,6 @@ WHERE fk.referenced_column_name IS NOT NULL
     return mysqlReturningColumnValues.call(this, result);
   }
 
-  /** @internal */
-  override _columnMethodNames(): string[] {
-    return [
-      ...super._columnMethodNames(),
-      "tinyblob",
-      "mediumblob",
-      "longblob",
-      "tinytext",
-      "mediumtext",
-      "longtext",
-      "unsignedInteger",
-      "unsignedBigint",
-      "unsignedFloat",
-      "unsignedDecimal",
-    ];
-  }
-
   highPrecisionCurrentTimestamp(): Nodes.SqlLiteral {
     return arelSql("CURRENT_TIMESTAMP(6)");
   }

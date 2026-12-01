@@ -31,10 +31,10 @@ export abstract class CollectionAssociation extends Association {
   declare callbacksFor: typeof callbacksFor;
 
   /** @internal */
-  override _targetStore: Base | Base[] | null = [];
+  override _target: Base | Base[] | null = [];
 
   override get target(): Base[] {
-    return this._targetStore as Base[];
+    return this._target as Base[];
   }
 
   override set target(record: Base | Base[] | null) {
@@ -137,7 +137,7 @@ export abstract class CollectionAssociation extends Association {
   override reset(): void {
     super.reset();
     loadingTarget.delete(this);
-    this._targetStore = [];
+    this._target = [];
     this._replacedOrAddedTargets = new Set<Base>().compareByIdentity();
     this._associationIds = null;
   }
@@ -455,7 +455,7 @@ export abstract class CollectionAssociation extends Association {
       const loading = Promise.resolve(this.findTarget())
         .then((findTarget) => {
           if (!this.isLoaded()) {
-            this._targetStore = this.mergeTargetLists(findTarget as Base[], this.target);
+            this._target = this.mergeTargetLists(findTarget as Base[], this.target);
           }
           return loaded();
         })
@@ -590,7 +590,7 @@ export abstract class CollectionAssociation extends Association {
       return false;
     }
     const pruned = (): boolean => {
-      this._targetStore = this.target.filter((r) => !records.some((record) => rbEqual(record, r)));
+      this._target = this.target.filter((r) => !records.some((record) => rbEqual(record, r)));
       this._associationIds = null;
       for (const record of records) this.callback("afterRemove", record);
       return true;
@@ -751,7 +751,7 @@ function replaceRecords(
   const deleted = assoc.delete(...diff.difference(assoc.target, newTarget));
   const restoreAndRaise = (e?: unknown): never => {
     if (e !== undefined && !(e instanceof Rollback)) throw e;
-    assoc._writeTargetStore(originalTarget);
+    assoc._target = originalTarget;
     throw new RecordNotSaved(
       `Failed to replace ${assoc.reflection.name} because one or more of the new records ` +
         `could not be saved.`,

@@ -130,6 +130,7 @@ export interface ParamInfo {
 /** RFC 0208 § "The `shape` label"; `plain` is a name no row matches. */
 export type NameShape =
   | "receipted"
+  | "receipted-counterpart"
   | "rails-underscore"
   | "ivar"
   | "private-helper"
