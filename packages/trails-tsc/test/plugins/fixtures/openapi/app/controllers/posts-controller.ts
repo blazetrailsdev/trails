@@ -46,6 +46,12 @@ export class PostsController {
   update(): void {
     this.audit();
     this.postParams();
+    if (query.title === "gone") {
+      this.render({ json: null, status: query.id === "" ? 404 : ":gone" });
+      return;
+    }
+    const conflict: { status: 409 | 423 } = { status: 409 };
+    if (query.title === "locked") this.render({ json: null, status: conflict.status });
     this.render({ json: titles[0] });
   }
 

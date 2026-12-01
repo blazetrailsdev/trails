@@ -481,13 +481,13 @@ function findRenders(
       ts.isObjectLiteralExpression(node.arguments[0])
     ) {
       let json: ts.Expression | undefined;
-      let status = "200";
+      let statuses = ["200"];
       for (const prop of node.arguments[0].properties) {
         if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
         if (prop.name.text === "json") json = prop.initializer;
         if (prop.name.text === "status") {
-          status = statusCode(prop.initializer);
-          if (status === "default") {
+          statuses = statusCodes(checker, prop.initializer);
+          if (statuses.includes("default")) {
             warnings.push(
               `${where}: status ${prop.initializer.getText()} is not a known status code`,
             );
@@ -495,11 +495,18 @@ function findRenders(
         }
       }
       if (json) {
-        const types = renders.get(status) ?? [];
-        for (const type of instantiated(checker, checker.getTypeAtLocation(json), json, helpers)) {
-          if (!types.some((render) => render.type === type)) types.push({ type, node: json });
+        for (const status of statuses) {
+          const types = renders.get(status) ?? [];
+          for (const type of instantiated(
+            checker,
+            checker.getTypeAtLocation(json),
+            json,
+            helpers,
+          )) {
+            if (!types.some((render) => render.type === type)) types.push({ type, node: json });
+          }
+          renders.set(status, types);
         }
-        renders.set(status, types);
       }
     }
     if (
@@ -572,11 +579,28 @@ function instantiated(
   return called ? found : [type];
 }
 
-function statusCode(node: ts.Expression): string {
-  if (ts.isNumericLiteral(node)) return node.text;
-  if (!ts.isStringLiteralLike(node)) return "default";
+function statusCodes(checker: ts.TypeChecker, node: ts.Expression): string[] {
+  while (ts.isParenthesizedExpression(node)) node = node.expression;
+  if (ts.isConditionalExpression(node)) {
+    return [
+      ...new Set([...statusCodes(checker, node.whenTrue), ...statusCodes(checker, node.whenFalse)]),
+    ];
+  }
+  if (ts.isNumericLiteral(node) || ts.isStringLiteralLike(node)) return [statusCode(node.text)];
+  const type = checker.getTypeAtLocation(node);
+  const members = type.isUnion() ? type.types : [type];
+  if (!members.every((member) => member.isNumberLiteral() || member.isStringLiteral())) {
+    return ["default"];
+  }
+  return [
+    ...new Set(members.map((member) => statusCode(String((member as ts.LiteralType).value)))),
+  ];
+}
+
+function statusCode(text: string): string {
+  if (/^\d+$/.test(text)) return text;
   try {
-    return String(rackStatusCode(node.text));
+    return String(rackStatusCode(text));
   } catch {
     return "default";
   }

@@ -36,6 +36,17 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(show.content["application/json"].schema.oneOf).toHaveLength(2);
   });
 
+  it("emits a response per arm of a conditional or literal-union status", () => {
+    const paths = generate().document.paths as Paths;
+    expect(Object.keys(paths["/posts/{id}"].patch.responses).sort()).toEqual([
+      "200",
+      "404",
+      "409",
+      "410",
+      "423",
+    ]);
+  });
+
   it("warns on an untyped or unnameable json body", () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
