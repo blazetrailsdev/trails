@@ -1,3 +1,7 @@
+import { getHttpAsync } from "./http-adapter.js";
+import { NotImplementedError } from "./not-implemented-error.js";
+import { StandardError } from "./standard-error.js";
+import { Timeout } from "./timeout.js";
 const IPV4_REGEX256 = "0|1(?:[0-9][0-9]?)?|2(?:[0-4][0-9]?|5[0-5]?|[6-9])?|[3-9][0-9]?";
 const HEX_GROUPS = "(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?";
 
@@ -52,8 +56,48 @@ const IPv6 = {
 };
 
 /**
+ * `Resolv::ResolvError` (`vendor/ruby/v3.3.11/lib/resolv.rb:2984`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+class ResolvError extends StandardError {}
+
+/**
+ * `Resolv::ResolvTimeout` (`vendor/ruby/v3.3.11/lib/resolv.rb:2989`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+class ResolvTimeout extends Timeout.Error {}
+
+/**
  * Ruby's `Resolv` class (`vendor/ruby/v3.3.11/lib/resolv.rb:38`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export const Resolv = { IPv4, IPv6 };
+export const Resolv = {
+  IPv4,
+  IPv6,
+  ResolvError,
+  ResolvTimeout,
+
+  /**
+   * `Resolv.getaddresses` (`vendor/ruby/v3.3.11/lib/resolv.rb:54-56`), over the
+   * HTTP adapter's resolver. A name that does not resolve answers `[]`.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  async getaddresses(name: string): Promise<string[]> {
+    const adapter = await getHttpAsync();
+    if (adapter.getaddrinfo === undefined) {
+      throw new NotImplementedError("the HTTP adapter has no resolver");
+    }
+    try {
+      return await adapter.getaddrinfo(name);
+    } catch (e) {
+      const code = (e as { code?: unknown }).code;
+      if (code === "ENOTFOUND" || code === "ENODATA") return [];
+      if (code === "ETIMEOUT" || code === "EAI_AGAIN") throw new ResolvTimeout();
+      throw new ResolvError(String((e as Error).message));
+    }
+  },
+};

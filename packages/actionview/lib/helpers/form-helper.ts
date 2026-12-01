@@ -912,9 +912,10 @@ export class FormBuilder {
    */
   button(
     value: unknown = null,
-    options: Record<string, unknown> = {},
+    options: Record<string, unknown> | ((value: unknown) => unknown) = {},
     block?: (value: unknown) => unknown,
   ): SafeBuffer | Promise<SafeBuffer> {
+    if (typeof options === "function") [options, block] = [{}, options];
     if (isPlainObject(value) || value instanceof Hash) {
       [value, options] = [null, value as Record<string, unknown>];
     } else if (typeof value === "string" && value.startsWith(":")) {

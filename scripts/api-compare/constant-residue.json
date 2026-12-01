@@ -826,6 +826,17 @@
       "ordered-options.ts::InheritableOptions": "ActiveSupport::InheritableOptions"
     }
   },
+  "addressable": {
+    "rows": 4,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "uri.ts::URI": "Addressable::URI",
+      "uri.ts::URI.CharacterClasses": "Addressable::URI::CharacterClasses",
+      "uri.ts::URI.CharacterClassesRegexps": "Addressable::URI::CharacterClassesRegexps",
+      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError"
+    }
+  },
   "arel": {
     "rows": 149,
     "excluded": [],
@@ -886,6 +897,22 @@
     "residue": { "time.ts::EoTime": "EtOrbi::EoTime" }
   },
   "fugit": { "rows": 13, "excluded": [], "unwalked": [], "residue": {} },
+  "geared-pagination": {
+    "rows": 9,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "controller.ts::Controller": "GearedPagination::Controller",
+      "cursor.ts::Cursor": "GearedPagination::Cursor",
+      "headers.ts::Headers": "GearedPagination::Headers",
+      "order.ts::Order": "GearedPagination::Order",
+      "page.ts::Page": "GearedPagination::Page",
+      "portions/portion-at-cursor.ts::PortionAtCursor": "GearedPagination::PortionAtCursor",
+      "portions/portion-at-offset.ts::PortionAtOffset": "GearedPagination::PortionAtOffset",
+      "ratios.ts::Ratios": "GearedPagination::Ratios",
+      "recordset.ts::Recordset": "GearedPagination::Recordset"
+    }
+  },
   "globalid": {
     "rows": 12,
     "excluded": ["global-id.ts::GlobalID", "signed-global-id.ts::SignedGlobalID"],
@@ -1709,6 +1736,24 @@
       "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod"
     }
   },
+  "useragent": {
+    "rows": 11,
+    "excluded": ["user-agent.ts::UserAgent"],
+    "unwalked": [],
+    "residue": {
+      "browsers.ts::Browsers": "UserAgent::Browsers",
+      "browsers/base.ts::Base": "UserAgent::Browsers::Base",
+      "browsers/chrome.ts::Chrome": "UserAgent::Browsers::Chrome",
+      "browsers/edge.ts::Edge": "UserAgent::Browsers::Edge",
+      "browsers/gecko.ts::Gecko": "UserAgent::Browsers::Gecko",
+      "browsers/internet-explorer.ts::InternetExplorer": "UserAgent::Browsers::InternetExplorer",
+      "browsers/opera.ts::Opera": "UserAgent::Browsers::Opera",
+      "browsers/webkit.ts::Webkit": "UserAgent::Browsers::Webkit",
+      "comparable.ts::Comparable": "UserAgent::Comparable",
+      "operating-systems.ts::OperatingSystems": "UserAgent::OperatingSystems",
+      "version.ts::Version": "UserAgent::Version"
+    }
+  },
   "vite-assets": {
     "rows": 12,
     "excluded": ["vite-assets.ts::ViteAssets"],
@@ -1736,6 +1781,25 @@
       "config.ts::Config": "ViteTrails::Config",
       "engine.ts::Engine": "ViteTrails::Engine",
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
+    }
+  },
+  "web-push": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "encryption.ts::Encryption": "WebPush::Encryption",
+      "errors.ts::ConfigurationError": "WebPush::ConfigurationError",
+      "errors.ts::Error": "WebPush::Error",
+      "errors.ts::ExpiredSubscription": "WebPush::ExpiredSubscription",
+      "errors.ts::InvalidSubscription": "WebPush::InvalidSubscription",
+      "errors.ts::PayloadTooLarge": "WebPush::PayloadTooLarge",
+      "errors.ts::PushServiceError": "WebPush::PushServiceError",
+      "errors.ts::ResponseError": "WebPush::ResponseError",
+      "errors.ts::TooManyRequests": "WebPush::TooManyRequests",
+      "errors.ts::Unauthorized": "WebPush::Unauthorized",
+      "request.ts::Request": "WebPush::Request",
+      "vapid-key.ts::VapidKey": "WebPush::VapidKey"
     }
   },
   "zeitwerk": { "rows": 20, "excluded": [], "unwalked": [], "residue": {} }
