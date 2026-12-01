@@ -27,7 +27,7 @@ export class Token {
     this.payload = payload;
   }
 
-  /** @inventedArm from — CONVERGEABLE base64-decoders-answer-uint8array */
+  /** @inventedArm from — CONVERGEABLE binary-string-remaining-byte-form-producers */
   signature(): Uint8Array | string {
     return (this._signature ??= Uint8Array.from(
       Base64.urlDecode(this.encodedSignature() || ""),
