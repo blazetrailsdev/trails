@@ -1,11 +1,13 @@
-# SeaweedFS (S3) and fake-gcs-server (GCS) for the cloud service tests, as the
+# SeaweedFS (S3), fake-gcs-server (GCS) and Azurite (Azure) for the cloud service tests, as the
 # activestorage-cloud-tests CI job starts them. WEED_S3_SSE_KEY enables SSE-S3,
 # which "uploading with server-side encryption" needs; it guards no data.
+# Azurite runs with its published development account key, not a secret.
 #
 #   docker compose -f packages/activestorage/test/support/emulators/compose.yml up -d --wait
 #   node packages/activestorage/test/support/emulators/create-buckets.ts
 #   ACTIVE_STORAGE_S3_ENDPOINT=http://localhost:8333 \
 #   ACTIVE_STORAGE_GCS_ENDPOINT=http://localhost:4443 \
+#   ACTIVE_STORAGE_AZURE_ENDPOINT=http://127.0.0.1:10000 \
 #     pnpm vitest run packages/activestorage/test/service/
 services:
   seaweedfs:
@@ -26,3 +28,8 @@ services:
     command: -scheme http -port 4443
     ports:
       - 4443:4443
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --skipApiVersionCheck --loose
+    ports:
+      - 10000:10000
