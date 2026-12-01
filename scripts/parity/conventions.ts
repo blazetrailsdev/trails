@@ -967,7 +967,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason: NOKOGIRI_NOT_CALLED_REASON,
-    names: ["html_dtd?", "html5_dtd?"],
+    names: ["html5_dtd?"],
     rubyFiles: ["xml/dtd.rb"],
     packages: ["nokogiri"],
   },

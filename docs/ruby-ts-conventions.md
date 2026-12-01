@@ -242,7 +242,7 @@ a genuine gap:
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `namespace_inheritance`, `namespace_inheritance=`, `create_comment`, `collect_namespaces`, `validate`, `slop!`, `deconstruct_keys` (only in: `xml/document.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
-  - `html_dtd?`, `html5_dtd?` (only in: `xml/dtd.rb`)
+  - `html5_dtd?` (only in: `xml/dtd.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `decorate!`, `swap`, `default_namespace=`, `previous`, `previous=`, `add_namespace`, `classes`, `add_class`, `append_class`, `remove_class`, `kwattr_values`, `kwattr_add`, `kwattr_append`, `kwattr_remove`, `has_attribute?`, `read_only?`, `elem?`, `css_path`, `write_html_to`, `write_xhtml_to`, `write_xml_to`, `deconstruct_keys`, `keywordify`, `write_format_to`, `related_class` (only in: `xml/node.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.

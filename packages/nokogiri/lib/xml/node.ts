@@ -3,7 +3,7 @@ import type {
   XmlNode as LibXmlNode,
   XmlTreeNode,
 } from "libxml2-wasm";
-import type { DefaultTreeAdapterMap } from "parse5";
+import type { DefaultTreeAdapterMap, Token } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -40,13 +40,19 @@ export interface XmlNode {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class XmlNode {
   static readonly ELEMENT_NODE = 1;
+  static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
   static readonly CDATA_SECTION_NODE = 4;
+  static readonly ENTITY_REF_NODE = 5;
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
   static readonly DOCUMENT_FRAG_NODE = 11;
   static readonly HTML_DOCUMENT_NODE = 13;
+  static readonly DTD_NODE = 14;
+  static readonly ELEMENT_DECL = 15;
+  static readonly ATTRIBUTE_DECL = 16;
+  static readonly ENTITY_DECL = 17;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
@@ -55,7 +61,7 @@ export class XmlNode {
      * @internal
      * @noRailsEquivalent PERMANENT
      */
-    readonly _node: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"],
+    readonly _node: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute,
     public document: unknown = null,
   ) {
     if (document === null) return;
@@ -785,7 +791,7 @@ export const nodeCaches = new WeakMap<object, Map<number, XmlNode>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
-  rbClass: (new (...args: ConstructorParameters<typeof XmlNode>) => XmlNode) | null,
+  rbClass: { prototype: XmlNode } | null,
   cNode: number,
   rbDocument: unknown,
 ): XmlNode {
@@ -808,18 +814,51 @@ export function nokoXmlNodeWrap(
       case XmlNode.TEXT_NODE:
         rbClass = XML.Text;
         break;
+      case XmlNode.ATTRIBUTE_NODE:
+        rbClass = XML.Attr;
+        break;
+      case XmlNode.ENTITY_REF_NODE:
+        rbClass = XML.EntityReference;
+        break;
       case XmlNode.COMMENT_NODE:
         rbClass = XML.Comment;
         break;
+      case XmlNode.DOCUMENT_FRAG_NODE:
+        rbClass = XML.DocumentFragment;
+        break;
+      case XmlNode.PI_NODE:
+        rbClass = XML.ProcessingInstruction;
+        break;
+      case XmlNode.ENTITY_DECL:
+        rbClass = XML.EntityDecl;
+        break;
       case XmlNode.CDATA_SECTION_NODE:
         rbClass = XML.CDATA;
+        break;
+      case XmlNode.DTD_NODE:
+        rbClass = XML.DTD;
+        break;
+      case XmlNode.ATTRIBUTE_DECL:
+        rbClass = XML.AttributeDecl;
+        break;
+      case XmlNode.ELEMENT_DECL:
+        rbClass = XML.ElementDecl;
         break;
       default:
         rbClass = XmlNode;
     }
   }
 
-  return new rbClass(libxml.createNode(cNode), rbDocument);
+  const rbNewNode: XmlNode = Object.create(rbClass.prototype);
+  Object.assign(rbNewNode, { _node: libxml.createNode(cNode), document: rbDocument });
+
+  if (nodeHasADocument) {
+    let rbNodeCache = nodeCaches.get(rbDocument as object);
+    if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
+    rbNodeCache.set(cNode, rbNewNode);
+  }
+
+  return rbNewNode;
 }
 
 /** @internal */
