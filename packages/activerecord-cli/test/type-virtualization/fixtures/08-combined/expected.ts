@@ -49,6 +49,7 @@ export interface Post {
   publishedInDatabase(): boolean;
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
+  constructor: typeof Post;
 }
 
 declare module "@blazetrails/activerecord" {

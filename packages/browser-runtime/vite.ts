@@ -164,10 +164,6 @@ export function runtimeConfig(from = ""): UserConfig {
           find: /^nodemailer\/lib\/smtp-connection\/index\.js$/,
           replacement: resolve("lib/shims/smtp-connection.ts"),
         },
-        {
-          find: "@blazetrails/trails-tsc/plugins/tse",
-          replacement: resolve("../trails-tsc/dist/plugins/tse.js"),
-        },
       ],
     },
     esbuild: { keepNames: true },
