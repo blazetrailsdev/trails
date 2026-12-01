@@ -29,30 +29,25 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
   reflection: AssociationDefinition;
   readonly disableJoins: boolean;
   /** @internal */
-  _targetStore: Base | Base[] | null = null;
+  _target: Base | Base[] | null = null;
   /** @internal */
-  _loadedStore = false;
+  _loaded = false;
 
   get loaded(): boolean {
-    return this._loadedStore;
+    return this._loaded;
   }
 
   set loaded(value: boolean) {
-    this._loadedStore = value;
+    this._loaded = value;
   }
 
   get target(): Target | null {
-    return this._targetStore as Target | null;
+    return this._target as Target | null;
   }
 
   set target(value: Base | Base[] | null) {
-    this._writeTargetStore(value);
+    this._target = value;
     this.loadedBang();
-  }
-
-  /** @internal */
-  _writeTargetStore(value: Base | Base[] | null): void {
-    this._targetStore = value;
   }
 
   /** @internal */
@@ -239,7 +234,7 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
           (!this.isStaleTarget() || !rbEqual(this.staleState(), staleStateBeforeLoad))
         )
           return;
-        this._writeTargetStore(result);
+        this._target = result;
       }
     });
   }
@@ -488,8 +483,8 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
   }
 }
 
-rbDeclareIvar(Association, "@target", "_targetStore");
-rbDeclareIvar(Association, "@loaded", "_loadedStore");
+rbDeclareIvar(Association, "@target", "_target");
+rbDeclareIvar(Association, "@loaded", "_loaded");
 rbDeclareIvar(Association, "@skip_strict_loading", "_skipStrictLoading");
 rbDeclareIvar(Association, "@stale_state", "_staleState");
 rbDeclareIvar(Association, "@association_scope", "_cachedScope");

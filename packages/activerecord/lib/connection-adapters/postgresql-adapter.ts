@@ -387,7 +387,10 @@ export class PostgreSQLAdapter
   /** @internal */
   _typeMapForResults = new PG.TypeMapByOid();
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _regtypeOids: Map<string, number> = new Map();
   private _maxIdentifierLength: number | null = null;
   private _useInsertReturning: unknown = true;
@@ -1479,45 +1482,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
   /** @internal */
   affectedRows(result: PG.Result): number {
     return pgAffectedRows(result);
-  }
-
-  /** @internal */
-  override _columnMethodNames(): string[] {
-    return [
-      ...super._columnMethodNames(),
-      "bigserial",
-      "bit",
-      "bitVarying",
-      "cidr",
-      "citext",
-      "daterange",
-      "hstore",
-      "inet",
-      "interval",
-      "int4range",
-      "int8range",
-      "jsonb",
-      "ltree",
-      "macaddr",
-      "money",
-      "numrange",
-      "oid",
-      "point",
-      "line",
-      "lseg",
-      "box",
-      "path",
-      "polygon",
-      "circle",
-      "serial",
-      "tsrange",
-      "tstzrange",
-      "tsvector",
-      "uuid",
-      "xml",
-      "timestamptz",
-      "enum",
-    ];
   }
 
   /** @noRailsEquivalent PERMANENT */

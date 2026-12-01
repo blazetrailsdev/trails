@@ -45,6 +45,7 @@ export const DIMENSIONS = [
   "quotedPredicate",
   "jsProtocol",
   "snake",
+  "receiptedCounterpart",
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
@@ -56,6 +57,8 @@ const REMEDY: Record<Dimension, string> = {
   quotedPredicate: "rename to is* or the bare value-returning name",
   jsProtocol: "add a @noRailsEquivalent PERMANENT receipt",
   snake: "camelCase it",
+  receiptedCounterpart:
+    "drop the @noRailsEquivalent receipt: the name pairs with a Ruby counterpart",
 };
 
 /** The debt dimension a labelled declaration counts against, if any. */
@@ -76,6 +79,8 @@ export function dimensionOf(m: MethodInfo): Dimension | null {
       return "jsProtocol";
     case "snake":
       return "snake";
+    case "receipted-counterpart":
+      return "receiptedCounterpart";
     default:
       return null;
   }

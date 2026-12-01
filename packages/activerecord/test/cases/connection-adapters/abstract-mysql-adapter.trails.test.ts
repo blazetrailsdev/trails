@@ -107,34 +107,6 @@ describe("AbstractMysqlAdapter#supportsInsertReturning", () => {
   });
 });
 
-describe("AbstractMysqlAdapter#_columnMethodNames", () => {
-  it("appends MySQL ColumnMethods shorthands to the abstract list", async () => {
-    const { AbstractMysqlAdapter } =
-      await import("../../../lib/connection-adapters/abstract-mysql-adapter.js");
-    const adapter = Object.assign(Object.create(AbstractMysqlAdapter.prototype), {
-      _escapeState: { noBackslashEscapes: false },
-    });
-    const names = adapter._columnMethodNames();
-    for (const name of [
-      "tinyblob",
-      "mediumblob",
-      "longblob",
-      "tinytext",
-      "mediumtext",
-      "longtext",
-      "unsignedInteger",
-      "unsignedBigint",
-      "unsignedFloat",
-      "unsignedDecimal",
-    ]) {
-      expect(names).toContain(name);
-    }
-    expect(names).toContain("virtual");
-    expect(names).toContain("bigint");
-    expect(names).not.toContain("primary_key");
-  });
-});
-
 describe("AbstractMysqlAdapter#renameColumnForAlter fallback", () => {
   async function makeAdapter(field: Record<string, unknown>) {
     const { AbstractMysqlAdapter } =
