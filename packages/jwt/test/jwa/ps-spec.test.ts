@@ -10,7 +10,7 @@ type RSA = InstanceType<typeof OpenSSL.PKey.RSA>;
 const testPkey = (name: string): RSA =>
   OpenSSL.PKey.read(
     readFileSync(join(import.meta.dirname, "..", "fixtures", "keys", name), "utf8"),
-  ) as RSA;
+  );
 
 const digestAlgorithm = (ps: Ps): string =>
   (ps as unknown as { digestAlgorithm: string }).digestAlgorithm;
