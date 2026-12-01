@@ -7,8 +7,7 @@ export class EntityReference extends XmlNode {
     return new NodeSet(this.document);
   }
 
-  /** @internal */
-  protected override inspectAttributes(): string[] {
+  override inspectAttributes(): string[] {
     return ["name"];
   }
 }
