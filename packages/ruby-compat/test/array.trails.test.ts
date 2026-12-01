@@ -879,6 +879,10 @@ describe("Array#size and Array#count through the method table", () => {
       ["groupBy", lt3],
       ["tally"],
       ["filterMap", (i: number) => (i < 3 ? i * 2 : null)],
+      ["select"],
+      ["findAll"],
+      ["groupBy"],
+      ["grep", Number],
     ];
     const module = Enumerable.prototype as unknown as Record<
       string,
@@ -894,6 +898,15 @@ describe("Array#size and Array#count through the method table", () => {
     expect(slices).toEqual([[3, 1, 2], [1]]);
     expect(rbFSend([], "first")).toBeNull();
     expect(() => rbFSend(a, "first", -1)).toThrow("negative array size");
+    expect(() => rbFSend(a, "first", undefined)).toThrow(
+      "no implicit conversion from nil to integer",
+    );
+    expect(() => rbFSend(a, "first", null)).toThrow("no implicit conversion from nil to integer");
+    for (const mid of ["filterMap", "takeWhile"]) {
+      expect(() => rbFSend(a, mid), mid).toThrow();
+      expect(() => module[mid].call({ each }), mid).toThrow();
+    }
+    expect(Object.keys(ARRAY_METHOD_TABLE).filter((mid) => mid in Array.prototype)).toEqual([]);
     const hash = rbFSend(a, "toH", (i: number) => [String(i), i]) as Hash<string, number>;
     expect(hash).toBeInstanceOf(Hash);
     expect(hash.toA()).toEqual([

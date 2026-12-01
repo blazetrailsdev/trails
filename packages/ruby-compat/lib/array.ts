@@ -977,8 +977,9 @@ export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[]
  * @noRailsEquivalent PERMANENT
  */
 export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
-  if (n < 0) throw new ArgumentError("negative array size");
-  return ary.slice(0, n);
+  const len = num2long(n);
+  if (len < 0) throw new ArgumentError("negative array size");
+  return ary.slice(0, len);
 }
 
 /**
