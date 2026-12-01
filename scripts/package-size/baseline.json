@@ -120,11 +120,11 @@
   "bundle:Base": {
     "minified": {
       "value": 4264383,
-      "reason": "OpenSSL::PKey::RSA PEM read, PKCS#1 v1.5 and PSS sign/verify in openssl.ts (jwt-rsa-ps-port)"
+      "reason": "main measured 4258720 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 5663"
     },
     "gzip": {
       "value": 1319157,
-      "reason": "OpenSSL::PKey::RSA PEM read, PKCS#1 v1.5 and PSS sign/verify in openssl.ts (jwt-rsa-ps-port)"
+      "reason": "main measured 1317153 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 2004"
     }
   }
 }
