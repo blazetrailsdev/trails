@@ -3587,7 +3587,7 @@ describe("collectTaggedEntries", () => {
     ]);
   });
 
-  it("marks a _-prefixed internal or interface receipt as the naming-shape gate's", () => {
+  it("marks a _-prefixed member's receipt as the naming-shape gate's", () => {
     const ts: ApiManifest = {
       source: "typescript",
       generatedAt: "",

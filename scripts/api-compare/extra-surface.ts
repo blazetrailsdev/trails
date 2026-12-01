@@ -596,7 +596,7 @@ export interface TaggedEntry {
    */
   fileLevel?: boolean;
   /**
-   * True on a `_`-prefixed `@internal` declaration or interface member: its tag is the receipt
+   * True on a `_`-prefixed member: its tag is the receipt
    * CLAUDE.md § "A `?` or `_` in a name" rule 2(e) requires, read by
    * `parity:api:naming-shape`, so it is never stale here.
    */
@@ -788,14 +788,14 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
     seen.add(key);
     out.push(entry);
   };
-  const pushMethod = (pkg: string, tsFile: string, m: MethodInfo, onInterface = false): void =>
+  const pushMethod = (pkg: string, tsFile: string, m: MethodInfo): void =>
     push(
       pkg,
       tsFile,
       m.name,
       m.noRailsEquivalent,
       m.noRailsEquivalentInherited === true,
-      (m.internal === true || onInterface) && m.name.startsWith("_"),
+      m.name.startsWith("_"),
     );
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     for (const container of [tsPkg.classes, tsPkg.modules]) {
@@ -806,7 +806,7 @@ export function collectTaggedEntries(ts: ApiManifest): TaggedEntry[] {
         // key pushed here could never match and would read as STALE on top of
         // its correct match on the declaring file.
         for (const m of c.instanceMethods)
-          if (m.declaredIn === undefined) pushMethod(pkg, c.file, m, c.isInterface === true);
+          if (m.declaredIn === undefined) pushMethod(pkg, c.file, m);
         for (const m of c.classMethods) if (m.declaredIn === undefined) pushMethod(pkg, c.file, m);
         // The container's OWN name, tagged on the class/interface/namespace
         // declaration itself — the only inline form available to an extra that
