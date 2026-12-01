@@ -12,7 +12,7 @@ import { Service } from "../service.js";
 type ServiceClass = { build(config: { configurator: Configurator; name: string }): Service };
 
 const loadErrors = new Map<string, unknown>();
-const services = ["Disk", "Mirror", "S3", "GCS"];
+const services = ["Disk", "Mirror", "S3", "GCS", "AzureStorage"];
 
 /** @internal */
 export class Configurator {

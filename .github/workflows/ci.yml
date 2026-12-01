@@ -1942,7 +1942,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Start SeaweedFS and fake-gcs-server
+      - name: Start SeaweedFS, fake-gcs-server and Azurite
         run: |
           docker run -d --name seaweedfs -p 8333:8333 -e WEED_S3_SSE_KEY=trails-ci-not-a-secret \
             -v "$PWD/packages/activestorage/test/support/emulators/s3.json:/etc/seaweedfs/s3.json:ro" \
@@ -1951,6 +1951,9 @@ jobs:
           docker run -d --name fake-gcs-server -p 4443:4443 \
             fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
             -scheme http -port 4443 -public-host 127.0.0.1:4443
+          docker run -d --name azurite -p 10000:10000 \
+            mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37 \
+            azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --skipApiVersionCheck --loose
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1959,19 +1962,22 @@ jobs:
         run: |
           for _ in $(seq 60); do
             curl -sf http://localhost:8333/healthz >/dev/null &&
-              curl -sf http://localhost:4443/storage/v1/b >/dev/null && exit 0
+              curl -sf http://localhost:4443/storage/v1/b >/dev/null &&
+              curl -s -o /dev/null http://127.0.0.1:10000/ && exit 0
             sleep 1
           done
-          docker logs seaweedfs; docker logs fake-gcs-server; exit 1
+          docker logs seaweedfs; docker logs fake-gcs-server; docker logs azurite; exit 1
       - run: node packages/activestorage/test/support/emulators/create-buckets.ts
       - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run packages/activestorage/test/service/ packages/activestorage/test/controllers/ --project '!system'
         env:
           ACTIVE_STORAGE_S3_ENDPOINT: http://localhost:8333
           ACTIVE_STORAGE_GCS_ENDPOINT: http://localhost:4443
+          ACTIVE_STORAGE_AZURE_ENDPOINT: http://127.0.0.1:10000
       - name: Boot with the cloud SDKs uninstalled
         run: |
-          rm packages/activestorage/node_modules/@aws-sdk/client-s3 packages/activestorage/node_modules/@google-cloud/storage
+          rm packages/activestorage/node_modules/@aws-sdk/client-s3 packages/activestorage/node_modules/@google-cloud/storage \
+            packages/activestorage/node_modules/@azure/storage-blob
           node packages/activestorage/test/support/missing-cloud-sdk/boot.ts
 
   # S3PublicServiceTest against a real bucket, as Rails runs it
