@@ -42,6 +42,36 @@ describe("Zlib.crc32", () => {
  * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:3661,3871`, both `gzfile_s_open`), the pair
  * `SchemaCache.read` and `#dump_to` open a `.gz` through.
  */
+describe("Zlib::Deflate.deflate", () => {
+  it("compresses at the level it is given", () => {
+    expect(Zlib.Deflate.deflate("aaaaaaaaaa", Zlib.NO_COMPRESSION)).toEqual(
+      Uint8Array.of(
+        120,
+        1,
+        1,
+        10,
+        0,
+        245,
+        255,
+        97,
+        97,
+        97,
+        97,
+        97,
+        97,
+        97,
+        97,
+        97,
+        97,
+        20,
+        225,
+        3,
+        203,
+      ),
+    );
+  });
+});
+
 describe("Zlib::GzipFile.open", () => {
   it("round-trips a string through a gzip file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "trails-zlib-"));

@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/chunky-png": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/rqrcode-core": "workspace:*"
   },

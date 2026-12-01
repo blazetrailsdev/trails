@@ -470,6 +470,7 @@ const alias = {
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
+  "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
@@ -585,6 +586,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jwt$/,
     replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
+  },
+  {
+    find: /^@blazetrails\/chunky-png$/,
+    replacement: path.resolve(__dirname, "packages/chunky-png/lib/chunky-png.ts"),
   },
   {
     find: /^@blazetrails\/rqrcode-core$/,

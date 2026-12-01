@@ -1350,6 +1350,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "chunky_png",
+    origin: {
+      type: "git",
+      url: "https://github.com/wvanbergen/chunky_png.git",
+      // rqrcode 3.2.0's gemspec depends on chunky_png ~> 1.0; its as_png renders through it.
+      ref: "v1.4.0",
+    },
+    packages: [
+      {
+        name: "chunky-png",
+        libPath: "lib/chunky_png",
+        libEntryFile: "lib/chunky_png.rb",
+        testPath: "spec/chunky_png",
+      },
+    ],
+  },
+  {
     name: "rqrcode",
     origin: {
       type: "git",
