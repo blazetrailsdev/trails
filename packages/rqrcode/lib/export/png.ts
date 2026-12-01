@@ -74,8 +74,8 @@ export const PNG = {
       png = new ChunkyPNG.Image(totalImgSize, totalImgSize, fill);
     }
 
-    this.qrcode.modules.forEach((_, x) => {
-      this.qrcode.modules.forEach((_, y) => {
+    for (let x = 0; x < this.qrcode.modules.length; x++) {
+      for (let y = 0; y < this.qrcode.modules.length; y++) {
         if (this.qrcode.isChecked(x, y)) {
           for (let i = 0; i < modulePxSize; i++) {
             for (let j = 0; j < modulePxSize; j++) {
@@ -83,10 +83,10 @@ export const PNG = {
             }
           }
         }
-      });
-    });
+      }
+    }
 
-    if (!googleis && resizeTo != null && resizeTo !== false) {
+    if (!googleis && resizeTo !== false) {
       png = png.resize(resizeTo, resizeTo);
     }
 

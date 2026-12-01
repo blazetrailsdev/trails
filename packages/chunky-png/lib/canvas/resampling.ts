@@ -12,6 +12,14 @@ declare module "../canvas.js" {
   }
 }
 
+function resampleNearestNeighbor<T extends Canvas>(
+  this: T,
+  newWidth: number,
+  newHeight: number,
+): T {
+  return rbObjDup(this).resampleNearestNeighborBang(newWidth, newHeight);
+}
+
 export const Resampling = {
   steps(this: Canvas, width: number, newWidth: number): number[] {
     const [indicies, residues] = this.stepsResidues(width, newWidth);
@@ -64,15 +72,9 @@ export const Resampling = {
     return this.replaceCanvasBang(Math.trunc(newWidth), Math.trunc(newHeight), pixels);
   },
 
-  resampleNearestNeighbor<T extends Canvas>(this: T, newWidth: number, newHeight: number): T {
-    return rbObjDup(this).resampleNearestNeighborBang(newWidth, newHeight);
-  },
+  resampleNearestNeighbor,
 
-  resample<T extends Canvas>(this: T, newWidth: number, newHeight: number): T {
-    return this.resampleNearestNeighbor(newWidth, newHeight);
-  },
+  resample: resampleNearestNeighbor,
 
-  resize<T extends Canvas>(this: T, newWidth: number, newHeight: number): T {
-    return this.resampleNearestNeighbor(newWidth, newHeight);
-  },
+  resize: resampleNearestNeighbor,
 };
