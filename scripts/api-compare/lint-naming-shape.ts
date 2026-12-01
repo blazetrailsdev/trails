@@ -34,6 +34,7 @@ export const ENROLLED: readonly string[] = [
   "activemodel",
   "activesupport",
   "trailties",
+  "ruby-compat",
 ];
 
 export const DIMENSIONS = [
@@ -62,7 +63,7 @@ export function dimensionOf(m: MethodInfo): Dimension | null {
   const hidden = m.internal === true || m.visibility !== "public";
   switch (m.shape) {
     case "invented":
-      return hidden ? null : "invented";
+      return m.visibility !== "public" ? null : "invented";
     case "ivar":
       return hidden ? null : "ivarPublic";
     case "private-helper":

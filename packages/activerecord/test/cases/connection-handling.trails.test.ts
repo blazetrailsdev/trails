@@ -217,16 +217,16 @@ describe("ConnectionHandling", () => {
   });
 
   it("connection_specification_name returns 'Base' for a primary class even before connectsTo plants it", async () => {
-    const { __resetPrimaryAbstractClass, primaryAbstractClass } =
-      await import("../../lib/inheritance.js");
+    const { primaryAbstractClass } = await import("../../lib/inheritance.js");
+    const { setApplicationRecordClass } = await import("../../lib/active-record.js");
     class AppRecord extends Base {}
     try {
-      __resetPrimaryAbstractClass();
+      setApplicationRecordClass(null);
       primaryAbstractClass(AppRecord);
       expect(Object.hasOwn(AppRecord, "_connectionSpecificationName")).toBe(false);
       expect(AppRecord.connectionSpecificationName).toBe("ActiveRecord::Base");
     } finally {
-      __resetPrimaryAbstractClass();
+      setApplicationRecordClass(null);
     }
   });
 
@@ -670,8 +670,8 @@ describe("resolveConfigForConnection / connectsTo with unset configurations", ()
   });
 
   it("connectsTo plants _connectionSpecificationName (primary class normalizes to 'Base')", async () => {
-    const { __resetPrimaryAbstractClass, primaryAbstractClass } =
-      await import("../../lib/inheritance.js");
+    const { primaryAbstractClass } = await import("../../lib/inheritance.js");
+    const { setApplicationRecordClass } = await import("../../lib/active-record.js");
     let priorConfigs: ReturnType<typeof Base.configurations> | undefined;
     class AppRecord extends Base {}
     class SecondaryAbstract extends Base {
@@ -680,7 +680,7 @@ describe("resolveConfigForConnection / connectsTo with unset configurations", ()
       }
     }
     try {
-      __resetPrimaryAbstractClass();
+      setApplicationRecordClass(null);
       primaryAbstractClass(AppRecord);
       const env = DEFAULT_ENV();
       priorConfigs = Base.configurations();
@@ -697,7 +697,7 @@ describe("resolveConfigForConnection / connectsTo with unset configurations", ()
       );
     } finally {
       await SecondaryAbstract.removeConnection();
-      __resetPrimaryAbstractClass();
+      setApplicationRecordClass(null);
       if (priorConfigs) Base.configurations(priorConfigs);
       await restoreWorkerConnection();
     }

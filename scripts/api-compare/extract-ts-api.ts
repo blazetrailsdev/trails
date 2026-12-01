@@ -5777,6 +5777,33 @@ export function foldStaticNewIntoConstructor(
   staticNew.foldedIntoConstructor = true;
 }
 
+/**
+ * The class descends from activerecord's `Base`, so a `declare`d field on it
+ * types a generated attribute reader (CLAUDE.md § "Generated attribute readers
+ * are properties"), spelled as its column.
+ */
+function extendsRecordBase(
+  node: ts.ClassDeclaration | ts.ClassExpression,
+  checker: ts.TypeChecker,
+): boolean {
+  const seen = new Set<ts.Type>();
+  const walk = (type: ts.Type): boolean => {
+    if (seen.has(type)) return false;
+    seen.add(type);
+    const decl = type.getSymbol()?.declarations?.[0];
+    if (
+      decl !== undefined &&
+      type.getSymbol()?.name === "Base" &&
+      decl.getSourceFile().fileName.endsWith("activerecord/lib/base.ts")
+    ) {
+      return true;
+    }
+    return (type.isClassOrInterface() ? checker.getBaseTypes(type) : []).some(walk);
+  };
+  const type = checker.getTypeAtLocation(node);
+  return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
+}
+
 export function extractClass(
   node: ts.ClassDeclaration | ts.ClassExpression,
   checker: ts.TypeChecker,
@@ -6043,6 +6070,9 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
+        ...(declared && !isStatic && !aliasParams && extendsRecordBase(node, checker)
+          ? { attributeReader: true }
+          : {}),
       };
       if (isStatic) {
         classMethods.push(method);

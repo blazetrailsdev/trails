@@ -144,6 +144,12 @@ export interface MethodInfo {
   name: string;
   /** TS side only (RFC 0208): stamped by naming-shape.ts#labelNamingShapes. */
   shape?: NameShape;
+  /**
+   * TS side only (RFC 0208): a `declare`d instance field of an `ActiveRecord::Base`
+   * descendant, typing a generated attribute reader. Its name is its column's,
+   * data rather than a declaration name, so it never labels `snake`.
+   */
+  attributeReader?: boolean;
   /** TS side only (RFC 0218): the declaration carries `@perf`. Exempts nothing;
    *  the privates lane prints it as a sub-count. */
   perf?: boolean;
@@ -536,10 +542,18 @@ export interface ClassInfo {
    * (including one inside an `included do` block, filed on the module), or
    * through `attr_writer` / `attr_accessor` (`@name`) and `attr_internal` /
    * `attr_internal_writer` (`@_name`). A `class_methods do` def is filed on
-   * `Mod::ClassMethods`. Class-side ivars are not recorded, and neither is an
-   * `instance_variable_set` whose name is computed. Absent when there are none.
+   * `Mod::ClassMethods`. Class-side ivars are in `classIvars`; an
+   * `instance_variable_set` whose name is computed is not recorded. Absent when
+   * there are none.
    */
   ivars?: string[];
+  /**
+   * Ruby-side only: the `@ivar` names, without `@`, assigned on the class
+   * object: in a `def self.` / `class << self` / `define_singleton_method`
+   * body, or through a singleton `attr_writer` / `attr_accessor` /
+   * `attr_internal`. Absent when there are none.
+   */
+  classIvars?: string[];
   extends: string[];
   /**
    * TS-side only: for each `include()`/`extend()` edge recorded on `extends` by
