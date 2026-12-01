@@ -223,9 +223,14 @@ export class RSA {
     const name = _digestName(digest);
     const em = this._public(_bytes(signature));
     if (em === null) return false;
-    const k = this._size();
-    if (k < DIGEST_INFO_PREFIXES[name].length / 2 + _hash(name, data).length + 11) return false;
-    return _equal(em, this._emsaPkcs1(name, data));
+    let expected: Uint8Array;
+    try {
+      expected = this._emsaPkcs1(name, data);
+    } catch (e) {
+      if (e instanceof PKeyError) return false;
+      throw e;
+    }
+    return _equal(em, expected);
   }
 
   private _emsaPkcs1(name: string, data: string | Uint8Array): Uint8Array {
