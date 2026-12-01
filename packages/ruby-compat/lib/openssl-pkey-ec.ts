@@ -361,7 +361,7 @@ export class EC {
   }
 
   /** @internal */
-  static _fromDer(der: Uint8Array): EC {
+  protected static _fromDer(der: Uint8Array): EC {
     let node: ASN1Data;
     try {
       node = ASN1.decode(der);

@@ -110,7 +110,7 @@ export function debtRows(pkg: string, info: PackageInfo): Row[] {
     }
   }
   for (const [file, fns] of Object.entries(info.fileFunctions ?? {})) {
-    for (const m of fns) visit(m, file);
+    for (const m of fns) if (m.reExportedFrom === undefined) visit(m, file);
   }
   return rows;
 }

@@ -18,11 +18,11 @@ function hasWriter(target: object, name: string): boolean {
 
 export class Configuration {
   /** @internal */
-  static readonly _eagerLoadNamespaces: unknown[] = [];
+  private static readonly _eagerLoadNamespaces: unknown[] = [];
   /** @internal */
-  static readonly _watchableFiles: string[] = [];
+  private static readonly _watchableFiles: string[] = [];
   /** @internal */
-  static readonly _watchableDirs: Record<string, string[]> = {};
+  private static readonly _watchableDirs: Record<string, string[]> = {};
   /** @internal */
   static readonly _toPrepareBlocks: ConfigurationBlock[] = [];
   /** @internal */

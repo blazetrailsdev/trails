@@ -438,13 +438,13 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   /** @noRailsEquivalent PERMANENT */
   syncClose = false;
   /** @internal */
-  _verifyResult: number = X509_VERIFY_RESULTS.V_OK;
+  protected _verifyResult: number = X509_VERIFY_RESULTS.V_OK;
   /** @internal */
-  _closed = false;
+  protected _closed = false;
   /** @internal */
-  _session: Session | null = null;
+  protected _session: Session | null = null;
   /** @internal */
-  _peerCert: Certificate | null = null;
+  protected _peerCert: Certificate | null = null;
 
   constructor(
     /** @noRailsEquivalent PERMANENT */
@@ -459,7 +459,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   }
 
   /** @internal */
-  _setVerifyResult(code: unknown): void {
+  protected _setVerifyResult(code: unknown): void {
     if (code === "ERR_TLS_CERT_ALTNAME_INVALID") code = "HOSTNAME_MISMATCH";
     const result =
       typeof code === "string"
