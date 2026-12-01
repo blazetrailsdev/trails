@@ -238,7 +238,29 @@ filter.addEventListener("change", () => {
   consoleEl.scrollTop = consoleEl.scrollHeight;
 });
 
+// The precache fetches every build file; holding it until the app is running
+// keeps it from competing with boot for the network.
+let precacheExcept: string[] | null = null;
+let booted = false;
+function precache(except: string[]): void {
+  precacheExcept = except;
+  if (booted) flushPrecache();
+}
+function flushPrecache(): void {
+  const except = precacheExcept;
+  if (!except) return;
+  precacheExcept = null;
+  const post = (): void =>
+    navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except });
+  if ("requestIdleCallback" in window) requestIdleCallback(post, { timeout: 5000 });
+  else setTimeout(post, 1000);
+}
+
 function setStatus(text: string): void {
+  if (text === "Running" && !booted) {
+    booted = true;
+    flushPrecache();
+  }
   statusEl.textContent = text;
   statusEl.dataset.state =
     text === "Running" ? "ok" : /failed|could not/i.test(text) ? "error" : "busy";
@@ -322,7 +344,7 @@ const wide = matchMedia("(min-width: 861px)");
 async function loadEditor(): Promise<void> {
   if (code || !wide.matches) return;
   wide.removeEventListener("change", onWiden);
-  navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except: [] });
+  precache([]);
   const { Editor } = await import("./editor.ts");
   code = new Editor(
     $("code"),
@@ -839,10 +861,7 @@ async function start(): Promise<void> {
       return;
     }
   }
-  navigator.serviceWorker.controller?.postMessage({
-    type: "sw:precache",
-    except: wide.matches ? [] : ["assets/editor"],
-  });
+  precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
   if (!owner) {

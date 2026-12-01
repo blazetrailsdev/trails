@@ -378,8 +378,9 @@ try {
     .waitFor({ state: "attached", timeout: 120_000 });
   await small.frameLocator("#preview").locator("h1").first().waitFor({ timeout: 30_000 });
   if (dist && engine === "chromium") {
-    const cached = await small.waitForFunction(
-      async () => {
+    let keys = null;
+    for (const deadline = Date.now() + 120_000; !keys && Date.now() < deadline; ) {
+      keys = await small.evaluate(async () => {
         const sw = await (await fetch("sw.js")).text();
         const { version, files } = JSON.parse(/const PRECACHE = (\{.*?\});/.exec(sw)[1]);
         const cache = await caches.open(`trails-playground-${version}`);
@@ -388,11 +389,11 @@ try {
           (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
         );
         return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
-      },
-      null,
-      { timeout: 120_000, polling: 1000 },
-    );
-    const editorFiles = (await cached.jsonValue()).filter((k) => k.includes("/assets/editor"));
+      });
+      if (!keys) await small.waitForTimeout(1000);
+    }
+    if (!keys) throw new Error("a phone did not precache the app within 120s");
+    const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
     if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
   }
   await phone.close();
