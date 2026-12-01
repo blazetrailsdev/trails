@@ -85,7 +85,7 @@ export class Service {
       disposition?: string | null;
       customMetadata?: Record<string, unknown>;
     } = {},
-  ): Promise<void> {
+  ): Promise<unknown> {
     throw new NotImplementedError();
   }
 

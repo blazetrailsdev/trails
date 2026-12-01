@@ -6,12 +6,13 @@ import {
   RestError,
   StorageSharedKeyCredential,
   type BlobDownloadResponseParsed,
+  type AppendBlobCreateResponse,
   type BlobGetPropertiesResponse,
   type ListBlobsFlatSegmentResponse,
 } from "@azure/storage-blob";
 import { isPresent, squish } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
-import { ArgumentError, type Range } from "@blazetrails/ruby-compat";
+import { type Range } from "@blazetrails/ruby-compat";
 import { ActiveStorage } from "../active-storage.js";
 import "../deprecator.js";
 import { FileNotFoundError, IntegrityError } from "../errors.js";
@@ -20,7 +21,10 @@ import { Service } from "../service.js";
 
 type UploadableIO = { read(): string | Uint8Array | null };
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 async function _forceEncodingBinary(response: BlobDownloadResponseParsed): Promise<Uint8Array> {
   if (response.blobBody !== undefined) {
     return new Uint8Array(await (await response.blobBody).arrayBuffer());
@@ -54,8 +58,7 @@ export class AzureStorageService extends Service {
       `),
     );
 
-    const { storageBlobHost, ...unknown } = options;
-    for (const key of Object.keys(unknown)) throw new ArgumentError(`unknown keyword: :${key}`);
+    const { storageBlobHost } = options;
     this.client = new BlobServiceClient(
       (storageBlobHost as string | undefined) ??
         `https://${storageAccountName as string}.blob.core.windows.net`,
@@ -276,13 +279,15 @@ export class AzureStorageService extends Service {
       disposition?: string | null;
       customMetadata?: Record<string, string>;
     } = {},
-  ): Promise<void> {
+  ): Promise<AppendBlobCreateResponse> {
     let contentDisposition: string | undefined;
     if (disposition != null && filename != null)
       contentDisposition = this.contentDispositionWith({ type: disposition, filename: filename });
 
-    const blob = this.client.getContainerClient(this.container).getAppendBlobClient(destinationKey);
-    await blob.create({
+    const appendBlob = this.client
+      .getContainerClient(this.container)
+      .getAppendBlobClient(destinationKey);
+    const blob = await appendBlob.create({
       blobHTTPHeaders: {
         blobContentType: contentType ?? undefined,
         blobContentDisposition: contentDisposition,
@@ -291,9 +296,13 @@ export class AzureStorageService extends Service {
     });
     for (const sourceKey of sourceKeys) {
       await this.stream(sourceKey, async (chunk) => {
-        await blob.appendBlock(chunk, chunk.length);
+        await this.client
+          .getContainerClient(this.container)
+          .getAppendBlobClient(appendBlob.name)
+          .appendBlock(chunk, chunk.length);
       });
     }
+    return blob;
   }
 
   /** @internal */
