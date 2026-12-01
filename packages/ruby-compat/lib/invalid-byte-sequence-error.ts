@@ -12,10 +12,15 @@ import { EncodingError } from "./encoding-error.js";
  * which Rails inherits rather than defines.
  */
 export class InvalidByteSequenceError extends EncodingError {
+  /** @internal */
   _errorBytes: string | null = null;
+  /** @internal */
   _readagainBytes: string | null = null;
+  /** @internal */
   _incompleteInput = false;
+  /** @internal */
   _sourceEncoding: Encoding | null = null;
+  /** @internal */
   _destinationEncoding: Encoding | null = null;
 
   /**

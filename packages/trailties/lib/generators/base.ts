@@ -103,9 +103,15 @@ export abstract class Base extends (Group as unknown as (abstract new (
   config?: GeneratorConfig,
 ) => Group) &
   GroupStatics) {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   declare static _sourcePaths?: string[];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   declare static _sourceRoot?: string | null;
   /** @internal */
   declare static _namespace?: string;
@@ -260,14 +266,20 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return import.meta.dirname;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   declare _destinationStack: string[];
   declare destinationRoot: string;
   declare options: GeneratorOptions;
   declare args: unknown[];
   declare behavior: "invoke" | "revoke";
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-pairs-ruby-class-variables
+   */
   _sourcePaths?: string[];
   private _namespaceDirs?: string[];
   private _namespacedPath?: string;

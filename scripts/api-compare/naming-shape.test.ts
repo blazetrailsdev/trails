@@ -7,6 +7,33 @@ const pairing = (methods: Record<string, boolean> = {}, ivars: string[] = []): R
   ivars: new Set(ivars),
 });
 
+describe("labelNamingShapes on ruby-compat", () => {
+  it("pairs a file with the vendored Ruby entity it ports", () => {
+    const method = { name: "__getobj__", visibility: "public", params: [] } as MethodInfo;
+    const ts = {
+      source: "typescript",
+      generatedAt: "",
+      packages: {
+        "ruby-compat": {
+          classes: {
+            "delegate.ts:Delegator": {
+              name: "Delegator",
+              file: "delegate.ts",
+              includes: [],
+              extends: [],
+              instanceMethods: [method],
+              classMethods: [],
+            } as ClassInfo,
+          },
+          modules: {},
+        },
+      },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, { source: "ruby", generatedAt: "", packages: {} });
+    expect(method.shape).toBe("rails-underscore");
+  });
+});
+
 describe("nameShape", () => {
   it("labels a receipted name receipted, even when it mirrors an ivar", () => {
     expect(
@@ -27,6 +54,15 @@ describe("nameShape", () => {
     expect(nameShape({ name: "_createBang" }, pairing({ "_create!": false }))).toBe(
       "rails-underscore",
     );
+  });
+
+  it("labels a define_callbacks-generated runner rails-underscore", () => {
+    expect(nameShape({ name: "_runValidateCallbacks" }, pairing())).toBe("rails-underscore");
+  });
+
+  it("pairs a Rails `_name` defined elsewhere in the package", () => {
+    const ruby = { ...pairing(), underscored: new Set(["_read_attribute"]) };
+    expect(nameShape({ name: "_readAttribute" }, ruby)).toBe("rails-underscore");
   });
 
   it("labels an ivar mirror of the paired class ivar", () => {
