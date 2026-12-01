@@ -1132,6 +1132,7 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
       useTransactionalTests: boolean;
       setupFixtures(): Promise<void>;
       teardownFixtures(): Promise<void>;
+      teardownSharedConnectionPool(): void;
     };
     instance.useTransactionalTests = true;
 
@@ -1157,6 +1158,7 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
       expect(connection.openTransactions()).toBe(openBefore);
     } finally {
       list.mockRestore();
+      instance.teardownSharedConnectionPool();
     }
   });
 });
