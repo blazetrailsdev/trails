@@ -1,5 +1,7 @@
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { BlobServiceClient, StorageSharedKeyCredential } from "@azure/storage-blob";
+import { env as ENV } from "@blazetrails/ruby-compat";
+import { azureConfiguration } from "../service-configurations.ts";
 import { Storage } from "@google-cloud/storage";
 
 const s3 = new S3Client({
@@ -8,12 +10,13 @@ const s3 = new S3Client({
   region: "us-east-1",
   credentials: { accessKeyId: "trails", secretAccessKey: "trails-secret" },
 });
+const { storageAccountName, storageAccessKey } = azureConfiguration("trails-private") as {
+  storageAccountName: string;
+  storageAccessKey: string;
+};
 const azure = new BlobServiceClient(
-  "http://127.0.0.1:10000/devstoreaccount1",
-  new StorageSharedKeyCredential(
-    "devstoreaccount1",
-    "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==",
-  ),
+  `${ENV["ACTIVE_STORAGE_AZURE_ENDPOINT"] ?? "http://127.0.0.1:10000"}/${storageAccountName}`,
+  new StorageSharedKeyCredential(storageAccountName, storageAccessKey),
 );
 const gcs = new Storage({ apiEndpoint: "http://localhost:4443", projectId: "trails" });
 
