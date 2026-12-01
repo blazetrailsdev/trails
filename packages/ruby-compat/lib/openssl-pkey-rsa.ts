@@ -2,6 +2,8 @@ import { getCrypto } from "./crypto-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { ASN1, type ASN1Data, type ObjectId } from "./openssl-asn1.js";
 import { BN } from "./openssl-bn.js";
+import { rbObjClassname } from "./object.js";
+import { TypeError } from "./type-error.js";
 import { DigestInstance } from "./digest.js";
 import {
   PKeyError,
@@ -33,8 +35,11 @@ const DIGEST_INFO_PREFIXES: Readonly<Record<string, string>> = Object.freeze({
 type DigestArg = string | { algorithm: string } | null;
 
 /**
- * `OpenSSL::PKey::RSA` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:86-131`).
- * Arithmetic is BigInt; key generation goes through the host's crypto adapter.
+ * `OpenSSL::PKey::RSA` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:77-131`).
+ * Arithmetic is BigInt; key generation goes through the host's crypto adapter. A private-key
+ * operation is blinded with a fresh random factor, as OpenSSL's RSA is by default
+ * (`blinding_on!`, `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:624`), so its timing does not
+ * depend on the message. BigInt exponentiation is not constant-time in the exponent.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -57,30 +62,28 @@ export class RSA {
   _iqmp: bigint | null = null;
 
   /**
-   * `ossl_rsa_s_generate` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:420-428`).
+   * `RSA.generate` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:343-348`).
    *
    * @noRailsEquivalent PERMANENT
    */
-  static generate(size: number): RSA {
-    return new RSA(size);
+  static generate(size: number, exp: number = 0x10001): RSA {
+    const crypto = getCrypto();
+    if (crypto.generateRsaKeyPair === undefined) {
+      throw new NotImplementedError("the crypto adapter has no RSA key generation");
+    }
+    return new RSA(_unpem(crypto.generateRsaKeyPair(size, exp).privateKeyPem)!.der);
   }
 
   /**
-   * `ossl_rsa_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:86-131`): a size
-   * generates a key, a PEM or DER String reads one.
+   * `RSA.new` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:352-358`) and
+   * `ossl_rsa_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:77-131`): a size
+   * generates a key, a PEM String or a binary String (`Uint8Array`) of DER reads one.
    *
    * @noRailsEquivalent PERMANENT
    */
-  constructor(arg: number | string | Uint8Array | null = null) {
+  constructor(arg: number | string | Uint8Array | null = null, exp: number = 0x10001) {
     if (arg === null) return;
-    if (typeof arg === "number") {
-      const crypto = getCrypto();
-      if (crypto.generateRsaKeyPair === undefined) {
-        throw new NotImplementedError("the crypto adapter has no RSA key generation");
-      }
-      this._load(_unpem(crypto.generateRsaKeyPair(arg).privateKeyPem)!.der);
-      return;
-    }
+    if (typeof arg === "number") return RSA.generate(arg, exp);
     const der = typeof arg === "string" ? (_unpem(arg)?.der ?? new TextEncoder().encode(arg)) : arg;
     this._load(der);
   }
@@ -105,7 +108,12 @@ export class RSA {
       [this._n, this._e] = ints(items);
       return;
     }
-    if (items[0] instanceof ASN1.Integer && items[1] instanceof ASN1.Sequence) {
+    if (
+      items.length >= 3 &&
+      items[0] instanceof ASN1.Integer &&
+      items[1] instanceof ASN1.Sequence &&
+      items[2] instanceof ASN1.OctetString
+    ) {
       RSA._checkAlgorithm(items[1]);
       this._load(items[2].value as Uint8Array);
       return;
@@ -124,7 +132,7 @@ export class RSA {
   }
 
   /**
-   * `RSA#n` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:539`).
+   * `RSA#n` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:540`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -133,7 +141,7 @@ export class RSA {
   }
 
   /**
-   * `RSA#e` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:539`).
+   * `RSA#e` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:540`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -142,7 +150,7 @@ export class RSA {
   }
 
   /**
-   * `ossl_rsa_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:146`).
+   * `ossl_rsa_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:175`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -151,7 +159,7 @@ export class RSA {
   }
 
   /**
-   * `ossl_rsa_is_private` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:168`).
+   * `ossl_rsa_is_private` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:194`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -160,7 +168,7 @@ export class RSA {
   }
 
   /**
-   * `RSA#public_key` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:343-345`).
+   * `RSA#public_key` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/pkey.rb:327-329`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -196,24 +204,24 @@ export class RSA {
   private _emsaPkcs1(name: string, data: string | Uint8Array): Uint8Array {
     const k = this._size();
     const t = _concatBytes(_hex(DIGEST_INFO_PREFIXES[name]), _hash(name, data));
+    if (k < t.length + 11) throw new PKeyError("digest too big for rsa key");
     const em = new Uint8Array(k).fill(0xff);
     em[0] = 0;
     em[1] = 1;
     em[k - t.length - 1] = 0;
-    if (k < t.length + 11) throw new PKeyError("digest too big for rsa key");
     em.set(t, k - t.length);
     return em;
   }
 
   /**
-   * `RSA#sign_pss` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:279-349`).
+   * `RSA#sign_pss` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:341-420`).
    *
    * @noRailsEquivalent PERMANENT
    */
   signPss(
     digest: string,
     data: string | Uint8Array,
-    { saltLength, mgf1Hash }: { saltLength: number | string; mgf1Hash: string },
+    { saltLength, mgf1Hash }: { saltLength: number | "max" | "digest"; mgf1Hash: string },
   ): Uint8Array {
     if (!this.isPrivate()) throw new RSAError("Private RSA key needed!");
     const name = _digestName(digest);
@@ -223,7 +231,11 @@ export class RSA {
     const emBits = this.n.numBits() - 1;
     const emLen = Math.ceil(emBits / 8);
     const sLen =
-      saltLength === "digest" ? hLen : saltLength === "max" ? emLen - hLen - 2 : Number(saltLength);
+      saltLength === "max"
+        ? emLen - hLen - 2
+        : saltLength === "digest"
+          ? hLen
+          : _num2int(saltLength);
     if (emLen < hLen + sLen + 2) throw new RSAError("data too large for key size");
     const salt = new Uint8Array(getCrypto().randomBytes(sLen));
     const h = _hash(name, _concatBytes(new Uint8Array(8), mHash, salt));
@@ -237,7 +249,7 @@ export class RSA {
   }
 
   /**
-   * `RSA#verify_pss` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:351-420`).
+   * `RSA#verify_pss` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:428-495`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -245,8 +257,9 @@ export class RSA {
     digest: string,
     signature: string | Uint8Array,
     data: string | Uint8Array,
-    { saltLength, mgf1Hash }: { saltLength: number | string; mgf1Hash: string },
+    { saltLength, mgf1Hash }: { saltLength: number | "auto" | "digest"; mgf1Hash: string },
   ): boolean {
+    const sLen = saltLength === "auto" ? null : saltLength === "digest" ? -1 : _num2int(saltLength);
     const name = _digestName(digest);
     const mgf = _digestName(mgf1Hash);
     const decoded = this._public(_bytes(signature));
@@ -269,10 +282,7 @@ export class RSA {
     while (i < db.length && db[i] === 0) i++;
     if (i >= db.length || db[i] !== 1) return false;
     const salt = db.subarray(i + 1);
-    if (saltLength !== "auto" && saltLength !== "max") {
-      const sLen = saltLength === "digest" ? hLen : Number(saltLength);
-      if (salt.length !== sLen) return false;
-    }
+    if (sLen !== null && salt.length !== (sLen === -1 ? hLen : sLen)) return false;
     return _equal(_hash(name, _concatBytes(new Uint8Array(8), mHash, salt)), h);
   }
 
@@ -294,7 +304,7 @@ export class RSA {
   }
 
   /**
-   * `ossl_rsa_export` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:249`), traditional PKCS #1.
+   * `ossl_rsa_export` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:277`), traditional PKCS #1.
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -307,7 +317,7 @@ export class RSA {
     ).toDer();
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:249` */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:277` */
   toPem(): string {
     return this.isPrivate()
       ? _pem("RSA PRIVATE KEY", this.toDer())
@@ -329,7 +339,8 @@ export class RSA {
   }
 
   private _private(em: Uint8Array): Uint8Array {
-    const m = _toInt(em);
+    const r = this._blindingFactor();
+    const m = (_toInt(em) * _modPow(r, this._e, this._n)) % this._n;
     let s: bigint;
     if (this._p !== null && this._q !== null && this._dmp1 !== null && this._dmq1 !== null) {
       const m1 = _modPow(m, this._dmp1, this._p);
@@ -339,7 +350,15 @@ export class RSA {
     } else {
       s = _modPow(m, this._d!, this._n);
     }
-    return _fixed(s, this._size());
+    return _fixed((s * _modInv(r, this._n)) % this._n, this._size());
+  }
+
+  private _blindingFactor(): bigint {
+    const bytes = this._size();
+    for (;;) {
+      const r = _toInt(new Uint8Array(getCrypto().randomBytes(bytes))) % this._n;
+      if (r > 1n && _gcd(r, this._n) === 1n) return r;
+    }
   }
 
   private _public(signature: Uint8Array): Uint8Array | null {
@@ -403,6 +422,28 @@ function _mgf1(name: string, seed: Uint8Array, length: number): Uint8Array {
   return out;
 }
 
+function _num2int(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new TypeError(`no implicit conversion of ${rbObjClassname(value)} into Integer`);
+  }
+  return value;
+}
+
+function _gcd(a: bigint, b: bigint): bigint {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a;
+}
+
+function _modInv(a: bigint, m: bigint): bigint {
+  let [oldR, r, oldS, s] = [a, m, 1n, 0n];
+  while (r !== 0n) {
+    const q = oldR / r;
+    [oldR, r] = [r, oldR - q * r];
+    [oldS, s] = [s, oldS - q * s];
+  }
+  return ((oldS % m) + m) % m;
+}
+
 function _modPow(base: bigint, exp: bigint, mod: bigint): bigint {
   let result = 1n;
   let b = base % mod;
@@ -421,11 +462,11 @@ function _modPow(base: bigint, exp: bigint, mod: bigint): bigint {
  *
  * @noRailsEquivalent PERMANENT
  */
-export function pkeyRead(data: string | Uint8Array): RSA | EC {
+export function pkeyRead<K extends RSA | EC = RSA | EC>(data: string | Uint8Array): K {
   try {
-    return new RSA(data);
+    return new RSA(data) as K;
   } catch (e) {
     if (!(e instanceof RSAError)) throw e;
   }
-  return ecPkeyRead(data);
+  return ecPkeyRead(data) as K;
 }
