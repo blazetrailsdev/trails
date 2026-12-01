@@ -677,6 +677,16 @@ function bindCheckedTypes(
           bound.set(`${variable}_counter`, "number");
           bound.set(`${variable}_iteration`, 'import("@blazetrails/actionview").PartialIteration');
         } else if (object) bound.set(variable!, baseText(checker.getTypeAtLocation(object)));
+        if (site.broadcaster) {
+          const seen = checker.getTypeAtLocation(site.broadcaster);
+          const type = seen.isTypeParameter()
+            ? (checker.getBaseConstraintOfType(seen) ?? seen)
+            : seen;
+          const klass = type.getSymbol()?.getName();
+          if (klass && checker.getPropertyOfType(type, "toPartialPath")) {
+            bound.set(underscore(klass), baseText(type));
+          }
+        }
       }
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
@@ -1004,7 +1014,12 @@ function sourceDeclaration(
 }
 
 type RenderSite =
-  | { name: string; locals?: ts.Expression; options?: ts.ObjectLiteralExpression }
+  | {
+      name: string;
+      locals?: ts.Expression;
+      options?: ts.ObjectLiteralExpression;
+      broadcaster?: ts.Expression;
+    }
   | { object: ts.Expression; locals?: ts.Expression }
   | { template: string | undefined; locals?: ts.Expression; untyped?: boolean }
   | { assigns: string };
@@ -1090,7 +1105,14 @@ function turboStreamRenderSite(call: ts.CallExpression): RenderSite | undefined 
   );
   const partial = options && option(options, "partial");
   if (!partial || !ts.isStringLiteral(partial)) return undefined;
-  return { name: partial.text, locals: option(options, "locals") };
+  return {
+    name: partial.text,
+    locals: option(options, "locals"),
+    broadcaster:
+      ts.isIdentifier(callee.expression) && callee.expression.text === "turboStream"
+        ? undefined
+        : callee.expression,
+  };
 }
 
 function actionName(call: ts.CallExpression): string | undefined {
