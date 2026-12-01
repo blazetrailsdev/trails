@@ -1,14 +1,16 @@
 import {
   File,
+  IO,
   Process,
   STDERR,
   rbClusterFork,
+  rbFSleep,
   rbForkPayload,
   Thread,
   stdout,
   trap,
 } from "@blazetrails/ruby-compat";
-import { DSL } from "./dsl.js";
+import { DSL, WORKER_BOOT_TIMEOUT, WORKER_CHECK_INTERVAL, WORKER_TIMEOUT } from "./dsl.js";
 import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -24,6 +26,12 @@ export interface ClusterOptions {
   /** @noRailsEquivalent PERMANENT */
   rackup?: { [key: string]: unknown };
   /** @noRailsEquivalent PERMANENT */
+  workerCheckInterval?: number;
+  /** @noRailsEquivalent PERMANENT */
+  workerTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
+  workerBootTimeout?: number;
+  /** @noRailsEquivalent PERMANENT */
   [key: string]: unknown;
 }
 
@@ -31,6 +39,9 @@ interface Worker {
   index: number;
   pid: number;
   stopping: boolean;
+  booted: boolean;
+  lastCheckin: number;
+  timedOut: boolean;
   listening: Promise<boolean>;
   exited: Promise<void>;
 }
@@ -72,6 +83,13 @@ export class Cluster {
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
     await this.boot();
+    const checker = new Thread(async () => {
+      for (;;) {
+        await rbFSleep(this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL);
+        if (this.stopping) return;
+        this.timeoutWorkers();
+      }
+    });
     const handOff = (work: Promise<void>): void => {
       work.catch((error: unknown) => {
         STDERR.write(
@@ -84,6 +102,7 @@ export class Cluster {
     trap("TERM", () => handOff(this.stop()));
     trap("INT", () => handOff(this.stop()));
     await stopped;
+    checker.kill();
   }
 
   #onStopped: () => void = () => {};
@@ -108,6 +127,28 @@ export class Cluster {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  timeoutWorkers(): void {
+    const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
+    for (const worker of this.workers) {
+      if (worker == null || worker.stopping || worker.timedOut) continue;
+      const timeout = worker.booted
+        ? (this.options.workerTimeout ?? WORKER_TIMEOUT)
+        : (this.options.workerBootTimeout ?? WORKER_BOOT_TIMEOUT);
+      if (worker.lastCheckin + timeout > now) continue;
+      const details = worker.booted
+        ? `(Worker ${worker.index} failed to check in within ${timeout} seconds)`
+        : `(Worker ${worker.index} failed to boot within ${timeout} seconds)`;
+      stdout.write(`! Terminating timed out worker ${details}: ${worker.pid}\n`);
+      worker.timedOut = true;
+      try {
+        Process.kill("KILL", worker.pid);
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   spawnWorker(index: number): Worker {
     let listened!: (value: boolean) => void;
     let listenedOnce = false;
@@ -116,28 +157,49 @@ export class Cluster {
       index,
       pid: 0,
       stopping: false,
+      booted: false,
+      lastCheckin: Process.clockGettime(Process.CLOCK_MONOTONIC),
+      timedOut: false,
       listening: new Promise<boolean>((resolve) => (listened = resolve)),
       exited: new Promise<void>((resolve) => (exited = resolve)),
     };
+    const [reader, writer] = IO.pipe();
     worker.pid = rbClusterFork(
       this.entry,
-      { rackupClusterWorker: index, rackup: this.options.rackup ?? null },
+      {
+        rackupClusterWorker: index,
+        rackup: this.options.rackup ?? null,
+        workerCheckInterval: this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL,
+      },
       () => {
         listenedOnce = true;
+        worker.booted = true;
+        worker.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
         listened(true);
       },
       () => {
         listened(false);
         exited();
         if (worker.stopping || this.stopping) return;
-        if (!listenedOnce) {
+        if (!listenedOnce && !worker.timedOut) {
           STDERR.write(`* Worker ${index} (PID: ${worker.pid}) exited before listening\n`);
           return;
         }
         stdout.write(`* Worker ${index} (PID: ${worker.pid}) exited, restarting\n`);
         if (this.workers[index] === worker) this.workers[index] = this.spawnWorker(index);
       },
+      [writer],
     );
+    writer.close();
+    new Thread(async () => {
+      for (;;) {
+        const line = await reader.getsAsync();
+        if (line == null) break;
+        if (line.startsWith("p"))
+          worker.lastCheckin = Process.clockGettime(Process.CLOCK_MONOTONIC);
+      }
+      reader.close();
+    });
     return worker;
   }
 
