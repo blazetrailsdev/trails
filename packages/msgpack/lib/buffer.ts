@@ -413,6 +413,13 @@ export class Buffer {
     return tail.buffer.byteLength - (tail.byteOffset + tail.length);
   }
 
+  /** @internal */
+  ensureWritable(require: number): void {
+    if (this.writableSize() < require) {
+      this.expand(null, require, true);
+    }
+  }
+
   private bufferAppend(data: Uint8Array): void {
     this.appendImpl(data, data.length, true);
   }
@@ -454,53 +461,65 @@ export class Buffer {
     return realloced;
   }
 
-  private expand(data: Uint8Array, length: number, flushToIo: boolean): void {
+  private expand(data: Uint8Array | null, length: number, flushToIo: boolean): void {
     if (flushToIo && this._io != null) {
       this.flush();
       if (this.writableSize() >= length) {
+        if (data != null) {
+          const tail = this.chunks[this.chunks.length - 1];
+          const tailAvail = this.writableSize();
+          new Uint8Array(tail.buffer, tail.byteOffset + tail.length, length).set(data);
+          this.chunks[this.chunks.length - 1] = new Uint8Array(
+            tail.buffer,
+            tail.byteOffset,
+            tail.length + tailAvail,
+          );
+        }
+        return;
+      }
+    }
+
+    if (data != null) {
+      const tailAvail = this.writableSize();
+      if (tailAvail > 0) {
         const tail = this.chunks[this.chunks.length - 1];
-        const tailAvail = this.writableSize();
-        new Uint8Array(tail.buffer, tail.byteOffset + tail.length, length).set(data);
+        new Uint8Array(tail.buffer, tail.byteOffset + tail.length, tailAvail).set(
+          data.subarray(0, tailAvail),
+        );
         this.chunks[this.chunks.length - 1] = new Uint8Array(
           tail.buffer,
           tail.byteOffset,
           tail.length + tailAvail,
         );
-        return;
       }
+      data = data.subarray(tailAvail);
+      length -= tailAvail;
     }
-
-    const tailAvail = this.writableSize();
-    if (tailAvail > 0) {
-      const tail = this.chunks[this.chunks.length - 1];
-      new Uint8Array(tail.buffer, tail.byteOffset + tail.length, tailAvail).set(
-        data.subarray(0, tailAvail),
-      );
-      this.chunks[this.chunks.length - 1] = new Uint8Array(
-        tail.buffer,
-        tail.byteOffset,
-        tail.length + tailAvail,
-      );
-    }
-    data = data.subarray(tailAvail);
-    length -= tailAvail;
 
     const tail = this.chunks.length === 0 ? null : this.chunks[this.chunks.length - 1];
     const capacity = tail == null ? 0 : tail.byteOffset + tail.length;
 
     if (tail == null || this.mappedString.has(tail.buffer) || capacity <= MSGPACK_RMEM_PAGE_SIZE) {
       const mem = this.chunkMalloc(length);
-      mem.set(data);
+      let last = 0;
+      if (data != null) {
+        mem.set(data);
+        last += length;
+      }
 
-      this.chunks.push(mem.subarray(0, length));
+      this.chunks.push(mem.subarray(0, last));
       this.tailMem = mem.buffer;
     } else {
       const tailFilled = tail.byteOffset + tail.length;
       const first = new Uint8Array(tail.buffer, 0, tailFilled);
       const mem = this.chunkRealloc(first, tailFilled + length, capacity);
-      mem.set(data, tailFilled);
+      let last = tailFilled;
+      if (data != null) {
+        mem.set(data, last);
+        last += length;
+      }
 
-      this.chunks[this.chunks.length - 1] = mem.subarray(tail.byteOffset, tailFilled + length);
+      this.chunks[this.chunks.length - 1] = mem.subarray(tail.byteOffset, last);
       this.tailMem = mem.buffer;
     }
   }
