@@ -465,21 +465,22 @@ async function handleBuildMode(args: string[]): Promise<void> {
   process.exit(status);
 }
 
-async function buildConfiguredViews(configPath: string): Promise<void> {
+async function buildConfiguredViews(configPath: string): Promise<TrailsTsc | undefined> {
   const { config } = tsApi().readConfigFile(configPath) as {
     config?: { compilerOptions?: { plugins?: { name?: string; viewsDir?: string }[] } };
   };
   const plugins = config?.compilerOptions?.plugins ?? [];
   const plugin = plugins.find((p) => p.name === "@blazetrails/trails-tsc/ts-plugin");
-  if (plugin?.viewsDir === undefined) return;
+  if (plugin?.viewsDir === undefined) return undefined;
   const trailsTsc = await importTrailsTsc();
   if (trailsTsc === undefined) {
     process.stderr.write(
       "trails-tsc: tsconfig names @blazetrails/trails-tsc/ts-plugin but the package is not installed; skipping the views build.\n",
     );
-    return;
+    return undefined;
   }
   await trailsTsc.buildViews({ cwd: path.dirname(configPath), viewsDir: plugin.viewsDir });
+  return trailsTsc;
 }
 
 type TrailsTsc = typeof import("@blazetrails/trails-tsc");
@@ -498,12 +499,11 @@ async function importTrailsTsc(): Promise<TrailsTsc | undefined> {
 
 async function loadTseSourceMaps(
   program: ArTrailsProgram["program"],
+  trailsTsc: TrailsTsc | undefined,
 ): Promise<Map<string, TseSourceMap>> {
   const maps = new Map<string, TseSourceMap>();
   const shims = program.getSourceFileNames().filter((f) => f.endsWith(".tse.ts"));
-  if (shims.length === 0) return maps;
-  const trailsTsc = await importTrailsTsc();
-  if (trailsTsc === undefined) return maps;
+  if (trailsTsc === undefined || shims.length === 0) return maps;
   await Promise.all(
     shims.map(async (fileName) => {
       const text = program.getSourceFile(fileName)?.text ?? "";
@@ -564,7 +564,7 @@ export async function main(): Promise<void> {
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
-  await buildConfiguredViews(configPath);
+  const trailsTsc = await buildConfiguredViews(configPath);
   const { program, host, configDiagnostics } = createArTrailsProgram(configPath, {
     schemaColumnsByTable,
     schemaScopes,
@@ -590,7 +590,7 @@ export async function main(): Promise<void> {
     diagnostics.push(...emitResult.diagnostics);
   }
 
-  const tseSourceMaps = await loadTseSourceMaps(program);
+  const tseSourceMaps = await loadTseSourceMaps(program, trailsTsc);
   const remapped = remapDiagnostics(diagnostics, {
     ...host,
     getTseSourceMap: (fileName) => tseSourceMaps.get(fileName),
