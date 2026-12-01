@@ -2627,6 +2627,9 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
+      '@blazetrails/tsc-core':
+        specifier: workspace:*
+        version: link:../../packages/tsc-core
       '@blazetrails/tse-compiler':
         specifier: workspace:*
         version: link:../../packages/tse-compiler
