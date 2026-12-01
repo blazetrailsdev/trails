@@ -129,7 +129,6 @@ const rule = {
       return variable.references.filter((ref) => ref.identifier !== spec.local);
     }
 
-    /** The value imports of `source` other than `node`, in program order. */
     function findExistingAdapterImports(node, source) {
       const sourceCode = context.sourceCode || context.getSourceCode();
       return sourceCode.ast.body.filter(
@@ -207,8 +206,7 @@ const rule = {
       const added = [];
       for (const name of names) {
         const source = importSourceFor(name);
-        // Already imported (possibly aliased), by subpath or through the barrel —
-        // use the local name for rewrites
+        // Already imported (possibly aliased) — use the local name for rewrites
         const spec = [
           ...findExistingAdapterImports(node, source),
           ...findExistingAdapterImports(node, RUBY_COMPAT),

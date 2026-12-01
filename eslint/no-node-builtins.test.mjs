@@ -71,27 +71,27 @@ tester.run("no-node-builtins", rule, {
       errors: [{ messageId: "useAdapter" }],
       output: null,
     },
-    // Merges into an existing named import of the owning subpath
     {
+      name: "merges into an existing named import of the owning subpath",
       code: 'import { Stat } from "@blazetrails/ruby-compat/file";\nimport * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
       output: 'import { Stat, File } from "@blazetrails/ruby-compat/file";\n\nFile.join("a", "b");',
     },
-    // Never widens a barrel import: the seat comes from its own subpath
     {
+      name: "never widens a barrel import",
       code: 'import { StringIO } from "@blazetrails/ruby-compat";\nimport * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
       output:
         'import { StringIO } from "@blazetrails/ruby-compat";\nimport { File } from "@blazetrails/ruby-compat/file";\nFile.join("a", "b");',
     },
-    // A seat the barrel import already names is reused under its local name
     {
+      name: "reuses a seat the barrel import already names, under its local name",
       code: 'import { File as F } from "@blazetrails/ruby-compat";\nimport * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
       output: 'import { File as F } from "@blazetrails/ruby-compat";\n\nF.join("a", "b");',
     },
-    // A namespace import of the owning subpath cannot be merged into — autofix declines
     {
+      name: "declines to merge into a namespace import of the owning subpath",
       code: 'import * as file from "@blazetrails/ruby-compat/file";\nimport * as path from "path";\npath.join("a", "b");',
       errors: [{ messageId: "useAdapter" }],
       output: null,
