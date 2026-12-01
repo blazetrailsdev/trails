@@ -1932,12 +1932,12 @@ export interface Base
   toggle(attribute: string): this;
   incrementBang(
     attribute: string,
-    by?: number,
+    by?: number | { touch?: boolean | string | string[] },
     options?: { touch?: boolean | string | string[] },
   ): Promise<this>;
   decrementBang(
     attribute: string,
-    by?: number,
+    by?: number | { touch?: boolean | string | string[] },
     options?: { touch?: boolean | string | string[] },
   ): Promise<this>;
   toggleBang(attribute: string): Promise<boolean | undefined>;
