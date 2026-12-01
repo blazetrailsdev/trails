@@ -5141,7 +5141,11 @@ describe("buildReport — members Ruby supplies without a def in the mapped file
 
 describe("buildReport — --package does not scope the stale-tag check", () => {
   it("reports a stale tag in another package under a filtered run", () => {
-    const stale: MethodInfo = { ...method("_hidden"), noRailsEquivalent: "PERMANENT" };
+    const stale: MethodInfo = {
+      ...method("hidden"),
+      internal: true,
+      noRailsEquivalent: "PERMANENT",
+    };
     const ruby: ApiManifest = {
       source: "ruby",
       generatedAt: "",
