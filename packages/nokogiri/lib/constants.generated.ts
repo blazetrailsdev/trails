@@ -10,22 +10,29 @@ import * as m7 from "./html5/document-fragment.js";
 import * as m8 from "./html5/document.js";
 import * as m9 from "./html5/node.js";
 import * as m10 from "./xml/attr.js";
-import * as m11 from "./xml/builder.js";
-import * as m12 from "./xml/cdata.js";
-import * as m13 from "./xml/character-data.js";
-import * as m14 from "./xml/document-fragment.js";
-import * as m15 from "./xml/document.js";
-import * as m16 from "./xml/namespace.js";
-import * as m17 from "./xml/node-set.js";
-import * as m18 from "./xml/node.js";
-import * as m19 from "./xml/node/save-options.js";
-import * as m20 from "./xml/parse-options.js";
-import * as m21 from "./xml/sax/document.js";
-import * as m22 from "./xml/sax/parser.js";
-import * as m23 from "./xml/syntax-error.js";
-import * as m24 from "./xml/text.js";
-import * as m25 from "./xml/xpath-context.js";
-import * as m26 from "./xml/xpath/syntax-error.js";
+import * as m11 from "./xml/attribute-decl.js";
+import * as m12 from "./xml/builder.js";
+import * as m13 from "./xml/cdata.js";
+import * as m14 from "./xml/character-data.js";
+import * as m15 from "./xml/document-fragment.js";
+import * as m16 from "./xml/document.js";
+import * as m17 from "./xml/dtd.js";
+import * as m18 from "./xml/element-decl.js";
+import * as m19 from "./xml/entity-decl.js";
+import * as m20 from "./xml/entity-reference.js";
+import * as m21 from "./xml/namespace.js";
+import * as m22 from "./xml/node-set.js";
+import * as m23 from "./xml/node.js";
+import * as m24 from "./xml/node/save-options.js";
+import * as m25 from "./xml/parse-options.js";
+import * as m26 from "./xml/pp/character-data.js";
+import * as m27 from "./xml/processing-instruction.js";
+import * as m28 from "./xml/sax/document.js";
+import * as m29 from "./xml/sax/parser.js";
+import * as m30 from "./xml/syntax-error.js";
+import * as m31 from "./xml/text.js";
+import * as m32 from "./xml/xpath-context.js";
+import * as m33 from "./xml/xpath/syntax-error.js";
 
 defineConstants([
   [() => m0, "Node", "Nokogiri::CSS::Node"],
@@ -43,21 +50,28 @@ defineConstants([
   [() => m9, "Node", "Nokogiri::HTML5::Node"],
   [() => m8, "QuirksMode", "Nokogiri::HTML5::QuirksMode"],
   [() => m10, "Attr", "Nokogiri::XML::Attr"],
-  [() => m11, "Builder", "Nokogiri::XML::Builder"],
-  [() => m11, "NodeBuilder", "Nokogiri::XML::Builder::NodeBuilder"],
-  [() => m12, "CDATA", "Nokogiri::XML::CDATA"],
-  [() => m13, "CharacterData", "Nokogiri::XML::CharacterData"],
-  [() => m15, "XmlDocument", "Nokogiri::XML::Document"],
-  [() => m14, "DocumentFragment", "Nokogiri::XML::DocumentFragment"],
-  [() => m16, "Namespace", "Nokogiri::XML::Namespace"],
-  [() => m18, "XmlNode", "Nokogiri::XML::Node"],
-  [() => m19, "SaveOptions", "Nokogiri::XML::Node::SaveOptions"],
-  [() => m17, "NodeSet", "Nokogiri::XML::NodeSet"],
-  [() => m20, "ParseOptions", "Nokogiri::XML::ParseOptions"],
-  [() => m21, "SaxDocument", "Nokogiri::XML::SAX::Document"],
-  [() => m22, "SaxParser", "Nokogiri::XML::SAX::Parser"],
-  [() => m23, "SyntaxError", "Nokogiri::XML::SyntaxError"],
-  [() => m24, "Text", "Nokogiri::XML::Text"],
-  [() => m26, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
-  [() => m25, "XPathContext", "Nokogiri::XML::XPathContext"],
+  [() => m11, "AttributeDecl", "Nokogiri::XML::AttributeDecl"],
+  [() => m12, "Builder", "Nokogiri::XML::Builder"],
+  [() => m12, "NodeBuilder", "Nokogiri::XML::Builder::NodeBuilder"],
+  [() => m13, "CDATA", "Nokogiri::XML::CDATA"],
+  [() => m14, "CharacterData", "Nokogiri::XML::CharacterData"],
+  [() => m16, "XmlDocument", "Nokogiri::XML::Document"],
+  [() => m15, "DocumentFragment", "Nokogiri::XML::DocumentFragment"],
+  [() => m17, "DTD", "Nokogiri::XML::DTD"],
+  [() => m18, "ElementDecl", "Nokogiri::XML::ElementDecl"],
+  [() => m19, "EntityDecl", "Nokogiri::XML::EntityDecl"],
+  [() => m20, "EntityReference", "Nokogiri::XML::EntityReference"],
+  [() => m21, "Namespace", "Nokogiri::XML::Namespace"],
+  [() => m23, "XmlNode", "Nokogiri::XML::Node"],
+  [() => m24, "SaveOptions", "Nokogiri::XML::Node::SaveOptions"],
+  [() => m22, "NodeSet", "Nokogiri::XML::NodeSet"],
+  [() => m25, "ParseOptions", "Nokogiri::XML::ParseOptions"],
+  [() => m26, "CharacterData", "Nokogiri::XML::PP::CharacterData"],
+  [() => m27, "ProcessingInstruction", "Nokogiri::XML::ProcessingInstruction"],
+  [() => m28, "SaxDocument", "Nokogiri::XML::SAX::Document"],
+  [() => m29, "SaxParser", "Nokogiri::XML::SAX::Parser"],
+  [() => m30, "SyntaxError", "Nokogiri::XML::SyntaxError"],
+  [() => m31, "Text", "Nokogiri::XML::Text"],
+  [() => m33, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
+  [() => m32, "XPathContext", "Nokogiri::XML::XPathContext"],
 ]);

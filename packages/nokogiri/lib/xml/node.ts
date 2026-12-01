@@ -42,11 +42,16 @@ export class XmlNode {
   static readonly ELEMENT_NODE = 1;
   static readonly TEXT_NODE = 3;
   static readonly CDATA_SECTION_NODE = 4;
+  static readonly ENTITY_REF_NODE = 5;
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
   static readonly DOCUMENT_FRAG_NODE = 11;
   static readonly HTML_DOCUMENT_NODE = 13;
+  static readonly DTD_NODE = 14;
+  static readonly ELEMENT_DECL = 15;
+  static readonly ATTRIBUTE_DECL = 16;
+  static readonly ENTITY_DECL = 17;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
@@ -808,11 +813,29 @@ export function nokoXmlNodeWrap(
       case XmlNode.TEXT_NODE:
         rbClass = XML.Text;
         break;
+      case XmlNode.ENTITY_REF_NODE:
+        rbClass = XML.EntityReference;
+        break;
       case XmlNode.COMMENT_NODE:
         rbClass = XML.Comment;
         break;
+      case XmlNode.PI_NODE:
+        rbClass = XML.ProcessingInstruction;
+        break;
+      case XmlNode.ENTITY_DECL:
+        rbClass = XML.EntityDecl;
+        break;
       case XmlNode.CDATA_SECTION_NODE:
         rbClass = XML.CDATA;
+        break;
+      case XmlNode.DTD_NODE:
+        rbClass = XML.DTD;
+        break;
+      case XmlNode.ATTRIBUTE_DECL:
+        rbClass = XML.AttributeDecl;
+        break;
+      case XmlNode.ELEMENT_DECL:
+        rbClass = XML.ElementDecl;
         break;
       default:
         rbClass = XmlNode;
