@@ -30,7 +30,6 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
   });
   afterEach(async () => {
     vi.restoreAllMocks();
-    Notifications.unsubscribeAll();
     clearVersionCache(adapter);
     await adapter.verifyBang();
   });

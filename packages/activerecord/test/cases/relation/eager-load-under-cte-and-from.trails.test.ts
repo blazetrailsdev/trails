@@ -1,4 +1,4 @@
-import { afterEach, it, expect } from "vitest";
+import { it, expect } from "vitest";
 import "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Post } from "../../models/post.js";
@@ -7,8 +7,6 @@ import { Notifications } from "@blazetrails/activesupport";
 
 describeIfSupports("common_table_expressions", "eager load under a CTE / FROM override", () => {
   fixtures(["posts", "comments"]);
-
-  afterEach(() => Notifications.unsubscribeAll());
 
   it("emits the aliased eager JOIN alongside the CTE", async () => {
     const relation = Post.with({

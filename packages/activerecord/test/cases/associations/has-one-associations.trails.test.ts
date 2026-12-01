@@ -1,6 +1,6 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { RecordNotFound } from "../../../lib/index.js";
 import { Company, Firm } from "../../models/company.js";
 import { Account } from "../../models/account.js";
@@ -17,6 +17,10 @@ describe("HasOneAssociationsTest", () => {
   constSet(TopLevel, "Company", Company);
   constSet(TopLevel, "Firm", Firm);
   constSet(TopLevel, "Account", Account);
+
+  beforeEach(() => {
+    Account.destroyedAccountIds().clear();
+  });
 
   async function findCompany(id: unknown): Promise<Company & AccountBuilders> {
     return (await Company.find(id)) as Company & AccountBuilders;

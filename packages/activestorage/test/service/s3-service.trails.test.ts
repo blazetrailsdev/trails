@@ -78,7 +78,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.s3)("S3Service (trails)", () => {
       await service.upload(sourceKey, new StringIO("x".repeat(3 * chunk)));
       service.client.middlewareStack.add(
         (next, context) => async (args) => {
-          if (context.commandName === "UploadPartCommand") throw new Error("UploadPart failed");
+          if (context.commandName === "UploadPartCommand") {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            throw new Error("UploadPart failed");
+          }
           return await next(args);
         },
         { step: "initialize", name: "failUploadPart" },

@@ -378,7 +378,7 @@ export class S3Service extends Service {
         try {
           await upload.done();
         } catch (error) {
-          await out.abort(error);
+          await Promise.allSettled([readable.cancel(error), out.abort(error)]);
           throw error;
         }
       })(),

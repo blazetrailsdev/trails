@@ -1,7 +1,7 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
@@ -105,10 +105,6 @@ describe("DJAS routing widening — nested-through", () => {
     ).dropTable("nt_ratings", "nt_comments", "nt_posts", "nt_authors", {
       ifExists: true,
     });
-  });
-
-  afterEach(() => {
-    Notifications.unsubscribeAll();
   });
 
   it("nested-through + disableJoins routes via DJAS (no JOIN, full chain walk)", async () => {

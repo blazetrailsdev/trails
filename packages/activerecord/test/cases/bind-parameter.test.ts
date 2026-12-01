@@ -80,7 +80,6 @@ describe("BindParameterTest", () => {
   });
 
   afterEach(() => {
-    Notifications.unsubscribeAll();
     Base.filterAttributes = [];
   });
 

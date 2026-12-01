@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { Callbacks, type Extended } from "@blazetrails/activesupport";
+import { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
@@ -26,6 +28,9 @@ describe("console_sandbox (trails)", () => {
       expect(conn.currentTransaction().joinable).toBe(false);
     } finally {
       await pool.disconnectBang();
+      (AbstractAdapter as unknown as Extended<typeof Callbacks.ClassMethods>).resetCallbacks(
+        "checkout",
+      );
     }
   });
 });
