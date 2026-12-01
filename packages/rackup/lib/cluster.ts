@@ -1,4 +1,5 @@
 import {
+  Errno,
   File,
   IO,
   type PipeIO,
@@ -10,7 +11,7 @@ import {
   stdout,
   trap,
 } from "@blazetrails/ruby-compat";
-import { DSL, WORKER_BOOT_TIMEOUT, WORKER_CHECK_INTERVAL, WORKER_TIMEOUT } from "./dsl.js";
+import { DEFAULTS, DSL } from "./dsl.js";
 import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -70,14 +71,13 @@ export class Cluster {
   #restarting: Promise<void> | null = null;
   #stopped: Promise<void> | null = null;
   #nextCheck = 0;
-  readonly #read: PipeIO;
-  readonly #write: PipeIO;
+  #read!: PipeIO;
+  #write!: PipeIO;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(entry: string, options: ClusterOptions = {}) {
     this.entry = entry;
     this.options = options;
-    [this.#read, this.#write] = IO.pipe();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -86,6 +86,7 @@ export class Cluster {
     const count = this.options.workers ?? 0;
     stdout.write(`* Cluster master PID: ${Process.pid}\n* Workers: ${count}\n`);
     const stopped = new Promise<void>((resolve) => (this.#onStopped = resolve));
+    [this.#read, this.#write] = IO.pipe();
     await this.boot();
     const monitor = new Thread(async () => {
       while (!this.stopping) {
@@ -112,8 +113,13 @@ export class Cluster {
     trap("USR2", () => handOff(this.restart()));
     trap("TERM", () => handOff(this.stop()));
     trap("INT", () => handOff(this.stop()));
-    await stopped;
-    monitor.kill();
+    try {
+      await stopped;
+    } finally {
+      monitor.kill();
+      this.#read.close();
+      this.#write.close();
+    }
   }
 
   #onStopped: () => void = () => {};
@@ -141,7 +147,7 @@ export class Cluster {
   checkWorkers(): void {
     const now = Process.clockGettime(Process.CLOCK_MONOTONIC);
     if (this.#nextCheck >= now) return;
-    this.#nextCheck = now + (this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL);
+    this.#nextCheck = now + (this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval);
     this.timeoutWorkers();
   }
 
@@ -151,8 +157,8 @@ export class Cluster {
     for (const worker of this.workers) {
       if (worker == null || worker.stopping || worker.timedOut) continue;
       const timeout = worker.booted
-        ? (this.options.workerTimeout ?? WORKER_TIMEOUT)
-        : (this.options.workerBootTimeout ?? WORKER_BOOT_TIMEOUT);
+        ? (this.options.workerTimeout ?? DEFAULTS.workerTimeout)
+        : (this.options.workerBootTimeout ?? DEFAULTS.workerBootTimeout);
       if (worker.lastCheckin + timeout > now) continue;
       const details = worker.booted
         ? `(Worker ${worker.index} failed to check in within ${timeout} seconds)`
@@ -161,8 +167,8 @@ export class Cluster {
       worker.timedOut = true;
       try {
         Process.kill("KILL", worker.pid);
-      } catch {
-        continue;
+      } catch (error) {
+        if (!(error instanceof Errno.ESRCH)) throw error;
       }
     }
   }
@@ -187,7 +193,7 @@ export class Cluster {
       {
         rackupClusterWorker: index,
         rackup: this.options.rackup ?? null,
-        workerCheckInterval: this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL,
+        workerCheckInterval: this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval,
       },
       () => {
         listenedOnce = true;

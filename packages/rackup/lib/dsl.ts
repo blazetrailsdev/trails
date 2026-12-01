@@ -15,11 +15,11 @@ export interface DSLOptions extends ClusterOptions {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const WORKER_CHECK_INTERVAL = 5;
-/** @noRailsEquivalent PERMANENT */
-export const WORKER_TIMEOUT = 60;
-/** @noRailsEquivalent PERMANENT */
-export const WORKER_BOOT_TIMEOUT = 60;
+export const DEFAULTS = Object.freeze({
+  workerBootTimeout: 60,
+  workerCheckInterval: 5,
+  workerTimeout: 60,
+});
 
 let loads = 0;
 
@@ -105,7 +105,7 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   workerTimeout(timeout: number | string): void {
     const seconds = Number(kernelInteger(timeout));
-    const min = this.options.workerCheckInterval ?? WORKER_CHECK_INTERVAL;
+    const min = this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval;
     if (seconds <= min) {
       throw new RuntimeError(
         `The minimum worker_timeout must be greater than the worker reporting interval (${min})`,
