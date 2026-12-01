@@ -60,10 +60,11 @@ export class Attr extends XmlNode {
     this._node.value = value;
   }
 
-  remove(): this {
+  override remove(): this {
+    if (this._parent == null) return super.remove();
     const attrs = this._parent?.attrs;
     const index = attrs ? attrs.indexOf(this._node) : -1;
-    if (index >= 0) attrs!.splice(index, 1);
+    if (index >= 0) attrs.splice(index, 1);
     return this;
   }
 

@@ -856,6 +856,7 @@ export function nokoXmlNodeWrap(
     let rbNodeCache = nodeCaches.get(rbDocument as object);
     if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
     rbNodeCache.set(cNode, rbNewNode);
+    (rbDocument as XmlDocument).decorate(rbNewNode);
   }
 
   return rbNewNode;

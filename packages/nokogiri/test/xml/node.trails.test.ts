@@ -58,11 +58,19 @@ describe("Nokogiri::XML::Node wrapper identity", () => {
 });
 
 describe("Nokogiri::XML::Node wrapping", () => {
-  it("wraps a processing instruction as ProcessingInstruction, and inspects character data by its text", () => {
-    const doc = XmlDocument.parse("<root><?pi data?>c</root>");
+  it("wraps a processing instruction as ProcessingInstruction", () => {
+    const doc = XmlDocument.parse("<root><?pi data?></root>");
     try {
-      const [pi, text] = doc.root!.children.toA();
-      expect(pi).toBeInstanceOf(XML.ProcessingInstruction);
+      expect(doc.root!.children.first()).toBeInstanceOf(XML.ProcessingInstruction);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("inspects character data by its text", () => {
+    const doc = XmlDocument.parse("<root>c</root>");
+    try {
+      const text = doc.root!.children.first();
       if (!(text instanceof Text)) throw new TypeError("expected a Text");
       expect(text.inspect()).toMatch(/^#<Nokogiri::XML::Text:0x[0-9a-f]+ "c">$/);
     } finally {
@@ -79,6 +87,17 @@ describe("Nokogiri::XML::Node wrapping", () => {
       expect(attr).toBeInstanceOf(XML.Attr);
       expect(attr.name).toBe("lang");
       expect(nokoXmlNodeWrap(null, cAttr, doc)).toBe(attr);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("removes a wrapped attribute from its element", () => {
+    const doc = XmlDocument.parse('<root lang="en"/>');
+    try {
+      const cAttr = Nokogiri.LibXml2!.XmlNodeStruct.properties(doc.root!.pointerId);
+      nokoXmlNodeWrap(null, cAttr, doc).remove();
+      expect(doc.root!.toXml()).toBe("<root/>");
     } finally {
       doc.dispose();
     }
