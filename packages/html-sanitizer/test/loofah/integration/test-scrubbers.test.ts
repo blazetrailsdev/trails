@@ -56,7 +56,7 @@ const BREAKPOINT_RESULT =
   "<p>Some text here in a logical paragraph.</p><p>Some more text, apparently a second paragraph.</p><p>Et cetera...</p>";
 
 describe("IntegrationTestScrubbers", () => {
-  describe("Loofah::HTML5::Document", () => {
+  {
     const scrubbed = (fragment: string, method: string) => {
       const doc = HTML5.Document.parse(`<html><body>${fragment}</body></html>`);
       const result = ScrubBehavior.Node.scrubBang(doc, method);
@@ -127,9 +127,9 @@ describe("IntegrationTestScrubbers", () => {
         });
       });
     });
-  });
+  }
 
-  describe("Loofah::HTML5::DocumentFragment", () => {
+  {
     const scrubbed = (fragment: string, method: string) => {
       const doc = HTML5.DocumentFragment.parse(`<div>${fragment}</div>`);
       const result = ScrubBehavior.Node.scrubBang(doc, method);
@@ -212,5 +212,5 @@ describe("IntegrationTestScrubbers", () => {
         });
       });
     });
-  });
+  }
 });
