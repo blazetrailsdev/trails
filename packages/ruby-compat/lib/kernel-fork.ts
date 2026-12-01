@@ -45,7 +45,9 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
 
 /**
  * `Kernel#fork` (`rb_f_fork`, `vendor/ruby/v3.3.11/process.c:4375`) as a
- * `node:cluster` worker, which shares this process's listening socket.
+ * `node:cluster` worker, which shares this process's listening socket. Each of
+ * `pipes` is a writer the worker holds a copy of, reached there as
+ * {@link rbForkedPipe}, as {@link rbFFork} hands them.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -54,15 +56,27 @@ export function rbClusterFork(
   payload: unknown,
   listening: () => void,
   exit: (status: WaitStatus) => void,
+  pipes: PipeIO[] = [],
 ): number {
   const adapter = getChildProcess();
   if (adapter.clusterFork === undefined)
     throw new NotImplementedError("fork() function is unimplemented on this machine");
+  const copies = pipes.map((writer) => pipeWriterDup(writer));
   return adapter.clusterFork(
     entry,
     { ...processEnv, [FORK_ENV]: JSON.stringify(payload ?? null) },
     listening,
-    exit,
+    (status) => {
+      for (const copy of copies) copy.close();
+      exit(status);
+    },
+    (message) => {
+      const { rubyCompatPipe, data } = (message ?? {}) as PipeMessage;
+      const copy = copies[rubyCompatPipe];
+      if (copy === undefined) return;
+      if (data === undefined) copy.close();
+      else copy.write(Uint8Array.from(data));
+    },
   );
 }
 
