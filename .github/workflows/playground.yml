@@ -14,9 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # webkit runs only when the PR touches packages/website/; the trailties
-  # generator and template paths above, and examples/browser-sqlite, get the
-  # chromium leg alone. A diff that cannot be read runs both.
   browsers:
     name: Playground browsers
     runs-on: ubuntu-24.04
@@ -30,7 +27,6 @@ jobs:
       - id: pick
         run: |
           set -euo pipefail
-          # --no-renames: a file moved out of packages/website/ still lists its old path.
           if files=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
             ! grep -qE '^packages/website/' <<<"$files"; then
             echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
