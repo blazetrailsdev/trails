@@ -93,9 +93,15 @@ const X509_VERIFY_RESULTS = {
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:920
  */
 export class Store {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _certs: string[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _defaultPaths = false;
 
   /** @noRailsEquivalent PERMANENT */
@@ -292,7 +298,10 @@ const TLS1_DEFAULT_TIMEOUT = 7200;
  */
 export class Session {
   constructor(
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _der: Uint8Array,
     /** @noRailsEquivalent PERMANENT */
     readonly time: Date = new Date(),
@@ -438,13 +447,13 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   /** @noRailsEquivalent PERMANENT */
   syncClose = false;
   /** @internal */
-  _verifyResult: number = X509_VERIFY_RESULTS.V_OK;
+  protected _verifyResult: number = X509_VERIFY_RESULTS.V_OK;
   /** @internal */
-  _closed = false;
+  protected _closed = false;
   /** @internal */
-  _session: Session | null = null;
+  protected _session: Session | null = null;
   /** @internal */
-  _peerCert: Certificate | null = null;
+  protected _peerCert: Certificate | null = null;
 
   constructor(
     /** @noRailsEquivalent PERMANENT */
@@ -459,7 +468,7 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
   }
 
   /** @internal */
-  _setVerifyResult(code: unknown): void {
+  protected _setVerifyResult(code: unknown): void {
     if (code === "ERR_TLS_CERT_ALTNAME_INVALID") code = "HOSTNAME_MISMATCH";
     const result =
       typeof code === "string"
@@ -894,9 +903,15 @@ const KEY_USAGE_BITS = [
  * @noRailsEquivalent PERMANENT
  */
 export class RSA {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _publicKeyDer: Uint8Array;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _privateKeyPem: string | null;
 
   constructor(size: number) {
@@ -936,7 +951,10 @@ function _pem(label: string, der: Uint8Array): string {
  */
 export class Name {
   constructor(
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _entries: [string, string][] = [],
   ) {}
 
@@ -954,7 +972,10 @@ export class Name {
     return new Name(ary);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _toDer(): Uint8Array {
     return _der(
       0x30,
@@ -976,13 +997,19 @@ export class Extension {
   constructor(
     /** @noRailsEquivalent PERMANENT */
     readonly oid: string,
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _value: Uint8Array,
     /** @noRailsEquivalent PERMANENT */
     readonly critical: boolean = false,
   ) {}
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _toDer(): Uint8Array {
     const critical = this.critical ? [_der(0x01, Uint8Array.of(0xff))] : [];
     return _der(0x30, _derOid(OIDS[this.oid]), ...critical, _der(0x04, this._value));
@@ -1057,7 +1084,10 @@ export class Certificate {
   notAfter: Date | null = null;
   /** @noRailsEquivalent PERMANENT */
   extensions: Extension[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _der: Uint8Array | null = null;
 
   /**

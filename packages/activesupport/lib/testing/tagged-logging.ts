@@ -33,7 +33,10 @@ export function taggedLogger(): TaggedLogger | null {
   return (taggedLoggerValue ??= TopLevel.Trails?.logger ?? null);
 }
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function _testCaseIdentity(separator = " - "): string {
   const currentTestName =
     (globalThis as { expect?: { getState?(): { currentTestName?: string } } }).expect?.getState?.()

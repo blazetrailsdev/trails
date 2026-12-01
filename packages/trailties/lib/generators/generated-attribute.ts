@@ -1,6 +1,8 @@
 import "../constants.generated-attribute.generated.js";
 import { humanize, pluralize, singularize } from "@blazetrails/activesupport";
 import { ActiveRecord } from "@blazetrails/activerecord";
+import { toFs } from "@blazetrails/activesupport/core-ext/time/conversions";
+import { Time } from "@blazetrails/date";
 import { Trails } from "../trails.js";
 import { Error } from "./base.js";
 
@@ -22,10 +24,6 @@ const FIELD_TYPES = Object.fromEntries(
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
-}
-
-function dbTimeString(dt: Temporal.PlainDateTime): string {
-  return `${dt.year}-${pad2(dt.month)}-${pad2(dt.day)} ${pad2(dt.hour)}:${pad2(dt.minute)}:${pad2(dt.second)}`;
 }
 
 function dbDateString(d: Temporal.PlainDate): string {
@@ -105,7 +103,7 @@ export class GeneratedAttribute {
       case "datetime":
       case "timestamp":
       case "time":
-        return (this._default = dbTimeString(Temporal.Now.plainDateTimeISO()));
+        return (this._default = toFs(Time.now(), "db"));
       case "date":
         return (this._default = dbDateString(Temporal.Now.plainDateISO()));
       case "string":

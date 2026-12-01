@@ -173,6 +173,54 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(ivars["Concern"]).toEqual(["_internal", "acc", "dm", "dsym", "inc", "str", "w"]);
   });
 
+  it("records the class-side ivars under classIvars", () => {
+    const classIvars = rubyIncludes(
+      {
+        "model_schema.rb": `
+          module ModelSchema
+            def self.defs_level; @defs = 1; end
+            class << self
+              attr_accessor :sclass_acc
+              attr_internal_writer :sclass_internal
+              def in_sclass; @in_sclass ||= 1; end
+            end
+            singleton_class.attr_writer :singleton_w
+            define_singleton_method(:dsm) { @dsm = 1 }
+            def instance_side; @instance_side = 1; end
+            module ClassMethods
+              def table_name; @table_name ||= 1; end
+            end
+          end
+        `,
+      },
+      "classIvars",
+    );
+    expect(classIvars["ModelSchema"]).toEqual([
+      "_sclass_internal",
+      "defs",
+      "dsm",
+      "in_sclass",
+      "sclass_acc",
+      "singleton_w",
+    ]);
+    expect(classIvars["ModelSchema::ClassMethods"] ?? null).toBeNull();
+  });
+
+  it("records a class variable a method assigns under classIvars", () => {
+    const classIvars = rubyIncludes(
+      {
+        "railtie/configuration.rb": `
+          class Configuration
+            def eager_load_namespaces; @@eager_load_namespaces ||= []; end
+            def app_generators; @@app_generators ||= 1; @instance_side = 1; end
+          end
+        `,
+      },
+      "classIvars",
+    );
+    expect(classIvars["Configuration"]).toEqual(["app_generators", "eager_load_namespaces"]);
+  });
+
   it("does not file a def on a constant's object as a class method", () => {
     const fixtures = {
       "execution_wrapper.rb": `

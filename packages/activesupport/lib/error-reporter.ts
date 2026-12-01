@@ -293,7 +293,10 @@ function isKwargs(value: unknown): boolean {
 /** @internal */
 export let currentErrorReporter = new ErrorReporter();
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function _setErrorReporter(reporter: ErrorReporter): void {
   currentErrorReporter = reporter;
 }

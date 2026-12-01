@@ -1,8 +1,7 @@
-import * as ts from "typescript/unstable/ast";
+import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
-import { tsApi } from "./ts-api.js";
 
 export function resolveAutoImports(
   originalText: string,
@@ -10,7 +9,7 @@ export function resolveAutoImports(
   modelRegistry: ReadonlyMap<string, string>,
   baseNames?: readonly string[],
 ): string[] {
-  const sf = tsApi().createSourceFile(fileName, originalText);
+  const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, { baseNames });
 
   const neededNames = new Set<string>();

@@ -2,34 +2,29 @@ import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { Error as ActiveModelError } from "./error.js";
 import { ActiveModel } from "./namespaces.js";
 
-interface ErrorLike {
-  attribute: string;
-  type: string;
-  rawType?: string | null;
-  message: string | null;
-  options?: Record<string, unknown>;
-}
-
 export class NestedError extends ActiveModelError {
-  readonly innerError: ErrorLike;
+  readonly innerError: ActiveModelError;
 
   constructor(
     base: object | null,
-    innerError: ErrorLike,
+    innerError: ActiveModelError,
     overrideOptions: { attribute?: string; type?: string } = {},
   ) {
-    const attribute = fetch(
+    super(base, innerError.attribute);
+    this.base = base;
+    this.innerError = innerError;
+    this.attribute = fetch(
       overrideOptions,
       "attribute",
       block(() => innerError.attribute),
     );
-    const type = fetch(
+    this.type = fetch(
       overrideOptions,
       "type",
       block(() => innerError.type),
     );
-    super(base, attribute, type, innerError.options, innerError.rawType);
-    this.innerError = innerError;
+    this.rawType = innerError.rawType;
+    this.options = innerError.options;
   }
 
   override get message(): string | null {

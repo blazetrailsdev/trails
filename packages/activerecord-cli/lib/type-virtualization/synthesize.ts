@@ -1,4 +1,4 @@
-import * as ts from "typescript/unstable/ast";
+import * as ts from "./ts-ast.js";
 import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
 import { resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import type {
@@ -302,9 +302,9 @@ function renderDeclaredMemberName(name: string): string {
   return isValidIdentifier(name) ? name : JSON.stringify(name);
 }
 
-const identifierScanner = ts.createScanner(true);
 function isValidIdentifier(name: string): boolean {
   if (name.length === 0) return false;
+  const identifierScanner = ts.createScanner(true);
   identifierScanner.setText(name);
   const token = identifierScanner.scan();
   return token === ts.SyntaxKind.Identifier && identifierScanner.getTokenEnd() === name.length;

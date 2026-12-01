@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "../../lib/base.js";
-import { __resetPrimaryAbstractClass } from "../../lib/inheritance.js";
+import { setApplicationRecordClass } from "../../lib/active-record.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import { fixtures } from "../support/use-fixtures.js";
 
@@ -24,7 +24,7 @@ describe("PrimaryClassTest", () => {
 
   afterEach(() => {
     self().cleanUpConnectionHandler();
-    __resetPrimaryAbstractClass();
+    setApplicationRecordClass(null);
     delete (globalThis as Record<string, unknown>)["ApplicationRecord"];
   });
 

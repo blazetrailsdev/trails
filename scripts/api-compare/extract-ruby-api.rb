@@ -973,7 +973,11 @@ class ApiExtractor
       line: @current_line,
     }
     record_body_facts(method_info, node[3], find_params(node), fqn)
-    collect_assigned_ivars(node[3], target[:ivars] ||= Set.new) unless @in_sclass
+    collect_assigned_ivars(
+      node[3],
+      @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new),
+      target[:classIvars] ||= Set.new,
+    )
     record_included_hook_mixins(target, node[3], find_params(node)) if @in_sclass && name == "included"
     if INLINED_HOOKS.include?(name) || (@modules[fqn] && !@in_sclass)
       @def_end_lines ||= DefEndLines.new(@source).tap(&:parse).ends
@@ -1032,6 +1036,7 @@ class ApiExtractor
       file: @current_file,
       line: @current_line,
     }
+    collect_assigned_ivars(node[5], target[:classIvars] ||= Set.new)
     old_in_defs = @in_defs
     begin
       @in_defs = true
@@ -1195,18 +1200,18 @@ class ApiExtractor
       process_attr(args, :reader, force_class: on_singleton)
     when "attr_writer"
       process_attr(args, :writer, force_class: on_singleton)
-      record_attr_ivars(args, "") unless on_singleton
+      record_attr_ivars(args, "", on_singleton)
     when "attr_accessor"
       process_attr(args, :accessor, force_class: on_singleton)
-      record_attr_ivars(args, "") unless on_singleton
+      record_attr_ivars(args, "", on_singleton)
     when "attr_internal_reader"
       process_attr(args, :reader, force_class: on_singleton)
     when "attr_internal_writer"
       process_attr(args, :writer, force_class: on_singleton)
-      record_attr_ivars(args, "_") unless on_singleton
+      record_attr_ivars(args, "_", on_singleton)
     when "attr_internal", "attr_internal_accessor"
       process_attr(args, :accessor, force_class: on_singleton)
-      record_attr_ivars(args, "_") unless on_singleton
+      record_attr_ivars(args, "_", on_singleton)
     when "alias_method"
       process_alias_method(args)
     when "define_method"
@@ -2446,6 +2451,12 @@ class ApiExtractor
   # variable, a constant) is skipped, never guessed — the loop-unrolled
   # interpolation case is handled by process_each_metaprogramming instead.
   def process_define_method_block(node)
+    call = node[1]
+    call = call[1] if call.is_a?(Array) && call[0] == :method_add_arg
+    singleton = call.is_a?(Array) && %i[command fcall].include?(call[0]) && ident_name(call[1]) == "define_singleton_method"
+    if singleton && (target = @classes[current_fqn] || @modules[current_fqn])
+      collect_assigned_ivars(block_body_node(node[2]), target[:classIvars] ||= Set.new)
+    end
     name, args = meta_call_parts(node[1])
     return false unless name == "define_method"
     process_define_method(args, block_params_node(node[2]), block_body_node(node[2]))
@@ -2732,7 +2743,7 @@ class ApiExtractor
       notes: notes,
     }
     record_body_facts(entry, body, params_node, fqn) if body
-    collect_assigned_ivars(body, target[:ivars] ||= Set.new) if body && !@in_sclass
+    collect_assigned_ivars(body, @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new)) if body
     # Same as process_alias_method: the alias inherits the target's arity, so
     # record the target for resolve_aliases! to copy params from.
     entry[:alias_target] = alias_target if alias_target
@@ -5555,14 +5566,16 @@ class ApiExtractor
     nil
   end
 
-  def collect_assigned_ivars(node, out)
+  def collect_assigned_ivars(node, out, cvars = nil)
     return unless node.is_a?(Array)
     if node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@ivar
       out << node[1][1].delete_prefix("@")
+    elsif cvars && node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@cvar
+      cvars << node[1][1].delete_prefix("@@")
     elsif node[0] == :method_add_arg && (name = self_ivar_set_target(node))
       out << name
     end
-    node.each { |child| collect_assigned_ivars(child, out) if child.is_a?(Array) }
+    node.each { |child| collect_assigned_ivars(child, out, cvars) if child.is_a?(Array) }
   end
 
   def self_ivar_set_target(node)
@@ -5591,11 +5604,12 @@ class ApiExtractor
     end
   end
 
-  def record_attr_ivars(args, prefix)
+  def record_attr_ivars(args, prefix, on_singleton = false)
     fqn = current_fqn
     target = @classes[fqn] || @modules[fqn]
     return unless target
-    extract_symbol_args(args).each { |name| (target[:ivars] ||= Set.new) << "#{prefix}#{name}" }
+    out = on_singleton || @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new)
+    extract_symbol_args(args).each { |name| out << "#{prefix}#{name}" }
   end
 
   def new_class_info(name, fqn)
@@ -5978,6 +5992,7 @@ def normalize_class_info(info)
     out[:includedHookMixins] = info[:includedHookMixins] if info[:includedHookMixins]&.any?
     out[:bootMixins] = info[:bootMixins] if info[:bootMixins]&.any?
     out[:ivars] = info[:ivars].to_a.sort if info[:ivars]&.any?
+    out[:classIvars] = info[:classIvars].to_a.sort if info[:classIvars]&.any?
   end
 end
 

@@ -210,11 +210,10 @@ export class Error {
     attribute: string,
     type: string | null = ":invalid",
     options: Record<string, unknown> = {},
-    rawType?: string | null,
   ) {
     this.base = base;
     this.attribute = attribute;
-    this.rawType = rawType !== undefined ? rawType : type;
+    this.rawType = type;
     this.type = type ?? ":invalid";
     this.options = options;
   }

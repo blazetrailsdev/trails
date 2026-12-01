@@ -735,9 +735,7 @@ export class CallbackSequence {
     callTemplate: CallTemplate,
     userConditions: Array<(target: object, value: unknown) => boolean>,
   ): CallbackSequence {
-    const sequence = new CallbackSequence(this, callTemplate, userConditions);
-    sequence._callbackChain = this._callbackChain;
-    return sequence;
+    return new CallbackSequence(this, callTemplate, userConditions);
   }
 
   isSkip(arg: Environment): boolean | Promise<boolean> {
@@ -803,12 +801,6 @@ export class CallbackSequence {
       }
     }
   }
-
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-callback-chain-backref-and-primary-abstract-reset
-   */
-  _callbackChain: CallbackChain | null = null;
 }
 
 export class CallbackChain {
@@ -907,7 +899,6 @@ export class CallbackChain {
           (callbackSequence, callback) => callback.compiled.apply(callbackSequence),
           finalSequence,
         );
-      callbackSequence._callbackChain = this;
       this._allCallbacks = callbackSequence;
       return callbackSequence;
     }
@@ -922,7 +913,6 @@ export class CallbackChain {
           type === callback.kind ? callback.compiled.apply(callbackSequence) : callbackSequence,
         finalSequence,
       );
-    callbackSequence._callbackChain = this;
     this._singleCallbacks.set(type, callbackSequence);
     return callbackSequence;
   }
