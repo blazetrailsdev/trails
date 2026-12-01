@@ -52,6 +52,8 @@
     { "path": "packages/arel/tsconfig.test.json" },
     { "path": "packages/activemodel" },
     { "path": "packages/activemodel/tsconfig.test.json" },
+    { "path": "packages/tsc-core" },
+    { "path": "packages/tsc-core/tsconfig.test.json" },
     { "path": "packages/trails-tsc" },
     { "path": "packages/trails-tsc/tsconfig.test.json" },
     { "path": "packages/activerecord" },

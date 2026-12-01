@@ -30,6 +30,7 @@
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/rack": "workspace:*",
+    "@blazetrails/tsc-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",

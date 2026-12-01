@@ -1,10 +1,10 @@
 import {
   createTrailsSolutionBuilder,
+  ExitStatus,
   type TscPlugin,
   remapLine,
   type LineDelta,
-  type TrailsBuildOptions,
-} from "@blazetrails/trails-tsc";
+} from "@blazetrails/tsc-core";
 import { createFileSystemLayer } from "typescript/unstable/fs";
 import { computeLineStarts } from "typescript/unstable/ast/scanner";
 import type { Diagnostic, Program } from "typescript/unstable/sync";
@@ -259,13 +259,7 @@ function remapTseDiagnostic(d: Diagnostic, unmoved: Diagnostic, tse: TseSourceMa
   };
 }
 
-export enum ExitStatus {
-  Success = 0,
-  DiagnosticsPresent_OutputsSkipped = 1,
-  DiagnosticsPresent_OutputsGenerated = 2,
-  InvalidProject_OutputsSkipped = 3,
-  ProjectReferenceCycle_OutputsSkipped = 4,
-}
+export { ExitStatus };
 
 export interface ArSolutionBuilder {
   build(): ExitStatus;
@@ -283,9 +277,6 @@ export interface CreateArSolutionBuilderOptions {
   fixtureFilesByAppRoot?: ReadonlyMap<string, readonly FixtureFile[]>;
 }
 
-type Ts5Diagnostic = Parameters<NonNullable<TrailsBuildOptions["onDiagnostic"]>>[0];
-type Ts5MessageChain = Exclude<Ts5Diagnostic["messageText"], string>;
-
 /** @noRailsEquivalent CONVERGEABLE port-trails-tsc-to-ts7-api */
 export function createArSolutionBuilder(
   rootConfigs: readonly string[],
@@ -293,13 +284,10 @@ export function createArSolutionBuilder(
 ): ArSolutionBuilder {
   const builder = createTrailsSolutionBuilder(rootConfigs, {
     verbose: opts.verbose,
-    onDiagnostic: opts.onDiagnostic && ((d) => opts.onDiagnostic!(fromTs5Diagnostic(d))),
-    onStatus: opts.onStatus && ((d) => opts.onStatus!(fromTs5Diagnostic(d))),
-    pluginFactory: (_plainProgram, options) => {
-      const { baseNames, modelRegistry, superKeys } = collectBaseDescendants(
-        options.configFilePath as string,
-      );
-      const configFilePath = options.configFilePath as string;
+    onDiagnostic: opts.onDiagnostic,
+    onStatus: opts.onStatus,
+    pluginFactory: (configFilePath) => {
+      const { baseNames, modelRegistry, superKeys } = collectBaseDescendants(configFilePath);
       const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
       return [
         withFixtureSets(
@@ -321,38 +309,5 @@ export function createArSolutionBuilder(
   return {
     build: () => builder.build(),
     clean: () => builder.clean(),
-  };
-}
-
-function fromTs5Diagnostic(d: Ts5Diagnostic): Diagnostic {
-  const chain = typeof d.messageText === "string" ? undefined : d.messageText;
-  const out: Diagnostic = {
-    pos: d.start ?? 0,
-    end: (d.start ?? 0) + (d.length ?? 0),
-    code: d.code,
-    category: d.category,
-    text: chain ? chain.messageText : (d.messageText as string),
-    messageChain: chain?.next?.map(fromTs5MessageChain),
-    relatedInformation: d.relatedInformation?.map((ri) => fromTs5Diagnostic(ri)),
-  };
-  if (!d.file || d.start == null) return out;
-  const start = d.file.getLineAndCharacterOfPosition(d.start);
-  const end = d.file.getLineAndCharacterOfPosition(out.end);
-  const lineStarts = d.file.getLineStarts();
-  const sourceLines = [];
-  for (let line = start.line; line <= end.line; line++) {
-    sourceLines.push({ line, text: d.file.text.slice(lineStarts[line], lineStarts[line + 1]) });
-  }
-  return { ...out, fileName: d.file.fileName, startPosition: start, endPosition: end, sourceLines };
-}
-
-function fromTs5MessageChain(chain: Ts5MessageChain): Diagnostic {
-  return {
-    pos: 0,
-    end: 0,
-    code: chain.code,
-    category: chain.category,
-    text: chain.messageText,
-    messageChain: chain.next?.map(fromTs5MessageChain),
   };
 }
