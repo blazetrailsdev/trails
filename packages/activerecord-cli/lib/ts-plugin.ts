@@ -56,23 +56,27 @@ function classesExtending(typescript: typeof ts, fileName: string, text: string)
   return out;
 }
 
-const extendsCache = new Map<string, { text: string; classes: Extends }>();
-let schemaMemo: { text: string; columns: Columns } | undefined;
+interface Caches {
+  extends: Map<string, { text: string; classes: Extends }>;
+  schema?: { path: string; text: string; columns: Columns };
+}
 
 /** @noRailsEquivalent PERMANENT */
 export function appModelsPlugin(
   typescript: typeof ts,
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
+  caches: Caches = { extends: new Map() },
 ): AppModelsPlugin {
+  for (const p of caches.extends.keys()) if (!files.has(p)) caches.extends.delete(p);
   const classes: (readonly [name: string, parent: string, path: string])[] = [];
   for (const p of [...files.keys()].sort()) {
     if (!isSource(p)) continue;
     const text = files.get(p)!;
-    let cached = extendsCache.get(p);
+    let cached = caches.extends.get(p);
     if (cached?.text !== text) {
       cached = { text, classes: classesExtending(typescript, p, text) };
-      extendsCache.set(p, cached);
+      caches.extends.set(p, cached);
     }
     for (const [name, parent] of cached.classes) classes.push([name, parent, p]);
   }
@@ -92,16 +96,19 @@ export function appModelsPlugin(
       grew = true;
     }
   }
-  if (schema !== undefined && schemaMemo?.text !== schema.text) {
-    schemaMemo = {
-      text: schema.text,
+  if (
+    schema !== undefined &&
+    (caches.schema?.path !== schema.path || caches.schema.text !== schema.text)
+  ) {
+    caches.schema = {
+      ...schema,
       columns: withTypeScript(typescript, () => parseSchemaTs(schema.text, schema.path)),
     };
   }
   const plugin = createArModelsPlugin({
     baseNames: [...names],
     modelRegistry: registry,
-    schemaColumnsByTable: schema === undefined ? {} : schemaMemo!.columns,
+    schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
   });
   return {
     ...plugin,
@@ -142,9 +149,14 @@ export function init(modules: { typescript: typeof ts }): {
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join("\0");
 
+      const caches: Caches = { extends: new Map() };
+      const origGetProjectVersion = host.getProjectVersion?.bind(host);
+      if (origGetProjectVersion) {
+        host.getProjectVersion = () => `${origGetProjectVersion()}+models`;
+      }
       let current: { key: string; plugin: AppModelsPlugin | null; version: string } | undefined;
       const pluginFor = (): { plugin: AppModelsPlugin | null; version: string } => {
-        const key = host.getProjectVersion?.() ?? inputsKey();
+        const key = origGetProjectVersion?.() ?? inputsKey();
         if (current?.key === key) return current;
         const files = new Map<string, string>();
         for (const f of host.getScriptFileNames()) {
@@ -157,6 +169,7 @@ export function init(modules: { typescript: typeof ts }): {
             tsLib,
             files,
             schemaText === undefined ? undefined : { path: schemaPath, text: schemaText },
+            caches,
           );
         } catch (err) {
           log(`could not read ${schemaPath}: ${message(err)}`);

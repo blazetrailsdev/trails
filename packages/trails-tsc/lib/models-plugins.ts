@@ -44,7 +44,7 @@ export async function modelsPlugins(appRoot: string): Promise<TscPlugin[]> {
   const fs = getFs();
   const path = getPath();
   const files = new Map<string, string>();
-  await modelFiles(path.join(appRoot, "app/models"), files);
+  await modelFiles(path.join(appRoot, "app"), files);
   if (files.size === 0) return [];
   const schemaPath = path.join(appRoot, "db/schema.ts");
   const schema = (await fs.exists(schemaPath))

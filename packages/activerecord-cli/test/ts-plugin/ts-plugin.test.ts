@@ -73,6 +73,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
     const host = {
       getScriptFileNames: () => Object.keys(files),
       getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getProjectVersion: () => String(versions[schemaFile]),
       getScriptSnapshot: (f: string) =>
         files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
       readFile: (f: string) => files[f],
@@ -83,6 +84,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
       project: { getCurrentDirectory: () => "/app" },
       config: {},
     });
+    expect(host.getProjectVersion!()).toBe("1+models");
     const before = host.getScriptVersion(model);
     const text = (): string => {
       const snap = host.getScriptSnapshot(model)!;
