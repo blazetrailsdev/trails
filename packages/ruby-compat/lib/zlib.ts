@@ -664,6 +664,27 @@ export const Zlib = {
   DEFAULT_COMPRESSION: -1,
 
   /**
+   * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:4740` — zlib.h's `Z_NO_COMPRESSION`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::NO_COMPRESSION`.
+   */
+  NO_COMPRESSION: 0,
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:4742` — zlib.h's `Z_BEST_SPEED`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::BEST_SPEED`.
+   */
+  BEST_SPEED: 1,
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:4744` — zlib.h's `Z_BEST_COMPRESSION`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::BEST_COMPRESSION`.
+   */
+  BEST_COMPRESSION: 9,
+
+  /**
    * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:1035` — zlib.h's `Z_DEFAULT_STRATEGY`
    * (`gzip.rb:32`).
    *
@@ -702,14 +723,16 @@ export const Zlib = {
   /**
    * `Zlib::Deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4713`), whose one-shot
    * `deflate` (`rb_deflate_s_deflate`, `zlib.c:1730`) compresses the String's
-   * bytes (a text String's UTF-8 bytes) at `Z_DEFAULT_COMPRESSION` and answers them
-   * as a binary String.
+   * bytes (a text String's UTF-8 bytes) at `level`, `Z_DEFAULT_COMPRESSION` when
+   * omitted (`ARG_LEVEL`, `zlib.c:1563`), and answers them as a binary String.
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::Deflate`.
    */
   Deflate: {
-    deflate(src: string | Uint8Array): Uint8Array {
-      return b(getZlib().deflate(src instanceof Uint8Array ? src : new TextEncoder().encode(src)));
+    deflate(src: string | Uint8Array, level = -1): Uint8Array {
+      return b(
+        getZlib().deflate(src instanceof Uint8Array ? src : new TextEncoder().encode(src), level),
+      );
     },
   },
 

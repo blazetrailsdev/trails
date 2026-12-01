@@ -12,6 +12,10 @@
       "ref": "v0.10.2",
       "sha": "7d3d82d38c991955526d0a45bede462f3f598319"
     },
+    "chunky_png": {
+      "ref": "v1.4.0",
+      "sha": "d4e26463290a5e7824840517b1c664b9b8742da5"
+    },
     "crass": {
       "ref": "v1.0.6",
       "sha": "87f642e80670dc1093eddf4d3a93cbd40a9551c6"

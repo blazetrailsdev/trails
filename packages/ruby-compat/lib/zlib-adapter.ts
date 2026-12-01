@@ -13,7 +13,7 @@ import { Zlib } from "./zlib.js";
 export interface ZlibAdapter {
   gzip(data: Uint8Array, level: number, strategy: number): Uint8Array;
   gunzip(data: Uint8Array): Uint8Array;
-  deflate(data: Uint8Array): Uint8Array;
+  deflate(data: Uint8Array, level?: number): Uint8Array;
   inflate(data: Uint8Array): Uint8Array;
   /**
    * `zstream_init_deflate` with `deflateInit2(level, Z_DEFLATED, windowBits, ...,
@@ -183,7 +183,7 @@ type NodeZlibStream = {
 type NodeZlib = {
   gzipSync: (data: Uint8Array, options: { level: number; strategy: number }) => Uint8Array;
   gunzipSync: (data: Uint8Array) => Uint8Array;
-  deflateSync: (data: Uint8Array) => Uint8Array;
+  deflateSync: (data: Uint8Array, options: { level: number }) => Uint8Array;
   inflateSync: (data: Uint8Array, options?: { finishFlush: number }) => Uint8Array;
   createDeflateRaw: (options: { level: number; strategy: number }) => NodeZlibStream;
   createInflateRaw: () => NodeZlibStream;
@@ -285,7 +285,7 @@ function wrap(zlib: NodeZlib): ZlibAdapter {
   return {
     gzip: (data, level, strategy) => zlib.gzipSync(data, { level, strategy }),
     gunzip: (data) => zlib.gunzipSync(data),
-    deflate: (data) => zlib.deflateSync(data),
+    deflate: (data, level = -1) => zlib.deflateSync(data, { level }),
     inflate: (data) => zlib.inflateSync(data),
     deflateZStream: (level, windowBits, strategy) =>
       nodeZStream(

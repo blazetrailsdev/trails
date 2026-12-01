@@ -21,6 +21,7 @@ import {
   isIntersect,
   last,
   pack,
+  rbAryInitialize,
   product,
   each,
   sort,
@@ -44,6 +45,17 @@ describe("Array#sort_by!", () => {
     const ary = [{ seq: 2 }, { seq: 0 }, { seq: 1 }];
     expect(sortByBang(ary, (row) => row.seq)).toBe(ary);
     expect(ary.map((row) => row.seq)).toEqual([0, 1, 2]);
+  });
+});
+
+describe("Array.new", () => {
+  it("fills size copies of the value", () => {
+    expect(rbAryInitialize(3, 7)).toEqual([7, 7, 7]);
+    expect(rbAryInitialize(2)).toEqual([null, null]);
+  });
+
+  it("raises ArgumentError for a negative size", () => {
+    expect(() => rbAryInitialize(-1, 0)).toThrow(new ArgumentError("negative array size"));
   });
 });
 
@@ -92,6 +104,21 @@ describe("Array#pack", () => {
 
   it("packs the HTTP Basic credential Rack::Test builds", () => {
     expect(pack(["user:pass"], "m0")).toBe("dXNlcjpwYXNz");
+  });
+
+  it("packs the x, N, n and X directives chunky_png encodes scanlines with", () => {
+    expect(pack([1, 2], "xN2X")).toEqual(Uint8Array.of(0, 0, 0, 0, 1, 0, 0, 0));
+    expect(pack([0x1234], "n")).toEqual(Uint8Array.of(0x12, 0x34));
+    expect(pack([255], "xC*")).toEqual(Uint8Array.of(0, 255));
+  });
+
+  it("packs the a, A and Z directives", () => {
+    expect(pack(["ab", "c"], "Z*a3")).toEqual(Uint8Array.of(97, 98, 0, 99, 0, 0));
+    expect(pack(["abc"], "A5")).toEqual(Uint8Array.of(97, 98, 99, 32, 32));
+  });
+
+  it("raises when X backs up past the start", () => {
+    expect(() => pack([], "X")).toThrow(new ArgumentError("X outside of string"));
   });
 
   it("raises on an unknown directive", () => {
