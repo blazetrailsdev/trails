@@ -198,6 +198,12 @@ releases `@lock`. `SQLite3Adapter#active` answers under `lock` too, where Rails'
 answer while a `reconnect!` is inside `reset_transaction`'s block; the operator ruled that placement on 2026-10-11, in the tasks-repo story
 `pin-connection-runs-verify-and-begin-under-an-invented-adapter-lock` (RFC 0156).
 
+A per-flow lease does not change this. A flow can be keyed on an async-context
+scope opened at `with_connection`, but sibling promises started under one open
+lease share that scope and so share the adapter; the monitor is what tells them
+apart, at each statement. The design is in
+[docs/infrastructure/per-flow-connection-lease.md](../../docs/infrastructure/per-flow-connection-lease.md).
+
 This is a genuine language shortcoming, ratified repo-wide here. Stories that
 serialize adapter access build on the monitor default; none of them is a story
 to restore `NullLock`.
