@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { XmlDocument } from "../../lib/xml/document.js";
+import { Nokogiri, XML } from "../../lib/namespaces.js";
+import { nokoXmlNodeWrap } from "../../lib/xml/node.js";
+import { Text } from "../../lib/xml/text.js";
 
 describe("Nokogiri::XML::Node attribute values", () => {
   it("values lists the attribute values, and value? asks whether one is among them", () => {
@@ -48,6 +51,53 @@ describe("Nokogiri::XML::Node wrapper identity", () => {
       const b = doc.createElement("b");
       doc.root!.addChild(b);
       expect(doc.root!.children.toA()[1]).toBe(b);
+    } finally {
+      doc.dispose();
+    }
+  });
+});
+
+describe("Nokogiri::XML::Node wrapping", () => {
+  it("wraps a processing instruction as ProcessingInstruction", () => {
+    const doc = XmlDocument.parse("<root><?pi data?></root>");
+    try {
+      expect(doc.root!.children.first()).toBeInstanceOf(XML.ProcessingInstruction);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("inspects character data by its text", () => {
+    const doc = XmlDocument.parse("<root>c</root>");
+    try {
+      const text = doc.root!.children.first();
+      if (!(text instanceof Text)) throw new TypeError("expected a Text");
+      expect(text.inspect()).toMatch(/^#<Nokogiri::XML::Text:0x[0-9a-f]+ "c">$/);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("wraps an attribute as Attr", () => {
+    const doc = XmlDocument.parse('<root lang="en"/>');
+    try {
+      const libxml = Nokogiri.LibXml2!;
+      const cAttr = libxml.XmlNodeStruct.properties(doc.root!.pointerId);
+      const attr = nokoXmlNodeWrap(null, cAttr, doc);
+      expect(attr).toBeInstanceOf(XML.Attr);
+      expect(attr.name).toBe("lang");
+      expect(nokoXmlNodeWrap(null, cAttr, doc)).toBe(attr);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("removes a wrapped attribute from its element", () => {
+    const doc = XmlDocument.parse('<root lang="en"/>');
+    try {
+      const cAttr = Nokogiri.LibXml2!.XmlNodeStruct.properties(doc.root!.pointerId);
+      nokoXmlNodeWrap(null, cAttr, doc).remove();
+      expect(doc.root!.toXml()).toBe("<root/>");
     } finally {
       doc.dispose();
     }

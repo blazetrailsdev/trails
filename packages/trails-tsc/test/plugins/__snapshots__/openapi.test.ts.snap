@@ -784,6 +784,46 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             },
             "description": "200",
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "404",
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "409",
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "410",
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "423",
+          },
         },
       },
       "put": {
@@ -845,6 +885,46 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               },
             },
             "description": "200",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "404",
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "409",
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "410",
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null",
+                },
+              },
+            },
+            "description": "423",
           },
         },
       },

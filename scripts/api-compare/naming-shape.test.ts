@@ -293,6 +293,23 @@ describe("labelNamingShapes", () => {
     ).toBe("ivar");
   });
 
+  it("pairs a host interface with a host class that includes it from another gem", () => {
+    const base = klass("base.rb", []);
+    (base as { includes: string[] }).includes = ["ActionView::Rendering", "Rendering"];
+    const ruby = {
+      pkg: { classes: {}, modules: { "ActionView::Rendering": klass("rendering.rb", []) } },
+      other: {
+        classes: { "ActionController::Base": base },
+        modules: {
+          "ActionController::Rendering": klass("metal/rendering.rb", [method("_process_options")]),
+        },
+      },
+    };
+    expect(labelOne(ruby, "rendering.ts", "RenderToBodyHost", method("_processOptions"))).toBe(
+      "rails-underscore",
+    );
+  });
+
   it("resolves an ancestor defined in another gem, with its `@_ivar`", () => {
     const base = klass("generators/base.rb", []);
     (base as { superclass: string }).superclass = "Thor::Group";

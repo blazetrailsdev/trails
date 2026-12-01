@@ -26,11 +26,21 @@ export default {
   //   bucket: `your_own_bucket-${Trails.env}`,
   // },
 
+  // Use trails credentials:edit to set the Azure Storage secret (as azure_storage:storage_access_key)
+<%# @noRailsEquivalent PERMANENT -%>
+  // Requires the @azure/storage-blob peer dependency
+  // microsoft: {
+  //   service: "AzureStorage",
+  //   storageAccountName: "your_account_name",
+  //   storageAccessKey: Trails.application.credentials.dig("azure_storage", "storage_access_key"),
+  //   container: `your_container_name-${Trails.env}`,
+  // },
+
 <%# @noRailsEquivalent PERMANENT -%>
   // mirror: {
   //   service: "Mirror",
   //   primary: "local",
 <%# @noRailsEquivalent PERMANENT -%>
-  //   mirrors: ["amazon", "google"],
+  //   mirrors: ["amazon", "google", "microsoft"],
   // },
 };

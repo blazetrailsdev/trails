@@ -170,7 +170,10 @@ export class Response {
   declare protected getHeader: ResponseCacheHost["getHeader"];
   declare protected setHeader: ResponseCacheHost["setHeader"];
   declare protected hasHeader: ResponseCacheHost["hasHeader"];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare _cacheControlHash: CacheControlHash;
 
   get cacheControl(): CacheControlHash {

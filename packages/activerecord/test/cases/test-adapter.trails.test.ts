@@ -23,9 +23,9 @@ describe("ambientPoolConfiguration", () => {
     async () => {
       const { adapter, pool } = await checkoutRawTestAdapter();
       try {
-        expect((adapter as unknown as { _strictStrings: boolean })._strictStrings).toBe(
-          Boolean(ambientPoolConfiguration().strict),
-        );
+        expect(
+          Boolean((adapter as unknown as { _config: { strict?: unknown } })._config.strict),
+        ).toBe(Boolean(ambientPoolConfiguration().strict));
       } finally {
         pool.releaseConnection();
         await pool.disconnectBang();

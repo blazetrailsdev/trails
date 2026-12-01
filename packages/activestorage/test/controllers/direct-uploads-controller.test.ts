@@ -247,6 +247,75 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)(
   },
 );
 
+describe.skipIf(!SERVICE_CONFIGURATIONS.azure)(
+  "ActiveStorage::AzureStorageDirectUploadsControllerTest",
+  () => {
+    let config: Record<string, unknown>;
+    let oldService: Service | null | undefined;
+    let oldServices: Registry;
+
+    beforeEach(() => {
+      const configurations = offlineServiceConfigurations();
+      config = configurations.azure;
+      oldService = Blob.service;
+      Blob.service = Service.configure("azure", configurations);
+      oldServices = Blob.services;
+      Blob.services = new Registry(configurations);
+    });
+
+    afterEach(() => {
+      Blob.service = oldService;
+      Blob.services = oldServices;
+    });
+
+    it("creating new direct upload", async () => {
+      const checksum = OpenSSL.Digest.MD5.base64digest("Hello");
+      const metadata = {
+        foo: "bar",
+        my_key_1: "my_value_1",
+        my_key_2: "my_value_2",
+        platform: "my_platform",
+        library_ID: "12345",
+      };
+
+      await session.post(trailsDirectUploadsUrl(), {
+        params: {
+          blob: {
+            filename: "hello.txt",
+            byte_size: 6,
+            checksum: checksum,
+            content_type: "text/plain",
+            metadata: metadata,
+          },
+        },
+      });
+
+      const details = session.response.parsedBody;
+      const directUpload = details.get("direct_upload") as HashWithIndifferentAccess;
+      expect(await Blob.findSignedBang(details.get("signed_id") as string)).toEqual(
+        await Blob.find(details.get("id") as number),
+      );
+      expect(details.get("filename")).toBe("hello.txt");
+      expect(details.get("byte_size")).toBe(6);
+      expect(details.get("checksum")).toBe(checksum);
+      expect((details.get("metadata") as HashWithIndifferentAccess).toHash()).toEqual(metadata);
+      expect(details.get("content_type")).toBe("text/plain");
+      expect(directUpload.get("url")).toMatch(
+        new RegExp(
+          `${String(config.storageAccountName)}\\.blob\\.core\\.windows\\.net/${String(config.container)}`,
+        ),
+      );
+      expect((directUpload.get("headers") as HashWithIndifferentAccess).toHash()).toEqual({
+        "Content-Type": "text/plain",
+        "Content-MD5": checksum,
+        "x-ms-blob-content-disposition":
+          "inline; filename=\"hello.txt\"; filename*=UTF-8''hello.txt",
+        "x-ms-blob-type": "BlockBlob",
+      });
+    });
+  },
+);
+
 async function setIncludeRootInJson(value: boolean, block: () => Promise<void>): Promise<void> {
   const original = Base.includeRootInJson;
   try {

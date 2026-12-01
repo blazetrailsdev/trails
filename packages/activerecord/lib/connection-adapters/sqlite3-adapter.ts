@@ -1136,11 +1136,6 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
   /** @internal */
   declare _rawConnection: InstanceType<typeof SQLite3.Database> | null;
 
-  /** @internal */
-  get _strictStrings(): boolean {
-    return this._config.strict as boolean;
-  }
-
   private static readonly FK_REGEX =
     /.*FOREIGN KEY\s+\("([^"]+)"\)\s+REFERENCES\s+"(\w+)"\s+\("(\w+)"\)/;
   private static readonly DEFERRABLE_REGEX = /DEFERRABLE INITIALLY (\w+)/;

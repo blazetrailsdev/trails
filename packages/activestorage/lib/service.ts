@@ -5,6 +5,7 @@ import { Downloader } from "./downloader.js";
 import { ActiveStorage } from "./active-storage.js";
 import type { Filename } from "./app/models/active-storage/filename.js";
 import type { Configurator } from "./service/configurator.js";
+import type { AzureStorageService } from "./service/azure-storage-service.js";
 import type { DiskService } from "./service/disk-service.js";
 import type { GCSService } from "./service/gcs-service.js";
 import type { MirrorService } from "./service/mirror-service.js";
@@ -12,6 +13,7 @@ import type { S3Service } from "./service/s3-service.js";
 
 export class Service {
   declare static Configurator: typeof Configurator;
+  declare static AzureStorageService: typeof AzureStorageService;
   declare static DiskService: typeof DiskService;
   declare static MirrorService: typeof MirrorService;
   declare static GCSService: typeof GCSService;
@@ -83,7 +85,7 @@ export class Service {
       disposition?: string | null;
       customMetadata?: Record<string, unknown>;
     } = {},
-  ): Promise<void> {
+  ): Promise<unknown> {
     throw new NotImplementedError();
   }
 

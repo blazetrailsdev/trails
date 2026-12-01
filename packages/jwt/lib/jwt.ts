@@ -11,6 +11,8 @@ export { JWA } from "./jwa.js";
 export { Ecdsa } from "./jwa/ecdsa.js";
 export { Hmac } from "./jwa/hmac.js";
 export { None } from "./jwa/none.js";
+export { Ps } from "./jwa/ps.js";
+export { Rsa } from "./jwa/rsa.js";
 export { VerifierContext } from "./jwa/verifier-context.js";
 export { Configuration } from "./configuration.js";
 export { Container } from "./configuration/container.js";

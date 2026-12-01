@@ -60,20 +60,23 @@
     "node": ">=26"
   },
   "devDependencies": {
-    "@blazetrails/mini-magick": "workspace:*",
-    "@blazetrails/image-processing": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*",
     "@aws-sdk/client-s3": "3.1175.0",
     "@aws-sdk/lib-storage": "3.1175.0",
     "@aws-sdk/s3-request-presigner": "3.1175.0",
-    "@google-cloud/storage": "8.4.0"
+    "@azure/storage-blob": "12.34.0",
+    "@blazetrails/image-processing": "workspace:*",
+    "@blazetrails/mini-magick": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@google-cloud/storage": "8.4.0",
+    "@types/node": "25.3.5"
   },
   "peerDependencies": {
     "@blazetrails/image-processing": "workspace:*",
     "@aws-sdk/client-s3": "^3.1161.0",
     "@aws-sdk/lib-storage": "^3.1161.0",
     "@aws-sdk/s3-request-presigner": "^3.1161.0",
-    "@google-cloud/storage": "^8.4.0"
+    "@google-cloud/storage": "^8.4.0",
+    "@azure/storage-blob": "^12.34.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/image-processing": {
@@ -89,6 +92,9 @@
       "optional": true
     },
     "@google-cloud/storage": {
+      "optional": true
+    },
+    "@azure/storage-blob": {
       "optional": true
     }
   },

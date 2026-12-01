@@ -233,6 +233,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "trailties",
         libPath: "railties/lib/rails",
+        libEntryFile: "railties/lib/rails.rb",
         extraLibPaths: [
           "activerecord/lib/rails",
           "actioncable/lib/rails",

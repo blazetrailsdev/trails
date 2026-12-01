@@ -1123,6 +1123,7 @@ export class FormHelper {
    * table. CLAUDE.md, "A Ruby module is a JS object or a JS class".
    *
    * @internal
+   * @noRailsEquivalent PERMANENT
    */
   static readonly _includers = new Set<WeakRef<object>>();
 }

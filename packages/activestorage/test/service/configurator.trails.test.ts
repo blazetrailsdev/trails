@@ -6,10 +6,10 @@ import { MirrorService } from "../../lib/service/mirror-service.js";
 
 describe("Configurator.load", () => {
   it("raises Missing service adapter for a service with no file", async () => {
-    const configurations = { azure: { service: "AzureStorage", container: "container" } };
+    const configurations = { bigfoot: { service: "Bigfoot" } };
     await Configurator.load();
-    expect(() => Configurator.build("azure", configurations)).toThrow(
-      new RuntimeError('Missing service adapter for "AzureStorage"'),
+    expect(() => Configurator.build("bigfoot", configurations)).toThrow(
+      new RuntimeError('Missing service adapter for "Bigfoot"'),
     );
   });
 

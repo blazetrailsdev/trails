@@ -674,7 +674,7 @@
     }
   },
   "activestorage": {
-    "rows": 92,
+    "rows": 93,
     "excluded": [],
     "unwalked": [
       "attached/changes.ts::Changes",
@@ -957,7 +957,7 @@
     }
   },
   "html-sanitizer": {
-    "rows": 25,
+    "rows": 36,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1021,7 +1021,7 @@
     }
   },
   "jwt": {
-    "rows": 32,
+    "rows": 34,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -1051,6 +1051,8 @@
       "jwa/hmac.ts::Hmac": "JWT::JWA::Hmac",
       "jwa/hmac.ts::SecurityUtils": "JWT::JWA::Hmac::SecurityUtils",
       "jwa/none.ts::None": "JWT::JWA::None",
+      "jwa/ps.ts::Ps": "JWT::JWA::Ps",
+      "jwa/rsa.ts::Rsa": "JWT::JWA::Rsa",
       "jwa/signer-context.ts::SignerContext": "JWT::JWA::SignerContext",
       "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
       "jwa/unsupported.ts::Unsupported": "JWT::JWA::Unsupported",
@@ -1184,7 +1186,7 @@
     }
   },
   "nokogiri": {
-    "rows": 32,
+    "rows": 39,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1203,17 +1205,24 @@
       "html5/document.ts::QuirksMode": "Nokogiri::HTML5::QuirksMode",
       "html5/node.ts::Node": "Nokogiri::HTML5::Node",
       "xml/attr.ts::Attr": "Nokogiri::XML::Attr",
+      "xml/attribute-decl.ts::AttributeDecl": "Nokogiri::XML::AttributeDecl",
       "xml/builder.ts::Builder": "Nokogiri::XML::Builder",
       "xml/builder.ts::NodeBuilder": "Nokogiri::XML::Builder::NodeBuilder",
       "xml/cdata.ts::CDATA": "Nokogiri::XML::CDATA",
       "xml/character-data.ts::CharacterData": "Nokogiri::XML::CharacterData",
       "xml/document-fragment.ts::DocumentFragment": "Nokogiri::XML::DocumentFragment",
       "xml/document.ts::XmlDocument": "Nokogiri::XML::Document",
+      "xml/dtd.ts::DTD": "Nokogiri::XML::DTD",
+      "xml/element-decl.ts::ElementDecl": "Nokogiri::XML::ElementDecl",
+      "xml/entity-decl.ts::EntityDecl": "Nokogiri::XML::EntityDecl",
+      "xml/entity-reference.ts::EntityReference": "Nokogiri::XML::EntityReference",
       "xml/namespace.ts::Namespace": "Nokogiri::XML::Namespace",
       "xml/node-set.ts::NodeSet": "Nokogiri::XML::NodeSet",
       "xml/node.ts::XmlNode": "Nokogiri::XML::Node",
       "xml/node/save-options.ts::SaveOptions": "Nokogiri::XML::Node::SaveOptions",
       "xml/parse-options.ts::ParseOptions": "Nokogiri::XML::ParseOptions",
+      "xml/pp/character-data.ts::CharacterData": "Nokogiri::XML::PP::CharacterData",
+      "xml/processing-instruction.ts::ProcessingInstruction": "Nokogiri::XML::ProcessingInstruction",
       "xml/sax/document.ts::SaxDocument": "Nokogiri::XML::SAX::Document",
       "xml/sax/parser.ts::SaxParser": "Nokogiri::XML::SAX::Parser",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",

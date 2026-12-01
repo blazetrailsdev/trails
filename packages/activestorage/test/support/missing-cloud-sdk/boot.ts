@@ -5,6 +5,12 @@ await Configurator.load();
 for (const [name, config] of Object.entries({
   s3: { service: "S3", bucket: "bucket", region: "us-east-1" },
   gcs: { service: "GCS", bucket: "bucket", project: "project" },
+  azure: {
+    service: "AzureStorage",
+    storageAccountName: "account",
+    storageAccessKey: "key",
+    container: "container",
+  },
 })) {
   let message: string | undefined;
   try {

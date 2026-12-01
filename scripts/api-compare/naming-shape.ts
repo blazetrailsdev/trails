@@ -220,7 +220,9 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
   const everyEntity = new Map<string, ClassInfo>();
+  const everyClass = new Set<string>();
   for (const rubyPkg of Object.values(ruby.packages)) {
+    for (const fqn of Object.keys(rubyPkg.classes)) everyClass.add(fqn);
     for (const [fqn, info] of [
       ...Object.entries(rubyPkg.modules),
       ...Object.entries(rubyPkg.classes),
@@ -242,9 +244,9 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         if (m.name.endsWith("?")) predicates.add(m.name);
       }
     }
-    const rubyClasses = new Set(rubyPkg === undefined ? [] : Object.keys(rubyPkg.classes));
+    const rubyClasses = everyClass;
     const includers = new Map<string, string[]>();
-    for (const [fqn, info] of own) {
+    for (const [fqn, info] of entities) {
       for (const name of [...(info.prepends ?? []), ...info.includes, ...info.extends]) {
         const resolved = resolveConst(entities, fqn, name.replace(/^::/, ""));
         if (resolved === undefined) continue;

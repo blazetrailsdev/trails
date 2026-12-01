@@ -96,6 +96,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "app/models/active-storage/blob/",
     "app/models/active-storage/variant-record.ts",
     "fixture-set.ts",
+    "service/azure-storage-service.ts",
     "service/gcs-service.ts",
     "service/s3-service.ts",
   ],

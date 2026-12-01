@@ -717,6 +717,7 @@ export class NamedRouteCollection {
    * prototype, and it passes its own `includes` chain.
    *
    * @internal
+   * @noRailsEquivalent PERMANENT
    */
   _appendIncluder(
     proto: object,

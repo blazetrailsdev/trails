@@ -56,7 +56,8 @@
     }
   ],
   "devDependencies": {
-    "@blazetrails/trails-tsc": "workspace:*"
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@types/node": "25.3.5"
   },
   "publishConfig": {
     "access": "public"

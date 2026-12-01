@@ -206,6 +206,22 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(classIvars["ModelSchema::ClassMethods"] ?? null).toBeNull();
   });
 
+  it("records an ivar a class body assigns under classIvars", () => {
+    const classIvars = rubyIncludes(
+      {
+        "lookup_context.rb": `
+          class DetailsKey
+            @details_keys = Concurrent::Map.new
+            @digest_cache ||= Concurrent::Map.new
+            def instance_side; @instance_side = 1; end
+          end
+        `,
+      },
+      "classIvars",
+    );
+    expect(classIvars["DetailsKey"]).toEqual(["details_keys", "digest_cache"]);
+  });
+
   it("records a class variable a method assigns under classIvars", () => {
     const classIvars = rubyIncludes(
       {

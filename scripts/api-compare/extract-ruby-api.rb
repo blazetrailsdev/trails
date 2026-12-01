@@ -638,6 +638,7 @@ class ApiExtractor
     # descending) — keep it that way, or capture the line into a local first.
     line = first_line(node)
     @current_line = line if line
+    record_class_body_ivar(node) if %i[assign opassign].include?(node[0])
 
     case node[0]
     when :module
@@ -5602,6 +5603,13 @@ class ApiExtractor
       lit = parts[1]
       lit.is_a?(Array) && lit[0] == :@tstring_content && lit[1].match?(/\A@\w+\z/) ? lit[1].delete_prefix("@") : nil
     end
+  end
+
+  def record_class_body_ivar(node)
+    lhs = node[1]
+    return unless lhs.is_a?(Array) && lhs[0] == :var_field && lhs[1].is_a?(Array) && lhs[1][0] == :@ivar
+    target = @classes[current_fqn] || @modules[current_fqn]
+    (target[:classIvars] ||= Set.new) << lhs[1][1].delete_prefix("@") if target
   end
 
   def record_attr_ivars(args, prefix, on_singleton = false)

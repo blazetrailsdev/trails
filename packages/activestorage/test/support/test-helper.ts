@@ -19,6 +19,7 @@ import { FixtureSet } from "../../lib/fixture-set.js";
 import { Service } from "../../lib/service.js";
 import type { DiskService } from "../../lib/service/disk-service.js";
 import {
+  azureConfiguration,
   gcsConfiguration,
   s3Configuration,
   SERVICE_CONFIGURATIONS,
@@ -160,6 +161,7 @@ export function offlineServiceConfigurations(): Record<string, Record<string, un
   return {
     s3: s3Configuration("trails-private"),
     gcs: gcsConfiguration("trails-private"),
+    azure: azureConfiguration("trails-private"),
   };
 }
 
