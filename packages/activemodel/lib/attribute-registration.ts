@@ -19,12 +19,13 @@ export interface AttributeRegistrationClassMethods {
 }
 
 export interface AttributeHostInternals {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _cachedDefaultAttributes?: AttributeSet | null;
   /** @internal */
-  _cachedAttributeTypes?: Record<string, ValueType> | Hash<string, ValueType> | null;
-  /** @internal */
-  _attributesBuilder?: unknown;
+  _attributeTypes?: Record<string, ValueType> | Hash<string, ValueType> | null;
   /** @internal */
   _pendingAttributeModifications?: PendingModification[];
   attributeAliases?: Record<string, string>;
@@ -161,8 +162,8 @@ export const ClassMethods = {
   attributeTypes(
     this: AttributeHostInternals,
   ): Record<string, ValueType> | Hash<string, ValueType> {
-    if (Object.hasOwn(this, "_cachedAttributeTypes") && this._cachedAttributeTypes) {
-      return this._cachedAttributeTypes;
+    if (Object.hasOwn(this, "_attributeTypes") && this._attributeTypes) {
+      return this._attributeTypes;
     }
     const host = this as AttributeHostInternals & { _defaultAttributes(): AttributeSet };
     let hash = host._defaultAttributes().castTypes() as
@@ -170,7 +171,7 @@ export const ClassMethods = {
       | Hash<string, ValueType>;
     if (!(hash instanceof Hash)) hash = new Hash<string, ValueType>().replace(hash);
     hash.setDefault(Type.defaultValue());
-    this._cachedAttributeTypes = hash;
+    this._attributeTypes = hash;
     return hash;
   },
 
@@ -227,8 +228,7 @@ export const ClassMethods = {
   /** @internal */
   resetDefaultAttributesBang(this: AttributeHostInternals): void {
     this._cachedDefaultAttributes = null;
-    this._cachedAttributeTypes = null;
-    this._attributesBuilder = undefined;
+    this._attributeTypes = null;
   },
 
   /** @internal */
