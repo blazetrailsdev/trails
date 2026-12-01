@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MethodInfo } from "@blazetrails/parity/types";
+import { nameShape } from "./naming-shape.js";
 import { countRows, dimensionOf, parseNameStatus, rises, type Row } from "./lint-naming-shape.js";
 
 const method = (over: Partial<MethodInfo>): MethodInfo => ({
@@ -18,10 +19,16 @@ const row = (file: string, name: string, dimension: Row["dimension"] = "invented
 });
 
 describe("dimensionOf", () => {
-  it("counts a public untagged invented name and not a hidden one", () => {
+  it("counts a public untagged invented name and not a TS-private one", () => {
     expect(dimensionOf(method({ shape: "invented" }))).toBe("invented");
-    expect(dimensionOf(method({ shape: "invented", internal: true }))).toBeNull();
     expect(dimensionOf(method({ shape: "invented", visibility: "private" }))).toBeNull();
+  });
+
+  it("counts a bare-@internal invented name, and not one that also carries a receipt", () => {
+    expect(dimensionOf(method({ shape: "invented", internal: true }))).toBe("invented");
+    const receipted = method({ internal: true, noRailsEquivalent: "PERMANENT" });
+    receipted.shape = nameShape(receipted, { methods: new Map(), ivars: new Set() });
+    expect(dimensionOf(receipted)).toBeNull();
   });
 
   it("counts a public ivar mirror as ivarPublic", () => {

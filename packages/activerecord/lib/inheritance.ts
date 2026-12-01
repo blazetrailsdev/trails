@@ -208,14 +208,6 @@ export function isFinderNeedsTypeCondition(
   return modelClass._finderNeedsTypeCondition === true;
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-callback-chain-backref-and-primary-abstract-reset
- */
-export function __resetPrimaryAbstractClass(): void {
-  setApplicationRecordClass(null);
-}
-
 export function primaryAbstractClass(modelClass: typeof Base): void {
   if (applicationRecordClass() && applicationRecordClass()!.name !== modelClass.name) {
     throw new ArgumentError(
