@@ -8,3 +8,22 @@ export { ActionView } from "./rails-html-sanitizer.js";
 export { Crass } from "./crass.js";
 export { Loofah } from "./loofah.js";
 export { PermitScrubber, TargetScrubber, TextOnlyScrubber } from "./scrubbers.js";
+export { ScrubBehavior } from "./loofah/concerns.js";
+export { Elements } from "./loofah/elements.js";
+export { Scrub } from "./loofah/html5/scrub.js";
+export { MetaHelpers } from "./loofah/metahelpers.js";
+export { Scrubber, ScrubberNotFound } from "./loofah/scrubber.js";
+export {
+  DoubleBreakpoint,
+  Escape,
+  NewlineBlockElements,
+  NoFollow,
+  NoOpener,
+  NoReferrer,
+  Prune,
+  Scrubbers,
+  Strip,
+  TargetBlank,
+  Unprintable,
+  Whitewash,
+} from "./loofah/scrubbers.js";
