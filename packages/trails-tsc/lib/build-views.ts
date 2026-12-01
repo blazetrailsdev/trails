@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import ts from "typescript-5";
-import { createVirtualizedProgram } from "@blazetrails/tsc-core";
+import { createVirtualizedProgram, remapProgramDiagnostics } from "@blazetrails/tsc-core";
 import { Encoding, getPath, rbFLoad } from "@blazetrails/ruby-compat";
 import { modelsPlugins } from "./models-plugins.js";
 import {
@@ -1270,7 +1270,10 @@ function emitViews(program: ts.Program, host: ts.CompilerHost, outViews: string)
     { before: [tseLookupTransformer] },
   );
   if (emitResult.emitSkipped) {
-    const diagnostics = [...ts.getPreEmitDiagnostics(program), ...emitResult.diagnostics];
+    const diagnostics = remapProgramDiagnostics(program, [
+      ...ts.getPreEmitDiagnostics(program),
+      ...emitResult.diagnostics,
+    ]);
     const formatted = ts.formatDiagnostics(ts.sortAndDeduplicateDiagnostics(diagnostics), host);
     throw new Error(`view emit failed:\n${formatted}`);
   }
