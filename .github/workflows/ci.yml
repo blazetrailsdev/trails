@@ -1126,6 +1126,7 @@ jobs:
           packages/libxml-ruby
           packages/marcel
           packages/jwt
+          packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
@@ -1434,6 +1435,7 @@ jobs:
           packages/libxml-ruby
           packages/marcel
           packages/jwt
+          packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
