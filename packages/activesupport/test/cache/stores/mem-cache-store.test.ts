@@ -30,6 +30,7 @@ import { failureSafetyBehavior } from "../behaviors/failure-safety-behavior.js";
 const MEMCACHE_SERVERS = getEnv("MEMCACHE_SERVERS") ?? "localhost:11211";
 const logger = { log() {} };
 
+type PoolPrivate = { max: number; _config: { acquireTimeoutMillis: number } };
 type Private = {
   _data: Client | Pool<Client>;
   normalizeKey(key: unknown, options?: StoreOptions): Promise<string>;
@@ -387,10 +388,7 @@ describe("MemCacheStoreTest", () => {
       pool: { size: 2, timeout: 1 },
     }) as MemCacheStore;
     stores.push(cache);
-    const pool = (cache as unknown as Private)._data as unknown as {
-      max: number;
-      _config: { acquireTimeoutMillis: number };
-    };
+    const pool = (cache as unknown as Private)._data as unknown as PoolPrivate;
     expect(pool).toBeInstanceOf(Pool);
     expect(pool.max).toEqual(2);
     expect(pool._config.acquireTimeoutMillis / 1000).toEqual(1);
@@ -399,10 +397,7 @@ describe("MemCacheStoreTest", () => {
   it("connection pooling by default", () => {
     const cache = cacheLookupStore(":mem_cache_store") as MemCacheStore;
     stores.push(cache);
-    const pool = (cache as unknown as Private)._data as unknown as {
-      max: number;
-      _config: { acquireTimeoutMillis: number };
-    };
+    const pool = (cache as unknown as Private)._data as unknown as PoolPrivate;
     expect(pool).toBeInstanceOf(Pool);
     expect(pool.max).toEqual(5);
     expect(pool._config.acquireTimeoutMillis / 1000).toEqual(5);

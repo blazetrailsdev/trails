@@ -35,14 +35,14 @@ describe("CacheStoreSettingTest", () => {
   });
 
   it("mem cache fragment cache store", () => {
-    const create = vi.spyOn(Client, "create").mockReturnValue(null as never);
+    const create = vi.spyOn(Client, "create").mockReturnValue({} as never);
     const store = lookupStore(":mem_cache_store", "localhost", { pool: false });
     expect(store).toBeInstanceOf(MemCacheStore);
     expect(create).toHaveBeenCalledWith("localhost", { compress: false });
   });
 
   it("mem cache fragment cache store with not dalli client", () => {
-    const create = vi.spyOn(Client, "create").mockReturnValue(null as never);
+    const create = vi.spyOn(Client, "create").mockReturnValue({} as never);
     const memcache = {};
     expect(() => {
       lookupStore(":mem_cache_store", memcache, { pool: false });
@@ -51,14 +51,14 @@ describe("CacheStoreSettingTest", () => {
   });
 
   it("mem cache fragment cache store with multiple servers", () => {
-    const create = vi.spyOn(Client, "create").mockReturnValue(null as never);
+    const create = vi.spyOn(Client, "create").mockReturnValue({} as never);
     const store = lookupStore(":mem_cache_store", "localhost", "192.168.1.1", { pool: false });
     expect(store).toBeInstanceOf(MemCacheStore);
     expect(create).toHaveBeenCalledWith("localhost,192.168.1.1", { compress: false });
   });
 
   it("mem cache fragment cache store with options", () => {
-    const create = vi.spyOn(Client, "create").mockReturnValue(null as never);
+    const create = vi.spyOn(Client, "create").mockReturnValue({} as never);
     const store = lookupStore(":mem_cache_store", "localhost", "192.168.1.1", {
       namespace: "foo",
       timeout: 10,

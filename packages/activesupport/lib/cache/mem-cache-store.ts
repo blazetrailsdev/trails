@@ -16,19 +16,13 @@ import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
-type MemCacheClient = Client | Pool<Client>;
+type MemCacheClient = (Client | Pool<Client>) & {
+  with<T>(block: (c: Client) => T | Promise<T>): Promise<T>;
+};
 export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
 export const KEY_MAX_SIZE = 250;
 // eslint-disable-next-line no-control-regex
 export const ESCAPE_KEY_CHARS = /[\x00-\x20%\x7F-\xFF]/g;
-
-const MEMJS_ERROR = /^(MemJS |No servers available$|socket timed out )/;
-
-/** @noRailsEquivalent PERMANENT */
-async function _with<T>(data: MemCacheClient, block: (c: Client) => T | Promise<T>): Promise<T> {
-  if (data instanceof Client) return await block(data);
-  return await data.use(block);
-}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
 export interface MemCacheStore extends Pick<
@@ -55,7 +49,7 @@ export class MemCacheStore extends Store implements CacheStore {
     const poolOptions = this.retrievePoolOptions(options);
 
     if (poolOptions) {
-      return createPool(
+      const pool = createPool(
         {
           create: async () => Client.create(servers, { ...options, threadsafe: false }),
           destroy: async (c) => c.close(),
@@ -65,8 +59,12 @@ export class MemCacheStore extends Store implements CacheStore {
           acquireTimeoutMillis: (poolOptions.timeout as number) * 1000,
         },
       );
+      return Object.assign(pool, { with: pool.use.bind(pool) });
     } else {
-      return Client.create(servers, options);
+      const client = Client.create(servers, options);
+      return Object.assign(client, {
+        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => await block(client),
+      });
     }
   }
 
@@ -117,8 +115,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
     return await this.instrument("increment", key, { amount }, async () => {
       return await this.rescueErrorWith(null, () =>
-        _with(
-          this._data,
+        this._data.with(
           async (c) =>
             (
               await c.increment(key, amount, {
@@ -141,8 +138,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
     return await this.instrument("decrement", key, { amount }, async () => {
       return await this.rescueErrorWith(null, () =>
-        _with(
-          this._data,
+        this._data.with(
           async (c) =>
             (
               await c.decrement(key, amount, {
@@ -156,12 +152,11 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   override async clear(_options?: StoreOptions): Promise<unknown> {
-    return await this.rescueErrorWith(null, () => _with(this._data, (c) => c.flush()));
+    return await this.rescueErrorWith(null, () => this._data.with((c) => c.flush()));
   }
 
   async stats(): Promise<Record<string, Record<string, string> | null>> {
-    return await _with(
-      this._data,
+    return await this._data.with(
       (c) =>
         new Promise((resolve) => {
           const ss: Record<string, Record<string, string> | null> = {};
@@ -182,7 +177,7 @@ export class MemCacheStore extends Store implements CacheStore {
   /** @internal */
   protected async readSerializedEntry(key: string, _options?: StoreOptions): Promise<unknown> {
     return await this.rescueErrorWith(null, () =>
-      _with(this._data, async (c) => {
+      this._data.with(async (c) => {
         const { value } = await c.get(key);
         return value && new Uint8Array(value.buffer, value.byteOffset, value.length);
       }),
@@ -207,8 +202,7 @@ export class MemCacheStore extends Store implements CacheStore {
     return (await this.rescueErrorWith(null, () => {
       delete options.compress;
       const value = payload instanceof Uint8Array ? Buffer.from(payload) : (payload as string);
-      return _with(
-        this._data,
+      return this._data.with(
         async (c) =>
           !!(await (options.unlessExist
             ? c.add(key, value, { ...options, expires: expiresIn })
@@ -226,7 +220,7 @@ export class MemCacheStore extends Store implements CacheStore {
     for (const name of names) keysToNames.set(await this.normalizeKey(name, options), name);
 
     return await this.rescueErrorWith(new Map<unknown, unknown>(), async () => {
-      const rawValues = await _with(this._data, (c) =>
+      const rawValues = await this._data.with((c) =>
         Promise.all([...keysToNames.keys()].map(async (key) => [key, await c.get(key)] as const)),
       );
 
@@ -257,7 +251,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
   /** @internal */
   protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
-    return await this.rescueErrorWith(false, () => _with(this._data, (c) => c.delete(key)));
+    return await this.rescueErrorWith(false, () => this._data.with((c) => c.delete(key)));
   }
 
   /** @internal */
@@ -309,7 +303,9 @@ export class MemCacheStore extends Store implements CacheStore {
       if (
         !(
           error instanceof Error &&
-          ((error.constructor === Error && (MEMJS_ERROR.test(error.message) || "code" in error)) ||
+          (((error.constructor === Error || error instanceof AggregateError) &&
+            (/^(MemJS |No servers available$|socket timed out )/.test(error.message) ||
+              "code" in error)) ||
             error.name === "TimeoutError")
         )
       ) {

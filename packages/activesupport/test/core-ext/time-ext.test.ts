@@ -1027,15 +1027,9 @@ describe("TimeExtCalculationsTest", () => {
 
   it("change preserves fractional seconds on zoned time", () => {
     withTzDefault("US/Eastern", () => {
-      const time = RubyTime.new(
-        2005,
-        10,
-        30,
+      const time = RubyTime.new(2005, 10, 30, 0, 0, new Rational(99, 100), timeZone() || null).plus(
         0,
-        0,
-        new Rational(99, 100),
-        timeZone() as TimeZone,
-      ).plus(0);
+      );
       const time2 = time.change({ month: 1 });
 
       expect(time.inspect()).toEqual("2005-10-30 00:00:00.99 -0400");
