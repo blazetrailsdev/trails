@@ -49,6 +49,7 @@ export interface ChildProcessAdapter {
     env: Record<string, string | undefined>,
     listening: () => void,
     exit: (status: WaitStatus) => void,
+    message?: (message: unknown) => void,
   ): number;
   spawnSync(cmd: string, args: string[], options?: SpawnSyncOptions): SpawnSyncResult;
   /**
@@ -254,17 +255,19 @@ type NodeCluster = {
   fork(env: Record<string, string | undefined>): {
     process: { pid?: number };
     on(event: "listening", listener: () => void): void;
+    on(event: "message", listener: (message: unknown) => void): void;
     on(event: "exit", listener: (code: number | null, signal: string | null) => void): void;
   };
 };
 
 function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter {
   return {
-    clusterFork(entry, env, listening, exit) {
+    clusterFork(entry, env, listening, exit, message) {
       cluster!.setupPrimary({ exec: entry, args: [] });
       const worker = cluster!.fork(env);
       const pid = worker.process.pid!;
       worker.on("listening", listening);
+      if (message !== undefined) worker.on("message", message);
       worker.on("exit", (code, signal) => exit({ pid, status: code, signal }));
       return pid;
     },

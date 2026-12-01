@@ -9,6 +9,10 @@ import {
   TCPSocket,
   Queue,
   Thread,
+  Process,
+  rbFSleep,
+  rbForkPayload,
+  rbForkedPipe,
   rbObjAsString,
   rbProcCall,
   trap,
@@ -209,8 +213,23 @@ export class Node {
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : options.Port;
         stdout.write(`* Listening on http://${host}:${port}\n`);
+        if (Cluster.workerIndex() !== null) Node.checkIn();
         resolve(server);
       });
+    });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static checkIn(): void {
+    const { workerCheckInterval } = rbForkPayload() as { workerCheckInterval?: number };
+    if (workerCheckInterval == null) return;
+    const [, writer] = rbForkedPipe(0);
+    new Thread(async () => {
+      for (;;) {
+        if (writer.isClosed()) return;
+        writer.write(`p${Process.pid}\n`);
+        await rbFSleep(workerCheckInterval);
+      }
     });
   }
 
