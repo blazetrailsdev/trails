@@ -31,11 +31,6 @@ function munge(base64String: string): string {
 }
 
 describe("Messages::Codec (trails)", () => {
-  it("subclasses default to the json serializer", () => {
-    expect(MessageEncryptor.defaultSerializer).toBe("json");
-    expect(MessageVerifier.defaultSerializer).toBe("json");
-  });
-
   it.each(FORMATS)("MessageVerifier round-trips a %s payload", (serializer) => {
     const verifier = new MessageVerifier(SECRET, { serializer });
     const value = { greeting: "héllo→😀", n: 42, list: [1, 2, 3] };

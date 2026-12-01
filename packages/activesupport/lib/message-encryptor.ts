@@ -49,8 +49,6 @@ const AUTH_TAG_LENGTH = 16;
 const SEPARATOR = "--";
 
 export class MessageEncryptor extends Codec {
-  static override defaultSerializer: Format | MessageSerializer = "json";
-
   static useAuthenticatedMessageEncryption = false;
 
   static defaultCipher(): string {

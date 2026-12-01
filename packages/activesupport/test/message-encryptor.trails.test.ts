@@ -3,7 +3,7 @@ import { InvalidMessage, MessageEncryptor } from "../lib/message-encryptor.js";
 
 describe("MessageEncryptor default cipher", () => {
   const secret = "a".repeat(32);
-  const data = { some: "data" };
+  const data = new Hash<string, unknown>().set("some", "data");
 
   afterEach(() => {
     MessageEncryptor.useAuthenticatedMessageEncryption = false;

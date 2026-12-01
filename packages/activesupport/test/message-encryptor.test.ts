@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
@@ -31,7 +32,7 @@ describe("MessageEncryptorTest", () => {
   const secret = Buffer.from(getCrypto().randomBytes(32));
   const verifier = new MessageVerifier(secret, { serializer: NullSerializer });
   const encryptor = new MessageEncryptor(secret);
-  const data = { some: "data" };
+  const data = new Hash<string, unknown>().set("some", "data");
 
   function assertAeadNotDecrypted(encryptor: MessageEncryptor, value: string): void {
     expect(() => encryptor.decryptAndVerify(value)).toThrow(InvalidMessage);

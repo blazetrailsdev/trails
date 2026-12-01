@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 import { assertNot, assertRaises, assertNil } from "../lib/testing/assertions.js";
 
@@ -22,7 +23,7 @@ const JSONSerializer: MessageSerializer = {
 
 describe("MessageVerifierTest", () => {
   const verifier = new MessageVerifier("Hey, I'm a secret!");
-  const data = { some: "data" };
+  const data = new Hash<string, unknown>().set("some", "data");
   const secret = Buffer.from(getCrypto().randomBytes(32));
 
   it("valid message", () => {
