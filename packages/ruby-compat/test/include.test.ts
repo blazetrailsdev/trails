@@ -2459,6 +2459,26 @@ describe("include with a plain-object or class module's own hooks", () => {
     expect((obj as DynMethods).greet()).toBe("hi");
   });
 
+  it("calls included and prepended defined on a module's class", () => {
+    const calls: string[] = [];
+    class Notifier {
+      greet(): string {
+        return "hi";
+      }
+      included(base: unknown): void {
+        calls.push(`included ${(base as { name: string }).name}`);
+      }
+      prepended(base: unknown): void {
+        calls.push(`prepended ${(base as { name: string }).name}`);
+      }
+    }
+    class Included {}
+    include(Included, new Notifier());
+    class Prepended {}
+    prepend(Prepended, new Notifier());
+    expect(calls).toEqual(["included Included", "prepended Prepended"]);
+  });
+
   it("does not read a hook off a plain module's prototype chain", () => {
     const calls: string[] = [];
     const parent = { greet: () => "hi" };

@@ -156,8 +156,8 @@ export class DeprecatedConstantProxy {
     return inspect(this.target);
   }
 
-  instanceMethods(): string[] {
-    return publicInstanceMethods(this.target as object);
+  instanceMethods(inherit: boolean = true): string[] {
+    return publicInstanceMethods(this.target as object, inherit);
   }
 
   get name(): string {
