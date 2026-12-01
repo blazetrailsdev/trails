@@ -245,6 +245,7 @@ export {
   each,
   first,
   rbAryFirst,
+  rbAryInitialize,
   flatten,
   rbFArray,
   rbCheckArrayType,

@@ -1,4 +1,4 @@
-import { rbObjDup } from "@blazetrails/ruby-compat";
+import { rbAryInitialize, rbObjDup } from "@blazetrails/ruby-compat";
 import type { Canvas } from "../canvas.js";
 
 declare module "../canvas.js" {
@@ -22,10 +22,9 @@ export const Resampling = {
     return indicies;
   },
 
-  /** @missingRailsArgs new — PERMANENT */
   stepsResidues(this: Canvas, width: number, newWidth: number): [number[], number[]] {
-    const indicies: number[] = new Array(newWidth).fill(null);
-    const residues: number[] = new Array(newWidth).fill(null);
+    const indicies: number[] = rbAryInitialize<number | null>(newWidth, null) as number[];
+    const residues: number[] = rbAryInitialize<number | null>(newWidth, null) as number[];
 
     const baseStep = Math.floor(width / newWidth);
     const errStep = (width % newWidth) << 1;
@@ -53,7 +52,7 @@ export const Resampling = {
     const stepsX = this.steps(this.width, newWidth);
     const stepsY = this.steps(this.height, newHeight);
 
-    const pixels: number[] = new Array(newWidth * newHeight);
+    const pixels: number[] = rbAryInitialize<number | null>(newWidth * newHeight) as number[];
     let i = 0;
     for (const y of stepsY) {
       for (const x of stepsX) {

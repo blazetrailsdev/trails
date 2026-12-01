@@ -21,6 +21,7 @@ import {
   isIntersect,
   last,
   pack,
+  rbAryInitialize,
   product,
   each,
   sort,
@@ -44,6 +45,17 @@ describe("Array#sort_by!", () => {
     const ary = [{ seq: 2 }, { seq: 0 }, { seq: 1 }];
     expect(sortByBang(ary, (row) => row.seq)).toBe(ary);
     expect(ary.map((row) => row.seq)).toEqual([0, 1, 2]);
+  });
+});
+
+describe("Array.new", () => {
+  it("fills size copies of the value", () => {
+    expect(rbAryInitialize(3, 7)).toEqual([7, 7, 7]);
+    expect(rbAryInitialize(2)).toEqual([null, null]);
+  });
+
+  it("raises ArgumentError for a negative size", () => {
+    expect(() => rbAryInitialize(-1, 0)).toThrow(new ArgumentError("negative array size"));
   });
 });
 

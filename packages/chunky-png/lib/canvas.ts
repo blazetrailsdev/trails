@@ -1,5 +1,5 @@
 import { extend, include } from "@blazetrails/activesupport";
-import { ArgumentError, rbEqual } from "@blazetrails/ruby-compat";
+import { ArgumentError, rbAryInitialize, rbEqual } from "@blazetrails/ruby-compat";
 import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
 import { Resampling } from "./canvas/resampling.js";
@@ -34,8 +34,7 @@ export class Canvas {
       }
       this.pixels = initial;
     } else {
-      const color = Color.parse(initial);
-      this.pixels = new Array<number>(width * height).fill(color);
+      this.pixels = rbAryInitialize(width * height, Color.parse(initial));
     }
   }
 

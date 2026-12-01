@@ -937,6 +937,21 @@ export function deleteAt<T>(ary: T[], pos: number): T | null {
 }
 
 /**
+ * Ruby `Array.new(size, val)` (`rb_ary_initialize`,
+ * `vendor/ruby/v3.3.11/array.c:1085`): `size` copies of `val`, `ArgumentError`
+ * for a negative size (`array.c:1111`) and for one past the largest array
+ * (`array.c:1114`), here a JS array's length limit.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[] {
+  const len = num2long(size);
+  if (len < 0) throw new ArgumentError("negative array size");
+  if (len > 2 ** 32 - 1) throw new ArgumentError("array size too big");
+  return new Array<T>(len).fill(val);
+}
+
+/**
  * Ruby `Array#first(n)` (`ary_take_first_or_last_n`,
  * `vendor/ruby/v3.3.11/array.c:1292`): at most `n` elements, and
  * `ArgumentError` for a negative `n`.
