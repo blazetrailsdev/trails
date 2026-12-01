@@ -56,16 +56,6 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
   }
 
   /** @internal */
-  get _rawTarget(): Base | Base[] | null {
-    return this._targetStore;
-  }
-
-  /** @internal */
-  get _rawLoaded(): boolean {
-    return this._loadedStore;
-  }
-
-  /** @internal */
   protected _skipStrictLoading = false;
 
   private _staleState: unknown = undefined;

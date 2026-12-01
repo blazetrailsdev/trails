@@ -135,7 +135,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   }
 
   /** @internal */
-  static _targetModelFor(
+  private static _targetModelFor(
     record: Base,
     assocName: string,
     assocDef: AssociationDefinition,

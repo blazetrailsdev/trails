@@ -924,11 +924,6 @@ export class Base extends Model {
   declare static unscoped: typeof _unscoped;
 
   /** @internal */
-  static _allForPreload(): any {
-    return this.defaultScoped();
-  }
-
-  /** @internal */
   static relation(): any {
     const relation = Relation.create(this);
 

@@ -1609,11 +1609,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     if (!deferrable) return "";
     return ` DEFERRABLE INITIALLY ${deferrable.toUpperCase()}`;
   }
-
-  /** @internal */
-  _rawConnectionForTest(): PGConnection | null {
-    return this._rawConnection;
-  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

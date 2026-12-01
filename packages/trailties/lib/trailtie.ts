@@ -1,5 +1,10 @@
 import "./constants.trailtie.generated.js";
-import { moduleParents, underscore } from "@blazetrails/activesupport";
+import {
+  DescendantsTracker,
+  _deleteSubclass,
+  moduleParents,
+  underscore,
+} from "@blazetrails/activesupport";
 import { DSL } from "@blazetrails/rake";
 import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -35,12 +40,6 @@ export class Trailtie {
   declare static initializersFor: InitializableClass["initializersFor"];
   declare static initializer: InitializableClass["initializer"];
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE trailtie-subclasses-replaces-registry
-   */
-  static readonly _registry: Array<typeof Trailtie> = [];
-
   protected _config?: Configuration;
   private _railtieNamespace?: { readonly name: string };
 
@@ -52,16 +51,19 @@ export class Trailtie {
   }
 
   static subclasses(): Array<typeof Trailtie> {
-    return [...Trailtie._registry]
-      .filter((s) => Object.getPrototypeOf(s) === this && !s.isAbstractRailtie())
+    return (DescendantsTracker.subclasses(this) as Array<typeof Trailtie>)
+      .filter((s) => !s.isAbstractRailtie())
       .sort((a, b) => (a.loadIndex() ?? 0) - (b.loadIndex() ?? 0));
   }
 
   static register(subclass: typeof Trailtie): void {
-    if (Trailtie._registry.includes(subclass)) return;
+    const superclass = Object.getPrototypeOf(subclass) as typeof Trailtie;
+    if (DescendantsTracker.subclasses(superclass).includes(subclass)) return;
     assertNotSealed(subclass);
     if (subclass.loadIndex() === undefined) subclass.incrementLoadIndex();
-    Trailtie._registry.push(subclass);
+    for (let klass = subclass; klass !== Trailtie; klass = Object.getPrototypeOf(klass)) {
+      DescendantsTracker.registerSubclass(Object.getPrototypeOf(klass), klass);
+    }
   }
 
   static isAbstractRailtie(): boolean {
@@ -217,13 +219,17 @@ function eachRegisteredBlock(
 
 /** @noRailsEquivalent PERMANENT */
 export function resetTrailtieRegistry(): () => void {
-  const registry = [...Trailtie._registry];
+  const registry = new Set<typeof Trailtie>([
+    Trailtie,
+    ...(DescendantsTracker.descendants(Trailtie) as Array<typeof Trailtie>),
+  ]);
   const toPrepareBlocks = [...Configuration._toPrepareBlocks];
   const options = { ...Configuration._options };
 
   return () => {
-    Trailtie._registry.length = 0;
-    Trailtie._registry.push(...registry);
+    for (const klass of DescendantsTracker.descendants(Trailtie) as Array<typeof Trailtie>) {
+      if (!registry.has(klass)) _deleteSubclass(Object.getPrototypeOf(klass), klass);
+    }
     Configuration._toPrepareBlocks.length = 0;
     Configuration._toPrepareBlocks.push(...toPrepareBlocks);
     for (const key of Object.keys(Configuration._options)) delete Configuration._options[key];

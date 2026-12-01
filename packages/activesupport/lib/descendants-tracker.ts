@@ -49,6 +49,14 @@ export function registerSubclass(parent: AnyClass, child: AnyClass): void {
   }
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _deleteSubclass(parent: AnyClass, child: AnyClass): void {
+  _subclassMap.get(parent)?.delete(child);
+}
+
 export function subclasses(klass: AnyClass): AnyClass[] {
   const subs = _subclassMap.get(klass)?.toA() ?? [];
   return rejectBang(subs);

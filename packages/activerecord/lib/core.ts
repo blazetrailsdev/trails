@@ -691,7 +691,7 @@ export function initializeFindByCache(this: typeof Base): FindByStatementCache {
 }
 
 /** @internal */
-export function _inherited(this: typeof Base, subclass: typeof Base): void {
+function _inherited(this: typeof Base, subclass: typeof Base): void {
   subclass.initializeFindByCache();
   if (!subclass.isBaseClass()) {
     let klass = this;

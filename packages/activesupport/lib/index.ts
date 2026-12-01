@@ -493,7 +493,11 @@ export {
   LoadInterlockAwareMonitorMixin,
   ThreadLoadInterlockAwareMonitor,
 } from "./concurrency/load-interlock-aware-monitor.js";
-export { DescendantsTracker, ReloadedClassesFiltering } from "./descendants-tracker.js";
+export {
+  DescendantsTracker,
+  ReloadedClassesFiltering,
+  _deleteSubclass,
+} from "./descendants-tracker.js";
 export { Configurable, Configuration } from "./configurable.js";
 export {
   Callback,
