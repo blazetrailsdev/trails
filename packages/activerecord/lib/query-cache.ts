@@ -1,6 +1,6 @@
 import { Executor } from "@blazetrails/activesupport";
 import { Store as QueryCacheStore } from "./connection-adapters/abstract/query-cache.js";
-import { ActiveRecordError } from "./errors.js";
+import { ActiveRecord } from "./namespaces.js";
 import type { Base } from "./base.js";
 
 export { QueryCacheStore };
@@ -16,23 +16,10 @@ export interface QueryCacheCompleteTarget {
   clearQueryCache(): void;
 }
 
-/** @internal */
-let _base: typeof Base | undefined;
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
-}
-
 export class QueryCache {
   static run(): QueryCacheRunTarget[] {
     const allPools: QueryCacheRunTarget[] = [];
-    baseClass().connectionHandler.eachConnectionPool((pool) => allPools.push(pool));
+    ActiveRecord.Base.connectionHandler.eachConnectionPool((pool) => allPools.push(pool));
     const pools = allPools.filter((pool) => !pool.queryCacheEnabled);
     for (const pool of pools) {
       if (pool.dbConfig?.queryCache === false) continue;

@@ -35,12 +35,18 @@ describe("labelNamingShapes on ruby-compat", () => {
 });
 
 describe("nameShape", () => {
-  it("labels a receipted name receipted, even when it mirrors an ivar", () => {
+  it("labels a receipted name that mirrors an ivar receipted-counterpart", () => {
     expect(
       nameShape(
         { name: "_newRecord", noRailsEquivalent: "PERMANENT" },
         pairing({}, ["new_record"]),
       ),
+    ).toBe("receipted-counterpart");
+  });
+
+  it("labels a receipted name with no Ruby counterpart receipted", () => {
+    expect(
+      nameShape({ name: "_invented", noRailsEquivalent: "PERMANENT" }, pairing({}, ["new_record"])),
     ).toBe("receipted");
   });
 

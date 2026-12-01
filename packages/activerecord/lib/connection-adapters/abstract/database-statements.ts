@@ -31,7 +31,6 @@ import {
   NotImplementedError,
   RangeError as ARRangeError,
   AsynchronousQueryInsideTransactionError,
-  ActiveRecordError,
   Rollback,
   ConnectionNotEstablished,
   ConnectionFailed,
@@ -49,11 +48,7 @@ import {
   type FutureResultPool,
   type FutureResultConnection,
 } from "../../future-result.js";
-import type { Base } from "../../base.js";
 import { queryTransformers } from "../../active-record.js";
-
-/** @internal */
-let _base: typeof Base | undefined;
 
 export function toSql(
   this: DatabaseStatementsHost | void,
@@ -1234,7 +1229,7 @@ export function select(
       { prepare: options?.prepare },
     );
     if (this.supportsConcurrentConnections?.() && !this.currentTransaction().joinable) {
-      futureResult.scheduleBang(baseClass().asynchronousQueriesSession());
+      futureResult.scheduleBang(ActiveRecord.Base.asynchronousQueriesSession());
       return futureResult;
     } else {
       return futureResult.executeBang(this as FutureResultConnection).then(() => futureResult);
@@ -1319,14 +1314,4 @@ export function extractTableRefFromInsertSql(
   const match = sql.match(/into\s("[-A-Za-z0-9_."[\]\s]+"|[A-Za-z0-9_.[\]"]+)\s*/im);
   if (!match) return null;
   return match[1].replace(/"/g, "").trim();
-}
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
 }

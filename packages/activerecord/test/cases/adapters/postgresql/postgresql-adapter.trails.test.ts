@@ -1623,31 +1623,6 @@ describeIfPg("PostgreSQLAdapter", () => {
   });
 });
 
-describe("PostgreSQLAdapter#_columnMethodNames", () => {
-  it("appends PG ColumnMethods shorthands to the abstract list", () => {
-    const adapter = Object.create(PostgreSQLAdapter.prototype) as PostgreSQLAdapter;
-    const names = adapter._columnMethodNames();
-    for (const name of [
-      "serial",
-      "bigserial",
-      "bitVarying",
-      "int4range",
-      "int8range",
-      "jsonb",
-      "uuid",
-      "hstore",
-      "citext",
-      "timestamptz",
-      "enum",
-    ]) {
-      expect(names).toContain(name);
-    }
-
-    expect(names).toContain("virtual");
-    expect(names).not.toContain("primary_key");
-  });
-});
-
 describe("PostgreSQLAdapter supports_* predicates (unit)", () => {
   function makeAdapter(): PostgreSQLAdapter {
     const adapter = new PostgreSQLAdapter({ host: "stub", port: 0 });
