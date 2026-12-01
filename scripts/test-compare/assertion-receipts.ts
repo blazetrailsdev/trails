@@ -20,6 +20,7 @@ import { activestorage } from "./assertion-receipts/activestorage.js";
 import { activesupport } from "./assertion-receipts/activesupport.js";
 import { imageProcessing } from "./assertion-receipts/image-processing.js";
 import { jbuilder } from "./assertion-receipts/jbuilder.js";
+import { loofah } from "./assertion-receipts/loofah.js";
 import { mail } from "./assertion-receipts/mail.js";
 import { msgpack } from "./assertion-receipts/msgpack.js";
 import { rack } from "./assertion-receipts/rack.js";
@@ -69,6 +70,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   erubi,
   "image-processing": imageProcessing,
   jbuilder,
+  loofah,
   mail,
   msgpack,
   rack,

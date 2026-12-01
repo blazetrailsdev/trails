@@ -930,7 +930,7 @@
     }
   },
   "html-sanitizer": {
-    "rows": 25,
+    "rows": 36,
     "excluded": [],
     "unwalked": [],
     "residue": {
