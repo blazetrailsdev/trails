@@ -24,6 +24,7 @@ export function routeSet(): RouteSet {
     this.get("posts/envelope", { to: "posts#envelope" });
     this.get("posts/comments", { to: "posts#comments" });
     this.get("articles/generic", { to: "articles#generic" });
+    this.get("articles/helper", { to: "articles#helper" });
     this.get("articles/anonymous", { to: "articles#anonymous" });
     this.resources("articles", { only: ["index", "show", "update"] });
     this.namespace("admin", function (this: Mapper) {

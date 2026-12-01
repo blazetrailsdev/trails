@@ -31,6 +31,15 @@ export class ArticlesController {
     respond(listed);
   }
 
+  helper(): void {
+    this.respond(updated);
+    this.respond(listed);
+  }
+
+  respond<T>(body: T): void {
+    this.render({ json: body });
+  }
+
   anonymous(): void {
     this.render({
       json: new (class {
