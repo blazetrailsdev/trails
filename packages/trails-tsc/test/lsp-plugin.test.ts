@@ -178,7 +178,7 @@ describe("lspPluginInit models", () => {
       await vi.waitFor(() => expect(text()).toContain("get title(): string | null;"), {
         timeout: 20_000,
       });
-      expect(host.getScriptVersion(post)).toContain("+models");
+      expect(host.getScriptVersion(post)).not.toBe("1");
     },
   );
 });

@@ -13,7 +13,7 @@ type Virtualized = Map<string, { source: string; text: string | null }>;
 
 const caches = new WeakMap<ts.CompilerHost, WeakMap<readonly TscPlugin[], Virtualized>>();
 
-/** @noRailsEquivalent PERMANENT */
+/** @noRailsEquivalent CONVERGEABLE virtualized-program-maps-plugin-deltas */
 export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Program {
   const base = opts.host ?? ts.createCompilerHost(opts.options, true);
   if (opts.plugins.length === 0) {

@@ -65,24 +65,30 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
 ): AppModelsPlugin {
-  const parents = new Map<string, [parent: string, path: string]>();
-  for (const [p, text] of files) {
+  const classes: (readonly [name: string, parent: string, path: string])[] = [];
+  for (const p of [...files.keys()].sort()) {
     if (!isSource(p)) continue;
+    const text = files.get(p)!;
     let cached = extendsCache.get(p);
     if (cached?.text !== text) {
       cached = { text, classes: classesExtending(typescript, p, text) };
       extendsCache.set(p, cached);
     }
-    for (const [name, parent] of cached.classes) parents.set(name, [parent, p]);
+    for (const [name, parent] of cached.classes) classes.push([name, parent, p]);
   }
   const names = new Set(["Base"]);
   const registry = new Map<string, string>();
+  const models = new Set<string>();
+  const pending = new Set(classes);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [name, [parent, p]] of parents) {
-      if (!names.has(parent) || names.has(name)) continue;
+    for (const entry of pending) {
+      const [name, parent, p] = entry;
+      if (!names.has(parent)) continue;
+      pending.delete(entry);
       names.add(name);
-      registry.set(name, p);
+      models.add(p);
+      if (!registry.has(name)) registry.set(name, p);
       grew = true;
     }
   }
@@ -92,7 +98,6 @@ export function appModelsPlugin(
       columns: withTypeScript(typescript, () => parseSchemaTs(schema.text, schema.path)),
     };
   }
-  const models = new Set(registry.values());
   const plugin = createArModelsPlugin({
     baseNames: [...names],
     modelRegistry: registry,

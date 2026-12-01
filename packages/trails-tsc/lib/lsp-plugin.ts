@@ -115,9 +115,6 @@ export function init(modules: { typescript: typeof ts }): {
       host.getScriptKind = (p) =>
         p.endsWith(".tse") ? tsLib.ScriptKind.TS : (origGetScriptKind?.(p) ?? inferKindFromExt(p));
 
-      const origGetVersion = host.getScriptVersion.bind(host);
-      let modelsComposed = false;
-      host.getScriptVersion = (p) => `${origGetVersion(p)}${modelsComposed ? "+models" : ""}`;
       const log = (message: string): void =>
         info.project.projectService?.logger?.info(`[trails-tsc/ts-plugin] ${message}`);
       new Thread(async () => {
@@ -125,7 +122,6 @@ export function init(modules: { typescript: typeof ts }): {
           const plugin = await loadModelsPlugin();
           if (plugin === null) return;
           plugin.init({ typescript: tsLib }).create(info);
-          modelsComposed = true;
           info.project.refreshDiagnostics?.();
         } catch (err) {
           log(

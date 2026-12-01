@@ -131,3 +131,17 @@ describe("activerecord-cli ts-plugin inputs", () => {
     }
   });
 });
+
+describe("activerecord-cli ts-plugin registry", () => {
+  it("keeps both files when two declare a model class of the same name", () => {
+    const files = new Map([
+      ["/app/app/models/admin/post.ts", "export class Post extends Base {}\n"],
+      ["/app/app/models/post.ts", "export class Post extends Base {}\n"],
+      ["/app/lib/post.ts", "export class Post extends Helper {}\n"],
+    ]);
+    expect([...appModelsPlugin(ts, files).models].sort()).toEqual([
+      "/app/app/models/admin/post.ts",
+      "/app/app/models/post.ts",
+    ]);
+  });
+});
