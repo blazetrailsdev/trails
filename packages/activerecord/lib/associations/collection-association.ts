@@ -66,7 +66,7 @@ export abstract class CollectionAssociation extends Association {
     return this.replace(records);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE sync-collection-mass-assignment-refuses-rails-replace */
+  /** @noRailsEquivalent PERMANENT */
   syncWrite(records: Base[]): void {
     for (const val of records) this.raiseOnTypeMismatchBang(val);
     if (
