@@ -831,6 +831,16 @@ As a consequence:
   constructor with `_suppressAbstractCheck` and `_suppressStiNewDispatch` set.
 - `Relation#new` and `CollectionProxy#new` are instance methods with no `new`
   expression to stand in for them, and stay.
+- A bare `new Klass({...})` or `record.assignAttributes({...})` whose
+  association writer owes I/O raises before any work starts
+  (`CollectionAssociation#syncWrite` / `#syncIdsWrite`,
+  `CollectionPersistedAssignmentError`, `CollectionIdsAssignmentError`), where
+  Rails runs `replace` in line (`associations/collection_association.rb:242-256`).
+  The constructor cannot await, and nothing is parked on the record for `save`
+  to drain. An awaited entry point (`create`, `update`, `setAttributes`,
+  association `build` / `create`) runs Rails' replace. The refusal carries
+  `PERMANENT` receipts. Ruled by the operator on 2026-12-01 (RFC 0087,
+  amendment of 2026-11-25).
 - This rule bounds root `CLAUDE.md` § "Every promise has an owner; async
   `initialize` is an awaited `static new`": a class whose `initialize` does
   async work gets a protected constructor and `static async new`, but a record
