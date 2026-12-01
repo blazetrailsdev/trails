@@ -75,5 +75,6 @@ export interface Post {
   isWillSaveChangeToPublished_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   published_atChangeToBeSaved(): [import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time, import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time] | null;
   published_atInDatabase(): import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time;
+  constructor: typeof Post;
 }
 

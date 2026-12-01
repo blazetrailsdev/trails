@@ -22,6 +22,10 @@
     "./ts-plugin": {
       "types": "./dist/lsp-plugin.d.ts",
       "default": "./dist/lsp-plugin.js"
+    },
+    "./plugins/tse": {
+      "types": "./dist/plugins/tse.d.ts",
+      "default": "./dist/plugins/tse.js"
     }
   },
   "scripts": {

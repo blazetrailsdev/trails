@@ -2099,6 +2099,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../activerecord-cli
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -2163,9 +2166,6 @@ importers:
       '@blazetrails/actiontext':
         specifier: workspace:*
         version: link:../actiontext
-      '@blazetrails/activerecord-cli':
-        specifier: workspace:*
-        version: link:../activerecord-cli
       '@blazetrails/activestorage':
         specifier: workspace:*
         version: link:../activestorage

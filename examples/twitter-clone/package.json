@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A tiny Twitter clone: an API-only trails app",
   "scripts": {
-    "build": "trails-tsc --schema db/schema.ts",
+    "build": "trails build",
     "test": "vitest run",
     "trails": "trails",
     "dev": "trails server",

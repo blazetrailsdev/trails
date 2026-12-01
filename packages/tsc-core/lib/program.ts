@@ -1,5 +1,6 @@
 import ts from "typescript-5";
-import type { TscPlugin } from "./plugin.js";
+import type { LineDelta, TscPlugin } from "./plugin.js";
+import { remapDiagnostics, type RemapHost } from "./remap.js";
 
 export interface VirtualizedProgramOptions {
   rootNames: readonly string[];
@@ -9,11 +10,15 @@ export interface VirtualizedProgramOptions {
   oldProgram?: ts.Program;
 }
 
-type Virtualized = Map<string, { source: string; text: string | null }>;
+type Virtualized = Map<
+  string,
+  { source: string; text: string | null; deltas: readonly LineDelta[] | undefined }
+>;
 
 const caches = new WeakMap<ts.CompilerHost, WeakMap<readonly TscPlugin[], Virtualized>>();
+const remapHosts = new WeakMap<ts.Program, RemapHost>();
 
-/** @noRailsEquivalent CONVERGEABLE virtualized-program-maps-plugin-deltas */
+/** @noRailsEquivalent PERMANENT */
 export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Program {
   const base = opts.host ?? ts.createCompilerHost(opts.options, true);
   if (opts.plugins.length === 0) {
@@ -33,11 +38,14 @@ export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Pr
     const hit = cache.get(fileName);
     if (hit?.source === source) return hit.text;
     let text: string | null = null;
+    let deltas: readonly LineDelta[] | undefined;
     for (const plugin of plugins) {
-      text = plugin.virtualize(fileName, source)?.ts ?? null;
+      const output = plugin.virtualize(fileName, source);
+      text = output?.ts ?? null;
+      deltas = output?.deltas;
       if (text !== null) break;
     }
-    cache.set(fileName, { source, text });
+    cache.set(fileName, { source, text, deltas });
     return text;
   };
   const host: ts.CompilerHost = Object.create(base) as ts.CompilerHost;
@@ -48,10 +56,28 @@ export function createVirtualizedProgram(opts: VirtualizedProgramOptions): ts.Pr
       : ts.createSourceFile(fileName, text, languageVersion, true);
   };
   host.readFile = (fileName) => virtualText(fileName) ?? base.readFile(fileName);
-  return ts.createProgram({
+  const program = ts.createProgram({
     rootNames: opts.rootNames,
     options: opts.options,
     host,
     oldProgram: opts.oldProgram,
   });
+  const entry = (fileName: string) => {
+    const hit = cache.get(fileName) ?? cache.get(ts.sys.resolvePath(fileName));
+    return hit?.text == null ? undefined : hit;
+  };
+  remapHosts.set(program, {
+    getDeltasForFile: (fileName) => entry(fileName)?.deltas,
+    getOriginalText: (fileName) => entry(fileName)?.source,
+  });
+  return program;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function remapProgramDiagnostics(
+  program: ts.Program,
+  diagnostics: readonly ts.Diagnostic[],
+): ts.Diagnostic[] {
+  const host = remapHosts.get(program);
+  return host === undefined ? [...diagnostics] : remapDiagnostics(diagnostics, host);
 }
