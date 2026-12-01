@@ -26,5 +26,8 @@ await azure.createContainer("trails-public", { access: "blob" });
 
 const probe = azure.getContainerClient("trails-private").getAppendBlobClient("append-probe");
 await probe.create();
-await probe.appendBlock(new Uint8Array(5 * 1024 * 1024), 5 * 1024 * 1024);
-await probe.delete();
+try {
+  await probe.appendBlock(new Uint8Array(5 * 1024 * 1024), 5 * 1024 * 1024);
+} finally {
+  await probe.delete();
+}
