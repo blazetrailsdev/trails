@@ -123,6 +123,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
         },
       }),
       strictLocals: ast.localsSignature !== null,
+      typesAnnotation: ast.typesAnnotation,
       resolved: false,
       ...(await templateScope(appDir, rel, path.dirname(outBase), helpers, controllers, mailers)),
     });
@@ -428,6 +429,7 @@ interface HandlerShim {
 interface ViewShim extends HandlerShim {
   handlerScope: Partial<TseScope>;
   strictLocals: boolean;
+  typesAnnotation: string | null;
   resolved: boolean;
   model?: { file: string; klass: string };
   view: string[];
@@ -440,9 +442,20 @@ interface ViewShim extends HandlerShim {
 async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
   const shimDir = path.dirname(shim.outBase);
   const locals = [...shim.locals].map(([name, types]) => `${name}: ${[...types].join(" | ")}`);
+  const sourceDir = path.dirname(path.join(viewsDir, shim.rel));
+  const declared =
+    shim.typesAnnotation === null
+      ? null
+      : shim.typesAnnotation.replace(
+          /import\("(\.{1,2}\/[^"]+)"\)/gu,
+          (_whole, target: string) => `import("${path.resolve(sourceDir, target)}")`,
+        );
   const scope: TseScope = {
     view: relocateImports(shim.view.join(" & "), shimDir),
-    locals: relocateImports(locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`, shimDir),
+    locals: relocateImports(
+      declared ?? (locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`),
+      shimDir,
+    ),
     resolved: shim.resolved,
     ...shim.handlerScope,
   };
@@ -638,7 +651,11 @@ function bindCheckedTypes(
         for (const type of objectTypes(checker.getTypeAtLocation(site.object))) {
           const reached = modelPartial(type);
           if (reached === undefined) unknownTarget = true;
-          else targets.push(reached);
+          else {
+            targets.push(reached);
+            const name = path.basename(reached.rel).replace(/^_/u, "").replace(/\..*$/u, "");
+            bound.set(name, baseText(type));
+          }
         }
       } else if (site !== undefined) {
         targets.push(...[...partials].flatMap(([key, p]) => (named(key, site.name) ? [p] : [])));
@@ -1020,7 +1037,7 @@ function renderSite(
   if (!ts.isObjectLiteralExpression(first)) return { object: first, locals: second };
   const keys = first.properties.map(propertyName);
   if (keys.includes(undefined)) return "unknown";
-  const block = !inController && second !== undefined && isFunction(second);
+  const block = !inController && call.arguments.slice(1).some((arg) => isFunction(arg));
   const partialKey = block ? "layout" : "partial";
   if (!keys.includes(partialKey)) {
     const template = option(first, "template");
