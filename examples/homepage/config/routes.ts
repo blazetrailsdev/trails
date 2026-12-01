@@ -7,5 +7,6 @@ Trails.application!.routes().draw(function () {
       this.post("publish");
     });
   });
+  this.resource("feed", { only: ["show"] });
   this.get("up", { to: "trails/health#show", as: "health" });
 });
