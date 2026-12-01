@@ -4,7 +4,9 @@ import {
   BlobServiceClient,
   generateBlobSASQueryParameters,
   RestError,
+  SASQueryParameters,
   StorageSharedKeyCredential,
+  type BlobSASSignatureValues,
   type BlobDownloadResponseParsed,
   type AppendBlobCreateResponse,
   type BlobGetPropertiesResponse,
@@ -12,6 +14,7 @@ import {
 } from "@azure/storage-blob";
 import { isPresent, squish } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
+import { Time } from "@blazetrails/date";
 import { type Range } from "@blazetrails/ruby-compat";
 import { ActiveStorage } from "../active-storage.js";
 import "../deprecator.js";
@@ -34,6 +37,60 @@ async function _forceEncodingBinary(response: BlobDownloadResponseParsed): Promi
     chunks.push(chunk);
   }
   return new Uint8Array(await new globalThis.Blob(chunks as BlobPart[]).arrayBuffer());
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _signedQuery(
+  values: Omit<BlobSASSignatureValues, "expiresOn"> & { expiresOn: string | null },
+  signer: StorageSharedKeyCredential,
+): string {
+  if (values.expiresOn != null) {
+    return generateBlobSASQueryParameters(
+      { ...values, expiresOn: new Date(values.expiresOn) },
+      signer,
+    ).toString();
+  }
+  const version = "2020-12-06";
+  const permissions = values.permissions!.toString();
+  const stringToSign = [
+    permissions,
+    "",
+    "",
+    `/blob/${signer.accountName}/${values.containerName}/${values.blobName}`,
+    "",
+    "",
+    "",
+    version,
+    "b",
+    "",
+    "",
+    "",
+    values.contentDisposition ?? "",
+    "",
+    "",
+    values.contentType ?? "",
+  ].join("\n");
+  return new SASQueryParameters(
+    version,
+    signer.computeHMACSHA256(stringToSign),
+    permissions,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    "b",
+    undefined,
+    values.contentDisposition,
+    undefined,
+    undefined,
+    values.contentType,
+  ).toString();
 }
 
 export class AzureStorageService extends Service {
@@ -215,7 +272,7 @@ export class AzureStorageService extends Service {
   ): Promise<string> {
     return await this.instrument("url", { key: key }, async (payload) => {
       const generatedUrl = `${this.uriFor(key)}?${new URLSearchParams(
-        generateBlobSASQueryParameters(
+        _signedQuery(
           {
             containerName: this.container,
             blobName: key,
@@ -223,7 +280,7 @@ export class AzureStorageService extends Service {
             expiresOn: this.formatExpiry(expiresIn),
           },
           this.signer,
-        ).toString(),
+        ),
       ).toString()}`;
 
       payload.url = generatedUrl;
@@ -322,7 +379,7 @@ export class AzureStorageService extends Service {
     },
   ): Promise<string> {
     return `${this.uriFor(key)}?${new URLSearchParams(
-      generateBlobSASQueryParameters(
+      _signedQuery(
         {
           containerName: this.container,
           blobName: key,
@@ -335,7 +392,7 @@ export class AzureStorageService extends Service {
           contentType: contentType ?? undefined,
         },
         this.signer,
-      ).toString(),
+      ),
     ).toString()}`;
   }
 
@@ -363,8 +420,13 @@ export class AzureStorageService extends Service {
   }
 
   /** @internal */
-  private formatExpiry(expiresIn: unknown): Date | undefined {
-    return expiresIn != null ? new Date(Date.now() + Number(expiresIn) * 1000) : undefined;
+  private formatExpiry(expiresIn: unknown): string | null {
+    return expiresIn != null && expiresIn !== false
+      ? Time.now()
+          .utc()
+          .advance({ seconds: Number(expiresIn) })
+          .iso8601()
+      : null;
   }
 
   /** @internal */
