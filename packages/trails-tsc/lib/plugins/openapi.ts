@@ -586,21 +586,22 @@ function statusCodes(checker: ts.TypeChecker, node: ts.Expression): string[] {
       ...new Set([...statusCodes(checker, node.whenTrue), ...statusCodes(checker, node.whenFalse)]),
     ];
   }
-  if (ts.isNumericLiteral(node) || ts.isStringLiteralLike(node)) return [statusCode(node.text)];
+  if (ts.isNumericLiteral(node) || ts.isStringLiteralLike(node))
+    return [statusCode(ts.isNumericLiteral(node) ? Number(node.text) : node.text)];
   const type = checker.getTypeAtLocation(node);
   const members = type.isUnion() ? type.types : [type];
   if (!members.every((member) => member.isNumberLiteral() || member.isStringLiteral())) {
     return ["default"];
   }
-  return [
-    ...new Set(members.map((member) => statusCode(String((member as ts.LiteralType).value)))),
-  ];
+  return [...new Set(members.map((member) => statusCode(member.value)))];
 }
 
-function statusCode(text: string): string {
-  if (/^\d+$/.test(text)) return text;
+function statusCode(value: string | number): string {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 100 && value <= 599 ? String(value) : "default";
+  }
   try {
-    return String(rackStatusCode(text));
+    return String(rackStatusCode(value));
   } catch {
     return "default";
   }
