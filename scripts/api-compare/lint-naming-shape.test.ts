@@ -31,6 +31,12 @@ describe("dimensionOf", () => {
     expect(dimensionOf(receipted)).toBeNull();
   });
 
+  it("counts a receipt on a paired name as receiptedCounterpart", () => {
+    expect(dimensionOf(method({ shape: "receipted-counterpart", internal: true }))).toBe(
+      "receiptedCounterpart",
+    );
+  });
+
   it("counts a public ivar mirror as ivarPublic", () => {
     expect(dimensionOf(method({ shape: "ivar" }))).toBe("ivarPublic");
     expect(dimensionOf(method({ shape: "ivar", internal: true }))).toBeNull();

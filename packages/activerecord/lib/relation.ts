@@ -380,12 +380,18 @@ export class Relation<T extends Base, G extends boolean = false> {
   /** @internal */
   _offsets?: Record<number, T | null>;
   private _futureResult?: FutureResult | Complete | Promise<{ rows: Result } | { error: unknown }>;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _loadResult?: Promise<T[]>;
   private _loadToken = 0;
 
   private _joinDependency: JoinDependency | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _fromLimitedIds: [from: object, ids: unknown[]] | null = null;
 
   private _table: Table;
@@ -1065,7 +1071,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.whereClause.toH(relationTableName);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _isDeferredDistinctPkSubquery(): boolean {
     if (this.groupValues.length > 0) return false;
     if (!this.isEagerLoading) return false;
@@ -1079,7 +1088,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _buildDeferredDistinctPkInlineSubquery(): SelectManager {
     const basePk = this._model.primaryKey ?? "id";
     const jd = QueryMethods.constructJoinDependency.call(
@@ -1090,7 +1102,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._limitedDistinctRelation(jd, basePk).arel();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   async _materializeDistinctPkIds(): Promise<unknown[]> {
     const basePk = this._model.primaryKey ?? "id";
     const jd = QueryMethods.constructJoinDependency.call(
