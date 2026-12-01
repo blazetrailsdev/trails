@@ -162,3 +162,14 @@ under its Rails name, and never a suffixed alias (`compactBlankObj`,
 (`@blazetrails/activesupport/hash-utils`,
 `@blazetrails/activesupport/core-ext/array/conversions`), registered as
 § "Call-time constant resolution" and the root `vitest.config.ts` require.
+
+## Minitest members kept in `testing/assertions.ts` carry `PERMANENT` receipts
+
+trails does not port the minitest gem, and `vendor/minitest/` stays out of
+`parity:api` (`compareApi: false` in `vendor/sources.ts`). The slice of
+Minitest that ported Rails bodies call (`assert`, `assertPredicate`,
+`assertIncludes`, `Reportable`, the `Minitest` module) lives in
+`lib/testing/assertions.ts`, whose mapped Ruby file,
+`active_support/testing/assertions.rb`, does not define those names, so each
+carries `@noRailsEquivalent PERMANENT`. A new one is not a new decision. Ruled
+by the operator on 2026-08-14 and reaffirmed on 2026-12-01.
