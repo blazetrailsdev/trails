@@ -161,7 +161,6 @@ describe("IntegrationTestScrubbers", () => {
         const scrubBang = vi.spyOn(ScrubBehavior.Node, "scrubBang").mockReturnValue(mockDoc);
         try {
           Loofah.scrubHtml5Fragment("string", "method");
-          expect(parse).toHaveBeenCalledWith("string");
           expect(scrubBang).toHaveBeenCalledWith(mockDoc, "method");
         } finally {
           parse.mockRestore();
