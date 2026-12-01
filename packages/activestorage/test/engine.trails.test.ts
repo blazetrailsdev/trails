@@ -125,13 +125,13 @@ describe("ActiveStorage::Engine", () => {
     ).activeStorage;
     const { serviceConfigurations: configs, service } = activeStorage;
     const services = Blob.services;
-    activeStorage.serviceConfigurations = { azure: { service: "AzureStorage" } };
-    activeStorage.service = "azure";
+    activeStorage.serviceConfigurations = { bigfoot: { service: "Bigfoot" } };
+    activeStorage.service = "bigfoot";
     try {
       const initializer = Engine.initializers.find((i) => i.name === "active_storage.services")!;
       await expect(
         Promise.resolve().then(() => initializer.bind(Engine.instance()).run(app)),
-      ).rejects.toThrow(new RuntimeError('Missing service adapter for "AzureStorage"'));
+      ).rejects.toThrow(new RuntimeError('Missing service adapter for "Bigfoot"'));
     } finally {
       activeStorage.serviceConfigurations = configs;
       activeStorage.service = service;

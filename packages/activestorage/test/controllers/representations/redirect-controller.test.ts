@@ -206,6 +206,16 @@ describe("ActiveStorage::Representations::RedirectControllerWithOpenRedirectTest
     });
   });
 
+  it.skipIf(!SERVICE_CONFIGURATIONS.azure)("showing existing variant stored in azure", async () => {
+    await withRaiseOnOpenRedirects("azure", async () => {
+      const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "azure" });
+
+      await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+
+      t.assertRedirectedTo(/racecar\.jpg/);
+    });
+  });
+
   it.skipIf(!SERVICE_CONFIGURATIONS.gcs)("showing existing variant stored in gcs", async () => {
     await withRaiseOnOpenRedirects("gcs", async () => {
       const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "gcs" });
