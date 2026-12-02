@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
 import { asyncQueryExecutor, setAsyncQueryExecutor } from "../../../lib/active-record.js";
+import { Rollback } from "../../../lib/errors.js";
 import { Post } from "../../models/post.js";
 import "../../models/comment.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -213,15 +214,37 @@ describe("load_async prerequisites (trails-only)", () => {
     });
   });
 
+  it("a relation scheduled behind its prerequisites runs inside the transaction that scheduled it", async () => {
+    const posts = await excludingPosts();
+    let scheduled = null as ReturnType<typeof posts> | null;
+    await Post.transaction(async () => {
+      await Post.where({ author_id: 2 }).updateAll({ title: "In Transaction" });
+      scheduled = posts().loadAsync();
+      throw new Rollback();
+    });
+
+    const titles = (await scheduled!).filter((p) => p.author_id === 2).map((p) => p.title);
+    expect(titles.length).toBe(2);
+    expect([...new Set(titles)]).toEqual(["In Transaction"]);
+  });
+
+  it("raises a failed prerequisite on the reader", async () => {
+    const post = (await Post.order({ id: "asc" }).first())!;
+    const scheduled = Post.excluding(post, Post.where("no_such_column = 1")).loadAsync();
+
+    await expect(scheduled.records()).rejects.toThrow(/no_such_column/);
+  });
+
   it("a relation scheduled behind its prerequisites is cancelled by reset", async () => {
     const posts = await excludingPosts();
     const loads = await postLoads(async () => {
       const scheduled = posts().loadAsync();
+      const scheduling = (scheduled as unknown as { _futureResult?: unknown })._futureResult;
       scheduled.reset();
       expect(scheduled.isScheduled).toBe(false);
       expect(scheduled.isLoaded).toBe(false);
-      await Post.count();
-      await Post.count();
+      await scheduling;
+      await (await Post.leaseConnection()).lock.synchronize(() => undefined);
     });
 
     expect(loads).toEqual([]);

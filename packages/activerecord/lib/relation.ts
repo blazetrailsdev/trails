@@ -507,7 +507,7 @@ export class Relation<T extends Base, G extends boolean = false> {
    * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm loadSerializedAttributes — PERMANENT
-   * @inventedArm ensureSchemaLoaded — PERMANENT
+   * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
   loadAsync(): Relation<T, G> {
@@ -529,15 +529,19 @@ export class Relation<T extends Base, G extends boolean = false> {
 
       if (!this.isLoaded) {
         const async = !c.currentTransaction().joinable;
-        const prerequisites = isSchemaLoaded.call(this._model)
-          ? this._materializeDeferredDistinctPkPredicates()
-          : this._model
-              .ensureSchemaLoaded()
-              .then(() => this._materializeDeferredDistinctPkPredicates());
-        if (prerequisites instanceof Promise) {
+        const from: unknown = this.fromClause.value;
+        if (
+          !isSchemaLoaded.call(this._model) ||
+          (from instanceof Relation && from._isDeferredDistinctPkSubquery()) ||
+          this.whereClause.predicates.some(
+            (node) => node instanceof DeferredIdsNotIn || node instanceof DeferredIdsIn,
+          )
+        ) {
           const token = this._loadToken;
-          const scheduling = prerequisites
-            .then(() => {
+          const scheduling = c.lock
+            .synchronize(async () => {
+              await this._model.ensureSchemaLoaded();
+              await this._materializeDeferredDistinctPkPredicates();
               if (token !== this._loadToken) return Result.empty();
               const result = this.execMainQuery(async);
               if (result instanceof Result || result instanceof Promise) return result;
