@@ -86,6 +86,15 @@ describe("resolveAutoImports — a polymorphic belongs_to", () => {
     ).toEqual(['import type { Base } from "@blazetrails/activerecord";']);
   });
 
+  test("imports an app model named Base for an association that targets it", () => {
+    const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
+    const text =
+      'export class Comment extends ApplicationRecord {\n  static {\n    this.belongsTo("base");\n  }\n}\n';
+    expect(
+      resolveAutoImports(text, "/app/models/comment.ts", registry, { isModelClass: () => true }),
+    ).toEqual(['import type { Base } from "./admin/base.js";']);
+  });
+
   test("leaves a file that already names Base alone", () => {
     expect(resolve('import { Base } from "@blazetrails/activerecord";\n')).toEqual([]);
   });
