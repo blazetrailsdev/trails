@@ -103,6 +103,7 @@ describe("declare-free models", () => {
                 type: "object",
                 properties: {
                   notices: { type: "array", items: { $ref: "#/components/schemas/NoticeJson" } },
+                  origin: { type: "object", properties: { host: { type: "string" } } },
                   total: { type: "number" },
                 },
               },

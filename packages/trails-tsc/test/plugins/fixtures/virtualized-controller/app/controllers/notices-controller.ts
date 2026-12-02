@@ -1,4 +1,4 @@
-import { serializeNotices } from "../serializers/notice-json.js";
+import { noticeOrigin, serializeNotices } from "../serializers/notice-json.js";
 import { ApplicationController } from "./application-controller.js";
 
 interface Parameters<T> {
@@ -24,7 +24,7 @@ export class NoticesController extends ApplicationController {
   }
 
   recent(): void {
-    this.render({ json: { notices: serializeNotices(), total: 0 } });
+    this.render({ json: { notices: serializeNotices(), total: 0, origin: noticeOrigin() } });
   }
 
   create(): void {

@@ -1,3 +1,5 @@
+import { origin } from "notice-origin";
+
 export interface NoticeJson {
   id: number;
   text: string;
@@ -5,4 +7,8 @@ export interface NoticeJson {
 
 export function serializeNotices(): NoticeJson[] {
   return [];
+}
+
+export function noticeOrigin() {
+  return origin();
 }

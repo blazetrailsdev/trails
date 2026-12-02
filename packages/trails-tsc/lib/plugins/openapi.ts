@@ -52,7 +52,8 @@ const PRINT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQuali
 const SCOPED = ts.TypeFormatFlags.NoTruncation;
 const ALIAS = "TrailsOpenapi";
 
-const IMPORT_TYPE = /import\("([^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
+const IMPORT_TYPE =
+  /import\("((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
 const OPTIONAL = /\([^()]*\)/;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
