@@ -1617,6 +1617,53 @@ export function rbModAppendFeatures(
   const descriptors: PropertyDescriptorMap = {};
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
+  const optOut = Object.hasOwn(klass, shadowsIncluded)
+    ? (klass as unknown as Record<symbol, readonly (string | symbol)[]>)[shadowsIncluded]
+    : [];
+  const seatDisplaced = (
+    key: string,
+    modDesc: PropertyDescriptor,
+    descriptors: PropertyDescriptorMap,
+    fill: boolean,
+  ): void => {
+    if (optOut.includes(key)) return;
+    const proto = klass.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, key)!;
+    const above = Object.getPrototypeOf(proto) as object;
+    const seatBelow = (method: AnyFunction, below: unknown, half: "value" | "get" | "set") => {
+      if (typeof below !== "function" || below === method) {
+        return rbSeatSuper(above, key, method, descriptors, half);
+      }
+      const entry = superSlotFor(method, key);
+      if (Object.hasOwn(descriptors, entry.slot)) return;
+      descriptors[entry.slot] = { value: below, configurable: true };
+      entry.seats = (entry.seats ?? 0) + 1;
+    };
+    for (const half of ["value", "get", "set"] as const) {
+      const method = modDesc[half] as unknown;
+      const shadowing = own[half] as unknown;
+      if (typeof method !== "function") continue;
+      const filled = filledHalves.get(proto)?.get(key)?.has(half) === true;
+      if (typeof shadowing !== "function" || filled) {
+        if (!fill || half === "value" || (own.get ?? own.set) === undefined) continue;
+        descriptors[key] = { ...own, ...descriptors[key], [half]: method };
+        seatBelow(method as AnyFunction, shadowing, half);
+        let keys = filledHalves.get(proto);
+        if (!keys) filledHalves.set(proto, (keys = new Map()));
+        let halves = keys.get(key);
+        if (!halves) keys.set(key, (halves = new Set()));
+        halves.add(half);
+        continue;
+      }
+      const entry = superSlotFor(shadowing as AnyFunction, key);
+      const previous = Object.hasOwn(proto, entry.slot)
+        ? (Reflect.get(proto, entry.slot) as unknown)
+        : undefined;
+      if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      descriptors[entry.slot] = { value: method, configurable: true };
+      seatBelow(method as AnyFunction, previous, half);
+    }
+  };
 
   const isClassModule = typeof mod === "function" && (mod as AnyClass).prototype;
   if (isClassModule) {
@@ -1661,13 +1708,13 @@ export function rbModAppendFeatures(
         };
         installed.add(key);
       } else if (isAccessorPair) {
-        seatDisplaced(klass.prototype, key, modDesc, descriptors, true);
+        seatDisplaced(key, modDesc, descriptors, true);
         if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) skipped.push(key);
       } else if (existingIsMixin) {
         descriptors[key] = modDesc;
       } else {
         skipped.push(key);
-        seatDisplaced(klass.prototype, key, modDesc, descriptors, false);
+        seatDisplaced(key, modDesc, descriptors, false);
       }
     }
   } else {
@@ -1710,8 +1757,7 @@ export function rbModAppendFeatures(
         }
         if (Object.hasOwn(klass.prototype, key) && !installed.has(key)) {
           skipped.push(key);
-          if (typeof key === "string")
-            seatDisplaced(klass.prototype, key, modDesc, descriptors, true);
+          if (typeof key === "string") seatDisplaced(key, modDesc, descriptors, true);
           continue;
         }
         installed.add(key);
@@ -1726,9 +1772,6 @@ export function rbModAppendFeatures(
     }
   }
   Object.defineProperties(klass.prototype, descriptors);
-  const optOut = Object.hasOwn(klass, shadowsIncluded)
-    ? (klass as unknown as Record<symbol, readonly (string | symbol)[]>)[shadowsIncluded]
-    : [];
   for (const key of skipped) {
     if (optOut.includes(key)) continue;
     let names = displaced.get(klass.prototype);
@@ -1740,58 +1783,6 @@ export function rbModAppendFeatures(
 }
 
 const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
-
-/**
- * Seats `modDesc`'s methods beneath the `key` member `proto` defines itself,
- * where `include_modules_at` (vendor/ruby/v3.3.11/class.c:1253) puts a module:
- * directly above the class, so the class's own method reaches it with
- * {@link rbCallSuper}, and it reaches the module included before it, or the
- * superclass. With `fill`, an accessor half the class does not define is the
- * module's.
- */
-function seatDisplaced(
-  proto: object,
-  key: string,
-  modDesc: PropertyDescriptor,
-  descriptors: PropertyDescriptorMap,
-  fill: boolean,
-): void {
-  const own = Object.getOwnPropertyDescriptor(proto, key)!;
-  const above = Object.getPrototypeOf(proto) as object;
-  const seatBelow = (method: AnyFunction, below: unknown, half: "value" | "get" | "set") => {
-    if (typeof below !== "function" || below === method) {
-      return rbSeatSuper(above, key, method, descriptors, half);
-    }
-    const entry = superSlotFor(method, key);
-    if (Object.hasOwn(descriptors, entry.slot)) return;
-    descriptors[entry.slot] = { value: below, configurable: true };
-    entry.seats = (entry.seats ?? 0) + 1;
-  };
-  for (const half of ["value", "get", "set"] as const) {
-    const method = modDesc[half] as unknown;
-    const shadowing = own[half] as unknown;
-    if (typeof method !== "function") continue;
-    const filled = filledHalves.get(proto)?.get(key)?.has(half) === true;
-    if (typeof shadowing !== "function" || filled) {
-      if (!fill || half === "value" || (own.get ?? own.set) === undefined) continue;
-      descriptors[key] = { ...own, ...descriptors[key], [half]: method };
-      seatBelow(method as AnyFunction, shadowing, half);
-      let keys = filledHalves.get(proto);
-      if (!keys) filledHalves.set(proto, (keys = new Map()));
-      let halves = keys.get(key);
-      if (!halves) keys.set(key, (halves = new Set()));
-      halves.add(half);
-      continue;
-    }
-    const entry = superSlotFor(shadowing as AnyFunction, key);
-    const previous = Object.hasOwn(proto, entry.slot)
-      ? (Reflect.get(proto, entry.slot) as unknown)
-      : undefined;
-    if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
-    descriptors[entry.slot] = { value: method, configurable: true };
-    seatBelow(method as AnyFunction, previous, half);
-  }
-}
 
 /** @noRailsEquivalent PERMANENT */
 export const shadowsIncluded = Symbol.for("@blazetrails/ruby-compat:shadowsIncluded");
