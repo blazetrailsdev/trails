@@ -39,13 +39,17 @@ const document = {
   },
 };
 
-async function check(body: unknown, path = "/posts/1"): Promise<string[]> {
+async function check(
+  body: unknown,
+  path = "/posts/1",
+  action?: "log" | "raise",
+): Promise<string[]> {
   const file = `${Dir.tmpdir()}/openapi-drift-${Math.random()}.json`;
   await File.writeAsync(file, JSON.stringify(document));
   const messages: string[] = [];
   const logger = { warn: (m: string) => messages.push(m) } as never;
   const app = async () => [200, { "content-type": "application/json" }, [JSON.stringify(body)]];
-  const middleware = new OpenapiDriftCheck(app as never, file, logger);
+  const middleware = new OpenapiDriftCheck(app as never, file, logger, action);
   await middleware.call({ REQUEST_METHOD: "GET", PATH_INFO: path });
   return messages;
 }
@@ -59,6 +63,13 @@ describe("OpenapiDriftCheck", () => {
     expect(await check({ id: 1, title: "a", tags: ["x", 2] })).toEqual([
       "OpenAPI drift: GET /posts/1 200 at /tags/1",
     ]);
+  });
+
+  it("raises the first difference, not logs it, under raise", async () => {
+    await expect(check({ id: 1, title: "a", tags: ["x", 2] }, "/posts/1", "raise")).rejects.toThrow(
+      "OpenAPI drift: GET /posts/1 200 at /tags/1",
+    );
+    expect(await check({ id: 1, title: "a" }, "/posts/1", "raise")).toEqual([]);
   });
 
   it("reports a missing required key and an undeclared key", async () => {

@@ -8,9 +8,13 @@ const typecheck = vi.hoisted(() =>
 );
 vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchViews }));
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
+const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
+const exit = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/command.js", async (original) => ({ ...(await original<object>()), invoke }));
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (original) => ({
   ...(await original<object>()),
   trap: vi.fn(),
+  exit,
 }));
 
 function perform(options: object): Promise<void> {
@@ -42,6 +46,44 @@ describe("BuildCommand", () => {
       expect.objectContaining({ views: true, types: false }),
     );
     expect(typecheck).not.toHaveBeenCalled();
+  });
+
+  it("writes the OpenAPI document after a successful check under --openapi", async () => {
+    await perform({ check: true, openapi: "write" });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", []);
+    expect(typecheck.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]);
+    invoke.mockClear();
+    await perform({ check: true, openapi: "check" });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", ["--check"]);
+    invoke.mockClear();
+    await perform({ check: true });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("exits on a failing check before the OpenAPI step", async () => {
+    typecheck.mockResolvedValueOnce({ diagnostics: [], exitStatus: 1, output: "" });
+    exit.mockImplementationOnce(() => {
+      throw new Error("exit");
+    });
+    await expect(perform({ check: true, openapi: "write" })).rejects.toThrow("exit");
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("parses a bare --openapi before another flag as write, and rejects an unknown value", async () => {
+    await BuildCommand.perform("build", ["--openapi", "--no-check"], {});
+    expect(buildAutoload).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ views: true, types: false }),
+    );
+    expect(typecheck).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", []);
+    vi.clearAllMocks();
+    await BuildCommand.perform("build", ["--openapi=check"], {});
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", ["--check"]);
+    vi.clearAllMocks();
+    await BuildCommand.perform("build", ["--openapi=chek"], {}).catch(() => {});
+    expect(buildAutoload).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("watches the views and re-checks each change in turn under --watch", async () => {

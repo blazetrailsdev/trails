@@ -1520,6 +1520,7 @@
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
+      "commands/openapi.ts::OpenapiCommand",
       "info.ts::PropertyList",
       "trailties/action-dispatch.ts::Trailtie",
       "trailties/active-support.ts::Trailtie",

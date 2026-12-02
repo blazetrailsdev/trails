@@ -92,6 +92,10 @@ function toSource(v: Virtualized, pos: number): number {
   return toPosition(v.source, sourceLine ?? 0, character);
 }
 
+function isInserted(v: Virtualized, pos: number): boolean {
+  return remapLine(toLineAndCharacter(v.text, pos)[0], v.deltas) === null;
+}
+
 function toVirtual(v: Virtualized, pos: number): number {
   const [line, character] = toLineAndCharacter(v.source, pos);
   let virtualLine = line;
@@ -305,7 +309,117 @@ function remappedLanguageService(
     }
     return { ...out, ...span(fileName, { start: d.start, length: d.length ?? 0 }) };
   };
+  const dropped = (fileName: string, { start, length }: ts.TextSpan): boolean => {
+    const v = entry(fileName);
+    return v !== undefined && (isInserted(v, start) || isInserted(v, start + length));
+  };
+  const virtualSpan = (fileName: string, { start, length }: ts.TextSpan): ts.TextSpan => {
+    const from = forward(fileName, start);
+    return { start: from, length: forward(fileName, start + length) - from };
+  };
+  const range = (fileName: string, at: number | ts.TextRange): number | ts.TextRange =>
+    typeof at === "number"
+      ? forward(fileName, at)
+      : { pos: forward(fileName, at.pos), end: forward(fileName, at.end) };
+  const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] =>
+    edits
+      .filter((e) => !dropped(fileName, e.span))
+      .map((e) => ({ ...e, span: span(fileName, e.span) }));
+  const fileChanges = (edits: readonly ts.FileTextChanges[]): ts.FileTextChanges[] =>
+    edits.map((e) => ({ ...e, textChanges: changes(e.fileName, e.textChanges) }));
+  const classifications = (fileName: string, found: ts.Classifications): ts.Classifications => {
+    if (entry(fileName) === undefined) return found;
+    const spans: number[] = [];
+    for (let i = 0; i < found.spans.length; i += 3) {
+      const textSpan = { start: found.spans[i], length: found.spans[i + 1] };
+      if (dropped(fileName, textSpan)) continue;
+      const mapped = span(fileName, textSpan);
+      spans.push(mapped.start, mapped.length, found.spans[i + 2]);
+    }
+    return { ...found, spans };
+  };
+  const tree = (fileName: string, item: ts.NavigationTree): ts.NavigationTree => {
+    const kept = item.spans.filter((s) => !dropped(fileName, s));
+    const { nameSpan } = item;
+    return {
+      ...item,
+      spans: (kept.length > 0 ? kept : item.spans).map((s) => span(fileName, s)),
+      nameSpan: nameSpan && !dropped(fileName, nameSpan) ? span(fileName, nameSpan) : undefined,
+      ...(item.childItems && {
+        childItems: item.childItems
+          .filter(
+            (child) => child.spans.length === 0 || !child.spans.every((s) => dropped(fileName, s)),
+          )
+          .map((child) => tree(fileName, child)),
+      }),
+    };
+  };
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
+  proxy.getFormattingEditsForRange = (fileName, start, end, options) =>
+    changes(
+      fileName,
+      service.getFormattingEditsForRange(
+        fileName,
+        forward(fileName, start),
+        forward(fileName, end),
+        options,
+      ),
+    );
+  proxy.getFormattingEditsForDocument = (fileName, options) =>
+    changes(fileName, service.getFormattingEditsForDocument(fileName, options));
+  proxy.getFormattingEditsAfterKeystroke = (fileName, position, ...rest) =>
+    changes(
+      fileName,
+      service.getFormattingEditsAfterKeystroke(fileName, forward(fileName, position), ...rest),
+    );
+  proxy.getEncodedSemanticClassifications = (fileName, textSpan, ...rest) =>
+    classifications(
+      fileName,
+      service.getEncodedSemanticClassifications(fileName, virtualSpan(fileName, textSpan), ...rest),
+    );
+  proxy.getEncodedSyntacticClassifications = (fileName, textSpan) =>
+    classifications(
+      fileName,
+      service.getEncodedSyntacticClassifications(fileName, virtualSpan(fileName, textSpan)),
+    );
+  proxy.getNavigationTree = (fileName) => tree(fileName, service.getNavigationTree(fileName));
+  proxy.getOutliningSpans = (fileName) =>
+    service
+      .getOutliningSpans(fileName)
+      .filter((o) => !dropped(fileName, o.textSpan))
+      .map((o) => ({
+        ...o,
+        textSpan: span(fileName, o.textSpan),
+        hintSpan: span(fileName, o.hintSpan),
+      }));
+  proxy.getCodeFixesAtPosition = (fileName, start, end, ...rest) =>
+    service
+      .getCodeFixesAtPosition(fileName, forward(fileName, start), forward(fileName, end), ...rest)
+      .map((fix) => ({ ...fix, changes: fileChanges(fix.changes) }));
+  proxy.getCombinedCodeFix = (...args) => {
+    const combined = service.getCombinedCodeFix(...args);
+    return { ...combined, changes: fileChanges(combined.changes) };
+  };
+  proxy.getApplicableRefactors = (fileName, positionOrRange, ...rest) =>
+    service.getApplicableRefactors(fileName, range(fileName, positionOrRange), ...rest);
+  proxy.getEditsForRefactor = (fileName, formatOptions, positionOrRange, ...rest) => {
+    const info = service.getEditsForRefactor(
+      fileName,
+      formatOptions,
+      range(fileName, positionOrRange),
+      ...rest,
+    );
+    if (info === undefined) return info;
+    const renamed = info.renameFilename === undefined ? undefined : entry(info.renameFilename);
+    return {
+      ...info,
+      edits: fileChanges(info.edits),
+      ...(renamed !== undefined &&
+        info.renameLocation !== undefined && {
+          renameLocation: toSource(renamed, info.renameLocation),
+        }),
+    };
+  };
   proxy.getSyntacticDiagnostics = (f) => service.getSyntacticDiagnostics(f).map(diagnostic);
   proxy.getSemanticDiagnostics = (f) => service.getSemanticDiagnostics(f).map(diagnostic);
   proxy.getSuggestionDiagnostics = (f) => service.getSuggestionDiagnostics(f).map(diagnostic);

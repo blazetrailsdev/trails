@@ -116,3 +116,12 @@ describe("ActionController::Railtie action_controller.request_forgery_protection
     expect(controller.status).toBe(201);
   });
 });
+
+describe("ActionController::Railtie action_controller.openapi_drift_check", () => {
+  it("raises on an openapiDriftCheck value that is not true, log or raise", async () => {
+    app.config.actionController.openapiDriftCheck = "warn" as never;
+    await expect(runTrailtieInitializers(Trailtie, app)).rejects.toThrow(
+      'Invalid openapiDriftCheck: warn. Valid values are true, "log" and "raise".',
+    );
+  });
+});
