@@ -14,7 +14,7 @@ export function isEmittableTargetName(
   isRegistered: (name: string) => boolean,
   isVisible: (name: string) => boolean,
 ): boolean {
-  return name === "Base" || isRegistered(name) || isVisible(name);
+  return isRegistered(name) || isVisible(name);
 }
 
 export function resolveThroughTarget(

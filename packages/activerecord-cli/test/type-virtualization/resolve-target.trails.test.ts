@@ -83,10 +83,6 @@ describe("resolveThroughTarget", () => {
 describe("isEmittableTargetName", () => {
   const none = () => false;
 
-  test("Base is always emittable (in scope everywhere)", () => {
-    expect(isEmittableTargetName("Base", none, none)).toBe(true);
-  });
-
   test("a registered model is emittable (auto-import will resolve it)", () => {
     const registered = (n: string) => n === "Comment";
     expect(isEmittableTargetName("Comment", registered, none)).toBe(true);

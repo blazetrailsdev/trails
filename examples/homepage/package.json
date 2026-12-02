@@ -7,8 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:hero": "node scripts/check-hero.mjs",
-    "openapi": "node scripts/openapi.mjs",
-    "check:openapi": "node scripts/openapi.mjs --check"
+    "openapi": "bin/trails openapi --output openapi.json --client",
+    "check:openapi": "bin/trails openapi --output openapi.json --client --check"
   },
   "dependencies": {
     "@blazetrails/actionmailer": "workspace:*",

@@ -29,6 +29,10 @@ async function diagnosticsFor(testBody: string): Promise<string[]> {
         include: ["app/**/*.ts", "test/**/*.ts"],
       }),
     );
+    write(
+      "app/models/packages/activerecord/lib/base.ts",
+      fs.readFileSync(path.join(FIXTURES_DIR, "packages/activerecord/lib/base.ts"), "utf8"),
+    );
     write("app/models/model.ts", fs.readFileSync(path.join(FIXTURES_DIR, "model.ts"), "utf8"));
     write(
       "app/models/post.ts",

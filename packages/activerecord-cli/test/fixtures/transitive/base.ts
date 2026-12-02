@@ -1,6 +1,1 @@
-export class Model {
-  [key: string]: unknown;
-  constructor(_attrs?: Record<string, unknown>) {}
-  static attribute(_name: string, _type: string): void {}
-}
-export class Base extends Model {}
+export * from "../packages/activerecord/lib/base.js";

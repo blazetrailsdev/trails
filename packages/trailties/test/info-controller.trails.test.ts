@@ -95,7 +95,7 @@ describe("Trails::InfoController#api", () => {
   it("says how to generate the document when there is none", async ({ task }) => {
     const tc = await get(task);
     tc.assertResponse(":success");
-    tc.assertSelect("#openapi_missing", /trails-tsc-views openapi/);
+    tc.assertSelect("#openapi_missing", /bin\/trails openapi/);
     const json = await get(task, "json");
     json.assertResponse(":not_found");
   });

@@ -1,11 +1,12 @@
 import * as ts from "typescript/unstable/ast";
 import type { Project, Symbol } from "typescript/unstable/sync";
 import { tsApi } from "./ts-api.js";
-import { isNonModelFrameworkFile } from "./walker.js";
+import { isActiveRecordBaseFile } from "./walker.js";
 
 export interface WalkerResult {
   baseNames: Set<string>;
   modelRegistry: Map<string, string>;
+  modelFiles: Set<string>;
   superKeys: Map<string, string>;
 }
 
@@ -26,16 +27,14 @@ function symKey(sym: Symbol, project: Project): string {
   return classKey("", sym.name);
 }
 
-export function collectBaseDescendants(
-  configPath: string,
-  rootNames: ReadonlySet<string> = new Set(["Base"]),
-): WalkerResult {
+export function collectBaseDescendants(configPath: string): WalkerResult {
   const snapshot = tsApi().createSnapshot({ openProjects: [configPath] });
   try {
     const project = snapshot.getConfiguredProject(configPath)!;
     const { program, checker } = project;
-    const baseNames = new Set<string>(rootNames);
+    const baseNames = new Set<string>(["Base"]);
     const modelRegistry = new Map<string, string>();
+    const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
     const memo = new Map<Symbol, boolean>();
 
@@ -45,7 +44,8 @@ export function collectBaseDescendants(
       sf.forEachChild((node) => {
         if (ts.isClassDeclaration(node) && node.name) {
           const sym = checker.getSymbolAtLocation(node.name);
-          if (sym && walkClass(sym, project, rootNames, baseNames, memo, superKeys)) {
+          if (sym && walkClass(sym, project, baseNames, memo, superKeys)) {
+            modelFiles.add(sf.fileName);
             const existing = modelRegistry.get(sym.name);
             if (
               !existing ||
@@ -59,7 +59,7 @@ export function collectBaseDescendants(
       });
     }
 
-    return { baseNames, modelRegistry, superKeys };
+    return { baseNames, modelRegistry, modelFiles, superKeys };
   } finally {
     snapshot.dispose();
   }
@@ -68,7 +68,6 @@ export function collectBaseDescendants(
 function walkClass(
   sym: Symbol,
   project: Project,
-  rootNames: ReadonlySet<string>,
   result: Set<string>,
   memo: Map<Symbol, boolean>,
   superKeys: Map<string, string>,
@@ -78,20 +77,19 @@ function walkClass(
 
   memo.set(sym, false);
 
-  const framework = sym.declarations.some((handle) => {
-    const decl = handle.resolve(project);
-    return (
-      decl !== undefined &&
-      ts.isClassDeclaration(decl) &&
-      isNonModelFrameworkFile(decl.getSourceFile().fileName)
-    );
-  });
-  if (framework) return false;
-
-  if (rootNames.has(sym.name)) {
-    result.add(sym.name);
-    memo.set(sym, true);
-    return true;
+  if (sym.name === "Base") {
+    const root = sym.declarations.some((handle) => {
+      const decl = handle.resolve(project);
+      return (
+        decl !== undefined &&
+        ts.isClassDeclaration(decl) &&
+        isActiveRecordBaseFile(decl.getSourceFile().fileName)
+      );
+    });
+    if (root) {
+      memo.set(sym, true);
+      return true;
+    }
   }
 
   for (const handle of sym.declarations) {
@@ -104,7 +102,7 @@ function walkClass(
         const parentType = project.checker.getTypeAtLocation(typeNode.expression);
         const parentSym = parentType.getSymbol();
         if (!parentSym) continue;
-        if (walkClass(parentSym, project, rootNames, result, memo, superKeys)) {
+        if (walkClass(parentSym, project, result, memo, superKeys)) {
           result.add(sym.name);
           superKeys.set(symKey(sym, project), symKey(parentSym, project));
           memo.set(sym, true);
