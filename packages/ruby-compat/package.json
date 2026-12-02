@@ -90,6 +90,7 @@
     "./dist/io.js",
     "./dist/ipaddr.js",
     "./dist/json.js",
+    "./dist/load.js",
     "./dist/logger.js",
     "./dist/marshal.js",
     "./dist/monitor.js",
