@@ -1867,7 +1867,11 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * copy a second time (`["mod", "prepended", "mod", "base"]` for the subclass
  * in ruby 3.3.11); trails skips it, since one slot cannot answer from two
  * ancestry positions. That skip is for a copied method only: a displaced
- * one's position is the async-context frame above, and it is not skipped.
+ * one whose receiver holds a second seat for it runs in an async-context
+ * frame naming its position, and is not skipped. A displaced seat is a
+ * snapshot taken at `include`, as a copied one is: a copy of the same module
+ * that an ancestor with no method of that name takes later is not reached
+ * from it.
  *
  * @inventedArm skip — PERMANENT
  * @noRailsEquivalent PERMANENT
@@ -1878,6 +1882,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   if (slot === undefined) slot = (entry = superSlots.get(method))?.slot;
   const ownDisplacedSlot = displacedSlotFor(method);
   let holder: object | null | undefined;
+  let seatSlot = slot;
   if (ownDisplacedSlot !== undefined) {
     for (let frame = displacedFrames().getStore(); frame; frame = frame.parent) {
       if (frame.receiver === receiver && frame.method === method) {
@@ -1885,16 +1890,23 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
         break;
       }
     }
+    if (
+      holder != null ||
+      (holder === undefined &&
+        (slot === undefined || (receiver as Record<symbol, unknown>)[slot] === undefined))
+    ) {
+      seatSlot = ownDisplacedSlot;
+    }
   }
   let next =
-    holder != null
-      ? (Reflect.get(holder, ownDisplacedSlot!) as unknown)
-      : slot === undefined
-        ? undefined
-        : (receiver as Record<symbol, unknown>)[slot];
+    seatSlot === undefined
+      ? undefined
+      : holder != null
+        ? (Reflect.get(holder, seatSlot) as unknown)
+        : (receiver as Record<symbol, unknown>)[seatSlot];
   for (
     let nextEntry;
-    holder == null &&
+    seatSlot === slot &&
     slot !== undefined &&
     typeof next === "function" &&
     _superSlot in (next as object);
@@ -1924,9 +1936,16 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   const displacedSlot = displacedSlotFor(next as AnyFunction);
   if (displacedSlot === undefined)
     return (next as (...a: unknown[]) => unknown).apply(receiver, args);
-  if (holder == null && slot !== undefined) {
+  const copied = superSlots.get(next as AnyFunction);
+  let ambiguous = copied !== undefined && copied.slot in receiver;
+  for (let link: object | null = receiver, seats = 0; link && !ambiguous; ) {
+    if (Object.hasOwn(link, displacedSlot) && ++seats > 1) ambiguous = true;
+    link = Object.getPrototypeOf(link) as object | null;
+  }
+  if (!ambiguous) return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  if (holder == null && seatSlot !== undefined) {
     holder = receiver;
-    while (holder && !Object.hasOwn(holder, slot))
+    while (holder && !Object.hasOwn(holder, seatSlot))
       holder = Object.getPrototypeOf(holder) as object | null;
   }
   const frames = displacedFrames();
