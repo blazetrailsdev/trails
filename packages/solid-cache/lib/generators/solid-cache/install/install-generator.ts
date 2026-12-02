@@ -17,7 +17,7 @@ export class InstallGenerator extends Base {
 
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
 
-  /** @missingRailsArgs template — CONVERGEABLE solid-cache-install-generator-writes-cache-yml */
+  /** @missingRailsArgs template — PERMANENT */
   async copyFiles(): Promise<void> {
     await this.template("config/cache.ts");
 

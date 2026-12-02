@@ -717,9 +717,11 @@ export class Cipher {
   }
 
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:504 */
-  update(data: Uint8Array): Bytes {
+  update(data: Uint8Array | string): Bytes {
     try {
-      return (this.started() as CipherAdapter).update(data);
+      return (this.started() as CipherAdapter).update(
+        typeof data === "string" ? new TextEncoder().encode(data) : data,
+      );
     } catch (e) {
       if (e instanceof TypeError) throw e;
       throw new CipherError((e as Error).message);
