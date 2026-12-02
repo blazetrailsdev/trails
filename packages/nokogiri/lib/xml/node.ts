@@ -56,6 +56,7 @@ export class XmlNode {
   static readonly ELEMENT_DECL = 15;
   static readonly ATTRIBUTE_DECL = 16;
   static readonly ENTITY_DECL = 17;
+  static readonly NAMESPACE_DECL = 18;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 

@@ -279,7 +279,7 @@ export class XmlDocument extends XmlNode {
             : (cNode, cParentNode) => {
                 const ptr = (cNode as unknown as { _nodePtr: number })._nodePtr;
                 const rbNode =
-                  libxml.XmlTreeCommonStruct.type(ptr) === 18
+                  libxml.XmlTreeCommonStruct.type(ptr) === XmlNode.NAMESPACE_DECL
                     ? nokoXmlNamespaceWrap(ptr, this)
                     : nokoXmlNodeWrap(null, ptr, this);
                 const rbParentNode = cParentNode

@@ -595,16 +595,10 @@ describe("TestDocument", () => {
     });
 
     type Unported = XmlDocument & {
-      root: XmlNode | null;
-      path: string;
       dup(): XmlDocument;
       clone(): XmlDocument;
-      canonicalize(): string;
       removeNamespacesBang(): void;
       createInternalSubset(name: string, externalId: null, systemId: null): XmlNode;
-    };
-    type UnportedNode = XmlNode & {
-      attributeWithNs(name: string, namespace: string | null): Attr | null;
     };
 
     const assertIndent = (amount: number, doc: XmlDocument) => {
@@ -761,7 +755,7 @@ describe("TestDocument", () => {
     });
 
     it("parse io raising a non standard error does not leave a stale error handler", () => {
-      const c14nDoc = XmlDocument.parse(`<root xmlns="relative-uri"/>`) as Unported;
+      const c14nDoc = XmlDocument.parse(`<root xmlns="relative-uri"/>`);
       const interrupt = class extends Exception {};
       const io = {
         read(_len?: number): string {
@@ -912,7 +906,7 @@ describe("TestDocument", () => {
       expect(doc.xpath("//a:foo").length).toBe(1);
       expect(doc.xpath("//x:foo", { x: "http://c.flavorjon.es/" }).length).toBe(1);
       expect(doc.toXml()).toMatch(/foo c:attr/);
-      let node = doc.atXpath("//x:foo", { x: "http://c.flavorjon.es/" }) as UnportedNode;
+      let node = doc.atXpath("//x:foo", { x: "http://c.flavorjon.es/" })!;
       expect(node.get("attr")).toBeNull();
       expect(node.get("c:attr")).toBe("attr-value");
       expect(node.attributeWithNs("attr", null)).toBeNull();
@@ -928,7 +922,7 @@ describe("TestDocument", () => {
       expect(doc.xpath("//a:foo", namespaces).length).toBe(0);
       expect(doc.xpath("//x:foo", { x: "http://c.flavorjon.es/" }).length).toBe(0);
       expect(doc.toXml()).toMatch(/foo attr/);
-      node = doc.atXpath("//container/foo") as UnportedNode;
+      node = doc.atXpath("//container/foo")!;
       expect(node.get("attr")).toBe("attr-value");
       expect(node.get("c:attr")).toBeNull();
       expect(node.attributeWithNs("attr", null)!.value).toBe("attr-value");
@@ -1135,7 +1129,7 @@ describe("TestDocument", () => {
 
     describe("#root=", () => {
       it("assigns a root node", () => {
-        const doc = new XmlDocument() as Unported;
+        const doc = new XmlDocument();
         const node = doc.createElement("div");
         expect(doc.root).toBeNull();
 
@@ -1145,7 +1139,7 @@ describe("TestDocument", () => {
       });
 
       it("allows removing the root node by setting to nil", () => {
-        const doc = xml() as Unported;
+        const doc = xml();
         expect(doc.root).toBeInstanceOf(XmlNode);
         expect((doc.root = null)).toBeNull();
         expect(doc.root).toBeNull();
@@ -1154,7 +1148,7 @@ describe("TestDocument", () => {
       // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
       it.skip("supports moving nodes across documents", () => {
         const source = XmlDocument.parse("<root>foo</root>");
-        const target = new XmlDocument() as Unported;
+        const target = new XmlDocument();
         expect(target.root).toBeNull();
         target.root = source.root;
         expect(target.root!.content).toBe("foo");
@@ -1176,7 +1170,7 @@ describe("TestDocument", () => {
       it("raises an exception if passed something besides a Node", () => {
         const doc = XmlDocument.parse(
           "<root>\n  <div>one</div>\n  <div>two</div>\n  <div>three</div>\n</root>\n",
-        ) as Unported;
+        );
         const nodeSet = doc.css("div");
         expect(nodeSet).toBeInstanceOf(NodeSet);
         let e!: ArgumentError;
@@ -1195,7 +1189,7 @@ describe("TestDocument", () => {
       it("should return '/'", () => {
         const xml = "<root></root>\n";
 
-        const doc = XmlDocument.parse(xml) as Unported;
+        const doc = XmlDocument.parse(xml);
         expect(doc.path).toBe("/");
         expect(doc.atXpath(doc.path)).toEqual(doc);
       });
