@@ -249,7 +249,9 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   service(req: HttpRequest, res: HttpResponse): Promise<void> {
     return this._process(async (): Promise<void> => {
-      const env = await this.requestEnv(req, new StringIO(await readBody(req)));
+      const input = await readBody(req);
+      if (input === null) return;
+      const env = await this.requestEnv(req, new StringIO(input));
       const socket = res.socket;
       let hijacked = false;
       let io: TCPSocket | undefined;
@@ -574,8 +576,12 @@ function header(req: HttpRequest, name: string): string | undefined {
 /** @noRailsEquivalent PERMANENT */
 const MAX_BODY_SIZE = 10 * 1024 * 1024;
 
-function readBody(req: HttpRequest): Promise<Uint8Array> {
+function readBody(req: HttpRequest): Promise<Uint8Array | null> {
   return new Promise((resolve, reject) => {
+    if (req.destroyed && !req.readableEnded) {
+      resolve(null);
+      return;
+    }
     const chunks: Uint8Array[] = [];
     let totalLength = 0;
     req.on("data", (chunk) => {
@@ -596,7 +602,13 @@ function readBody(req: HttpRequest): Promise<Uint8Array> {
       }
       resolve(body);
     });
-    req.on("error", reject);
+    req.on("error", (error) => {
+      if (req.destroyed && !req.readableEnded) resolve(null);
+      else reject(error);
+    });
+    req.on("close", () => {
+      if (!req.readableEnded) resolve(null);
+    });
   });
 }
 
