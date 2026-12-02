@@ -26,6 +26,7 @@ export {
   assignAttributes,
   assertAssignedSynchronously,
   assigningSynchronously,
+  synchronousAssignmentError,
   awaitingAssignment,
   capturingAssignment,
   deferringToAssignment,

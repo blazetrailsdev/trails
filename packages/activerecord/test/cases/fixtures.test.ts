@@ -12,7 +12,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
-import { FixtureSet, FixtureError, Fixture } from "../../lib/fixtures.js";
+import { FixtureSet, FixtureError, Fixture, FixtureClassNotFound } from "../../lib/fixtures.js";
 import { File as FixtureFile } from "../../lib/fixture-set/file.js";
 import { FIXTURES_ROOT as TS_FIXTURES_ROOT } from "../config.js";
 import { PrimaryKeyError } from "../../lib/fixture-set/table-row.js";
@@ -38,7 +38,10 @@ import { currentAdapter } from "../support/adapter-helper.js";
 import { doubleColumnsHash } from "../support/double-columns.js";
 import { TestFixtures } from "../../lib/test-fixtures.js";
 import { fixtures } from "../support/use-fixtures.js";
-import { assertCalled } from "@blazetrails/activesupport/testing/method-call-assertions";
+import {
+  assertCalled,
+  assertCalledWith,
+} from "@blazetrails/activesupport/testing/method-call-assertions";
 import { Organization } from "../models/organization.js";
 import { ClassNameThatDoesNotFollowCONVENTIONS } from "../models/randomly-named-c1.js";
 import {
@@ -1260,6 +1263,121 @@ describe("TransactionalFixturesOnCustomConnectionTest", () => {
   });
 });
 
+describe("TransactionalFixturesOnConnectionNotification", () => {
+  const { self } = fixtures([], { useTransactionalTests: true, useInstantiatedFixtures: false });
+
+  class MockPool {
+    connection: { rollbackTransaction(...args: unknown[]): void };
+    constructor(connection: MockPool["connection"]) {
+      this.connection = connection;
+    }
+    async leaseConnection() {
+      return this.connection;
+    }
+    releaseConnection() {}
+    pinConnectionBang(_: unknown) {}
+    unpinConnectionBang() {
+      this.connection.rollbackTransaction();
+      return true;
+    }
+  }
+
+  it("transaction created on connection notification", async () => {
+    const connection = new (class {
+      pool!: MockPool;
+      lock = { synchronize: (block: () => unknown) => block() };
+
+      isTransactionOpen() {}
+      beginTransaction(..._args: unknown[]) {}
+      rollbackTransaction(..._args: unknown[]) {}
+      connectBang() {}
+    })();
+
+    const pool = (connection.pool = new MockPool(connection));
+
+    await assertCalledWith(pool, "pinConnectionBang", [true], {}, async () => {
+      await fireConnectionNotification(connection.pool);
+    });
+  });
+
+  it("notification established transactions are rolled back", async () => {
+    const connection = new (class {
+      rollbackTransactionCalled = false;
+      pool!: MockPool;
+      lock = { synchronize: (block: () => unknown) => block() };
+
+      isTransactionOpen() {
+        return true;
+      }
+      beginTransaction(..._args: unknown[]) {}
+      rollbackTransaction(..._args: unknown[]) {
+        this.rollbackTransactionCalled = true;
+      }
+      setLockThread(_lockThread: unknown) {}
+      connectBang() {}
+    })();
+
+    connection.pool = new MockPool(connection);
+
+    await fireConnectionNotification(connection.pool);
+    await self().teardownFixtures();
+
+    expect(
+      connection.rollbackTransactionCalled,
+      "Expected <mock connection>#rollback_transaction to be called but was not",
+    ).toBeTruthy();
+  });
+
+  it("transaction created on connection notification for shard", async () => {
+    const connection = new (class {
+      pool!: MockPool;
+      lock = { synchronize: (block: () => unknown) => block() };
+
+      isTransactionOpen() {}
+      beginTransaction(..._args: unknown[]) {}
+      rollbackTransaction(..._args: unknown[]) {}
+      connectBang() {}
+    })();
+
+    connection.pool = new MockPool(connection);
+
+    await assertCalledWith(connection.pool, "pinConnectionBang", [true], {}, async () => {
+      await fireConnectionNotification(connection.pool, { shard: "shard_two" });
+    });
+  });
+
+  async function fireConnectionNotification(
+    pool: MockPool,
+    { shard = Base.defaultShard }: { shard?: string } = {},
+  ): Promise<void> {
+    await assertCalledWith(
+      Base.connectionHandler,
+      "retrieveConnectionPool",
+      ["book", { shard }],
+      { returns: pool },
+      async () => {
+        const messageBus = Notifications.instrumenter;
+        const payload = {
+          connection_name: "book",
+          shard,
+          config: null,
+        };
+
+        messageBus.instrument("!connection.active_record", payload, () => {});
+        await Promise.all(self().pendingPins);
+      },
+    );
+  }
+});
+
+describe("InvalidTableNameFixturesTest", () => {
+  const { funnyJokes } = fixtures(["funnyJokes"], { useTransactionalTests: false });
+
+  it("raises error", async () => {
+    await expect(funnyJokes("a_joke", true)).rejects.toThrow(FixtureClassNotFound);
+  });
+});
+
 describe("CheckEscapedYamlFixturesTest", () => {
   const { funnyJokes } = fixtures(
     { funnyJokes: [Joke, funnyJokeFixtureData] },
@@ -1281,6 +1399,55 @@ describe("ManyToManyFixturesWithClassDefined", () => {
 });
 
 const TIMESTAMP_COLUMNS = ["created_at", "created_on", "updated_at", "updated_on"] as const;
+
+describe("FixturesBrokenRollbackTest", () => {
+  fixtures([], { useTransactionalTests: false });
+
+  it("no rollback in teardown unless transaction active", async () => {
+    const testCase = class extends TestCase {
+      declare arSetupFixtures: TestCase["setupFixtures"];
+      declare arTeardownFixtures: TestCase["teardownFixtures"];
+
+      blankSetup(): void {
+        this._fixtureConnectionPools = [Base.connectionPool()];
+      }
+
+      blankTeardown(): void {}
+
+      static {
+        this.prototype.arSetupFixtures = this.prototype.setupFixtures;
+        this.prototype.setupFixtures = async function (this: { blankSetup(): void }) {
+          this.blankSetup();
+        };
+        this.prototype.setup = this.prototype.blankSetup;
+        this.prototype.arTeardownFixtures = this.prototype.teardownFixtures;
+        this.prototype.teardownFixtures = async function (this: { blankTeardown(): void }) {
+          this.blankTeardown();
+        };
+        this.prototype.teardown = this.prototype.blankTeardown;
+        this.prototype.loadFixtures = () => {
+          throw new RuntimeError("argh");
+        };
+
+        this.fixtures(String(Math.random()));
+      }
+
+      async testNoRollbackInTeardownUnlessTransactionActive() {
+        expect((await Base.leaseConnection()).openTransactions()).toBe(0);
+        await expect(this.arSetupFixtures()).rejects.toThrow(RuntimeError);
+        expect((await Base.leaseConnection()).openTransactions()).toBe(0);
+        await assertNothingRaised(() => this.arTeardownFixtures());
+        expect((await Base.leaseConnection()).openTransactions()).toBe(0);
+      }
+    };
+
+    const result = await new testCase("testNoRollbackInTeardownUnlessTransactionActive").run();
+
+    result.failures.forEach((failure) => {
+      throw failure;
+    });
+  });
+});
 
 describe("LoadAllFixturesTest", () => {
   const { self } = fixtures([]);

@@ -1,5 +1,3 @@
-import type { Module } from "@blazetrails/ruby-compat/include";
-import { assigningSynchronously } from "@blazetrails/activemodel";
 import { SingularAssociation } from "./singular-association.js";
 import { Builder } from "../../namespaces.js";
 
@@ -14,27 +12,6 @@ export class HasOne extends SingularAssociation {
     if (options.dependent === "destroyAsync") valid.push("ensuringOwnerWas");
     if (options.through) valid.push("source", "sourceType", "disableJoins");
     return valid;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-has-one-builder-define-writers */
-  static override defineWriters(mixin: Module, name: string): void {
-    const cap = name.charAt(0).toUpperCase() + name.slice(1);
-    for (const methodName of [`set${cap}`, `${name}=`]) {
-      mixin.defineMethod(
-        methodName,
-        function (
-          this: {
-            association(n: string): { writer(v: unknown): unknown; syncWrite(v: unknown): void };
-            [assigningSynchronously]?: boolean;
-          },
-          value: unknown,
-        ) {
-          const association = this.association(name);
-          if (this[assigningSynchronously]) return association.syncWrite(value);
-          return association.writer(value);
-        },
-      );
-    }
   }
 
   static override validDependentOptions(): string[] {
