@@ -244,6 +244,46 @@ describe("Rack::Handler::Node", () => {
     return { res, written };
   }
 
+  it("frees the pool thread of a queued request whose client hung up", async () => {
+    const maxThreads = new Node(async () => [200, {}, [""]]).threadPool.max;
+    let busy = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await serving(
+      async (env) => {
+        if (env.PATH_INFO === "/hold") {
+          busy += 1;
+          await gate;
+        }
+        return [200, { "content-length": "2" }, ["ok"]];
+      },
+      async (url) => {
+        const held = Array.from({ length: maxThreads }, () =>
+          fetch(`${url}/hold`).then((r) => r.text()),
+        );
+        await vi.waitFor(() => expect(busy).toBe(maxThreads));
+
+        const { port } = new URL(url);
+        const abandoned = await Promise.all(
+          Array.from({ length: maxThreads }, async () => {
+            const socket = connect(Number(port), "127.0.0.1");
+            await new Promise<void>((resolve) => socket.once("connect", () => resolve()));
+            socket.write("GET /abandoned HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n");
+            return socket;
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        for (const socket of abandoned) socket.destroy();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        release();
+        await Promise.all(held);
+        const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+        expect(await res.text()).toBe("ok");
+      },
+    );
+  });
+
   it("closes a stalled streamed body once the client disconnects", async () => {
     let closed = false;
     let release: () => void = () => {};
