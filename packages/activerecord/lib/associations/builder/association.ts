@@ -242,3 +242,10 @@ export class Association {
 }
 
 Builder.Association = Association;
+
+declare module "../../base.js" {
+  interface Base {
+    /** @internal */
+    _afterCommitJobs: Array<[unknown, Record<string, unknown>]>;
+  }
+}

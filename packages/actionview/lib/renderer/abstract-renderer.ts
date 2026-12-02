@@ -3,6 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { htmlSafe, kernelArray, type SafeBuffer } from "@blazetrails/activesupport";
+import type { Base } from "../base.js";
 import type { LookupContext } from "../lookup-context.js";
 import type { Template } from "../template.js";
 
@@ -19,25 +20,18 @@ export interface RenderableTemplate {
     locals: Record<string, unknown>,
     buffer?: null,
     options?: { implicitLocals?: readonly string[]; addToStack?: boolean },
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<ViewContext["_layoutFor"]>) => unknown,
   ): string | SafeBuffer | Uint8Array | Promise<string | SafeBuffer | Uint8Array | null>;
   render(
     view: ViewContext,
     locals: Record<string, unknown>,
     buffer: unknown,
     options?: { implicitLocals?: readonly string[]; addToStack?: boolean },
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<ViewContext["_layoutFor"]>) => unknown,
   ): string | SafeBuffer | Uint8Array | null | Promise<string | SafeBuffer | Uint8Array | null>;
 }
 
-export interface ViewContext {
-  readonly lookupContext?: LookupContext | null;
-  /** @internal */
-  _layoutFor?(...args: unknown[]): string | SafeBuffer | Uint8Array | null | Promise<SafeBuffer>;
-  viewFlow?: { set(key: string, content: unknown): void };
-  prefixPartialPathWithControllerNamespace?: boolean;
-  viewRenderer: { cacheHits: Record<string, unknown> };
-}
+export type ViewContext = Base;
 
 export interface RenderOptions {
   template?: string | RenderableTemplate;

@@ -2,19 +2,18 @@ import { isBlank } from "@blazetrails/activesupport";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
+import type { ClassMethods } from "../abstract-controller/url-for.js";
 import { Request } from "../action-dispatch/http/request.js";
 import type { Response } from "../action-dispatch/http/response.js";
 
 type Env = Record<string, unknown>;
 
-export interface RendererController {
+export interface RendererController extends Pick<typeof ClassMethods, "_routes"> {
   new (): {
     setRequestBang(request: Request): void;
     setResponseBang(response: Response): void;
     renderToString(...args: unknown[]): unknown;
   };
-  /** @internal */
-  _routes?: { defaultEnv(): Env; defaultUrlOptions: Record<string, unknown> } | null;
   makeResponseBang(request: Request): Promise<Response>;
 }
 

@@ -26,12 +26,6 @@ type Coder = Pick<ColumnSerializer, "dump" | "load"> &
 export class Serialized extends DelegateClass(ValueType) {
   readonly subtype: ValueType | null;
   readonly coder: Coder;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
-   */
-  _coderLoadsAsync?: boolean;
-
   constructor(subtype: ValueType | null, coder: Coder) {
     super(subtype);
     this.subtype = subtype;
@@ -115,6 +109,9 @@ export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);
 
+/** @perf 550ns — PERMANENT */
+const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -133,7 +130,7 @@ export async function loadSerializedAttributes(
     const castType = type instanceof EncryptedAttributeType ? type.castType : type;
     if (!(castType instanceof Serialized)) continue;
     if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) continue;
-    if (castType._coderLoadsAsync === false) continue;
+    if (_coderLoadsAsync.get(castType) === false) continue;
     if (!record._attributes.isKey(name)) continue;
 
     const attribute = record._attributes.getAttribute(name) as Attribute & {
@@ -147,11 +144,11 @@ export async function loadSerializedAttributes(
       try {
         value = attribute.typeCast(attribute.valueBeforeTypeCast);
       } catch {
-        castType._coderLoadsAsync = false;
+        _coderLoadsAsync.set(castType, false);
         continue;
       }
       if (attribute.valueBeforeTypeCast != null) {
-        castType._coderLoadsAsync = value instanceof Promise;
+        _coderLoadsAsync.set(castType, value instanceof Promise);
       }
     }
     if (value instanceof Promise) attribute._value = await value;
