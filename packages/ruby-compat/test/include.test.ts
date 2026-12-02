@@ -2872,4 +2872,28 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Host, Mod);
     expect(new Host().greet()).toBe("own+mod+base");
   });
+
+  it("fills a reader the class lacks from the most recently included class module", () => {
+    class First {
+      static readonly [classModule] = true;
+      get token(): string {
+        return "first";
+      }
+      set token(_value: string) {}
+    }
+    class Second {
+      static readonly [classModule] = true;
+      get token(): string {
+        const reader = Object.getOwnPropertyDescriptor(Second.prototype, "token")!.get!;
+        return `second+${rbCallSuper(this, reader) as string}`;
+      }
+      set token(_value: string) {}
+    }
+    class Host {
+      set token(_value: string) {}
+    }
+    include(Host, First);
+    include(Host, Second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
 });

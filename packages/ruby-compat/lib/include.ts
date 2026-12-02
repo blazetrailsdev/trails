@@ -1650,20 +1650,17 @@ export function rbModAppendFeatures(
       }
       const isAccessorPair =
         ("get" in modDesc || "set" in modDesc) && ("get" in existing || "set" in existing);
-      if (isAccessorPair) {
-        const higher = existingIsMixin ? modDesc : existing;
-        const lower = existingIsMixin ? existing : modDesc;
+      if (isAccessorPair && existingIsMixin) {
         descriptors[key] = {
-          get: higher.get ?? lower.get,
-          set: higher.set ?? lower.set,
+          get: modDesc.get ?? existing.get,
+          set: modDesc.set ?? existing.set,
           configurable: true,
-          enumerable: higher.enumerable ?? lower.enumerable ?? false,
+          enumerable: modDesc.enumerable ?? existing.enumerable ?? false,
         };
-        if (existingIsMixin) installed.add(key);
-        else if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) {
-          skipped.push(key);
-          seatDisplaced(klass.prototype, key, modDesc, descriptors, false);
-        }
+        installed.add(key);
+      } else if (isAccessorPair) {
+        seatDisplaced(klass.prototype, key, modDesc, descriptors, true);
+        if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) skipped.push(key);
       } else if (existingIsMixin) {
         descriptors[key] = modDesc;
       } else {
