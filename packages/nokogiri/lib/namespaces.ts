@@ -67,6 +67,10 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
   XmlDocument: { getInstance(ptr: number): import("libxml2-wasm").XmlDocument };
 } & Pick<
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
+    | "allocCStringArray"
+    | "free"
+    | "xmlC14NExecute"
+    | "xmlOutputBufferClose"
     | "xmlAddChild"
     | "xmlAddNextSibling"
     | "xmlAddPrevSibling"
@@ -98,6 +102,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlSetNs"
   > & {
     xmlNewDoc(version: string): number;
+    addFunction(func: (...args: number[]) => number, sig: string): number;
+    xmlOutputBufferCreateIO(handler: import("libxml2-wasm").XmlOutputBufferHandler): number;
     createNode(nodePtr: number): import("libxml2-wasm").XmlNode;
   };
 

@@ -357,8 +357,15 @@ export class XmlNode {
     );
   }
 
-  /** @missingRailsCall get — PERMANENT */
-  get(name: string): string | null {
+  /**
+   * @missingRailsCall get — PERMANENT
+   * @missingRailsCall xmlGetNsProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop
+   * @missingRailsCall xmlGetProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop
+   * @missingRailsCall xmlGetNoNsProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop
+   */
+  get(name: string | null): string | null {
+    if (name == null) return null;
+
     if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return null;
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;

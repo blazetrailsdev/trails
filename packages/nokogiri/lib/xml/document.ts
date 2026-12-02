@@ -3,7 +3,13 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbModUndefMethod, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbBuiltinClassName,
+  rbModUndefMethod,
+  rbObjClassname,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
@@ -211,7 +217,10 @@ export class XmlDocument extends XmlNode {
     return nokoXmlNodeWrap(null, root, this);
   }
 
-  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+  /**
+   * @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+   * @inventedArm if — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+   */
   set root(rbNewRoot: XmlNode | null) {
     const libxml = Nokogiri.LibXml2!;
     const cDocument = this.pointerId;
@@ -231,13 +240,13 @@ export class XmlDocument extends XmlNode {
       }
     }
 
+    if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
+      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
+    }
+
     const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
     if (cCurrentRoot) {
       libxml.xmlUnlinkNode(cCurrentRoot);
-    }
-
-    if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
-      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
     }
 
     libxml.xmlDocSetRootElement(cDocument, cNewRoot);
@@ -247,56 +256,62 @@ export class XmlDocument extends XmlNode {
     rbMode: number | null = null,
     rbNamespaces: string[] | null = null,
     rbCommentsP: boolean | null = null,
-    block?: (node: XmlNode | Namespace, parent: XmlNode | null) => unknown,
+    block?: C14nBlock,
   ): string {
     const libxml = Nokogiri.LibXml2!;
     let cMode = 0;
+    let cNamespaces = 0;
+    let cCallbackWrapper = 0;
+    let rbCallback = 0;
+
     if (rbMode != null) {
       if (!Number.isInteger(rbMode)) {
-        throw new TypeError(`wrong argument type ${rbObjClassname(rbMode)} (expected Integer)`);
+        throw new TypeError(`wrong argument type ${rbBuiltinClassName(rbMode)} (expected Integer)`);
       }
       cMode = rbMode;
     }
     if (rbNamespaces != null) {
       if (!Array.isArray(rbNamespaces)) {
-        throw new TypeError(`wrong argument type ${rbObjClassname(rbNamespaces)} (expected Array)`);
+        throw new TypeError(
+          `wrong argument type ${rbBuiltinClassName(rbNamespaces)} (expected Array)`,
+        );
       }
       if (cMode === XML.XML_C14N_1_0 || cMode === XML.XML_C14N_1_1) {
         throw new RuntimeError("This canonicalizer does not support this operation");
       }
+
+      cNamespaces = libxml.allocCStringArray(rbNamespaces.map((entry) => stringValue(entry)));
     }
 
+    const cDoc = this.pointerId;
+
     const rbIo = new libxml.XmlStringOutputBufferHandler();
+    const cObuf = libxml.xmlOutputBufferCreateIO(rbIo);
 
+    if (block !== undefined) {
+      cCallbackWrapper = cBlockCaller ??= libxml.addFunction(blockCaller, "iiii");
+      rbCallback = ++c14nBlockIndex;
+      c14nBlocks.set(rbCallback, [block, this]);
+    }
+
+    let ret: number;
     try {
-      this._doc!.canonicalize(rbIo, {
-        mode: cMode as never,
-        inclusiveNamespacePrefixes: rbNamespaces ?? undefined,
-        withComments: rbCommentsP != null && rbCommentsP !== false,
-        isVisible:
-          block === undefined
-            ? undefined
-            : (cNode, cParentNode) => {
-                const ptr = (cNode as unknown as { _nodePtr: number })._nodePtr;
-                const rbNode =
-                  libxml.XmlTreeCommonStruct.type(ptr) === XmlNode.NAMESPACE_DECL
-                    ? nokoXmlNamespaceWrap(ptr, this)
-                    : nokoXmlNodeWrap(null, ptr, this);
-                const rbParentNode = cParentNode
-                  ? nokoXmlNodeWrap(
-                      null,
-                      (cParentNode as unknown as { _nodePtr: number })._nodePtr,
-                      this,
-                    )
-                  : null;
+      ret = libxml.xmlC14NExecute(
+        cDoc,
+        cCallbackWrapper,
+        rbCallback,
+        cMode,
+        cNamespaces,
+        rbCommentsP != null && rbCommentsP !== false ? 1 : 0,
+        cObuf,
+      );
+    } finally {
+      if (cNamespaces) libxml.free(cNamespaces);
+      libxml.xmlOutputBufferClose(cObuf);
+      c14nBlocks.delete(rbCallback);
+    }
 
-                const ret = block(rbNode, rbParentNode);
-
-                return !(ret === false || ret == null);
-              },
-      });
-    } catch (e) {
-      if (!(e instanceof libxml.XmlError)) throw e;
+    if (ret < 0) {
       throw new RuntimeError("canonicalization failed");
     }
 
@@ -449,6 +464,42 @@ rbModUndefMethod(
 
 include(XmlDocument, Searchable);
 XML.Document = XmlDocument;
+
+type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const c14nBlocks = new Map<number, [C14nBlock, XmlDocument]>();
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let c14nBlockIndex = 0;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let cBlockCaller: number | null = null;
+
+/** @internal */
+function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
+  const libxml = Nokogiri.LibXml2!;
+  const [block, document] = c14nBlocks.get(ctx)!;
+  let rbNode: XmlNode | Namespace;
+
+  if (libxml.XmlTreeCommonStruct.type(cNode) === XmlNode.NAMESPACE_DECL) {
+    rbNode = nokoXmlNamespaceWrap(cNode, document);
+  } else {
+    rbNode = nokoXmlNodeWrap(null, cNode, document);
+  }
+  const rbParentNode = cParentNode ? nokoXmlNodeWrap(null, cParentNode, document) : null;
+
+  const ret = block(rbNode, rbParentNode);
+
+  return ret === false || ret == null ? 0 : 1;
+}
 
 /** @internal */
 /** @noRailsEquivalent PERMANENT */

@@ -211,9 +211,20 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   },
   children(node) {
     if (node instanceof LibXmlRoot) {
-      const cDocument = (node.doc as unknown as { _ptr: number })._ptr;
-      if (!Nokogiri.LibXml2!.xmlDocGetRootElement(cDocument)) return [];
-      return node.doc.find("/node()");
+      const libxml = Nokogiri.LibXml2!;
+      const children: XmlNode[] = [];
+      for (
+        let child = libxml.XmlTreeCommonStruct.children(
+          (node.doc as unknown as { _ptr: number })._ptr,
+        );
+        child;
+        child = libxml.XmlTreeCommonStruct.next(child)
+      ) {
+        if (libxml.XmlTreeCommonStruct.type(child) !== XML.Node.DTD_NODE) {
+          children.push(libxml.createNode(child));
+        }
+      }
+      return children;
     }
     if (!(node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
     return node.find("node()");
