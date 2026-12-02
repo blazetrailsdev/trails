@@ -351,6 +351,14 @@ try {
     const lines = problems.map((p) => `${p.path}:${p.line}:${p.column} ${p.message}`);
     throw new SyntaxError(`the app has syntax errors\n  ${lines.join("\n  ")}`);
   }
+  const { templateProblems } = await import("./template-problems.ts");
+  const viewProblems = Object.entries(vfs.files()).flatMap(([path, source]) =>
+    path.endsWith(".tse") && typeof source === "string" ? templateProblems(source, path) : [],
+  );
+  if (viewProblems.length) {
+    post({ type: "problems", problems: viewProblems });
+    for (const p of viewProblems) console.error(`${p.path}:${p.line}:${p.column} ${p.message}`);
+  }
   status("Booting the application…");
   const trailties =
     (await import("@blazetrails/trailties")) as typeof import("@blazetrails/trailties");

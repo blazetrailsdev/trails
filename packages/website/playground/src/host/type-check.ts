@@ -2,6 +2,7 @@ import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
+import { viewPosition } from "@blazetrails/browser-runtime/template-problems.ts";
 
 /**
  * The model virtualizer, loaded once `./model-types/environment.ts` has given
@@ -245,34 +246,11 @@ function virtualize(files: Record<string, string>): Record<string, string> {
   return out;
 }
 
-/** A position in a virtualized view, mapped back to the view's own line, or null in generated code. */
-function viewPosition(
-  mappings: readonly Mapping[],
-  line: number,
-  character: number,
-): { line: number; character: number } | null {
-  let best: Mapping | undefined;
-  for (const m of mappings) {
-    const col = m.genCol ?? 0;
-    if (m.genLine > line || (m.genLine === line && col > character)) continue;
-    if (
-      !best ||
-      m.genLine > best.genLine ||
-      (m.genLine === best.genLine && col >= (best.genCol ?? 0))
-    )
-      best = m;
-  }
-  if (!best) return null;
-  return best.genLine === line
-    ? { line: best.srcLine, character: (best.srcCol ?? 0) + character - (best.genCol ?? 0) }
-    : { line: best.srcLine + line - best.genLine, character };
-}
-
 /**
  * The type errors in an app's `.ts` files and `.tse` views, as warnings: the
  * playground runs an app that does not type-check, as `tsx` would, and shows
  * them alongside. Syntax errors are left to the runtime, which stops the boot
- * on them. A view is checked as the module `trails-tsc` virtualizes it to.
+ * on a `.ts` file's and reports a view's. A view is checked as the module `trails-tsc` virtualizes it to.
  */
 export async function typeProblems(
   declarationFiles: Record<string, string>,

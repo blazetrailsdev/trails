@@ -10,6 +10,7 @@ import { TSE } from "@blazetrails/actionview/template/handlers/tse.js";
 import * as ActiveSupport from "@blazetrails/activesupport";
 import { chomp } from "@blazetrails/activesupport";
 import * as RubyCompat from "@blazetrails/ruby-compat";
+import { templateProblems } from "./template-problems.ts";
 
 type Template = Parameters<Parameters<typeof setTemplateCompiler>[0]>[0];
 
@@ -26,8 +27,10 @@ export function installTemplateCompiler(): void {
     try {
       return compile(template, source);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      const error = new Error(`${template.identifier} does not compile: ${reason}`);
+      const [problem] = template.handler instanceof TSE ? templateProblems(source, "") : [];
+      const at = problem ? `:${problem.line}:${problem.column}` : "";
+      const reason = problem?.message ?? (e instanceof Error ? e.message : String(e));
+      const error = new Error(`${template.identifier}${at} does not compile: ${reason}`);
       console.error(`${error.message}\nCheck the code inside its <% %> tags.`);
       throw error;
     }
