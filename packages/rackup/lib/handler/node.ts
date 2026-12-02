@@ -604,7 +604,7 @@ function readBody(req: HttpRequest): Promise<Uint8Array | null> {
     });
     req.on("error", (error) => {
       if (req.destroyed && !req.readableEnded) resolve(null);
-      reject(error);
+      else reject(error);
     });
     req.on("close", () => {
       if (!req.readableEnded) resolve(null);
