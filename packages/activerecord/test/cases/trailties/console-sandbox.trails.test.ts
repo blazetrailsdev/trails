@@ -1,5 +1,4 @@
-import { describe, expect, it } from "vitest";
-import { Callbacks, type Extended } from "@blazetrails/activesupport";
+import { afterAll, describe, expect, it } from "vitest";
 import { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
@@ -19,6 +18,10 @@ function makePool(): ConnectionPool {
 }
 
 describe("console_sandbox (trails)", () => {
+  afterAll(() => {
+    AbstractAdapter.resetCallbacks("checkout");
+  });
+
   it("opens a non-joinable transaction on every checkout, so the console rolls back on exit", async () => {
     await import("../../../lib/trailties/console-sandbox.js");
     const pool = makePool();
@@ -28,9 +31,6 @@ describe("console_sandbox (trails)", () => {
       expect(conn.currentTransaction().joinable).toBe(false);
     } finally {
       await pool.disconnectBang();
-      (AbstractAdapter as unknown as Extended<typeof Callbacks.ClassMethods>).resetCallbacks(
-        "checkout",
-      );
     }
   });
 });

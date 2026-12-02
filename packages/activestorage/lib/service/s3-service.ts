@@ -350,7 +350,12 @@ export class S3Service extends Service {
     },
     block: (out: WritableStreamDefaultWriter<Uint8Array>) => Promise<void>,
   ): Promise<void> {
-    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    let controller!: TransformStreamDefaultController<Uint8Array>;
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
+      start(transformController) {
+        controller = transformController;
+      },
+    });
     const upload = new Upload({
       client: this.client,
       partSize: partSize,
@@ -370,7 +375,8 @@ export class S3Service extends Service {
           await block(out);
           await out.close();
         } catch (error) {
-          await Promise.allSettled([out.abort(error), upload.abort()]);
+          controller.error(error);
+          await upload.abort();
           throw error;
         }
       })(),
@@ -378,7 +384,7 @@ export class S3Service extends Service {
         try {
           await upload.done();
         } catch (error) {
-          await Promise.allSettled([readable.cancel(error), out.abort(error)]);
+          controller.error(error);
           throw error;
         }
       })(),
