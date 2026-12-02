@@ -11,4 +11,24 @@ export class PostsController extends ActionController.Base {
     const post = await Post.find(this.params.expect("id"));
     await this.render({ json: post.asJson({ only: ["title", "body"] }) });
   }
+
+  async rooted(): Promise<void> {
+    const post = await Post.find(this.params.expect("id"));
+    await this.render({ json: post.asJson({ root: true, only: ["title"] }) });
+  }
+
+  async nested(): Promise<void> {
+    const post = await Post.find(this.params.expect("id"));
+    await this.render({
+      json: post.asJson({
+        only: ["title"],
+        include: { author: { only: ["email"] }, parent: { only: ["title"] } },
+      }),
+    });
+  }
+
+  async whole(): Promise<void> {
+    const post = await Post.find(this.params.expect("id"));
+    await this.render({ json: post.asJson() });
+  }
 }
