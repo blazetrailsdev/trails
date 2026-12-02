@@ -1,6 +1,6 @@
+import "@blazetrails/ruby-compat/open-uri";
 import { Info } from "./image/info.js";
 import { Utilities } from "./utilities.js";
-import "@blazetrails/ruby-compat/open-uri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
