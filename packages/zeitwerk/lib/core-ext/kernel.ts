@@ -1,4 +1,3 @@
-import "@blazetrails/ruby-compat";
 import { Kernel } from "@blazetrails/ruby-compat/include";
 import { LOADED_FEATURES, setFileEvaluation } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";

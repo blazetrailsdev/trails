@@ -2,7 +2,7 @@ import { Dir } from "./dir.js";
 import { File } from "./file.js";
 import { getPath } from "./fs-adapter.js";
 import { LoadError } from "./load-error.js";
-import { constSet } from "./include.js";
+import { Kernel, constSet } from "./include.js";
 import { TopLevel, rbClassSuperclass } from "./object.js";
 import { LOADED_FEATURES, loadingTable, rbFeatureProvided } from "./loaded-features.js";
 
@@ -253,6 +253,8 @@ export async function rbFRequireFile(feature: string): Promise<boolean> {
   error.path = feature;
   throw error;
 }
+
+Kernel.require = rbFRequireFile;
 
 const loadedFeatures = new Map<string, Record<string, unknown>>();
 const loadFailures = new Map<string, LoadError>();
