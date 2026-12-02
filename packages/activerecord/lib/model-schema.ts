@@ -31,8 +31,6 @@ function reflectionAdapter(klass: any): any {
   return pool.withConnectionSync((connection: any) => connection);
 }
 
-const returningColumnsForInsert = new WeakMap<object, string[]>();
-
 /** @internal */
 function ownSchemaMemo<K extends keyof SchemaHost>(
   host: SchemaHost,
@@ -199,6 +197,8 @@ export interface SchemaHost {
   /** @internal */
   _columns?: any[];
   /** @internal */
+  __returningColumnsForInsert?: string[];
+  /** @internal */
   _attributesBuilder?: any;
   /** @internal */
   _yamlEncoder?: YAMLEncoder;
@@ -277,7 +277,7 @@ export async function _returningColumnsForInsert(
     isReturnValueAfterInsert(column: { name: string }): boolean;
   },
 ): Promise<string[]> {
-  const memo = returningColumnsForInsert.get(this);
+  const memo = ownSchemaMemo(this, "__returningColumnsForInsert");
   if (memo) return memo;
 
   await connection.databaseVersion;
@@ -286,10 +286,8 @@ export async function _returningColumnsForInsert(
     if (connection.isReturnValueAfterInsert(c)) autoPopulatedColumns.push(c.name);
   }
 
-  const returning =
-    autoPopulatedColumns.length === 0 ? kernelArray(this.primaryKey) : autoPopulatedColumns;
-  returningColumnsForInsert.set(this, returning);
-  return returning;
+  return (this.__returningColumnsForInsert =
+    autoPopulatedColumns.length === 0 ? kernelArray(this.primaryKey) : autoPopulatedColumns);
 }
 
 /** @inventedArm if — PERMANENT */
@@ -443,7 +441,7 @@ export async function resetColumnInformation(this: SchemaKlass): Promise<void> {
 
 /** @internal */
 export function reloadSchemaFromCache(this: SchemaKlass, recursive = true): void {
-  returningColumnsForInsert.delete(this);
+  this.__returningColumnsForInsert = undefined;
   (this as { _arelTable?: unknown })._arelTable = undefined;
   this._columnNames = undefined;
   this._symbolColumnToStringNameHash = undefined;
