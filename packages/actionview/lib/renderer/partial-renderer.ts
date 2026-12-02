@@ -93,7 +93,7 @@ export class PartialRenderer extends AbstractRenderer {
           locals,
           null,
           { addToStack: block == null },
-          (...name) => view._layoutFor(...(name as Parameters<ViewContext["_layoutFor"]>), block),
+          (...name) => view._layoutFor(...name, block),
         )) as string | SafeBuffer;
 
         if (layout)

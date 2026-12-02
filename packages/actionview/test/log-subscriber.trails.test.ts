@@ -46,7 +46,7 @@ describe("ActionView::LogSubscriber", () => {
     };
 
     await new Renderer(new LookupContext()).render(
-      { viewRenderer: { cacheHits: {} } } as unknown as ViewContext,
+      { viewRenderer: { cacheHits: {} } } as ViewContext,
       { template },
     );
 

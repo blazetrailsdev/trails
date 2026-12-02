@@ -6,7 +6,7 @@ import { LookupContext } from "../../lib/lookup-context.js";
 import { MissingTemplate } from "../../lib/template/error.js";
 import type { RenderableTemplate, ViewContext } from "../../lib/renderer/abstract-renderer.js";
 
-const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
+const ctx = { viewRenderer: { cacheHits: {} } } as ViewContext;
 
 function fakeTemplate(body: string): RenderableTemplate {
   return { identifier: "fake", format: ":html", render: vi.fn().mockReturnValue(body) };

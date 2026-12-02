@@ -116,9 +116,9 @@ export class TemplateRenderer<Rendered = Promise<RenderedTemplate>> extends Abst
           locals,
         },
         () =>
-          template.render(view, locals, null, {}, (...name) =>
-            view._layoutFor(...(name as Parameters<ViewContext["_layoutFor"]>)),
-          ) as Promise<string | SafeBuffer | Uint8Array>,
+          template.render(view, locals, null, {}, (...name) => view._layoutFor(...name)) as Promise<
+            string | SafeBuffer | Uint8Array
+          >,
       ),
     ) as Rendered;
   }
@@ -144,7 +144,7 @@ export class TemplateRenderer<Rendered = Promise<RenderedTemplate>> extends Abst
         async () => {
           view.viewFlow?.set("layout", await block(layout));
           return (await layout.render(view, locals, null, {}, (...name) =>
-            view._layoutFor(...(name as Parameters<ViewContext["_layoutFor"]>)),
+            view._layoutFor(...name),
           )) as string | SafeBuffer | Uint8Array;
         },
       );

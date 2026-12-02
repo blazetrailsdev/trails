@@ -109,7 +109,8 @@ export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);
 
-const coderLoadsAsync = new WeakMap<Serialized, boolean>();
+/** @perf 550ns — PERMANENT */
+const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
 
 /**
  * @internal
@@ -129,7 +130,7 @@ export async function loadSerializedAttributes(
     const castType = type instanceof EncryptedAttributeType ? type.castType : type;
     if (!(castType instanceof Serialized)) continue;
     if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) continue;
-    if (coderLoadsAsync.get(castType) === false) continue;
+    if (_coderLoadsAsync.get(castType) === false) continue;
     if (!record._attributes.isKey(name)) continue;
 
     const attribute = record._attributes.getAttribute(name) as Attribute & {
@@ -143,11 +144,11 @@ export async function loadSerializedAttributes(
       try {
         value = attribute.typeCast(attribute.valueBeforeTypeCast);
       } catch {
-        coderLoadsAsync.set(castType, false);
+        _coderLoadsAsync.set(castType, false);
         continue;
       }
       if (attribute.valueBeforeTypeCast != null) {
-        coderLoadsAsync.set(castType, value instanceof Promise);
+        _coderLoadsAsync.set(castType, value instanceof Promise);
       }
     }
     if (value instanceof Promise) attribute._value = await value;

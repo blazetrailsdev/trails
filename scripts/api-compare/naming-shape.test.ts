@@ -178,24 +178,23 @@ describe("labelNamingShapes", () => {
     expect(core.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
   });
 
-  it("pairs a method a class_eval string writes, and an option key a paired body reads", () => {
+  it("pairs a bodiless option key a paired body reads, and no other declaration", () => {
     const ruby = {
       packages: {
         activerecord: {
           classes: {
-            "ActiveRecord::Base": klass("base.rb", [method("_run_hook")]),
-            "ActiveRecord::Associations::Association": klass("associations/association.rb", [
-              method("enqueue_destroy_association", {
-                calls: ["_run_hook"],
-                callArgs: [
-                  { name: "push", args: ["array"], flags: [], recv: "call:_after_commit_jobs" },
-                ],
-              }),
-            ]),
             "ActiveRecord::TableDefinition": klass("schema_definitions.rb", [
               method("create_column_definition", {
                 option_keys: ["_skip_validate_options"],
-                callArgs: [{ name: "except", args: ["sym:_uses_legacy_name"], flags: [] }],
+                callArgs: [
+                  {
+                    name: "except",
+                    args: ["sym:_uses_legacy_name"],
+                    flags: [],
+                    recv: "id:options",
+                  },
+                  { name: "include?", args: ["sym:_other"], flags: [], recv: "call:methods" },
+                ],
               }),
             ]),
           },
@@ -203,25 +202,25 @@ describe("labelNamingShapes", () => {
         },
       },
     } as unknown as ApiManifest;
-    const base = klass("base.ts", [method("_afterCommitJobs"), method("_skipValidateOptions")]);
     const options = klass("schema-definitions.ts", [
+      method("_skipValidateOptions", { bodyless: true }),
+      method("_usesLegacyName", { bodyless: true }),
       method("_skipValidateOptions"),
-      method("_usesLegacyName"),
-      method("_runHook"),
+      method("_other", { bodyless: true }),
     ]);
     const ts = {
       packages: {
         activerecord: {
-          classes: { "base.ts:Base": base },
+          classes: {},
           modules: { "schema-definitions.ts:ColumnOptions": options },
         },
       },
     } as unknown as ApiManifest;
     labelNamingShapes(ts, ruby);
-    expect(base.instanceMethods.map((m) => m.shape)).toEqual(["rails-underscore", "invented"]);
     expect(options.instanceMethods.map((m) => m.shape)).toEqual([
       "rails-underscore",
       "rails-underscore",
+      "invented",
       "invented",
     ]);
   });

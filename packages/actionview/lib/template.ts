@@ -52,7 +52,7 @@ type StandIn = (
   this: Base,
   context: Base,
   locals: Record<string, unknown>,
-  block?: (...name: unknown[]) => unknown,
+  block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
 ) => unknown;
 
 type TemplateCompiler = (
@@ -307,7 +307,7 @@ export class Template {
       implicitLocals = [],
       addToStack = true,
     }: { implicitLocals?: readonly string[]; addToStack?: boolean } = {},
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
   ): Promise<string | SafeBuffer | null> {
     try {
       return await this.instrumentRenderTemplate<Promise<string | SafeBuffer | null>>(async () => {

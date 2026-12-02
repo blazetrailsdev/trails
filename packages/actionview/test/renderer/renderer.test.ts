@@ -9,7 +9,7 @@ import type { ViewContext } from "../../lib/renderer/abstract-renderer.js";
 
 const makeLookupContext = () => new LookupContext();
 
-const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
+const ctx = { viewRenderer: { cacheHits: {} } } as ViewContext;
 
 describe("Renderer dispatch", () => {
   let renderer: Renderer;
