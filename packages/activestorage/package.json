@@ -43,6 +43,7 @@
     "build:templates": "cp -R lib/image-magick dist/"
   },
   "dependencies": {
+    "@blazetrails/rake": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activejob": "workspace:*",
@@ -53,7 +54,6 @@
     "@blazetrails/marcel": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
-    "@blazetrails/rake": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*"
   },
@@ -73,12 +73,13 @@
     "@types/node": "25.3.5"
   },
   "peerDependencies": {
+    "@blazetrails/image-processing": "workspace:*",
     "@aws-sdk/client-s3": "^3.1161.0",
     "@aws-sdk/lib-storage": "^3.1161.0",
     "@aws-sdk/s3-request-presigner": "^3.1161.0",
+    "@google-cloud/storage": "^8.4.0",
     "@azure/storage-blob": "^12.34.0",
-    "@blazetrails/image-processing": "workspace:*",
-    "@google-cloud/storage": "^8.4.0"
+    "@azure/identity": "^4.14.1"
   },
   "peerDependenciesMeta": {
     "@blazetrails/image-processing": {

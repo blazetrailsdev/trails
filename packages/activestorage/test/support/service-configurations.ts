@@ -24,7 +24,9 @@ export const REAL_BACKEND_NAMES = Object.keys(REAL_BACKENDS);
 
 /** @noRailsEquivalent PERMANENT */
 export const KEY_PREFIX =
-  REAL_BACKEND_NAMES.length === 0 ? "" : `trails-test-${secureRandomBase58(8)}-`;
+  REAL_BACKEND_NAMES.length === 0
+    ? ""
+    : `${ENV["ACTIVE_STORAGE_KEY_PREFIX"] ?? "trails-test-"}${secureRandomBase58(8)}-`;
 
 export function base58(n: number | null = 16): string {
   return `${KEY_PREFIX}${secureRandomBase58(n)}`;

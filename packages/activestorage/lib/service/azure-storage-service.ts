@@ -25,7 +25,6 @@ import type { Filename } from "../app/models/active-storage/filename.js";
 import { Service } from "../service.js";
 
 type UploadableIO = { read(): string | Uint8Array | null };
-type UserDelegationSigner = { accountName: string; client: BlobServiceClient };
 
 /**
  * @internal
@@ -54,9 +53,11 @@ function _defaultAzureCredential(): TokenCredential {
         try {
           credential = new (await import("@azure/identity")).DefaultAzureCredential();
         } catch (error) {
-          if ((error as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw error;
+          const { code, message } = error as { code?: unknown; message?: unknown };
+          if (code !== "ERR_MODULE_NOT_FOUND" || !String(message).includes("@azure/identity"))
+            throw error;
           throw new RuntimeError(
-            'Missing "@azure/identity", which an AzureStorage service without storage_access_key needs',
+            'Missing "@azure/identity", which an AzureStorage service without storageAccessKey needs',
           );
         }
       }
@@ -69,26 +70,41 @@ function _defaultAzureCredential(): TokenCredential {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const _userDelegationKeys = new WeakMap<BlobServiceClient, UserDelegationKey>();
+const _userDelegations = new WeakMap<
+  BlobServiceClient,
+  { accountName: string; key?: UserDelegationKey }
+>();
 
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-async function _userDelegationKey(
+async function _userDelegationSignedQuery(
+  values: Omit<BlobSASSignatureValues, "expiresOn"> & { expiresOn: string | null },
   client: BlobServiceClient,
-  expiresOn: Date,
-): Promise<UserDelegationKey> {
-  let key = _userDelegationKeys.get(client);
-  if (key === undefined || key.signedExpiresOn < expiresOn) {
-    const startsOn = new Date();
-    key = await client.getUserDelegationKey(
-      startsOn,
-      new Date(Math.max(expiresOn.getTime(), startsOn.getTime() + 24 * 60 * 60 * 1000)),
+): Promise<string> {
+  if (values.expiresOn == null)
+    throw new ArgumentError(
+      "expiresIn is required without storageAccessKey: a user delegation key signs no SAS without an expiry",
     );
-    _userDelegationKeys.set(client, key);
+  const expiresOn = new Date(values.expiresOn);
+  const now = Date.now();
+  if (expiresOn.getTime() > now + 7 * 24 * 60 * 60 * 1000)
+    throw new ArgumentError(
+      "expiresIn is at most 7 days without storageAccessKey: a user delegation key lives no longer",
+    );
+  const userDelegation = _userDelegations.get(client)!;
+  if (userDelegation.key === undefined || userDelegation.key.signedExpiresOn < expiresOn) {
+    userDelegation.key = await client.getUserDelegationKey(
+      new Date(now - 5 * 60 * 1000),
+      new Date(Math.max(expiresOn.getTime(), now + 24 * 60 * 60 * 1000)),
+    );
   }
-  return key;
+  return generateBlobSASQueryParameters(
+    { ...values, expiresOn: expiresOn },
+    userDelegation.key,
+    userDelegation.accountName,
+  ).toString();
 }
 
 /**
@@ -97,20 +113,10 @@ async function _userDelegationKey(
  */
 async function _signedQuery(
   values: Omit<BlobSASSignatureValues, "expiresOn"> & { expiresOn: string | null },
-  signer: StorageSharedKeyCredential | UserDelegationSigner,
+  signer: StorageSharedKeyCredential | null,
+  client: BlobServiceClient,
 ): Promise<string> {
-  if (!(signer instanceof StorageSharedKeyCredential)) {
-    if (values.expiresOn == null)
-      throw new ArgumentError(
-        "expires_in is required without storage_access_key: a user delegation key signs no SAS without an expiry",
-      );
-    const expiresOn = new Date(values.expiresOn);
-    return generateBlobSASQueryParameters(
-      { ...values, expiresOn: expiresOn },
-      await _userDelegationKey(signer.client, expiresOn),
-      signer.accountName,
-    ).toString();
-  }
+  if (signer == null) return await _userDelegationSignedQuery(values, client);
   if (values.expiresOn != null) {
     return generateBlobSASQueryParameters(
       { ...values, expiresOn: new Date(values.expiresOn) },
@@ -160,7 +166,7 @@ async function _signedQuery(
 export class AzureStorageService extends Service {
   readonly client: BlobServiceClient;
   readonly container: string;
-  readonly signer: StorageSharedKeyCredential | UserDelegationSigner;
+  readonly signer: StorageSharedKeyCredential | null;
 
   constructor({
     storageAccountName,
@@ -189,8 +195,10 @@ export class AzureStorageService extends Service {
     );
     this.signer =
       storageAccessKey == null
-        ? { accountName: storageAccountName as string, client: this.client }
+        ? null
         : new StorageSharedKeyCredential(storageAccountName as string, storageAccessKey as string);
+    if (storageAccessKey == null)
+      _userDelegations.set(this.client, { accountName: storageAccountName as string });
     this.container = container as string;
     this.public = public_ as boolean;
   }
@@ -346,6 +354,7 @@ export class AzureStorageService extends Service {
             expiresOn: this.formatExpiry(expiresIn),
           },
           this.signer,
+          this.client,
         ),
       ).toString()}`;
 
@@ -458,6 +467,7 @@ export class AzureStorageService extends Service {
           contentType: contentType ?? undefined,
         },
         this.signer,
+        this.client,
       ),
     ).toString()}`;
   }

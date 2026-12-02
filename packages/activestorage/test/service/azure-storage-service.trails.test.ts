@@ -128,7 +128,7 @@ describe("AzureStorageService without storage_access_key (trails)", () => {
       Date,
       Date,
     ];
-    expect(signedExpiresOn.getTime() - signedStartsOn.getTime()).toBe(24 * 60 * 60 * 1000);
+    expect(signedExpiresOn.getTime() - signedStartsOn.getTime()).toBe((24 * 60 + 5) * 60 * 1000);
     expect(url.searchParams.get("sig")).toBe(
       generateBlobSASQueryParameters(
         {
@@ -184,6 +184,16 @@ describe("AzureStorageService without storage_access_key (trails)", () => {
     );
   });
 
+  it("raises ArgumentError when expires_in is longer than a user delegation key lives", async () => {
+    const service = configure();
+    const getUserDelegationKey = stubUserDelegationKey(service);
+
+    await expect(
+      service.url("key", { expiresIn: 7 * 24 * 60 * 60 + 60, ...urlOptions }),
+    ).rejects.toThrow(ArgumentError);
+    expect(getUserDelegationKey).not.toHaveBeenCalled();
+  });
+
   it("raises ArgumentError when expires_in is nil", async () => {
     const service = configure();
     const getUserDelegationKey = stubUserDelegationKey(service);
@@ -205,6 +215,7 @@ describe("AzureStorageService without storage_access_key (trails)", () => {
       },
     }));
     const service = configure();
+    expect(service.signer).toBeNull();
     expect(getToken).not.toHaveBeenCalled();
 
     const credential = service.client.credential as TokenCredential;

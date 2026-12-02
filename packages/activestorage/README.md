@@ -18,8 +18,10 @@ azure:
 
 Signed URLs are then signed with a user delegation key, which the service
 caches and replaces before it expires. The identity needs the Storage Blob
-Delegator role as well as a data role, and `url` needs an `expiresIn`: a user
-delegation key signs no SAS without an expiry.
+Delegator role as well as a data role. `url` needs an `expiresIn` of at most 7
+days, the longest a user delegation key lives; without one, or with a longer
+one, it raises `ArgumentError`. The key's start time is set 5 minutes back, to
+allow for clock skew.
 
 ## Running the cloud service tests
 
@@ -63,16 +65,25 @@ ACTIVE_STORAGE_AZURE_CONFIGURATION='{"service":"AzureStorage","storageAccountNam
 
 The `_public` entries need `"public": true` and a bucket or container that
 serves anonymous reads. S3 takes its credentials from the AWS SDK's default
-chain unless `accessKeyId` and `secretAccessKey` are given.
+chain unless `accessKeyId` and `secretAccessKey` are given, but
+`ActiveStorage::S3DirectUploadsControllerTest` runs only when `accessKeyId` is
+in the configuration, so give both for a full run.
+
+Set `ACTIVE_STORAGE_KEY_PREFIX` once for the run (it defaults to
+`trails-test-`), so every object the run writes is under it:
+
+```sh
+ACTIVE_STORAGE_KEY_PREFIX="trails-test-$(date +%s)-" ACTIVE_STORAGE_S3_CONFIGURATION='…' pnpm vitest run …
+```
 
 On such a run:
 
 - `isRealBackend(name)` (`test/support/service-configurations.ts`) is true for
   the entry, so a test skipped for an emulator gap runs.
-- Every key the tests generate starts with `trails-test-<random>-`, one prefix
-  per test file, and each file deletes everything under its prefix (and under
-  `variants/<prefix>`) from every real backend when it finishes. The
-  credentials therefore need list and delete permission.
+- Every key the tests generate starts with the run's prefix, then a random
+  part per test file. Test files run in parallel, so each deletes only what is
+  under its own part (and under `variants/` plus it) from every real backend
+  when it finishes. The credentials therefore need list and delete permission.
 
 No CI job runs this; the results of the by-hand runs are recorded in RFC 0265
 § "Real backends".

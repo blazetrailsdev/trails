@@ -1981,8 +1981,10 @@ jobs:
           ACTIVE_STORAGE_AZURE_ENDPOINT: http://127.0.0.1:10000
       - name: Boot with the cloud SDKs uninstalled
         run: |
+          rm packages/activestorage/node_modules/@azure/identity
+          node packages/activestorage/test/support/missing-cloud-sdk/azure-identity.ts
           rm packages/activestorage/node_modules/@aws-sdk/client-s3 packages/activestorage/node_modules/@google-cloud/storage \
-            packages/activestorage/node_modules/@azure/storage-blob packages/activestorage/node_modules/@azure/identity
+            packages/activestorage/node_modules/@azure/storage-blob
           node packages/activestorage/test/support/missing-cloud-sdk/boot.ts
 
   # S3PublicServiceTest against a real bucket, as Rails runs it
