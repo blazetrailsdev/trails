@@ -1,5 +1,5 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidQueue } from "../solid-queue.js";
 import { Pidfile } from "./pidfile.js";
 import type { ClassMethods as CallbacksClassMethods } from "../processes/callbacks.js";

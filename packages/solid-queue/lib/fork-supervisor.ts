@@ -1,4 +1,5 @@
-import { Process, SystemCallError } from "@blazetrails/ruby-compat";
+import { SystemCallError } from "@blazetrails/ruby-compat/errno";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { ProcessExitError } from "./processes/process-exit-error.js";
 import { SolidQueue } from "./solid-queue.js";
 import { Supervisor } from "./supervisor.js";

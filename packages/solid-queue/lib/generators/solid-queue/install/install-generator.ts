@@ -1,5 +1,5 @@
 import "../../../constants.solid-queue-install-install-generator.generated.js";
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { chmod, gsubFile, prependToFile } from "@blazetrails/thor/actions/file-manipulation";
 import { Base } from "@blazetrails/trailties/generators";
 

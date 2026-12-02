@@ -1,5 +1,6 @@
 import { DSL } from "@blazetrails/rake";
-import { SystemExit, block } from "@blazetrails/ruby-compat";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "@blazetrails/trailties";
 import { Configuration } from "./configuration.js";
 import { Supervisor } from "./supervisor.js";

@@ -1,5 +1,6 @@
 import { Concern, extend, minutes, type Duration } from "@blazetrails/activesupport";
-import { Range, classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { SolidQueue } from "../solid-queue.js";
 import type { Batch } from "../batch.js";
 

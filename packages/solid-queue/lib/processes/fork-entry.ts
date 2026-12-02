@@ -1,12 +1,8 @@
-import {
-  File,
-  TopLevel,
-  constGet,
-  exitBang,
-  rbForkPayload,
-  rbForkedPipe,
-  rbModName,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-fork";
+import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
+import { exitBang } from "@blazetrails/ruby-compat/process-adapter";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Process, RecurringTask, Scheduler } from "../index.js";
 import { ForkGuard } from "./runnable.js";
 

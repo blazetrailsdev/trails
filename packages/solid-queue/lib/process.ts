@@ -1,4 +1,5 @@
-import { StandardError, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { type Relation } from "@blazetrails/activerecord";
 import { include, isPresent, type HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";

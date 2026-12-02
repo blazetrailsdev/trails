@@ -1,5 +1,5 @@
 import { Concern, classAttribute, extend, slice } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Base } from "@blazetrails/activerecord";
 import type { Execution } from "../execution.js";
 

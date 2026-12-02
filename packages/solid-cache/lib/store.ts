@@ -6,17 +6,11 @@ import {
 } from "@blazetrails/activesupport/cache";
 import { LocalCache } from "@blazetrails/activesupport/cache/strategy/local-cache";
 import type { EventPayload } from "@blazetrails/activesupport/notifications/instrumenter";
-import {
-  ArgumentError,
-  constSet,
-  fetch,
-  FixedThreadPool,
-  include,
-  prepend,
-  rbModName,
-  TopLevel,
-  type Included,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { constSet, include, prepend, type Included } from "@blazetrails/ruby-compat/include";
+import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
+import { FixedThreadPool } from "@blazetrails/ruby-compat/thread-pool-executor";
 import type { Connections as SolidCacheConnections } from "./connections.js";
 import { SolidCache } from "./solid-cache.js";
 import { Api } from "./store/api.js";

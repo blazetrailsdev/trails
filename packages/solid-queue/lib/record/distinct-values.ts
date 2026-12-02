@@ -1,5 +1,5 @@
 import { Concern, extend, squish } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { sql } from "@blazetrails/arel";
 import type { Record } from "../record.js";
 

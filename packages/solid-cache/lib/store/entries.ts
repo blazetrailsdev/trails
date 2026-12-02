@@ -1,4 +1,4 @@
-import { Hash } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Entry } from "../entry.js";
 import type { StoreHost } from "../store.js";
 

@@ -1,5 +1,5 @@
 import { Base } from "@blazetrails/activejob";
-import { constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Entry } from "./entry.js";
 import { Record } from "./record.js";
 import { SolidCache } from "./solid-cache.js";

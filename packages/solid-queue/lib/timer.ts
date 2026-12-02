@@ -1,4 +1,4 @@
-import { Process } from "@blazetrails/ruby-compat";
+import { Process } from "@blazetrails/ruby-compat/process";
 
 const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 

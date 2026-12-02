@@ -1,4 +1,7 @@
-import { Process, StandardError, Thread, exitBang } from "@blazetrails/ruby-compat";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { exitBang } from "@blazetrails/ruby-compat/process-adapter";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Process as ProcessRecord } from "./process.js";
 import { ThreadTerminatedError } from "./processes/thread-terminated-error.js";
 import { SolidQueue } from "./solid-queue.js";

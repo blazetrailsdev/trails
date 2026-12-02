@@ -1,6 +1,6 @@
 import { Concern, extend } from "@blazetrails/activesupport";
 import { ActiveRecordError } from "@blazetrails/activerecord";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidQueue } from "../solid-queue.js";
 import type { FailedExecution } from "../failed-execution.js";
 import type { Job } from "../job.js";

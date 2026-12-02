@@ -11,15 +11,10 @@ import {
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { Cron, Fugit } from "@blazetrails/fugit";
-import {
-  ArgumentError,
-  constSet,
-  rbHashSRuby2KeywordsHash,
-  rbInspect,
-  rbObjClass,
-  rbObjIsKindOf,
-  Hash,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbHashSRuby2KeywordsHash, Hash } from "@blazetrails/ruby-compat/hash";
+import { constSet, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { EnqueueError, Job } from "./job.js";
 import { Record } from "./record.js";
 import { AlreadyRecorded, RecurringExecution } from "./recurring-execution.js";

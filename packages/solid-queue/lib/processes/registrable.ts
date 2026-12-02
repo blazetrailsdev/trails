@@ -1,6 +1,8 @@
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { compact, included, isPresent } from "@blazetrails/activesupport";
-import { TimerTask, classModule, rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat";
+import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import type { Process } from "../process.js";
 import { SolidQueue } from "../solid-queue.js";
 import type { ClassMethods as CallbacksClassMethods } from "./callbacks.js";

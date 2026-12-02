@@ -1,5 +1,6 @@
 import "../../../constants.solid-cable-update-update-generator.generated.js";
-import { File, extend, include, type Extended, type Included } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { extend, include, type Extended, type Included } from "@blazetrails/ruby-compat/include";
 import {
   Base,
   ClassMethods,
