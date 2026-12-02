@@ -25,7 +25,10 @@ export function resolveAutoImports(
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
     const targetPath = modelRegistry.get(name);
-    if (!targetPath) continue;
+    if (!targetPath) {
+      if (name === "Base") imports.push('import type { Base } from "@blazetrails/activerecord";');
+      continue;
+    }
     const relativePath = computeRelativeImport(fileName, targetPath);
     imports.push(`import type { ${name} } from "${relativePath}";`);
   }
@@ -44,8 +47,8 @@ function collectTargetNames(info: ClassInfo, out: Set<string>): void {
       call.kind === "hasOne"
     ) {
       const assocCall = call;
-      if (call.kind === "belongsTo" && assocCall.options["polymorphic"] === "true") continue;
-      out.add(resolveAssociationTarget(assocCall));
+      if (call.kind === "belongsTo" && assocCall.options["polymorphic"] === "true") out.add("Base");
+      else out.add(resolveAssociationTarget(assocCall));
     }
   }
 }

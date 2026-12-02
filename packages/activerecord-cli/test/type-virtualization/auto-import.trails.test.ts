@@ -64,3 +64,22 @@ describe("resolveAutoImports relative specifier", () => {
     expect(specifier(fromFile, toFile)).toBe(expected(win32, fromFile, toFile));
   });
 });
+
+describe("resolveAutoImports — a polymorphic belongs_to", () => {
+  const source = (imports: string): string =>
+    `${imports}export class Comment extends ApplicationRecord {\n  static {\n    this.belongsTo("commentable", { polymorphic: true });\n  }\n}\n`;
+  const resolve = (imports: string): string[] =>
+    resolveAutoImports(source(imports), "/app/models/comment.ts", new Map(), {
+      isModelClass: () => true,
+    });
+
+  test("imports activerecord's Base when the file does not", () => {
+    expect(resolve('import { ApplicationRecord } from "./application-record.js";\n')).toEqual([
+      'import type { Base } from "@blazetrails/activerecord";',
+    ]);
+  });
+
+  test("leaves a file that already names Base alone", () => {
+    expect(resolve('import { Base } from "@blazetrails/activerecord";\n')).toEqual([]);
+  });
+});
