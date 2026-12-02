@@ -2991,6 +2991,58 @@ describe("Module#include of a module whose member the class defines itself", () 
     expect(new Parent().foo()).toEqual(["parent", "mod", "base"]);
   });
 
+  it("keeps each of two overlapping calls on one receiver at its own position", async () => {
+    class Base {
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {
+      async bar(): Promise<string[]> {
+        return ["parent", ...((await rbCallSuper(this, Parent.prototype.bar)) as string[])];
+      }
+    }
+    class Child extends Parent {
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    const mod = {
+      async bar(this: Base): Promise<string[]> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Parent, mod);
+    const child = new Child();
+    const first = child.bar();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    const second = child.bar();
+    expect(await Promise.all([first, second])).toEqual([
+      ["child", "mod", "parent", "mod", "base"],
+      ["child", "mod", "parent", "mod", "base"],
+    ]);
+  });
+
+  it("seats a frozen module method a class's own method displaces", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Host extends Base {
+      foo(): string[] {
+        return ["host", ...(rbCallSuper(this, Host.prototype.foo) as string[])];
+      }
+    }
+    const foo = Object.freeze(function (this: Base): string[] {
+      return ["mod", ...(rbCallSuper(this, foo) as string[])];
+    });
+    include(Host, { foo });
+    expect(new Host().foo()).toEqual(["host", "mod", "base"]);
+  });
+
   it("leaves a name the class lists under shadowsIncluded unseated", () => {
     class Host {
       static readonly [shadowsIncluded] = ["greet"];

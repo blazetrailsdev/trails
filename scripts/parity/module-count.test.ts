@@ -31,6 +31,8 @@ describe("module-count", () => {
       'import { Module } from "@blazetrails/activemodel";',
       "export class LazilyDefineAttributes extends Module {}",
       "class Other extends ModuleBase {}",
+      "function f<T extends Module>(mod: T): void {}",
+      "interface X extends Module {}",
     ].join("\n");
     expect(countText(text)).toEqual({
       newModule: 0,
