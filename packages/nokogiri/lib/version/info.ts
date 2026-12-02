@@ -107,13 +107,12 @@ export class VersionInfo {
         );
       }
 
-      if (
-        "LIBXSLT_COMPILED_VERSION" in Nokogiri &&
-        this.compiledLibxsltVersion().compare(this.loadedLibxsltVersion()) !== 0
-      ) {
-        warnings.push(
-          `Nokogiri was built against libxslt version ${this.compiledLibxsltVersion()}, but has dynamically loaded ${this.loadedLibxsltVersion()}`,
-        );
+      if ("LIBXSLT_COMPILED_VERSION" in Nokogiri) {
+        if (this.compiledLibxsltVersion().compare(this.loadedLibxsltVersion()) !== 0) {
+          warnings.push(
+            `Nokogiri was built against libxslt version ${this.compiledLibxsltVersion()}, but has dynamically loaded ${this.loadedLibxsltVersion()}`,
+          );
+        }
       }
     }
 
@@ -121,7 +120,6 @@ export class VersionInfo {
   }
 
   /**
-   * @inventedArm if — PERMANENT
    * @missingRailsCall expand_path — PERMANENT
    * @missingRailsCall join — PERMANENT
    * @missingRailsCall dirname — PERMANENT
@@ -207,6 +205,7 @@ export class VersionInfo {
     return vi;
   }
 
+  /** @missingRailsArgs join — PERMANENT */
   toMarkdown(): string {
     return (
       `# Nokogiri (${Nokogiri.VERSION})\n` +
