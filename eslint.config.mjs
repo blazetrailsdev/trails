@@ -191,6 +191,7 @@ export default defineConfig(
       // A declare-free app trails-tsc checks only through the models plugin.
       "packages/trails-tsc/test/plugins/fixtures/declare-free/**",
       "packages/trails-tsc/test/plugins/fixtures/model-outside-app/**",
+      "packages/trails-tsc/test/plugins/fixtures/record-as-json/**",
       // Byte-for-byte copies of vendor/mini_magick/v5.3.1/spec/fixtures.
       "packages/mini-magick/test/fixtures/**",
       // Byte-for-byte copies of vendor/stimulus-rails/v1.3.4/test/fixtures/controllers.

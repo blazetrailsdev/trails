@@ -286,7 +286,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
 
   <section class="statement reveal"><div class="scrim">
     <h2>OpenAPI, from types you already wrote.</h2>
-    <p class="small"><code>trails-tsc-views openapi</code> reads your routes and your controllers&rsquo; TypeScript types and writes an OpenAPI document to <code>tmp/openapi.json</code>, with no annotations to maintain. In development, <code>/trails/info/api</code> renders it. Add <code>--check</code> in CI to fail the build when the API changed and the document wasn&rsquo;t regenerated.</p>
+    <p class="small">The OpenAPI generator reads your routes and your controllers&rsquo; TypeScript types and writes an OpenAPI document to <code>tmp/openapi.json</code>, with no annotations to maintain. In development, <code>/trails/info/api</code> renders it. Run it with <code>--check</code> in CI to fail the build when the API changed and the document wasn&rsquo;t regenerated.</p>
   </div></section>
 
   <section class="cta reveal"><div class="scrim">
