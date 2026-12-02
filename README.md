@@ -12,7 +12,7 @@ The full Rails scaffold pipeline runs on it. `trails new` generates an app,
 tests, `db:migrate` builds the table, and `trails server` serves working CRUD
 pages: Rails' scaffold views in the generated layout, forms with CSRF
 protection, flash notices, validation errors, and view reloading in
-development. The model is typed from the schema by `trails-tsc`, and the
+development. The model is typed from the schema by `bin/trails build`, and the
 scaffold's functional tests, ported from Rails' templates, pass. The
 [quickstart](#quickstart) walks through all of it.
 
@@ -35,7 +35,7 @@ the contributor path, so CI can verify it against `main`.
 
 - [Quickstart](#quickstart), verified end to end on 2026-10-23
 - [Models: the ActiveRecord surface](#models-the-activerecord-surface)
-- [Typed models with `trails-tsc`](#typed-models-with-trails-tsc)
+- [Typed models with `bin/trails build`](#typed-models-with-bintrails-build)
 - [Packages](#packages)
 - [Status and parity snapshot](#status-and-parity-snapshot)
 - [Requirements](#requirements)
@@ -436,10 +436,11 @@ template comments and blank lines stripped:
 
 <!-- #endregion quickstart-page -->
 
-### 6. Type-check with `trails-tsc`
+### 6. Type-check with `bin/trails build`
 
-`pnpm build` runs `trails-tsc --schema db/schema.ts`, the schema-aware `tsc`.
-The model is typed from the schema with no `declare` lines. This file:
+`pnpm build` runs `bin/trails build`. It precompiles the views, writes the
+autoload manifests, and type-checks the app against `db/schema.ts`. The model
+is typed from the schema with no `declare` lines. This file:
 
 <!-- #region quickstart-typecheck -->
 
@@ -662,14 +663,16 @@ names (`ActiveRecord.protocolAdapters`). CI runs the ActiveRecord suite against
 SQLite, PostgreSQL and MySQL/MariaDB. The quickstart above was verified on
 SQLite only.
 
-## Typed models with `trails-tsc`
+## Typed models with `bin/trails build`
 
-`trails-tsc` ships in `@blazetrails/activerecord-cli`. It is a `tsc`
-replacement that reads `db/schema.ts` and each model's `static {}` block, and
-rewrites the model file in memory at type-check time. Attribute types come from
+`bin/trails build` type-checks a trails app. Its checker reads `db/schema.ts`
+and each model's `static {}` block, and rewrites the model file in memory at
+type-check time. Attribute types come from
 the schema, and association, scope and enum members come from the class body.
 So a model needs no hand-written `declare` lines. A generated app's `build`
-script already uses it (see [step 6](#6-type-check-with-trails-tsc)).
+script already runs it (see [step 6](#6-type-check-with-bintrails-build)).
+`bin/trails build --no-check` skips the type check, and `--watch` rebuilds the
+views and re-checks on change.
 
 What the schema-driven typing covers today, checked against the app above:
 
@@ -685,11 +688,15 @@ What the schema-driven typing covers today, checked against the app above:
   `statusPublishedBang()`, `Post.statusArchived()`), and enum scopes chain
   with other scopes.
 
-The `trails-tsc` language-service plugin in the generated `tsconfig.json` covers
+The language-service plugin in the generated `tsconfig.json` covers
 `.tse` views only. Editor support for model virtualization is not built yet.
 
-Outside a trailties app, dump the schema from a live database with
-`ar db:schema:dump`, then point `trails-tsc --schema db/schema.ts` at it. See
+### Standalone ActiveRecord
+
+A project that uses ActiveRecord without trailties has no `bin/trails`. It
+runs the same checker through the `trails-tsc` binary that
+`@blazetrails/activerecord-cli` ships: dump the schema from a live database
+with `ar db:schema:dump`, then point `trails-tsc --schema db/schema.ts` at it. See
 [packages/activerecord-cli](packages/activerecord-cli/README.md).
 
 ## Packages
@@ -703,7 +710,7 @@ The parity figures are in the [next section](#status-and-parity-snapshot).
 | `@blazetrails/activemodel`      | `activemodel`                      | Attributes and type casting, validations, callbacks, dirty tracking, errors, naming, serialization, `has_secure_password`. Near-complete.                                                                                                                                                                                                         |
 | `@blazetrails/arel`             | `activerecord/lib/arel`            | The SQL AST, managers and per-dialect visitors that ActiveRecord builds its queries with. Near-complete. Class names drive visitor dispatch, so do not minify them.                                                                                                                                                                               |
 | `@blazetrails/activesupport`    | `activesupport`                    | Inflector, core extensions, `HashWithIndifferentAccess`, callbacks, concerns, notifications, caching, message verifiers and encryptors, time zones, `Duration`, JSON, testing helpers. Broad and mostly complete.                                                                                                                                 |
-| `@blazetrails/activerecord-cli` | the `rails db:*` tasks, standalone | The `ar` CLI for using ActiveRecord without trailties: `ar new`, `generate:model` / `migration`, `db:*`, `console`, `runner`, `models:dump`, plus the `trails-tsc` binary. Works.                                                                                                                                                                 |
+| `@blazetrails/activerecord-cli` | the `rails db:*` tasks, standalone | The `ar` CLI for using ActiveRecord without trailties: `ar new`, `generate:model` / `migration`, `db:*`, `console`, `runner`, `models:dump`, plus the `trails-tsc` binary for a project with no `bin/trails`. Works.                                                                                                                              |
 | `@blazetrails/actionpack`       | `actionpack`                       | ActionDispatch (routing and Journey, request/response, middleware, cookies, sessions, CSP, integration testing) and ActionController (Metal, Base, API, parameters, rendering, filters, rescue). Runs the full scaffold request cycle: routing, sessions, flash, CSRF protection and strong parameters. Coverage is in the parity snapshot below. |
 | `@blazetrails/actionview`       | `actionview`                       | Template lookup and rendering, layouts, partials, and helpers (tag, URL, form, asset, text, number, date, sanitize). Templates are TSE, the trails analogue of ERB. Renders Rails' scaffold views, including `formWith` and its form builder. Coverage is in the parity snapshot below.                                                           |
 | `@blazetrails/trailties`        | `railties`                         | The `trails` CLI (`new`, `generate`, `server`, `db`, `routes`, `console`, `credentials`), application boot and initializers, engines, generators, the Vite-backed dev server. Generates and serves a complete scaffolded app.                                                                                                                     |
@@ -743,7 +750,7 @@ The parity figures are in the [next section](#status-and-parity-snapshot).
 | `@blazetrails/rackup`           | `rackup` gem                       | The `rackup` server command and handler lookup.                                                                                                                                                                                                                                                                                                   |
 | `@blazetrails/vitest-matchers`  | none                               | Vitest matchers for the Minitest assertions whose meaning turns on Ruby semantics (truthiness, `nil`).                                                                                                                                                                                                                                            |
 | `@blazetrails/tse-compiler`     | `erubi` gem                        | The TSE (Trails Server Embedded) template compiler: lexer, parser and JS emitter with source maps. Used by actionview and the view build.                                                                                                                                                                                                         |
-| `@blazetrails/trails-tsc`       | none                               | A TypeScript 5.9 compiler wrapper with a plugin host. Today it builds and type-checks `.tse` views (`trails-tsc-views`) and provides the views language-service plugin. The model `trails-tsc` binary lives in `activerecord-cli`.                                                                                                                |
+| `@blazetrails/trails-tsc`       | none                               | A TypeScript 5.9 compiler wrapper with a plugin host. It is the library behind `bin/trails build`: it builds and type-checks `.tse` views and provides the views language-service plugin. The standalone `trails-tsc` binary lives in `activerecord-cli`.                                                                                         |
 | `@blazetrails/html-sanitizer`   | `rails-html-sanitizer` gem         | `FullSanitizer`, `LinkSanitizer` and `SafeListSanitizer`, over `sanitize-html`. Small, and nothing in the workspace depends on it yet.                                                                                                                                                                                                            |
 | `@blazetrails/nokogiri`         | `nokogiri` gem (XML SAX only)      | The slice of Nokogiri's XML SAX parser that ActiveSupport's `XmlMini` needs, over `libxml2-wasm`. Small.                                                                                                                                                                                                                                          |
 | `@blazetrails/website`          | none                               | Private. The project website and docs site (SvelteKit + VitePress), including the guides linked above. Not a library.                                                                                                                                                                                                                             |

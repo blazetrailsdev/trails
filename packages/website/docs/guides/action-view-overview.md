@@ -96,7 +96,7 @@ written `xml.tagBang("constructor")`, Ruby's `tag!`.
 
 Rails compiles a template into a Ruby method the first time it is rendered.
 JavaScript cannot do that without `eval`, so trails compiles every `.tse` file
-ahead of time: `trails-tsc-views build` writes a type-checked module for each
+ahead of time: `bin/trails build` writes a type-checked module for each
 template into `.trails/views/`, and rendering loads it from there. A template
 with no built module raises `LoadError`. The ruling and the build pipeline are
 described in

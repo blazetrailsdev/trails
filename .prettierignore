@@ -86,3 +86,8 @@ packages/html-sanitizer/test/crass/css-parsing-tests/
 # CI re-runs the script and fails on any byte of drift.
 packages/mail/lib/parsers/*-parser.ts
 scripts/ci/ar-shard-durations.json
+
+# Written by the OpenAPI generator, and compared byte-for-byte by the example's
+# `check:openapi`.
+examples/homepage/openapi.json
+examples/homepage/app/javascript/api.generated.ts

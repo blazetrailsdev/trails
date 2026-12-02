@@ -239,8 +239,9 @@ await transaction(Post, async () => {
 
 ## Typed models: `trails-tsc`
 
-`trails-tsc` (shipped by `@blazetrails/activerecord-cli`) is a `tsc`
-replacement. It reads `db/schema.ts` and each model's `static {}` block, and
+`trails-tsc` (shipped by `@blazetrails/activerecord-cli`) is the type checker
+for a standalone ActiveRecord project; a trails app runs the same check through
+`bin/trails build`. It is a `tsc` replacement. It reads `db/schema.ts` and each model's `static {}` block, and
 rewrites the model in memory at type-check time, so a model needs no
 hand-written `declare` lines:
 

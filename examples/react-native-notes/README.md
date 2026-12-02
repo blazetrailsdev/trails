@@ -14,7 +14,9 @@ pnpm typecheck      # trails-tsc --schema db/schema.ts
 
 The device has no `db/migrate` to glob and no `trails db:migrate`, so `lib/database.ts` bundles each
 migration class and runs them through `Migrator` at startup. `db/schema.ts` is the schema dump the
-typecheck reads; nothing loads it at run time. `app/models/index.ts` sets each model as a top-level
+typecheck reads; nothing loads it at run time. The app is standalone ActiveRecord: it has no
+trailties and so no `bin/trails build`, and it type-checks with the `trails-tsc` binary that
+`@blazetrails/activerecord-cli` ships for such a project. `app/models/index.ts` sets each model as a top-level
 constant, which is what Zeitwerk does in a trails app, so association class names resolve.
 
 ## What has been verified
