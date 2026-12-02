@@ -1,5 +1,6 @@
 import { Autoload, extend, type Extended, type Logger } from "@blazetrails/activesupport";
-import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Base } from "./base.js";
 import type { Callbacks } from "./callbacks.js";
 import type { Collector } from "./collector.js";

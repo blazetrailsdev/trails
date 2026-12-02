@@ -1,16 +1,12 @@
-import {
-  Dir,
-  env as ENV,
-  exitBang,
-  File,
-  FileUtils,
-  Logger,
-  rbFBackquote,
-  setEnv,
-  StandardError,
-  STDOUT as $stdout,
-  TopLevel,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { Logger } from "@blazetrails/ruby-compat/logger";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { env as ENV, exitBang, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import type { Builder } from "./builder.js";
 import { CompatibilityCheck } from "./compatibility-check.js";

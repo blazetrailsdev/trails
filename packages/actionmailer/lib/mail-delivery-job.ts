@@ -1,6 +1,8 @@
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
 import { constantize } from "@blazetrails/activesupport";
-import { StandardError, rbFArray, rbFSend, rtest } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActionMailer } from "./namespaces.js";
 
 interface MailerClass {

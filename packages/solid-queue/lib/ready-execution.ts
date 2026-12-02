@@ -1,5 +1,6 @@
 import { SolidQueue } from "./solid-queue.js";
-import { constSet, valuesAt } from "@blazetrails/ruby-compat";
+import { valuesAt } from "@blazetrails/ruby-compat/hash";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { type Relation } from "@blazetrails/activerecord";
 import { indexBy } from "@blazetrails/activesupport";
 import { Execution } from "./execution.js";

@@ -3,7 +3,7 @@
  *
  * Counts, per package and per rule in {@link RULES}, the ESLint findings, and
  * fails when a package is above its committed mark in
- * `promise-count-mark.json`. `eslint.config.mjs` holds both rules at `warn`
+ * `promise-count-mark.json`. `eslint.config.mjs` holds the rules at `warn`
  * repo-wide, so a package with findings lints clean; this gate is what makes a
  * new finding red.
  *
@@ -38,6 +38,7 @@ export const RULES = [
   "blazetrails/constructor-creates-no-promise",
   "blazetrails/no-swallowed-rejection",
   "blazetrails/no-floating-maybe-promise",
+  "@typescript-eslint/no-misused-promises",
 ] as const;
 
 /** Findings per rule, per package (`packages/<name>` is `<name>`; `scripts` is `scripts`). */

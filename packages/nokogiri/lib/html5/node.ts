@@ -1,4 +1,4 @@
-import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, html, parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 import { Attr } from "../xml/attr.js";
 import { Namespace } from "../xml/namespace.js";
@@ -8,6 +8,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import * as Searchable from "../xml/searchable.js";
@@ -20,6 +21,8 @@ type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
 type Parse5Attr = DefaultTreeAdapterMap["element"]["attrs"][number];
 
 const pointerIds = new WeakMap<object, number>();
+const FOREIGN_PREFIXES: Record<string, string> = { [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" };
+const foreignNamespaces = new WeakMap<object, Record<string, Namespace>>();
 let lastPointerId = 0;
 
 /** @noRailsEquivalent PERMANENT */
@@ -53,6 +56,7 @@ export class Node extends XmlNode {
     document: unknown = null,
   ) {
     super(_node, document);
+    if (document !== null) (document as Document).decorate(this);
   }
 
   get pointerId(): number {
@@ -340,9 +344,19 @@ export class Node extends XmlNode {
     if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
     const colon = n.tagName?.indexOf(":") ?? -1;
     const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
-    return (
-      this.namespaceScopes.find((ns) => ns.prefix === prefix && ns.href === n.namespaceURI) ?? null
+    const declared = this.namespaceScopes.find(
+      (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
     );
+    if (declared !== undefined) return declared;
+    const foreign = FOREIGN_PREFIXES[n.namespaceURI];
+    if (foreign === undefined) return null;
+    const doc = this.document as object;
+    let seated = foreignNamespaces.get(doc);
+    if (seated === undefined) foreignNamespaces.set(doc, (seated = {}));
+    return (seated[foreign] ??= new Namespace(
+      { prefix: foreign, href: n.namespaceURI },
+      this.document,
+    ));
   }
 
   set namespace(ns: Namespace | null) {
@@ -386,29 +400,6 @@ export class Node extends XmlNode {
         new Namespace({ owner: this, prefix: match[1] ?? null, href: attr.value }, this.document),
       ];
     });
-  }
-
-  get namespaceScopes(): Namespace[] {
-    const scopes: Namespace[] = [];
-    const seen = new Set<string | null>();
-    for (const node of [this, ...this.ancestors().toA()]) {
-      if (!node.isElement()) continue;
-      for (const ns of node.namespaceDefinitions) {
-        if (seen.has(ns.prefix)) continue;
-        seen.add(ns.prefix);
-        scopes.push(ns);
-      }
-    }
-    return scopes;
-  }
-
-  get namespaces(): Record<string, string> {
-    return this.namespaceScopes.reduce<Record<string, string>>((hash, ns) => {
-      const prefix = ns.prefix;
-      const key = prefix != null ? `xmlns:${prefix}` : "xmlns";
-      hash[key] = ns.href;
-      return hash;
-    }, {});
   }
 
   get nextSibling(): Node | null {

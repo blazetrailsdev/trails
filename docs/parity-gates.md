@@ -268,8 +268,10 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    `blazetrails/no-swallowed-rejection` and
    `blazetrails/no-floating-maybe-promise` findings (the last is a dropped
    call typed with a thenable union member, such as `PromiseLike<void> | void`,
-   which upstream skips), against
-   `scripts/parity/promise-count-mark.json`. All four rules are `warn` in
+   which upstream skips), and the `@typescript-eslint/no-misused-promises`
+   findings (RFC 0269: an async function handed to a void-returning slot, a
+   promise in a condition, a promise spread into an object), against
+   `scripts/parity/promise-count-mark.json`. All five rules are `warn` in
    `eslint.config.mjs`; this gate is what reds. It is **only-shrink** with no
    reseed: a package absent from the mark is held at 0, a finding converges by
    awaiting, returning or handing the promise to a `Thread` (async

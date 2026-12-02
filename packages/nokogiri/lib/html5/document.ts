@@ -7,6 +7,7 @@ import { childNodes, Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
+import { XmlDocument } from "../xml/document.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
@@ -18,6 +19,8 @@ export const QuirksMode = {
 
 export class Document extends Node {
   declare document: Document;
+  declare decorators: XmlDocument["decorators"];
+  declare decorate: XmlDocument["decorate"];
 
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = ["//"];
   static readonly NCNAME_START_CHAR = "A-Za-z_";
@@ -58,6 +61,34 @@ export class Document extends Node {
     }
 
     return this.doParse(stringOrIo, url, encoding, options);
+  }
+
+  static readIo(
+    io: Readable,
+    url: string | null = null,
+    encoding: string | null = null,
+    options: { url?: string | null; encoding?: string | null; [key: string]: unknown } = {},
+  ): Document {
+    ({ url = url, encoding = encoding, ...options } = options);
+    if (!rbObjRespondTo(io, "read")) {
+      throw new ArgumentError("io object doesn't respond to :read");
+    }
+
+    return this.doParse(io, url, encoding, options);
+  }
+
+  static readMemory(
+    string: string,
+    url: string | null = null,
+    encoding: string | null = null,
+    options: { url?: string | null; encoding?: string | null; [key: string]: unknown } = {},
+  ): Document {
+    ({ url = url, encoding = encoding, ...options } = options);
+    if (!rbObjRespondTo(string, "toStr")) {
+      throw new ArgumentError("string object doesn't respond to :to_str");
+    }
+
+    return this.doParse(string, url, encoding, options);
   }
 
   /** @internal */
@@ -166,6 +197,9 @@ export class Document extends Node {
     );
   }
 }
+
+Document.prototype.decorators = XmlDocument.prototype.decorators;
+Document.prototype.decorate = XmlDocument.prototype.decorate;
 
 HTML5.Document = Document;
 HTML5.QuirksMode = QuirksMode;

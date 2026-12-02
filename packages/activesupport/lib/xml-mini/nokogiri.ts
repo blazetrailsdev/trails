@@ -77,7 +77,7 @@ export function parse(data: string | StringIO | null | undefined): XmlHash {
   if (data.isEof()) {
     return {};
   } else {
-    const doc = Nokogiri.parseXml(data);
+    const doc = Nokogiri.XML(data);
     try {
       if (doc.errors.length > 0) {
         throw doc.errors[0];

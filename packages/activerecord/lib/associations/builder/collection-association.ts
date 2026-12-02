@@ -107,13 +107,8 @@ export class CollectionAssociation extends Association {
 
   /** @inventedArm if — PERMANENT */
   static override defineWriters(mixin: Module, name: string): void {
-    mixin.defineMethod(`${name}=`, function (this: SyncAssignmentHost, value: unknown) {
-      const association = this.association(name);
-      if (this[assigningSynchronously]) {
-        return association.syncWrite(value);
-      }
-      return association.writer(value);
-    });
+    super.defineWriters(mixin, name);
+
     mixin.defineMethod(`${idsName(name)}=`, function (this: SyncAssignmentHost, value: unknown) {
       const association = this.association(name);
       if (this[assigningSynchronously]) {

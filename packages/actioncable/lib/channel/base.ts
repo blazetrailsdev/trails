@@ -12,17 +12,17 @@ import {
   type Included,
   withIndifferentAccess,
 } from "@blazetrails/activesupport";
+import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
+import { except } from "@blazetrails/ruby-compat/hash";
+import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import {
-  AtomicFixnum,
-  except,
-  publicInstanceMethods,
   rbFSend,
   rbInspect,
   rbObjClass,
   rbObjClassname,
-  rbObjMethod,
   toS,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
 import { INTERNAL } from "../action-cable.js";
 import { Channel } from "../namespaces.js";
 import { Broadcasting, type ClassMethods as BroadcastingClassMethods } from "./broadcasting.js";

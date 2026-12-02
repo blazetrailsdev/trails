@@ -1,5 +1,7 @@
 import { isPresent } from "@blazetrails/activesupport";
-import { chomp, stringSplit, strip } from "@blazetrails/ruby-compat";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { ActionMailer } from "./namespaces.js";
 
 interface MailHelperHost {

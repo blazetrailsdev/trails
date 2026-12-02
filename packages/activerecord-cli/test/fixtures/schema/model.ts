@@ -1,4 +1,1 @@
-export class Base {
-  [key: string]: unknown;
-  static attribute(_name: string, _type: string): void {}
-}
+export { Base } from "../packages/activerecord/lib/base.js";

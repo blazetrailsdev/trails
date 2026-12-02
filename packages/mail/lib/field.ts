@@ -1,32 +1,28 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { cmp, type Comparable } from "@blazetrails/ruby-compat/comparable";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import {
-  ArgumentError,
-  byteslice,
-  casecmp,
-  cmp,
-  type Comparable,
-  Encoding,
-  forceEncoding,
-  PROTOCOL_PROBES,
-  Range,
   rbFSend,
   rbInspect,
   rbModName,
   rbObjAsString,
-  rbObjDup,
   rbObjId,
   rbObjInstanceVariables,
   rbObjIvarGet,
   rbObjRespondTo,
-  rstrip,
-  StandardError,
-  strip,
-  stringSplit,
-  warn,
-  binaryBytes,
-  rbObjEncoding,
-  binaryString,
-  fetch,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
+import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { rstrip, strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import * as Constants from "./constants.js";
 import type { CommonField } from "./fields/common-field.js";
 import { Mail } from "./mail.js";

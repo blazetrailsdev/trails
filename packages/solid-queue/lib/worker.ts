@@ -1,5 +1,6 @@
 import { include, minutes } from "@blazetrails/activesupport";
-import { rbFArray, constSet } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Configuration } from "./configuration.js";
 import {
   LifecycleHooks,

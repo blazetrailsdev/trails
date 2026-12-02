@@ -44,7 +44,14 @@ describe("HasOnePersistedSetterThrows", () => {
     const account = await Account.create({ credit_limit: 1000 });
     expect(() => {
       firm.account = account;
-    }).toThrow(TypeError);
+    }).toThrow(/account= cannot assign this attribute synchronously/);
+  });
+
+  it("assigning the property on an unpersisted owner replaces in memory", async () => {
+    const account = new Account({ credit_limit: 1000 });
+    const firm = new Firm({ name: "GlobalMegaCorp" }) as unknown as HasOneOwner;
+    firm.account = account;
+    expect(await firm.account).toBe(account);
   });
 
   it("mass-assignment raises the type mismatch before the persisted-owner throw", async () => {

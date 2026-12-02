@@ -1,4 +1,5 @@
-import { rbProcCall, type FixedThreadPool } from "@blazetrails/ruby-compat";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import type { FixedThreadPool } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { Entry } from "../entry.js";
 import { Record } from "../record.js";
 import { SolidCache } from "../solid-cache.js";

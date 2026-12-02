@@ -1,6 +1,6 @@
 import { Base, type AdapterServer } from "./base.js";
 import { SubscriberMap } from "./subscriber-map.js";
-import type { Monitor } from "@blazetrails/ruby-compat";
+import type { Monitor } from "@blazetrails/ruby-compat/monitor";
 
 type Callback = (message: unknown) => unknown;
 

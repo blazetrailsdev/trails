@@ -1,5 +1,6 @@
 import { ActiveSupportJSON, Notifications, truncate } from "@blazetrails/activesupport";
-import { defineModule, rbInspect } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 
 interface Coder {
   encode(message: unknown): unknown;

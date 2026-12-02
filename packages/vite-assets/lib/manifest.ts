@@ -1,4 +1,7 @@
-import { ArgumentError, File, fetch, Mutex } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import type { Config } from "./config.js";
 import type { Builder } from "./builder.js";
 import { MissingEntrypointError } from "./missing-entrypoint-error.js";

@@ -1,14 +1,11 @@
 import { TopLevel } from "@blazetrails/activesupport";
 import "@blazetrails/pg";
 import { prepend } from "@blazetrails/ruby-compat/include";
-import {
-  OpenSSL,
-  Queue,
-  RuntimeError,
-  Thread,
-  kernelCatch,
-  kernelThrow,
-} from "@blazetrails/ruby-compat";
+import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { StreamEventLoop } from "../connection/stream-event-loop.js";
 import { SubscriptionAdapter } from "../namespaces.js";
 import { Base } from "./base.js";

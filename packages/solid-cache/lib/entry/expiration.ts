@@ -1,5 +1,7 @@
 import { Concern, extend, seconds } from "@blazetrails/activesupport";
-import { ARRAY_METHOD_TABLE, classModule, cmp } from "@blazetrails/ruby-compat";
+import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Entry } from "../entry.js";
 
 type MaxOptions = { maxAge: unknown; maxEntries: unknown; maxSize: unknown };

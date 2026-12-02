@@ -1,5 +1,5 @@
 import { isBlank } from "@blazetrails/activesupport";
-import { Base64 } from "@blazetrails/ruby-compat";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
 import type { Message, Part } from "@blazetrails/mail";
 import { ActionMailer } from "./namespaces.js";
 

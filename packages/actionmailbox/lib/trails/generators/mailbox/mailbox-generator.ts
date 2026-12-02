@@ -1,4 +1,4 @@
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { dasherize } from "@blazetrails/activesupport";
 import { NamedBase } from "@blazetrails/trailties/generators";
 

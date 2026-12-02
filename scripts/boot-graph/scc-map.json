@@ -2033,6 +2033,10 @@
       "module": "object.js",
       "scc": 0
     },
+    "RUBY_DESCRIPTION": {
+      "module": "ruby-platform.js",
+      "scc": null
+    },
     "RUBY_ENGINE": {
       "module": "ruby-platform.js",
       "scc": null
@@ -2092,6 +2096,10 @@
     "setExitCode": {
       "module": "process-adapter.js",
       "scc": 0
+    },
+    "setFileEvaluation": {
+      "module": "load.js",
+      "scc": null
     },
     "setLoadImporter": {
       "module": "load.js",

@@ -1,4 +1,5 @@
-import { lessThan, rbObjAsString } from "@blazetrails/ruby-compat";
+import { lessThan } from "@blazetrails/ruby-compat/comparable";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Field } from "./field.js";
 
 export class FieldList extends Array<Field> {

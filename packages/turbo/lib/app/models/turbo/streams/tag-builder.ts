@@ -1,5 +1,6 @@
 import { runLoadHooks, type SafeBuffer } from "@blazetrails/activesupport";
-import { include, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "../../../../turbo-trails.js";
 import { ActionHelper } from "../../../helpers/turbo/streams/action-helper.js";
 

@@ -1,5 +1,9 @@
 import { DSL, Task } from "@blazetrails/rake";
-import { File, RbConfig, STDOUT as $stdout, TopLevel, block } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { Manifest } from "../manifest.js";
 import { Stimulus } from "../stimulus-trails.js";

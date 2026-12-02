@@ -234,7 +234,7 @@ a genuine gap:
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `HTML5` (only in: `html5.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
-  - `libxml2_using_system?`, `to_markdown` (only in: `version/info.rb`)
+  - `libxml2_using_system?` (only in: `version/info.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `Reader` (only in: `xml.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.

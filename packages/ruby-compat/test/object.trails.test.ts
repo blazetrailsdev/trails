@@ -801,6 +801,62 @@ describe("rbFSend", () => {
   });
 });
 
+describe("rbFSend to an accessor reader", () => {
+  it("serves a repeated reader send, and still reads an own property over it", () => {
+    class Book {
+      get title(): string {
+        return "inherited";
+      }
+    }
+    const book = new Book();
+    expect(rbFSend(book, "title")).toBe("inherited");
+    expect(rbFSend(book, "title")).toBe("inherited");
+    const own = Object.defineProperty(new Book(), "title", { value: "own" });
+    expect(rbFSend(own, "title")).toBe("own");
+    expect(() => rbFSend(book, "title", 1)).toThrow(/wrong number of arguments/);
+  });
+
+  it("raises what the reader raises, on the first send and on a repeated one", () => {
+    const error = new Error("boom");
+    class Book {
+      get title(): string {
+        throw error;
+      }
+    }
+    const book = new Book();
+    expect(() => rbFSend(book, "title")).toThrow(error);
+    expect(() => rbFSend(book, "title")).toThrow(error);
+  });
+
+  it("sends to the method a later define_method seats over a reader", () => {
+    class Book {
+      get title(): string {
+        return "reader";
+      }
+    }
+    const book = new Book();
+    expect(rbFSend(book, "title")).toBe("reader");
+    expect(rbFSend(book, "title")).toBe("reader");
+    rbModDefineMethod(Book, "title", (suffix: string = "") => `method${suffix}`);
+    expect(rbFSend(book, "title")).toBe("method");
+    expect(rbFSend(book, "title", "!")).toBe("method!");
+  });
+
+  it("reads the reader a later define_method seats", () => {
+    class Book {
+      get title(): string {
+        return "first";
+      }
+    }
+    class Novel extends Book {}
+    const novel = new Novel();
+    expect(rbFSend(novel, "title")).toBe("first");
+    expect(rbFSend(novel, "title")).toBe("first");
+    rbModDefineMethod(Novel, "title", { get: () => "second" });
+    expect(rbFSend(novel, "title")).toBe("second");
+  });
+});
+
 describe("rbProcCall", () => {
   it("applies a proc to the arguments", () => {
     expect(rbProcCall((a: number, b: number) => a + b, 1, 2)).toBe(3);
@@ -979,6 +1035,51 @@ describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
 });
 
 describe("rbObjIsKindOf", () => {
+  it("answers an instance of a class whose Symbol.hasInstance asks rbObjIsKindOf", () => {
+    class Hooked {
+      static [Symbol.hasInstance](other: unknown): boolean {
+        return rbObjIsKindOf(other, this);
+      }
+    }
+    class Sub extends Hooked {}
+    expect(rbObjIsKindOf(new Sub(), Hooked)).toBe(true);
+    expect(rbObjIsKindOf({}, Hooked)).toBe(false);
+    expect(rbObjClass(new Sub())).toBe(Sub);
+  });
+
+  it("answers a core seat by the class rbObjClass names, not by its JS prototype", () => {
+    class Stamp extends Date {}
+    expect(rbObjIsKindOf(new Date(0), Date)).toBe(false);
+    expect(rbObjIsKindOf(new Stamp(0), Date)).toBe(true);
+    expect(rbObjIsKindOf(new Uint8Array(1), Uint8Array)).toBe(false);
+    expect(rbObjIsKindOf(new Uint8Array(1), rbCString)).toBe(true);
+    expect(rbObjIsKindOf([1], Array)).toBe(true);
+    expect(rbObjIsKindOf({}, Object)).toBe(true);
+    expect(rbObjIsKindOf(new Hash(), Map)).toBe(true);
+  });
+
+  it("is false against a function with no prototype of its own", () => {
+    class Plain {}
+    expect(rbObjIsKindOf(new Plain(), () => {})).toBe(false);
+    expect(rbObjIsKindOf(new Plain(), async () => {})).toBe(false);
+    expect(rbObjIsKindOf(new Plain(), { method() {} }.method)).toBe(false);
+  });
+
+  it("classes a Hash, a module object, a singleton-classed object and a core seat as before", () => {
+    class Plain {}
+    const plain = new Plain();
+    rbObjSingletonClass(plain);
+    expect(rbObjClass(plain)).toBe(Plain);
+    expect(rbObjClass(new Hash())).toBe(Hash);
+    expect(rbObjClass({})).toBe(Hash);
+    expect(rbObjClass(defineModule({}))).toBe(rbCModule);
+    expect(rbObjClass([])).toBe(Array);
+    expect(rbObjClass(new Map())).toBe(Map);
+    expect(rbObjClass(/x/)).toBe(RegExp);
+    expect(rbObjClass(new Uint8Array(1))).toBe(rbCString);
+    expect(rbObjClass(Object.create(Plain.prototype))).toBe(Plain);
+  });
+
   it("answers through the class, its superclasses and its included modules", () => {
     class Base {}
     class Sub extends Base {}
@@ -1285,6 +1386,19 @@ describe("isNil", () => {
     expect(isNil("")).toBe(false);
     expect(isNil(false)).toBe(false);
     expect(isNil({})).toBe(false);
+  });
+
+  it("is false for an instance whose class defines no nil?", () => {
+    expect(isNil(new (class {})())).toBe(false);
+    expect(
+      isNil(
+        new (class {
+          isNil(): boolean {
+            return true;
+          }
+        })(),
+      ),
+    ).toBe(true);
   });
 
   it("answers through the receiver's own nil?", () => {

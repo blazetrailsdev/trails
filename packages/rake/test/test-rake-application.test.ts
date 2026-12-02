@@ -162,7 +162,7 @@ describe("TestRakeApplication", () => {
   });
 
   it("load from system rakefile", async () => {
-    const systemDir = await rakeSystemDir();
+    await rakeSystemDir();
 
     await app.handleOptions([]);
     app.options.silent = true;
@@ -170,7 +170,7 @@ describe("TestRakeApplication", () => {
     app.options.rakelib = [];
     await app.loadRakefile();
 
-    expect(app.systemDir()).toBe(systemDir);
+    expect(app.systemDir()).toBe("system");
     expect(app.rakefile).toBeNull();
   });
 

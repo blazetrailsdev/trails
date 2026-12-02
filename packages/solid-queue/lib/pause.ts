@@ -1,5 +1,5 @@
 import { SolidQueue } from "./solid-queue.js";
-import { constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Record } from "./record.js";
 
 export class Pause extends Record {

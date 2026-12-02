@@ -1583,8 +1583,6 @@ export class Base extends Model {
     | (abstract new (...args: never[]) => unknown)
     | null;
   declare destroyAssociationAsyncJob: string | (abstract new (...args: never[]) => unknown) | null;
-  /** @internal */
-  declare _afterCommitJobs: Array<[unknown, Record<string, unknown>]>;
 
   declare static destroyAssociationAsyncBatchSize: number | null;
 
@@ -1785,6 +1783,7 @@ export class Base extends Model {
 ActiveRecord.Base = Base;
 rbDeclareIvar({ prototype: Base }, "@attribute_names", "_attributeNames");
 rbDeclareIvar({ prototype: Base }, "@generated_relation_methods", "_generatedRelationMethods");
+rbDeclareIvar({ prototype: Base }, "@_returning_columns_for_insert", "__returningColumnsForInsert");
 
 export type SerializedJsonRecord<S, O> = {
   typed: Serialization.RootedJson<S, O>;

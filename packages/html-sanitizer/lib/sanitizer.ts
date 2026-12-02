@@ -1,10 +1,9 @@
 import * as Nokogiri from "@blazetrails/nokogiri";
 import { NotImplementedError } from "@blazetrails/ruby-compat";
 import { extend } from "@blazetrails/ruby-compat/include";
-import type { Html5DocumentFragment } from "@blazetrails/nokogiri";
 import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";
-import { ScrubBehavior } from "./loofah/concerns.js";
+import type { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 import { Scrub } from "./loofah/html5/scrub.js";
 import type { Scrubber } from "./loofah/scrubber.js";
 import { PermitScrubber, TargetScrubber, TextOnlyScrubber } from "./scrubbers.js";
@@ -100,10 +99,7 @@ export class HTML4FullSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang.call(
-      fragment,
-      new TextOnlyScrubber(),
-    ) as Html5DocumentFragment;
+    return fragment.scrubBang(new TextOnlyScrubber());
   }
 
   /** @internal */
@@ -136,7 +132,7 @@ export class HTML4LinkSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang.call(fragment, this.linkScrubber) as Html5DocumentFragment;
+    return fragment.scrubBang(this.linkScrubber);
   }
 
   /** @internal */
@@ -176,14 +172,14 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   scrub(fragment: Html5DocumentFragment, options: SanitizeOptions = {}): Html5DocumentFragment {
     const scrubber = options.scrubber;
     if (scrubber) {
-      return ScrubBehavior.Node.scrubBang.call(fragment, scrubber) as Html5DocumentFragment;
+      return fragment.scrubBang(scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
       const permitScrubber = new PermitScrubber({ prune: this.prune });
       permitScrubber.tags = this.allowedTags(options);
       permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang.call(fragment, permitScrubber) as Html5DocumentFragment;
+      return fragment.scrubBang(permitScrubber);
     } else {
-      return ScrubBehavior.Node.scrubBang.call(fragment, "strip") as Html5DocumentFragment;
+      return fragment.scrubBang("strip");
     }
   }
 
@@ -245,10 +241,7 @@ export class HTML5FullSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang.call(
-      fragment,
-      new TextOnlyScrubber(),
-    ) as Html5DocumentFragment;
+    return fragment.scrubBang(new TextOnlyScrubber());
   }
 
   /** @internal */
@@ -281,7 +274,7 @@ export class HTML5LinkSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang.call(fragment, this.linkScrubber) as Html5DocumentFragment;
+    return fragment.scrubBang(this.linkScrubber);
   }
 
   /** @internal */
@@ -321,14 +314,14 @@ export class HTML5SafeListSanitizer extends Sanitizer {
   scrub(fragment: Html5DocumentFragment, options: SanitizeOptions = {}): Html5DocumentFragment {
     const scrubber = options.scrubber;
     if (scrubber) {
-      return ScrubBehavior.Node.scrubBang.call(fragment, scrubber) as Html5DocumentFragment;
+      return fragment.scrubBang(scrubber);
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
       const permitScrubber = new PermitScrubber({ prune: this.prune });
       permitScrubber.tags = this.allowedTags(options);
       permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang.call(fragment, permitScrubber) as Html5DocumentFragment;
+      return fragment.scrubBang(permitScrubber);
     } else {
-      return ScrubBehavior.Node.scrubBang.call(fragment, "strip") as Html5DocumentFragment;
+      return fragment.scrubBang("strip");
     }
   }
 

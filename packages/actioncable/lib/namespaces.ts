@@ -21,7 +21,8 @@ import type {
   TestConnection,
 } from "./connection/test-case.js";
 import type { TestHelper } from "./test-helper.js";
-import { rbDeclareIvar, TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel, rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 
 type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 

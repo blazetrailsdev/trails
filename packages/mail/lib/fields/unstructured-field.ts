@@ -1,16 +1,15 @@
+import { pack } from "@blazetrails/ruby-compat/array";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import {
-  Encoding,
   forceEncoding,
   isAsciiOnly,
   isValidEncoding,
-  pack,
-  rbObjAsString,
-  rbObjDup,
   rbObjEncoding,
-  stringSplit,
-  binaryBytes,
-  binaryString,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/string/force-encoding";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import * as Constants from "../constants.js";
 import { Encodings } from "../encodings.js";
 import { Utilities } from "../utilities.js";

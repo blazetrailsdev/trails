@@ -1,4 +1,6 @@
-import { binaryBytes, binaryString, rbObjAsString, stringSplit } from "@blazetrails/ruby-compat";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import * as Constants from "./constants.js";
 import type { ContentDispositionField } from "./fields/content-disposition-field.js";
 import type { Field } from "./field.js";

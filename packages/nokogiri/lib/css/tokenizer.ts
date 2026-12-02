@@ -16,6 +16,7 @@ const string = (q: string, name: string) =>
 
 export class Tokenizer {
   lineno = 1;
+  readonly filename: string | null = null;
   state: string | null = null;
   /** @internal */
   _ss!: StringScanner;
@@ -28,6 +29,11 @@ export class Tokenizer {
 
   action<T>(block: () => T): T {
     return block();
+  }
+
+  scan(str: string): unknown {
+    this.scanSetup(str);
+    return (this as unknown as { doParse(): unknown }).doParse();
   }
 
   nextToken(): [string, string] | undefined {

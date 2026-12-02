@@ -135,10 +135,51 @@ describe("activerecord-cli ts-plugin inputs", () => {
 });
 
 describe("activerecord-cli ts-plugin registry", () => {
+  it("virtualizes only the model beside a controller, a job and a mailer", () => {
+    const record = 'import { ApplicationRecord } from "./application-record.js";\n';
+    const files = new Map([
+      [
+        "/app/app/controllers/application-controller.ts",
+        'import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {}\n',
+      ],
+      [
+        "/app/app/jobs/application-job.ts",
+        'import { ActiveJob } from "@blazetrails/activejob";\nexport class ApplicationJob extends ActiveJob.Base {}\n',
+      ],
+      [
+        "/app/app/mailers/application-mailer.ts",
+        'import { Base } from "@blazetrails/actionmailer";\nexport class ApplicationMailer extends Base {}\n',
+      ],
+      ["/app/lib/base.ts", "export class Base {}\nexport class Plain extends Base {}\n"],
+      [
+        "/app/app/models/application-record.ts",
+        'import { ActiveRecord } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends ActiveRecord.Base {}\n',
+      ],
+      ["/app/app/models/post.ts", `${record}export class Post extends ApplicationRecord {}\n`],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    expect([...plugin.models].sort()).toEqual([
+      "/app/app/models/application-record.ts",
+      "/app/app/models/post.ts",
+    ]);
+    const virtualized = [...files].filter(([file, text]) => plugin.virtualize(file, text) !== null);
+    expect(virtualized.map(([file]) => file)).toEqual(["/app/app/models/post.ts"]);
+  });
+
   it("keeps both files when two declare a model class of the same name", () => {
     const files = new Map([
-      ["/app/app/models/admin/post.ts", "export class Post extends Base {}\n"],
-      ["/app/app/models/post.ts", "export class Post extends Base {}\n"],
+      [
+        "/app/app/models/admin/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      ],
+      [
+        "/app/app/models/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      ],
       ["/app/lib/post.ts", "export class Post extends Helper {}\n"],
     ]);
     expect([...appModelsPlugin(ts, files).models].sort()).toEqual([
@@ -155,7 +196,7 @@ describe("activerecord-cli ts-plugin positions", () => {
     .replace(
       "extends ApplicationRecord {\n",
       "extends ApplicationRecord {\n  declare nickname: string;\n",
-    )}export const broken: number = "x";\n`;
+    )}export const broken: number = "x";\nexport const   spaced = 1;\nexport const fixed = brokn;\n`;
 
   function service(): ts.LanguageService {
     const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
@@ -205,5 +246,41 @@ describe("activerecord-cli ts-plugin positions", () => {
     expect(ls.getQuickInfoAtPosition(user, boundary)?.textSpan.start).toBe(boundary);
     const renames = ls.findRenameLocations(user, userText.indexOf("broken"), false, false, {});
     expect(renames?.map((r) => r.textSpan.start)).toEqual([userText.indexOf("broken")]);
+  });
+
+  it("maps a formatting edit and a code fix below the inserted declarations to the source", () => {
+    const ls = service();
+    const options = ts.getDefaultFormatCodeSettings("\n");
+    const spaced = userText.indexOf("   spaced");
+    const edits = ls.getFormattingEditsForDocument(user, options);
+    expect(edits).toContainEqual({ span: { start: spaced, length: 3 }, newText: " " });
+    expect(edits.every((e) => e.span.start + e.span.length <= userText.length)).toBe(true);
+    expect(
+      ls.getFormattingEditsForRange(user, spaced, spaced + "   spaced = 1;".length, options),
+    ).toEqual([{ span: { start: spaced, length: 3 }, newText: " " }]);
+
+    const brokn = userText.indexOf("brokn");
+    const fixes = ls.getCodeFixesAtPosition(user, brokn, brokn + 5, [2552], options, {});
+    expect(fixes.map((f) => f.changes[0].textChanges)).toContainEqual([
+      { span: { start: brokn, length: 5 }, newText: "broken" },
+    ]);
+
+    const tree = ls.getNavigationTree(user);
+    const names = (item: ts.NavigationTree): string[] => [
+      item.text,
+      ...(item.childItems ?? []).flatMap(names),
+    ];
+    expect(names(tree)).toContain("nickname");
+    const within = (item: ts.NavigationTree): boolean =>
+      item.spans.every((s) => s.start + s.length <= userText.length) &&
+      (item.childItems ?? []).every(within);
+    expect(within(tree)).toBe(true);
+    const klass = tree.childItems?.find((c) => c.text === "User");
+    expect(klass?.nameSpan?.start).toBe(userText.indexOf("User extends"));
+    const all = { start: 0, length: userText.length };
+    const { spans } = ls.getEncodedSyntacticClassifications(user, all);
+    const starts = spans.filter((_, i) => i % 3 === 0);
+    expect(starts).toContain(brokn);
+    expect(starts.every((start) => start <= userText.length)).toBe(true);
   });
 });

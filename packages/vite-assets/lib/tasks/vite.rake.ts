@@ -1,5 +1,6 @@
 import { DSL, Task } from "@blazetrails/rake";
-import { ARGV, block, env as ENV, setEnv } from "@blazetrails/ruby-compat";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { ARGV, env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { ViteAssets } from "../vite-assets.js";
 

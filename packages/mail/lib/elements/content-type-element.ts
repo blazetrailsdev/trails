@@ -1,4 +1,4 @@
-import { binaryString } from "@blazetrails/ruby-compat";
+import { binaryString } from "@blazetrails/ruby-compat/io";
 import { ContentTypeParser } from "../parsers/content-type-parser.js";
 
 export class ContentTypeElement {

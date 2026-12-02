@@ -1,4 +1,6 @@
-import { rbFArray, Pathname, block as rbBlock } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Magic, type MagicMatch } from "./magic.js";
 import { Marcel as MarcelSeat } from "./namespaces.js";
 import { TYPE_EXTS, TYPE_PARENTS } from "./tables.js";

@@ -2,7 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { CollectionAssociation } from "../../../lib/associations/collection-association.js";
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
@@ -107,10 +107,6 @@ describe("DJAS routing widening — sourceType + polymorphic source", () => {
     ).dropTable("rw_other_origins", "rw_members", "rw_comments", "rw_authors", {
       ifExists: true,
     });
-  });
-
-  afterEach(() => {
-    Notifications.unsubscribeAll();
   });
 
   it("routes through DJAS (no JOIN emitted) and filters by source_type", async () => {

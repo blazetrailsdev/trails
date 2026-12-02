@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { Notifications } from "@blazetrails/activesupport";
 import { leaseMysqlAdapter, Mysql2Adapter, MYSQL_TEST_URL } from "./test-helper.js";
 import {
   NoDatabaseError,
@@ -22,7 +21,6 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
   });
   afterEach(async () => {
     vi.restoreAllMocks();
-    Notifications.unsubscribeAll();
     clearVersionCache(adapter);
     await adapter.verifyBang();
   });

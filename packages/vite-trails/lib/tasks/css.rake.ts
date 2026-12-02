@@ -1,5 +1,8 @@
 import { DSL } from "@blazetrails/rake";
-import { block, File, STDOUT as $stdout, TopLevel } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 
 const STYLESHEETS: Record<string, [string, string, string]> = {

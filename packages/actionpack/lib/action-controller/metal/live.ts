@@ -90,7 +90,7 @@ export class Buffer extends ResponseBuffer<Queue<string | null>> {
     return this.write(string.endsWith("\n") ? string : `${string}\n`);
   }
 
-  override async close(): Promise<void> {
+  override close(): void {
     super.close();
     this._buf.close();
   }

@@ -5,7 +5,7 @@ schema-parity tooling.
 
 - `sources.ts` — declarative registry. Single source of truth for which
   gems we mirror and at what version.
-- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.1.14/`,
+- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.2.8/`,
   `ruby/v3.3.11/`, …) are gitignored shallow clones of the upstream repo at
   the pinned tag. The version directory is `versionDir(ref)` in `sources.ts`
   — the tag with `_` normalized to `.`, so MRI's `v3_3_11` lands at
@@ -65,12 +65,12 @@ sparse checkout is needed, so `fetch.ts` is unchanged.
 ## `vendor/rack-session/` — the Rack::Session anchor
 
 Rack 3 moved `Rack::Session` out of Rack into its own gem, so `vendor/rack`
-(pinned at `v3.1.14`) has no `lib/rack/session/` and `packages/rack` correctly
+(pinned at `v3.2.8`) has no `lib/rack/session/` and `packages/rack` correctly
 mirrors that absence. Rails still depends on the gem — `add_dependency
 "rack-session", ">= 1.0.1"`
-(`vendor/rails/actionpack/actionpack.gemspec:40`), resolved to **2.1.0** by
-`vendor/rails/Gemfile.lock:440` — and
-`vendor/rails/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb`
+(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40`), resolved to **2.1.1** by
+`vendor/rails/v8.0.5.2/Gemfile.lock:450` — and
+`vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb`
 opens with `require "rack/session/abstract/id"`. This clone is what those
 citations resolve against: `SessionId` at `abstract/id.rb:21`, `SessionHash`
 `:50`, `Persisted` `:239`, `PersistedSecure` `:460`, `ID` `:499`, `Pool`
@@ -89,8 +89,8 @@ the package and flips both on.
 
 `rack-test` is a declared runtime dependency of actionpack — `add_dependency
 "rack-test", ">= 0.6.3"`
-(`vendor/rails/actionpack/actionpack.gemspec:41`), resolved to **2.2.0** by
-`vendor/rails/Gemfile.lock:443` — and the `Rack::Test` citations in
+(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41`), resolved to **2.2.0** by
+`vendor/rails/v8.0.5.2/Gemfile.lock:453` — and the `Rack::Test` citations in
 `packages/actionpack/lib/action-dispatch/testing/integration.ts:1065-1070`,
 `.../action-controller/test-case.ts:670` and
 `.../action-dispatch/testing/test-process.ts:63,88` resolve against this clone:
@@ -291,6 +291,18 @@ bump inside a line moves only `TINY` / `PRE`.
      `bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
      `pnpm vendor:recite`, as its own commit, so a reviewer reads it as the
      mechanical rewrite it is.
+   - **Re-read every citation in `vendor/sources.ts`, `vendor/sources.test.ts`
+     and this file**, as a commit after the recite. They are inside the
+     citation gate, so the recite re-versions them, and that is all it does.
+     A `Gemfile.lock:<line>` citation moves with every bump, and the version
+     it says the line resolves may have changed with it. In `vendor/sources.ts`
+     each one is written `Gemfile.lock:<line> resolves <gem> (<version>)`, and
+     `pnpm vitest run scripts/vendor-lock-citations.test.ts` (rails-comparison,
+     since it needs the fetched tree) fails on one whose line is not that
+     spec, naming the line that is. It reads that shape only: a requirement
+     line, the reason a version was chosen, and the citations in
+     `vendor/sources.test.ts` and this file are still re-read by hand. The
+     `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,
      with each gate's `:tighten` command. No reseed, no wider baseline.

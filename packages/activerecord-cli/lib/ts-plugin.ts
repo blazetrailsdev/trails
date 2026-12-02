@@ -25,31 +25,48 @@ function isSource(p: string): boolean {
   return SCRIPT.test(p) && !p.endsWith(".d.ts") && !p.includes("/node_modules/");
 }
 
+const ACTIVE_RECORD = /^@blazetrails\/activerecord(?:\/|$)/u;
+const ACTIVE_RECORD_BASE = "@blazetrails/activerecord#Base";
+
 function classesExtending(typescript: typeof ts, fileName: string, text: string): Extends {
   const sf = typescript.createSourceFile(fileName, text, typescript.ScriptTarget.Latest, false);
   const imported = new Map<string, string>();
+  const namespaces = new Set<string>();
+  const framework = new Set<string>();
   const out: [string, string][] = [];
   for (const statement of sf.statements) {
-    const bindings = typescript.isImportDeclaration(statement)
-      ? statement.importClause?.namedBindings
-      : undefined;
-    if (bindings !== undefined && typescript.isNamedImports(bindings)) {
-      for (const el of bindings.elements) {
-        imported.set(el.name.text, (el.propertyName ?? el.name).text);
+    if (
+      typescript.isImportDeclaration(statement) &&
+      typescript.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      const specifier = statement.moduleSpecifier.text;
+      const activeRecord = ACTIVE_RECORD.test(specifier);
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings !== undefined && typescript.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          const original = (el.propertyName ?? el.name).text;
+          if (activeRecord && original === "Base") imported.set(el.name.text, ACTIVE_RECORD_BASE);
+          else if (activeRecord && original === "ActiveRecord") namespaces.add(el.name.text);
+          else if (specifier.startsWith("@blazetrails/")) framework.add(el.name.text);
+          else imported.set(el.name.text, original);
+        }
+      } else if (bindings !== undefined) {
+        (activeRecord ? namespaces : framework).add(bindings.name.text);
       }
     }
     if (!typescript.isClassDeclaration(statement) || statement.name === undefined) continue;
     for (const clause of statement.heritageClauses ?? []) {
       if (clause.token !== typescript.SyntaxKind.ExtendsKeyword) continue;
       const expr = clause.types[0]?.expression;
-      const parent =
-        expr === undefined
-          ? undefined
-          : typescript.isIdentifier(expr)
-            ? (imported.get(expr.text) ?? expr.text)
-            : typescript.isPropertyAccessExpression(expr)
-              ? expr.name.text
-              : undefined;
+      let parent: string | undefined;
+      if (expr !== undefined && typescript.isIdentifier(expr)) {
+        if (!framework.has(expr.text)) parent = imported.get(expr.text) ?? expr.text;
+      } else if (expr !== undefined && typescript.isPropertyAccessExpression(expr)) {
+        const receiver = typescript.isIdentifier(expr.expression) ? expr.expression.text : "";
+        if (namespaces.has(receiver)) {
+          if (expr.name.text === "Base") parent = ACTIVE_RECORD_BASE;
+        } else if (!framework.has(receiver)) parent = expr.name.text;
+      }
       if (parent !== undefined) out.push([statement.name.text, parent]);
     }
   }
@@ -92,6 +109,10 @@ function toSource(v: Virtualized, pos: number): number {
   return toPosition(v.source, sourceLine ?? 0, character);
 }
 
+function isInserted(v: Virtualized, pos: number): boolean {
+  return remapLine(toLineAndCharacter(v.text, pos)[0], v.deltas) === null;
+}
+
 function toVirtual(v: Virtualized, pos: number): number {
   const [line, character] = toLineAndCharacter(v.source, pos);
   let virtualLine = line;
@@ -123,7 +144,7 @@ export function appModelsPlugin(
     }
     for (const [name, parent] of cached.classes) classes.push([name, parent, p]);
   }
-  const names = new Set(["Base"]);
+  const names = new Set([ACTIVE_RECORD_BASE]);
   const registry = new Map<string, string>();
   const models = new Set<string>();
   const pending = new Set(classes);
@@ -149,7 +170,7 @@ export function appModelsPlugin(
     };
   }
   const plugin = createArModelsPlugin({
-    baseNames: [...names],
+    baseNames: [...names].map((name) => (name === ACTIVE_RECORD_BASE ? "Base" : name)),
     modelRegistry: registry,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
   });
@@ -305,7 +326,117 @@ function remappedLanguageService(
     }
     return { ...out, ...span(fileName, { start: d.start, length: d.length ?? 0 }) };
   };
+  const dropped = (fileName: string, { start, length }: ts.TextSpan): boolean => {
+    const v = entry(fileName);
+    return v !== undefined && (isInserted(v, start) || isInserted(v, start + length));
+  };
+  const virtualSpan = (fileName: string, { start, length }: ts.TextSpan): ts.TextSpan => {
+    const from = forward(fileName, start);
+    return { start: from, length: forward(fileName, start + length) - from };
+  };
+  const range = (fileName: string, at: number | ts.TextRange): number | ts.TextRange =>
+    typeof at === "number"
+      ? forward(fileName, at)
+      : { pos: forward(fileName, at.pos), end: forward(fileName, at.end) };
+  const changes = (fileName: string, edits: readonly ts.TextChange[]): ts.TextChange[] =>
+    edits
+      .filter((e) => !dropped(fileName, e.span))
+      .map((e) => ({ ...e, span: span(fileName, e.span) }));
+  const fileChanges = (edits: readonly ts.FileTextChanges[]): ts.FileTextChanges[] =>
+    edits.map((e) => ({ ...e, textChanges: changes(e.fileName, e.textChanges) }));
+  const classifications = (fileName: string, found: ts.Classifications): ts.Classifications => {
+    if (entry(fileName) === undefined) return found;
+    const spans: number[] = [];
+    for (let i = 0; i < found.spans.length; i += 3) {
+      const textSpan = { start: found.spans[i], length: found.spans[i + 1] };
+      if (dropped(fileName, textSpan)) continue;
+      const mapped = span(fileName, textSpan);
+      spans.push(mapped.start, mapped.length, found.spans[i + 2]);
+    }
+    return { ...found, spans };
+  };
+  const tree = (fileName: string, item: ts.NavigationTree): ts.NavigationTree => {
+    const kept = item.spans.filter((s) => !dropped(fileName, s));
+    const { nameSpan } = item;
+    return {
+      ...item,
+      spans: (kept.length > 0 ? kept : item.spans).map((s) => span(fileName, s)),
+      nameSpan: nameSpan && !dropped(fileName, nameSpan) ? span(fileName, nameSpan) : undefined,
+      ...(item.childItems && {
+        childItems: item.childItems
+          .filter(
+            (child) => child.spans.length === 0 || !child.spans.every((s) => dropped(fileName, s)),
+          )
+          .map((child) => tree(fileName, child)),
+      }),
+    };
+  };
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
+  proxy.getFormattingEditsForRange = (fileName, start, end, options) =>
+    changes(
+      fileName,
+      service.getFormattingEditsForRange(
+        fileName,
+        forward(fileName, start),
+        forward(fileName, end),
+        options,
+      ),
+    );
+  proxy.getFormattingEditsForDocument = (fileName, options) =>
+    changes(fileName, service.getFormattingEditsForDocument(fileName, options));
+  proxy.getFormattingEditsAfterKeystroke = (fileName, position, ...rest) =>
+    changes(
+      fileName,
+      service.getFormattingEditsAfterKeystroke(fileName, forward(fileName, position), ...rest),
+    );
+  proxy.getEncodedSemanticClassifications = (fileName, textSpan, ...rest) =>
+    classifications(
+      fileName,
+      service.getEncodedSemanticClassifications(fileName, virtualSpan(fileName, textSpan), ...rest),
+    );
+  proxy.getEncodedSyntacticClassifications = (fileName, textSpan) =>
+    classifications(
+      fileName,
+      service.getEncodedSyntacticClassifications(fileName, virtualSpan(fileName, textSpan)),
+    );
+  proxy.getNavigationTree = (fileName) => tree(fileName, service.getNavigationTree(fileName));
+  proxy.getOutliningSpans = (fileName) =>
+    service
+      .getOutliningSpans(fileName)
+      .filter((o) => !dropped(fileName, o.textSpan))
+      .map((o) => ({
+        ...o,
+        textSpan: span(fileName, o.textSpan),
+        hintSpan: span(fileName, o.hintSpan),
+      }));
+  proxy.getCodeFixesAtPosition = (fileName, start, end, ...rest) =>
+    service
+      .getCodeFixesAtPosition(fileName, forward(fileName, start), forward(fileName, end), ...rest)
+      .map((fix) => ({ ...fix, changes: fileChanges(fix.changes) }));
+  proxy.getCombinedCodeFix = (...args) => {
+    const combined = service.getCombinedCodeFix(...args);
+    return { ...combined, changes: fileChanges(combined.changes) };
+  };
+  proxy.getApplicableRefactors = (fileName, positionOrRange, ...rest) =>
+    service.getApplicableRefactors(fileName, range(fileName, positionOrRange), ...rest);
+  proxy.getEditsForRefactor = (fileName, formatOptions, positionOrRange, ...rest) => {
+    const info = service.getEditsForRefactor(
+      fileName,
+      formatOptions,
+      range(fileName, positionOrRange),
+      ...rest,
+    );
+    if (info === undefined) return info;
+    const renamed = info.renameFilename === undefined ? undefined : entry(info.renameFilename);
+    return {
+      ...info,
+      edits: fileChanges(info.edits),
+      ...(renamed !== undefined &&
+        info.renameLocation !== undefined && {
+          renameLocation: toSource(renamed, info.renameLocation),
+        }),
+    };
+  };
   proxy.getSyntacticDiagnostics = (f) => service.getSyntacticDiagnostics(f).map(diagnostic);
   proxy.getSemanticDiagnostics = (f) => service.getSemanticDiagnostics(f).map(diagnostic);
   proxy.getSuggestionDiagnostics = (f) => service.getSuggestionDiagnostics(f).map(diagnostic);

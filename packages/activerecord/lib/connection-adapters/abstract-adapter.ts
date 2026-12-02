@@ -774,6 +774,7 @@ export class AbstractAdapter implements Quoting {
 
   declare static defineCallbacks: Extended<typeof Callbacks.ClassMethods>["defineCallbacks"];
   declare static setCallback: Extended<typeof Callbacks.ClassMethods>["setCallback"];
+  declare static resetCallbacks: Extended<typeof Callbacks.ClassMethods>["resetCallbacks"];
   declare static columnNameMatcher: Extended<typeof QuotingClassMethods>["columnNameMatcher"];
   declare static columnNameWithOrderMatcher: Extended<
     typeof QuotingClassMethods

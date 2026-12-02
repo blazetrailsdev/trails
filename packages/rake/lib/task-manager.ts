@@ -66,7 +66,7 @@ export class TaskManager {
       if (argNames.length !== 0) task.setArgNames(argNames);
       if (TaskManager.recordTaskMetadata) {
         this.addLocation(task);
-        task.addDescription(this.getDescription(task));
+        task.addDescription(this.getDescription());
       }
       task.enhance(Task.formatDeps(deps), block);
       if (orderOnly != null) task.bitwiseOr(orderOnly);
@@ -350,10 +350,7 @@ export class TaskManager {
   }
 
   /** @internal */
-  getDescription(
-    // eslint-disable-next-line unused-imports/no-unused-vars
-    task: Task,
-  ): string | null {
+  getDescription(): string | null {
     const desc = this.lastDescription;
     this.lastDescription = null;
     return desc;

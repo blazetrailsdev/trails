@@ -1,5 +1,5 @@
 import { isPresent } from "@blazetrails/activesupport";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 interface Status {
   pid: number | string | null;

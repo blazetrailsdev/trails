@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ApiManifest, ClassInfo, InlinedFrom, MethodInfo } from "@blazetrails/parity/types";
 import type { InlinedFromPair } from "./inlined-bodies.js";
 import { MISSING_TAG_PACKAGES, fixCitations, inlinedFromFindings } from "./lint-inlined-from.js";
+import { activeVersion, SOURCES } from "../../vendor/sources.js";
+
+const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 
 const def = (name: string, vendorFile: string, line: number, endLine: number): MethodInfo => ({
   name,
@@ -21,8 +24,8 @@ function entity(
   return { file, includes: [], extends: [], instanceMethods, classMethods: [], ...mixins };
 }
 
-const AM = "rails/v8.0.5.2/activemodel/lib/active_model";
-const AR = "rails/v8.0.5.2/activerecord/lib/active_record";
+const AM = `${RAILS}/activemodel/lib/active_model`;
+const AR = `${RAILS}/activerecord/lib/active_record`;
 
 const CONCERN = { extends: ["ActiveSupport::Concern"] };
 
@@ -179,7 +182,7 @@ describe("inlinedFromFindings on a method inlining module super", () => {
 
   it("flags a stale citation, out-of-order tags and a module the class does not include", () => {
     expect(methodMessages([tag("ActiveRecord::Core#save", `${AR}/core.rb:491-492`)])).toEqual([
-      "save ActiveRecord::Core#save citation is stale: cited at rails/v8.0.5.2/activerecord/lib/active_record/core.rb:491-492, the manifest has rails/v8.0.5.2/activerecord/lib/active_record/core.rb:490-492",
+      `save ActiveRecord::Core#save citation is stale: cited at ${RAILS}/activerecord/lib/active_record/core.rb:491-492, the manifest has ${RAILS}/activerecord/lib/active_record/core.rb:490-492`,
     ]);
     expect(methodMessages([CORE_SAVE, PLAIN_SAVE])).toEqual([
       "save ActiveRecord::Plain#save is out of chain order: Rails runs it before ActiveRecord::Core#save",
@@ -342,7 +345,7 @@ describe("inlinedFromFindings", () => {
   it("flags a citation that differs from the manifest's def span, with the fix", () => {
     const stale = tag(
       "ActiveRecord::Core#initialize",
-      "rails/v7.1.0/activerecord/lib/active_record/core.rb:460-470",
+      "rails/v0.0.0/activerecord/lib/active_record/core.rb:460-470",
     );
     const ts = {
       packages: {
@@ -357,7 +360,7 @@ describe("inlinedFromFindings", () => {
     const findings = inlinedFromFindings(ruby, ts, []);
     expect(findings.map((f) => f.fix)).toEqual([
       {
-        cited: "rails/v7.1.0/activerecord/lib/active_record/core.rb:460-470",
+        cited: "rails/v0.0.0/activerecord/lib/active_record/core.rb:460-470",
         actual: `${AR}/core.rb:471-482`,
       },
     ]);
@@ -486,7 +489,7 @@ describe("inlinedFromFindings", () => {
 });
 
 describe("inlinedFromFindings on a Ruby superclass from an unvendored gem", () => {
-  const AD = "rails/v8.0.5.2/actionpack/lib/action_dispatch";
+  const AD = `${RAILS}/actionpack/lib/action_dispatch`;
   const store = {
     packages: {
       actiondispatch: {

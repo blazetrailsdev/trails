@@ -14,7 +14,7 @@ import { Base } from "../lib/base.js";
 import { LookupContext } from "../lib/lookup-context.js";
 import { LogSubscriber, Start } from "../lib/log-subscriber.js";
 import { Renderer } from "../lib/renderer/renderer.js";
-import type { RenderableTemplate } from "../lib/renderer/abstract-renderer.js";
+import type { RenderableTemplate, ViewContext } from "../lib/renderer/abstract-renderer.js";
 
 describe("ActionView::LogSubscriber", () => {
   let logger: MockLogger;
@@ -46,7 +46,7 @@ describe("ActionView::LogSubscriber", () => {
     };
 
     await new Renderer(new LookupContext()).render(
-      { viewRenderer: { cacheHits: {} } },
+      { viewRenderer: { cacheHits: {} } } as ViewContext,
       { template },
     );
 

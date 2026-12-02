@@ -1,4 +1,4 @@
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 export class ProcessPrunedError extends RuntimeError {
   constructor(lastHeartbeatAt: unknown) {

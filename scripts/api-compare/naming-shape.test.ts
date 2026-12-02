@@ -120,6 +120,15 @@ describe("nameShape", () => {
     expect(nameShape({ name: "first_name" }, pairing())).toBe("snake");
   });
 
+  it("labels an ivar whose field name is a same-named Rails method's one underscore deeper", () => {
+    const ruby = pairing({ _returning_columns_for_insert: false }, [
+      "_returning_columns_for_insert",
+      "_reflections",
+    ]);
+    expect(nameShape({ name: "__returningColumnsForInsert" }, ruby)).toBe("ivar");
+    expect(nameShape({ name: "__reflections" }, ruby)).toBe("invented");
+  });
+
   it("labels a static mirror of a class-side ivar ivar", () => {
     const ruby = {
       methods: new Map(),
@@ -167,6 +176,53 @@ describe("labelNamingShapes", () => {
     } as unknown as ApiManifest;
     labelNamingShapes(ts, ruby);
     expect(core.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
+  });
+
+  it("pairs a bodiless option key a paired body reads, and no other declaration", () => {
+    const ruby = {
+      packages: {
+        activerecord: {
+          classes: {
+            "ActiveRecord::TableDefinition": klass("schema_definitions.rb", [
+              method("create_column_definition", {
+                option_keys: ["_skip_validate_options"],
+                callArgs: [
+                  {
+                    name: "except",
+                    args: ["sym:_uses_legacy_name"],
+                    flags: [],
+                    recv: "id:options",
+                  },
+                  { name: "include?", args: ["sym:_other"], flags: [], recv: "call:methods" },
+                ],
+              }),
+            ]),
+          },
+          modules: {},
+        },
+      },
+    } as unknown as ApiManifest;
+    const options = klass("schema-definitions.ts", [
+      method("_skipValidateOptions", { bodyless: true }),
+      method("_usesLegacyName", { bodyless: true }),
+      method("_skipValidateOptions"),
+      method("_other", { bodyless: true }),
+    ]);
+    const ts = {
+      packages: {
+        activerecord: {
+          classes: {},
+          modules: { "schema-definitions.ts:ColumnOptions": options },
+        },
+      },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, ruby);
+    expect(options.instanceMethods.map((m) => m.shape)).toEqual([
+      "rails-underscore",
+      "rails-underscore",
+      "invented",
+      "invented",
+    ]);
   });
 
   it("reads ivars set by an included module's ClassMethods", () => {

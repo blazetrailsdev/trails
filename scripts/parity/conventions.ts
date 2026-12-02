@@ -935,7 +935,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason: NOKOGIRI_NOT_CALLED_REASON,
-    names: ["libxml2_using_system?", "to_markdown"],
+    names: ["libxml2_using_system?"],
     rubyFiles: ["version/info.rb"],
     packages: ["nokogiri"],
   },

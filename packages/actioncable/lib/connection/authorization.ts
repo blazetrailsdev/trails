@@ -1,4 +1,5 @@
-import { StandardError, defineModule } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export class UnauthorizedError extends StandardError {}
 

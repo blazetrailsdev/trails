@@ -1,4 +1,4 @@
-import { toEnum } from "@blazetrails/ruby-compat";
+import { toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { Connections as SolidCacheConnections } from "../connections.js";
 import type { StoreHost } from "../store.js";
 

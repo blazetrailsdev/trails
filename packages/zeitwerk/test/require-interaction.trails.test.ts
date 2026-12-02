@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Kernel } from "@blazetrails/ruby-compat";
+import { File, Kernel, TopLevel, rbFLoad } from "@blazetrails/ruby-compat";
 import type { Loader } from "../lib/loader.js";
 import "../lib/core-ext/kernel.js";
-import { newLoader, teardown, withLoadPath, withSetup } from "./support/loader-test.js";
+import { get, newLoader, teardown, withLoadPath, withSetup } from "./support/loader-test.js";
 
 describe("Kernel#require through $LOAD_PATH", () => {
   let loader: Loader;
@@ -26,5 +26,34 @@ describe("Kernel#require through $LOAD_PATH", () => {
         expect(loaded).toEqual(["User"]);
       });
     });
+  });
+
+  it("seats a required managed file's constant in its namespace, not in Object", async () => {
+    const files: [string, string][] = [
+      ["user.ts", "export class User {}"],
+      ["admin/user.ts", "export class User {}"],
+    ];
+    await withSetup(loader, files, {}, async () => {
+      const admin = (await get(Object, "Admin")) as { User?: unknown };
+      expect(await Kernel.require(File.expandPath("admin/user.ts"))).toBe(true);
+      expect(admin.User).toBeTruthy();
+      expect(Object.hasOwn(TopLevel, "User")).toBe(false);
+      expect(await Kernel.require(File.expandPath("admin/user.ts"))).toBe(false);
+      expect(await get(Object, "User")).not.toBe(admin.User);
+    });
+  });
+
+  it("Kernel#load evaluates a managed file on every call", async () => {
+    const counter = globalThis as { $userLoads?: number };
+    counter.$userLoads = 0;
+    const files: [string, string][] = [
+      ["user.ts", "globalThis.$userLoads += 1;\nexport class User {}"],
+    ];
+    await withSetup(loader, files, {}, async () => {
+      await rbFLoad(File.expandPath("user.ts"));
+      await rbFLoad(File.expandPath("user.ts"));
+      expect(counter.$userLoads).toBe(2);
+    });
+    delete counter.$userLoads;
   });
 });

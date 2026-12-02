@@ -6,7 +6,9 @@
   "description": "The slice of a trails blog the blazetrails.dev home page shows: one feature per framework",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "check:hero": "node scripts/check-hero.mjs"
+    "check:hero": "node scripts/check-hero.mjs",
+    "openapi": "bin/trails openapi --output openapi.json --client",
+    "check:openapi": "bin/trails openapi --output openapi.json --client --check"
   },
   "dependencies": {
     "@blazetrails/actionmailer": "workspace:*",
@@ -22,6 +24,7 @@
     "@blazetrails/turbo": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/activerecord-cli": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@types/node": "^25.3.5"
   }

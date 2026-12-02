@@ -191,8 +191,6 @@ export interface AttributeMethodsHost {
   /** @internal */
   _generatedAttributeMethods?: GeneratedAttributeMethods;
   attributeAliases?: Record<string, string>;
-  /** @internal */
-  _dangerousAttributeMethods?: Set<string>;
   isDangerousAttributeMethod(name: string): boolean;
   /** @internal */
   _ignoredColumns?: string[];

@@ -1,4 +1,7 @@
-import { NoMethodError, RuntimeError, toI, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import {
   TopLevel,
   days,

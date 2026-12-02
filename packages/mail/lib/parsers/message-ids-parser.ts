@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unnecessary-type-assertion, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, Struct } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { MessageIdsElement } from "../elements/message-ids-element.js";
 import { ParserTools } from "../parser-tools.js";

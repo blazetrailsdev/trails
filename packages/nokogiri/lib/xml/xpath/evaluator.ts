@@ -96,7 +96,7 @@ function isAxis(name: string): name is Axis {
 }
 
 function invalid(): never {
-  throw new SyntaxError("ERROR: Invalid expression");
+  throw Object.assign(new SyntaxError("Invalid expression"), { level: 2 });
 }
 
 function tokenize(expression: string): Token[] {
@@ -492,7 +492,8 @@ class Evaluator<N> {
         return ast.value;
       case "var": {
         const value = this.ctx.variables.get(ast.name);
-        if (value === undefined) throw new SyntaxError("ERROR: Undefined variable");
+        if (value === undefined)
+          throw Object.assign(new SyntaxError("Undefined variable"), { level: 2 });
         return value;
       }
       case "negate":
@@ -718,7 +719,8 @@ class Evaluator<N> {
     let uri: string | null = null;
     if (test.prefix !== null) {
       const resolved = this.ctx.namespaces.get(test.prefix);
-      if (resolved === undefined) throw new SyntaxError("ERROR: Undefined namespace prefix");
+      if (resolved === undefined)
+        throw Object.assign(new SyntaxError("Undefined namespace prefix"), { level: 2 });
       uri = resolved;
     }
     if (test.local === "*") return test.prefix === null || t.namespaceUri(node) === uri;
@@ -738,7 +740,8 @@ class Evaluator<N> {
       const prefix = ast.name.slice(0, colon);
       local = ast.name.slice(colon + 1);
       const resolved = this.ctx.namespaces.get(prefix);
-      if (resolved === undefined) throw new SyntaxError("ERROR: Undefined namespace prefix");
+      if (resolved === undefined)
+        throw Object.assign(new SyntaxError("Undefined namespace prefix"), { level: 2 });
       uri = resolved;
     }
     const args = ast.args.map((a) => this.evaluate(a, node, position, size));
@@ -747,9 +750,10 @@ class Evaluator<N> {
       return (core as unknown as CoreFunction<N>).call(this, { node, position, size }, args);
     }
     const fn = this.ctx.lookupFunction(local, uri);
-    if (fn === undefined) throw new SyntaxError(`ERROR: Unregistered function: ${ast.name}`);
+    if (fn === undefined)
+      throw Object.assign(new SyntaxError(`Unregistered function: ${ast.name}`), { level: 2 });
     const result = fn({ tree: this.tree, node, position, size }, args);
-    if (result === null) throw new SyntaxError("ERROR: Stack usage error");
+    if (result === null) throw Object.assign(new SyntaxError("Stack usage error"), { level: 2 });
     return result;
   }
 
@@ -768,7 +772,7 @@ class Evaluator<N> {
 
   contextList(nodes: Value<N> | undefined, context: N): N[] {
     if (nodes === undefined) return [context];
-    if (!Array.isArray(nodes)) throw new SyntaxError("ERROR: Invalid type");
+    if (!Array.isArray(nodes)) throw Object.assign(new SyntaxError("Invalid type"), { level: 2 });
     return this.sorted(nodes);
   }
 }
@@ -787,7 +791,7 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
     return context.position;
   },
   count(_context, [nodes]) {
-    if (!Array.isArray(nodes)) throw new SyntaxError("ERROR: Invalid type");
+    if (!Array.isArray(nodes)) throw Object.assign(new SyntaxError("Invalid type"), { level: 2 });
     return nodes.length;
   },
   "local-name"(context, [nodes]) {
@@ -812,7 +816,8 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
     return this.toStr(value ?? [context.node]);
   },
   concat(_context, args) {
-    if (args.length < 2) throw new SyntaxError("ERROR: Invalid number of arguments");
+    if (args.length < 2)
+      throw Object.assign(new SyntaxError("Invalid number of arguments"), { level: 2 });
     return args.map((a) => this.toStr(a)).join("");
   },
   "starts-with"(_context, [a, b]) {
@@ -872,7 +877,7 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
     return this.toNum(a ?? [context.node]);
   },
   sum(_context, [nodes]) {
-    if (!Array.isArray(nodes)) throw new SyntaxError("ERROR: Invalid type");
+    if (!Array.isArray(nodes)) throw Object.assign(new SyntaxError("Invalid type"), { level: 2 });
     return nodes.reduce<number>((total, n) => total + stringToNumber(this.tree.stringValue(n)), 0);
   },
   floor(_context, [a]) {
@@ -923,10 +928,15 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
 
 /** @noRailsEquivalent PERMANENT */
 export function evaluate<N>(expression: string, context: EvaluationContext<N>): Value<N> {
-  const ast = new Parser(tokenize(expression)).parse();
-  const evaluator = new Evaluator(context);
-  const value = evaluator.evaluate(ast, context.node, 1, 1);
-  return Array.isArray(value) ? evaluator.sorted(value) : value;
+  try {
+    const ast = new Parser(tokenize(expression)).parse();
+    const evaluator = new Evaluator(context);
+    const value = evaluator.evaluate(ast, context.node, 1, 1);
+    return Array.isArray(value) ? evaluator.sorted(value) : value;
+  } catch (e) {
+    if (e instanceof SyntaxError && e.str1 == null) Object.assign(e, { str1: expression });
+    throw e;
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */

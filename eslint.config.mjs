@@ -52,6 +52,7 @@ import {
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
 import noRubyCompatReimplementation from "./eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
+import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import {
   noRubyCompatReimplementationFiles,
   noRubyCompatReimplementationIgnores,
@@ -194,6 +195,8 @@ export default defineConfig(
       // A declare-free app trails-tsc checks only through the models plugin.
       "packages/trails-tsc/test/plugins/fixtures/declare-free/**",
       "packages/trails-tsc/test/plugins/fixtures/model-outside-app/**",
+      "packages/trails-tsc/test/plugins/fixtures/record-as-json/**",
+      "packages/trails-tsc/test/plugins/fixtures/virtualized-controller/**",
       // Byte-for-byte copies of vendor/mini_magick/v5.3.1/spec/fixtures.
       "packages/mini-magick/test/fixtures/**",
       // Byte-for-byte copies of vendor/stimulus-rails/v1.3.4/test/fixtures/controllers.
@@ -421,6 +424,7 @@ export default defineConfig(
           "no-standalone-associations": noStandaloneAssociations,
           "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
           "ruby-compat-native-required": rubyCompatNativeRequired,
+          "no-bare-ruby-compat-import": noBareRubyCompatImport,
           "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
           "no-load-schema-with-stubbed-ddl": noLoadSchemaWithStubbedDdl,
@@ -1048,6 +1052,13 @@ export default defineConfig(
     },
   },
 
+  {
+    files: ["packages/*/lib/**/*.{ts,tsx,mts,cts}"],
+    rules: {
+      "blazetrails/no-bare-ruby-compat-import": "error",
+    },
+  },
+
   // ── activemodel ──
   {
     files: ["packages/activemodel/{lib,test}/**/*.ts"],
@@ -1351,6 +1362,15 @@ export default defineConfig(
   //    passed where a void return is expected; `checksSpreads` catches a
   //    Promise spread into an object.
   {
+    files: ["packages/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-misused-promises": [
+        "warn",
+        { checksConditionals: true, checksVoidReturn: true, checksSpreads: true },
+      ],
+    },
+  },
+  {
     files: [
       "packages/activemodel/lib/**/*.ts",
       "packages/activerecord/{lib,test}/**/*.ts",
@@ -1367,7 +1387,8 @@ export default defineConfig(
   //    `scripts/`, with `ignoreVoid: false` so `void <promise>` is a finding
   //    (RFC 0234 § 1); no-floating-maybe-promise, the thenable unions upstream
   //    skips; no-swallowed-rejection (RFC 0234 § 1); and
-  //    constructor-creates-no-promise (RFC 0234 § 2). All four are `warn`: `pnpm parity:promises` holds each package to its
+  //    constructor-creates-no-promise (RFC 0234 § 2). All four, and
+  //    no-misused-promises above, are `warn`: `pnpm parity:promises` holds each package to its
   //    only-shrink mark in `scripts/parity/promise-count-mark.json`, so a new
   //    finding reds CI there.
   {

@@ -1,6 +1,6 @@
 import { Arguments as ActiveJobArguments } from "@blazetrails/activejob";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
-import { rbFArray } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 
 export class Arguments {
   static load(data: string | null): unknown[] {

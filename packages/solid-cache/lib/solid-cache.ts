@@ -1,5 +1,5 @@
 import { mattrAccessor } from "@blazetrails/activesupport";
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Configuration } from "./configuration.js";
 import type { Connections } from "./connections.js";
 import type { Engine } from "./engine.js";

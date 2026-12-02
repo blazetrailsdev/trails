@@ -2,7 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { CollectionAssociation } from "../../../lib/associations/collection-association.js";
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
@@ -89,8 +89,6 @@ describe("CollectionProxy#count — disable_joins through", () => {
       ifExists: true,
     });
   });
-
-  afterEach(() => Notifications.unsubscribeAll());
 
   it("emits COUNT(*) on the final step — no row-wise SELECT of the target", async () => {
     const author = await CdAuthor.create({ name: "a" });

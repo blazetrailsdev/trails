@@ -355,6 +355,7 @@ export {
   loadingTable,
   registerCompiledFiles,
   resolveTsThenJs,
+  setFileEvaluation,
   setLoadImporter,
   rbRequireLoaded,
 } from "./load.js";
@@ -449,7 +450,7 @@ export { Pathname } from "./pathname.js";
 export { Range } from "./range.js";
 export { Rational, ZeroDivisionError, rational } from "./rational.js";
 export { Chain, Enumerator, Lazy, enumChain, enumerableLazy, toEnum } from "./enumerator.js";
-export { RUBY_ENGINE, RUBY_PLATFORM, RUBY_VERSION } from "./ruby-platform.js";
+export { RUBY_DESCRIPTION, RUBY_ENGINE, RUBY_PLATFORM, RUBY_VERSION } from "./ruby-platform.js";
 export { rbEql, rbEqq, rbEqual } from "./rb-equal.js";
 export { rbHash, rbObjHash } from "./rb-hash.js";
 export {
@@ -630,9 +631,7 @@ import { Kernel } from "./include.js";
 import { TopLevel } from "./object.js";
 import { env } from "./process-adapter.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
-import { rbFRequireFile } from "./load.js";
 import "./constants.generated.js";
 Kernel.rand = kernelRand;
 Kernel.srand = kernelSrand;
-Kernel.require = rbFRequireFile;
 TopLevel.ENV = env;

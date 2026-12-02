@@ -1,5 +1,7 @@
 import { camelize, constantize } from "@blazetrails/activesupport";
-import { ArgumentError, isCasecmp, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { isCasecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import type { InboundEmail } from "../app/models/action-mailbox/inbound-email.js";
 
 export type RouteAddress =

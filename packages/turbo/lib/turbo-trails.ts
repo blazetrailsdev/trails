@@ -8,7 +8,7 @@ import {
   type Extended,
 } from "@blazetrails/activesupport";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Engine } from "./engine.js";
 import type { DriveHelper } from "./app/helpers/turbo/drive-helper.js";
 import type { FramesHelper } from "./app/helpers/turbo/frames-helper.js";

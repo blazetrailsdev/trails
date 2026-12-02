@@ -21,9 +21,8 @@ describe("_returningColumnsForInsert memoization", () => {
     }
     class Child extends Parent {}
     const sentinel = ["LEAKED_FROM_BASE"];
-    (
-      Parent as unknown as { _returningColumnsForInsertCache?: string[] }
-    )._returningColumnsForInsertCache = sentinel;
+    (Parent as unknown as { __returningColumnsForInsert?: string[] }).__returningColumnsForInsert =
+      sentinel;
 
     const connection = {
       databaseVersion: null,
@@ -33,8 +32,7 @@ describe("_returningColumnsForInsert memoization", () => {
 
     expect(await child._returningColumnsForInsert(connection)).not.toEqual(sentinel);
     expect(
-      (Parent as unknown as { _returningColumnsForInsertCache?: string[] })
-        ._returningColumnsForInsertCache,
+      (Parent as unknown as { __returningColumnsForInsert?: string[] }).__returningColumnsForInsert,
     ).toBe(sentinel);
   });
 
@@ -97,7 +95,7 @@ describe("_returningColumnsForInsert memoization", () => {
     await sub._returningColumnsForInsert(connection);
     const afterSubMemo = calls;
     expect(afterSubMemo).toBeGreaterThan(0);
-    expect(Object.hasOwn(Reply, "_returningColumnsForInsertCache")).toBe(true);
+    expect(Object.hasOwn(Reply, "__returningColumnsForInsert")).toBe(true);
     await sub._returningColumnsForInsert(connection);
     expect(calls).toBe(afterSubMemo);
 
@@ -105,7 +103,7 @@ describe("_returningColumnsForInsert memoization", () => {
     await Reply.loadSchema();
 
     const memoized = await sub._returningColumnsForInsert(connection);
-    Reflect.deleteProperty(Reply, "_returningColumnsForInsertCache");
+    Reflect.deleteProperty(Reply, "__returningColumnsForInsert");
     expect(memoized).toEqual(await sub._returningColumnsForInsert(connection));
   });
 });

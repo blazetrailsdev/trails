@@ -1,19 +1,14 @@
 import { Time } from "@blazetrails/date";
-import {
-  File,
-  Kernel,
-  kernelRand,
-  LOAD_PATH,
-  Process,
-  rbObjAsString,
-  rbAutoloadStr,
-  rbObjId,
-  rbStrToI,
-  sprintf,
-  Thread,
-  TopLevel,
-  rbClassNewInstance,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Kernel, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
+import { rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { rbAutoloadStr } from "@blazetrails/ruby-compat/variable";
 import { Configuration } from "./configuration.js";
 import type { Message } from "./message.js";
 import type { Part } from "./part.js";

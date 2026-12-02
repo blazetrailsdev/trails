@@ -39,7 +39,7 @@ FIXTURES["packages/ruby-compat/lib/bare-ref.ts"] = {
 const TAG = "@inlinedFrom ActiveModel::API#initialize";
 
 FIXTURES["packages/activerecord/lib/tagged.ts"] = {
-  input: `/**\n * ${TAG} rails/v7.1.0/activemodel/lib/active_model/api.rb:80-84\n */\n`,
+  input: `/**\n * ${TAG} rails/v0.0.0/activemodel/lib/active_model/api.rb:80-84\n */\n`,
   recited: `/**\n * ${TAG} rails/${rails}/activemodel/lib/active_model/api.rb:80-84\n */\n`,
 };
 
@@ -125,12 +125,14 @@ describe("vendor:recite", () => {
       "eslint/ruby-compat-needs-mri-citation.test.mjs",
       "scripts/api-compare/jsdoc-tag-line.test.ts",
       "scripts/parity/legacy-script-names.ts",
-      "vendor/sources.ts",
-      "vendor/sources.test.ts",
-      "vendor/README.md",
+      "vendor/fetch.ts",
+      "vendor/fetch.test.ts",
       "vendor/sources.lock.json",
     ]) {
       expect(isExcluded(path), path).toBe(true);
+    }
+    for (const path of ["vendor/sources.ts", "vendor/sources.test.ts", "vendor/README.md"]) {
+      expect(isExcluded(path), path).toBe(false);
     }
     for (const reason of Object.values(EXCLUDED)) expect(reason.trim()).not.toBe("");
   });

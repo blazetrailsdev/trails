@@ -1,5 +1,6 @@
 import { Concern, extend, mattrReader } from "@blazetrails/activesupport";
-import { classModule, fetch } from "@blazetrails/ruby-compat";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { classModule } from "@blazetrails/ruby-compat/include";
 
 type Hooks = Record<"start" | "stop" | "exit", ((process: unknown) => unknown)[]>;
 

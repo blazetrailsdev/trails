@@ -98,6 +98,7 @@ const { compareArms } = await import("../../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../../api-compare/extra-surface.js");
 const { comparePinKeys, loadManifest } = await import("../../api-compare/body-pins.js");
 const { rubyFileToTs } = await import("../conventions.js");
+const { unresolvedLockCitations } = await import("../../vendor-lock-citations.js");
 
 type Env = Record<string, string | undefined>;
 const run = promisify(execFile);
@@ -549,6 +550,14 @@ async function main(argv: string[], env: Env): Promise<number> {
     .filter((t) => [...changedLib].some((f) => t.endsWith(f))).length;
   const schema =
     source.name === "rails" ? await schemaParity(activeRoot, candidateRoot, ref, env) : null;
+  const staleLockCitations =
+    source.name === "rails"
+      ? unresolvedLockCitations(
+          "vendor/sources.ts",
+          await fs.readFile(path.join(ROOT, "vendor/sources.ts"), "utf8"),
+          await fs.readFile(path.join(candidateRoot, "Gemfile.lock"), "utf8"),
+        ).length
+      : null;
   const predicted: Record<string, string> = {
     calls: `${attribution["call-mismatches.json"]?.length ?? 0} new call-mismatch rows`,
     lib: `${libFiles} lib files change`,
@@ -557,6 +566,10 @@ async function main(argv: string[], env: Env): Promise<number> {
     arTests: `${await changedUnder("activerecord/test/cases")} activerecord test files change`,
     fixtures: `${await changedUnder("activerecord/test/fixtures")} fixture files change`,
     models: `${await changedUnder("activerecord/test/models")} model files change`,
+    lockCitations:
+      staleLockCitations === null
+        ? "n/a"
+        : `${staleLockCitations} Gemfile.lock citations in vendor/sources.ts go stale`,
     schema: schema
       ? `Gemfile ${schema.gemfile ? "generatable" : "NOT generatable"} (activerecord ${schema.gemVersion}); schema delta: ${schema.delta.join(", ") || "none"}`
       : "n/a",

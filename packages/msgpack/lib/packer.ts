@@ -159,16 +159,19 @@ export class Packer<Io = unknown> {
   }
 
   writeNil(): this {
+    this.buffer.ensureWritable(1);
     this.buffer.write(Uint8Array.of(0xc0));
     return this;
   }
 
   writeTrue(): this {
+    this.buffer.ensureWritable(1);
     this.buffer.write(Uint8Array.of(0xc3));
     return this;
   }
 
   writeFalse(): this {
+    this.buffer.ensureWritable(1);
     this.buffer.write(Uint8Array.of(0xc2));
     return this;
   }
@@ -274,9 +277,16 @@ export class Packer<Io = unknown> {
       );
     }
     n = n >>> 0;
-    if (n < 16) this.buffer.write(Uint8Array.of(0x90 | n));
-    else if (n < 0x10000) this.buffer.write(Uint8Array.of(0xdc, n >> 8, n));
-    else this.buffer.write(Uint8Array.of(0xdd, n >>> 24, n >> 16, n >> 8, n));
+    if (n < 16) {
+      this.buffer.ensureWritable(1);
+      this.buffer.write(Uint8Array.of(0x90 | n));
+    } else if (n < 0x10000) {
+      this.buffer.ensureWritable(3);
+      this.buffer.write(Uint8Array.of(0xdc, n >> 8, n));
+    } else {
+      this.buffer.ensureWritable(5);
+      this.buffer.write(Uint8Array.of(0xdd, n >>> 24, n >> 16, n >> 8, n));
+    }
     return this;
   }
 
@@ -287,9 +297,16 @@ export class Packer<Io = unknown> {
       );
     }
     n = n >>> 0;
-    if (n < 16) this.buffer.write(Uint8Array.of(0x80 | n));
-    else if (n < 0x10000) this.buffer.write(Uint8Array.of(0xde, n >> 8, n));
-    else this.buffer.write(Uint8Array.of(0xdf, n >>> 24, n >> 16, n >> 8, n));
+    if (n < 16) {
+      this.buffer.ensureWritable(1);
+      this.buffer.write(Uint8Array.of(0x80 | n));
+    } else if (n < 0x10000) {
+      this.buffer.ensureWritable(3);
+      this.buffer.write(Uint8Array.of(0xde, n >> 8, n));
+    } else {
+      this.buffer.ensureWritable(5);
+      this.buffer.write(Uint8Array.of(0xdf, n >>> 24, n >> 16, n >> 8, n));
+    }
     return this;
   }
 
@@ -300,9 +317,16 @@ export class Packer<Io = unknown> {
       );
     }
     n = n >>> 0;
-    if (n < 256) this.buffer.write(Uint8Array.of(0xc4, n));
-    else if (n < 65536) this.buffer.write(Uint8Array.of(0xc5, n >> 8, n));
-    else this.buffer.write(Uint8Array.of(0xc6, n >>> 24, n >> 16, n >> 8, n));
+    if (n < 256) {
+      this.buffer.ensureWritable(2);
+      this.buffer.write(Uint8Array.of(0xc4, n));
+    } else if (n < 65536) {
+      this.buffer.ensureWritable(3);
+      this.buffer.write(Uint8Array.of(0xc5, n >> 8, n));
+    } else {
+      this.buffer.ensureWritable(5);
+      this.buffer.write(Uint8Array.of(0xc6, n >>> 24, n >> 16, n >> 8, n));
+    }
     return this;
   }
 
@@ -314,6 +338,7 @@ export class Packer<Io = unknown> {
     const bytes = new Uint8Array(5);
     bytes[0] = 0xca;
     new DataView(bytes.buffer).setFloat32(1, Number(numeric));
+    this.buffer.ensureWritable(5);
     this.buffer.write(bytes);
     return this;
   }
@@ -428,11 +453,19 @@ export class Packer<Io = unknown> {
   }
 
   private writeRawHeader(n: number): void {
-    if (n < 32) this.buffer.write(Uint8Array.of(0xa0 | n));
-    else if (n < 256 && !this.compatibilityMode) this.buffer.write(Uint8Array.of(0xd9, n & 0xff));
-    else if (n < 65536) this.buffer.write(Uint8Array.of(0xda, (n >> 8) & 0xff, n & 0xff));
-    else
+    if (n < 32) {
+      this.buffer.ensureWritable(1);
+      this.buffer.write(Uint8Array.of(0xa0 | n));
+    } else if (n < 256 && !this.compatibilityMode) {
+      this.buffer.ensureWritable(2);
+      this.buffer.write(Uint8Array.of(0xd9, n & 0xff));
+    } else if (n < 65536) {
+      this.buffer.ensureWritable(3);
+      this.buffer.write(Uint8Array.of(0xda, (n >> 8) & 0xff, n & 0xff));
+    } else {
+      this.buffer.ensureWritable(5);
       this.buffer.write(Uint8Array.of(0xdb, n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff));
+    }
   }
 
   private writeSymbolStringValue(v: string): void {

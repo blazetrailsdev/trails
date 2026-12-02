@@ -52,7 +52,7 @@ async function makeResponse(): Promise<Response> {
 
 function createController(
   versions: BrowserVersions,
-  blockOption?: ((this: Base) => void) | string,
+  blockOption?: ((this: Base) => unknown) | string,
   actionFilter?: { only?: string[] },
 ) {
   class AllowBrowserController extends Base {

@@ -1,4 +1,6 @@
-import { Errno, File, type Pathname } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { VERSION } from "./version.js";
 
 export interface BuildAttrs {

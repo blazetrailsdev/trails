@@ -1,4 +1,5 @@
-import { File, TopLevel } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { AppGenerator } from "@blazetrails/trailties/generators";
 
 /**

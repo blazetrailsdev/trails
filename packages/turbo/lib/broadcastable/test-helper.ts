@@ -10,7 +10,7 @@ import { assert, assertNotEmpty } from "@blazetrails/activesupport/testing/asser
 import { TestHelper as ActionCableTestHelper } from "@blazetrails/actioncable/test-helper";
 import { HTML5 } from "@blazetrails/nokogiri";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { rbInspect } from "@blazetrails/ruby-compat";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { StreamName } from "../app/channels/turbo/streams/stream-name.js";
 import { Broadcastable } from "../app/models/concerns/turbo/broadcastable.js";
 

@@ -1,5 +1,7 @@
 import { ArgumentError, DateTime } from "@blazetrails/date";
-import { binaryString, rbObjAsString, type Encoding } from "@blazetrails/ruby-compat";
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { binaryString } from "@blazetrails/ruby-compat/io";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { DateTimeElement } from "../elements/date-time-element.js";
 import { Utilities } from "../utilities.js";
 import { NamedStructuredField } from "./named-structured-field.js";

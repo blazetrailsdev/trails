@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
@@ -17,6 +18,10 @@ function makePool(): ConnectionPool {
 }
 
 describe("console_sandbox (trails)", () => {
+  afterAll(() => {
+    AbstractAdapter.resetCallbacks("checkout");
+  });
+
   it("opens a non-joinable transaction on every checkout, so the console rolls back on exit", async () => {
     await import("../../../lib/trailties/console-sandbox.js");
     const pool = makePool();

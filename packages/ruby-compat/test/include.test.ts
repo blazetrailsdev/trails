@@ -36,6 +36,7 @@ import {
   Kernel,
   Module,
   isModuleIncluded,
+  includedModules,
   methodOwner,
   rbModAncestors,
   defineModule,
@@ -2657,5 +2658,299 @@ describe("displacedIncludedMembers", () => {
     include(Host, first);
     include(Host, second);
     expect(displacedIncludedMembers(Host).get("greet")).toEqual([first, second]);
+  });
+});
+
+describe("Module#include of a module that is an instance of a plain class", () => {
+  class Activation {
+    declare token: string;
+    declare greet: (this: object) => string;
+    [included]?: (base: unknown) => void;
+
+    constructor(attribute: string, hook?: (base: unknown) => void) {
+      this.greet = function greet() {
+        return `mod+${rbCallSuper(this, greet) as string}`;
+      };
+      Object.defineProperty(this, attribute, {
+        get(this: { _token?: string }) {
+          return this._token ?? null;
+        },
+        set(this: { _token?: string }, value: string) {
+          this._token = value;
+        },
+        enumerable: true,
+        configurable: true,
+      });
+      if (hook) Object.defineProperty(this, included, { value: hook });
+    }
+
+    classMethod() {
+      return "class";
+    }
+  }
+
+  class Base {
+    greet() {
+      return "base";
+    }
+  }
+
+  it("copies own enumerable members and accessors, and not the class's methods", () => {
+    class Host extends Base {}
+    include(Host, new Activation("token"));
+    const host = new Host() as Host & { token: string | null; classMethod?: unknown };
+    expect(host.token).toBeNull();
+    host.token = "abc";
+    expect(host.token).toBe("abc");
+    expect(Object.hasOwn(Host.prototype, "greet")).toBe(true);
+    expect(host.classMethod).toBeUndefined();
+  });
+
+  it("is reported by isModuleIncluded and includedModules, and its class by rbObjClass", () => {
+    class Host extends Base {}
+    const mod = new Activation("token");
+    include(Host, mod);
+    expect(isModuleIncluded(Host, mod)).toBe(true);
+    expect(includedModules(Host)).toContain(mod);
+    expect(rbObjClass(mod)).toBe(Activation);
+  });
+
+  it("fires the included hook with the includer", () => {
+    class Host extends Base {}
+    const bases: unknown[] = [];
+    include(Host, new Activation("token", (base) => bases.push(base)));
+    expect(bases).toEqual([Host]);
+  });
+
+  it("reaches the host's superclass method through rbCallSuper from a copied method", () => {
+    class Host extends Base {}
+    include(Host, new Activation("token"));
+    expect(new Host().greet()).toBe("mod+base");
+  });
+
+  it("includes the modules its constructor included ahead of its own members", () => {
+    const nested = {
+      greet() {
+        return "nested";
+      },
+      nestedOnly() {
+        return "nested";
+      },
+    };
+    class Composite extends Activation {
+      constructor() {
+        super("token");
+        include(this, nested);
+      }
+    }
+    class Host extends Base {}
+    include(Host, new Composite());
+    expect(isModuleIncluded(Host, nested)).toBe(true);
+    expect((new Host() as Host & { nestedOnly(): string }).nestedOnly()).toBe("nested");
+    expect(new Host().greet()).toBe("mod+nested");
+  });
+});
+
+describe("Module#include of a module whose member the class defines itself", () => {
+  it("seats the module's method under the class's own, for rbCallSuper", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    const mod = {
+      greet(this: object): string {
+        return `mod+${rbCallSuper(this, mod.greet) as string}`;
+      },
+    };
+    include(Host, mod);
+    expect(new Host().greet()).toBe("own+mod+base");
+    expect(displacedIncludedMembers(Host).get("greet")).toEqual([mod]);
+  });
+
+  it("reaches the most recently included module first", () => {
+    class Host {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, { greet: () => "first" });
+    include(Host, { greet: () => "second" });
+    expect(new Host().greet()).toBe("own+second");
+  });
+
+  it("seats an accessor's writer under the class's own, and fills in the reader it lacks", () => {
+    class Host {
+      declare _token: string;
+      calls = 0;
+      set token(value: string) {
+        this.calls += 1;
+        rbCallSuper(this, Object.getOwnPropertyDescriptor(Host.prototype, "token")!.set!, value);
+      }
+    }
+    include(Host, {
+      get token(): string {
+        return (this as unknown as Host)._token;
+      },
+      set token(value: string) {
+        (this as unknown as Host)._token = `mod:${value}`;
+      },
+    });
+    const host = new Host() as Host & { token: string };
+    host.token = "abc";
+    expect(host.calls).toBe(1);
+    expect(host.token).toBe("mod:abc");
+  });
+
+  it("chains each displaced module's super to the module included before it", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    const first = {
+      greet(this: object): string {
+        return `first+${rbCallSuper(this, first.greet) as string}`;
+      },
+    };
+    const second = {
+      greet(this: object): string {
+        return `second+${rbCallSuper(this, second.greet) as string}`;
+      },
+    };
+    include(Host, first);
+    include(Host, second);
+    expect(new Host().greet()).toBe("own+second+first+base");
+  });
+
+  it("fills a reader the class lacks from the most recently included module", () => {
+    class Host {
+      set token(_value: string) {}
+    }
+    include(Host, {
+      get token(): string {
+        return "first";
+      },
+    });
+    const second = Object.defineProperty({}, "token", {
+      get(this: object): string {
+        return `second+${rbCallSuper(this, Object.getOwnPropertyDescriptor(second, "token")!.get!) as string}`;
+      },
+      enumerable: true,
+    });
+    include(Host, second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
+
+  it("seats a class module's method under the class's own", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Mod {
+      static readonly [classModule] = true;
+      greet(): string {
+        return `mod+${rbCallSuper(this, Mod.prototype.greet) as string}`;
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, Mod);
+    expect(new Host().greet()).toBe("own+mod+base");
+  });
+
+  it("fills a reader the class lacks from the most recently included class module", () => {
+    class First {
+      static readonly [classModule] = true;
+      get token(): string {
+        return "first";
+      }
+      set token(_value: string) {}
+    }
+    class Second {
+      static readonly [classModule] = true;
+      get token(): string {
+        const reader = Object.getOwnPropertyDescriptor(Second.prototype, "token")!.get!;
+        return `second+${rbCallSuper(this, reader) as string}`;
+      }
+      set token(_value: string) {}
+    }
+    class Host {
+      set token(_value: string) {}
+    }
+    include(Host, First);
+    include(Host, Second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
+
+  it("seats a class module's reader over the reader of the class module included before it", () => {
+    class First {
+      static readonly [classModule] = true;
+      get token(): string {
+        return "first";
+      }
+    }
+    class Second {
+      static readonly [classModule] = true;
+      get token(): string {
+        const reader = Object.getOwnPropertyDescriptor(Second.prototype, "token")!.get!;
+        return `second+${rbCallSuper(this, reader) as string}`;
+      }
+    }
+    class Host {}
+    include(Host, First);
+    include(Host, Second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
+
+  it("leaves a name the class lists under shadowsIncluded unseated", () => {
+    class Host {
+      static readonly [shadowsIncluded] = ["greet"];
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, { greet: () => "mod" });
+    expect(Object.getOwnPropertySymbols(Host.prototype.greet)).toEqual([]);
+    expect(() => new Host().greet()).toThrow(
+      "super: no superclass method 'greet' for an instance of Host",
+    );
+  });
+
+  it("leaves a module the superclass already includes unseated, so its copy there keeps its super", () => {
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Base extends Root {}
+    class Sub extends Base {
+      greet(): string {
+        return `own+${super.greet()}`;
+      }
+    }
+    const mod = {
+      greet(this: object): string {
+        return `mod+${rbCallSuper(this, mod.greet) as string}`;
+      },
+    };
+    include(Base, mod);
+    include(Sub, mod);
+    expect(new Sub().greet()).toBe("own+mod+root");
+    expect(Object.getOwnPropertySymbols(Sub.prototype.greet)).toEqual([]);
   });
 });

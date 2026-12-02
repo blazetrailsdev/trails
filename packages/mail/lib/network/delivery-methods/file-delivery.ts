@@ -1,5 +1,7 @@
 import { Mail } from "../../mail.js";
-import { File, FileUtils, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { SmtpEnvelope } from "../../smtp-envelope.js";
 import type { Message } from "../../message.js";
 

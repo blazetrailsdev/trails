@@ -28,7 +28,7 @@ directory:
 bin/trails db:setup     # create the database, load the schema, seed it
 bin/trails server       # or `pnpm dev`; serves on :3000
 pnpm test               # vitest: model smoke + HTTP integration tests
-pnpm build              # schema-driven type-check via trails-tsc
+pnpm build              # bin/trails build: autoload manifests + schema-driven type-check
 ```
 
 Connection settings live in `config/database.ts`, keyed by environment;
@@ -39,7 +39,7 @@ SQLite file under `storage/`.
 
 ```sh
 pnpm install --frozen-lockfile
-bin/trails build        # write the Zeitwerk autoload manifests to .trails/autoload
+bin/trails build        # write the Zeitwerk autoload manifests to .trails/autoload and type-check
 TRAILS_ENV=production bin/trails db:prepare
 TRAILS_ENV=production bin/trails server
 ```
@@ -88,13 +88,13 @@ curl localhost:3000/users/alice/timeline
 # [{"id":1,"body":"hello from bob","author":"bob","created_at":"..."}]
 ```
 
-## Zero-declare, schema-driven models via `trails-tsc`
+## Zero-declare, schema-driven models via `bin/trails build`
 
 The models are Rails-style static blocks with no `declare` fields and no
 `this.attribute(...)` calls. Their attributes come from the schema:
 
-- **Types:** [`trails-tsc`](../../README.md#zero-declare-models--trails-tsc)
-  reads `db/schema.ts` (the `--schema` flag in the `build` script) and injects
+- **Types:** [`bin/trails build`](../../README.md#typed-models-with-bintrails-build)
+  (the `build` script) reads `db/schema.ts` and injects
   a `declare` member per column, plus association proxies and scope readers.
   `bin/trails db:migrate` rewrites `db/schema.ts`; commit it, as Rails
   apps commit `schema.rb`.

@@ -14,7 +14,7 @@ one in this file.
 runs `require` synchronously at first reference. JS has no hook on an unresolved
 identifier and no synchronous `import()`. **The asynchrony goes at the load, and
 the walk's result can be built ahead of time.** In development and test the walk
-runs in process at `setup`. `trails build` (`trails-tsc-views build-autoload`)
+runs in process at `setup`. `trails build` (`buildAutoload`)
 boots the application through `setup_main_autoloader`, with each loader's
 `setup` and `eager_load` stubbed so no application file is imported, runs the
 same walk, and writes `manifest.json`, `imports.generated.js` and `constants.generated.d.ts` to
@@ -47,7 +47,9 @@ the step needs carry `@noRailsEquivalent PERMANENT` against this section. This i
 shortcoming, ratified repo-wide by RFC 0213.
 
 **`Loader#importer` is the import the loader uses for a file.** `require`
-loads a file with an `imports` thunk when one is set, else
+calls the original `Kernel#require`, as `core_ext/kernel.rb:26` does, and
+ruby-compat's `load_iseq_eval` asks zeitwerk for the import of a file a loader
+has an autoload for (`setFileEvaluation`): an `imports` thunk when one is set, else
 `importer(url.href)`, else its own `import(url.href)`. A host whose
 application code runs in a module graph of its own must set it: under vitest
 a test imports `app/models/story.ts` through vite's graph, while

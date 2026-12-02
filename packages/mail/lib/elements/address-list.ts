@@ -1,4 +1,5 @@
-import { groupBy, type Hash } from "@blazetrails/ruby-compat";
+import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { AddressListsParser } from "../parsers/address-lists-parser.js";
 import { Address } from "./address.js";
 

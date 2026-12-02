@@ -580,7 +580,7 @@ function ask<T>(type: string, extra: Record<string, unknown> = {}): Promise<T> {
 const history: string[] = [];
 let recalled = 0;
 const replInput = $<HTMLInputElement>("repl-input");
-$<HTMLFormElement>("repl").addEventListener("submit", async (e) => {
+$<HTMLFormElement>("repl").addEventListener("submit", (e) => {
   e.preventDefault();
   const code = replInput.value.trim();
   if (!code) return;
@@ -589,12 +589,16 @@ $<HTMLFormElement>("repl").addEventListener("submit", async (e) => {
   replInput.value = "";
   log("input", `› ${code}`);
   consoleEl.scrollTop = consoleEl.scrollHeight;
-  try {
-    log("result", (await ask<{ text: string }>("host:eval", { code })).text);
-  } catch (error) {
-    log("error", error instanceof Error ? error.message : String(error));
-  }
-  if (!$("database").hidden) showDatabase();
+  ask<{ text: string }>("host:eval", { code }).then(
+    ({ text }) => {
+      log("result", text);
+      if (!$("database").hidden) showDatabase();
+    },
+    (error: unknown) => {
+      log("error", error instanceof Error ? error.message : String(error));
+      if (!$("database").hidden) showDatabase();
+    },
+  );
 });
 replInput.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;

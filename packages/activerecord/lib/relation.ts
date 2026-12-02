@@ -62,6 +62,7 @@ import { ActiveRecord, Associations } from "./namespaces.js";
 import { Preloader } from "./associations/preloader.js";
 import { InsertAll, type InsertAllOptions } from "./insert-all.js";
 import { Result } from "./result.js";
+import { isSchemaLoaded } from "./model-schema.js";
 import { FutureResult, Complete } from "./future-result.js";
 import { ScopeRegistry } from "./scoping.js";
 import { PredicateBuilder } from "./relation/predicate-builder.js";
@@ -382,7 +383,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _futureResult?: FutureResult | Complete | Promise<{ rows: Result } | { error: unknown }>;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _loadResult?: Promise<T[]>;
   private _loadToken = 0;
@@ -390,7 +391,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _joinDependency: JoinDependency | null = null;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _fromLimitedIds: [from: object, ids: unknown[]] | null = null;
 
@@ -506,6 +507,8 @@ export class Relation<T extends Base, G extends boolean = false> {
    * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm loadSerializedAttributes — PERMANENT
+   * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
+   * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
   loadAsync(): Relation<T, G> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
@@ -525,7 +528,39 @@ export class Relation<T extends Base, G extends boolean = false> {
       }
 
       if (!this.isLoaded) {
-        const result = this.execMainQuery(!c.currentTransaction().joinable);
+        const async = !c.currentTransaction().joinable;
+        const from: unknown = this.fromClause.value;
+        if (
+          !isSchemaLoaded.call(this._model) ||
+          (from instanceof Relation && from._isDeferredDistinctPkSubquery()) ||
+          this.whereClause.predicates.some(
+            (node) => node instanceof DeferredIdsNotIn || node instanceof DeferredIdsIn,
+          )
+        ) {
+          const token = this._loadToken;
+          const scheduling = c.lock
+            .synchronize(async () => {
+              await this._model.ensureSchemaLoaded();
+              await this._materializeDeferredDistinctPkPredicates();
+              if (token !== this._loadToken) return Result.empty();
+              const result = this.execMainQuery(async);
+              if (result instanceof Result || result instanceof Promise) return result;
+              if (this._futureResult === scheduling) {
+                this._futureResult = result;
+                return Result.empty();
+              }
+              return result instanceof FutureResult ? result.result() : result.result;
+            })
+            .then(
+              (rows) => ({ rows }),
+              (error: unknown) => ({ error }),
+            );
+          this._futureResult = scheduling;
+          this._loaded = true;
+          return;
+        }
+
+        const result = this.execMainQuery(async);
         if (result instanceof Result) {
           const records = this.instantiateRecords(result);
           this.loadRecords(records);
@@ -570,14 +605,17 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
   }
 
-  async create(attributes: Record<string, unknown>[], block?: (r: T) => void): Promise<T[]>;
+  async create(
+    attributes: Record<string, unknown>[],
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T[]>;
   async create(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T>;
   async create(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | T[]> {
     if (Array.isArray(attributes)) {
       const records: T[] = [];
@@ -590,14 +628,17 @@ export class Relation<T extends Base, G extends boolean = false> {
     return await this.scoping(() => this._create(attributes, restoring));
   }
 
-  async createBang(attributes: Record<string, unknown>[], block?: (r: T) => void): Promise<T[]>;
+  async createBang(
+    attributes: Record<string, unknown>[],
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T[]>;
   async createBang(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T>;
   async createBang(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | T[]> {
     if (Array.isArray(attributes)) {
       const records: T[] = [];
@@ -733,7 +774,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.skipQueryCacheIfNecessary(async () => {
       await this._model.ensureSchemaLoaded();
 
-      await this._materializeDeferredDistinctPkPredicates();
+      if (!this.isScheduled) await this._materializeDeferredDistinctPkPredicates();
 
       const token = this._loadToken;
 
@@ -929,21 +970,21 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async findOrCreateBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindBy(attributes, block);
   }
 
   async findOrCreateByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindByBang(attributes, block);
   }
 
   async createOrFindBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return this.withConnection(async (connection) => {
       try {
@@ -968,7 +1009,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async createOrFindByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return this.withConnection(async (connection) => {
       try {
@@ -1001,13 +1042,16 @@ export class Relation<T extends Base, G extends boolean = false> {
     );
   }
 
-  async firstOrCreate(attributes?: Record<string, unknown>, block?: (r: T) => void): Promise<T> {
+  async firstOrCreate(
+    attributes?: Record<string, unknown>,
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T> {
     return (await this.first()) || this.create(attributes, block);
   }
 
   async firstOrCreateBang(
     attributes?: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T> {
     return (await this.first()) || this.createBang(attributes, block);
   }
@@ -1073,7 +1117,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _isDeferredDistinctPkSubquery(): boolean {
     if (this.groupValues.length > 0) return false;
@@ -1090,7 +1134,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _buildDeferredDistinctPkInlineSubquery(): SelectManager {
     const basePk = this._model.primaryKey ?? "id";
@@ -1104,7 +1148,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   async _materializeDistinctPkIds(): Promise<unknown[]> {
     const basePk = this._model.primaryKey ?? "id";
@@ -1784,10 +1828,12 @@ export class Relation<T extends Base, G extends boolean = false> {
     return !!registry?.globalCurrentScope?.(this.model, true);
   }
 
-  private currentScopeRestoringBlock(block?: (record: T) => void): (record: T) => void {
+  private currentScopeRestoringBlock<R extends void | Promise<void> = void>(
+    block?: (record: T) => R,
+  ): (record: T) => R | undefined {
     const modelClass = this.model;
     const currentScope = modelClass.currentScope(true);
-    return (record: T) => {
+    return (record: T): R | undefined => {
       modelClass.setCurrentScope(currentScope ?? null);
       if (block) return block(record);
     };
@@ -1802,14 +1848,14 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   protected _create(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void,
+    block?: (record: T) => void | Promise<void>,
   ): Promise<T> {
     return this.model.create(attributes, block);
   }
 
   protected _createBang(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void,
+    block?: (record: T) => void | Promise<void>,
   ): Promise<T> {
     return this.model.createBang(attributes, block);
   }

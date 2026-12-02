@@ -19,6 +19,7 @@ import {
   ArgumentError,
   AttributeMethods,
   awaitingAssignment,
+  capturingAssignment,
   type PermittedAttributes,
 } from "@blazetrails/activemodel";
 import { extractOptionsBang, indexWith, transformKeys } from "@blazetrails/activesupport";
@@ -471,24 +472,24 @@ export async function toggleBang<T extends ToggleBangRecord>(
   return this.toggle(attribute).updateAttribute(attribute, this.readAttribute(attribute));
 }
 
-/** @missingRailsCall assign_attributes — CONVERGEABLE update-must-call-assign-attributes-carried-from-0087 */
 export async function update(
   this: Base,
   attributes: Record<string, unknown> | PermittedAttributes,
 ): Promise<boolean | undefined> {
   return withTransactionReturningStatus.call(this, async () => {
-    await this.setAttributes(attributes);
+    const [, assigned] = capturingAssignment(() => this.assignAttributes(attributes));
+    await assigned;
     return this.save();
   }) as Promise<boolean | undefined>;
 }
 
-/** @missingRailsCall assign_attributes — CONVERGEABLE update-must-call-assign-attributes-carried-from-0087 */
 export async function updateBang(
   this: Base,
   attributes: Record<string, unknown> | PermittedAttributes,
 ): Promise<true | undefined> {
   return withTransactionReturningStatus.call(this, async () => {
-    await this.setAttributes(attributes);
+    const [, assigned] = capturingAssignment(() => this.assignAttributes(attributes));
+    await assigned;
     return this.saveBang();
   }) as Promise<true | undefined>;
 }

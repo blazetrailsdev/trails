@@ -1,4 +1,6 @@
-import { arySlice, rbInspect, RuntimeError } from "@blazetrails/ruby-compat";
+import { arySlice } from "@blazetrails/ruby-compat/array";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Mail } from "../../mail.js";
 import type { Message } from "../../message.js";
 import { Retriever, type RetrieverOptions } from "./base.js";

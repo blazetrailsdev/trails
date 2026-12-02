@@ -22,6 +22,7 @@ export class DocumentFragment extends XmlNode {
   }
 
   /**
+   * @missingRailsCall namespace_declarations — PERMANENT
    * @inventedArm createRoot — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    */
@@ -38,7 +39,7 @@ export class DocumentFragment extends XmlNode {
         : defaultTreeAdapter.createDocumentFragment(),
       document,
     );
-    if (document.isXml()) (this.document as XmlDocument).decorate(this);
+    (this.document as XmlDocument).decorate(this);
     if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);
@@ -113,6 +114,20 @@ export class DocumentFragment extends XmlNode {
 
   fragment(data: string): DocumentFragment {
     return (this.document as XmlDocument).fragment(data);
+  }
+
+  deconstruct(): XmlNode[] {
+    return this.children.toA();
+  }
+
+  /** @internal */
+  protected namespaceDeclarations(ctx: XmlNode): string {
+    return ctx.namespaceScopes
+      .map((namespace) => {
+        const prefix = namespace.prefix == null ? "" : `:${namespace.prefix}`;
+        return `xmlns${prefix}="${namespace.href}"`;
+      })
+      .join(" ");
   }
 }
 

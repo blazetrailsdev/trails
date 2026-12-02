@@ -11,12 +11,16 @@ import { kernelArray } from "@blazetrails/activesupport";
 import { ForeignAssociation } from "./foreign-association.js";
 import { SingularAssociation } from "./singular-association.js";
 import { queryConstraintsList } from "../persistence.js";
-import { assertAssignedSynchronously, type PermittedAttributes } from "@blazetrails/activemodel";
+import { synchronousAssignmentError, type PermittedAttributes } from "@blazetrails/activemodel";
 
 export class HasOneAssociation extends SingularAssociation {
   /** @noRailsEquivalent CONVERGEABLE base-constructor-assigns-associations-through-writer */
-  syncWrite(record: Base | null): void {
-    assertAssignedSynchronously(this.replace(record, false), `${this.reflection.name}=`);
+  override syncWrite(record: Base | null): void {
+    if (record) this.raiseOnTypeMismatchBang(record);
+    if (this.owner.isPersisted()) {
+      throw synchronousAssignmentError(`${this.reflection.name}=`);
+    }
+    super.syncWrite(record);
   }
 
   async handleDependency(): Promise<void> {

@@ -1,4 +1,8 @@
-import { ArgumentError, Digest, Zlib, toS, unpack1 } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { unpack1 } from "@blazetrails/ruby-compat/array";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { toS } from "@blazetrails/ruby-compat/object";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { SolidCache } from "./solid-cache.js";
 
 export class MaglevHash {

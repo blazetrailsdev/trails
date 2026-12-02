@@ -1,5 +1,8 @@
 import { Mail } from "../../mail.js";
-import { ArgumentError, block, OpenSSL, rbInspect } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SMTP as NetSMTP } from "@blazetrails/net-smtp";
 import { SMTPConnection } from "./smtp-connection.js";
 import type { Message } from "../../message.js";

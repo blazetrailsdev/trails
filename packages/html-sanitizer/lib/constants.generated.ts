@@ -6,16 +6,18 @@ import * as m3 from "./crass/tokenizer.js";
 import * as m4 from "./loofah/concerns.js";
 import * as m5 from "./loofah/elements.js";
 import * as m6 from "./loofah/helpers.js";
-import * as m7 from "./loofah/html5/libxml2-workarounds.js";
-import * as m8 from "./loofah/html5/safelist.js";
-import * as m9 from "./loofah/html5/scrub.js";
-import * as m10 from "./loofah/metahelpers.js";
-import * as m11 from "./loofah/scrubber.js";
-import * as m12 from "./loofah/scrubbers.js";
-import * as m13 from "./loofah/xml/document-fragment.js";
-import * as m14 from "./loofah/xml/document.js";
-import * as m15 from "./sanitizer.js";
-import * as m16 from "./scrubbers.js";
+import * as m7 from "./loofah/html5/document-fragment.js";
+import * as m8 from "./loofah/html5/document.js";
+import * as m9 from "./loofah/html5/libxml2-workarounds.js";
+import * as m10 from "./loofah/html5/safelist.js";
+import * as m11 from "./loofah/html5/scrub.js";
+import * as m12 from "./loofah/metahelpers.js";
+import * as m13 from "./loofah/scrubber.js";
+import * as m14 from "./loofah/scrubbers.js";
+import * as m15 from "./loofah/xml/document-fragment.js";
+import * as m16 from "./loofah/xml/document.js";
+import * as m17 from "./sanitizer.js";
+import * as m18 from "./scrubbers.js";
 
 defineConstants([
   [() => m0, "Parser", "Crass::Parser"],
@@ -27,37 +29,41 @@ defineConstants([
   [() => m6, "ClassMethods", "Loofah::Helpers::ActionView::ClassMethods"],
   [() => m6, "FullSanitizer", "Loofah::Helpers::ActionView::FullSanitizer"],
   [() => m6, "SafeListSanitizer", "Loofah::Helpers::ActionView::SafeListSanitizer"],
-  [() => m8, "SafeList", "Loofah::HTML5::SafeList"],
-  [() => m9, "Scrub", "Loofah::HTML5::Scrub"],
-  [() => m7, "LibxmlWorkarounds", "Loofah::LibxmlWorkarounds"],
-  [() => m10, "MetaHelpers", "Loofah::MetaHelpers"],
+  [() => m8, "Document", "Loofah::HTML5::Document"],
+  [() => m7, "DocumentFragment", "Loofah::HTML5::DocumentFragment"],
+  [() => m10, "SafeList", "Loofah::HTML5::SafeList"],
+  [() => m11, "Scrub", "Loofah::HTML5::Scrub"],
+  [() => m4, "HtmlDocumentBehavior", "Loofah::HtmlDocumentBehavior"],
+  [() => m4, "HtmlFragmentBehavior", "Loofah::HtmlFragmentBehavior"],
+  [() => m9, "LibxmlWorkarounds", "Loofah::LibxmlWorkarounds"],
+  [() => m12, "MetaHelpers", "Loofah::MetaHelpers"],
   [() => m4, "ScrubBehavior", "Loofah::ScrubBehavior"],
-  [() => m11, "Scrubber", "Loofah::Scrubber"],
-  [() => m11, "ScrubberNotFound", "Loofah::ScrubberNotFound"],
-  [() => m12, "Scrubbers", "Loofah::Scrubbers"],
-  [() => m12, "DoubleBreakpoint", "Loofah::Scrubbers::DoubleBreakpoint"],
-  [() => m12, "Escape", "Loofah::Scrubbers::Escape"],
-  [() => m12, "NewlineBlockElements", "Loofah::Scrubbers::NewlineBlockElements"],
-  [() => m12, "NoFollow", "Loofah::Scrubbers::NoFollow"],
-  [() => m12, "NoOpener", "Loofah::Scrubbers::NoOpener"],
-  [() => m12, "NoReferrer", "Loofah::Scrubbers::NoReferrer"],
-  [() => m12, "Prune", "Loofah::Scrubbers::Prune"],
-  [() => m12, "Strip", "Loofah::Scrubbers::Strip"],
-  [() => m12, "TargetBlank", "Loofah::Scrubbers::TargetBlank"],
-  [() => m12, "Unprintable", "Loofah::Scrubbers::Unprintable"],
-  [() => m12, "Whitewash", "Loofah::Scrubbers::Whitewash"],
-  [() => m14, "Document", "Loofah::XML::Document"],
-  [() => m13, "DocumentFragment", "Loofah::XML::DocumentFragment"],
-  [() => m16, "PermitScrubber", "Trails::HTML::PermitScrubber"],
-  [() => m15, "Sanitizer", "Trails::HTML::Sanitizer"],
-  [() => m16, "TargetScrubber", "Trails::HTML::TargetScrubber"],
-  [() => m16, "TextOnlyScrubber", "Trails::HTML::TextOnlyScrubber"],
-  [() => m15, "HTML4FullSanitizer", "Trails::HTML4::FullSanitizer"],
-  [() => m15, "HTML4LinkSanitizer", "Trails::HTML4::LinkSanitizer"],
-  [() => m15, "HTML4SafeListSanitizer", "Trails::HTML4::SafeListSanitizer"],
-  [() => m15, "VendorMethods", "Trails::HTML4::Sanitizer::VendorMethods"],
-  [() => m15, "HTML5FullSanitizer", "Trails::HTML5::FullSanitizer"],
-  [() => m15, "HTML5LinkSanitizer", "Trails::HTML5::LinkSanitizer"],
-  [() => m15, "HTML5SafeListSanitizer", "Trails::HTML5::SafeListSanitizer"],
-  [() => m15, "HTML5Sanitizer", "Trails::HTML5::Sanitizer"],
+  [() => m13, "Scrubber", "Loofah::Scrubber"],
+  [() => m13, "ScrubberNotFound", "Loofah::ScrubberNotFound"],
+  [() => m14, "Scrubbers", "Loofah::Scrubbers"],
+  [() => m14, "DoubleBreakpoint", "Loofah::Scrubbers::DoubleBreakpoint"],
+  [() => m14, "Escape", "Loofah::Scrubbers::Escape"],
+  [() => m14, "NewlineBlockElements", "Loofah::Scrubbers::NewlineBlockElements"],
+  [() => m14, "NoFollow", "Loofah::Scrubbers::NoFollow"],
+  [() => m14, "NoOpener", "Loofah::Scrubbers::NoOpener"],
+  [() => m14, "NoReferrer", "Loofah::Scrubbers::NoReferrer"],
+  [() => m14, "Prune", "Loofah::Scrubbers::Prune"],
+  [() => m14, "Strip", "Loofah::Scrubbers::Strip"],
+  [() => m14, "TargetBlank", "Loofah::Scrubbers::TargetBlank"],
+  [() => m14, "Unprintable", "Loofah::Scrubbers::Unprintable"],
+  [() => m14, "Whitewash", "Loofah::Scrubbers::Whitewash"],
+  [() => m16, "Document", "Loofah::XML::Document"],
+  [() => m15, "DocumentFragment", "Loofah::XML::DocumentFragment"],
+  [() => m18, "PermitScrubber", "Trails::HTML::PermitScrubber"],
+  [() => m17, "Sanitizer", "Trails::HTML::Sanitizer"],
+  [() => m18, "TargetScrubber", "Trails::HTML::TargetScrubber"],
+  [() => m18, "TextOnlyScrubber", "Trails::HTML::TextOnlyScrubber"],
+  [() => m17, "HTML4FullSanitizer", "Trails::HTML4::FullSanitizer"],
+  [() => m17, "HTML4LinkSanitizer", "Trails::HTML4::LinkSanitizer"],
+  [() => m17, "HTML4SafeListSanitizer", "Trails::HTML4::SafeListSanitizer"],
+  [() => m17, "VendorMethods", "Trails::HTML4::Sanitizer::VendorMethods"],
+  [() => m17, "HTML5FullSanitizer", "Trails::HTML5::FullSanitizer"],
+  [() => m17, "HTML5LinkSanitizer", "Trails::HTML5::LinkSanitizer"],
+  [() => m17, "HTML5SafeListSanitizer", "Trails::HTML5::SafeListSanitizer"],
+  [() => m17, "HTML5Sanitizer", "Trails::HTML5::Sanitizer"],
 ]);

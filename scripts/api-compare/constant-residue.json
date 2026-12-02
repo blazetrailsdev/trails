@@ -958,14 +958,18 @@
     }
   },
   "html-sanitizer": {
-    "rows": 42,
+    "rows": 46,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "loofah/concerns.ts::HtmlDocumentBehavior": "Loofah::HtmlDocumentBehavior",
+      "loofah/concerns.ts::HtmlFragmentBehavior": "Loofah::HtmlFragmentBehavior",
       "loofah/concerns.ts::ScrubBehavior": "Loofah::ScrubBehavior",
       "loofah/helpers.ts::ClassMethods": "Loofah::Helpers::ActionView::ClassMethods",
       "loofah/helpers.ts::FullSanitizer": "Loofah::Helpers::ActionView::FullSanitizer",
       "loofah/helpers.ts::SafeListSanitizer": "Loofah::Helpers::ActionView::SafeListSanitizer",
+      "loofah/html5/document-fragment.ts::DocumentFragment": "Loofah::HTML5::DocumentFragment",
+      "loofah/html5/document.ts::Document": "Loofah::HTML5::Document",
       "loofah/html5/libxml2-workarounds.ts::LibxmlWorkarounds": "Loofah::LibxmlWorkarounds",
       "loofah/html5/safelist.ts::SafeList": "Loofah::HTML5::SafeList",
       "loofah/html5/scrub.ts::Scrub": "Loofah::HTML5::Scrub",
@@ -1192,10 +1196,11 @@
     }
   },
   "nokogiri": {
-    "rows": 39,
+    "rows": 42,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
+      "class-resolver.ts::ClassResolver": "Nokogiri::ClassResolver",
       "css/node.ts::Node": "Nokogiri::CSS::Node",
       "css/parser.ts::Parser": "Nokogiri::CSS::Parser",
       "css/selector-cache.ts::SelectorCache": "Nokogiri::CSS::SelectorCache",
@@ -1210,6 +1215,8 @@
       "html5/document.ts::Document": "Nokogiri::HTML5::Document",
       "html5/document.ts::QuirksMode": "Nokogiri::HTML5::QuirksMode",
       "html5/node.ts::Node": "Nokogiri::HTML5::Node",
+      "version/info.ts::VersionInfo": "Nokogiri::VersionInfo",
+      "xml.ts::XML": "Nokogiri::XML",
       "xml/attr.ts::Attr": "Nokogiri::XML::Attr",
       "xml/attribute-decl.ts::AttributeDecl": "Nokogiri::XML::AttributeDecl",
       "xml/builder.ts::Builder": "Nokogiri::XML::Builder",
@@ -1546,6 +1553,7 @@
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
+      "commands/openapi.ts::OpenapiCommand",
       "info.ts::PropertyList",
       "trailties/action-dispatch.ts::Trailtie",
       "trailties/active-support.ts::Trailtie",

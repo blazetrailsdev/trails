@@ -17,7 +17,9 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * A key ending in `/` excludes the whole directory. Every entry names why.
  */
 export const EXCLUDED: Readonly<Record<string, string>> = {
-  "vendor/": "registry data, not citations",
+  "vendor/fetch.ts": "builds clone paths from the registry",
+  "vendor/fetch.test.ts": "fixtures for the fetcher",
+  "vendor/sources.lock.json": "registry data, not citations",
   "eslint/ruby-compat-needs-mri-citation.mjs": "matches and builds citations",
   "eslint/ruby-compat-needs-mri-citation.test.mjs": "fixtures for the citation rule's resolver",
   "scripts/api-compare/jsdoc-tag-line.test.ts": "fixtures for the tag-line parser",

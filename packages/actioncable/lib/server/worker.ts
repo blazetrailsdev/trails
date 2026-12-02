@@ -5,19 +5,17 @@ import {
   type Extended,
   type Included,
 } from "@blazetrails/activesupport";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbGetKwargs, rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import {
-  ArgumentError,
-  type Block,
-  excBacktrace,
   isPlainHash,
-  rbBlockGivenP,
   rbFSend,
-  rbGetKwargs,
   rbObjClassname,
   rbObjRespondTo,
-  rbScanArgs,
-  ThreadPoolExecutor,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { ActionCable } from "../namespaces.js";
 import { ActiveRecordConnectionManagement } from "./worker/active-record-connection-management.js";
 

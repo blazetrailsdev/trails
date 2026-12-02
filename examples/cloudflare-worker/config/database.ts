@@ -1,7 +1,7 @@
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 
 /**
- * Read by the Node-side tooling (`trails build`, `trails-tsc-views`, `bin/trails`). The Worker uploads no
+ * Read by the Node-side tooling (`bin/trails build` and the other `bin/trails` commands). The Worker uploads no
  * `config/database.ts`, so there the configuration is `DATABASE_URL`, seated from the Hyperdrive binding in
  * `worker/index.ts`.
  */

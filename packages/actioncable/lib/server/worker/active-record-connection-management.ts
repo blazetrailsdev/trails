@@ -1,5 +1,5 @@
 import { Concern, extend, TopLevel } from "@blazetrails/activesupport";
-import { defineModule } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
 
 interface WorkerHost {
   connection: { logger: { tag<T>(logger: unknown, block: () => T): T } };

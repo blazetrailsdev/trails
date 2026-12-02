@@ -1,7 +1,9 @@
 import { type Relation } from "@blazetrails/activerecord";
 import { slice } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { constSet, Range, rbFArray } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Execution } from "./execution.js";
 import { SolidQueue } from "./solid-queue.js";
 import { Semaphore } from "./semaphore.js";

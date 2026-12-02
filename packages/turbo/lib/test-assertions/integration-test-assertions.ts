@@ -1,6 +1,6 @@
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import { Mime } from "@blazetrails/actionpack";
-import { rbCallSuper } from "@blazetrails/ruby-compat";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { TestAssertions } from "../test-assertions.js";
 
 type IntegrationTestAssertionsHost = {

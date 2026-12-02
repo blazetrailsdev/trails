@@ -12,12 +12,13 @@ import { Encoding } from "@blazetrails/ruby-compat";
 import { OutputBuffer } from "../../lib/buffers.js";
 import { WrongEncodingError } from "../../lib/template/error.js";
 import { TSE } from "../../lib/template/handlers/tse.js";
+import type { Base } from "../../lib/base.js";
 import type { Template } from "../../lib/template.js";
 
 type StandIn = (
   context: unknown,
   locals: Record<string, unknown>,
-  block?: (...name: unknown[]) => unknown,
+  block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
 ) => unknown;
 
 export async function compileTemplate(

@@ -23,7 +23,7 @@ function makeLookupContext(): LookupContext {
   return new LookupContext();
 }
 
-const ctx: ViewContext = { viewRenderer: { cacheHits: {} } };
+const ctx = { viewRenderer: { cacheHits: {} } } as ViewContext;
 
 function makeView(lc: LookupContext): ViewContext {
   return new (Base.withEmptyTemplateCache())(lc, {}, null);
@@ -303,7 +303,10 @@ describe("StreamingTemplateRenderer", () => {
       };
 
       const flow = new Map<string, unknown>();
-      const view: ViewContext = { ...ctx, viewFlow: { set: (k, v) => void flow.set(k, v) } };
+      const view = {
+        ...ctx,
+        viewFlow: { set: (k: string, v: unknown) => void flow.set(k, v) },
+      } as ViewContext;
       const layoutFake: RenderableTemplate = {
         identifier: "layout",
         format: ":html",

@@ -1,5 +1,6 @@
 import { include } from "@blazetrails/activesupport";
-import { StandardError, rbObjIvarSet } from "@blazetrails/ruby-compat";
+import { rbObjIvarSet } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { underscore } from "@blazetrails/activesupport";
 import { Identification } from "./connection/identification.js";
 import { InternalChannel } from "./connection/internal-channel.js";

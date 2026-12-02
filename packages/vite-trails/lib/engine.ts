@@ -1,6 +1,7 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { onLoad, TopLevel } from "@blazetrails/activesupport";
-import { constDefined, File, include } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { constDefined, include } from "@blazetrails/ruby-compat/include";
 import type { Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { ViteAssets } from "@blazetrails/vite-assets";

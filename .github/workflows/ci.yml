@@ -1724,6 +1724,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
       # Blocking gate for trails-tsc's runtime unit tests. Deliberately plain:
       # no --coverage, so the v8 instrumentation that pegs a worker long enough
       # to trip vitest's `onTaskUpdate` worker-RPC timeout is absent, and
@@ -1770,6 +1772,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
       # trails-tsc is isolated in its own job: its watcher/build tests spawn
       # subprocesses and run heavy tsc compiles that, under v8 instrumentation,
       # peg a worker long enough to trip vitest's `onTaskUpdate` worker-RPC
@@ -2444,6 +2448,8 @@ jobs:
         run: pnpm --filter @blazetrails/website run docs:build
       - name: Check the home page hero's compiler errors
         run: pnpm --filter @blazetrails/example-homepage check:hero
+      - name: Check the home page example's generated OpenAPI document and client
+        run: pnpm --filter @blazetrails/example-homepage check:openapi
 
   rails-comparison:
     name: Rails API/Test Comparison
@@ -2536,7 +2542,7 @@ jobs:
           test-compare after ruby-tests: pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts --gates --check
           assertions after test-compare: pnpm exec tsx scripts/test-compare/lint-assertion-mismatches.ts --no-regen
           closure after ruby-tests: pnpm exec tsx scripts/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare
+          schema-tests: pnpm vitest run scripts/schema-compare scripts/vendor-lock-citations.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
           legacy-names: pnpm exec tsx scripts/parity/lint-legacy-script-names.ts
@@ -2801,7 +2807,7 @@ jobs:
         # debt only, and the baseline must never grow. Shape divergences on
         # shared tables are report-only for now (`--verbose` lists them).
         run: node scripts/ci/bg-gates.mjs wait schema
-      - name: Schema comparison unit tests
+      - name: Schema comparison and Gemfile.lock citation unit tests
         # scripts/schema-compare/compare.test.ts parses the REAL vendored
         # test/schema/schema.rb (not just synthetic snippets), so it only has
         # signal after the vendor:fetch step above — hence here rather than in

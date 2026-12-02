@@ -15,6 +15,7 @@ const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
 export interface ArModelsPluginOptions {
   baseNames: readonly string[];
   modelRegistry: ReadonlyMap<string, string>;
+  modelFiles?: ReadonlySet<string>;
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
   schemaScopes?: SchemaScopes;
   modelSuperKeys?: ReadonlyMap<string, string>;
@@ -26,6 +27,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const {
     baseNames,
     modelRegistry,
+    modelFiles,
     schemaColumnsByTable,
     schemaScopes,
     modelSuperKeys,
@@ -38,10 +40,11 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     (schemaScopes?.size ?? 0) > 0;
   const EXTENDS_IDENT = /\bextends\s+([\w$]+)/g;
 
-  function shouldVirtualize(text: string): boolean {
+  function shouldVirtualize(filePath: string, text: string): boolean {
     if (INCLUDE_CALL_PATTERN.test(text) && ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN.test(text)) {
       return true;
     }
+    if (modelFiles !== undefined && !modelFiles.has(filePath)) return false;
     if (!hasSchemaColumns && !STATIC_BLOCK_PATTERN.test(text)) return false;
     EXTENDS_IDENT.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -55,7 +58,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     name: "ar-models",
     extensions: [".ts", ".tsx", ".mts", ".cts"],
     virtualize(filePath, source): VirtualizeOutput | null {
-      if (!shouldVirtualize(source)) return null;
+      if (!shouldVirtualize(filePath, source)) return null;
       const prependImports = resolveAutoImports(source, filePath, modelRegistry, baseNames);
       const result = virtualize(source, filePath, {
         baseNames,

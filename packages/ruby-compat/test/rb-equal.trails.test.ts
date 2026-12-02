@@ -5,6 +5,15 @@ import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js"
 import { Hash } from "../lib/hash.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
 
+describe("rbEqual over a Hash after a plain-object module", () => {
+  it("compares two plain-object Hashes by value once a module has been compared", () => {
+    const mod = defineModule({});
+    expect(rbEqual(mod, defineModule({}))).toBe(false);
+    expect(rbEqual({ a: 1 }, { a: 1 })).toBe(true);
+    expect(rbEqual({ a: 1 }, { a: 2 })).toBe(false);
+  });
+});
+
 describe("rbEqual over the values a Ruby binary String stands in for", () => {
   it("compares Uint8Array byte strings by value", () => {
     expect(rbEqual(new Uint8Array([0x80, 0xde]), new Uint8Array([0x80, 0xde]))).toBe(true);
@@ -57,6 +66,58 @@ describe("rbEqual over the values a Ruby binary String stands in for", () => {
     expect(rbEqual(at("Temporal.PlainDate", 1), at("Temporal.PlainDate", 2))).toBe(false);
     expect(rbEqual(at("Temporal.PlainDate", 1), at("Temporal.Instant", 1))).toBe(false);
     expect(rbEqual(at("Temporal.PlainDate", 1), { value: 1 })).toBe(false);
+  });
+});
+
+describe("rbEqual over two operands of one kind", () => {
+  it("is false for two unequal primitives of one type", () => {
+    expect(rbEqual("a", "b")).toBe(false);
+    expect(rbEqual(1, 2)).toBe(false);
+    expect(rbEqual(NaN, NaN)).toBe(false);
+    expect(rbEqual(1n, 2n)).toBe(false);
+    expect(rbEqual(true, false)).toBe(false);
+  });
+
+  it("is identity for instances of a class with no == of its own", () => {
+    class Plain {}
+    const plain = new Plain();
+    expect(rbEqual(plain, plain)).toBe(true);
+    expect(rbEqual(plain, new Plain())).toBe(false);
+    expect(rbEqual(plain, "plain")).toBe(false);
+  });
+
+  it("asks an instance's own == and eql?, and compares a subclass of a core class by value", () => {
+    class Same {
+      equals(): boolean {
+        return true;
+      }
+    }
+    class Keyed {
+      eql(other: unknown): boolean {
+        return other instanceof Keyed;
+      }
+    }
+    class List extends Array<number> {}
+    expect(rbEqual(new Same(), new Same())).toBe(true);
+    expect(rbEql(new Same(), new Same())).toBe(false);
+    expect(rbEqual(new Keyed(), new Keyed())).toBe(true);
+    expect(rbEqual(List.of(1, 2), List.of(1, 2))).toBe(true);
+    expect(rbEqual(List.of(1, 2), List.of(1, 3))).toBe(false);
+  });
+});
+
+describe("rbEqual over instances of one class that differ by an own tag", () => {
+  it("compares a Temporal-tagged instance by value after an untagged one of its class", () => {
+    class Stand {
+      static compare(): number {
+        return 0;
+      }
+    }
+    const tagged = (): Stand =>
+      Object.defineProperty(new Stand(), Symbol.toStringTag, { value: "Temporal.Instant" });
+    expect(rbEqual(new Stand(), new Stand())).toBe(false);
+    expect(rbEqual(tagged(), tagged())).toBe(true);
+    expect(rbEqual(new Stand(), new Stand())).toBe(false);
   });
 });
 

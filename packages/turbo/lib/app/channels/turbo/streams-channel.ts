@@ -1,6 +1,6 @@
 import "../../../constants.streams-channel.generated.js";
 import { Base } from "@blazetrails/actioncable/channel/base";
-import { extend, include } from "@blazetrails/ruby-compat";
+import { extend, include } from "@blazetrails/ruby-compat/include";
 import { Turbo } from "../../../turbo-trails.js";
 import { Broadcasts } from "./streams/broadcasts.js";
 import { StreamName } from "./streams/stream-name.js";

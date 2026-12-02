@@ -1,7 +1,8 @@
 import { SolidQueue } from "./solid-queue.js";
 import { RecordNotUnique, type Relation } from "@blazetrails/activerecord";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
-import { constSet, StandardError } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Execution } from "./execution.js";
 
 export class AlreadyRecorded extends StandardError {}

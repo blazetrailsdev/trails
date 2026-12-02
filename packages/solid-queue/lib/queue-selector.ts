@@ -1,6 +1,7 @@
 import type { Relation } from "@blazetrails/activerecord";
 import { presence } from "@blazetrails/activesupport";
-import { aryDelete, rbFArray, toS } from "@blazetrails/ruby-compat";
+import { aryDelete, rbFArray } from "@blazetrails/ruby-compat/array";
+import { toS } from "@blazetrails/ruby-compat/object";
 import type { ReadyExecution } from "./ready-execution.js";
 import { Pause } from "./pause.js";
 
