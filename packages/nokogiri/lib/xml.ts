@@ -39,6 +39,9 @@ export function fragment(
 }
 
 declare namespace XML {
+  let XML_C14N_1_0: 0;
+  let XML_C14N_EXCLUSIVE_1_0: 1;
+  let XML_C14N_1_1: 2;
   let NodeSet: typeof XmlNodeSet;
   let Node: typeof XmlNode;
   let Element: typeof XmlElement;
@@ -68,5 +71,8 @@ declare namespace XML {
 export { XML };
 
 Object.defineProperty(XML, "name", { value: "Nokogiri::XML" });
+XML.XML_C14N_1_0 = 0;
+XML.XML_C14N_EXCLUSIVE_1_0 = 1;
+XML.XML_C14N_1_1 = 2;
 XML.parse = parse;
 XML.fragment = fragment;

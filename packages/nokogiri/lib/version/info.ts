@@ -1,8 +1,16 @@
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { RUBY_ENGINE, RUBY_PLATFORM, RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
+import {
+  RUBY_DESCRIPTION,
+  RUBY_ENGINE,
+  RUBY_PLATFORM,
+  RUBY_VERSION,
+} from "@blazetrails/ruby-compat/ruby-platform";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 
 import { Nokogiri } from "../namespaces.js";
+import "./constant.js";
 
 export class VersionInfo {
   /** @internal */
@@ -88,6 +96,7 @@ export class VersionInfo {
     return this.isLibxml2UsingPackaged() && Nokogiri.PRECOMPILED_LIBRARIES!;
   }
 
+  /** @inventedArm if — PERMANENT */
   warnings(): string[] {
     const warnings: string[] = [];
 
@@ -98,7 +107,10 @@ export class VersionInfo {
         );
       }
 
-      if (this.compiledLibxsltVersion().compare(this.loadedLibxsltVersion()) !== 0) {
+      if (
+        "LIBXSLT_COMPILED_VERSION" in Nokogiri &&
+        this.compiledLibxsltVersion().compare(this.loadedLibxsltVersion()) !== 0
+      ) {
         warnings.push(
           `Nokogiri was built against libxslt version ${this.compiledLibxsltVersion()}, but has dynamically loaded ${this.loadedLibxsltVersion()}`,
         );
@@ -106,6 +118,103 @@ export class VersionInfo {
     }
 
     return warnings;
+  }
+
+  /**
+   * @inventedArm if — PERMANENT
+   * @missingRailsCall expand_path — PERMANENT
+   * @missingRailsCall join — PERMANENT
+   * @missingRailsCall dirname — PERMANENT
+   * @missingRailsCall shellescape — PERMANENT
+   * @missingRailsCall exist? — PERMANENT
+   * @missingRailsCall local — PERMANENT
+   */
+  toHash(): {
+    warnings: string[];
+    nokogiri: { version: string };
+    ruby: {
+      version: string;
+      platform: string;
+      description: string;
+      engine: string;
+      jruby?: string;
+    };
+    libxml?: Record<string, unknown> & { patches?: string[] };
+    libxslt?: Record<string, unknown>;
+    other_libraries?: Record<string, string>;
+  } {
+    const vi = {} as ReturnType<VersionInfo["toHash"]>;
+    vi["warnings"] = [];
+    const nokogiri = {} as (typeof vi)["nokogiri"];
+    nokogiri["version"] = Nokogiri.VERSION;
+    vi["nokogiri"] = nokogiri;
+    const ruby = {} as (typeof vi)["ruby"];
+    ruby["version"] = RUBY_VERSION;
+    ruby["platform"] = RUBY_PLATFORM();
+    ruby["description"] = RUBY_DESCRIPTION();
+    ruby["engine"] = this.engine();
+    if (this.isJruby() != null) ruby["jruby"] = this.isJruby()!;
+    vi["ruby"] = ruby;
+
+    if (this.isLibxml2()) {
+      const libxml: NonNullable<(typeof vi)["libxml"]> = {};
+      if (this.isLibxml2UsingPackaged()) {
+        libxml["source"] = "packaged";
+        libxml["precompiled"] = this.isLibxml2Precompiled();
+        libxml["patches"] = Nokogiri.LIBXML2_PATCHES;
+      } else {
+        libxml["source"] = "system";
+      }
+      libxml["memory_management"] = Nokogiri.LIBXML_MEMORY_MANAGEMENT;
+      libxml["iconv_enabled"] = this.isLibxml2HasIconv();
+      libxml["zlib_enabled"] = this.isLibxml2HasZlib();
+      libxml["http_enabled"] = this.isLibxml2HasHttp();
+      libxml["compiled"] = this.compiledLibxmlVersion().toString();
+      libxml["loaded"] = this.loadedLibxmlVersion().toString();
+      vi["libxml"] = libxml;
+
+      if ("LIBXSLT_COMPILED_VERSION" in Nokogiri) {
+        const libxslt: NonNullable<(typeof vi)["libxslt"]> = {};
+        if (this.isLibxml2UsingPackaged()) {
+          libxslt["source"] = "packaged";
+          libxslt["precompiled"] = this.isLibxml2Precompiled();
+          libxslt["patches"] = Nokogiri.LIBXSLT_PATCHES;
+        } else {
+          libxslt["source"] = "system";
+        }
+        libxslt["datetime_enabled"] = this.isLibxsltHasDatetime();
+        libxslt["compiled"] = this.compiledLibxsltVersion().toString();
+        libxslt["loaded"] = this.loadedLibxsltVersion().toString();
+        vi["libxslt"] = libxslt;
+      }
+
+      vi["warnings"] = this.warnings();
+    }
+
+    if ("OTHER_LIBRARY_VERSIONS" in Nokogiri) {
+      const pairs = Nokogiri.OTHER_LIBRARY_VERSIONS!.split(/[,:]/);
+      const otherLibraries: Record<string, string> = {};
+      for (let i = 0; i < pairs.length; i += 2) otherLibraries[pairs[i]] = pairs[i + 1];
+      vi["other_libraries"] = otherLibraries;
+    } else if (this.isJruby() != null) {
+      const ol: Record<string, string> = {};
+      for (const [k, v] of Object.entries(Nokogiri.JAR_DEPENDENCIES!)) {
+        ol[k] = v;
+      }
+      vi["other_libraries"] = ol;
+    }
+
+    return vi;
+  }
+
+  toMarkdown(): string {
+    return (
+      `# Nokogiri (${Nokogiri.VERSION})\n` +
+      YAML.dump(this.toHash())
+        .split(/(?<=\n)/)
+        .map((line) => `    ${line}`)
+        .join("")
+    );
   }
 }
 
@@ -128,7 +237,7 @@ export function isJruby(): string | null {
 
 export function libxml2Patches(): string[] {
   if (VersionInfo.instance().isLibxml2UsingPackaged()) {
-    return Nokogiri.LIBXML2_PATCHES!;
+    return Nokogiri.VERSION_INFO["libxml"]!["patches"]!;
   } else {
     return [];
   }
@@ -139,8 +248,15 @@ Nokogiri.LIBXML_LOADED_VERSION = "21501";
 Nokogiri.PACKAGED_LIBRARIES = true;
 Nokogiri.PRECOMPILED_LIBRARIES = true;
 Nokogiri.LIBXML2_PATCHES = [];
+Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";
 Nokogiri.LIBXML_ICONV_ENABLED = false;
 Nokogiri.LIBXML_ZLIB_ENABLED = false;
 Nokogiri.LIBXML_HTTP_ENABLED = false;
 
 Nokogiri.VersionInfo = VersionInfo;
+
+for (const warning of VersionInfo.instance().warnings()) {
+  warn(`WARNING: ${warning}`);
+}
+
+Nokogiri.VERSION_INFO = VersionInfo.instance().toHash();

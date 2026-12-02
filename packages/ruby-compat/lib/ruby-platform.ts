@@ -50,3 +50,14 @@ export function RUBY_ENGINE(): string {
  * @noRailsEquivalent PERMANENT
  */
 export const RUBY_VERSION = "3.3.11";
+
+/**
+ * `RUBY_DESCRIPTION` (`vendor/ruby/v3.3.11/version.c:177`): the version and
+ * the platform, without MRI's release date and revision, which a JS host has
+ * no value for. A function, as {@link RUBY_PLATFORM} is.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function RUBY_DESCRIPTION(): string {
+  return `ruby ${RUBY_VERSION} [${RUBY_PLATFORM()}]`;
+}
