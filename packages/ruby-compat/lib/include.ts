@@ -1886,7 +1886,11 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   let holder: object | null | undefined;
   let seatSlot = slot;
   if (ownDisplacedSlot !== undefined) {
-    for (let frame = displacedFrames().getStore(); frame; frame = frame.parent) {
+    if (displacedFramesAdapter !== getAsyncContext()) {
+      displacedFramesAdapter = getAsyncContext();
+      displacedFramesContext = displacedFramesAdapter.create<DisplacedFrame>();
+    }
+    for (let frame = displacedFramesContext!.getStore(); frame; frame = frame.parent) {
       if (frame.receiver === receiver && frame.method === method) {
         holder = frame.holder;
         break;
@@ -1950,7 +1954,11 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     while (holder && !Object.hasOwn(holder, seatSlot))
       holder = Object.getPrototypeOf(holder) as object | null;
   }
-  const frames = displacedFrames();
+  if (displacedFramesAdapter !== getAsyncContext()) {
+    displacedFramesAdapter = getAsyncContext();
+    displacedFramesContext = displacedFramesAdapter.create<DisplacedFrame>();
+  }
+  const frames = displacedFramesContext!;
   return frames.run(
     {
       receiver,
@@ -1970,25 +1978,13 @@ interface DisplacedFrame {
 }
 
 let displacedFramesAdapter: AsyncContextAdapter | null = null;
-let displacedFramesContext: AsyncContext<DisplacedFrame> | null = null;
-
 /**
  * The link each running displaced module method was reached from, per async
  * context: the frame MRI's `super` reads its position from
  * (`vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`). A
  * `null` holder is a copy reached through its own seat.
- *
- * @internal
- * @noRailsEquivalent PERMANENT
  */
-function displacedFrames(): AsyncContext<DisplacedFrame> {
-  const adapter = getAsyncContext();
-  if (!displacedFramesContext || displacedFramesAdapter !== adapter) {
-    displacedFramesAdapter = adapter;
-    displacedFramesContext = adapter.create<DisplacedFrame>();
-  }
-  return displacedFramesContext;
-}
+let displacedFramesContext: AsyncContext<DisplacedFrame> | null = null;
 
 export type Extended<M extends object> = CallableMethods<M>;
 
