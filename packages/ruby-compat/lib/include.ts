@@ -1630,6 +1630,53 @@ export function rbModAppendFeatures(
   const descriptors: PropertyDescriptorMap = {};
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
+  const optOut = Object.hasOwn(klass, shadowsIncluded)
+    ? (klass as unknown as Record<symbol, readonly (string | symbol)[]>)[shadowsIncluded]
+    : [];
+  const seatDisplaced = (
+    key: string,
+    modDesc: PropertyDescriptor,
+    descriptors: PropertyDescriptorMap,
+    fill: boolean,
+  ): void => {
+    if (optOut.includes(key)) return;
+    const proto = klass.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, key)!;
+    const above = Object.getPrototypeOf(proto) as object;
+    const seatBelow = (method: AnyFunction, below: unknown, half: "value" | "get" | "set") => {
+      if (typeof below !== "function" || below === method) {
+        return rbSeatSuper(above, key, method, descriptors, half);
+      }
+      const entry = superSlotFor(method, key);
+      if (Object.hasOwn(descriptors, entry.slot)) return;
+      descriptors[entry.slot] = { value: below, configurable: true };
+      entry.seats = (entry.seats ?? 0) + 1;
+    };
+    for (const half of ["value", "get", "set"] as const) {
+      const method = modDesc[half] as unknown;
+      const shadowing = own[half] as unknown;
+      if (typeof method !== "function") continue;
+      const filled = filledHalves.get(proto)?.get(key)?.has(half) === true;
+      if (typeof shadowing !== "function" || filled) {
+        if (!fill || half === "value" || (own.get ?? own.set) === undefined) continue;
+        descriptors[key] = { ...own, ...descriptors[key], [half]: method };
+        seatBelow(method as AnyFunction, shadowing, half);
+        let keys = filledHalves.get(proto);
+        if (!keys) filledHalves.set(proto, (keys = new Map()));
+        let halves = keys.get(key);
+        if (!halves) keys.set(key, (halves = new Set()));
+        halves.add(half);
+        continue;
+      }
+      const entry = superSlotFor(shadowing as AnyFunction, key);
+      const previous = Object.hasOwn(proto, entry.slot)
+        ? (Reflect.get(proto, entry.slot) as unknown)
+        : undefined;
+      if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      descriptors[entry.slot] = { value: method, configurable: true };
+      seatBelow(method as AnyFunction, previous, half);
+    }
+  };
 
   const isClassModule = typeof mod === "function" && (mod as AnyClass).prototype;
   if (isClassModule) {
@@ -1655,6 +1702,8 @@ export function rbModAppendFeatures(
       }
       if (!existing || existingIsMixin) {
         rbSeatSuper(klass.prototype, key, modDesc.value, descriptors);
+        rbSeatSuper(klass.prototype, key, modDesc.get, descriptors, "get");
+        rbSeatSuper(klass.prototype, key, modDesc.set, descriptors, "set");
       }
       if (!existing) {
         descriptors[key] = modDesc;
@@ -1663,23 +1712,22 @@ export function rbModAppendFeatures(
       }
       const isAccessorPair =
         ("get" in modDesc || "set" in modDesc) && ("get" in existing || "set" in existing);
-      if (isAccessorPair) {
-        const higher = existingIsMixin ? modDesc : existing;
-        const lower = existingIsMixin ? existing : modDesc;
+      if (isAccessorPair && existingIsMixin) {
         descriptors[key] = {
-          get: higher.get ?? lower.get,
-          set: higher.set ?? lower.set,
+          get: modDesc.get ?? existing.get,
+          set: modDesc.set ?? existing.set,
           configurable: true,
-          enumerable: higher.enumerable ?? lower.enumerable ?? false,
+          enumerable: modDesc.enumerable ?? existing.enumerable ?? false,
         };
-        if (existingIsMixin) installed.add(key);
-        else if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) {
-          skipped.push(key);
-        }
+        installed.add(key);
+      } else if (isAccessorPair) {
+        seatDisplaced(key, modDesc, descriptors, true);
+        if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) skipped.push(key);
       } else if (existingIsMixin) {
         descriptors[key] = modDesc;
       } else {
         skipped.push(key);
+        seatDisplaced(key, modDesc, descriptors, false);
       }
     }
   } else {
@@ -1722,6 +1770,7 @@ export function rbModAppendFeatures(
         }
         if (Object.hasOwn(klass.prototype, key) && !installed.has(key)) {
           skipped.push(key);
+          if (typeof key === "string") seatDisplaced(key, modDesc, descriptors, true);
           continue;
         }
         installed.add(key);
@@ -1736,9 +1785,6 @@ export function rbModAppendFeatures(
     }
   }
   Object.defineProperties(klass.prototype, descriptors);
-  const optOut = Object.hasOwn(klass, shadowsIncluded)
-    ? (klass as unknown as Record<symbol, readonly (string | symbol)[]>)[shadowsIncluded]
-    : [];
   for (const key of skipped) {
     if (optOut.includes(key)) continue;
     let names = displaced.get(klass.prototype);
@@ -1748,6 +1794,8 @@ export function rbModAppendFeatures(
     else if (!mods.includes(mod)) mods.push(mod);
   }
 }
+
+const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
 
 /** @noRailsEquivalent PERMANENT */
 export const shadowsIncluded = Symbol.for("@blazetrails/ruby-compat:shadowsIncluded");
@@ -1785,6 +1833,11 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * includer's ancestry: the one `include()` found on the includer's prototype
  * when it copied `method` there, seated under `method`'s own slot. With none
  * seated, the search ends in `Kernel`, where every Ruby ancestry ends.
+ *
+ * A method the class defines itself is not overwritten by the copy, and JS
+ * `super` cannot reach a module, so `include()` seats the module's method
+ * under the class's own method: its `super` is `rbCallSuper(this, own, ...)`,
+ * and the most recent include wins, as it is the nearest ancestor.
  *
  * A function seated at two places in one ancestry (a module included into a
  * class and then into its superclass below a prepend, both copies kept by

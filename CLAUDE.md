@@ -808,9 +808,19 @@ reads it with one property read and, with nothing seated, falls through to
 `Kernel`. The seat is a snapshot: a method defined above the target after the
 include is not seen, so a `super` that reaches a live-include module stays on a
 `Module`. A method a class defines itself is not overwritten by the copy, so
-its JS `super.foo()` skips the module, and that class inlines the module body
-at its `super` (`HasManyThroughAssociation#buildRecord`). Inlining stays the
-rule for a module whose includers are a closed set of framework classes.
+its JS `super.foo()` skips the module. Where the module's includers are a
+closed set of framework classes, that class inlines the module body at its
+`super` (`HasManyThroughAssociation#buildRecord`). Where they are an open set,
+or the module is built per include (`has_secure_password`'s
+`InstanceMethodsOnActivation.new`), the copy seats the module's method beneath
+the class's own, and the class's `super` is `rbCallSuper(this, own, ...args)`,
+`own` being the class's own method or accessor half: a model's
+`def password=(v); ...; super; end`
+(`vendor/rails/v8.0.5.2/activemodel/test/models/user.rb:19-23`). The most
+recent include is the one reached, and each seated method's own `super`
+reaches the one included before it. Ruled by the operator on 2026-12-02
+(trails#11008). Inlining stays the rule for a module whose includers are a
+closed set of framework classes.
 
 ## Generated attribute readers are properties (`define_method_attribute`)
 
