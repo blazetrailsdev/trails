@@ -578,9 +578,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ruby/rake.git",
-      // vendor/rails/v8.0.5.2/Gemfile.lock:465 resolves rake (13.3.0); the pin
-      // moves with bump-rake-to-13-3-0.
-      ref: "v13.2.1",
+      ref: "v13.3.0",
     },
     packages: [
       {
