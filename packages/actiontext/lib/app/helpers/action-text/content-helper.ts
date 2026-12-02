@@ -1,6 +1,8 @@
 import { htmlSafe, mattrAccessor, type SafeBuffer } from "@blazetrails/activesupport";
 import { HTML4, type SanitizeOptions, type Sanitizer } from "@blazetrails/html-sanitizer";
-import { chomp, classModule, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { ActionText } from "../../../action-text.js";
 import { Attachment } from "../../../attachment.js";
 import type { AttachmentGallery } from "../../../attachment-gallery.js";

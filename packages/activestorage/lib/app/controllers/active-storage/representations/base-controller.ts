@@ -1,5 +1,5 @@
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { ActiveStorage } from "../../../../active-storage.js";
 import { BaseController as ActiveStorageBaseController } from "../base-controller.js";
 import type { Blob } from "../../../models/active-storage/blob.js";

@@ -1,7 +1,10 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { Concern, extend, isBlank } from "@blazetrails/activesupport";
 import { Utils } from "@blazetrails/rack";
-import { include, rbStrPlus, SecureRandom, type Range } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
+import type { Range } from "@blazetrails/ruby-compat/range";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import type { Blob } from "../../../models/active-storage/blob.js";
 import type { Filename } from "../../../models/active-storage/filename.js";
 import { FileNotFoundError } from "../../../../errors.js";

@@ -1,4 +1,5 @@
-import { OpenSSL, Tempfile, type TempfileBasename } from "@blazetrails/ruby-compat";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Tempfile, type TempfileBasename } from "@blazetrails/ruby-compat/tempfile";
 import { IntegrityError } from "./errors.js";
 import type { Service } from "./service.js";
 

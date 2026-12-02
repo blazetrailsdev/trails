@@ -1,5 +1,7 @@
 import { Notifications } from "@blazetrails/activesupport";
-import { Dir, NotImplementedError, type Tempfile } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "./active-storage.js";
 import type { Blob } from "./app/models/active-storage/blob.js";
 

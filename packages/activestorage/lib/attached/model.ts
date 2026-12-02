@@ -8,17 +8,12 @@ import {
   TopLevel,
   tryCall,
 } from "@blazetrails/activesupport";
-import {
-  ArgumentError,
-  block,
-  hashDelete,
-  include,
-  rbFArray,
-  rbCallSuper,
-  rbInspect,
-  rbModName,
-  RuntimeError,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { block, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveStorage } from "../active-storage.js";
 import { Attached, type AttachedRecord } from "../attached.js";
 import { CreateMany } from "./changes/create-many.js";

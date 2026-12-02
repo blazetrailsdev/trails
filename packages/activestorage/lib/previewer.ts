@@ -1,14 +1,12 @@
 import { Notifications, type EventPayload } from "@blazetrails/activesupport";
-import {
-  chomp,
-  Dir,
-  IO,
-  NotImplementedError,
-  Process,
-  rbBlockGivenP,
-  rbModName,
-  Tempfile,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "./active-storage.js";
 import type { Blob } from "./app/models/active-storage/blob.js";
 import { PreviewError } from "./errors.js";

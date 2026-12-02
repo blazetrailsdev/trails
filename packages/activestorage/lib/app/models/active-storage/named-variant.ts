@@ -1,4 +1,4 @@
-import { rbFSend, rbProcCall } from "@blazetrails/ruby-compat";
+import { rbFSend, rbProcCall } from "@blazetrails/ruby-compat/object";
 
 export class NamedVariant {
   readonly transformations: { [k: string]: NonNullable<unknown> | null };

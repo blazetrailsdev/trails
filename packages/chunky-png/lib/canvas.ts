@@ -1,5 +1,7 @@
 import { extend, include } from "@blazetrails/activesupport";
-import { ArgumentError, rbAryInitialize, rbEqual } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbAryInitialize } from "@blazetrails/ruby-compat/array";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
 import { Resampling } from "./canvas/resampling.js";

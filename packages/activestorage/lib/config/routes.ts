@@ -1,6 +1,7 @@
 import type { Mapper, RouteSet } from "@blazetrails/actionpack";
 import { TopLevel } from "@blazetrails/activesupport";
-import { hashDelete, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ActiveStorage } from "../active-storage.js";
 import type { Attachment } from "../app/models/active-storage/attachment.js";
 import type { Blob } from "../app/models/active-storage/blob.js";
