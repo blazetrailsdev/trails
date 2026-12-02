@@ -1180,6 +1180,7 @@ class TestExtractor
   def string_literal_node(args)
     return nil unless args.is_a?(Array)
     return args if args[0] == :string_literal
+    return args if args[0] == :binary && args[2] == :+ && string_literal_node(args[1])
 
     args.each do |child|
       next unless child.is_a?(Array)
@@ -1588,6 +1589,11 @@ class TestExtractor
   # The name `define_method` (or the `test` macro) receives with the block
   # variables bound, or nil when a segment doesn't resolve statically.
   def interpolated_name(name_node, bindings)
+    if name_node[0] == :binary
+      left = interpolated_name(name_node[1], bindings)
+      right = interpolated_name(name_node[3], bindings)
+      return left && right ? left + right : nil
+    end
     content = name_node[1]
     return nil unless content.is_a?(Array)
     parts = content[0] == :string_content ? content[1..] : [content]

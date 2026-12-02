@@ -1,5 +1,9 @@
 {
   "sources": {
+    "addressable": {
+      "ref": "addressable-2.10.0",
+      "sha": "a12466a0e52fe28a721564b5c51f83a092a7719f"
+    },
     "bcrypt-ruby": {
       "ref": "v3.1.20",
       "sha": "58f8afd33d8813e84706b938815bb1aa08d0b470"
@@ -39,6 +43,10 @@
     "fugit": {
       "ref": "v1.11.1",
       "sha": "228b53ded4be3d86412b6dd62c831a7a459d9ef4"
+    },
+    "geared_pagination": {
+      "ref": "v1.2.0",
+      "sha": "f3f248a7e30deab654c3825bf05e4072fdfd1be2"
     },
     "globalid": {
       "ref": "v1.3.0",

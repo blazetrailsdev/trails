@@ -1,0 +1,54 @@
+{
+  "name": "@blazetrails/addressable",
+  "version": "0.1.0-alpha0.6",
+  "description": "URI query values for Trails, mirroring the addressable gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/addressable"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/addressable#readme",
+  "type": "module",
+  "main": "dist/uri.js",
+  "types": "dist/uri.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/uri.d.ts",
+      "default": "./dist/uri.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "addressable",
+      "ref": "addressable-2.10.0",
+      "sha": "a12466a0e52fe28a721564b5c51f83a092a7719f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

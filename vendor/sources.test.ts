@@ -245,6 +245,7 @@ describe("vendor/sources.ts", () => {
       "jwt",
       "web-push",
       "jbuilder",
+      "geared-pagination",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -421,6 +422,7 @@ describe("vendor/sources.ts", () => {
         "activerecord",
         "activerecord-test-support",
         "activesupport",
+        "addressable",
         "arel",
         "bcrypt",
         "builder",
@@ -431,6 +433,7 @@ describe("vendor/sources.ts", () => {
         "erubi",
         "et-orbi",
         "fugit",
+        "geared-pagination",
         "globalid",
         "i18n",
         "image-processing",
@@ -510,6 +513,7 @@ describe("vendor/sources.ts", () => {
         "activemodel",
         "activerecord",
         "activesupport",
+        "addressable",
         "arel",
         "bcrypt",
         "builder",
@@ -520,6 +524,7 @@ describe("vendor/sources.ts", () => {
         "erubi",
         "et-orbi",
         "fugit",
+        "geared-pagination",
         "globalid",
         "i18n",
         "jbuilder",

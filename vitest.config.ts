@@ -481,6 +481,9 @@ const alias = {
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
+  "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
+  "@blazetrails/geared-pagination/":
+    path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
@@ -598,6 +601,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jbuilder$/,
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/addressable$/,
+    replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  },
+  {
+    find: /^@blazetrails\/geared-pagination$/,
+    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/jwt$/,
@@ -737,6 +748,7 @@ export default defineConfig({
                   "packages/solid-queue/test/**/*.test.ts",
                   "packages/solid-cable/test/**/*.test.ts",
                   "packages/solid-cache/test/**/*.test.ts",
+                  "packages/geared-pagination/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -850,6 +862,7 @@ export default defineConfig({
             "packages/solid-queue/**",
             "packages/solid-cable/**",
             "packages/solid-cache/**",
+            "packages/geared-pagination/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",

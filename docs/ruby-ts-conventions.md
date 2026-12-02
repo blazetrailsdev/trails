@@ -219,6 +219,8 @@ parity:api skips these Ruby methods, but only within the listed files — they
 have a real TS surface elsewhere, so the skip is file-scoped to avoid silencing
 a genuine gap:
 
+- not called by trails (RFC 0262: addressable is ported to what geared_pagination calls).
+  - `freeze`, `hostname`, `hostname=`, `tld`, `tld=`, `domain`, `origin`, `origin=`, `inferred_port`, `default_port`, `basename`, `extname`, `request_uri`, `request_uri=`, `relative?`, `absolute?`, `join`, `join!`, `merge`, `merge!`, `route_from`, `route_to`, `normalize`, `normalize!`, `display_uri`, `eql?`, `omit`, `omit!`, `empty?`, `replace_self`, `relative_path_from`, `force_utf8_encoding_if_needed`, `initialize_clone`, `prepare_to_freeze`, `heuristic_parse`, `convert_path`, `encode`, `escape`, `normalized_encode`, `form_encode`, `form_unencode`, `normalize_path`, `query_pair`, `encode_relative_colons` (only in: `uri.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `scan_str`, `load_file`, `scan_file` (only in: `css/tokenizer.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.

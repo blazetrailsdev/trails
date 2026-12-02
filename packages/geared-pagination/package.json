@@ -1,0 +1,59 @@
+{
+  "name": "@blazetrails/geared-pagination",
+  "version": "0.1.0-alpha0.6",
+  "description": "Geared pagination for Trails, mirroring the geared_pagination gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/geared-pagination"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/geared-pagination#readme",
+  "type": "module",
+  "main": "dist/geared-pagination.js",
+  "types": "dist/geared-pagination.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/addressable": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "geared_pagination",
+      "ref": "v1.2.0",
+      "sha": "f3f248a7e30deab654c3825bf05e4072fdfd1be2"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
