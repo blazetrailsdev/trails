@@ -44,25 +44,27 @@ export const InstanceMethods = {
 };
 
 export class AcceptsMultiparameterTime {
-  valueFromMultiparameterAssignment: (
-    this: { defaultTimezone: "utc" | "local" },
-    valuesHash: Record<string, unknown>,
-  ) => Time | null;
-
   constructor({ defaults = {} }: { defaults?: Record<string, number> } = {}) {
     include(this, InstanceMethods);
 
-    this.valueFromMultiparameterAssignment = function (valuesHash) {
-      for (const [k, v] of Object.entries(defaults)) {
-        if (!rtest(valuesHash[k])) valuesHash[k] = v;
-      }
-      if (!(rtest(valuesHash["1"]) && rtest(valuesHash["2"]) && rtest(valuesHash["3"]))) {
-        return null;
-      }
-      const values = Object.entries(valuesHash)
-        .sort(([a], [b]) => Number(a) - Number(b))
-        .map(([, v]) => v as number | string);
-      return Time[this.defaultTimezone](...(values as [number, number, number]));
-    };
+    Reflect.set(
+      this,
+      "valueFromMultiparameterAssignment",
+      function (
+        this: { defaultTimezone: "utc" | "local" },
+        valuesHash: Record<string, unknown>,
+      ): Time | null {
+        for (const [k, v] of Object.entries(defaults)) {
+          if (!rtest(valuesHash[k])) valuesHash[k] = v;
+        }
+        if (!(rtest(valuesHash["1"]) && rtest(valuesHash["2"]) && rtest(valuesHash["3"]))) {
+          return null;
+        }
+        const values = Object.entries(valuesHash)
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([, v]) => v as number | string);
+        return Time[this.defaultTimezone](...(values as [number, number, number]));
+      },
+    );
   }
 }
