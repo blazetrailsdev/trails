@@ -15,7 +15,7 @@
  *
  * Hard rules: no node:* imports, no process.* references.
  */
-import { lineLeadingTag } from "./jsdoc-tag-line.mjs";
+import { lineLeadingTag } from "../packages/parity/eslint/jsdoc-tag-line.mjs";
 
 const TAG = "perf";
 

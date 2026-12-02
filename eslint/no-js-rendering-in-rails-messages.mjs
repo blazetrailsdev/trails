@@ -28,7 +28,7 @@
  * eslint.config.mjs. That set is ONLY-GROW: a package joins once its sites are
  * converged, and no package is ever removed to turn a red run green.
  */
-import { hasFileLevelReceipt } from "./unbacked-internal-needs-receipt.mjs";
+import { hasFileLevelReceipt } from "../packages/parity/eslint/unbacked-internal-needs-receipt.mjs";
 
 const INSPECT_CUSTOM = "nodejs.util.inspect.custom";
 

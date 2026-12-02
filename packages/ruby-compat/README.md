@@ -254,7 +254,7 @@ A Hash call on a plain object is written as the JS form: `k in h` /
 `Object.hasOwn(h, k)`, `h[k]`, `h[k] = v`, `delete h[k]`,
 `Object.assign(h, other)`, `{ ...h, ...other }`, and
 `for (const [k, v] of Object.entries(h))`. The call gates credit each form
-(`NATIVE_FORM_ANALOGUES`, `scripts/api-compare/enumerable-idioms.ts`). The
+(`NATIVE_FORM_ANALOGUES`, `packages/parity/lib/api-compare/enumerable-idioms.ts`). The
 helpers in `hash.ts` stay for what those forms cannot do:
 
 | helper                 | MRI anchor                        | the arm JS has no form for                                                                                |
@@ -298,7 +298,7 @@ a line, and it goes in the table above. Mechanical enforcement is
 
 The extra-surface counter does NOT enforce it, although earlier revisions of
 this README said it did. `ruby-compat` is in `GATED_PACKAGES`
-(`scripts/api-compare/extra-surface-mark.ts`) with its mark committed in
+(`packages/parity/lib/api-compare/extra-surface-mark.ts`) with its mark committed in
 `extra-surface-mark.json`, and `pnpm parity:api:extra:gate` fails on any
 increase in either dimension. But the counter subtracts every member carrying a
 `@noRailsEquivalent` receipt, and rule 2 requires that receipt on every export,
@@ -380,7 +380,7 @@ without a citation passes the tooling while losing the only record of what the
 code is supposed to do. Write both.
 
 Both are enforced by `blazetrails/ruby-compat-needs-mri-citation`
-(`eslint/ruby-compat-needs-mri-citation.mjs`), which RESOLVES the citation
+(`packages/parity/eslint/ruby-compat-needs-mri-citation.mjs`), which RESOLVES the citation
 rather than pattern-matching it: the file has to exist under `vendor/ruby/` at
 the pinned SHA and the line has to be within it. The vendor tree is fetched
 rather than committed, so the rule skips where it is absent — the
@@ -394,14 +394,14 @@ And a primitive lives here ONCE.
 outside this package whose name is a ruby-compat export, or a registered alias
 of one (`escapeRegExp` for `Regexp.escape`, a local `fetch(hash, key, default)`
 over a `Record` for `Hash#fetch`, ...). Today's copies each hold one row in
-`eslint/no-ruby-compat-reimplementation-exclude.json`, which is only-shrink: a
+`packages/parity/eslint/no-ruby-compat-reimplementation-exclude.json`, which is only-shrink: a
 row is deleted by the move story that converges it, and a new row is never the
 remedy for new code.
 
 That is enforced, not merely conventional.
-`eslint/no-ruby-compat-reimplementation-mark.mjs` gates the register against the
+`packages/parity/eslint/no-ruby-compat-reimplementation-mark.mjs` gates the register against the
 committed high-water mark in
-`eslint/no-ruby-compat-reimplementation-mark.json` — the way
+`packages/parity/eslint/no-ruby-compat-reimplementation-mark.json` — the way
 `extra-surface-mark.json` gates extra surface — and fails when the array holds
 more rows than the mark, or is not sorted (an appended row reads correctly to
 the rule, so nothing else says where it belongs). Its `tighten` path writes the
@@ -410,7 +410,7 @@ mark DOWN as the move stories delete rows; there is no reseed.
 ### 3. `parity:api` never enrolls this package — permanently
 
 `parity:api`'s package list is derived from `vendor/sources.ts` via
-`apiComparePackages()` (`scripts/api-compare/config.ts`), and its population is
+`apiComparePackages()` (`packages/parity/lib/api-compare/config.ts`), and its population is
 Rails gems. `ruby-compat` has no gem counterpart there and never will: it is a
 port of Ruby, and Rails-parity comparison over it is meaningless — there is
 nothing on the other side to compare against.

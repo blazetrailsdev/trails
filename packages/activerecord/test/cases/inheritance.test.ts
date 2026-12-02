@@ -111,15 +111,15 @@ describe("InheritanceTest", () => {
   });
 
   it.skip("compute type no method error", () => {
-    // PERMANENT-SKIP: Ruby-only (scripts/api-compare/unported-files.ts) — ruby-module-semantics
+    // PERMANENT-SKIP: Ruby-only (packages/parity/lib/api-compare/unported-files.ts) — ruby-module-semantics
   });
 
   it.skip("compute type on undefined method", () => {
-    // PERMANENT-SKIP: Ruby-only (scripts/api-compare/unported-files.ts) — ruby-module-semantics
+    // PERMANENT-SKIP: Ruby-only (packages/parity/lib/api-compare/unported-files.ts) — ruby-module-semantics
   });
 
   it.skip("compute type argument error", () => {
-    // PERMANENT-SKIP: Ruby-only (scripts/api-compare/unported-files.ts) — ruby-module-semantics
+    // PERMANENT-SKIP: Ruby-only (packages/parity/lib/api-compare/unported-files.ts) — ruby-module-semantics
   });
 
   it("should store demodulized class name with store full sti class option disabled", () => {
@@ -396,7 +396,7 @@ describe("InheritanceTest", () => {
   });
 
   it.skip("new with autoload paths", () => {
-    // PERMANENT-SKIP: Ruby-only (scripts/api-compare/unported-files.ts) — ruby-module-semantics
+    // PERMANENT-SKIP: Ruby-only (packages/parity/lib/api-compare/unported-files.ts) — ruby-module-semantics
   });
 
   it("inheritance condition", async () => {

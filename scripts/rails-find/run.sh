@@ -9,8 +9,8 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/../.." && pwd)"
-TEST_JSON="$ROOT/scripts/test-compare/output/rails-tests.json"
-API_JSON="$ROOT/scripts/api-compare/output/rails-api.json"
+TEST_JSON="$ROOT/packages/parity/lib/test-compare/output/rails-tests.json"
+API_JSON="$ROOT/packages/parity/lib/api-compare/output/rails-api.json"
 
 for arg in "$@"; do
   if [[ "$arg" == "--refresh" ]]; then
@@ -21,7 +21,7 @@ done
 if [[ ! -f "$TEST_JSON" ]]; then
   echo "==> rails:find: building test manifest (one-time)…" >&2
   TEST_PATHS_JSON="$(pnpm --silent vendor:fetch --print-test-paths)" \
-    ruby "$ROOT/scripts/test-compare/extract-ruby-tests.rb" >&2
+    ruby "$ROOT/packages/parity/lib/test-compare/extract-ruby-tests.rb" >&2
 fi
 
 if [[ ! -f "$API_JSON" ]]; then
@@ -30,7 +30,7 @@ if [[ ! -f "$API_JSON" ]]; then
   LIB_ENTRY_FILES_JSON="$(pnpm --silent vendor:fetch --print-lib-entry-files)" \
   LIB_EXTRA_PATHS_JSON="$(pnpm --silent vendor:fetch --print-lib-extra-paths)" \
     LOCKFILE_PATH="$ROOT/vendor/sources.lock.json" \
-    ruby "$ROOT/scripts/api-compare/extract-ruby-api.rb" >&2
+    ruby "$ROOT/packages/parity/lib/api-compare/extract-ruby-api.rb" >&2
 fi
 
 pnpm tsx "$DIR/bin.ts" "$@"

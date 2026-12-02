@@ -22,25 +22,25 @@ family rather than inventing a new file.
 
 ## Inventory
 
-| Register                                                                                           | Bucket                  | Status                                                                                         |
-| -------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `scripts/api-compare/extra-surface-mark.json`                                                      | Aggregate               | Stays JSON                                                                                     |
-| `scripts/api-compare/extra-surface-internal-mark.json`                                             | Aggregate               | Stays JSON                                                                                     |
-| `scripts/api-compare/{param-name,predicate-kind,arm-throw,block-param,ambiguous-parent}-mark.json` | Aggregate               | Stays JSON                                                                                     |
-| `scripts/test-compare/assertion-mismatch-mark.json`                                                | Aggregate               | Retired: compared against main's CI artifact (RFC 0127)                                        |
-| `scripts/api-compare/call-mismatches-unreviewed/**`                                                | Aggregate               | Stays JSON                                                                                     |
-| `scripts/schema-compare/invented-baseline.json`                                                    | Not a TS declaration    | Stays JSON (table names)                                                                       |
-| `scripts/parity/unported-files/baseline.json`                                                      | Not a TS declaration    | Stays JSON (patterns over Ruby file paths)                                                     |
-| `scripts/api-compare/body-pins/*.json`                                                             | Not a TS declaration    | Stays JSON (digests of Ruby bodies)                                                            |
-| `scripts/api-compare/call-mismatches-exclude/**`                                                   | Per-site                | Migrating, review-then-migrate (below)                                                         |
-| `scripts/api-compare/arity-exclude.json`, `inheritance-exclude.json`                               | Per-site, drained       | Deleted (`retire-drained-api-compare-registers`)                                               |
-| `eslint/*-exclude.json`                                                                            | Per-site, out of family | Not chartered. ESLint's inline form is `eslint-disable-next-line -- <reason>`, not a JSDoc tag |
+| Register                                                                                                       | Bucket                  | Status                                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `packages/parity/lib/api-compare/extra-surface-mark.json`                                                      | Aggregate               | Stays JSON                                                                                     |
+| `packages/parity/lib/api-compare/extra-surface-internal-mark.json`                                             | Aggregate               | Stays JSON                                                                                     |
+| `packages/parity/lib/api-compare/{param-name,predicate-kind,arm-throw,block-param,ambiguous-parent}-mark.json` | Aggregate               | Stays JSON                                                                                     |
+| `packages/parity/lib/test-compare/assertion-mismatch-mark.json`                                                | Aggregate               | Retired: compared against main's CI artifact (RFC 0127)                                        |
+| `packages/parity/lib/api-compare/call-mismatches-unreviewed/**`                                                | Aggregate               | Stays JSON                                                                                     |
+| `scripts/schema-compare/invented-baseline.json`                                                                | Not a TS declaration    | Stays JSON (table names)                                                                       |
+| `packages/parity/lib/unported-files/baseline.json`                                                             | Not a TS declaration    | Stays JSON (patterns over Ruby file paths)                                                     |
+| `packages/parity/lib/api-compare/body-pins/*.json`                                                             | Not a TS declaration    | Stays JSON (digests of Ruby bodies)                                                            |
+| `packages/parity/lib/api-compare/call-mismatches-exclude/**`                                                   | Per-site                | Migrating, review-then-migrate (below)                                                         |
+| `packages/parity/lib/api-compare/arity-exclude.json`, `inheritance-exclude.json`                               | Per-site, drained       | Deleted (`retire-drained-api-compare-registers`)                                               |
+| `eslint/*-exclude.json`                                                                                        | Per-site, out of family | Not chartered. ESLint's inline form is `eslint-disable-next-line -- <reason>`, not a JSDoc tag |
 
 ## `call-mismatches-exclude`: review, then migrate
 
 A row moves to a `@missingRailsCall` / `@missingRailsArgs` tag only after a
 person has written that row's reason. Bulk conversion is impossible:
-`scripts/api-compare/missing-rails-call-tags.ts:20-46` makes a tag carrying
+`packages/parity/lib/api-compare/missing-rails-call-tags.ts:20-46` makes a tag carrying
 the RFC 0047 or RFC 0044 seed prose non-suppressing, and RFC 0083 forbids
 `parity:api:build` from minting a tag with it. A mechanical sweep would
 produce tags that suppress nothing, so the seeded rows would turn the gate red

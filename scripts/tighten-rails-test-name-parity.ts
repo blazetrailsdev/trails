@@ -20,7 +20,7 @@ import rule, {
   MARK_PATH,
   isManifestAvailable,
   repoRel,
-} from "../eslint/rails-test-name-parity.mjs";
+} from "../packages/parity/eslint/rails-test-name-parity.mjs";
 import { readFile } from "fs/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,7 +48,7 @@ async function main(args: string[]) {
   const seed = args.includes("--seed");
   if (!isManifestAvailable()) {
     console.error(
-      "eslint/rails-test-names.json has no data — run scripts/test-compare/extract-ruby-tests.rb " +
+      "packages/parity/eslint/rails-test-names.json has no data — run packages/parity/lib/test-compare/extract-ruby-tests.rb " +
         "then `pnpm tsx scripts/build-rails-test-names-manifest.ts` first.",
     );
     throw new Error("rails-test-names manifest unavailable");

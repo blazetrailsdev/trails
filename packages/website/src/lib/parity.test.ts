@@ -41,7 +41,7 @@ describe("loadParity", () => {
   });
 
   it("renders a dash when the summary is unreadable", async () => {
-    await write("scripts/parity/output/package-summary.json", "{not json");
+    await write("packages/parity/lib/output/package-summary.json", "{not json");
     const data = await loadParity(root);
     expect(data.summary).toBeNull();
   });
@@ -54,7 +54,7 @@ describe("loadParity", () => {
       lede: `Rule for <${anchor}>, see [doc](docs/x.md), [here](#own) and \`<code>\`.`,
     });
     await write(
-      "scripts/parity/output/package-summary.json",
+      "packages/parity/lib/output/package-summary.json",
       JSON.stringify({
         packages: [
           {
@@ -128,8 +128,8 @@ describe("loadParity", () => {
         ],
       }),
     );
-    await write("scripts/parity/output/package-summary.sha", "abcdef0123456789\n");
-    await write("scripts/parity/output/build.sha", "fedcba\n");
+    await write("packages/parity/lib/output/package-summary.sha", "abcdef0123456789\n");
+    await write("packages/parity/lib/output/build.sha", "fedcba\n");
     const data = await loadParity(root);
     const arel = data.packages[0];
     expect(percent(arel.api)).toBe("75%");

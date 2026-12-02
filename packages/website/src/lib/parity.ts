@@ -1,5 +1,5 @@
 /**
- * The one reader of `scripts/parity/output/package-summary.json` for the site
+ * The one reader of `packages/parity/lib/output/package-summary.json` for the site
  * (RFC 0247 § Design 3). The VitePress data loader, the `/packages/` dynamic
  * route and the SvelteKit landing load all call {@link loadParity}, so every
  * figure on the site comes from the same file and carries the commit it was
@@ -20,12 +20,12 @@ import type {
   PackageSummary,
   Ratio,
   Summary,
-} from "../../../../scripts/parity/package-summary.js";
+} from "../../../parity/lib/package-summary.js";
 
 export const REPO_ROOT = "../..";
-export const SUMMARY_PATH = "scripts/parity/output/package-summary.json";
-export const SUMMARY_SHA_PATH = "scripts/parity/output/package-summary.sha";
-export const BUILD_SHA_PATH = "scripts/parity/output/build.sha";
+export const SUMMARY_PATH = "packages/parity/lib/output/package-summary.json";
+export const SUMMARY_SHA_PATH = "packages/parity/lib/output/package-summary.sha";
+export const BUILD_SHA_PATH = "packages/parity/lib/output/build.sha";
 export const GITHUB_REPO = "https://github.com/blazetrailsdev/trails";
 
 /** The gems of the Rails repository, the top-level directories of `vendor/rails/v8.0.5.2/`. */

@@ -2,13 +2,13 @@ node_modules/
 dist/
 dist-test/
 *.tsbuildinfo
-scripts/test-compare/output/
-scripts/api-compare/output/
-scripts/parity/output/
+packages/parity/lib/test-compare/output/
+packages/parity/lib/api-compare/output/
+packages/parity/lib/output/
 scripts/test-deps/output/
 scripts/guides-typecheck/.tmp/
-scripts/api-compare/.rack-source
-scripts/api-compare/.rails-source
+packages/parity/lib/api-compare/.rack-source
+packages/parity/lib/api-compare/.rails-source
 
 # Local cache for the rfcs sibling-repo CLI (pnpm tasks).
 .tasks/
@@ -27,9 +27,9 @@ scripts/api-compare/.rails-source
 *.db-wal
 
 # Generated from rails-api.json by scripts/build-rails-privates-manifest.ts
-eslint/rails-private-methods.json
-eslint/rails-file-structure-method-order.json
-eslint/rails-test-names.json
+packages/parity/eslint/rails-private-methods.json
+packages/parity/eslint/rails-file-structure-method-order.json
+packages/parity/eslint/rails-test-names.json
 .claude/skills
 
 .claude/scheduled_tasks.lock
@@ -45,6 +45,7 @@ file:trails_test_*
 
 # ESLint rule unit-test scratch fixtures (rails-error-parity / rails-arel-tosql)
 eslint/.tmp-*.json
+packages/parity/eslint/.tmp-*.json
 
 # vitest coverage reports (reporting-only CI job)
 coverage/
