@@ -15,7 +15,6 @@ const LOCK = [
 ].join("\n");
 
 describe("Gemfile.lock citations", () => {
-  // Runs in rails-comparison, the job that fetches vendor/rails.
   it("every citation in vendor/sources.ts names the line that resolves its gem", async () => {
     const text = await readFile(join(VENDOR_DIR, "sources.ts"), "utf8");
     const lock = await readFile(join(vendoredRoot("rails"), "Gemfile.lock"), "utf8");

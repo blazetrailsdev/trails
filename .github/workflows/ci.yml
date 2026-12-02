@@ -2773,9 +2773,7 @@ jobs:
         # signal after the vendor:fetch step above — hence here rather than in
         # the unit-tests job, where the rest of the compare tooling's tests run.
         run: node scripts/ci/bg-gates.mjs wait schema-tests
-      - name: Gemfile.lock citations
-        # Reads the fetched vendor/rails tree's Gemfile.lock, so it runs here
-        # and not in unit-tests.
+      - name: Gemfile.lock citations against the fetched vendor tree
         run: node scripts/ci/bg-gates.mjs wait lock-citations
       - name: Dependency lint
         run: node scripts/ci/bg-gates.mjs wait dep-lint
