@@ -4,6 +4,8 @@ import {
   type ModelTable,
   type SchemaScopes,
 } from "../type-virtualization/virtualize.js";
+import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
+import type { WalkOptions } from "../type-virtualization/walker.js";
 import { resolveAutoImports } from "../type-virtualization/auto-import.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
@@ -13,7 +15,7 @@ const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
   /import\s*\{[^}]*\binclude\b(?!\s+as\s+(?!include\b))[^}]*\}\s*from\s*["']@blazetrails\/activesupport["']/;
 
 export interface ArModelsPluginOptions {
-  baseNames: readonly string[];
+  modelKeys: ReadonlySet<string>;
   modelRegistry: ReadonlyMap<string, string>;
   modelFiles?: ReadonlySet<string>;
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
@@ -25,7 +27,7 @@ export interface ArModelsPluginOptions {
 
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const {
-    baseNames,
+    modelKeys,
     modelRegistry,
     modelFiles,
     schemaColumnsByTable,
@@ -34,24 +36,18 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     onModel,
     timeZoneAwareAttributes,
   } = opts;
-  const baseNameSet = new Set(baseNames);
+  const files = new Set(modelFiles);
+  if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
   const hasSchemaColumns =
     (schemaColumnsByTable && Object.keys(schemaColumnsByTable).length > 0) ||
     (schemaScopes?.size ?? 0) > 0;
-  const EXTENDS_IDENT = /\bextends\s+([\w$]+)/g;
 
   function shouldVirtualize(filePath: string, text: string): boolean {
     if (INCLUDE_CALL_PATTERN.test(text) && ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN.test(text)) {
       return true;
     }
-    if (modelFiles !== undefined && !modelFiles.has(filePath)) return false;
-    if (!hasSchemaColumns && !STATIC_BLOCK_PATTERN.test(text)) return false;
-    EXTENDS_IDENT.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = EXTENDS_IDENT.exec(text))) {
-      if (baseNameSet.has(match[1])) return true;
-    }
-    return false;
+    if (!files.has(filePath)) return false;
+    return hasSchemaColumns || STATIC_BLOCK_PATTERN.test(text);
   }
 
   return {
@@ -59,9 +55,11 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     extensions: [".ts", ".tsx", ".mts", ".cts"],
     virtualize(filePath, source): VirtualizeOutput | null {
       if (!shouldVirtualize(filePath, source)) return null;
-      const prependImports = resolveAutoImports(source, filePath, modelRegistry, baseNames);
+      const isModelClass: WalkOptions["isModelClass"] = (cls) =>
+        cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
+      const prependImports = resolveAutoImports(source, filePath, modelRegistry, { isModelClass });
       const result = virtualize(source, filePath, {
-        baseNames,
+        isModelClass,
         prependImports,
         schemaColumnsByTable,
         schemaScopes,

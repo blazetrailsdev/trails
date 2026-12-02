@@ -15,6 +15,16 @@ class Post extends Base {
   declare comments: CollectionProxy<Comment>;
 }
 
+class RootedPost extends Post {
+  static override includeRootInJson = true as const;
+  declare ["constructor"]: typeof RootedPost;
+}
+
+class NamedRootPost extends Post {
+  static override includeRootInJson = "entry" as const;
+  declare ["constructor"]: typeof NamedRootPost;
+}
+
 describe("typed serializableHash", () => {
   it("types only: without as const", () => {
     expectTypeOf((post: Post) => {
@@ -93,6 +103,20 @@ describe("typed asJson", () => {
       expectTypeOf(post.asJson({ only: ["id"], root: true })).toExtend<
         Record<string, { id: number }>
       >();
+    }).toBeFunction();
+  });
+
+  it("types an absent root: by the class's includeRootInJson", () => {
+    expectTypeOf((post: Post, rooted: RootedPost, named: NamedRootPost) => {
+      expectTypeOf(post.asJson({ only: ["id"] })).toExtend<{ id: number }>();
+      expectTypeOf(rooted.asJson({ only: ["id"] })).toExtend<Record<string, { id: number }>>();
+      expectTypeOf(rooted.asJson({ only: ["id"] })).not.toExtend<{ id: number }>();
+      expectTypeOf(rooted.asJson()).toExtend<Record<string, { title: string }>>();
+      expectTypeOf(named.asJson({ only: ["id"] })).toExtend<{ entry: { id: number } }>();
+      expectTypeOf(rooted.asJson({ only: ["id"], root: false })).toExtend<{ id: number }>();
+      expectTypeOf(rooted.asJson({ only: ["id"], root: "post" })).toExtend<{
+        post: { id: number };
+      }>();
     }).toBeFunction();
   });
 

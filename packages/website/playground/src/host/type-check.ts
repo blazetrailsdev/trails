@@ -207,7 +207,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
           baseNames,
-          prependImports: modelTypes.resolveAutoImports(text, path, registry, baseNames),
+          prependImports: modelTypes.resolveAutoImports(text, path, registry, { baseNames }),
           schemaColumnsByTable: columns,
         });
         model = { source: text, context, text: code, deltas };

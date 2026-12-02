@@ -4,7 +4,6 @@ import { tsApi } from "./ts-api.js";
 import { isActiveRecordBaseFile } from "./walker.js";
 
 export interface WalkerResult {
-  baseNames: Set<string>;
   modelRegistry: Map<string, string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
@@ -12,6 +11,10 @@ export interface WalkerResult {
 
 export function classKey(fileName: string, className: string): string {
   return `${fileName}#${className}`;
+}
+
+export function classKeyFile(key: string): string {
+  return key.slice(0, key.lastIndexOf("#"));
 }
 
 export function classKeyName(key: string): string {
@@ -32,7 +35,6 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
   try {
     const project = snapshot.getConfiguredProject(configPath)!;
     const { program, checker } = project;
-    const baseNames = new Set<string>(["Base"]);
     const modelRegistry = new Map<string, string>();
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
@@ -44,7 +46,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       sf.forEachChild((node) => {
         if (ts.isClassDeclaration(node) && node.name) {
           const sym = checker.getSymbolAtLocation(node.name);
-          if (sym && walkClass(sym, project, baseNames, memo, superKeys)) {
+          if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
             const existing = modelRegistry.get(sym.name);
             if (
@@ -59,7 +61,16 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       });
     }
 
-    return { baseNames, modelRegistry, modelFiles, superKeys };
+    const nested = (node: ts.Node): void => {
+      if (ts.isClassDeclaration(node) && node.name) {
+        const sym = checker.getSymbolAtLocation(node.name);
+        if (sym) walkClass(sym, project, memo, superKeys);
+      }
+      node.forEachChild(nested);
+    };
+    for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
+
+    return { modelRegistry, modelFiles, superKeys };
   } finally {
     snapshot.dispose();
   }
@@ -68,7 +79,6 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
 function walkClass(
   sym: Symbol,
   project: Project,
-  result: Set<string>,
   memo: Map<Symbol, boolean>,
   superKeys: Map<string, string>,
 ): boolean {
@@ -102,8 +112,7 @@ function walkClass(
         const parentType = project.checker.getTypeAtLocation(typeNode.expression);
         const parentSym = parentType.getSymbol();
         if (!parentSym) continue;
-        if (walkClass(parentSym, project, result, memo, superKeys)) {
-          result.add(sym.name);
+        if (walkClass(parentSym, project, memo, superKeys)) {
           superKeys.set(symKey(sym, project), symKey(parentSym, project));
           memo.set(sym, true);
           return true;

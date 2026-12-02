@@ -91,9 +91,7 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions = {}): ClassIn
   const baseNames = new Set(opts.baseNames ?? ["Base"]);
   const out: ClassInfo[] = [];
 
-  const foreignNames = foreignBaseImports(sourceFile);
-  const isModel =
-    opts.isModelClass ?? ((cls: ts.ClassDeclaration) => extendsOneOf(cls, baseNames, foreignNames));
+  const isModel = opts.isModelClass ?? ((cls: ts.ClassDeclaration) => extendsOneOf(cls, baseNames));
   const visit = (node: ts.Node): void => {
     if (ts.isClassDeclaration(node) && node.name && isModel(node)) {
       out.push(buildClassInfo(node, sourceFile));
@@ -206,8 +204,6 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
   return info;
 }
 
-const NON_MODEL_PACKAGE = String.raw`(?:actioncable|actionmailbox|actionmailer|actionpack|actiontext|actionview|activejob)`;
-const NON_MODEL_SPECIFIER = new RegExp(String.raw`^@blazetrails/${NON_MODEL_PACKAGE}(?:/|$)`);
 const ACTIVE_RECORD_BASE_PATH =
   /(?:@blazetrails|\/packages)\/activerecord\/(?:lib|dist|src)\/base\.(?:d\.)?[cm]?ts$/;
 
@@ -215,31 +211,13 @@ export function isActiveRecordBaseFile(fileName: string): boolean {
   return ACTIVE_RECORD_BASE_PATH.test(fileName);
 }
 
-function foreignBaseImports(sourceFile: ts.SourceFile): Set<string> {
-  const out = new Set<string>();
-  for (const stmt of sourceFile.statements) {
-    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteralLikeNode(stmt.moduleSpecifier)) {
-      continue;
-    }
-    if (!NON_MODEL_SPECIFIER.test(stmt.moduleSpecifier.text)) continue;
-    const bindings = stmt.importClause?.namedBindings;
-    if (!bindings || !ts.isNamedImports(bindings)) continue;
-    for (const el of bindings.elements) out.add(el.name.text);
-  }
-  return out;
-}
-
-function extendsOneOf(
-  cls: ts.ClassDeclaration,
-  names: Set<string>,
-  excluded: ReadonlySet<string> = new Set(),
-): boolean {
+function extendsOneOf(cls: ts.ClassDeclaration, names: Set<string>): boolean {
   for (const hc of cls.heritageClauses ?? []) {
     if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
     for (const t of hc.types) {
       if (!ts.isExpressionWithTypeArguments(t)) continue;
       const expr = t.expression;
-      if (ts.isIdentifier(expr) && names.has(expr.text) && !excluded.has(expr.text)) return true;
+      if (ts.isIdentifier(expr) && names.has(expr.text)) return true;
     }
   }
   return false;

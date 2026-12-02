@@ -1296,14 +1296,17 @@ describe("virtualize — aliasAttribute", () => {
 describe("schema scopes and non-model bases", () => {
   const scoped = new Map([["StatsSyncRecord", { pull_requests: { title: "string" } }]]);
 
-  test("does not treat a class extending ActiveJob's Base as a model", () => {
-    const source = `import { Base } from "@blazetrails/activejob";\nexport class ApplicationJob extends Base {}\n`;
+  test("takes its model classes from the caller, not from the name Base", () => {
+    const source = `import { Base } from "./base.js";\nexport class Post extends Record {}\nexport class Plain extends Base {}\n`;
     const seen: string[] = [];
-    virtualize(source, "app/jobs/application-job.ts", {
-      schemaColumnsByTable: { users: { name: "string" } },
+    const { text } = virtualize(source, "app/models/post.ts", {
+      isModelClass: (cls) => cls.name?.text === "Post",
+      schemaColumnsByTable: { posts: { title: "string" }, plains: { name: "string" } },
       onModel: (m) => seen.push(m.className),
     });
-    expect(seen).toEqual([]);
+    expect(seen).toEqual(["Post"]);
+    expect(text).toContain("get title()");
+    expect(text).not.toContain("get name()");
   });
 
   test("applies a scoped schema to a descendant of its base, across files", () => {
