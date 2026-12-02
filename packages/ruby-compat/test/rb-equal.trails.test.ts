@@ -97,6 +97,21 @@ describe("rbEqual over two operands of one kind", () => {
   });
 });
 
+describe("rbEqual over instances of one class that differ by an own tag", () => {
+  it("compares a Temporal-tagged instance by value after an untagged one of its class", () => {
+    class Stand {
+      static compare(): number {
+        return 0;
+      }
+    }
+    const tagged = (): Stand =>
+      Object.defineProperty(new Stand(), Symbol.toStringTag, { value: "Temporal.Instant" });
+    expect(rbEqual(new Stand(), new Stand())).toBe(false);
+    expect(rbEqual(tagged(), tagged())).toBe(true);
+    expect(rbEqual(new Stand(), new Stand())).toBe(false);
+  });
+});
+
 describe("rbEqual over the two JS seats of a Ruby Hash", () => {
   it("compares a Map against a plain object key for key", () => {
     expect(rbEqual(new Map([["a", 1]]), { a: 1 })).toBe(true);

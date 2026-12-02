@@ -73,7 +73,6 @@ export function rbObjClass(obj: unknown): Klass {
       : rbCProc;
   }
   const tag = temporalTag(obj);
-  const nodeBuffer = (globalThis as { Buffer?: unknown }).Buffer;
   if (tag === null) {
     const klass = obj.constructor as Klass | undefined;
     if (
@@ -82,7 +81,7 @@ export function rbObjClass(obj: unknown): Klass {
       klass !== Object &&
       klass !== String &&
       klass !== Uint8Array &&
-      klass !== nodeBuffer &&
+      klass !== (globalThis as { Buffer?: unknown }).Buffer &&
       klass.prototype === Object.getPrototypeOf(obj)
     ) {
       return klass;
@@ -91,6 +90,7 @@ export function rbObjClass(obj: unknown): Klass {
   if (obj instanceof String && obj.constructor === String) return rbCString;
   if (obj instanceof Uint8Array) {
     const klass = obj.constructor;
+    const nodeBuffer = (globalThis as { Buffer?: unknown }).Buffer;
     return klass === Uint8Array || klass === nodeBuffer ? rbCString : (klass as Klass);
   }
   if (

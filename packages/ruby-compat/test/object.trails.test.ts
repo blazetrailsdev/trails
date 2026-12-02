@@ -816,6 +816,32 @@ describe("rbFSend to an accessor reader", () => {
     expect(() => rbFSend(book, "title", 1)).toThrow(/wrong number of arguments/);
   });
 
+  it("raises what the reader raises, on the first send and on a repeated one", () => {
+    const error = new Error("boom");
+    class Book {
+      get title(): string {
+        throw error;
+      }
+    }
+    const book = new Book();
+    expect(() => rbFSend(book, "title")).toThrow(error);
+    expect(() => rbFSend(book, "title")).toThrow(error);
+  });
+
+  it("sends to the method a later define_method seats over a reader", () => {
+    class Book {
+      get title(): string {
+        return "reader";
+      }
+    }
+    const book = new Book();
+    expect(rbFSend(book, "title")).toBe("reader");
+    expect(rbFSend(book, "title")).toBe("reader");
+    rbModDefineMethod(Book, "title", (suffix: string = "") => `method${suffix}`);
+    expect(rbFSend(book, "title")).toBe("method");
+    expect(rbFSend(book, "title", "!")).toBe("method!");
+  });
+
   it("reads the reader a later define_method seats", () => {
     class Book {
       get title(): string {
@@ -1019,6 +1045,32 @@ describe("rbObjIsKindOf", () => {
     expect(rbObjIsKindOf(new Sub(), Hooked)).toBe(true);
     expect(rbObjIsKindOf({}, Hooked)).toBe(false);
     expect(rbObjClass(new Sub())).toBe(Sub);
+  });
+
+  it("answers a core seat by the class rbObjClass names, not by its JS prototype", () => {
+    class Stamp extends Date {}
+    expect(rbObjIsKindOf(new Date(0), Date)).toBe(false);
+    expect(rbObjIsKindOf(new Stamp(0), Date)).toBe(true);
+    expect(rbObjIsKindOf(new Uint8Array(1), Uint8Array)).toBe(false);
+    expect(rbObjIsKindOf(new Uint8Array(1), rbCString)).toBe(true);
+    expect(rbObjIsKindOf([1], Array)).toBe(true);
+    expect(rbObjIsKindOf({}, Object)).toBe(true);
+    expect(rbObjIsKindOf(new Hash(), Map)).toBe(true);
+  });
+
+  it("classes a Hash, a module object, a singleton-classed object and a core seat as before", () => {
+    class Plain {}
+    const plain = new Plain();
+    rbObjSingletonClass(plain);
+    expect(rbObjClass(plain)).toBe(Plain);
+    expect(rbObjClass(new Hash())).toBe(Hash);
+    expect(rbObjClass({})).toBe(Hash);
+    expect(rbObjClass(defineModule({}))).toBe(rbCModule);
+    expect(rbObjClass([])).toBe(Array);
+    expect(rbObjClass(new Map())).toBe(Map);
+    expect(rbObjClass(/x/)).toBe(RegExp);
+    expect(rbObjClass(new Uint8Array(1))).toBe(rbCString);
+    expect(rbObjClass(Object.create(Plain.prototype))).toBe(Plain);
   });
 
   it("answers through the class, its superclasses and its included modules", () => {

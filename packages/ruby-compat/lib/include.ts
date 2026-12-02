@@ -1148,7 +1148,15 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
 export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   if (c === rbCSymbol) return isSymbol(obj);
   if (c === rbCString && isSymbol(obj)) return false;
-  if (typeof c === "function" && typeof obj === "object" && _ordinaryHasInstance.call(c, obj)) {
+  const cl = rbObjClass(obj) as { prototype: object };
+
+  if (cl === c) return true;
+  if (
+    typeof c === "function" &&
+    _ordinaryHasInstance.call(c, cl.prototype) &&
+    Object.hasOwn(c.prototype as object, "constructor") &&
+    (c.prototype as { constructor: unknown }).constructor === c
+  ) {
     return true;
   }
   if (
@@ -1157,9 +1165,6 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   ) {
     return true;
   }
-  const cl = rbObjClass(obj) as { prototype: object };
-
-  if (cl === c) return true;
 
   if (typeof c === "function" || (typeof c === "object" && c !== null)) {
     return classSearchAncestor(cl, c);
