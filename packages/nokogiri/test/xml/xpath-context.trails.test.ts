@@ -65,6 +65,20 @@ describe("XPathContext", () => {
     expect(() => new XPathContext(doc).evaluate("//li[nokogiri:nope(.)]")).toThrow(SyntaxError);
   });
 
+  it("an XPath error carries the expression in str1, and to_s renders it", () => {
+    const doc = XmlDocument.parse("<a/>");
+    let error!: SyntaxError;
+    try {
+      doc.xpath("//foo(");
+    } catch (e) {
+      error = e as SyntaxError;
+    }
+    expect(error.str1).toBe("//foo(");
+    expect(error.toString()).toBe("ERROR: Invalid expression: //foo(");
+    expect(() => doc.xpath("//x:foo")).toThrow("ERROR: Undefined namespace prefix: //x:foo");
+    doc.dispose();
+  });
+
   it("evaluates over a libxml2 document", () => {
     const doc = XmlDocument.parse(`<r><a k="1"/><a k="2"><b/></a></r>`);
     const context = new XPathContext(doc);
