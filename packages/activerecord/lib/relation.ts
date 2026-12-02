@@ -565,7 +565,10 @@ export class Relation<T extends Base, G extends boolean = false> {
           const records = this.instantiateRecords(result);
           this.loadRecords(records);
           const prewarm: Promise<T[]> = (async () => {
-            for (const record of records) await loadSerializedAttributes(record);
+            for (const record of records) {
+              const pending = loadSerializedAttributes(record);
+              if (pending !== undefined) await pending;
+            }
             return records;
           })().finally(() => {
             if (this._loadResult === prewarm) this._loadResult = undefined;
@@ -794,7 +797,10 @@ export class Relation<T extends Base, G extends boolean = false> {
       }
       if (token !== this._loadToken) return [];
       const records = this.instantiateRecords(rows, block);
-      for (const record of records) await loadSerializedAttributes(record);
+      for (const record of records) {
+        const pending = loadSerializedAttributes(record);
+        if (pending !== undefined) await pending;
+      }
 
       if (!this.skipPreloadingValue) {
         await this.preloadAssociations(records);
