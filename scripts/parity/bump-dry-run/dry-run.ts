@@ -549,6 +549,7 @@ async function main(argv: string[], env: Env): Promise<number> {
     .filter((t) => [...changedLib].some((f) => t.endsWith(f))).length;
   const schema =
     source.name === "rails" ? await schemaParity(activeRoot, candidateRoot, ref, env) : null;
+  const lock = await numstat(activeRoot, candidateRoot, "Gemfile.lock", env);
   const predicted: Record<string, string> = {
     calls: `${attribution["call-mismatches.json"]?.length ?? 0} new call-mismatch rows`,
     lib: `${libFiles} lib files change`,
@@ -557,6 +558,7 @@ async function main(argv: string[], env: Env): Promise<number> {
     arTests: `${await changedUnder("activerecord/test/cases")} activerecord test files change`,
     fixtures: `${await changedUnder("activerecord/test/fixtures")} fixture files change`,
     models: `${await changedUnder("activerecord/test/models")} model files change`,
+    lockCitations: `${lock.added} added, ${lock.removed} removed Gemfile.lock lines`,
     schema: schema
       ? `Gemfile ${schema.gemfile ? "generatable" : "NOT generatable"} (activerecord ${schema.gemVersion}); schema delta: ${schema.delta.join(", ") || "none"}`
       : "n/a",
