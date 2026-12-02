@@ -163,7 +163,10 @@ export async function findBySql<T extends typeof Base>(
     result,
     block,
   );
-  for (const record of records) await loadSerializedAttributes(record);
+  for (const record of records) {
+    const pending = loadSerializedAttributes(record);
+    if (pending !== undefined) await pending;
+  }
   return records;
 }
 
@@ -191,7 +194,10 @@ export async function asyncFindBySql<T extends typeof Base>(
       result,
       block,
     );
-    for (const record of records) await loadSerializedAttributes(record);
+    for (const record of records) {
+      const pending = loadSerializedAttributes(record);
+      if (pending !== undefined) await pending;
+    }
     return records;
   });
 }
