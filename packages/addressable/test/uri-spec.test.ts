@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -191,6 +191,23 @@ describe("when created from nil components", () => {
       uri.scheme = "sch\neme";
     }).toThrow(URI.InvalidURIError);
   });
+
+  for (const value of [true, false]) {
+    for (const source of ["", "/path", "http://example.com/path?q#f"]) {
+      it(`should raise a TypeError when the scheme of '${source}' is set to ${value}`, () => {
+        const target = URI.parse(source)!;
+        expect(() => {
+          target.scheme = value as unknown as string;
+        }).toThrow(
+          expect.objectContaining({
+            constructor: TypeError,
+            message: `Can't convert ${rbObjClassname(value)} into String.`,
+          }),
+        );
+        expect(target.toString()).toBe(source);
+      });
+    }
+  }
 });
 
 describe("when assigning query values", () => {
