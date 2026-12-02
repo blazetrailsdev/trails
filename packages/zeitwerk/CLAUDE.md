@@ -47,7 +47,9 @@ the step needs carry `@noRailsEquivalent PERMANENT` against this section. This i
 shortcoming, ratified repo-wide by RFC 0213.
 
 **`Loader#importer` is the import the loader uses for a file.** `require`
-loads a file with an `imports` thunk when one is set, else
+calls the original `Kernel#require`, as `core_ext/kernel.rb:26` does, and
+ruby-compat's `load_iseq_eval` asks zeitwerk for the import of a file a loader
+has an autoload for (`setFileEvaluation`): an `imports` thunk when one is set, else
 `importer(url.href)`, else its own `import(url.href)`. A host whose
 application code runs in a module graph of its own must set it: under vitest
 a test imports `app/models/story.ts` through vite's graph, while
