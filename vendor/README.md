@@ -5,7 +5,7 @@ schema-parity tooling.
 
 - `sources.ts` — declarative registry. Single source of truth for which
   gems we mirror and at what version.
-- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.1.14/`,
+- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.2.8/`,
   `ruby/v3.3.11/`, …) are gitignored shallow clones of the upstream repo at
   the pinned tag. The version directory is `versionDir(ref)` in `sources.ts`
   — the tag with `_` normalized to `.`, so MRI's `v3_3_11` lands at
