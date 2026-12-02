@@ -1,3 +1,5 @@
+import "./constants.generated.js";
+
 export { GearedPagination, deprecator, isTrails71 } from "./geared-pagination.js";
 export { Controller } from "./controller.js";
 export { Cursor } from "./cursor.js";
