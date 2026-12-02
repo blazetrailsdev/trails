@@ -16,6 +16,7 @@ const string = (q: string, name: string) =>
 
 export class Tokenizer {
   lineno = 1;
+  readonly filename: string | null = null;
   state: string | null = null;
   /** @internal */
   _ss!: StringScanner;

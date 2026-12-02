@@ -26,6 +26,11 @@ export class Namespace {
   deconstructKeys(_keys: string[] | null): { prefix: string | null; href: string } {
     return { prefix: this.prefix, href: this.href };
   }
+
+  /** @internal */
+  protected inspectAttributes(): string[] {
+    return ["prefix", "href"];
+  }
 }
 
 XML.Namespace = Namespace;

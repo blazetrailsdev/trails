@@ -3,6 +3,7 @@ import { defaultTreeAdapter } from "parse5";
 import { XML, Nokogiri } from "../namespaces.js";
 
 import { XmlDocument } from "./document.js";
+import type { Namespace } from "./namespace.js";
 import { XmlNode } from "./node.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
@@ -22,6 +23,7 @@ export class DocumentFragment extends XmlNode {
   }
 
   /**
+   * @missingRailsCall namespace_declarations — PERMANENT
    * @inventedArm createRoot — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    */
@@ -113,6 +115,20 @@ export class DocumentFragment extends XmlNode {
 
   fragment(data: string): DocumentFragment {
     return (this.document as XmlDocument).fragment(data);
+  }
+
+  deconstruct(): XmlNode[] {
+    return this.children.toA();
+  }
+
+  /** @internal */
+  protected namespaceDeclarations(ctx: { namespaceScopes: Namespace[] }): string {
+    return ctx.namespaceScopes
+      .map((namespace) => {
+        const prefix = namespace.prefix == null ? "" : `:${namespace.prefix}`;
+        return `xmlns${prefix}="${namespace.href}"`;
+      })
+      .join(" ");
   }
 }
 

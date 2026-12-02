@@ -3,7 +3,9 @@ import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 
+import { include } from "@blazetrails/ruby-compat/include";
 import { XML } from "../namespaces.js";
+import { ClassResolver } from "../class-resolver.js";
 
 import { XmlDocument } from "./document.js";
 import { XmlNode } from "./node.js";
@@ -46,7 +48,7 @@ export class Builder {
       this.doc = root.document as XmlDocument;
       this.parent = root;
     } else {
-      this.parent = this.doc = new XmlDocument();
+      this.parent = this.doc = new (this.relatedClass("Document") as typeof XmlDocument)();
     }
 
     this.context = null;
@@ -229,4 +231,5 @@ export interface NodeBuilder {
 methodMissingPrototype(NodeBuilder, { delegate: () => null });
 Builder.NodeBuilder = NodeBuilder;
 
+include(Builder, ClassResolver);
 XML.Builder = Builder;
