@@ -1,5 +1,7 @@
 <% const displayName = await roomDisplayName(room); %>
-<% const logoAttached = (await Current.account())!.logo.isAttached(); %>
+<% const logo = (await Current.account())!.logo; %>
+<% await logo.load(); %>
+<% const logoAttached = logo.isAttached(); %>
 <% const bell = await render("rooms/involvements/bell", { room }); %>
 <% contentFor("nav", () => { %>
   <%= logoAttached ? accountLogoTag() : "" %>

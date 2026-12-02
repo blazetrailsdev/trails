@@ -1186,7 +1186,10 @@ export class IO {
     return this.fd;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _pid: number | null = null;
 
   /**

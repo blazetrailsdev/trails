@@ -3,7 +3,7 @@
 <%# Bump this version when the message presentation filters change what they emit. Editing this line changes the template digest, which busts BOTH this fragment cache and the collection cache that keys on this partial's digest (helper code changes alone don't). %>
 <% const creator = await message.creator; %>
 <% const room = await message.room; %>
-<%= await cache([message, "presentation-v7"], {}, async () => { %>
+<% await cache([message, "presentation-v7"], {}, async () => { %>
   <%= await messageTag(message, async () => { %>
     <h2 class="message__day-separator"><%= localDatetimeTag(message.created_at, { style: "date" }) %></h2>
 

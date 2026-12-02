@@ -2,7 +2,7 @@
 <% this.bodyClass = "sidebar searches"; %>
 <% const recentSearches = await this.recentSearches.toArray(); %>
 
-<% contentFor("nav", async () => { %>
+<% await contentFor("nav", async () => { %>
   <% if (this.query != null) { %>
     <div class="searches__query flex align-center gap pad-block-start-half">
       <%= tag().div({ class: "btn btn--reversed btn--faux align-center gap txt-nowrap" }, () => { %>
@@ -29,7 +29,7 @@
   </div>
 <% }) %>
 
-<% contentFor("sidebar", async () => { %>
+<% await contentFor("sidebar", async () => { %>
   <div class="rooms position-relative flex flex-column gap overflow-y overflow-hide-scrollbar">
     <% for (const search of recentSearches) { %>
       <%= linkTo(searchesPath({ q: search.query }), { class: "align-center gap room btn txt-nowrap" }, null, () => { %>
@@ -59,7 +59,7 @@
   <% }) %>
 </div>
 
-<% contentFor("footer", async () => { %>
+<% await contentFor("footer", async () => { %>
   <div class="composer flex align-end gap">
     <%= linkTo(roomPath(this.returnToRoom), {
             class: "btn flex-item-no-shrink margin-block-end", style: "view-transition-name: input-switcher; --btn-border-radius: 0.5em" }, null, () => { %>

@@ -143,9 +143,11 @@ export const MessagesHelper = {
           return MessagesHelper.autoLinkText.call(
             this,
             this.h(
-              await ContentFilters.TextMessagePresentationFilters.apply(
-                (await message.body)!.body!,
-              ),
+              await (
+                await ContentFilters.TextMessagePresentationFilters.apply(
+                  (await message.body).body!,
+                )
+              ).toString(),
             ),
           );
       }

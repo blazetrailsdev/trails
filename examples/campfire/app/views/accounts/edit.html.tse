@@ -43,6 +43,7 @@
         </label>
       <% }) %>
 
+      <% await this.account.logo.load(); %>
       <% if (this.account.logo.isAttached()) { %>
         <%= await buttonTo(freshAccountLogoPath(), { method: "delete", class: "btn btn--negative txt-small avatar__delete-btn" }, null, () => { %>
           <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>

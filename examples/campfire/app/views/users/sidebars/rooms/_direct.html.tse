@@ -1,4 +1,4 @@
-<%= await cache(membership, {}, async () => { %>
+<% await cache(membership, {}, async () => { %>
   <% const room = (await membership.room)!; %>
   <% const member = (await membership.user)!; %>
   <% const others = await room.users.without(member).toArray(); %>

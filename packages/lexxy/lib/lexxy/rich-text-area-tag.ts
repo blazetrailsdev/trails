@@ -61,7 +61,7 @@ export class TagHelper {
   /** @internal */
   async renderCustomAttachmentsIn(this: TagHelperHost, value: unknown): Promise<unknown> {
     if (rbObjRespondTo(value, "body")) {
-      const html = (value as { bodyBeforeTypeCast(): unknown }).bodyBeforeTypeCast();
+      const html = (value as { readonly bodyBeforeTypeCast: unknown }).bodyBeforeTypeCast;
       if (isPresent(html)) {
         if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace")) {
           this.prefixPartialPathWithControllerNamespace = false;
