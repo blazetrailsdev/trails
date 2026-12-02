@@ -608,7 +608,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/geared-pagination$/,
-    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/geared-pagination.ts"),
+    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/jwt$/,

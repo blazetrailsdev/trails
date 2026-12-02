@@ -59,8 +59,8 @@ const NormalizeCharacterClasses = {
 const NormalizeByPosition = {
   BARE_PERCENT: /%(?![0-9A-Fa-f]{2})/g,
   TRIPLET: /%[0-9A-Fa-f]{2}/g,
-  NFC_DELIMITER: /(;)/,
-  SPLIT_TRIPLETS_AND_DELIMITER: /(%[0-9A-Fa-f]{2}|;)/,
+  NFC_DELIMITER: /(\u037E)/u,
+  SPLIT_TRIPLETS_AND_DELIMITER: /(%[0-9A-Fa-f]{2}|\u037E)/u,
 };
 
 const CharacterClassesRegexps = {
@@ -233,15 +233,13 @@ export class URI {
     if (typeof characterClass === "string") {
       characterClass = new RegExp(`[^${characterClass}]`);
     }
-    let encoded = "";
-    for (const byte of new TextEncoder().encode(component as string)) {
-      const char = String.fromCharCode(byte);
-      encoded +=
-        byte >= 0x80 || char.search(characterClass) === 0
-          ? SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE[byte]
-          : char;
-    }
-    component = encoded;
+    component = Array.from(new TextEncoder().encode(component as string), (byte) =>
+      String.fromCharCode(byte),
+    ).join("");
+    component = (component as string).replace(
+      new RegExp(characterClass, characterClass.flags.replace("g", "") + "g"),
+      (char) => SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE[char.charCodeAt(0)],
+    );
     if (upcaseEncoded.length > 0) {
       const upcaseEncodedChars = [...new TextEncoder().encode(upcaseEncoded)].map(
         (byte) => SEQUENCE_ENCODING_TABLE[byte],
@@ -252,7 +250,9 @@ export class URI {
       );
     }
 
-    return component as string;
+    return new TextDecoder().decode(
+      Uint8Array.from(component as string, (char) => char.charCodeAt(0)),
+    );
   }
 
   static unencode(
@@ -374,14 +374,6 @@ export class URI {
       encoded = encoded.replace(NormalizeByPosition.TRIPLET, (triplet) => triplet.toUpperCase());
     }
     return encoded;
-  }
-
-  static ipBasedSchemes(): string[] {
-    return Object.keys(this.portMapping());
-  }
-
-  static portMapping(): Record<string, number> {
-    return PORT_MAPPING;
   }
 
   private _site: string | null = null;
@@ -642,6 +634,14 @@ export class URI {
     this.validate();
   }
 
+  static ipBasedSchemes(): string[] {
+    return Object.keys(this.portMapping());
+  }
+
+  static portMapping(): Record<string, number> {
+    return PORT_MAPPING;
+  }
+
   get port(): number | null {
     return this._port;
   }
@@ -651,7 +651,7 @@ export class URI {
       newPort = URI.unencodeComponent(String(newPort)) as string;
     }
 
-    if (typeof newPort === "string" && /\p{Surrogate}/u.test(newPort)) {
+    if (typeof newPort === "string" && newPort.includes("\uFFFD")) {
       throw new URI.InvalidURIError("Invalid encoding in port");
     }
 

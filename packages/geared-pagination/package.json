@@ -13,8 +13,8 @@
   "types": "dist/geared-pagination.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/geared-pagination.d.ts",
-      "default": "./dist/geared-pagination.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./*.js": {
       "types": "./dist/*.d.ts",
