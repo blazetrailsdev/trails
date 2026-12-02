@@ -68,11 +68,17 @@ type RootArm<R, J> = R extends string
       ? J
       : Record<string, unknown>;
 
-type Rooted<O, J> = O extends { root: infer R } ? RootArm<R, J> : J;
+type IncludeRootInJson<M> = M extends { constructor: { includeRootInJson: infer R } } ? R : false;
+
+type ClassRootArm<R, J> = [boolean | string] extends [R] ? J : RootArm<R, J>;
+
+type Rooted<M, O, J> = O extends { root: infer R }
+  ? RootArm<R, J>
+  : ClassRootArm<IncludeRootInJson<M>, J>;
 
 export type RootedJson<M, O> = Typed<
   M,
   Omit<O, "root">,
-  Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>> &
-    Thenable<Rooted<O, SerializedJson<M, Omit<O, "root">, SerializationBase>>>
+  Rooted<M, O, SerializedJson<M, Omit<O, "root">, SerializationBase>> &
+    Thenable<Rooted<M, O, SerializedJson<M, Omit<O, "root">, SerializationBase>>>
 >;

@@ -3,6 +3,10 @@ import { remapLine, type LineDelta, type TscPlugin } from "@blazetrails/tsc-core
 import { createArModelsPlugin } from "./tsc-wrapper/ar-models-plugin.js";
 import { parseSchemaTs } from "./tsc-wrapper/schema-ts-parser.js";
 import { withTypeScript } from "./type-virtualization/ts-ast.js";
+import {
+  collectImportedBaseDescendants,
+  type ModuleCache,
+} from "./type-virtualization/import-extends-walker.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 
 interface PluginCreateInfo {
@@ -16,61 +20,12 @@ interface PluginCreateInfo {
 }
 
 type Columns = Record<string, Record<string, SchemaColumnValue>>;
-type Extends = readonly (readonly [name: string, parent: string])[];
 type AppModelsPlugin = TscPlugin & { models: ReadonlySet<string> };
 
 const SCRIPT = /\.[cm]?tsx?$/u;
 
 function isSource(p: string): boolean {
   return SCRIPT.test(p) && !p.endsWith(".d.ts") && !p.includes("/node_modules/");
-}
-
-const ACTIVE_RECORD = /^@blazetrails\/activerecord(?:\/|$)/u;
-const ACTIVE_RECORD_BASE = "@blazetrails/activerecord#Base";
-
-function classesExtending(typescript: typeof ts, fileName: string, text: string): Extends {
-  const sf = typescript.createSourceFile(fileName, text, typescript.ScriptTarget.Latest, false);
-  const imported = new Map<string, string>();
-  const namespaces = new Set<string>();
-  const framework = new Set<string>();
-  const out: [string, string][] = [];
-  for (const statement of sf.statements) {
-    if (
-      typescript.isImportDeclaration(statement) &&
-      typescript.isStringLiteral(statement.moduleSpecifier)
-    ) {
-      const specifier = statement.moduleSpecifier.text;
-      const activeRecord = ACTIVE_RECORD.test(specifier);
-      const bindings = statement.importClause?.namedBindings;
-      if (bindings !== undefined && typescript.isNamedImports(bindings)) {
-        for (const el of bindings.elements) {
-          const original = (el.propertyName ?? el.name).text;
-          if (activeRecord && original === "Base") imported.set(el.name.text, ACTIVE_RECORD_BASE);
-          else if (activeRecord && original === "ActiveRecord") namespaces.add(el.name.text);
-          else if (specifier.startsWith("@blazetrails/")) framework.add(el.name.text);
-          else imported.set(el.name.text, original);
-        }
-      } else if (bindings !== undefined) {
-        (activeRecord ? namespaces : framework).add(bindings.name.text);
-      }
-    }
-    if (!typescript.isClassDeclaration(statement) || statement.name === undefined) continue;
-    for (const clause of statement.heritageClauses ?? []) {
-      if (clause.token !== typescript.SyntaxKind.ExtendsKeyword) continue;
-      const expr = clause.types[0]?.expression;
-      let parent: string | undefined;
-      if (expr !== undefined && typescript.isIdentifier(expr)) {
-        if (!framework.has(expr.text)) parent = imported.get(expr.text) ?? expr.text;
-      } else if (expr !== undefined && typescript.isPropertyAccessExpression(expr)) {
-        const receiver = typescript.isIdentifier(expr.expression) ? expr.expression.text : "";
-        if (namespaces.has(receiver)) {
-          if (expr.name.text === "Base") parent = ACTIVE_RECORD_BASE;
-        } else if (!framework.has(receiver)) parent = expr.name.text;
-      }
-      if (parent !== undefined) out.push([statement.name.text, parent]);
-    }
-  }
-  return out;
 }
 
 interface Virtualized {
@@ -121,7 +76,7 @@ function toVirtual(v: Virtualized, pos: number): number {
 }
 
 interface Caches {
-  extends: Map<string, { text: string; classes: Extends }>;
+  extends: ModuleCache;
   schema?: { path: string; text: string; columns: Columns };
 }
 
@@ -132,34 +87,11 @@ export function appModelsPlugin(
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
 ): AppModelsPlugin {
-  for (const p of caches.extends.keys()) if (!files.has(p)) caches.extends.delete(p);
-  const classes: (readonly [name: string, parent: string, path: string])[] = [];
-  for (const p of [...files.keys()].sort()) {
-    if (!isSource(p)) continue;
-    const text = files.get(p)!;
-    let cached = caches.extends.get(p);
-    if (cached?.text !== text) {
-      cached = { text, classes: classesExtending(typescript, p, text) };
-      caches.extends.set(p, cached);
-    }
-    for (const [name, parent] of cached.classes) classes.push([name, parent, p]);
-  }
-  const names = new Set([ACTIVE_RECORD_BASE]);
-  const registry = new Map<string, string>();
-  const models = new Set<string>();
-  const pending = new Set(classes);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const entry of pending) {
-      const [name, parent, p] = entry;
-      if (!names.has(parent)) continue;
-      pending.delete(entry);
-      names.add(name);
-      models.add(p);
-      if (!registry.has(name)) registry.set(name, p);
-      grew = true;
-    }
-  }
+  const {
+    modelKeys,
+    modelRegistry: registry,
+    modelFiles: models,
+  } = collectImportedBaseDescendants(typescript, files, caches.extends);
   if (
     schema !== undefined &&
     (caches.schema?.path !== schema.path || caches.schema.text !== schema.text)
@@ -170,7 +102,8 @@ export function appModelsPlugin(
     };
   }
   const plugin = createArModelsPlugin({
-    baseNames: [...names].map((name) => (name === ACTIVE_RECORD_BASE ? "Base" : name)),
+    modelKeys,
+    modelFiles: models,
     modelRegistry: registry,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
   });

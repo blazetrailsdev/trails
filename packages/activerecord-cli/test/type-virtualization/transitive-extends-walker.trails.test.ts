@@ -48,10 +48,11 @@ describe("collectBaseDescendants", () => {
       `import { Base } from "@blazetrails/activerecord";\nexport class Record extends Base {}\nexport class Post extends Record {}\n`,
     );
     write("plain.ts", `class Base {}\nexport class Plain extends Base {}\n`);
-    const { baseNames, superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
-    expect(baseNames.has("ApplicationJob")).toBe(false);
-    expect(baseNames.has("SyncJob")).toBe(false);
-    expect(baseNames.has("Plain")).toBe(false);
+    const { superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    const job = path.join(dir, "job.ts");
+    expect(superKeys.has(classKey(job, "ApplicationJob"))).toBe(false);
+    expect(superKeys.has(classKey(job, "SyncJob"))).toBe(false);
+    expect(superKeys.has(classKey(path.join(dir, "plain.ts"), "Plain"))).toBe(false);
     const model = path.join(dir, "model.ts");
     expect(superKeys.get(classKey(model, "Post"))).toBe(classKey(model, "Record"));
     fs.rmSync(dir, { recursive: true, force: true });
@@ -88,12 +89,20 @@ describe("collectBaseDescendants", () => {
       `import { Hub } from "./base.js";\nexport class Record extends Hub {}\nexport class A extends Record {}\n`,
     );
     write(
+      "default.ts",
+      `import { Hub } from "./base.js";\nexport default class Post extends Hub {}\n`,
+    );
+    write(
       "b.ts",
       `import { Stats } from "./base.js";\nexport class Record extends Stats {}\nexport class B extends Record {}\n`,
     );
-    const { superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    const { superKeys, modelRegistry } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
     const file = (f: string) => path.join(dir, f);
+    expect(modelRegistry.get("Post")).toBe(file("default.ts"));
     expect(superKeys.get(classKey(file("a.ts"), "Record"))).toBe(classKey(file("base.ts"), "Hub"));
+    expect(superKeys.get(classKey(file("default.ts"), "Post"))).toBe(
+      classKey(file("base.ts"), "Hub"),
+    );
     expect(superKeys.get(classKey(file("b.ts"), "Record"))).toBe(
       classKey(file("base.ts"), "Stats"),
     );
@@ -135,8 +144,8 @@ describe("collectBaseDescendants", () => {
       "model.ts",
       `import "@blazetrails/actiontext";\nimport { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n`,
     );
-    const { baseNames } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
-    expect(baseNames.has("Post")).toBe(true);
+    const { superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    expect(superKeys.has(classKey(path.join(dir, "model.ts"), "Post"))).toBe(true);
     fs.rmSync(dir, { recursive: true, force: true });
   });
   test("virtualizes only the model beside a controller, a job and a mailer, through a symlinked root", () => {

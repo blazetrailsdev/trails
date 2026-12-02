@@ -12,6 +12,10 @@ import * as fs from "node:fs";
 import * as ts from "typescript/unstable/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import {
+  classKey,
+  collectBaseDescendants,
+} from "../type-virtualization/transitive-extends-walker.js";
+import {
   virtualize,
   missingTables,
   type ModelTable,
@@ -288,7 +292,6 @@ export function missingTableReporter(
       for (const { className, tableName, fileName } of missingTables(
         [...models.values()],
         schema ?? {},
-        undefined,
         scopes,
       )) {
         process.stderr.write(
@@ -334,7 +337,17 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
-  const { text: virtualized } = virtualize(text, resolved, {
+  const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
+  const { modelFiles, superKeys } =
+    configPath === undefined
+      ? { modelFiles: new Set<string>(), superKeys: new Map<string, string>() }
+      : collectBaseDescendants(configPath);
+  const real = fs.realpathSync(resolved);
+  const fileName = [...modelFiles].find((file) => fs.realpathSync(file) === real) ?? resolved;
+  const { text: virtualized } = virtualize(text, fileName, {
+    isModelClass: (cls) =>
+      cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text)),
+    modelSuperKeys: superKeys,
     schemaColumnsByTable,
     schemaScopes,
     onModel: reporter.onModel,

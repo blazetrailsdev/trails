@@ -1,4 +1,5 @@
 export {
+  collectImportedBaseDescendants,
   remapLine,
   resolveAutoImports,
   virtualize,
