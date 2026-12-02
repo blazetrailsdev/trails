@@ -355,6 +355,7 @@ export {
   loadingTable,
   registerCompiledFiles,
   resolveTsThenJs,
+  setFileEvaluation,
   setLoadImporter,
   rbRequireLoaded,
 } from "./load.js";
