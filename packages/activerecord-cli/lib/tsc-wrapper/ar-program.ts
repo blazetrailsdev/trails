@@ -51,9 +51,9 @@ export function createArTrailsProgram(
   if (configDiagnostics.length > 0) {
     return { program: undefined!, host: undefined!, configDiagnostics };
   }
-  const { baseNames, modelRegistry, modelFiles, superKeys } = collectBaseDescendants(configPath);
+  const { modelRegistry, modelFiles, superKeys } = collectBaseDescendants(configPath);
   const plugin = createArModelsPlugin({
-    baseNames: [...baseNames],
+    modelKeys: new Set(superKeys.keys()),
     modelRegistry,
     modelFiles,
     schemaColumnsByTable: opts.schemaColumnsByTable,
@@ -288,13 +288,12 @@ export function createArSolutionBuilder(
     onDiagnostic: opts.onDiagnostic,
     onStatus: opts.onStatus,
     pluginFactory: (configFilePath) => {
-      const { baseNames, modelRegistry, modelFiles, superKeys } =
-        collectBaseDescendants(configFilePath);
+      const { modelRegistry, modelFiles, superKeys } = collectBaseDescendants(configFilePath);
       const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
       return [
         withFixtureSets(
           createArModelsPlugin({
-            baseNames: [...baseNames],
+            modelKeys: new Set(superKeys.keys()),
             modelRegistry,
             modelFiles,
             schemaColumnsByTable: opts.schemaColumnsByTable,
