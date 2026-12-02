@@ -13,11 +13,11 @@ export class TimeLimitedVideoPreviewer extends VideoPreviewer {
       await IO.popen(argv, { err }, async (out) => {
         try {
           await Timeout.timeout(TimeLimitedVideoPreviewer.TIME_LIMIT, null, null, () =>
-            IO.copyStream(out, to),
+            IO.copyStreamAsync(out, to),
           );
         } catch (e) {
           if (!(e instanceof Timeout.Error)) throw e;
-          Process.kill("KILL", (out as unknown as { pid: number }).pid);
+          Process.kill("KILL", out.pid()!);
           throw new PreviewError(
             `${argv[0]} took longer than ${TimeLimitedVideoPreviewer.TIME_LIMIT} seconds`,
           );
