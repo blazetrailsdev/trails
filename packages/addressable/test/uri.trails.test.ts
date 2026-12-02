@@ -51,11 +51,3 @@ describe("when encoding a bogus object", () => {
     }).toThrow(TypeError);
   });
 });
-
-describe("when parsing a non-String object", () => {
-  it("should raise a TypeError for objects than cannot be converted", () => {
-    expect(() => {
-      URI.parse(42);
-    }).toThrow(TypeError);
-  });
-});

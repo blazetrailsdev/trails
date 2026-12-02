@@ -23,7 +23,7 @@ export class Cursor {
     if (attributes != null && attributes !== false) {
       if (!isPlainHash(attributes)) {
         throw new NoMethodError(
-          `undefined method 'deep_symbolize_keys' for an instance of ${rbObjClassname(attributes)}`,
+          `undefined method \`deep_symbolize_keys' for an instance of ${rbObjClassname(attributes)}`,
         );
       }
       const {
@@ -34,8 +34,11 @@ export class Cursor {
         page_number?: number;
         values?: Values;
       };
-      for (const keyword of Object.keys(unknown)) {
-        throw new ArgumentError(`unknown keyword: :${keyword}`);
+      const keywords = Object.keys(unknown).map((keyword) => `:${keyword}`);
+      if (keywords.length > 0) {
+        throw new ArgumentError(
+          `unknown keyword${keywords.length > 1 ? "s" : ""}: ${keywords.join(", ")}`,
+        );
       }
       return new this({ pageNumber, values });
     }

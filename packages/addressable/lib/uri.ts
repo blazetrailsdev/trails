@@ -255,6 +255,14 @@ export class URI {
     );
   }
 
+  static escapeComponent(
+    component: unknown,
+    characterClass: string | RegExp = CharacterClassesRegexps.RESERVED_AND_UNRESERVED,
+    upcaseEncoded = "",
+  ): string | null {
+    return this.encodeComponent(component, characterClass, upcaseEncoded);
+  }
+
   static unencode(
     uri: unknown,
     returnType: typeof String | typeof URI = String,
@@ -307,7 +315,23 @@ export class URI {
     }
   }
 
+  static unescape(
+    uri: unknown,
+    returnType: typeof String | typeof URI = String,
+    leaveEncoded = "",
+  ): string | URI | null {
+    return this.unencode(uri, returnType, leaveEncoded);
+  }
+
   static unencodeComponent(
+    uri: unknown,
+    returnType: typeof String | typeof URI = String,
+    leaveEncoded = "",
+  ): string | URI | null {
+    return this.unencode(uri, returnType, leaveEncoded);
+  }
+
+  static unescapeComponent(
     uri: unknown,
     returnType: typeof String | typeof URI = String,
     leaveEncoded = "",
@@ -1028,6 +1052,7 @@ export class URI {
   }
 }
 
+/** @noRailsEquivalent CONVERGEABLE prepend-seats-accessor-halves */
 const RestoreOnFailure = [
   "scheme",
   "user",
