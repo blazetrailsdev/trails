@@ -142,9 +142,13 @@ export class XmlDocument extends XmlNode {
     try {
       libxml.xmlCtxtSetErrorHandler(ctxt, libxml.error.errorCollector, errIndex);
       cDocument = libxml.xmlReadString(ctxt, string, url, encoding, options);
-      rbErrors = libxml.error.storage
-        .get(errIndex)
-        .map((detail) => new SyntaxError(detail.message, 3, detail.line, detail.col));
+      rbErrors = libxml.error.storage.get(errIndex).map((detail) =>
+        Object.assign(new SyntaxError(detail.message), {
+          level: 3,
+          line: detail.line,
+          column: detail.col,
+        }),
+      );
     } finally {
       libxml.error.storage.free(errIndex);
       libxml.xmlFreeParserCtxt(ctxt);

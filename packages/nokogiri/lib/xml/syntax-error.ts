@@ -15,29 +15,15 @@ export class SyntaxError extends StandardError {
 
   domain: number | null = null;
   code: number | null = null;
-  level: number | null;
-  file: string | null;
-  line: number | null;
+  level: number | null = null;
+  file: string | null = null;
+  line: number | null = null;
   path: string | null = null;
   str1: string | null = null;
   str2: string | null = null;
   str3: string | null = null;
   int1: number | null = null;
-  column: number | null;
-
-  constructor(
-    message?: string,
-    level: number | null = null,
-    line: number | null = null,
-    column: number | null = null,
-    file: string | null = null,
-  ) {
-    super(message);
-    this.level = level;
-    this.line = line;
-    this.column = column;
-    this.file = file;
-  }
+  column: number | null = null;
 
   isNone(): boolean {
     return this.level === 0;

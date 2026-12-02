@@ -411,7 +411,7 @@ export class XPathContext {
   }
 
   private static arityError(): never {
-    throw new SyntaxError("Invalid number of arguments", 2);
+    throw Object.assign(new SyntaxError("Invalid number of arguments"), { level: 2 });
   }
 
   private wrap(node: XPathNode): Node {
