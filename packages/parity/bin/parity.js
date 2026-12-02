@@ -5,12 +5,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const LIB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../lib");
 
-/**
- * Root script name to the shell command that runs it; a gate is also reached
- * without its `parity:` prefix (`parity api:calls`). `$LIB` is this package's lib
- * directory and `$LIB_URL` the same as a file URL; both are exported to the
- * command's environment, and the caller's arguments are appended.
- */
 const COMMANDS = {
   "parity:api": "bash $LIB/api-compare/run.sh",
   "parity:changed": "tsx $LIB/changed.ts",
