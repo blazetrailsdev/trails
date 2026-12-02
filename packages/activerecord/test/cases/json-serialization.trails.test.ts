@@ -18,6 +18,11 @@ constSet(TopLevel, "Comment", Comment);
 constSet(TopLevel, "Tag", Tag);
 constSet(TopLevel, "Tagging", Tagging);
 
+class RootedComment extends Comment {
+  static override includeRootInJson = true as const;
+  declare ["constructor"]: typeof RootedComment;
+}
+
 describe("JSON serialization with an include: is sync or awaited", () => {
   fixtures(["authors", "authorAddresses", "posts", "comments", "tags", "taggings"]);
 
@@ -39,17 +44,10 @@ describe("JSON serialization with an include: is sync or awaited", () => {
     const json = await comment.asJson({ only: ["body"], include: "post" });
     expect((json.post as Record<string, unknown>).title).toBe("Welcome to the weblog");
 
-    Comment.includeRootInJson = true;
-    try {
-      const rooted = await comment.asJson({ only: ["body"], include: "post" });
-      const rootKey = Object.keys(rooted)[0];
-      expect(Object.keys(rooted).length).toBe(1);
-      expect(
-        ((rooted as Record<string, unknown>)[rootKey] as { post: { title: string } }).post.title,
-      ).toBe("Welcome to the weblog");
-    } finally {
-      Comment.includeRootInJson = false;
-    }
+    const rooted = await comment.becomes(RootedComment).asJson({ only: ["body"], include: "post" });
+    const rootKey = Object.keys(rooted)[0];
+    expect(Object.keys(rooted).length).toBe(1);
+    expect((rooted[rootKey].post as { title: string }).title).toBe("Welcome to the weblog");
   });
 
   it("awaiting loads unloaded has_many and nested includes", async () => {

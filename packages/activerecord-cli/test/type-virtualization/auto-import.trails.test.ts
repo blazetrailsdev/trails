@@ -10,7 +10,9 @@ const SOURCE =
   "}\n";
 
 function specifier(fromFile: string, toFile: string): string | undefined {
-  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]));
+  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]), {
+    isModelClass: () => true,
+  });
   return /from "(.*)";$/.exec(line ?? "")?.[1];
 }
 
@@ -60,5 +62,40 @@ describe("resolveAutoImports relative specifier", () => {
 
   test.each(WIN32)("matches path.win32.relative: %s -> %s", (fromFile, toFile) => {
     expect(specifier(fromFile, toFile)).toBe(expected(win32, fromFile, toFile));
+  });
+});
+
+describe("resolveAutoImports — a polymorphic belongs_to", () => {
+  const source = (imports: string): string =>
+    `${imports}export class Comment extends ApplicationRecord {\n  static {\n    this.belongsTo("commentable", { polymorphic: true });\n  }\n}\n`;
+  const resolve = (imports: string, registry = new Map<string, string>()): string[] =>
+    resolveAutoImports(source(imports), "/app/models/comment.ts", registry, {
+      isModelClass: () => true,
+    });
+
+  test("imports activerecord's Base when the file does not", () => {
+    expect(resolve('import { ApplicationRecord } from "./application-record.js";\n')).toEqual([
+      'import type { Base } from "@blazetrails/activerecord";',
+    ]);
+  });
+
+  test("imports activerecord's Base, not an app model named Base", () => {
+    const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
+    expect(
+      resolve('import { ApplicationRecord } from "./application-record.js";\n', registry),
+    ).toEqual(['import type { Base } from "@blazetrails/activerecord";']);
+  });
+
+  test("imports an app model named Base for an association that targets it", () => {
+    const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
+    const text =
+      'export class Comment extends ApplicationRecord {\n  static {\n    this.belongsTo("base");\n  }\n}\n';
+    expect(
+      resolveAutoImports(text, "/app/models/comment.ts", registry, { isModelClass: () => true }),
+    ).toEqual(['import type { Base } from "./admin/base.js";']);
+  });
+
+  test("leaves a file that already names Base alone", () => {
+    expect(resolve('import { Base } from "@blazetrails/activerecord";\n')).toEqual([]);
   });
 });

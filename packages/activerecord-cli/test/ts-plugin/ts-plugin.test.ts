@@ -117,11 +117,15 @@ describe("activerecord-cli ts-plugin inputs", () => {
     const schema = { path: `${app}db/schema.ts`, text: ts.sys.readFile(`${app}db/schema.ts`)! };
     const ts5 = appModelsPlugin(ts, files, schema);
     const registry = new Map<string, string>();
+    const modelKeys = new Set<string>();
     for (const file of ts5.models) {
-      for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) registry.set(m[1], file);
+      for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) {
+        registry.set(m[1], file);
+        modelKeys.add(`${file}#${m[1]}`);
+      }
     }
     const ts7 = createArModelsPlugin({
-      baseNames: ["Base", ...registry.keys()],
+      modelKeys,
       modelRegistry: registry,
       schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
     });
@@ -167,7 +171,84 @@ describe("activerecord-cli ts-plugin registry", () => {
       "/app/app/models/post.ts",
     ]);
     const virtualized = [...files].filter(([file, text]) => plugin.virtualize(file, text) !== null);
-    expect(virtualized.map(([file]) => file)).toEqual(["/app/app/models/post.ts"]);
+    expect(virtualized.map(([file]) => file)).toEqual([
+      "/app/app/models/application-record.ts",
+      "/app/app/models/post.ts",
+    ]);
+  });
+
+  it("follows a re-export of activerecord's Base through an app file", () => {
+    const post = (from: string, name = "Base"): string =>
+      `import { ${name} } from "${from}";\nexport class Post extends ${name} {}\n`;
+    const files = new Map([
+      ["/app/app/models/base.ts", 'export { Base } from "@blazetrails/activerecord";\n'],
+      ["/app/app/models/named/post.ts", post("../base.js")],
+      ["/app/app/models/index.ts", 'export * from "./base.js";\n'],
+      ["/app/app/models/star/post.ts", post("../index.js")],
+      [
+        "/app/app/models/record.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport { Base as Record };\n',
+      ],
+      ["/app/app/models/chained/post.ts", post("../record.js", "Record")],
+      ["/app/app/jobs/base.ts", 'export { Base } from "@blazetrails/activejob";\n'],
+      ["/app/app/jobs/post.ts", post("./base.js")],
+      ["/app/lib/base.ts", 'export { Base } from "some-orm";\n'],
+      ["/app/lib/post.ts", post("./base.js")],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    const models = [
+      "/app/app/models/chained/post.ts",
+      "/app/app/models/named/post.ts",
+      "/app/app/models/star/post.ts",
+    ];
+    expect([...plugin.models].sort()).toEqual(models);
+    for (const file of models) {
+      expect(plugin.virtualize(file, files.get(file)!)?.ts).toContain("get title()");
+    }
+    expect(plugin.virtualize("/app/app/jobs/post.ts", files.get("/app/app/jobs/post.ts")!)).toBe(
+      null,
+    );
+  });
+
+  it("gives declarations only to the model when a file also extends a non-model Base", () => {
+    const files = new Map([
+      ["/app/lib/base.ts", "export class Base {}\n"],
+      [
+        "/app/app/models/post.ts",
+        'import { Base as Record } from "@blazetrails/activerecord";\nimport { Base } from "../../lib/base.js";\nexport class Post extends Record {}\nexport class Plain extends Base {}\n',
+      ],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n  await ctx.createTable("plains", {}, (t) => {\n    t.string("name");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    const text = plugin.virtualize(
+      "/app/app/models/post.ts",
+      files.get("/app/app/models/post.ts")!,
+    )!.ts;
+    expect(text).toContain("get title()");
+    expect(text).not.toContain("get name()");
+  });
+
+  it("leaves a file whose only model is nested in a function unvirtualized", () => {
+    const files = new Map([
+      [
+        "/app/test/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport function build() {\n  class Post extends Base {}\n  return Post;\n}\n',
+      ],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    expect([...plugin.models]).toEqual([]);
+    expect(plugin.virtualize("/app/test/post.ts", files.get("/app/test/post.ts")!)).toBe(null);
   });
 
   it("keeps both files when two declare a model class of the same name", () => {
