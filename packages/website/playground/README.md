@@ -11,7 +11,8 @@ Around that loop the page has:
   skeleton, and a migration waits for Restart, so a half-written one never runs
 - **Errors where you look**: a syntax error names its file and line over the preview, in the file
   tree and in the editor's gutter; a view that does not compile is marked the same way on its own
-  line, and the app keeps running, so the error page names that line when the view is rendered
+  line, and the app keeps running, so the error page names that line when the view is rendered. A
+  `<%# locals: (...) %>` signature is checked only when its view is rendered
 - **A console line**: `await Post.count()` runs in the booted app with every model in scope, as
   `trails console` does
 - **Type checking as `bin/trails build` does it**: a model declares no attributes, associations or
