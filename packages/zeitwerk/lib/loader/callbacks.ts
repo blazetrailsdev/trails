@@ -1,4 +1,5 @@
 import { extend, type Extended } from "@blazetrails/ruby-compat/include";
+import { loadedFileExports } from "@blazetrails/ruby-compat/load";
 import { Internal } from "../internal.js";
 import { constAdded } from "../core-ext/module.js";
 import type { Cref } from "../cref.js";
@@ -10,8 +11,9 @@ type OnLoadBlock = (...args: unknown[]) => unknown;
 
 export const Callbacks = {
   /** @internal */
-  async onFileAutoloaded(this: Loader, file: string, exports: Record<string, unknown>) {
+  async onFileAutoloaded(this: Loader, file: string) {
     const cref = this.autoloads[file];
+    const exports = loadedFileExports(file)!;
     delete this.autoloads[file];
 
     Registry.autoloads.unregister(file);
