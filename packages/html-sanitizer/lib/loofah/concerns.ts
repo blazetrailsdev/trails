@@ -11,7 +11,6 @@ import { extend, included, rbCallSuper, type Included } from "@blazetrails/ruby-
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
-import type { Loofah } from "../loofah.js";
 import { Scrubber, ScrubberNotFound } from "./scrubber.js";
 import { Scrubbers } from "./scrubbers.js";
 
@@ -113,7 +112,7 @@ export const HtmlFragmentBehavior = {
     documentKlass(this: HtmlFragmentClass): typeof Html5Document {
       if (Object.hasOwn(this, "_documentKlass")) return this._documentKlass!;
 
-      const loofah = (TopLevel as { Loofah?: typeof Loofah }).Loofah!;
+      const loofah = TopLevel.Loofah!;
       if (loofah.isHtml5Support() && (this as unknown) === loofah.HTML5.DocumentFragment) {
         return (this._documentKlass = loofah.HTML5.Document);
       } else {

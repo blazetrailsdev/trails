@@ -85,4 +85,10 @@ export const Loofah: LoofahModule = {
   },
 };
 
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Loofah?: typeof Loofah;
+  }
+}
+
 constSet(TopLevel, "Loofah", Loofah);
