@@ -68,8 +68,8 @@ describe("resolveAutoImports relative specifier", () => {
 describe("resolveAutoImports — a polymorphic belongs_to", () => {
   const source = (imports: string): string =>
     `${imports}export class Comment extends ApplicationRecord {\n  static {\n    this.belongsTo("commentable", { polymorphic: true });\n  }\n}\n`;
-  const resolve = (imports: string): string[] =>
-    resolveAutoImports(source(imports), "/app/models/comment.ts", new Map(), {
+  const resolve = (imports: string, registry = new Map<string, string>()): string[] =>
+    resolveAutoImports(source(imports), "/app/models/comment.ts", registry, {
       isModelClass: () => true,
     });
 
@@ -77,6 +77,13 @@ describe("resolveAutoImports — a polymorphic belongs_to", () => {
     expect(resolve('import { ApplicationRecord } from "./application-record.js";\n')).toEqual([
       'import type { Base } from "@blazetrails/activerecord";',
     ]);
+  });
+
+  test("imports activerecord's Base, not an app model named Base", () => {
+    const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
+    expect(
+      resolve('import { ApplicationRecord } from "./application-record.js";\n', registry),
+    ).toEqual(['import type { Base } from "@blazetrails/activerecord";']);
   });
 
   test("leaves a file that already names Base alone", () => {

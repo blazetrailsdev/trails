@@ -24,11 +24,12 @@ export function resolveAutoImports(
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
-    const targetPath = modelRegistry.get(name);
-    if (!targetPath) {
-      if (name === "Base") imports.push('import type { Base } from "@blazetrails/activerecord";');
+    if (name === "Base") {
+      imports.push('import type { Base } from "@blazetrails/activerecord";');
       continue;
     }
+    const targetPath = modelRegistry.get(name);
+    if (!targetPath) continue;
     const relativePath = computeRelativeImport(fileName, targetPath);
     imports.push(`import type { ${name} } from "${relativePath}";`);
   }
