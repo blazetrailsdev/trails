@@ -1,5 +1,6 @@
 import { demodulize, dasherize, underscore } from "@blazetrails/activesupport";
-import { setArg0, rbModName } from "@blazetrails/ruby-compat";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { setArg0 } from "@blazetrails/ruby-compat/process-adapter";
 import { VERSION } from "../version.js";
 
 export const Procline = {

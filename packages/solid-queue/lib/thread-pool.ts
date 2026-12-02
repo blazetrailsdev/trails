@@ -1,4 +1,5 @@
-import { ThreadPoolExecutor, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import type { ClaimedExecution } from "./claimed-execution.js";
 import { Pool } from "./pool.js";
 import { SolidQueue } from "./solid-queue.js";

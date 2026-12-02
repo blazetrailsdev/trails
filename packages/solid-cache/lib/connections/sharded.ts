@@ -1,4 +1,4 @@
-import { toEnum, type Enumerator } from "@blazetrails/ruby-compat";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { MaglevHash } from "../maglev-hash.js";
 import { Record } from "../record.js";
 

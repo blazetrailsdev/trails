@@ -1,16 +1,12 @@
 import { isPresent } from "@blazetrails/activesupport";
 import { DSL, LogWriter, Plugin, type Launcher } from "@blazetrails/rackup";
-import {
-  Errno,
-  File,
-  Process,
-  Thread,
-  TopLevel,
-  exitBang,
-  rbFFork,
-  rbFSleep,
-  rbForkPayload,
-} from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbFFork, rbForkPayload } from "@blazetrails/ruby-compat/kernel-fork";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { exitBang } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Supervisor } from "../../index.js";
 
 declare module "@blazetrails/rackup" {

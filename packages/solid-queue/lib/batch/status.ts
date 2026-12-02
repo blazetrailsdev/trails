@@ -1,7 +1,7 @@
 import { Concern, extend, isPresent } from "@blazetrails/activesupport";
 import type { Relation } from "@blazetrails/activerecord";
 import type { Time } from "@blazetrails/date";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Batch } from "../batch.js";
 import type { Job } from "../job.js";
 

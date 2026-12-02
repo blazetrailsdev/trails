@@ -1,7 +1,7 @@
 import { Concern, extend, indexBy, isPresent } from "@blazetrails/activesupport";
 import type { Base, Relation } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Job } from "../job.js";
 import { ScheduledExecution } from "../scheduled-execution.js";
 

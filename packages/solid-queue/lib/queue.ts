@@ -1,6 +1,7 @@
 import { Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { rbHash, toI } from "@blazetrails/ruby-compat";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Job } from "./job.js";
 import { Pause } from "./pause.js";
 import { ReadyExecution } from "./ready-execution.js";

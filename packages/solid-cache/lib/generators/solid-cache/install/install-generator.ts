@@ -1,6 +1,9 @@
 import "../../../constants.solid-cache-install-install-generator.generated.js";
 import { Base as ActiveRecordBase } from "@blazetrails/activerecord";
-import { File, Pathname, RuntimeError, rbInspect } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type * as ThorActions from "@blazetrails/thor/actions";
 import { Trails } from "@blazetrails/trailties";
 import type {} from "@blazetrails/trailties/trailties/active-record";

@@ -1,5 +1,5 @@
 import { include } from "@blazetrails/activesupport";
-import { TimerTask } from "@blazetrails/ruby-compat";
+import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
 import { AppExecutor } from "../app-executor.js";
 import { BlockedExecution } from "../blocked-execution.js";
 import { Semaphore } from "../semaphore.js";

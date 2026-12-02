@@ -1,4 +1,4 @@
-import { toEnum, type Enumerator } from "@blazetrails/ruby-compat";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 
 export class Unmanaged {
   withEach<T>(block?: () => T): T | Enumerator {

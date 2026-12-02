@@ -4,17 +4,15 @@ import { Expiration, type ClassMethods as ExpirationClassMethods } from "./entry
 import { Size, type ClassMethods as SizeClassMethods } from "./entry/size.js";
 import { type Relation } from "@blazetrails/activerecord";
 import { sql } from "@blazetrails/arel";
-import {
-  constSet,
-  Range,
-  Digest,
-  eachSlice,
-  Hash,
-  b,
-  rbEqual,
-  toS,
-  unpack,
-} from "@blazetrails/ruby-compat";
+import { unpack } from "@blazetrails/ruby-compat/array";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { toS } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { Record } from "./record.js";
 import { SolidCache } from "./solid-cache.js";
 

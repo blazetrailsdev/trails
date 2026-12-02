@@ -1,5 +1,5 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Relation } from "@blazetrails/activerecord";
 import type { ClaimedExecution } from "../claimed-execution.js";
 import type { Process } from "../process.js";

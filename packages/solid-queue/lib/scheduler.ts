@@ -8,7 +8,7 @@ import {
 import { Base } from "./processes/base.js";
 import { Runnable } from "./processes/runnable.js";
 import { RecurringSchedule } from "./scheduler/recurring-schedule.js";
-import type { Thread } from "@blazetrails/ruby-compat";
+import type { Thread } from "@blazetrails/ruby-compat/thread";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Scheduler extends Base {

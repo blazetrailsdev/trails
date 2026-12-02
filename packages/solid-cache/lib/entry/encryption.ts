@@ -1,6 +1,6 @@
 import type { EncryptsOptions } from "@blazetrails/activerecord/encryption";
 import { included } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidCache } from "../solid-cache.js";
 
 export class Encryption {

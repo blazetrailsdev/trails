@@ -1,4 +1,4 @@
-import { Thread } from "@blazetrails/ruby-compat";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { SolidQueue } from "./solid-queue.js";
 
 export const AppExecutor = {

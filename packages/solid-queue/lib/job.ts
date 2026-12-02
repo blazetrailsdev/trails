@@ -3,15 +3,11 @@ import { ActiveRecordError, type Base, type Relation } from "@blazetrails/active
 import { include, indexBy } from "@blazetrails/activesupport";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
 import { Time } from "@blazetrails/date";
-import {
-  constSet,
-  NameError,
-  StandardError,
-  rbInspect,
-  excBacktrace,
-  excSetBacktrace,
-  rbModName,
-} from "@blazetrails/ruby-compat";
+import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Record } from "./record.js";
 import type { Execution } from "./execution.js";
 import type { FailedExecution } from "./failed-execution.js";

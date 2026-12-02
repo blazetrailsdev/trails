@@ -17,19 +17,19 @@ import {
   type StringInquirer,
 } from "@blazetrails/activesupport";
 import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { puts } from "@blazetrails/ruby-compat/io";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
-  File,
-  Gem,
-  Pathname,
-  RuntimeError,
-  Struct,
-  constSet,
   env,
-  puts,
-  rbInspect,
   stderr as $stderr,
   stdout as $stdout,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { RecurringTask } from "./recurring-task.js";
 import { Record } from "./record.js";
 import { SolidQueue } from "./solid-queue.js";

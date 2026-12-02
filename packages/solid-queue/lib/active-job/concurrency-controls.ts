@@ -8,7 +8,8 @@ import {
   presenceIn,
   type Duration,
 } from "@blazetrails/activesupport";
-import { classModule, rbModName } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { SolidQueue } from "../solid-queue.js";
 
 type ConcurrencyOption = string | ((this: ConcurrencyControls, ...args: unknown[]) => unknown);
