@@ -1153,6 +1153,8 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   if (cl === c) return true;
   if (
     typeof c === "function" &&
+    typeof c.prototype === "object" &&
+    c.prototype !== null &&
     _ordinaryHasInstance.call(c, cl.prototype) &&
     Object.hasOwn(c.prototype as object, "constructor") &&
     (c.prototype as { constructor: unknown }).constructor === c

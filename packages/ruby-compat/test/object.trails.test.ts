@@ -1058,6 +1058,13 @@ describe("rbObjIsKindOf", () => {
     expect(rbObjIsKindOf(new Hash(), Map)).toBe(true);
   });
 
+  it("is false against a function with no prototype of its own", () => {
+    class Plain {}
+    expect(rbObjIsKindOf(new Plain(), () => {})).toBe(false);
+    expect(rbObjIsKindOf(new Plain(), async () => {})).toBe(false);
+    expect(rbObjIsKindOf(new Plain(), { method() {} }.method)).toBe(false);
+  });
+
   it("classes a Hash, a module object, a singleton-classed object and a core seat as before", () => {
     class Plain {}
     const plain = new Plain();
