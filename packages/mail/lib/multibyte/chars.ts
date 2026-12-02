@@ -1,21 +1,19 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack, arySlice } from "@blazetrails/ruby-compat/array";
+import { cmp, equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
+import { IndexError } from "@blazetrails/ruby-compat/index-error";
+import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import {
-  cmp,
-  equals as cmpEquals,
-  NoMethodError,
-  IndexError,
-  pack,
-  RangeError,
   rbStrMatch,
   rbStrRespondTo,
   rbStrSend,
-  stringSplit,
-  TypeError,
-  ArgumentError,
-  arySlice,
-  Range,
-  rbObjClassname,
-  methodMissingPrototype,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Multibyte } from "../multibyte.js";
 import { Unicode } from "./unicode.js";
 

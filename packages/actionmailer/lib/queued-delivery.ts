@@ -1,5 +1,5 @@
 import { Concern, DescendantsTracker, classAttribute, extend } from "@blazetrails/activesupport";
-import { rbClassSuperclass } from "@blazetrails/ruby-compat";
+import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
 import { MailDeliveryJob } from "./mail-delivery-job.js";
 import { ActionMailer } from "./namespaces.js";
 

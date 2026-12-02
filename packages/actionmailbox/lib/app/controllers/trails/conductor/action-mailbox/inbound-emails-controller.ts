@@ -1,5 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
-import { constGet, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { isPresent } from "@blazetrails/activesupport";
 import type { Parameters, UploadedFile } from "@blazetrails/actionpack";
 import { Mail, type Message } from "@blazetrails/mail";

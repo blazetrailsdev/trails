@@ -264,18 +264,20 @@ function generate(p: Parser): string {
   const t = new Translator(accessors, new Set(p.structs.map(([n]) => n)));
   const body = translateBody(p, t);
   const used = (name: string): boolean => body.some((l) => new RegExp(`\\b${name}\\(`).test(l));
-  const compat = [
-    "b",
-    "extend",
-    ...(used("rstrip") ? ["rstrip"] : []),
-    ...(used("strip") ? ["strip"] : []),
-    "Struct",
-  ];
+  const methodTable = [...(used("rstrip") ? ["rstrip"] : []), ...(used("strip") ? ["strip"] : [])];
+  const cast = !body.some((l) => /^\s*if \(data == null\) throw /.test(l));
   const member = (n: string): string => (p.kind === "class" ? `static ${n} = ` : `${n}: `);
   const end = p.kind === "class" ? ";" : ",";
   const out = [
-    `/* eslint-disable ${["@typescript-eslint/no-explicit-any", ...(body.some((l) => l.includes("_m!")) ? ["@typescript-eslint/no-unnecessary-type-assertion"] : []), "no-useless-assignment", "prefer-const", "unused-imports/no-unused-vars"].join(", ")} */`,
-    `import { ${compat.join(", ")} } from "@blazetrails/ruby-compat";`,
+    `/* eslint-disable ${["@typescript-eslint/no-explicit-any", ...(cast || body.some((l) => l.includes("_m!")) ? ["@typescript-eslint/no-unnecessary-type-assertion"] : []), "no-useless-assignment", "prefer-const", "unused-imports/no-unused-vars"].join(", ")} */`,
+    `import { extend } from "@blazetrails/ruby-compat/include";`,
+    `import { b } from "@blazetrails/ruby-compat/string/b";`,
+    ...(methodTable.length > 0
+      ? [
+          `import { ${methodTable.join(", ")} } from "@blazetrails/ruby-compat/string/method-table";`,
+        ]
+      : []),
+    `import { Struct } from "@blazetrails/ruby-compat/struct";`,
     ...(body.some((l) => l.includes("Field.")) ? [`import { Field } from "../field.js";`] : []),
     ...[...t.elements]
       .sort()
@@ -306,7 +308,7 @@ function generate(p: Parser): string {
     `    ${p.kind === "class" ? "static " : ""}parse(data: string | Uint8Array | null): ${STRUCT_MEMBER_TYPES[p.structs[0][0]] === undefined ? "any" : `InstanceType<typeof ${p.structs[0][0]}>`} {`,
     `      const self = ${p.name} as any;`,
     `      let ${["p", "pe", "eof", "stack", "cs", "top", ...[...t.locals].filter((x) => !["p", "pe", "eof", "stack", "cs", "top"].includes(x))].map((x) => `${x}: ${localType(x)}`).join(", ")};`,
-    `      data = (data == null ? data : b(data))${body.some((l) => /^\s*if \(data == null\) throw /.test(l)) ? "" : " as Uint8Array"};`,
+    `      data = (data == null ? data : b(data))${cast ? " as Uint8Array" : ""};`,
     ...body.filter((l) => !/^\s*data = data\.dup/.test(l) && !l.includes("forceEncoding")),
     `    }${p.kind === "class" ? "" : ","}`,
     ...(p.kind === "class"

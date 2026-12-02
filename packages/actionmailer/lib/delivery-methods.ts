@@ -6,7 +6,9 @@ import {
   type Included,
 } from "@blazetrails/activesupport";
 import { FileDelivery, Sendmail, SMTP, TestMailer, type Message } from "@blazetrails/mail";
-import { Dir, RuntimeError, TopLevel, rbInspect } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { TopLevel, rbInspect } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActionMailer } from "./namespaces.js";
 
 type Settings = Record<string, unknown>;

@@ -1,6 +1,9 @@
 import type { ContentTypeField } from "./fields/content-type-field.js";
 import type { Part } from "./part.js";
-import { cmp, DelegateClass, NoMethodError, sortBy } from "@blazetrails/ruby-compat";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toYaml, type YAML } from "@blazetrails/ruby-compat/yaml";
 import { AttachmentsList } from "./attachments-list.js";
 import { Mail } from "./mail.js";

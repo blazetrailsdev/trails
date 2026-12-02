@@ -12,7 +12,7 @@ import "@blazetrails/trailties/trailties/active-job";
 import "@blazetrails/trailties/trailties/active-record";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import "@blazetrails/activestorage/engine";
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { ActionMailbox } from "./action-mailbox.js";
 import "./deprecator.js";
 

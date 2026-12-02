@@ -1,4 +1,4 @@
-import { Hash, fetch } from "@blazetrails/ruby-compat";
+import { Hash, fetch } from "@blazetrails/ruby-compat/hash";
 
 function isHash(value: unknown): boolean {
   return (

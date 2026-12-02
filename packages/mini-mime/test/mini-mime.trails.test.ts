@@ -4,14 +4,14 @@ import { MiniMime } from "../lib/mini-mime.js";
 
 describe("MiniMime::Db::PReadFile", () => {
   afterEach(() => {
-    vi.doUnmock("@blazetrails/ruby-compat");
+    vi.doUnmock("@blazetrails/ruby-compat/object");
     vi.resetModules();
   });
 
   it("falls back to a seek-and-read PReadFile where File has no pread", async () => {
     vi.resetModules();
-    vi.doMock("@blazetrails/ruby-compat", async (importOriginal) => {
-      const actual = await importOriginal<typeof import("@blazetrails/ruby-compat")>();
+    vi.doMock("@blazetrails/ruby-compat/object", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("@blazetrails/ruby-compat/object")>();
       return {
         ...actual,
         rbModMethodDefined: (mod: { prototype: object }, mid: string) =>

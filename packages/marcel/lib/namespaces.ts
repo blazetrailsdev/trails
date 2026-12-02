@@ -1,4 +1,5 @@
-import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type * as MagicGenerated from "./magic.js";
 import type * as MimeTypeGenerated from "./mime-type.js";
 

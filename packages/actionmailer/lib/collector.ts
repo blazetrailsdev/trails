@@ -1,6 +1,7 @@
 import { AbstractController } from "@blazetrails/actionpack";
 import { extractOptionsBang, include, reverseMergeBang } from "@blazetrails/activesupport";
-import { ArgumentError, rbFSend } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { ActionMailer } from "./namespaces.js";
 
 type Block = () => unknown;

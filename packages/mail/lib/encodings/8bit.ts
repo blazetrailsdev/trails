@@ -1,4 +1,5 @@
-import { b, binaryString } from "@blazetrails/ruby-compat";
+import { binaryString } from "@blazetrails/ruby-compat/io";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { Encodings } from "../encodings.js";
 import { Binary } from "./binary.js";
 

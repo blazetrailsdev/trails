@@ -1,5 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
-import { constGet, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ActionMailbox } from "../../../../../action-mailbox.js";
 import type { InboundEmail } from "../../../../models/action-mailbox/inbound-email.js";
 import "../../../action-mailbox/base-controller.js";

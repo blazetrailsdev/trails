@@ -1,15 +1,12 @@
-import {
-  Base64,
-  IOError,
-  Net,
-  OpenSSL,
-  SocketError,
-  Struct,
-  SystemCallError,
-  Timeout,
-  URI,
-  type HTTP as URIHTTP,
-} from "@blazetrails/ruby-compat";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { SystemCallError } from "@blazetrails/ruby-compat/errno";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { Net } from "@blazetrails/ruby-compat/net/protocol";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { SocketError } from "@blazetrails/ruby-compat/socket";
+import { Struct } from "@blazetrails/ruby-compat/struct";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
+import { URI, type HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
 import { ActionMailbox } from "./action-mailbox.js";
 import { version } from "./version.js";
 

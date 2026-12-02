@@ -1,4 +1,6 @@
-import { rbEqual, rbFArray, rbInspect, rbObjAsString } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Mail } from "../mail.js";
 import type { Message } from "../message.js";
 

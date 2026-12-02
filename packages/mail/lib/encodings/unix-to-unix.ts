@@ -1,4 +1,4 @@
-import { pack, unpack } from "@blazetrails/ruby-compat";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { Encodings } from "../encodings.js";
 import { TransferEncoding } from "./transfer-encoding.js";
 

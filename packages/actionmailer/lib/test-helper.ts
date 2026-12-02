@@ -4,16 +4,10 @@ import { TestHelper as ActiveJobTestHelper } from "@blazetrails/activejob/test-h
 import { extractOptionsBang, kernelArray } from "@blazetrails/activesupport";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import type { Message } from "@blazetrails/mail";
-import {
-  fetch,
-  include,
-  isPlainHash,
-  rbEqq,
-  rbEqual,
-  rbModName,
-  rbObjClass,
-  rbObjIsProc,
-} from "@blazetrails/ruby-compat";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { include } from "@blazetrails/ruby-compat/include";
+import { isPlainHash, rbModName, rbObjClass, rbObjIsProc } from "@blazetrails/ruby-compat/object";
+import { rbEqq, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Base } from "./base.js";
 import "./base.js";
 import { ActionMailer } from "./namespaces.js";

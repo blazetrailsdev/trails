@@ -1,21 +1,18 @@
 import { TYPE_EXTS, TYPE_PARENTS, EXTENSIONS, MAGIC } from "./tables.js";
-import {
-  Pathname,
-  isEmpty,
-  deleteIf,
-  aryDeleteIf,
-  rbObjAsString,
-  Range,
-  File,
-  rbHash,
-  rbObjRespondTo,
-  StringIO,
-  Encoding,
-  encode,
-  b,
-  rbEqual,
-  rbStrInclude,
-} from "@blazetrails/ruby-compat";
+import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { File } from "@blazetrails/ruby-compat/file";
+import { deleteIf } from "@blazetrails/ruby-compat/hash";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { rbStrInclude } from "@blazetrails/ruby-compat/string/method-table";
 import { Marcel as MarcelSeat } from "./namespaces.js";
 
 export type MagicMatch = [number | Range<number>, string | Uint8Array | null, MagicMatch[]?];
