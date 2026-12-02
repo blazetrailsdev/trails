@@ -19,16 +19,13 @@ export interface RubyPairing {
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
   /**
-   * `_`-leading Symbols the paired Ruby bodies read off or pass in an options
-   * hash (`options[:_skip_validate_options]`, `migration/compatibility.rb:74`).
+   * `_`-leading Symbols the paired Ruby bodies read off an options hash
+   * (`option_keys`) or pass to a call on `options` / `opts`
+   * (`options.except(:_uses_legacy_reference_index_name, …)`,
+   * `connection_adapters/abstract/schema_definitions.rb:595`).
+   * Only a bodiless declaration, an options-interface key, pairs with one.
    */
   optionKeys?: ReadonlySet<string>;
-  /**
-   * `_`-leading names the package's Ruby bodies call that no `def` in the
-   * manifest defines: a method a `class_eval` string writes
-   * (`_after_commit_jobs`, `associations/builder/association.rb:156-160`).
-   */
-  generated?: ReadonlySet<string>;
 }
 
 export interface ShapeInput {
@@ -36,6 +33,8 @@ export interface ShapeInput {
   isStatic?: boolean;
   noRailsEquivalent?: string;
   attributeReader?: boolean;
+  /** A property or method signature with no body: an interface member or a `declare`. */
+  bodyless?: boolean;
 }
 
 /**
@@ -78,8 +77,10 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
     for (const rubyName of ruby.methods.keys()) {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
     }
-    for (const rubyName of [...(ruby.optionKeys ?? []), ...(ruby.generated ?? [])]) {
-      if (pairsWith(rubyName, name)) return "rails-underscore";
+    if (decl.bodyless === true) {
+      for (const rubyName of ruby.optionKeys ?? []) {
+        if (pairsWith(rubyName, name)) return "rails-underscore";
+      }
     }
     const ivars = decl.isStatic === true ? [...ruby.ivars, ...(ruby.classIvars ?? [])] : ruby.ivars;
     for (const ivar of ivars) {
@@ -237,18 +238,9 @@ function underscoreSymbols(info: ClassInfo): string[] {
   return [...info.instanceMethods, ...info.classMethods]
     .flatMap((m) => [
       ...(m.option_keys ?? []),
-      ...(m.callArgs ?? []).flatMap((c) =>
-        c.args.filter((arg) => arg.startsWith("sym:")).map((arg) => arg.slice(4)),
-      ),
-    ])
-    .filter((name) => name.startsWith("_"));
-}
-
-function underscoreCalls(info: ClassInfo): string[] {
-  return [...info.instanceMethods, ...info.classMethods]
-    .flatMap((m) => [
-      ...(m.calls ?? []),
-      ...(m.callArgs ?? []).flatMap((c) => (c.recv?.startsWith("call:") ? [c.recv.slice(5)] : [])),
+      ...(m.callArgs ?? [])
+        .filter((c) => c.recv === "id:options" || c.recv === "id:opts")
+        .flatMap((c) => c.args.filter((arg) => arg.startsWith("sym:")).map((arg) => arg.slice(4))),
     ])
     .filter((name) => name.startsWith("_"));
 }
@@ -281,10 +273,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       if (!everyEntity.has(fqn)) everyEntity.set(fqn, info);
     }
   }
-  const defined = new Set<string>();
-  for (const info of everyEntity.values()) {
-    for (const m of [...info.instanceMethods, ...info.classMethods]) defined.add(m.name);
-  }
   for (const [pkg, tsPkg] of Object.entries(ts.packages)) {
     const rubyPkg = ruby.packages[pkg];
     const own = new Map<string, ClassInfo>(
@@ -297,12 +285,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
     for (const info of own.values()) {
       for (const m of [...info.instanceMethods, ...info.classMethods]) {
         if (m.name.endsWith("?")) predicates.add(m.name);
-      }
-    }
-    const generated = new Set<string>();
-    for (const info of own.values()) {
-      for (const name of underscoreCalls(info)) {
-        if (!defined.has(name)) generated.add(name);
       }
     }
     const rubyClasses = everyClass;
@@ -338,7 +320,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         return {
           ...(vendored ? vendoredPairing(vendored) : EMPTY_PAIRING),
           predicates,
-          generated,
         };
       }
       const matching =
@@ -369,7 +350,6 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
         predicates,
         optionKeys: new Set(paired.flatMap(underscoreSymbols)),
-        generated,
       };
     };
     const pairings = new Map<string, RubyPairing>();

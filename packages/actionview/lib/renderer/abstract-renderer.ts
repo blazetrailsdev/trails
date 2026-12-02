@@ -20,14 +20,14 @@ export interface RenderableTemplate {
     locals: Record<string, unknown>,
     buffer?: null,
     options?: { implicitLocals?: readonly string[]; addToStack?: boolean },
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<ViewContext["_layoutFor"]>) => unknown,
   ): string | SafeBuffer | Uint8Array | Promise<string | SafeBuffer | Uint8Array | null>;
   render(
     view: ViewContext,
     locals: Record<string, unknown>,
     buffer: unknown,
     options?: { implicitLocals?: readonly string[]; addToStack?: boolean },
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<ViewContext["_layoutFor"]>) => unknown,
   ): string | SafeBuffer | Uint8Array | null | Promise<string | SafeBuffer | Uint8Array | null>;
 }
 

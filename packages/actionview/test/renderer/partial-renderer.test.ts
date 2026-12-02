@@ -15,7 +15,7 @@ function makeFakeTemplate(body = "body"): RenderableTemplate {
   };
 }
 
-const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
+const ctx = { viewRenderer: { cacheHits: {} } } as ViewContext;
 
 describe("PartialRenderer", () => {
   let lc: LookupContext;

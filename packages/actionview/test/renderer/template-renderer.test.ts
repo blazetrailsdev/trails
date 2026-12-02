@@ -17,7 +17,7 @@ function makeLookupContext(): LookupContext {
   return new LookupContext();
 }
 
-const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
+const ctx = { viewRenderer: { cacheHits: {} } } as ViewContext;
 
 describe("TemplateRenderer", () => {
   let lc: LookupContext;
