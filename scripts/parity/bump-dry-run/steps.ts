@@ -125,7 +125,7 @@ export const NOT_EXERCISED: {
   },
   {
     name: "Gemfile.lock citations",
-    covers: ["scripts/vendor-lock-citations"],
+    covers: ["scripts/vendor-lock-citations.test.ts"],
     reason: "reads the active version directory's Gemfile.lock against vendor/sources.ts",
     predictor: "lockCitations",
   },
