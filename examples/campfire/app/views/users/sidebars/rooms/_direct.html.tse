@@ -1,0 +1,34 @@
+<% await cache(membership, {}, async () => { %>
+  <% const room = (await membership.room)!; %>
+  <% const member = (await membership.user)!; %>
+  <% const others = await room.users.without(member).toArray(); %>
+  <% const members = (presence(others) as typeof others | null) ?? [member]; %>
+
+  <%= await linkToRoom(room, { class: ["direct", { unread: membership.isUnread() }], id: domId(room, "list"),
+        data: { sortedListNumber: room.updated_at.toFs("epoch") } }, () => { %>
+    <% if (members.length > 1) { %>
+      <div class="avatar__group">
+        <% for (const m of members.slice(0, 4)) { %>
+          <span class="avatar">
+            <%= imageTag(freshUserAvatarPath(m), { size: 20, aria: { hidden: "true" } }) %>
+          </span>
+        <% } %>
+      </div>
+    <% } else { %>
+      <span class="avatar">
+        <%= imageTag(freshUserAvatarPath(members[0]), { size: 48, aria: { hidden: "true" } }) %>
+      </span>
+    <% } %>
+
+    <span class="direct__author flex align-center gap max-width min-width border-radius txt-small">
+      <span class="txt-nowrap overflow-ellipsis">
+        <span class="for-screen-reader">Ping with</span>
+        <% if (members.length > 1) { %>
+          <%= toSentence(members.map((m: typeof member) => m.name.split(" ").slice(0, 3).map((str: string) => capitalize(str[0], [])).join("")), { twoWordsConnector: "+" }) %>
+        <% } else { %>
+          <%= members[0].name.split(" ")[0] %>
+        <% } %>
+      </span>
+    </span>
+  <% }) %>
+<% }) %>

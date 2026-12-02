@@ -1,0 +1,56 @@
+{
+  "name": "@blazetrails/autolink",
+  "version": "0.1.0-alpha0.6",
+  "description": "auto_link for Action View, mirroring the rails_autolink gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/autolink"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/autolink#readme",
+  "type": "module",
+  "main": "dist/helpers.js",
+  "types": "dist/helpers.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/helpers.d.ts",
+      "default": "./dist/helpers.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rails_autolink",
+      "ref": "v1.1.8",
+      "sha": "3d910f1e621e3fe7fd122cbca0a85b9c22c98b58"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

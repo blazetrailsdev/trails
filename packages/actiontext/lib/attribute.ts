@@ -50,10 +50,12 @@ function hasRichText(
   let writer: (this: RichTextHost, body: unknown) => Promise<void>;
   if (storeIfBlank) {
     writer = async function (body) {
+      await this[associationName];
       await reader.call(this).setBody(body);
     };
   } else {
     writer = async function (body) {
+      await this[associationName];
       if (isPresent(body)) {
         await reader.call(this).setBody(body);
       } else {

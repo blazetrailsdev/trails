@@ -1,0 +1,15 @@
+<% if (user.isActive()) { %>
+  <%= await buttonTo(userBanPath(user), { method: "post",
+        class: "btn full-width",
+        data: { turboConfirm: "Are you sure you want to ban this user? This will log them out, delete their messages, and block their IP addresses." } }, null, () => { %>
+    <%= imageTag("cancel.svg", { aria: { hidden: "true", label: `Ban ${this.user.name}` } }) %>
+    <span>Ban <%= user.name %></span>
+  <% }) %>
+<% } else { %>
+  <%= await buttonTo(userBanPath(user), { method: "delete",
+        class: "btn btn--negative full-width",
+        data: { turboConfirm: "Are you sure you want to remove the ban on this user?" } }, null, () => { %>
+    <%= imageTag("cancel.svg", { aria: { hidden: "true", label: `Remove Ban ${this.user.name}` } }) %>
+    <span>Remove ban</span>
+  <% }) %>
+<% } %>

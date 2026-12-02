@@ -205,6 +205,33 @@ export class HTTPResponse {
     return field != null && /(?:^|[^-\w])chunked(?![-\w])/i.test(field);
   }
 
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:701-711`). */
+  get contentType(): string | null {
+    const main = this.mainType();
+    if (main == null) return null;
+
+    const sub = this.subType();
+    if (sub != null) {
+      return `${main}/${sub}`;
+    } else {
+      return main;
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#main_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:723-726`). */
+  mainType(): string | null {
+    if (this._header["content-type"] == null) return null;
+    return (this.get("Content-Type")!.split(";")[0] ?? "").split("/")[0].trim();
+  }
+
+  /** @noRailsEquivalent PERMANENT — `HTTPHeader#sub_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:738-743`). */
+  subType(): string | null {
+    if (this._header["content-type"] == null) return null;
+    const [, sub] = (this.get("Content-Type")!.split(";")[0] ?? "").split("/");
+    if (sub == null) return null;
+    return sub.trim();
+  }
+
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_length` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:616-621`). */
   get contentLength(): number | null {
     const len = this.get("content-length");
