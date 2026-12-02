@@ -19,6 +19,7 @@
  * `resolveTsClassForRuby` for the class, so a class gets a path exactly where
  * the inheritance check finds its counterpart.
  */
+import { preMovePath } from "../pre-move-path.js";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
@@ -915,10 +916,12 @@ async function git(args: string[]): Promise<string | null> {
 async function baseRecord(): Promise<Record<string, ConstantResidue>> {
   const revs = await resolveRevisions(git, "origin/main");
   if ("error" in revs) throw new Error(revs.error);
-  const { stdout } = await run("git", ["show", `${revs.fork}:${path.relative(ROOT_DIR, RECORD)}`], {
-    cwd: ROOT_DIR,
-    maxBuffer: 1 << 26,
-  }).catch(() => ({ stdout: "{}" }));
+  const file = path.relative(ROOT_DIR, RECORD);
+  const show = (at: string) =>
+    run("git", ["show", `${revs.fork}:${at}`], { cwd: ROOT_DIR, maxBuffer: 1 << 26 });
+  const { stdout } = await show(file)
+    .catch(() => show(preMovePath(file)!))
+    .catch(() => ({ stdout: "{}" }));
   return JSON.parse(stdout) as Record<string, ConstantResidue>;
 }
 
