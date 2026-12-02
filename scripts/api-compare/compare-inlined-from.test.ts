@@ -15,11 +15,14 @@ vi.mock("./config.js", async (importOriginal) => ({
 import { main } from "./compare.js";
 import { inlinedFromTags } from "./extract-ts-api.js";
 import * as ts from "typescript-5";
+import { activeVersion, SOURCES } from "../../vendor/sources.js";
+
+const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 
 const PKG = "activemodel";
-const API_RB = "rails/v8.0.5.2/activemodel/lib/active_model/api.rb";
+const API_RB = `${RAILS}/activemodel/lib/active_model/api.rb`;
 const NAMING_FILE = "activemodel/lib/active_model/naming.rb";
-const NAMING_RB = `rails/v8.0.5.2/${NAMING_FILE}`;
+const NAMING_RB = `${RAILS}/${NAMING_FILE}`;
 
 function method(name: string, calls: string[], extra: Partial<MethodInfo> = {}): MethodInfo {
   return {
@@ -334,7 +337,7 @@ describe("inlinedFromTags on a constructor", () => {
   const ctorOf = (body: string, head = "") => {
     const file = ts.createSourceFile(
       "packages/activemodel/lib/t.ts",
-      `${head}\nclass T {\n  /** @inlinedFrom ActiveModel::Attributes#initialize rails/v8.0.5.2/activemodel/lib/active_model/attributes.rb:106-109 */\n  constructor() {\n${body}\n  }\n}`,
+      `${head}\nclass T {\n  /** @inlinedFrom ActiveModel::Attributes#initialize ${RAILS}/activemodel/lib/active_model/attributes.rb:106-109 */\n  constructor() {\n${body}\n  }\n}`,
       ts.ScriptTarget.Latest,
       true,
     );
@@ -390,12 +393,12 @@ describe("inlinedFromTags on a constructor", () => {
 
 describe("compare.ts --calls over a method carrying @inlinedFrom", () => {
   const argv = process.argv;
-  const HELPER_RB = "rails/v8.0.5.2/activemodel/lib/active_model/helper.rb";
+  const HELPER_RB = `${RAILS}/activemodel/lib/active_model/helper.rb`;
   const helperTag = (overrides: Partial<InlinedFrom> = {}): InlinedFrom =>
     tag({
       module: "ActiveModel::Helper",
       hook: "render",
-      file: HELPER_RB.slice("rails/v8.0.5.2/".length),
+      file: HELPER_RB.slice(`${RAILS}/`.length),
       firstLine: 3,
       lastLine: 5,
       ...overrides,

@@ -295,10 +295,14 @@ bump inside a line moves only `TINY` / `PRE`.
      and this file**, as a commit after the recite. They are inside the
      citation gate, so the recite re-versions them, and that is all it does.
      A `Gemfile.lock:<line>` citation moves with every bump, and the version
-     it says the line resolves may have changed with it: open each cited line
-     in the new tree and correct the line number, the resolved version and
-     the prose around it. The `v8.0.5.2` flip left 21 of them stale for nine
-     days (trails#10987).
+     it says the line resolves may have changed with it. In `vendor/sources.ts`
+     each one is written `Gemfile.lock:<line> resolves <gem> (<version>)`, and
+     `pnpm vitest run scripts/vendor-lock-citations.test.ts` (rails-comparison,
+     since it needs the fetched tree) fails on one whose line is not that
+     spec, naming the line that is. It reads that shape only: a requirement
+     line, the reason a version was chosen, and the citations in
+     `vendor/sources.test.ts` and this file are still re-read by hand. The
+     `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,
      with each gate's `:tighten` command. No reseed, no wider baseline.
