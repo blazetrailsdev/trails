@@ -71,7 +71,7 @@
     { tag: "Mobile", title: "React Native", body: "Active Record models and migrations on the device, over expo-sqlite.", href: `${tree}/examples/react-native-notes` },
     { tag: "Desktop", title: "Electron", body: "A full trails app, a port of 37signals' Writebook, in a desktop window.", href: `${tree}/examples/electron-writebook` },
     { tag: "Browser", title: "A browser tab", body: "The whole stack on sql.js, with no server at all.", href: `${tree}/examples/browser-sqlite` },
-    { tag: "Server", title: "A $12 server", body: "Plain Node with native type stripping, served by node:http.", href: `${tree}/examples/twelve-dollar-server` },
+    { tag: "Server", title: "Any server", body: "Plain Node with native type stripping, served by node:http.", href: `${tree}/examples/twelve-dollar-server` },
   ];
 
   let engine = $state(0);
@@ -272,6 +272,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
 
   <section class="deploy">
     <h2 class="reveal scrim">Deploy wherever.</h2>
+    <p class="fine scrim">Each card links to a working example app in the repository.</p>
     <div class="cards">
       {#each targets as t, i}
         <a class="card reveal" style="--d:{i}" href={t.href}>
@@ -281,7 +282,6 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
         </a>
       {/each}
     </div>
-    <p class="fine scrim">Each card links to a working example app in the repository.</p>
   </section>
 
   <section class="statement reveal"><div class="scrim">
