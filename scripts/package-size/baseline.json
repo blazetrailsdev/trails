@@ -106,8 +106,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 958000,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "value": 967700,
+      "reason": "Net::HTTPResponse#inspect and Net::HTTPRequestEntityTooLarge for web-push, 57 bytes past the 1% tolerance main had already used up since trails#10929"
     },
     "unpacked": {
       "value": 4677000,

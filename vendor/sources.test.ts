@@ -243,6 +243,7 @@ describe("vendor/sources.ts", () => {
       "rqrcode-core",
       "chunky-png",
       "jwt",
+      "web-push",
       "jbuilder",
     ]);
     expect(apiComparePackages()).toContain("i18n");
@@ -474,6 +475,7 @@ describe("vendor/sources.ts", () => {
         "zeitwerk",
         "vite-assets",
         "vite-trails",
+        "web-push",
       ].sort(),
     );
   });
@@ -563,6 +565,7 @@ describe("vendor/sources.ts", () => {
         "zeitwerk",
         "vite-assets",
         "vite-trails",
+        "web-push",
       ].sort(),
     );
     expect(m["thor"].endsWith("vendor/thor/v1.4.0/spec")).toBe(true);

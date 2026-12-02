@@ -51,6 +51,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/builder", "../builder/lib/builder.ts"],
   ["@blazetrails/marcel", "../marcel/lib/marcel.ts"],
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
+  ["@blazetrails/web-push", "../web-push/lib/web-push.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],
   ["@blazetrails/rqrcode-core", "../rqrcode-core/lib/rqrcode-core.ts"],

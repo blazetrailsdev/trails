@@ -115,6 +115,8 @@
     { "path": "packages/marcel/tsconfig.test.json" },
     { "path": "packages/jwt" },
     { "path": "packages/jwt/tsconfig.test.json" },
+    { "path": "packages/web-push" },
+    { "path": "packages/web-push/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },
     { "path": "packages/chunky-png" },

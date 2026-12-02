@@ -1094,6 +1094,7 @@ jobs:
           packages/libxml-ruby
           packages/marcel
           packages/jwt
+          packages/web-push
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
@@ -1403,6 +1404,7 @@ jobs:
           packages/libxml-ruby
           packages/marcel
           packages/jwt
+          packages/web-push
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode

@@ -99,6 +99,11 @@ export class HTTPResponse {
     this.message = msg;
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:262-264`. */
+  inspect(): string {
+    return `#<Net::${this.constructor.name} ${this.code} ${this.message} readbody=${this._read}>`;
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:270-272`. */
   codeType(): typeof HTTPResponse {
     return this.constructor as typeof HTTPResponse;

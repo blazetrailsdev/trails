@@ -1401,6 +1401,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "web-push",
+    origin: {
+      type: "git",
+      url: "https://github.com/pushpad/web-push.git",
+      // Campfire's Gemfile.lock resolves web-push (3.1.0).
+      ref: "v3.1.0",
+    },
+    packages: [
+      {
+        name: "web-push",
+        libPath: "lib/web_push",
+        libEntryFile: "lib/web_push.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "jbuilder",
     origin: {
       type: "git",
