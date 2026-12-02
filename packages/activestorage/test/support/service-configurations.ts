@@ -1,9 +1,34 @@
+import { base58 as secureRandomBase58 } from "@blazetrails/activesupport";
 import { env as ENV, File, OpenSSL } from "@blazetrails/ruby-compat";
 
 const s3Endpoint = ENV["ACTIVE_STORAGE_S3_ENDPOINT"];
 const gcsEndpoint = ENV["ACTIVE_STORAGE_GCS_ENDPOINT"];
 const azureEndpoint = ENV["ACTIVE_STORAGE_AZURE_ENDPOINT"];
 const s3PublicBucket = ENV["ACTIVE_STORAGE_S3_PUBLIC_BUCKET"];
+
+/** @noRailsEquivalent PERMANENT */
+const REAL_BACKENDS: Record<string, Record<string, unknown>> = Object.fromEntries(
+  ["s3", "s3_public", "gcs", "gcs_public", "azure", "azure_public"].flatMap((name) => {
+    const configuration = ENV[`ACTIVE_STORAGE_${name.toUpperCase()}_CONFIGURATION`];
+    return configuration === undefined ? [] : [[name, JSON.parse(configuration)]];
+  }),
+);
+
+/** @noRailsEquivalent PERMANENT */
+export function isRealBackend(name: string): boolean {
+  return Object.hasOwn(REAL_BACKENDS, name);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const REAL_BACKEND_NAMES = Object.keys(REAL_BACKENDS);
+
+/** @noRailsEquivalent PERMANENT */
+export const KEY_PREFIX =
+  REAL_BACKEND_NAMES.length === 0 ? "" : `trails-test-${secureRandomBase58(8)}-`;
+
+export function base58(n: number | null = 16): string {
+  return `${KEY_PREFIX}${secureRandomBase58(n)}`;
+}
 
 export function s3Configuration(bucket: string, endpoint?: string): Record<string, unknown> {
   return {
@@ -78,4 +103,5 @@ export const SERVICE_CONFIGURATIONS: Record<string, Record<string, unknown>> = {
         azure: azureConfiguration("trails-private", azureEndpoint),
         azure_public: { ...azureConfiguration("trails-public", azureEndpoint), public: true },
       }),
+  ...REAL_BACKENDS,
 };

@@ -11,6 +11,7 @@ for (const [name, config] of Object.entries({
     storageAccessKey: "key",
     container: "container",
   },
+  azure_token: { service: "AzureStorage", storageAccountName: "account", container: "container" },
 })) {
   let message: string | undefined;
   try {

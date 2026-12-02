@@ -11,11 +11,13 @@ import {
   type AppendBlobCreateResponse,
   type BlobGetPropertiesResponse,
   type ListBlobsFlatSegmentResponse,
+  type UserDelegationKey,
 } from "@azure/storage-blob";
+import type { TokenCredential } from "@azure/identity";
 import { isPresent, squish } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { Time } from "@blazetrails/date";
-import { type Range } from "@blazetrails/ruby-compat";
+import { ArgumentError, type Range, RuntimeError } from "@blazetrails/ruby-compat";
 import { ActiveStorage } from "../active-storage.js";
 import "../deprecator.js";
 import { FileNotFoundError, IntegrityError } from "../errors.js";
@@ -23,6 +25,7 @@ import type { Filename } from "../app/models/active-storage/filename.js";
 import { Service } from "../service.js";
 
 type UploadableIO = { read(): string | Uint8Array | null };
+type UserDelegationSigner = { accountName: string; client: BlobServiceClient };
 
 /**
  * @internal
@@ -43,10 +46,71 @@ async function _forceEncodingBinary(response: BlobDownloadResponseParsed): Promi
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _signedQuery(
+function _defaultAzureCredential(): TokenCredential {
+  let credential: TokenCredential | undefined;
+  return {
+    async getToken(scopes, options) {
+      if (credential === undefined) {
+        try {
+          credential = new (await import("@azure/identity")).DefaultAzureCredential();
+        } catch (error) {
+          if ((error as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw error;
+          throw new RuntimeError(
+            'Missing "@azure/identity", which an AzureStorage service without storage_access_key needs',
+          );
+        }
+      }
+      return await credential.getToken(scopes, options);
+    },
+  };
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _userDelegationKeys = new WeakMap<BlobServiceClient, UserDelegationKey>();
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function _userDelegationKey(
+  client: BlobServiceClient,
+  expiresOn: Date,
+): Promise<UserDelegationKey> {
+  let key = _userDelegationKeys.get(client);
+  if (key === undefined || key.signedExpiresOn < expiresOn) {
+    const startsOn = new Date();
+    key = await client.getUserDelegationKey(
+      startsOn,
+      new Date(Math.max(expiresOn.getTime(), startsOn.getTime() + 24 * 60 * 60 * 1000)),
+    );
+    _userDelegationKeys.set(client, key);
+  }
+  return key;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function _signedQuery(
   values: Omit<BlobSASSignatureValues, "expiresOn"> & { expiresOn: string | null },
-  signer: StorageSharedKeyCredential,
-): string {
+  signer: StorageSharedKeyCredential | UserDelegationSigner,
+): Promise<string> {
+  if (!(signer instanceof StorageSharedKeyCredential)) {
+    if (values.expiresOn == null)
+      throw new ArgumentError(
+        "expires_in is required without storage_access_key: a user delegation key signs no SAS without an expiry",
+      );
+    const expiresOn = new Date(values.expiresOn);
+    return generateBlobSASQueryParameters(
+      { ...values, expiresOn: expiresOn },
+      await _userDelegationKey(signer.client, expiresOn),
+      signer.accountName,
+    ).toString();
+  }
   if (values.expiresOn != null) {
     return generateBlobSASQueryParameters(
       { ...values, expiresOn: new Date(values.expiresOn) },
@@ -96,7 +160,7 @@ function _signedQuery(
 export class AzureStorageService extends Service {
   readonly client: BlobServiceClient;
   readonly container: string;
-  readonly signer: StorageSharedKeyCredential;
+  readonly signer: StorageSharedKeyCredential | UserDelegationSigner;
 
   constructor({
     storageAccountName,
@@ -119,12 +183,14 @@ export class AzureStorageService extends Service {
     this.client = new BlobServiceClient(
       (storageBlobHost as string | undefined) ??
         `https://${storageAccountName as string}.blob.core.windows.net`,
-      new StorageSharedKeyCredential(storageAccountName as string, storageAccessKey as string),
+      storageAccessKey == null
+        ? _defaultAzureCredential()
+        : new StorageSharedKeyCredential(storageAccountName as string, storageAccessKey as string),
     );
-    this.signer = new StorageSharedKeyCredential(
-      storageAccountName as string,
-      storageAccessKey as string,
-    );
+    this.signer =
+      storageAccessKey == null
+        ? { accountName: storageAccountName as string, client: this.client }
+        : new StorageSharedKeyCredential(storageAccountName as string, storageAccessKey as string);
     this.container = container as string;
     this.public = public_ as boolean;
   }
@@ -272,7 +338,7 @@ export class AzureStorageService extends Service {
   ): Promise<string> {
     return await this.instrument("url", { key: key }, async (payload) => {
       const generatedUrl = `${this.uriFor(key)}?${new URLSearchParams(
-        _signedQuery(
+        await _signedQuery(
           {
             containerName: this.container,
             blobName: key,
@@ -379,7 +445,7 @@ export class AzureStorageService extends Service {
     },
   ): Promise<string> {
     return `${this.uriFor(key)}?${new URLSearchParams(
-      _signedQuery(
+      await _signedQuery(
         {
           containerName: this.container,
           blobName: key,

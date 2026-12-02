@@ -34,7 +34,12 @@ import { ActiveStorage } from "../../../lib/active-storage.js";
 import { Engine } from "../../../lib/engine.js";
 import { Current } from "../../../lib/app/models/active-storage/current.js";
 import "../../../lib/service/configurator.js";
-import { SERVICE_CONFIGURATIONS } from "../service-configurations.js";
+import { Service } from "../../../lib/service.js";
+import {
+  KEY_PREFIX,
+  REAL_BACKEND_NAMES,
+  SERVICE_CONFIGURATIONS,
+} from "../service-configurations.js";
 import { ActiveStorageCreateUsers } from "./create-users-migration.js";
 import { ActiveStorageCreateGroups } from "./create-groups-migration.js";
 
@@ -134,7 +139,20 @@ TestCase.teardown(function () {
   Current.reset();
 });
 
+if (KEY_PREFIX !== "") {
+  const Blob = ActiveStorage.Blob!;
+  const generateUniqueSecureToken = Blob.generateUniqueSecureToken;
+  Blob.generateUniqueSecureToken = function (options) {
+    return `${KEY_PREFIX}${generateUniqueSecureToken.call(this, options)}`;
+  };
+}
+
 afterAll(async () => {
+  for (const name of REAL_BACKEND_NAMES) {
+    const service = Service.configure(name, SERVICE_CONFIGURATIONS);
+    await service.deletePrefixed(KEY_PREFIX);
+    await service.deletePrefixed(`variants/${KEY_PREFIX}`);
+  }
   await Base.establishConnection(configurations.configsFor({ envName: "arunit", name: "primary" }));
   Base.configurations(configurations);
 });
