@@ -1,7 +1,7 @@
 <%= await formWith({ model: room }, (form) => { %>
   <div class="flex align-center gap">
     <% if (Current.user!.isCanAdminister(room)) { %>
-      <%= translationButton("room_name") %>
+      <%= translationButton("roomName") %>
 
       <label class="flex-item-grow txt-large">
         <%= form.textField("name", { name: "room[name]", id: "room_name", class: "input full-width",

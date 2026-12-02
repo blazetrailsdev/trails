@@ -50,7 +50,7 @@
   <%= await profileFormWith(this.user, {}, async (form) => { %>
     <div class="flex flex-column gap">
       <div class="flex align-center gap">
-        <%= translationButton("user_name") %>
+        <%= translationButton("userName") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <%= form.textField("name", { class: "input txt-large ", autocomplete: "name", placeholder: "Enter your name",
@@ -60,7 +60,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%= translationButton("email_address") %>
+        <%= translationButton("emailAddress") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <%= form.emailField("email_address", { class: "input txt-large", value: this.user.email_address, autocomplete: "username",
@@ -70,7 +70,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%= translationButton("current_password") %>
+        <%= translationButton("currentPassword") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <%= form.passwordField("passwordChallenge", { class: "input txt-large", autocomplete: "current-password",
@@ -80,7 +80,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%= translationButton("update_password") %>
+        <%= translationButton("updatePassword") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
           <%= form.passwordField("password", { class: "input txt-large", autocomplete: "new-password", placeholder: "Change password",

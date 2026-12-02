@@ -6,7 +6,7 @@
       Upgrade to a supported web browser
     </h1>
     <div class="flex align-start gap">
-      <%= translationButton("incompatible_browser_messsage") %>
+      <%= translationButton("incompatibleBrowserMesssage") %>
       <p class="margin-none-block-start">Campfire requires a modern web browser. Please use one of the browsers listed below and make sure auto-updates are enabled.</p>
     </div>
   </header>

@@ -37,6 +37,7 @@ export class Room extends ApplicationRecord {
   declare creator_id: number;
   declare memberships: CollectionProxy<Membership> & MembershipScopes & MembershipsExtension;
   declare users: CollectionProxy<User>;
+  declare readonly userIds: Promise<number[]>;
   declare messages: CollectionProxy<Message> & MessageScopes;
   declare creator: Promise<User>;
 

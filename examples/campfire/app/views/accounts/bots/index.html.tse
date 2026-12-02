@@ -9,7 +9,7 @@
 <section class="panel panel--wide txt-align-center flex flex-column position-relative" style="view-transition-name: chat-bots">
   <div class="flex align-center gap">
     <div class="panel__button">
-      <%= translationButton("chat_bots") %>
+      <%= translationButton("chatBots") %>
     </div>
     <div class="pad-inline-double center">
       <h1 class="margin-none">Chat bots</h1>

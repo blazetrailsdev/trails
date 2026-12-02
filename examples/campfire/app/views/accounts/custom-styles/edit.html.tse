@@ -10,7 +10,7 @@
   <%= await formWith({ model: this.account, url: accountCustomStylesUrl(), class: "flex flex-column gap",
       data: { controller: "form", action: "keydown.ctrl+enter->form#submit keydown.meta+enter->form#submit" } }, async (form) => { %>
     <div class="panel__button">
-      <%= translationButton("custom_styles") %>
+      <%= translationButton("customStyles") %>
     </div>
 
     <div class="pad-inline-double margin-inline">

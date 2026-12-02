@@ -40,7 +40,7 @@
       </fieldset>
 
       <div class="flex align-center gap">
-        <%= translationButton("user_name") %>
+        <%= translationButton("userName") %>
         <label class="flex align-center gap flex-item-grow txt-large input input--actor">
           <%= form.textField("name", { class: "input", autocomplete: "name", placeholder: "Name", autofocus: true, required: true,
                 data: { "1p-ignore": true } }) %>
@@ -49,7 +49,7 @@
       </div>
 
       <div class="flex align-center gap">
-        <%= translationButton("email_address") %>
+        <%= translationButton("emailAddress") %>
         <label class="flex align-center gap flex-item-grow txt-large input input--actor">
           <%= form.emailField("email_address", { class: "input", autocomplete: "username", placeholder: "Email address", required: true }) %>
           <%= imageTag("email.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>

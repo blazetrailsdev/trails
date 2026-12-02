@@ -138,9 +138,9 @@ export interface CampfireCableTestCase extends InstanceType<typeof ActionCableTe
 include(CampfireCableTestCase, ActionCableTestHelper);
 
 /** Runs Campfire's test setup and teardown around each test of the enclosing `describe`. */
-export function useTestCase<T extends CampfireTestCase>(
-  klass: new (name: string) => T = CampfireTestCase as never,
-): () => T {
+export function useTestCase<
+  T extends { beforeSetup(): Promise<unknown>; afterTeardown(): Promise<unknown> },
+>(klass: new (name: string) => T = CampfireTestCase as never): () => T {
   let current: T;
   beforeEach(async () => {
     cachedFixtures.clear();
@@ -321,4 +321,57 @@ export function fixtureFileUpload(name: string, mimeType?: string): unknown {
     fileURLToPath(new URL(`fixtures/files/${name}`, import.meta.url)),
     mimeType,
   );
+}
+
+const { expect } = await import("vitest");
+const { isPresent } = await import("@blazetrails/activesupport");
+const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
+const { CookieJar } = await import("@blazetrails/actionpack");
+
+const { TestHelper: ActiveJobTestHelper } = await import("@blazetrails/activejob/test-helper");
+const { TestHelper: TurboTestHelper } =
+  await import("@blazetrails/turbo/broadcastable/test-helper");
+
+/**
+ * Campfire's `ActionDispatch::IntegrationTest`, with the `ActiveJob::TestHelper`,
+ * `Turbo::Broadcastable::TestHelper` and `SessionTestHelper` its `ActiveSupport::TestCase` includes.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class CampfireIntegrationTest extends IntegrationTest {
+  static {
+    (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
+    (this as unknown as { fixturePaths: string[] }).fixturePaths = [FIXTURES];
+    (this as unknown as { fixtures(...names: string[]): void }).fixtures(":all");
+  }
+
+  /** Campfire's `SessionTestHelper#parsed_cookies`. */
+  parsedCookies() {
+    return CookieJar.build(this.request as never, this.cookies.toHash() as Record<string, string>);
+  }
+
+  /** Campfire's `SessionTestHelper#sign_in`. */
+  async signIn(user: string | InstanceType<typeof User>): Promise<void> {
+    if (!(user instanceof User)) user = await fixture<InstanceType<typeof User>>("users", user);
+    await this.post((this as unknown as RouteHelpers).sessionUrl(), {
+      params: { email_address: user.email_address, password: "secret123456" },
+    });
+    expect(isPresent(this.cookies.get("session_token"))).toBe(true);
+  }
+
+  test(): void {}
+}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface CampfireIntegrationTest
+  extends
+    Omit<InstanceType<typeof ActiveJobTestHelper>, "beforeSetup" | "afterTeardown">,
+    Omit<typeof TurboTestHelper, symbol> {}
+include(CampfireIntegrationTest, ActiveJobTestHelper);
+include(CampfireIntegrationTest, TurboTestHelper);
+
+/** The application's named route helpers, which an integration test reaches through its session. */
+export type RouteHelpers = Record<`${string}Url` | `${string}Path`, (...args: unknown[]) => string>;
+
+/** `useTestCase(CampfireIntegrationTest)`, typed with the route helpers. */
+export function useIntegrationTest(): () => CampfireIntegrationTest & RouteHelpers {
+  return useTestCase(CampfireIntegrationTest) as () => CampfireIntegrationTest & RouteHelpers;
 }

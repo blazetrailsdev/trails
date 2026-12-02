@@ -4,7 +4,7 @@
   <% const members = presence(await room.users.without(member).toArray()) ?? [member]; %>
 
   <%= await linkToRoom(room, { class: ["direct", { unread: membership.isUnread() }], id: domId(room, "list"),
-        data: { sortedListNumber: toFs(room.updated_at, "epoch") } }, () => { %>
+        data: { sortedListNumber: room.updated_at.toFs("epoch") } }, () => { %>
     <% if (members.length > 1) { %>
       <div class="avatar__group">
         <% for (const m of members.slice(0, 4)) { %>

@@ -31,7 +31,7 @@
     <%= yield("head") %>
   </head>
 
-  <body class="<%= bodyClasses() %>" data-controller="local-time lightbox">
+  <body class="<%= await bodyClasses() %>" data-controller="local-time lightbox">
     <a href="#main-content" class="skip-navigation btn">Skip to main content</a>
 
     <nav id="nav">

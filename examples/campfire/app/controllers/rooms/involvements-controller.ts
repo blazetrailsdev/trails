@@ -6,7 +6,7 @@ import type { Room } from "../../models/room.ts";
 
 type InvolvementMembership = Membership & {
   isInvolvedInInvisible(): boolean;
-  involvementPreviouslyWas(): string | null;
+  readonly involvementPreviouslyWas: string | null;
 };
 
 export class InvolvementsController extends ApplicationController {
@@ -35,7 +35,7 @@ export class InvolvementsController extends ApplicationController {
       return;
     } else if (membership.isInvolvedInInvisible()) {
       await this.broadcastRemoveTo(await membership.user, "rooms", { target: [this.room, "list"] });
-    } else if (inquiry.call(String(membership.involvementPreviouslyWas())).isInvisible()) {
+    } else if (inquiry.call(String(membership.involvementPreviouslyWas)).isInvisible()) {
       await this.broadcastPrependTo(await membership.user, "rooms", {
         target: "shared_rooms",
         partial: "users/sidebars/rooms/shared",

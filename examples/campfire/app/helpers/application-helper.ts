@@ -1,4 +1,10 @@
-import { htmlSafe, isBlank, isPresent, type SafeBuffer } from "@blazetrails/activesupport";
+import {
+  htmlSafe,
+  isBlank,
+  isPresent,
+  presence,
+  type SafeBuffer,
+} from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { capitalize } from "@blazetrails/ruby-compat";
 import { safeJoin } from "@blazetrails/actionview";
@@ -19,6 +25,9 @@ export const ApplicationHelper = {
 
   /** @noRailsEquivalent PERMANENT — `Object#present?`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
   isPresent,
+
+  /** @noRailsEquivalent PERMANENT — `Object#presence`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
+  presence,
 
   /** @noRailsEquivalent PERMANENT — `String#capitalize`, a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
   capitalize,
@@ -74,11 +83,11 @@ export const ApplicationHelper = {
     return null;
   },
 
-  bodyClasses(this: Host): string {
+  async bodyClasses(this: Host): Promise<string> {
     return [
       this.bodyClass,
       ApplicationHelper.adminBodyClass.call(this),
-      ApplicationHelper.accountLogoBodyClass.call(this),
+      await ApplicationHelper.accountLogoBodyClass.call(this),
     ]
       .filter((x) => x != null)
       .join(" ");
@@ -104,8 +113,10 @@ export const ApplicationHelper = {
   },
 
   /** @internal */
-  accountLogoBodyClass(): string | null {
-    return Current._account?.logo?.isAttached() ? "account-has-logo" : null;
+  async accountLogoBodyClass(): Promise<string | null> {
+    const logo = (await Current.account())?.logo;
+    if (logo != null) await logo.load();
+    return logo?.isAttached() ? "account-has-logo" : null;
   },
 };
 

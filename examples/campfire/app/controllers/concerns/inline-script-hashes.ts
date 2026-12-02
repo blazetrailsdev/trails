@@ -27,7 +27,7 @@ export const InlineScriptHashes = defineModule(
               ]),
             ];
             policy.workerSrc(
-              `${(this as Host).request.hostWithPort}${(this as Host).serviceWorkerPath({ format: "js" })}`,
+              `${(this as Host).request.hostWithPort()}${(this as Host).serviceWorkerPath({ format: "js" })}`,
             );
           }
         },
