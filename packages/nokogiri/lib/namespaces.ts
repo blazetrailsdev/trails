@@ -34,6 +34,7 @@ import type { SelectorCache } from "./css/selector-cache.js";
 import type { SyntaxError as CssSyntaxError } from "./css/syntax-error.js";
 import type { XPathVisitor } from "./css/xpath-visitor.js";
 import type { Tokenizer } from "./css/tokenizer.js";
+import type { VersionInfo } from "./version/info.js";
 
 export const XML = {
   name: "Nokogiri::XML",
@@ -161,5 +162,17 @@ export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML5, CSS } as {
   XML: typeof XML;
   HTML5: typeof HTML5;
   CSS: typeof CSS;
+  VersionInfo: typeof VersionInfo;
+  LIBXML_COMPILED_VERSION?: string;
+  LIBXML_LOADED_VERSION?: string;
+  LIBXSLT_COMPILED_VERSION?: string;
+  LIBXSLT_LOADED_VERSION?: string;
+  PACKAGED_LIBRARIES?: boolean;
+  PRECOMPILED_LIBRARIES?: boolean;
+  LIBXML2_PATCHES?: string[];
+  LIBXML_ICONV_ENABLED?: boolean;
+  LIBXML_ZLIB_ENABLED?: boolean;
+  LIBXML_HTTP_ENABLED?: boolean;
+  LIBXSLT_DATETIME_ENABLED?: boolean;
 };
 constSet(TopLevel, "Nokogiri", Nokogiri);
