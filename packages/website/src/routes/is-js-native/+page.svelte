@@ -187,9 +187,9 @@
   </header>
 
   <section class="statement reveal"><div class="scrim">
-    <h2>No Ruby anywhere.</h2>
-    <p class="intro">No Ruby interpreter, no transpiler, no compatibility VM.</p>
-    <p class="small">Each Rails framework is ported by hand to TypeScript, method by method, so a Rails developer recognizes every name. What runs is ordinary JavaScript. Templates (<code>.tse</code>, TypeScript Embedded) compile ahead of time to TypeScript functions, so nothing evaluates generated code at run time.</p>
+    <h2>No Ruby at run time.</h2>
+    <p class="intro">No Ruby interpreter, no transpiler, no VM. Nothing in trails runs, parses or evaluates Ruby.</p>
+    <p class="small">Each Rails framework is ported by hand to TypeScript, method by method, so a Rails developer recognizes every name. What runs is ordinary JavaScript. Templates (<code>.tse</code>, TypeScript Embedded) compile ahead of time to TypeScript functions, so nothing evaluates generated code at run time. The one package with Ruby in its name, <code>ruby-compat</code>, is a TypeScript library of Ruby semantics Rails depends on (<code>dup</code>, <code>fetch</code>, mixins). It&rsquo;s not a runtime, and it never sees Ruby source.</p>
   </div></section>
 
   <section class="features">
