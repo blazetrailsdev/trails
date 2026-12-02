@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import type { IncomingMessage, Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -259,7 +260,7 @@ describe("Rack::Handler::Node", () => {
   function serverRequests(path: string): { arrived: () => number; closed: () => number } {
     let arrived = 0;
     let closed = 0;
-    Node.server!.on("request", (req: { url?: string; on(e: "close", l: () => void): void }) => {
+    (Node.server as unknown as Server).on("request", (req: IncomingMessage) => {
       if (req.url !== path) return;
       arrived += 1;
       req.on("close", () => (closed += 1));
