@@ -1173,7 +1173,7 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   }
 }
 
-/** @perf 140ns — PERMANENT */
+/** @perf 110ns — PERMANENT */
 const _ordinaryHasInstance = Function.prototype[Symbol.hasInstance];
 
 /**

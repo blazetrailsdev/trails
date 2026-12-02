@@ -5,6 +5,15 @@ import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js"
 import { Hash } from "../lib/hash.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
 
+describe("rbEqual over a Hash after a plain-object module", () => {
+  it("compares two plain-object Hashes by value once a module has been compared", () => {
+    const mod = defineModule({});
+    expect(rbEqual(mod, defineModule({}))).toBe(false);
+    expect(rbEqual({ a: 1 }, { a: 1 })).toBe(true);
+    expect(rbEqual({ a: 1 }, { a: 2 })).toBe(false);
+  });
+});
+
 describe("rbEqual over the values a Ruby binary String stands in for", () => {
   it("compares Uint8Array byte strings by value", () => {
     expect(rbEqual(new Uint8Array([0x80, 0xde]), new Uint8Array([0x80, 0xde]))).toBe(true);

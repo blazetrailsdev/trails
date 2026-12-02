@@ -185,7 +185,7 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
 /** @perf 70ns — PERMANENT */
 function _isOrdinary(a: object): boolean {
   const proto = Object.getPrototypeOf(a) as object | null;
-  if (proto === null || Object.hasOwn(a, Symbol.toStringTag)) return false;
+  if (proto === null || temporalTag(a) !== null) return false;
   let ordinary = _ordinary.get(proto);
   if (ordinary === undefined) {
     ordinary =
@@ -198,9 +198,7 @@ function _isOrdinary(a: object): boolean {
         a instanceof Uint8Array ||
         a instanceof RegExp ||
         a instanceof Date
-      ) &&
-      proto !== Object.prototype &&
-      temporalTag(proto) === null;
+      ) && proto !== Object.prototype;
     _ordinary.set(proto, ordinary);
   }
   return ordinary;
