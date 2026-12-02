@@ -1,7 +1,7 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base, TableDefinition } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
@@ -111,8 +111,6 @@ describe("DJAS — polymorphic belongsTo-through with non-id target PK", () => {
       ifExists: true,
     });
   });
-
-  afterEach(() => Notifications.unsubscribeAll());
 
   it("loads via DJAS using the sourceType target's non-id PK (no JOIN, origin_type filter applied)", async () => {
     const author = await DpAuthor.create({ name: "a" });

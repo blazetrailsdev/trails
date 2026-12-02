@@ -2,7 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { CollectionAssociation } from "../../../lib/associations/collection-association.js";
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
@@ -49,7 +49,6 @@ describe("CollectionProxy#count — non-through fast path", () => {
       foreignKey: "author_id",
     });
   });
-  afterEach(() => Notifications.unsubscribeAll());
 
   it("issues a SELECT COUNT(*) and does not load individual rows", async () => {
     const author = await CpcAuthor.create({ name: "a" });

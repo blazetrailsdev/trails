@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { adapterType } from "../../support/test-adapter.js";
 import {
   assertQueriesCount,
@@ -14,10 +14,6 @@ function instrumentSql(sql: string, name?: string, cached = false): void {
 }
 
 describe("QueryAssertionsTest", () => {
-  afterEach(() => {
-    Notifications.unsubscribeAll();
-  });
-
   it("assert queries count", async () => {
     await assertQueriesCount(1, async () => {
       instrumentSql("SELECT 1");

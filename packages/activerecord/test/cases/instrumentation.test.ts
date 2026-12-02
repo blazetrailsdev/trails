@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../lib/index.js";
@@ -11,124 +11,168 @@ import { ClothingItem } from "../models/clothing-item.js";
 describe("InstrumentationTest", () => {
   fixtures(["books", "authors"]);
 
-  afterEach(() => {
-    Notifications.unsubscribeAll();
-  });
-
   it("payload name on load", async () => {
     await Book.create({ name: "test book" });
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.name).toBe("Book Load");
       }
     });
-    await Book.first();
+    try {
+      await Book.first();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on create", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/INSERT/)) {
         expect(event.payload.name).toBe("Book Create");
       }
     });
-    await Book.create({ name: "test book" });
+    try {
+      await Book.create({ name: "test book" });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on update", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/UPDATE/)) {
         expect(event.payload.name).toBe("Book Update");
       }
     });
-    const book = await Book.create({ name: "test book", format: "paperback" });
-    await book.updateAttribute("format", "ebook");
+    try {
+      const book = await Book.create({ name: "test book", format: "paperback" });
+      await book.updateAttribute("format", "ebook");
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on update all", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/UPDATE/)) {
         expect(event.payload.name).toBe("Book Update All");
       }
     });
-    await Book.updateAll({ format: "ebook" });
+    try {
+      await Book.updateAll({ format: "ebook" });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on destroy", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/DELETE/)) {
         expect(event.payload.name).toBe("Book Destroy");
       }
     });
-    const book = await Book.create({ name: "test book" });
-    await book.destroy();
+    try {
+      const book = await Book.create({ name: "test book" });
+      await book.destroy();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on delete all", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/DELETE/)) {
         expect(event.payload.name).toBe("Book Delete All");
       }
     });
-    await Book.deleteAll();
+    try {
+      await Book.deleteAll();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on pluck", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.name).toBe("Book Pluck");
       }
     });
-    await Book.pluck("name");
+    try {
+      await Book.pluck("name");
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on count", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.name).toBe("Book Count");
       }
     });
-    await Book.count();
+    try {
+      await Book.count();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload name on grouped count", async () => {
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.name).toBe("Book Count");
       }
     });
-    await Book.group("status").count();
+    try {
+      await Book.group("status").count();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload row count on select all", async () => {
     for (let i = 0; i < 10; i++) await Book.create({ name: "row count book 1" });
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.row_count).toBe(10);
       }
     });
-    await Book.where({ name: "row count book 1" });
+    try {
+      await Book.where({ name: "row count book 1" });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload row count on pluck", async () => {
     for (let i = 0; i < 10; i++) await Book.create({ name: "row count book 2" });
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.row_count).toBe(10);
       }
     });
-    await Book.where({ name: "row count book 2" }).pluck("name");
+    try {
+      await Book.where({ name: "row count book 2" }).pluck("name");
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload row count on raw sql", async () => {
     for (let i = 0; i < 10; i++) await Book.create({ name: "row count book 3" });
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (String(event.payload.sql).match(/SELECT/)) {
         expect(event.payload.row_count).toBe(10);
       }
     });
-    await (
-      await Base.leaseConnection()
-    ).execute("SELECT * FROM books WHERE name='row count book 3';");
+    try {
+      await (
+        await Base.leaseConnection()
+      ).execute("SELECT * FROM books WHERE name='row count book 3';");
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload row count on cache", async () => {
@@ -139,51 +183,66 @@ describe("InstrumentationTest", () => {
     };
 
     await Book.create({ name: "row count book" });
-    Notifications.subscribe("sql.active_record", callback);
-    await ((await Base.leaseConnection()) as any).cache(async () => {
-      await Book.first();
-      await Book.first();
-    });
+    const subscriber = Notifications.subscribe("sql.active_record", callback);
+    try {
+      await ((await Base.leaseConnection()) as any).cache(async () => {
+        await Book.first();
+        await Book.first();
+      });
 
-    expect(events.length).toBe(2);
-    expect(events[0].cached).toBeFalsy();
-    expect(events[1].cached).toBeTruthy();
+      expect(events.length).toBe(2);
+      expect(events[0].cached).toBeFalsy();
+      expect(events[1].cached).toBeTruthy();
 
-    expect(events[0].row_count).toBe(1);
-    expect(events[1].row_count).toBe(1);
+      expect(events[0].row_count).toBe(1);
+      expect(events[1].row_count).toBe(1);
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload connection with query cache disabled", async () => {
     const connection = await ClothingItem.leaseConnection();
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       expect(event.payload.connection).toBe(connection);
     });
-    await Book.first();
+    try {
+      await Book.first();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload connection with query cache enabled", async () => {
     const connection = await ClothingItem.leaseConnection();
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       expect(event.payload.connection).toBe(connection);
     });
-    await ((await Book.leaseConnection()) as any).cache(async () => {
-      await Book.first();
-      await Book.first();
-    });
+    try {
+      await ((await Book.leaseConnection()) as any).cache(async () => {
+        await Book.first();
+        await Book.first();
+      });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("no instantiation notification when no records", async () => {
     const author = await Author.create({ id: 100, name: "David" });
 
     let called = false;
-    Notifications.subscribe("instantiation.active_record", () => {
+    const subscriber = Notifications.subscribe("instantiation.active_record", () => {
       called = true;
     });
+    try {
+      await Author.where({ id: 0 });
+      await author.books;
 
-    await Author.where({ id: 0 });
-    await author.books;
-
-    expect(called).toBe(false);
+      expect(called).toBe(false);
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 });
 
@@ -191,44 +250,46 @@ function transactionInSqlActiveRecordPayloadTests(): void {
   it("payload without an open transaction", async () => {
     let asserted = false;
 
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (event.payload.name === "Book Count") {
         expect(event.payload.transaction ?? null).toBeNull();
         asserted = true;
       }
     });
+    try {
+      await Book.count();
 
-    await Book.count();
-
-    expect(asserted).toBeTruthy();
+      expect(asserted).toBeTruthy();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 
   it("payload with an open transaction", async () => {
     let asserted = false;
     let expectedTransaction: unknown = null;
 
-    Notifications.subscribe("sql.active_record", (event: any) => {
+    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
       if (event.payload.name === "Book Count") {
         expect(event.payload.transaction).toBe(expectedTransaction);
         asserted = true;
       }
     });
+    try {
+      await Book.transaction(async (transaction) => {
+        expectedTransaction = transaction;
+        await Book.count();
+      });
 
-    await Book.transaction(async (transaction) => {
-      expectedTransaction = transaction;
-      await Book.count();
-    });
-
-    expect(asserted).toBeTruthy();
+      expect(asserted).toBeTruthy();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
   });
 }
 
 describe("TransactionInSqlActiveRecordPayloadTest", () => {
   fixtures(["books"]);
-
-  afterEach(() => {
-    Notifications.unsubscribeAll();
-  });
 
   transactionInSqlActiveRecordPayloadTests();
 });
@@ -236,10 +297,6 @@ describe("TransactionInSqlActiveRecordPayloadTest", () => {
 describe("TransactionInSqlActiveRecordPayloadNonTransactionalTest", () => {
   fixtures(["books"], {
     usesTransaction: ["payload without an open transaction", "payload with an open transaction"],
-  });
-
-  afterEach(() => {
-    Notifications.unsubscribeAll();
   });
 
   transactionInSqlActiveRecordPayloadTests();

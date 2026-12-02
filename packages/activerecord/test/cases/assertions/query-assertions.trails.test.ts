@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { SQLCounter, assertQueriesMatch } from "../../../lib/testing/query-assertions.js";
 import { Notifications } from "@blazetrails/activesupport";
 
@@ -7,10 +7,6 @@ function instrumentSql(sql: string, name?: string, cached = false): void {
 }
 
 describe("QueryAssertionsTest", () => {
-  afterEach(() => {
-    Notifications.unsubscribeAll();
-  });
-
   it("assert queries match global regex does not alternate due to lastIndex statefulness", async () => {
     await assertQueriesMatch(/SELECT/gi, { count: 3 }, async () => {
       instrumentSql("SELECT 1");

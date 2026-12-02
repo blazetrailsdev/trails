@@ -9,7 +9,7 @@ import { ARUnit2Model } from "../../../models/arunit2-model.js";
 import { inMemoryDb } from "../../../support/adapter-helper.js";
 import { itIfSupports } from "../../../support/supports.js";
 import { SQLite3Adapter } from "../../../../lib/connection-adapters/sqlite3-adapter.js";
-import { Notifications, indexBy } from "@blazetrails/activesupport";
+import { indexBy } from "@blazetrails/activesupport";
 
 import { QueryAttribute } from "../../../../lib/relation/query-attribute.js";
 import { ValueType, IntegerType } from "@blazetrails/activemodel";
@@ -88,7 +88,6 @@ async function withExampleTable(
 
 afterEach(async () => {
   await pool.disconnect();
-  Notifications.unsubscribeAll();
 });
 
 class Barcode extends Base {
