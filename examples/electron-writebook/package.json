@@ -13,7 +13,7 @@
   },
   "scripts": {
     "build": "pnpm build:views && pnpm build:assets",
-    "build:views": "trails-tsc-views build --views app/views",
+    "build:views": "trails build --no-check",
     "build:assets": "rm -rf public/assets && mkdir -p public/assets && cp -r app/assets/images/. app/assets/stylesheets/. public/assets/ && vite build",
     "trails": "trails",
     "db:prepare": "trails db:prepare",

@@ -196,7 +196,7 @@
     <article class="reveal">
       <span class="num">01</span>
       <h3>Typed from end to end.</h3>
-      <p>Types come straight from your database, through your app, and out into OpenAPI. <code>trails-tsc</code> reads <code>db/schema.ts</code>, the schema dumped from your real database, so every model attribute has its column&rsquo;s type with nothing to declare by hand. Views are type-checked, so a template that passes the wrong locals to a partial fails the build, not the request. The OpenAPI document is built from what each action passes to <code>render</code>, so your frontend, in whatever framework you choose, works from the database&rsquo;s real types. It&rsquo;s all compiled quickly by the TypeScript 7 native compiler.</p>
+      <p>Types come straight from your database, through your app, and out into OpenAPI. <code>bin/trails build</code> reads <code>db/schema.ts</code>, the schema dumped from your real database, so every model attribute has its column&rsquo;s type with nothing to declare by hand. Views are type-checked, so a template that passes the wrong locals to a partial fails the build, not the request. The OpenAPI document is built from what each action passes to <code>render</code>, so your frontend, in whatever framework you choose, works from the database&rsquo;s real types. It&rsquo;s all compiled quickly by the TypeScript 7 native compiler.</p>
     </article>
     <article class="reveal">
       <span class="num">02</span>

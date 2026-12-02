@@ -82,13 +82,31 @@ export function openapiDocument(
   const paths: Record<string, Record<string, unknown>> = {};
   const components = new Map<string, { alias: string; type: ts.Type; key: string }>();
   const named = new Map<ts.Type, string>();
-  const print = (type: ts.Type, node: ts.Node): string =>
-    type.symbol?.escapedName === ts.InternalSymbolName.Class
-      ? `{ ${checker
-          .getPropertiesOfType(type)
-          .map((prop) => `${prop.name}: ${print(checker.getTypeOfSymbol(prop), node)}`)
-          .join("; ")} }`
-      : checker.typeToString(type, node, SCOPED);
+  const print = (type: ts.Type, node: ts.Node, depth = 0): string => {
+    type = settled(checker, type);
+    if (depth <= 8 && shaped(checker, type)) {
+      if (checker.isArrayType(type)) {
+        const [element] = checker.getTypeArguments(type as ts.TypeReference);
+        return `(${print(element, node, depth + 1)})[]`;
+      }
+      if (type.isUnion()) {
+        const nullish = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+        return [...type.types]
+          .sort((a, b) => (a.flags & nullish ? 1 : 0) - (b.flags & nullish ? 1 : 0))
+          .map((arm) => print(arm, node, depth + 1))
+          .join(" | ");
+      }
+      return `{ ${checker
+        .getPropertiesOfType(type)
+        .map((prop) => {
+          const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
+          const text = print(checker.getTypeOfSymbol(prop), node, depth + 1);
+          return `${JSON.stringify(prop.name)}${optional}: ${text}`;
+        })
+        .join("; ")} }`;
+    }
+    return checker.typeToString(type, node, SCOPED);
+  };
   const source = (text: string, node: ts.Node): string => {
     const alias = `${ALIAS}${sources.length}`;
     sources.push({ file: node.getSourceFile(), text: `export type ${alias} = ${text};` });
@@ -103,9 +121,10 @@ export function openapiDocument(
     named.set(model.type, name);
     if (!components.has(name)) {
       const declaration = model.type.symbol?.declarations?.[0];
-      const text = model.type.aliasSymbol
-        ? checker.typeToString(model.type, node, SCOPED | ts.TypeFormatFlags.InTypeAlias)
-        : print(model.type, (node = declaration ?? node));
+      const text =
+        model.type.aliasSymbol && !shaped(checker, model.type)
+          ? checker.typeToString(model.type, node, SCOPED | ts.TypeFormatFlags.InTypeAlias)
+          : print(model.type, model.type.aliasSymbol ? node : (node = declaration ?? node));
       components.set(name, { alias: source(text, node), type: model.type, key });
       for (const inner of nestedModels(checker, model.type)) component(inner, node);
     }
@@ -184,6 +203,7 @@ export function openapiDocument(
     const used: Record<string, unknown> = {};
     const hoist = (type: ts.Type | undefined, schema: unknown, depth = 0): unknown => {
       if (!type || depth > 8 || schema === null || typeof schema !== "object") return schema;
+      type = settled(checker, type);
       const name = depth > 0 ? named.get(type) : undefined;
       if (name !== undefined && schemas[components.get(name)!.alias] !== undefined) {
         use(name);
@@ -245,6 +265,24 @@ export function openapiDocument(
   return { document: canonical(document) as Record<string, unknown>, warnings };
 }
 
+function settled(checker: ts.TypeChecker, type: ts.Type): ts.Type {
+  return checker.getAwaitedType(type) ?? type;
+}
+
+function shaped(checker: ts.TypeChecker, type: ts.Type): boolean {
+  type = settled(checker, type);
+  if (checker.isArrayType(type)) {
+    return shaped(checker, checker.getTypeArguments(type as ts.TypeReference)[0]);
+  }
+  if (type.isUnion()) return type.types.some((arm) => shaped(checker, arm));
+  if (!(type.flags & ts.TypeFlags.Object)) return false;
+  if (type.symbol?.escapedName === ts.InternalSymbolName.Class) return true;
+  return (
+    ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped) !== 0 &&
+    checker.getIndexInfosOfType(type).length === 0
+  );
+}
+
 function componentFor(
   checker: ts.TypeChecker,
   type: ts.Type,
@@ -254,6 +292,7 @@ function componentFor(
     type = checker.getTypeArguments(type as ts.TypeReference)[0];
     array = true;
   }
+  type = settled(checker, type);
   const args = type.aliasTypeArguments ?? [];
   if (type.aliasSymbol && args.length > 0) {
     const model = isModel(args[0]) ? args[0] : args.find(isModel);
@@ -278,9 +317,10 @@ function nestedModels(
     if (depth > 8) return;
     const arms = type.isUnion() ? type.types : [type];
     for (const arm of arms) {
-      const inner = checker.isArrayType(arm)
-        ? checker.getTypeArguments(arm as ts.TypeReference)[0]
-        : arm;
+      const inner = settled(
+        checker,
+        checker.isArrayType(arm) ? checker.getTypeArguments(arm as ts.TypeReference)[0] : arm,
+      );
       if (seen.has(inner) || !(inner.flags & ts.TypeFlags.Object)) continue;
       seen.add(inner);
       const model = componentFor(checker, inner);

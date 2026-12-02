@@ -5,7 +5,8 @@ several frameworks: the `Post` model uses Active Record, Active Storage, Action 
 Turbo broadcasts and an Active Job callback. The job delivers an Action Mailer email, and the controller and
 view are Action Pack and Action View.
 
-This is not a runnable app, and CI does not typecheck it. To typecheck it locally:
+This is not a runnable app: it has no `config/application.ts` and no `bin/trails`, so its two checks call the
+libraries behind `bin/trails build` and `bin/trails openapi` from `scripts/`. To typecheck it locally:
 
 ```sh
 pnpm --filter @blazetrails/example-homepage typecheck
@@ -24,6 +25,13 @@ actions. Neither reaches a model's or mailer's static type yet. The story
 The two errors in the home page hero come from scratch edits of this app: a typo in `PostsController#publish`, and
 a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local. `hero/` holds the edited
 controller, the edited view and the error each reports (`hero/errors.json`), and the page reads all three from there.
-`pnpm check:hero` copies `app` twice, applies one edit to each copy, compiles it (`trails-tsc-views build`, then
-`tsc`), maps the view's error back to its `.tse` line and column through the generated source map, and fails unless
+`pnpm check:hero` copies `app` twice, applies one edit to each copy, compiles it (the views build, then the
+model-aware type check, as `bin/trails build` runs them), maps the view's error back to its `.tse` line and column through the generated source map, and fails unless
 each copy reports exactly the error in `errors.json`. The CI Website job runs it after the build.
+
+## The generated OpenAPI document and client
+
+`FeedsController#show` renders `post.asJson({ only: ["title"] })`, and the generator reads that body's type.
+`pnpm openapi` draws `config/routes.ts` and writes `openapi.json` and the typed client
+`app/javascript/api.generated.ts`. Both are committed. `pnpm check:openapi` fails when either differs from what
+the generator writes, and the CI Website job runs it after the hero check.
