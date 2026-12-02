@@ -2896,4 +2896,24 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Host, Second);
     expect((new Host() as Host & { token: string }).token).toBe("second+first");
   });
+
+  it("seats a class module's reader over the reader of the class module included before it", () => {
+    class First {
+      static readonly [classModule] = true;
+      get token(): string {
+        return "first";
+      }
+    }
+    class Second {
+      static readonly [classModule] = true;
+      get token(): string {
+        const reader = Object.getOwnPropertyDescriptor(Second.prototype, "token")!.get!;
+        return `second+${rbCallSuper(this, reader) as string}`;
+      }
+    }
+    class Host {}
+    include(Host, First);
+    include(Host, Second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
 });

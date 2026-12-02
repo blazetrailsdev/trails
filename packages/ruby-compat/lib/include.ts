@@ -1642,6 +1642,8 @@ export function rbModAppendFeatures(
       }
       if (!existing || existingIsMixin) {
         rbSeatSuper(klass.prototype, key, modDesc.value, descriptors);
+        rbSeatSuper(klass.prototype, key, modDesc.get, descriptors, "get");
+        rbSeatSuper(klass.prototype, key, modDesc.set, descriptors, "set");
       }
       if (!existing) {
         descriptors[key] = modDesc;
