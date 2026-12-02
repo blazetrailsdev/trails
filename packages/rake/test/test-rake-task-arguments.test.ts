@@ -39,6 +39,11 @@ describe("TestRakeTaskArguments", () => {
     expect(() => ta.fetch("three")).toThrow(KeyError);
   });
 
+  it("deconstruct keys", () => {
+    const ta = new TaskArguments(["a", "b", "c"], [1, 2, 3]);
+    expect(ta.deconstructKeys(["a", "b"])).toEqual({ a: 1, b: 2 });
+  });
+
   it("to s", () => {
     const ta = new TaskArguments(["a", "b", "c"], [1, 2, 3]);
     const expectation = "#<Rake::TaskArguments a: 1, b: 2, c: 3>";

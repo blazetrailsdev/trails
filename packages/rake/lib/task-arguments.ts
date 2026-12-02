@@ -1,5 +1,5 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { fetch, slice } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbModName } from "@blazetrails/ruby-compat/object";
@@ -86,6 +86,10 @@ export class TaskArguments {
 
   fetch(...args: [key: string, ...rest: unknown[]]): unknown {
     return (fetch as (h: object, ...a: unknown[]) => unknown)(this._hash, ...args);
+  }
+
+  deconstructKeys(keys: string[]): Record<string, unknown> {
+    return slice(this._hash, ...keys);
   }
 
   /** @internal */

@@ -85,11 +85,11 @@ export async function rakefileRakelib(): Promise<void> {
   await File.writeAsync("rakelib/test2.ts", "");
 }
 
-export async function rakeSystemDir(): Promise<string> {
-  await FileUtils.mkdirPAsync("system");
-  await File.writeAsync(File.join("system", "sys1.ts"), "");
-  setEnv("RAKE_SYSTEM", "system");
-  return "system";
+export async function rakeSystemDir(): Promise<void> {
+  const systemDir = "system";
+  await FileUtils.mkdirPAsync(systemDir);
+  await File.writeAsync(File.join(systemDir, "sys1.ts"), "");
+  setEnv("RAKE_SYSTEM", systemDir);
 }
 
 export function verifyKeywords(

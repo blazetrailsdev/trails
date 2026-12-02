@@ -90,7 +90,7 @@ export class Application {
   /** @internal */ _threadPool: ThreadPool | undefined;
 
   /**
-   * @inlinedFrom Rake::TaskManager#initialize rake/v13.2.1/lib/rake/task_manager.rb:9-15
+   * @inlinedFrom Rake::TaskManager#initialize rake/v13.3.0/lib/rake/task_manager.rb:9-15
    * @missingRailsArgs add_loader — PERMANENT
    */
   constructor() {
@@ -890,7 +890,7 @@ export class Application {
    */
   private standardSystemDir(): string {
     if (Win32.isWindows()) return Win32.win32SystemDir();
-    return File.join(File.expandPath("~"), ".rake");
+    return File.join(Dir.home(), ".rake");
   }
 
   /** @internal */

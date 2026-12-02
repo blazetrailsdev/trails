@@ -3,7 +3,7 @@
 ## FileList#to_ary reads a resolved list
 
 `Rake::FileList#to_ary` is `to_a`, and `to_a` calls `resolve`, which globs in
-line (`vendor/rake/v13.2.1/lib/rake/file_list.rb:176-185`, `:210-218`). In
+line (`vendor/rake/v13.3.0/lib/rake/file_list.rb:176-185`, `:210-218`). In
 trails `resolve` and `toA` are async, since the glob is async fs, but Ruby's
 implicit conversion is synchronous: `rbCheckArrayType` behind `flatten`,
 `Array(fl)` and splat, and `include` / `exclude`'s `fn.to_ary`
@@ -30,7 +30,7 @@ argue.
 ## TestTask runs `node`, which takes no `-w` or `-I`
 
 `Rake::TestTask#ruby_opts_string` prepends `-w` and `-I"lib"`
-(`vendor/rake/v13.2.1/lib/rake/testtask.rb:152-157`), and `FileUtils::RUBY` is
+(`vendor/rake/v13.3.0/lib/rake/testtask.rb:152-157`), and `FileUtils::RUBY` is
 `node`, which rejects both as bad options. `-w` ports as
 `--pending-deprecation`, Node's nearest switch. Node has no load-path switch, so `-I"#{lib_path}"` moves
 from `ruby_opts_string` to behind the `:rake` loader in `run_code`, and
@@ -52,6 +52,6 @@ A runtime fact Node does not expose (root § "Runtime facts Node does not
 expose").
 
 `self.extend Rake::DSL`
-(`vendor/rake/v13.2.1/lib/rake/dsl_definition.rb:195`) extends the top-level
+(`vendor/rake/v13.3.0/lib/rake/dsl_definition.rb:195`) extends the top-level
 `self`. An ES module's top-level `this` is `undefined`, so rake exports
 `main`, the object a `Rakefile.ts` imports in its place.

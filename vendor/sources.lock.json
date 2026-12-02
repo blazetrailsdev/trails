@@ -173,8 +173,8 @@
       "sha": "bac36ce7efc155383c6eb34326c0e79d6858a799"
     },
     "rake": {
-      "ref": "v13.2.1",
-      "sha": "d84f6ef7f3540a1d0e95fabe451ea3a16157791b"
+      "ref": "v13.3.0",
+      "sha": "0fdacef47aa9a4140e472b0ce302a2dd09423a75"
     },
     "rqrcode": {
       "ref": "v3.2.0",
