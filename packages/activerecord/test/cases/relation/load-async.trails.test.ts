@@ -240,8 +240,7 @@ describe("load_async prerequisites (trails-only)", () => {
     const loads = await postLoads(async () => {
       const scheduled = posts().loadAsync();
       const scheduling = (scheduled as unknown as { _futureResult?: unknown })._futureResult;
-      scheduled.reset();
-      expect(scheduled.isScheduled).toBe(false);
+      expect(scheduled.reset().isScheduled).toBe(false);
       expect(scheduled.isLoaded).toBe(false);
       await scheduling;
       await (await Post.leaseConnection()).lock.synchronize(() => undefined);
@@ -262,10 +261,8 @@ describe("load_async prerequisites (trails-only)", () => {
       expect(held._futureResult).toBeInstanceOf(FutureResult);
       const future = held._futureResult as FutureResult;
 
-      scheduled.reset();
-
+      expect(scheduled.reset().isScheduled).toBe(false);
       expect(future.pending()).toBe(false);
-      expect(scheduled.isScheduled).toBe(false);
     },
   );
 
@@ -273,8 +270,7 @@ describe("load_async prerequisites (trails-only)", () => {
     const posts = await excludingPosts();
     const expected = (await posts()).map((p) => p.id);
 
-    const scheduled = posts().loadAsync();
-    scheduled.reset();
+    const scheduled = posts().loadAsync().reset();
 
     expect((await scheduled).map((p) => p.id)).toEqual(expected);
   });
