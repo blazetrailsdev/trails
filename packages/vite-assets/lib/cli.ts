@@ -39,13 +39,11 @@ export class CLI extends Thor {
       return Thor.register.call(this, name, klass as string, ...(rest as [string, string]));
     }
     const { aliases = [] } = (rest[0] ?? {}) as { aliases?: string[] };
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrows the parameter; the autofix leaves a self-assignment
-    klass = klass as typeof Command;
-    this.desc(name, klass._description);
+    this.desc(name, (klass as typeof Command)._description);
     for (const [
       option,
       { type = "string", values, aliases: optionAliases = [], ...rest },
-    ] of Object.entries(klass._options)) {
+    ] of Object.entries((klass as typeof Command)._options)) {
       this.methodOption(option, {
         ...rest,
         type,
@@ -60,7 +58,7 @@ export class CLI extends Thor {
         const options = Object.fromEntries(
           this.options.toA().map(([key, value]) => [camelize(key, false), value]),
         );
-        return new klass().call({ ...options, args });
+        return new (klass as typeof Command)().call({ ...options, args });
       },
       writable: true,
       configurable: true,
