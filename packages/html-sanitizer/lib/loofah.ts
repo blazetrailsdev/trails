@@ -1,6 +1,5 @@
 import { usesGumbo } from "@blazetrails/nokogiri";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { constSet } from "@blazetrails/ruby-compat/include";
 
 import { HtmlDocumentBehavior, HtmlFragmentBehavior, ScrubBehavior } from "./loofah/concerns.js";
 import { Elements } from "./loofah/elements.js";
@@ -91,4 +90,4 @@ declare module "@blazetrails/ruby-compat/object" {
   }
 }
 
-constSet(TopLevel, "Loofah", Loofah);
+TopLevel.Loofah = Loofah;
