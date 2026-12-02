@@ -1,0 +1,39 @@
+<% this.pageTitle = "Sign in"; %>
+<% turboPageRequiresReload(); %>
+<% const currentAccount = (await Current.account())!; %>
+<% const alert = (await flash).get("alert"); %>
+
+<section class="txt-align-center">
+  <div class="panel <%= alert != null ? "shake" : "" %>">
+    <%= accountLogoTag({ style: "center margin-block-end txt-xx-large" }) %>
+
+    <%= await formWith({ url: sessionUrl(), class: "flex flex-column gap" }, async (form) => { %>
+      <fieldset class="flex flex-column gap center-block upad">
+        <legend class="txt-large txt-align-center"><strong><%= currentAccount.name %></strong></legend>
+
+        <div class="flex align-center gap">
+          <%= translationButton("emailAddress") %>
+          <label class="flex align-center gap input input--actor txt-large">
+            <%= form.emailField("email_address", { required: true, class: "input", autofocus: true, autocomplete: "username", placeholder: "Enter your email address", value: params.get("email_address") }) %>
+            <%= imageTag("email.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+          </label>
+        </div>
+
+        <div class="flex align-center gap">
+          <%= translationButton("password") %>
+          <label class="flex align-center gap input input--actor txt-large">
+            <%= form.passwordField("password", { required: true, class: "input", autocomplete: "current-password", placeholder: "Enter your password", maxlength: 72 }) %>
+            <%= imageTag("password.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+          </label>
+        </div>
+
+        <%= await form.button({ class: "btn btn--reversed center txt-large", type: "submit", name: "log_in" }, () => { %>
+          <%= imageTag("arrow-right.svg", { aria: { hidden: "true" } }) %>
+          <span class="for-screen-reader">Go</span>
+        <% }) %>
+      </fieldset>
+    <% }) %>
+  </div>
+
+  <%= await render("accounts/help-contact") %>
+</section>
