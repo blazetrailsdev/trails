@@ -3,7 +3,8 @@ import {
   NotificationEvent as Event,
   type Logger,
 } from "@blazetrails/activesupport";
-import { rbInspect, rbModName, rbObjAsString, rbObjClass, round } from "@blazetrails/ruby-compat";
+import { round } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbModName, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { ActionMailer } from "./namespaces.js";
 
 export class LogSubscriber extends BaseLogSubscriber {

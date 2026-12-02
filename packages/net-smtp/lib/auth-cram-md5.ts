@@ -1,4 +1,5 @@
-import { Digest, unpack1 } from "@blazetrails/ruby-compat";
+import { unpack1 } from "@blazetrails/ruby-compat/array";
+import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Authenticator } from "./authenticator.js";
 import type { Response } from "./smtp.js";
 

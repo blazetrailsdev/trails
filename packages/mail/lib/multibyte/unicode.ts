@@ -1,16 +1,12 @@
-import {
-  ArgumentError,
-  bytes as rbBytes,
-  File,
-  Hash,
-  hashAref,
-  IOError,
-  Marshal,
-  NoMethodError,
-  pack,
-  rbEqq,
-  unpack,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
+import { bytes as rbBytes } from "@blazetrails/ruby-compat/string/bytes";
 import { EncodingError } from "./encoding-error.js";
 
 export class Codepoint {

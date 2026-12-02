@@ -1,4 +1,7 @@
-import { ArgumentError, OpenSSL, rbAryFirst, TopLevel } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbAryFirst } from "@blazetrails/ruby-compat/array";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Configuration } from "../../configuration.js";
 import { Mail } from "../../mail.js";
 import type { Message } from "../../message.js";
@@ -25,7 +28,7 @@ interface NetPOP3Class {
   new (addr: unknown, port: unknown, isapop: unknown): NetPOP3Session;
 }
 
-declare module "@blazetrails/ruby-compat" {
+declare module "@blazetrails/ruby-compat/net/protocol" {
   interface NetModule {
     /** @noRailsEquivalent PERMANENT */
     POP3?: NetPOP3Class;

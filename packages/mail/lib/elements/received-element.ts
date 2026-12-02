@@ -1,5 +1,7 @@
 import { DateTime } from "@blazetrails/date";
-import { ArgumentError, rbModName, rbObjAsString, warn } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ReceivedParser } from "../parsers/received-parser.js";
 import { Utilities } from "../utilities.js";
 

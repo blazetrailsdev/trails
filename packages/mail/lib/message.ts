@@ -1,35 +1,29 @@
+import { flatten } from "@blazetrails/ruby-compat/array";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { File } from "@blazetrails/ruby-compat/file";
+import { eachPair, Hash, hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { binaryBytes, binaryString, IO } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
-  rbEqual,
-  binaryBytes,
-  binaryString,
-  cmp,
-  flatten,
-  NoMethodError,
   rbObjAsString,
-  rbObjDup,
   rbObjRespondTo,
   rbObjId,
-  strip,
-  stringSplit,
-  warn,
-  File,
-  IO,
-  Exception,
-  StandardError,
   rtest,
-  constGet,
-  eachPair,
-  Hash,
-  hashAref,
-  hashDelete,
-  NameError,
   rbObjInstanceVariables,
   rbObjIvarGet,
   rbObjIvarSet,
   rbDeclareIvar,
   TopLevel,
-  rbClassNewInstance,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import { Body } from "./body.js";
 import { Configuration } from "./configuration.js";

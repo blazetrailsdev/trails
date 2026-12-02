@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, rstrip, strip, Struct } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { rstrip, strip } from "@blazetrails/ruby-compat/string/method-table";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { AddressList } from "../elements/address-list.js";
 import { ParserTools } from "../parser-tools.js";
@@ -35,7 +38,7 @@ export const AddressListsParser = extend(
     parse(data: string | Uint8Array | null): InstanceType<typeof AddressListStruct> {
       const self = AddressListsParser as any;
       let p: number, pe: number, eof: number, stack: number[], cs: number, top: number, addressList: any, phraseS: number | null = null, phraseE: number | null = null, qstrS: number | null = null, qstr: any, commentS: number | null = null, groupNameS: number | null = null, domainS: number | null = null, groupName: any, localDotAtomS: number | null = null, localDotAtomE: number | null = null, localDotAtomPreCommentE: number | null = null, obsDomainListS: number | null = null, addressS: number | null = null, address: any, testEof: boolean, _slen: any, _trans: any, _keys: any, _inds: any, _acts: null, _nacts: null, _gotoLevel: number, _resume: number, _eofTrans: number, _again: number, _testEof: number, _out: number, _wide: number, group: any;
-      data = (data == null ? data : b(data)) as Uint8Array;
+      data = (data == null ? data : b(data));
       addressList = new AddressListStruct([], []);
       if (Utilities.isBlank(data)) return addressList;
       phraseS = phraseE = qstrS = qstr = commentS = null;

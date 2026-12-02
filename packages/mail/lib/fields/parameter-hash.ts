@@ -1,4 +1,6 @@
-import { isAsciiOnly, rbObjAsString, regexpEscape } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { isAsciiOnly } from "@blazetrails/ruby-compat/string/force-encoding";
 import * as Constants from "../constants.js";
 import { Encodings } from "../encodings.js";
 import { IndifferentHash } from "../indifferent-hash.js";

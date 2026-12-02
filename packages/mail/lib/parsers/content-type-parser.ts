@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, Struct } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { ContentTypeElement } from "../elements/content-type-element.js";
 import { ParserTools } from "../parser-tools.js";
@@ -33,7 +35,7 @@ export const ContentTypeParser = extend(
     parse(data: string | Uint8Array | null): InstanceType<typeof ContentTypeStruct> {
       const self = ContentTypeParser as any;
       let p: number, pe: number, eof: number, stack: number[], cs: number, top: number, contentType: any, mainTypeS: number | null = null, subTypeS: number | null = null, paramAttrS: number | null = null, paramAttr: any, qstrS: number | null = null, qstr: any, paramValS: number | null = null, testEof: boolean, _slen: any, _trans: any, _keys: any, _inds: any, _acts: null, _nacts: null, _gotoLevel: number, _resume: number, _eofTrans: number, _again: number, _testEof: number, _out: number, _wide: number, value: any;
-      data = (data == null ? data : b(data)) as Uint8Array;
+      data = (data == null ? data : b(data));
       if (Utilities.isBlank(data)) return new ContentTypeStruct("text", "plain", []);
       contentType = new ContentTypeStruct(null, null, []);
       mainTypeS = subTypeS = paramAttrS = paramAttr = null;

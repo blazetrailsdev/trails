@@ -1,12 +1,9 @@
-import {
-  classModule,
-  Encoding,
-  File,
-  IO,
-  forceEncoding,
-  rbModMethodDefined,
-  TopLevel,
-} from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { File } from "@blazetrails/ruby-compat/file";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { rbModMethodDefined, TopLevel } from "@blazetrails/ruby-compat/object";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { VERSION } from "./version.js";
 
 const __FILE__ = decodeURIComponent(new URL(import.meta.url).pathname);

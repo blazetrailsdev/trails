@@ -1,4 +1,6 @@
-import { Delegator, RuntimeError, rbModName } from "@blazetrails/ruby-compat";
+import { Delegator } from "@blazetrails/ruby-compat/delegate";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Message } from "@blazetrails/mail";
 import type { Base } from "./base.js";
 import { ActionMailer } from "./namespaces.js";

@@ -1,6 +1,8 @@
 import { isBlank } from "@blazetrails/activesupport";
 import { DSL } from "@blazetrails/rake";
-import { STDIN, block, env as ENV, exit, print, stdout as $stdout } from "@blazetrails/ruby-compat";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { STDIN, print } from "@blazetrails/ruby-compat/io";
+import { env as ENV, exit, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { ActionMailbox } from "../action-mailbox.js";
 
 await DSL.namespace("action_mailbox", async () => {

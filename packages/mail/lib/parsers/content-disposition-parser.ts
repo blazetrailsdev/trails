@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, Struct } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { ContentDispositionElement } from "../elements/content-disposition-element.js";
 import { ParserTools } from "../parser-tools.js";
@@ -33,7 +35,7 @@ export const ContentDispositionParser = extend(
     parse(data: string | Uint8Array | null): InstanceType<typeof ContentDispositionStruct> {
       const self = ContentDispositionParser as any;
       let p: number, pe: number, eof: number, stack: number[], cs: number, top: number, contentDisposition: any, dispTypeS: number | null = null, paramAttrS: number | null = null, paramAttr: any, qstrS: number | null = null, qstr: any, paramValS: number | null = null, testEof: boolean, _slen: any, _trans: any, _keys: any, _inds: any, _acts: null, _nacts: null, _gotoLevel: number, _resume: number, _eofTrans: number, _again: number, _testEof: number, _out: number, _wide: number, value: any;
-      data = (data == null ? data : b(data)) as Uint8Array;
+      data = (data == null ? data : b(data));
       contentDisposition = new ContentDispositionStruct("", []);
       if (Utilities.isBlank(data)) return contentDisposition;
       dispTypeS = paramAttrS = paramAttr = qstrS = qstr = paramValS = null;

@@ -29,14 +29,12 @@ import {
   type Part,
   type TestMailer,
 } from "@blazetrails/mail";
-import {
-  Hash,
-  NoMethodError,
-  PROTOCOL_PROBES,
-  RuntimeError,
-  SimpleDelegator,
-  rbModName,
-} from "@blazetrails/ruby-compat";
+import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Collector } from "./collector.js";
 import { MailHelper } from "./mail-helper.js";
 import {

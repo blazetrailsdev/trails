@@ -1,6 +1,6 @@
 import "../../../../constants.routable.generated.js";
 import { Concern, extend } from "@blazetrails/activesupport";
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { InboundEmail } from "../inbound-email.js";
 import { RoutingJob } from "../../../../routing-job.js";
 

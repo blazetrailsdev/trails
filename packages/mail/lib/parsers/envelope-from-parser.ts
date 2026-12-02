@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, rstrip, Struct } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { rstrip } from "@blazetrails/ruby-compat/string/method-table";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { EnvelopeFromElement } from "../elements/envelope-from-element.js";
 import { ParserTools } from "../parser-tools.js";
@@ -33,7 +36,7 @@ export const EnvelopeFromParser = extend(
     parse(data: string | Uint8Array | null): InstanceType<typeof EnvelopeFromStruct> {
       const self = EnvelopeFromParser as any;
       let p: number, pe: number, eof: number, stack: number[], cs: number, top: number, envelopeFrom: any, addressS: number | null = null, ctimeDateS: number | null = null, testEof: boolean, _slen: any, _trans: any, _keys: any, _inds: any, _acts: null, _nacts: null, _gotoLevel: number, _resume: number, _eofTrans: number, _again: number, _testEof: number, _out: number, _wide: number;
-      data = (data == null ? data : b(data)) as Uint8Array;
+      data = (data == null ? data : b(data));
       envelopeFrom = new EnvelopeFromStruct();
       if (Utilities.isBlank(data)) return envelopeFrom;
       addressS = ctimeDateS = null;
