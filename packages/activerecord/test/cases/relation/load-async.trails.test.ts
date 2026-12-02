@@ -1,8 +1,12 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
 import { asyncQueryExecutor, setAsyncQueryExecutor } from "../../../lib/active-record.js";
+import { Rollback } from "../../../lib/errors.js";
 import { Post } from "../../models/post.js";
+import "../../models/comment.js";
 import { fixtures } from "../../support/use-fixtures.js";
+import { inMemoryDb } from "../../support/adapter-helper.js";
+import { FutureResult } from "../../../lib/future-result.js";
 
 describe("load_async on the null executor (trails-only)", () => {
   fixtures(["posts"]);
@@ -153,3 +157,121 @@ for (const executor of ["configured", "null"] as const) {
     });
   });
 }
+
+describe("load_async prerequisites (trails-only)", () => {
+  fixtures(["posts", "comments"]);
+
+  const postLoads = async (block: () => Promise<void>) => {
+    const loads: unknown[] = [];
+    const subscriber = Notifications.subscribe("sql.active_record", (event: NotificationEvent) => {
+      if (event.payload.name === "Post Load") loads.push(event.payload.sql);
+    });
+    try {
+      await block();
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
+    return loads;
+  };
+
+  const excludingPosts = async () => {
+    const post = (await Post.where({ author_id: 2 }).order({ id: "asc" }).first())!;
+    return () => Post.excluding(post, Post.where({ author_id: 1 })).order({ id: "asc" });
+  };
+
+  it("drains a deferred predicate before the query is scheduled", async () => {
+    const posts = await excludingPosts();
+    const expected = (await posts()).map((p) => p.id);
+    expect(expected.length).toBe(5);
+
+    const scheduled = posts().loadAsync();
+
+    expect(scheduled.isLoaded).toBe(true);
+    expect((await scheduled).map((p) => p.id)).toEqual(expected);
+  });
+
+  it("loads the schema before the query is scheduled", async () => {
+    const posts = () => Post.eagerLoad("comments").where("posts.author_id = 1").order("posts.id");
+    const expected = (await posts()).map((p) => [p.id, p.title]);
+    expect(expected.length).toBe(5);
+
+    await Post.resetColumnInformation();
+    await Post.connectionPool().schemaCache.clearDataSourceCacheBang("posts");
+    const scheduled = posts().loadAsync();
+
+    expect(scheduled.isLoaded).toBe(true);
+    expect((await scheduled).map((p) => [p.id, p.title])).toEqual(expected);
+  });
+
+  it("drains a deferred predicate for a relation scheduled inside a transaction", async () => {
+    const posts = await excludingPosts();
+    const expected = (await posts()).map((p) => p.id);
+
+    await Post.transaction(async () => {
+      const scheduled = posts().loadAsync();
+
+      expect((await scheduled).map((p) => p.id)).toEqual(expected);
+    });
+  });
+
+  it("a relation scheduled behind its prerequisites runs inside the transaction that scheduled it", async () => {
+    const posts = await excludingPosts();
+    let scheduled = null as ReturnType<typeof posts> | null;
+    await Post.transaction(async () => {
+      await Post.where({ author_id: 2 }).updateAll({ title: "In Transaction" });
+      scheduled = posts().loadAsync();
+      throw new Rollback();
+    });
+
+    const titles = (await scheduled!).filter((p) => p.author_id === 2).map((p) => p.title);
+    expect(titles.length).toBe(2);
+    expect([...new Set(titles)]).toEqual(["In Transaction"]);
+  });
+
+  it("raises a failed prerequisite on the reader", async () => {
+    const post = (await Post.order({ id: "asc" }).first())!;
+    const scheduled = Post.excluding(post, Post.where("no_such_column = 1")).loadAsync();
+
+    await expect(scheduled.records()).rejects.toThrow(/no_such_column/);
+  });
+
+  it("a relation scheduled behind its prerequisites is cancelled by reset", async () => {
+    const posts = await excludingPosts();
+    const loads = await postLoads(async () => {
+      const scheduled = posts().loadAsync();
+      const scheduling = (scheduled as unknown as { _futureResult?: unknown })._futureResult;
+      expect(scheduled.reset().isScheduled).toBe(false);
+      expect(scheduled.isLoaded).toBe(false);
+      await scheduling;
+      await (await Post.leaseConnection()).lock.synchronize(() => undefined);
+    });
+
+    expect(loads).toEqual([]);
+  });
+
+  it.skipIf(inMemoryDb())(
+    "reset cancels the future result its prerequisites handed over",
+    async () => {
+      const posts = await excludingPosts();
+      const scheduled = posts().loadAsync();
+      const held = scheduled as unknown as { _futureResult?: unknown };
+      for (let i = 0; i < 100 && !(held._futureResult instanceof FutureResult); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(held._futureResult).toBeInstanceOf(FutureResult);
+      const future = held._futureResult as FutureResult;
+
+      expect(scheduled.reset().isScheduled).toBe(false);
+      expect(future.pending()).toBe(false);
+    },
+  );
+
+  it("a relation scheduled behind its prerequisites loads again after reset", async () => {
+    const posts = await excludingPosts();
+    const expected = (await posts()).map((p) => p.id);
+
+    const scheduled = posts().loadAsync().reset();
+
+    expect((await scheduled).map((p) => p.id)).toEqual(expected);
+  });
+});
