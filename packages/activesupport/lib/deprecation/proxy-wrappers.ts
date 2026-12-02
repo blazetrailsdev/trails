@@ -1,5 +1,5 @@
 import { callerLocations, type CallerLocation, type Deprecation } from "../deprecation.js";
-import { extend, include, Module, prepend } from "@blazetrails/ruby-compat/include";
+import { extend, include, prepend, publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { constantize } from "../inflector.js";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -131,7 +131,7 @@ export class DeprecatedInstanceVariableProxy extends DeprecationProxy {
   }
 }
 
-export class DeprecatedConstantProxy extends Module {
+export class DeprecatedConstantProxy {
   private _oldConst: string;
   private _newConst: string;
   private _deprecator: Deprecation;
@@ -143,7 +143,6 @@ export class DeprecatedConstantProxy extends Module {
     deprecator: Deprecation,
     { message }: { message?: string } = {},
   ) {
-    super();
     if (arguments.length < 3 || arguments.length > 4) {
       throw new ArgumentError(`wrong number of arguments (given ${arguments.length}, expected 3)`);
     }
@@ -157,8 +156,8 @@ export class DeprecatedConstantProxy extends Module {
     return inspect(this.target);
   }
 
-  override instanceMethods(): string[] {
-    return (this.target as Module).instanceMethods();
+  instanceMethods(inherit: boolean = true): string[] {
+    return publicInstanceMethods(this.target as object, inherit);
   }
 
   get name(): string {
@@ -180,17 +179,17 @@ export class DeprecatedConstantProxy extends Module {
 
   appendFeatures(base: new (...args: any[]) => any): void {
     this._deprecator.warn(this._message, callerLocations());
-    include(base, this.target as Module);
+    include(base, this.target as object);
   }
 
   prependFeatures(base: new (...args: any[]) => any): void {
     this._deprecator.warn(this._message, callerLocations());
-    prepend(base, this.target as Module);
+    prepend(base, this.target as object);
   }
 
   extended(base: object): void {
     this._deprecator.warn(this._message, callerLocations());
-    extend(base, this.target as Module);
+    extend(base, this.target as object);
   }
 
   private get target(): unknown {
