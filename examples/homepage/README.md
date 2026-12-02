@@ -5,8 +5,8 @@ several frameworks: the `Post` model uses Active Record, Active Storage, Action 
 Turbo broadcasts and an Active Job callback. The job delivers an Action Mailer email, and the controller and
 view are Action Pack and Action View.
 
-This is not a runnable app: it has no `config/application.ts` and no `bin/trails`, so its two checks call the
-libraries behind `bin/trails build` and `bin/trails openapi` from `scripts/`. To typecheck it locally:
+This is not an app to serve: it has no schema, no environments and an in-memory database. `bin/trails` and
+`config/` hold only what `bin/trails openapi` needs to boot the app and draw its routes. To typecheck it locally:
 
 ```sh
 pnpm --filter @blazetrails/example-homepage typecheck
@@ -32,6 +32,7 @@ each copy reports exactly the error in `errors.json`. The CI Website job runs it
 ## The generated OpenAPI document and client
 
 `FeedsController#show` renders `post.asJson({ only: ["title"] })`, and the generator reads that body's type.
-`pnpm openapi` draws `config/routes.ts` and writes `openapi.json` and the typed client
-`app/javascript/api.generated.ts`. Both are committed. `pnpm check:openapi` fails when either differs from what
-the generator writes, and the CI Website job runs it after the hero check.
+`pnpm openapi` runs `bin/trails openapi --output openapi.json --client`, which draws `config/routes.ts` and writes
+`openapi.json` and the typed client `app/javascript/api.generated.ts`. Both are committed. `pnpm check:openapi`
+adds `--check`, which fails when either differs from what the generator writes, and the CI Website job runs it
+after the hero check.

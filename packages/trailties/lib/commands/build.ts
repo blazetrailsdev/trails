@@ -2,7 +2,7 @@ import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { exit, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
@@ -78,6 +78,12 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   private async typecheck(cwd: string): Promise<number> {
+    if (runtime() === "bun") {
+      stderr.write(
+        "trails build: the type check needs Node, because TypeScript's synchronous API does not run under Bun. Pass --no-check to build without it.\n",
+      );
+      return 1;
+    }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
     const schema = File.join(cwd, "db/schema.ts");
     const { exitStatus, output } = await typecheck({

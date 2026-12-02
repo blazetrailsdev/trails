@@ -25,31 +25,48 @@ function isSource(p: string): boolean {
   return SCRIPT.test(p) && !p.endsWith(".d.ts") && !p.includes("/node_modules/");
 }
 
+const ACTIVE_RECORD = /^@blazetrails\/activerecord(?:\/|$)/u;
+const ACTIVE_RECORD_BASE = "@blazetrails/activerecord#Base";
+
 function classesExtending(typescript: typeof ts, fileName: string, text: string): Extends {
   const sf = typescript.createSourceFile(fileName, text, typescript.ScriptTarget.Latest, false);
   const imported = new Map<string, string>();
+  const namespaces = new Set<string>();
+  const framework = new Set<string>();
   const out: [string, string][] = [];
   for (const statement of sf.statements) {
-    const bindings = typescript.isImportDeclaration(statement)
-      ? statement.importClause?.namedBindings
-      : undefined;
-    if (bindings !== undefined && typescript.isNamedImports(bindings)) {
-      for (const el of bindings.elements) {
-        imported.set(el.name.text, (el.propertyName ?? el.name).text);
+    if (
+      typescript.isImportDeclaration(statement) &&
+      typescript.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      const specifier = statement.moduleSpecifier.text;
+      const activeRecord = ACTIVE_RECORD.test(specifier);
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings !== undefined && typescript.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          const original = (el.propertyName ?? el.name).text;
+          if (activeRecord && original === "Base") imported.set(el.name.text, ACTIVE_RECORD_BASE);
+          else if (activeRecord && original === "ActiveRecord") namespaces.add(el.name.text);
+          else if (specifier.startsWith("@blazetrails/")) framework.add(el.name.text);
+          else imported.set(el.name.text, original);
+        }
+      } else if (bindings !== undefined) {
+        (activeRecord ? namespaces : framework).add(bindings.name.text);
       }
     }
     if (!typescript.isClassDeclaration(statement) || statement.name === undefined) continue;
     for (const clause of statement.heritageClauses ?? []) {
       if (clause.token !== typescript.SyntaxKind.ExtendsKeyword) continue;
       const expr = clause.types[0]?.expression;
-      const parent =
-        expr === undefined
-          ? undefined
-          : typescript.isIdentifier(expr)
-            ? (imported.get(expr.text) ?? expr.text)
-            : typescript.isPropertyAccessExpression(expr)
-              ? expr.name.text
-              : undefined;
+      let parent: string | undefined;
+      if (expr !== undefined && typescript.isIdentifier(expr)) {
+        if (!framework.has(expr.text)) parent = imported.get(expr.text) ?? expr.text;
+      } else if (expr !== undefined && typescript.isPropertyAccessExpression(expr)) {
+        const receiver = typescript.isIdentifier(expr.expression) ? expr.expression.text : "";
+        if (namespaces.has(receiver)) {
+          if (expr.name.text === "Base") parent = ACTIVE_RECORD_BASE;
+        } else if (!framework.has(receiver)) parent = expr.name.text;
+      }
       if (parent !== undefined) out.push([statement.name.text, parent]);
     }
   }
@@ -127,7 +144,7 @@ export function appModelsPlugin(
     }
     for (const [name, parent] of cached.classes) classes.push([name, parent, p]);
   }
-  const names = new Set(["Base"]);
+  const names = new Set([ACTIVE_RECORD_BASE]);
   const registry = new Map<string, string>();
   const models = new Set<string>();
   const pending = new Set(classes);
@@ -153,7 +170,7 @@ export function appModelsPlugin(
     };
   }
   const plugin = createArModelsPlugin({
-    baseNames: [...names],
+    baseNames: [...names].map((name) => (name === ACTIVE_RECORD_BASE ? "Base" : name)),
     modelRegistry: registry,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
   });

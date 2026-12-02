@@ -3,7 +3,7 @@ import { Post } from "../models/post.ts";
 export class PostsController extends ApplicationController {
   declare post: Post;
   static {
-    this.beforeAction("setPost", { only: ["show", "publish"] });
+    this.beforeAction(":setPost", { only: ["show", "publish"] });
   }
   async show(): Promise<void> {
     await this.freshWhen(this.post);

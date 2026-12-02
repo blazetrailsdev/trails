@@ -28,12 +28,26 @@ describe("collectBaseDescendants", () => {
       `import { Base } from "@blazetrails/activejob";\nexport class ApplicationJob extends Base {}\nexport class SyncJob extends ApplicationJob {}\n`,
     );
     write(
-      "model.ts",
-      `class Base {}\nexport class Record extends Base {}\nexport class Post extends Record {}\n`,
+      "node_modules/@blazetrails/activerecord/package.json",
+      JSON.stringify({ name: "@blazetrails/activerecord", types: "dist/index.d.ts" }),
     );
+    write(
+      "node_modules/@blazetrails/activerecord/dist/base.d.ts",
+      "export declare class Base {}\n",
+    );
+    write(
+      "node_modules/@blazetrails/activerecord/dist/index.d.ts",
+      'export { Base } from "./base.js";\n',
+    );
+    write(
+      "model.ts",
+      `import { Base } from "@blazetrails/activerecord";\nexport class Record extends Base {}\nexport class Post extends Record {}\n`,
+    );
+    write("plain.ts", `class Base {}\nexport class Plain extends Base {}\n`);
     const { baseNames, superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
     expect(baseNames.has("ApplicationJob")).toBe(false);
     expect(baseNames.has("SyncJob")).toBe(false);
+    expect(baseNames.has("Plain")).toBe(false);
     const model = path.join(dir, "model.ts");
     expect(superKeys.get(classKey(model, "Post"))).toBe(classKey(model, "Record"));
     fs.rmSync(dir, { recursive: true, force: true });
@@ -41,14 +55,29 @@ describe("collectBaseDescendants", () => {
 
   test("keys same-named intermediates by file, so each keeps its own parent", () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
-    const write = (file: string, text: string) => fs.writeFileSync(path.join(dir, file), text);
+    const write = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    write(
+      "node_modules/@blazetrails/activerecord/package.json",
+      JSON.stringify({ name: "@blazetrails/activerecord", types: "dist/index.d.ts" }),
+    );
+    write(
+      "node_modules/@blazetrails/activerecord/dist/base.d.ts",
+      "export declare class Base {}\n",
+    );
+    write(
+      "node_modules/@blazetrails/activerecord/dist/index.d.ts",
+      'export { Base } from "./base.js";\n',
+    );
     write(
       "tsconfig.json",
       JSON.stringify({ compilerOptions: { module: "nodenext", noEmit: true }, include: ["*.ts"] }),
     );
     write(
       "base.ts",
-      `export class Base {}\nexport class Hub extends Base {}\nexport class Stats extends Base {}\n`,
+      `import { Base } from "@blazetrails/activerecord";\nexport class Hub extends Base {}\nexport class Stats extends Base {}\n`,
     );
     write(
       "a.ts",
@@ -80,9 +109,16 @@ describe("collectBaseDescendants", () => {
     );
     write(
       "node_modules/@blazetrails/activerecord/package.json",
-      JSON.stringify({ name: "@blazetrails/activerecord", types: "index.d.ts" }),
+      JSON.stringify({ name: "@blazetrails/activerecord", types: "dist/index.d.ts" }),
     );
-    write("node_modules/@blazetrails/activerecord/index.d.ts", "export declare class Base {}\n");
+    write(
+      "node_modules/@blazetrails/activerecord/dist/base.d.ts",
+      "export declare class Base {}\n",
+    );
+    write(
+      "node_modules/@blazetrails/activerecord/dist/index.d.ts",
+      'export { Base } from "./base.js";\n',
+    );
     write(
       "node_modules/@blazetrails/actiontext/package.json",
       JSON.stringify({ name: "@blazetrails/actiontext", types: "index.d.ts" }),
