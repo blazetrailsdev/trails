@@ -1,0 +1,38 @@
+<span>
+  <span class="button_to_change_notifying"
+      data-controller="notifications" data-notifications-subscriptions-url-value="<%= userPushSubscriptionsPath() %>" data-notifications-attention-class="btn--pulsing">
+    <%= await turboFrameTag(domId(room, "involvement"), { data: {
+          controller: "turbo-frame", action: "notifications:ready@window->turbo-frame#load", turboFrameUrlParam: roomInvolvementPath(room) } }, () => { %>
+      <button class="btn" data-action="click->notifications#attemptToSubscribe" data-notifications-target="bell">
+        <%= imageTag("notification-bell-loading.svg", { size: 20, aria: { hidden: "true" } }) %>
+        <%= imageTag("notification-bell-alert.svg", { size: 20, aria: { hidden: "true" }, hidden: true }) %>
+        <span class="for-screen-reader">Notification settings for this <%= room.isDirect() ? "Ping" : "room" %></span>
+      </button>
+    <% }) %>
+
+    <dialog data-notifications-target="notAllowedNotice" class="dialog pad center center-block border-radius border shadow" style="--inline-space: var(--block-space)">
+      <div class="flex flex-column txt-align-center">
+        <span class="btn btn--faux center txt-x-large">
+          <%= imageTag("notification-bell-alert.svg", { size: 48, aria: { hidden: "true" } }) %>
+          <span class="for-screen-reader">Notifications alert</span>
+        </span>
+
+        <section>
+          <h1 class="txt-large margin-none">Notifications aren’t allowed</h1>
+          <div class="txt-align-start margin-block-start">
+            <%= await render({ partial: "pwa/browser-settings" }) %>
+            <%= await render({ partial: "pwa/system-settings" }) %>
+            <%= await render({ partial: "pwa/install-instructions" }) %>
+          </div>
+        </section>
+
+        <form method="dialog" class="flex align-center gap center">
+          <button class="btn dialog__close" autofocus="true">
+            <span class="for-screen-reader">Close</span>
+            <%= imageTag("remove.svg", { size: 20, aria: { hidden: "true" } }) %>
+          </button>
+        </form>
+      </div>
+    </dialog>
+  </span>
+</span>

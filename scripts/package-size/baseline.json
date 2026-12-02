@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 958000,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "value": 968000,
+      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4630000,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "value": 4680000,
+      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 636

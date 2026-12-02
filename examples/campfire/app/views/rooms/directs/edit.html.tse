@@ -1,0 +1,29 @@
+<% this.pageTitle = `Edit settings for ${await roomDisplayName(this.room)}`; %>
+<% const linkBack = await linkBackToLastRoomVisited(); %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack %>
+  </div>
+<% }) %>
+
+<div class="panel txt-align-center">
+  <section class="directs--edit margin-block-end">
+    <% const users = (await this.room.users.isMany()) ? await this.room.users.without(Current.user!).toArray() : await this.room.users.toArray(); %>
+    <% for (const user of users) { %>
+      <div class="member flex flex-column gap fill-shade pad border-radius">
+        <figure class="avatar center" style="--avatar-border-radius: 10ch; --avatar-size: 10ch;" >
+          <%= avatarTag(user, { loading: "lazy" }) %>
+        </figure>
+
+        <strong><%= user.name %></strong>
+      </div>
+    <% } %>
+  </section>
+
+  <%= await buttonTo(roomsDirectUrl(this.room), { method: "delete", class: "btn btn--negative center", aria: { label: "Delete Ping" },
+      data: { turboConfirm: "Are you sure you want to delete this ping and all messages in it? This can’t be undone." } }, null, () => { %>
+    <%= imageTag("trash.svg", { aria: { hidden: "true" } }) %>
+    Ping
+  <% }) %>
+</div>
