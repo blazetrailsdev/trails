@@ -23,6 +23,9 @@ tester.run("no-bare-ruby-compat-import", rule, {
       filename: LIB,
       code: 'declare module "@blazetrails/ruby-compat" { interface ConstantTable { Post: unknown } }',
     },
+    { filename: LIB, code: 'import type rc = require("@blazetrails/ruby-compat");' },
+    { filename: LIB, code: 'import rc = require("@blazetrails/ruby-compat/object");' },
+    { filename: LIB, code: "import Hash = RubyCompat.Hash;" },
     { filename: UNENROLLED, code: 'import { rbFSend } from "@blazetrails/ruby-compat";' },
     {
       filename: "packages/activerecord/test/relation.test.ts",
@@ -59,6 +62,16 @@ tester.run("no-bare-ruby-compat-import", rule, {
     {
       filename: LIB,
       code: 'export * from "@blazetrails/ruby-compat";',
+      errors: [{ messageId: "bare" }],
+    },
+    {
+      filename: LIB,
+      code: 'export * as rc from "@blazetrails/ruby-compat";',
+      errors: [{ messageId: "bare" }],
+    },
+    {
+      filename: LIB,
+      code: 'import rc = require("@blazetrails/ruby-compat");',
       errors: [{ messageId: "bare" }],
     },
     {

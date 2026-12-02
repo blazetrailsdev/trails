@@ -26,7 +26,8 @@ function isErased(node) {
  *
  * A run-time import of the bare `@blazetrails/ruby-compat` specifier in
  * `packages/<pkg>/lib` evaluates the whole barrel; a subpath
- * (`@blazetrails/ruby-compat/object`) evaluates one module. `import type`, an
+ * (`@blazetrails/ruby-compat/object`) evaluates one module. `import x = require()`
+ * is reported with the rest. `import type`, an
  * import whose every specifier is `type`, and a `declare module` augmentation
  * are erased and are not reported.
  *
@@ -59,6 +60,12 @@ export default {
       context.report({ node: node.source, messageId: "bare", data: { pkg } });
     };
     return {
+      TSImportEqualsDeclaration(node) {
+        const source = node.moduleReference.expression;
+        if (node.moduleReference.type !== "TSExternalModuleReference") return;
+        if (source.value !== BARE || node.importKind === "type") return;
+        context.report({ node: source, messageId: "bare", data: { pkg } });
+      },
       ImportDeclaration: check,
       ExportNamedDeclaration: check,
       ExportAllDeclaration: check,
