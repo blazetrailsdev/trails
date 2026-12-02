@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import type { IncomingMessage, Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -243,6 +244,128 @@ describe("Rack::Handler::Node", () => {
     };
     return { res, written };
   }
+
+  const POOL_THREADS = 5;
+
+  function abandon(url: string, request: string): Promise<Socket> {
+    const socket = connect(Number(new URL(url).port), "127.0.0.1");
+    return new Promise((resolve) =>
+      socket.once("connect", () => {
+        socket.write(request);
+        resolve(socket);
+      }),
+    );
+  }
+
+  function serverRequests(path: string): { arrived: () => number; closed: () => number } {
+    let arrived = 0;
+    let closed = 0;
+    (Node.server as unknown as Server).on("request", (req: IncomingMessage) => {
+      if (req.url !== path) return;
+      arrived += 1;
+      req.on("close", () => (closed += 1));
+    });
+    return { arrived: () => arrived, closed: () => closed };
+  }
+
+  it("frees the pool thread of a queued request whose client hung up", async () => {
+    let busy = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await serving(
+      async (env) => {
+        if (env.PATH_INFO === "/hold") {
+          busy += 1;
+          await gate;
+        }
+        return [200, { "content-length": "2" }, ["ok"]];
+      },
+      async (url) => {
+        const queued = serverRequests("/abandoned");
+        const held = Array.from({ length: POOL_THREADS }, () =>
+          fetch(`${url}/hold`).then((r) => r.text()),
+        );
+        await vi.waitFor(() => expect(busy).toBe(POOL_THREADS));
+
+        const abandoned = await Promise.all(
+          Array.from({ length: POOL_THREADS }, () =>
+            abandon(url, "GET /abandoned HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n"),
+          ),
+        );
+        await vi.waitFor(() => expect(queued.arrived()).toBe(POOL_THREADS));
+        for (const socket of abandoned) socket.destroy();
+        await vi.waitFor(() => expect(queued.closed()).toBe(POOL_THREADS));
+
+        release();
+        await Promise.all(held);
+        const res = await fetch(url, { signal: AbortSignal.timeout(1000) });
+        expect(await res.text()).toBe("ok");
+      },
+    );
+  });
+
+  it("frees the pool thread of a request whose client hung up mid-response", async () => {
+    let answering = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await serving(
+      async (env) => {
+        if (env.PATH_INFO === "/abandoned") {
+          answering += 1;
+          await gate;
+        }
+        return [200, { "content-length": "2" }, ["ok"]];
+      },
+      async (url) => {
+        const requests = serverRequests("/abandoned");
+        const abandoned = await Promise.all(
+          Array.from({ length: POOL_THREADS }, () =>
+            abandon(url, "GET /abandoned HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n"),
+          ),
+        );
+        await vi.waitFor(() => expect(answering).toBe(POOL_THREADS));
+        for (const socket of abandoned) socket.destroy();
+        await vi.waitFor(() => expect(requests.closed()).toBe(POOL_THREADS));
+
+        release();
+        const res = await fetch(url, { signal: AbortSignal.timeout(1000) });
+        expect(await res.text()).toBe("ok");
+      },
+    );
+  });
+
+  it("drops a request whose client hung up mid-body, quietly, and serves the next", async () => {
+    const written: string[] = [];
+    const spy = vi.spyOn(stderr, "write").mockImplementation((chunk) => {
+      written.push(String(chunk));
+      return true;
+    });
+    try {
+      await serving(
+        async () => [200, { "content-length": "2" }, ["ok"]],
+        async (url) => {
+          const requests = serverRequests("/upload");
+          const abandoned = await Promise.all(
+            Array.from({ length: POOL_THREADS }, () =>
+              abandon(
+                url,
+                "POST /upload HTTP/1.1\r\nhost: 127.0.0.1\r\ncontent-length: 100\r\n\r\npartial",
+              ),
+            ),
+          );
+          await vi.waitFor(() => expect(requests.arrived()).toBe(POOL_THREADS));
+          for (const socket of abandoned) socket.destroy();
+          await vi.waitFor(() => expect(requests.closed()).toBe(POOL_THREADS));
+
+          const res = await fetch(url, { signal: AbortSignal.timeout(1000) });
+          expect(await res.text()).toBe("ok");
+        },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(written).toEqual([]);
+  });
 
   it("closes a stalled streamed body once the client disconnects", async () => {
     let closed = false;
