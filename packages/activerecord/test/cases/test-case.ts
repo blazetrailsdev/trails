@@ -22,6 +22,7 @@ import {
   extend,
   include,
   constSet,
+  shadowsIncluded,
   type Extended,
 } from "@blazetrails/ruby-compat/include";
 import { puts } from "@blazetrails/ruby-compat/io";
@@ -72,6 +73,9 @@ export class TestCase extends ActiveSupportTestCase {
   static readonly EXPECTED_TIME_ZONE_AWARE_ATTRIBUTES = false;
 
   declare _originalDbWarningsAction: DbWarningsAction | undefined;
+
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [shadowsIncluded] = ["afterTeardown"];
 
   static {
     include(this, MethodCallAssertions);

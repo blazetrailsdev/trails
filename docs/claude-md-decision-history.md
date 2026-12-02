@@ -457,3 +457,33 @@ The operator reversed two rulings on 2026-10-30, in RFC 0213.
   only `Module#autoload` lacks a JS form. The application scan in
   `packages/trailties/lib/application/finisher.ts` was an invented loader with
   no file contract and no reload.
+
+## A class's own method reaches an included module with `rbCallSuper`
+
+CLAUDE.md § "A module's `initialize` is inlined into the constructor", under
+"A module included by an open set of classes binds `super` at include time".
+trails#11008 took `ActiveModel::SecurePassword::InstanceMethodsOnActivation`
+off the ruby-compat `Module` carrier. The carrier had sat in the prototype
+chain above the model, so a model's `set password(v) { ...; super.password = v }`
+(`vendor/rails/v8.0.5.2/activemodel/test/models/user.rb:19-23`) reached the
+module's writer. Without it JS `super.password = v` finds no setter and writes
+an own property: the digest is never set and nothing raises.
+
+Considered:
+
+- **Inline the module body in the model**, the rule for a closed set of
+  framework includers. The includers are every application model, and the
+  ActiveModel test `User` would have run a copy of the writer in place of the
+  library's.
+- **Read the displaced module with `displacedIncludedMembers`** and apply its
+  accessor to `this`. A diagnostic used as a dispatch mechanism, flagged in
+  review as an invented shape.
+- **Keep `InstanceMethodsOnActivation` on the carrier.** Leaves the carrier
+  RFC 0266 is deleting.
+- **Seat the module's method beneath the class's own at `include()`**, so the
+  class writes `rbCallSuper(this, own, ...)`. Chosen by the operator on
+  2026-12-02: it is the include-time binding the section already ratifies,
+  extended from a copied method to a displaced one.
+
+A plain JS `super.foo()` over such a module still skips it silently; nothing
+makes that spelling loud.
