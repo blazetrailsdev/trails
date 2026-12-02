@@ -10,7 +10,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { CONTENT_TYPE, Request as RackRequest } from "@blazetrails/rack";
-import type { Set as RubySet } from "@blazetrails/ruby-compat";
+import type { Set as RubySet } from "@blazetrails/ruby-compat/set";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import {
