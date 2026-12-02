@@ -77,13 +77,12 @@ export class XmlNode {
   }
 
   get namespaces(): Record<string, string> {
-    if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return {};
-    const hash: Record<string, string> = {};
-    for (const [prefix, href] of Object.entries(this._node.namespaces)) {
-      const key = prefix ? `xmlns:${prefix}` : "xmlns";
-      hash[key] = href;
-    }
-    return hash;
+    return this.namespaceScopes.reduce<Record<string, string>>((hash, ns) => {
+      const prefix = ns.prefix;
+      const key = prefix != null ? `xmlns:${prefix}` : "xmlns";
+      hash[key] = ns.href;
+      return hash;
+    }, {});
   }
 
   get type(): number {
