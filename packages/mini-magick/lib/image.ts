@@ -1,33 +1,34 @@
+import "@blazetrails/ruby-compat/open-uri";
 import { Info } from "./image/info.js";
 import { Utilities } from "./utilities.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { block as blockPass } from "@blazetrails/ruby-compat/hash";
+import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import {
-  StringIO,
-  eachSlice,
-  IO,
-  File,
   rbModDefineMethod,
   rbFSend,
-  PROTOCOL_PROBES,
   rbObjClass,
-  rbHash,
-  excSetupMessage,
-  ArgumentError,
-  pack,
-  unpack,
-  rbStrEnumerateLines,
-  Pathname,
-  FileUtils,
-  URI,
-  block as blockPass,
-  matchOperator,
   rbObjAsString,
-  rbClassNewInstance,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { rbStrEnumerateLines } from "@blazetrails/ruby-compat/string/each";
+import { matchOperator } from "@blazetrails/ruby-compat/string/method-table";
+import { URI } from "@blazetrails/ruby-compat/uri";
 import type { CliTool } from "./tool.js";
 import { Invalid, Error } from "./mini-magick.js";
 import { MiniMagick } from "./mini-magick.js";
 import { Shell } from "./shell.js";
-import type { Tempfile, HTTP } from "@blazetrails/ruby-compat";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import type { HTTP } from "@blazetrails/ruby-compat/uri";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Image {

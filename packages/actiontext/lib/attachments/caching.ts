@@ -1,6 +1,8 @@
 import { ActionText } from "../action-text.js";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { OpenSSL, rbFArray, rbModName } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 
 interface CachingHost {
   node: Html5Node;

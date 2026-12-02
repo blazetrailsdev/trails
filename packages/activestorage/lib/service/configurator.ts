@@ -1,12 +1,9 @@
 import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
-import {
-  block,
-  constDefined,
-  constGet,
-  fetch,
-  rbInspect,
-  RuntimeError,
-} from "@blazetrails/ruby-compat";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Service } from "../service.js";
 
 type ServiceClass = { build(config: { configurator: Configurator; name: string }): Service };

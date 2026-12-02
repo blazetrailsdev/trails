@@ -1,4 +1,5 @@
-import { pack, Zlib } from "@blazetrails/ruby-compat";
+import { pack } from "@blazetrails/ruby-compat/array";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { ChunkyPNG } from "./namespaces.js";
 
 export interface ChunkIO {

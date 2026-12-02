@@ -1,5 +1,6 @@
 import { Autoload, extend, type Extended } from "@blazetrails/activesupport";
-import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Builder } from "./builder.js";
 import type { Chainable } from "./chainable.js";
 import type { Error } from "./image-processing.js";

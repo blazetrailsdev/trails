@@ -1,15 +1,13 @@
 import { compact } from "@blazetrails/activesupport";
-import {
-  Errno,
-  File,
-  IO,
-  JSON,
-  Process,
-  kernelFloat,
-  kernelHash,
-  kernelInteger,
-} from "@blazetrails/ruby-compat";
-import type { Tempfile } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { JSON } from "@blazetrails/ruby-compat/json";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { kernelHash } from "@blazetrails/ruby-compat/kernel-hash";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { Process } from "@blazetrails/ruby-compat/process";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "../active-storage.js";
 import { Analyzer } from "../analyzer.js";
 import type { Blob } from "../app/models/active-storage/blob.js";

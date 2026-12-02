@@ -1,4 +1,4 @@
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { Base } from "@blazetrails/trailties/generators";
 
 const __dir__ = File.dirname(decodeURIComponent(new URL(import.meta.url).pathname));

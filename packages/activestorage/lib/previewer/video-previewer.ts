@@ -1,9 +1,7 @@
-import {
-  block as rbBlock,
-  getChildProcess,
-  Shellwords,
-  type Tempfile,
-} from "@blazetrails/ruby-compat";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
+import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "../active-storage.js";
 import type { Blob } from "../app/models/active-storage/blob.js";
 import { Previewer } from "../previewer.js";

@@ -1,7 +1,8 @@
 import { Base } from "@blazetrails/activerecord";
 import { writingRole } from "@blazetrails/activerecord/active-record";
 import { isPresent } from "@blazetrails/activesupport";
-import { include, StandardError } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveStorage } from "../../../active-storage.js";
 import type { One } from "../../../attached/one.js";
 import { Servable } from "./blob/servable.js";

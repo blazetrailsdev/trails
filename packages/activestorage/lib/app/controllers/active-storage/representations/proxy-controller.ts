@@ -1,5 +1,5 @@
 import type { ActionController } from "@blazetrails/actionpack";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { ActiveStorage } from "../../../../active-storage.js";
 import { DisableSession } from "../../concerns/active-storage/disable-session.js";
 import { Streaming } from "../../concerns/active-storage/streaming.js";

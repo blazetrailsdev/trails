@@ -1,4 +1,5 @@
-import { constSet, TopLevel } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import "@blazetrails/rqrcode-core";
 import type { ANSI } from "./export/ansi.js";
 import type { HTML } from "./export/html.js";

@@ -1,4 +1,5 @@
-import { NotImplementedError, type Tempfile } from "@blazetrails/ruby-compat";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Transformers } from "../active-storage.js";
 
 export class Transformer {
