@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HeadObjectCommand } from "@aws-sdk/client-s3";
-import { base58, deepMerge, minutes } from "@blazetrails/activesupport";
+import { deepMerge, minutes } from "@blazetrails/activesupport";
+import { base58 } from "../support/service-configurations.js";
 import { Digest, OpenSSL, SecureRandom, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { FileNotFoundError } from "../../lib/errors.js";
