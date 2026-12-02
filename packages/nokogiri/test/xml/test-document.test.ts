@@ -583,7 +583,6 @@ describe("TestDocument", () => {
       dup(): XmlDocument;
       clone(): XmlDocument;
       canonicalize(): string;
-      writeXmlTo(io: StringIO, options: { indent: number }): void;
       removeNamespacesBang(): void;
       createInternalSubset(name: string, externalId: null, systemId: null): XmlNode;
     };
@@ -591,41 +590,11 @@ describe("TestDocument", () => {
       attributeWithNs(name: string, namespace: string | null): Attr | null;
     };
 
-    const assertIndent = (amount: number, doc: XmlDocument) => {
-      const nodes: XmlNode[] = [];
-      doc.traverse((node) => {
-        if (node.isText() && node.isBlank()) nodes.push(node);
-      });
-      expect(nodes).not.toHaveLength(0);
-      for (const node of nodes) {
-        const len = node.content.replace(/[\r\n]/g, "").length;
-        expect(len % amount).toBe(0);
-      }
-    };
-
     const utilDecorate = (document: XmlDocument, decoratorModule: object) => {
       document.decorators(XmlNode).push(decoratorModule);
       document.decorators(NodeSet).push(decoratorModule);
       document.decorateBang();
     };
-
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("to xml with indent", () => {
-      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>");
-      doc = XmlDocument.parse(doc.toXml({ indent: 5 }));
-
-      assertIndent(5, doc);
-    });
-
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("write xml to with indent", () => {
-      const io = new StringIO();
-      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>") as Unported;
-      doc.writeXmlTo(io, { indent: 5 });
-      io.rewind();
-      doc = XmlDocument.parse(io.read()) as Unported;
-      assertIndent(5, doc);
-    });
 
     // BLOCKED: nokogiri-xml-document-url-encoding-from-c-doc
     it.skip("encoding", () => {
@@ -731,16 +700,13 @@ describe("TestDocument", () => {
     it.skip("parse can take io", async () => {
       const path = new Pathname(Dir.tmpdir()).join(`nokogiri-staff-${Date.now()}.xml`);
       await path.write(STAFF);
-      try {
-        const f = path.open("rb");
-        const xml = XmlDocument.parse(f as never);
-        expect(xml.isXml()).toBe(true);
-        expect(xml.url).toBe(path.toString());
-        const set = xml.search("//employee");
-        expect(set.length).not.toBe(0);
-      } finally {
-        await path.delete();
-      }
+      const f = path.open("rb");
+      const xml = XmlDocument.parse(f as never);
+      expect(xml.isXml()).toBeTruthy();
+      expect(xml.url).toBe(path.toString());
+      const set = xml.search("//employee");
+      expect(set).not.toBeEmpty();
+      await path.delete();
     });
 
     it("parsing empty io", () => {

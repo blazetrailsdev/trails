@@ -126,13 +126,9 @@ export function fragment(
     scriptingEnabled: options.parseNoscriptContentAsText === true,
     onParseError: (err) => {
       if (maxErrors < 0 || rerrors.length < maxErrors) {
+        const { startLine: line, startCol: column } = err;
         rerrors.push(
-          Object.assign(new SyntaxError(err.code), {
-            level: 2,
-            line: err.startLine,
-            column: err.startCol,
-            file: "#fragment",
-          }),
+          Object.assign(new SyntaxError(err.code), { level: 2, line, column, file: "#fragment" }),
         );
       }
     },

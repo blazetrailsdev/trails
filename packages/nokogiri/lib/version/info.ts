@@ -4,8 +4,6 @@ import { RUBY_ENGINE, RUBY_PLATFORM, RUBY_VERSION } from "@blazetrails/ruby-comp
 
 import { Nokogiri } from "../namespaces.js";
 
-type GemVersion = InstanceType<typeof Gem.Version>;
-
 export class VersionInfo {
   /** @internal */
   private static _instance: VersionInfo | null = null;
@@ -32,7 +30,7 @@ export class VersionInfo {
     return RUBY_ENGINE();
   }
 
-  loadedLibxmlVersion(): GemVersion {
+  loadedLibxmlVersion() {
     return new Gem.Version(
       [...Nokogiri.LIBXML_LOADED_VERSION!.matchAll(/^(\d+)(\d\d)(\d\d)(?!\d)/gm)][0]
         .slice(1)
@@ -41,11 +39,11 @@ export class VersionInfo {
     );
   }
 
-  compiledLibxmlVersion(): GemVersion {
+  compiledLibxmlVersion() {
     return new Gem.Version(Nokogiri.LIBXML_COMPILED_VERSION!);
   }
 
-  loadedLibxsltVersion(): GemVersion {
+  loadedLibxsltVersion() {
     return new Gem.Version(
       [...Nokogiri.LIBXSLT_LOADED_VERSION!.matchAll(/^(\d+)(\d\d)(\d\d)(?!\d)/gm)][0]
         .slice(1)
@@ -54,7 +52,7 @@ export class VersionInfo {
     );
   }
 
-  compiledLibxsltVersion(): GemVersion {
+  compiledLibxsltVersion() {
     return new Gem.Version(Nokogiri.LIBXSLT_COMPILED_VERSION!);
   }
 
