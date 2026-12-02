@@ -855,7 +855,7 @@ const NOKOGIRI_NOT_CALLED_REASON =
 export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason: NOKOGIRI_NOT_CALLED_REASON,
-    names: ["scan_str", "load_file", "scan_file"],
+    names: ["scan_str", "scan", "load_file", "scan_file"],
     rubyFiles: ["css/tokenizer.rb"],
     packages: ["nokogiri"],
   },

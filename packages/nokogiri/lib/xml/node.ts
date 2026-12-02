@@ -20,6 +20,7 @@ import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
+import { ClassResolver } from "../class-resolver.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -35,6 +36,7 @@ export interface XmlNode {
   search(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;
   atXpath(...args: unknown[]): XmlNode | undefined;
+  relatedClass(className: string): unknown;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
@@ -541,7 +543,9 @@ export class XmlNode {
   }
 
   fragment(tags: string): DocumentFragment {
-    return new XML.DocumentFragment(this.document as XmlDocument, tags, this);
+    return new ((this.document as XmlDocument).relatedClass(
+      "DocumentFragment",
+    ) as typeof DocumentFragment)(this.document as XmlDocument, tags, this);
   }
 
   toString(): string {
@@ -875,5 +879,6 @@ function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace
   );
 }
 
+include(XmlNode, ClassResolver);
 include(XmlNode, Searchable);
 XML.Node = XmlNode;
