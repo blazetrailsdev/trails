@@ -1,6 +1,8 @@
 import { type Base, type Relation } from "@blazetrails/activerecord";
 import { include } from "@blazetrails/activesupport";
-import { constSet, Range, StandardError } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Record } from "./record.js";
 import { SolidQueue } from "./solid-queue.js";
 import {

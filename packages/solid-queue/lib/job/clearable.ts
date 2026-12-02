@@ -1,5 +1,6 @@
 import { Concern, extend, isPresent } from "@blazetrails/activesupport";
-import { Range, classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import type { Relation } from "@blazetrails/activerecord";
 import { SolidQueue } from "../solid-queue.js";
 import type { Job } from "../job.js";

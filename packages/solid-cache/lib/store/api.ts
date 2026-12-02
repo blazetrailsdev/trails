@@ -1,14 +1,12 @@
 import { Digest as ActiveSupportDigest } from "@blazetrails/activesupport/digest";
 import { DeserializationError, Entry as CacheEntry } from "@blazetrails/activesupport/cache";
-import {
-  Hash,
-  NotImplementedError,
-  b,
-  byteslice,
-  rbCallSuper,
-  toI,
-  rbStrPlus,
-} from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import type { StoreHost } from "../store.js";
 
 type Options = Record<string, unknown>;

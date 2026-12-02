@@ -1,15 +1,11 @@
 import { TopLevel, included, isPresent } from "@blazetrails/activesupport";
-import {
-  Process,
-  type PipeIO,
-  Thread,
-  classModule,
-  exitBang,
-  onSignal,
-  rbFFork,
-  rbModName,
-  rbModAttrReader,
-} from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import type { PipeIO } from "@blazetrails/ruby-compat/io";
+import { rbFFork } from "@blazetrails/ruby-compat/kernel-fork";
+import { rbModName, rbModAttrReader } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { exitBang, onSignal } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 interface SupervisedHost {
   name: string;

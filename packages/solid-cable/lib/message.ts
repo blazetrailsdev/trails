@@ -1,6 +1,10 @@
 import { type Relation } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
-import { constSet, Digest, Range, toI, unpack1 } from "@blazetrails/ruby-compat";
+import { unpack1 } from "@blazetrails/ruby-compat/array";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Record } from "./record.js";
 import { SolidCable } from "./solid-cable.js";
 

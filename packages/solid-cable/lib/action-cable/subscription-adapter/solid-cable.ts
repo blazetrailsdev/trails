@@ -6,19 +6,14 @@ import { Base } from "@blazetrails/actioncable/subscription-adapter/base";
 import { ChannelPrefix } from "@blazetrails/actioncable/subscription-adapter/channel-prefix";
 import type { InlineServer } from "@blazetrails/actioncable/subscription-adapter/inline";
 import { SubscriberMap } from "@blazetrails/actioncable/subscription-adapter/subscriber-map";
-import {
-  Concurrent,
-  Errno,
-  Exception,
-  IO,
-  Thread,
-  forceEncoding,
-  rbFSleep,
-  rbObjDup,
-  type Semaphore,
-} from "@blazetrails/ruby-compat";
-import type { PipeIO } from "@blazetrails/ruby-compat";
-import { prepend } from "@blazetrails/ruby-compat/include";
+import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
+import type { Semaphore } from "@blazetrails/ruby-compat/concurrent/semaphore";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { prepend, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { IO, type PipeIO } from "@blazetrails/ruby-compat/io";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Message } from "../../message.js";
 import { SolidCable as SolidCableConfig } from "../../solid-cable.js";
 import { TrimJob } from "../../trim-job.js";

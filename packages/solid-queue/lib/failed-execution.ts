@@ -1,5 +1,7 @@
 import { include, isPresent, truncateBytes } from "@blazetrails/activesupport";
-import { constSet, excBacktrace, rbModName } from "@blazetrails/ruby-compat";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { takeWhile } from "@blazetrails/ruby-compat/enumerable";
 import { Execution } from "./execution.js";
 import {

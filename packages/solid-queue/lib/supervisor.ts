@@ -1,12 +1,9 @@
 import { include, seconds } from "@blazetrails/activesupport";
-import {
-  NotImplementedError,
-  Process,
-  STDERR,
-  STDOUT,
-  Thread,
-  abort,
-} from "@blazetrails/ruby-compat";
+import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { abort } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Configuration } from "./configuration.js";
 import {
   LifecycleHooks,

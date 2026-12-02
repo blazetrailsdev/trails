@@ -1,4 +1,4 @@
-import { Kernel } from "@blazetrails/ruby-compat";
+import { Kernel } from "@blazetrails/ruby-compat/include";
 import { Entry } from "../entry.js";
 import { ExpiryJob } from "../expiry-job.js";
 import type { StoreHost } from "../store.js";

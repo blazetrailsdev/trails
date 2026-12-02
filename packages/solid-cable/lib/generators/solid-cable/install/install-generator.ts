@@ -1,5 +1,5 @@
 import "../../../constants.solid-cable-install-install-generator.generated.js";
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { Base } from "@blazetrails/trailties/generators";
 
 export class InstallGenerator extends Base {

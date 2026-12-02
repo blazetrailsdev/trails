@@ -1,7 +1,8 @@
 import { type Relation } from "@blazetrails/activerecord";
 import { include } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { constSet, Range } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Execution } from "./execution.js";
 import {
   Dispatching,

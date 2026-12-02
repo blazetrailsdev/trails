@@ -1,4 +1,6 @@
-import { type Hash, SystemExit, constSet } from "@blazetrails/ruby-compat";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { SolidQueue } from "./solid-queue.js";
 import { camelize } from "@blazetrails/activesupport";
 import { Thor, type ThorClass } from "@blazetrails/thor";

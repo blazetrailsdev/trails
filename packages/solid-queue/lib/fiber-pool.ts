@@ -1,13 +1,11 @@
-import {
-  Fiber,
-  Mutex,
-  Queue,
-  RuntimeError,
-  Semaphore,
-  constSet,
-  rbObjId,
-  type Thread,
-} from "@blazetrails/ruby-compat";
+import { Semaphore } from "@blazetrails/ruby-compat/concurrent/semaphore";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { rbObjId } from "@blazetrails/ruby-compat/object";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import type { Thread } from "@blazetrails/ruby-compat/thread";
 import type { ClaimedExecution } from "./claimed-execution.js";
 import { Pool } from "./pool.js";
 import { SolidQueue } from "./solid-queue.js";

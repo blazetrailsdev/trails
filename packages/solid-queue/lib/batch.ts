@@ -12,7 +12,9 @@ import {
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { SecureRandom, StandardError, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Record } from "./record.js";
 import type { BatchExecution } from "./batch-execution.js";
 import type { Job } from "./job.js";

@@ -1,5 +1,6 @@
 import { sql } from "@blazetrails/arel";
-import { Kernel, Range } from "@blazetrails/ruby-compat";
+import { Kernel } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { SolidCache } from "../../solid-cache.js";
 
 export class Estimate {

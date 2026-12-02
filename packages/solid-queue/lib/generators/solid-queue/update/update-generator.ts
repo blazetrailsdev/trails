@@ -1,5 +1,7 @@
 import "../../../constants.solid-queue-update-update-generator.generated.js";
-import { Dir, File, extend, include, type Included } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
 import {
   ActiveRecordMigration,
   Base,

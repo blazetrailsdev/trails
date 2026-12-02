@@ -7,7 +7,7 @@ import {
   type Duration,
 } from "@blazetrails/activesupport";
 import type { Base, Relation } from "@blazetrails/activerecord";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidQueue } from "../solid-queue.js";
 import type { Job } from "../job.js";
 import { Semaphore } from "../semaphore.js";

@@ -1,6 +1,6 @@
 import { Callbacks as ActiveModelCallbacks } from "@blazetrails/activemodel";
 import { extend, included } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 
 export class Callbacks {
   static readonly [classModule] = true;

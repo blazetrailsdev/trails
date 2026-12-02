@@ -1,5 +1,9 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import { Errno, Process, Thread, classModule, onSignal } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { onSignal } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { SolidQueue } from "../solid-queue.js";
 import type { ClassMethods as CallbacksClassMethods } from "../processes/callbacks.js";
 

@@ -5,7 +5,9 @@ import {
   IsolatedExecutionState,
   runLoadHooks,
 } from "@blazetrails/activesupport";
-import { constSet, rbObjRespondTo, toEnum, type Enumerator } from "@blazetrails/ruby-compat";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { SolidCache } from "./solid-cache.js";
 
 export class Record extends Base {
