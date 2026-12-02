@@ -86,7 +86,7 @@ export class DateTimeType extends ValueType<DateTimeCastResult> {
       );
     }
     const time = rbModInstanceMethod(
-      { prototype: Object.getPrototypeOf(DateTimeType.prototype) as object },
+      { prototype: acceptsMultiparameterTime },
       "valueFromMultiparameterAssignment",
     ).bindCall(this, valuesHash) as RubyTime | null;
     return time;

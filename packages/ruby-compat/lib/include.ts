@@ -1722,6 +1722,26 @@ export function rbModAppendFeatures(
         }
         if (Object.hasOwn(klass.prototype, key) && !installed.has(key)) {
           skipped.push(key);
+          if (typeof key === "string") {
+            const own = Object.getOwnPropertyDescriptor(klass.prototype, key)!;
+            const above = Object.getPrototypeOf(klass.prototype) as object;
+            for (const half of ["value", "get", "set"] as const) {
+              const method = modDesc[half] as unknown;
+              const shadowing = own[half] as unknown;
+              if (typeof method !== "function") continue;
+              if (typeof shadowing !== "function") {
+                if (half !== "value" && (own.get ?? own.set) !== undefined) {
+                  descriptors[key] = { ...own, ...descriptors[key], [half]: method };
+                  rbSeatSuper(above, key, method, descriptors, half);
+                }
+                continue;
+              }
+              const entry = superSlotFor(shadowing as AnyFunction, key);
+              if (!Object.hasOwn(klass.prototype, entry.slot)) entry.seats = (entry.seats ?? 0) + 1;
+              descriptors[entry.slot] = { value: method, configurable: true };
+              rbSeatSuper(above, key, method, descriptors, half);
+            }
+          }
           continue;
         }
         installed.add(key);
@@ -1785,6 +1805,11 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * includer's ancestry: the one `include()` found on the includer's prototype
  * when it copied `method` there, seated under `method`'s own slot. With none
  * seated, the search ends in `Kernel`, where every Ruby ancestry ends.
+ *
+ * A method the class defines itself is not overwritten by the copy, and JS
+ * `super` cannot reach a module, so `include()` seats the module's method
+ * under the class's own method: its `super` is `rbCallSuper(this, own, ...)`,
+ * and the most recent include wins, as it is the nearest ancestor.
  *
  * A function seated at two places in one ancestry (a module included into a
  * class and then into its superclass below a prepend, both copies kept by

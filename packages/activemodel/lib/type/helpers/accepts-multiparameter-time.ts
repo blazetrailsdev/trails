@@ -1,6 +1,6 @@
 import { Time } from "@blazetrails/date";
-import { Module, isPlainObject } from "@blazetrails/activesupport";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { isPlainObject } from "@blazetrails/activesupport";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 
 export interface InstanceMethods<T = unknown> {
@@ -43,13 +43,12 @@ export const InstanceMethods = {
   },
 };
 
-export class AcceptsMultiparameterTime extends Module {
+export class AcceptsMultiparameterTime {
   constructor({ defaults = {} }: { defaults?: Record<string, number> } = {}) {
-    super();
+    include(this, InstanceMethods);
 
-    this.include(InstanceMethods);
-
-    this.defineMethod(
+    Reflect.set(
+      this,
       "valueFromMultiparameterAssignment",
       function (
         this: { defaultTimezone: "utc" | "local" },
