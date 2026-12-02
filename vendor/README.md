@@ -5,7 +5,7 @@ schema-parity tooling.
 
 - `sources.ts` — declarative registry. Single source of truth for which
   gems we mirror and at what version.
-- Per-source, per-version subdirs (`rails/v8.0.2/`, `rack/v3.1.14/`,
+- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.1.14/`,
   `ruby/v3.3.11/`, …) are gitignored shallow clones of the upstream repo at
   the pinned tag. The version directory is `versionDir(ref)` in `sources.ts`
   — the tag with `_` normalized to `.`, so MRI's `v3_3_11` lands at
@@ -121,8 +121,8 @@ workspace, which RFC 0137's `enroll-rack-test-in-compare-tooling` creates.
 ## `vendor/rack-cache/` — the Rack::Cache anchor
 
 `rack-cache` is not a gemspec dependency of actionpack or railties; the Rails
-repo's own `Gemfile:18` asks for `gem "rack-cache", "~> 1.2"`, resolved to
-**1.17.0** by `vendor/rails/v8.0.2/Gemfile.lock:434`. Rails reaches it from
+repo's own `Gemfile:19` asks for `gem "rack-cache", "~> 1.2"`, resolved to
+**1.17.0** by `vendor/rails/v8.0.5.2/Gemfile.lock:444`. Rails reaches it from
 `actionpack/lib/action_dispatch/http/rack_cache.rb` and
 `railties/lib/rails/application/default_middleware_stack.rb:37-40`, and those
 citations resolve against this clone. It is cloned from git rather than
@@ -137,8 +137,8 @@ refuses a package with no `dist`. RFC 0168's
 ## `vendor/zeitwerk/` — the Zeitwerk anchor
 
 Railties asks for `zeitwerk ~> 2.6`
-(`vendor/rails/v8.0.2/railties/railties.gemspec:46`), resolved to **2.7.2** by
-`vendor/rails/v8.0.2/Gemfile.lock:676`. RFC 0213 ports it as
+(`vendor/rails/v8.0.5.2/railties/railties.gemspec:46`), resolved to **2.7.3** by
+`vendor/rails/v8.0.5.2/Gemfile.lock:698`. RFC 0213 ports it as
 `@blazetrails/zeitwerk`. `compareApi` and `compareTests` are off until
 `zeitwerk-package-skeleton-and-inflector` creates that package.
 
@@ -146,9 +146,9 @@ Railties asks for `zeitwerk ~> 2.6`
 
 `has_secure_password` reaches the `bcrypt` gem —
 `BCrypt::Engine::MIN_COST`, `BCrypt::Engine.cost` and `BCrypt::Password.create`
-at `vendor/rails/v8.0.2/activemodel/lib/active_model/secure_password.rb:160-161`.
-`vendor/rails/v8.0.2/Gemfile:34` declares `gem "bcrypt", "~> 3.1.11"`, resolved
-to **3.1.20** by `vendor/rails/v8.0.2/Gemfile.lock:145`. The port is
+at `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:192-193`.
+`vendor/rails/v8.0.5.2/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, resolved
+to **3.1.20** by `vendor/rails/v8.0.5.2/Gemfile.lock:149`. The port is
 `packages/bcrypt`, over the `bcryptjs` npm client where the gem calls its C
 extension (`__bc_crypt`, `__bc_salt`).
 
@@ -323,9 +323,14 @@ bump inside a line moves only `TINY` / `PRE`.
    **A green citation gate is not evidence a port is still faithful**; the
    ledger is the fidelity worklist.
 8. **Close.** The ledger is empty and deleted, `pnpm parity:api:pins` shows 0
-   DRIFT and 0 STALE, `pnpm vendor:fetch --prune --source <name>` deletes the
-   inactive version directory (nothing prunes on its own), the retrospective
-   is written and the RFC closes.
+   DRIFT and 0 STALE, and no `vendor/<name>/<old>/` citation is left
+   (`git grep 'vendor/<name>/<old>'`). Then
+   `pnpm vendor:fetch --prune --source <name>` deletes the inactive version
+   directory, in the main checkout first and then in every other checkout
+   that holds its own clone: nothing prunes on its own, and a worktree made
+   by `start-worktree.sh` only links to the main checkout's. A worktree
+   branched before the flip still reads the old directory, so rebase or
+   remove it before pruning. The retrospective is written and the RFC closes.
 9. **Dependent sources** by the same steps, gemspec-forced ones first, in
    dependency order (nokogiri before loofah before rails-html-sanitizer),
    then smallest first. Each gem retakes its own floor.

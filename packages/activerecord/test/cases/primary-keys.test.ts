@@ -633,18 +633,15 @@ describe("PrimaryKeyIntegerNilDefaultTest", () => {
     await connection.dropTable("int_defaults", { ifExists: true });
   });
 
-  it.skipIf(adapterType === "sqlite")(
-    "schema dump primary key integer with default nil",
-    async () => {
-      await connection.createTable("int_defaults", {
-        id: "integer",
-        default: null,
-        force: true,
-      });
-      const schema = await dumpTableSchema("int_defaults");
-      expect(schema).toMatch(/createTable\("int_defaults", \{ id: "integer", default: null/);
-    },
-  );
+  it("schema dump primary key integer with default nil", async () => {
+    await connection.createTable("int_defaults", {
+      id: "integer",
+      default: null,
+      force: true,
+    });
+    const schema = await dumpTableSchema("int_defaults");
+    expect(schema).toMatch(/createTable\("int_defaults", \{ id: "integer", default: null/);
+  });
 
   it("schema dump primary key bigint with default nil", async () => {
     await connection.createTable("int_defaults", {

@@ -9,13 +9,13 @@ const tester = new RuleTester({
   },
 });
 
-const API = "ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84";
+const API = "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84";
 const NEW =
-  "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.2/activerecord/lib/active_record/inheritance.rb:56-78";
+  "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78";
 const BASE = "/repo/packages/activerecord/lib/base.ts";
 
 const CONTENT_TAG =
-  "ActionView::Helpers::ActiveModelInstanceTag#content_tag rails/v8.0.2/actionview/lib/action_view/helpers/active_model_helper.rb:20-22";
+  "ActionView::Helpers::ActiveModelInstanceTag#content_tag rails/v8.0.5.2/actionview/lib/action_view/helpers/active_model_helper.rb:20-22";
 const TAGS_BASE = "/repo/packages/actionview/lib/helpers/tags/base.ts";
 const onMethod = (name, ...tags) =>
   `class Base {\n  /**\n${tags.map((tag) => `   * @inlinedFrom ${tag}\n`).join("")}   */\n  ${name}() {}\n}\n`;
@@ -34,7 +34,7 @@ tester.run("inlined-from-placement", rule, {
     {
       code: onMethod(
         "isValid",
-        "ActiveModel::Validations#valid? rails/v8.0.2/activemodel/lib/active_model/validations.rb:1-2",
+        "ActiveModel::Validations#valid? rails/v8.0.5.2/activemodel/lib/active_model/validations.rb:1-2",
       ),
       filename: TAGS_BASE,
     },
@@ -54,13 +54,13 @@ tester.run("inlined-from-placement", rule, {
     { code: `/** Reads what @inlinedFrom names. */\nfunction inlinedFromTags() {}\n` },
     {
       code: onConstructor(
-        "ActiveRecord::Core#initialize rails/v8.0.2/activerecord/lib/active_record/core.rb:471-482",
+        "ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482",
       ),
       filename: "/repo/packages/activemodel/lib/core.ts",
     },
     {
       code: onConstructor(
-        "ActionController::Metal#initialize rails/v8.0.2/actionpack/lib/action_controller/metal.rb:210-222",
+        "ActionController::Metal#initialize rails/v8.0.5.2/actionpack/lib/action_controller/metal.rb:210-222",
       ),
       filename: "/repo/packages/actionpack/lib/metal.ts",
     },
@@ -85,7 +85,7 @@ tester.run("inlined-from-placement", rule, {
     {
       code: onMethod(
         "contentTag",
-        "ActionView::Helpers::ActiveModelInstanceTag#content_tag rails/v8.0.2/actionview/lib/action_view/helpers/tags/base.rb:20-22",
+        "ActionView::Helpers::ActiveModelInstanceTag#content_tag rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/base.rb:20-22",
       ),
       filename: TAGS_BASE,
       errors: [{ messageId: "redundant" }],
@@ -104,21 +104,21 @@ tester.run("inlined-from-placement", rule, {
     },
     {
       code: onConstructor(
-        "ActiveModel::API#assign_attributes rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84",
+        "ActiveModel::API#assign_attributes rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84",
       ),
       filename: BASE,
       errors: [{ messageId: "notOnList" }],
     },
     {
       code: onConstructor(
-        "ActiveSupport::TimeZone#new rails/v8.0.2/activesupport/lib/active_support/values/time_zone.rb:216-218",
+        "ActiveSupport::TimeZone#new rails/v8.0.5.2/activesupport/lib/active_support/values/time_zone.rb:216-218",
       ),
       filename: BASE,
       errors: [{ messageId: "notOnList" }],
     },
     {
       code: onConstructor(
-        "ActiveSupport::TimeZone.new rails/v8.0.2/activesupport/lib/active_support/values/time_zone.rb:216-218",
+        "ActiveSupport::TimeZone.new rails/v8.0.5.2/activesupport/lib/active_support/values/time_zone.rb:216-218",
       ),
       filename: BASE,
       errors: [{ messageId: "notOnList" }],
@@ -137,7 +137,7 @@ tester.run("inlined-from-placement", rule, {
     },
     {
       code: onConstructor(
-        "ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80",
+        "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80",
       ),
       filename: BASE,
       errors: [{ messageId: "malformedCitation" }],
@@ -154,7 +154,7 @@ tester.run("inlined-from-placement", rule, {
     },
     {
       code: onConstructor(
-        "ActionController::Metal#initialize rails/v8.0.2/actionpack/lib/action_controller/metal.rb:210-222",
+        "ActionController::Metal#initialize rails/v8.0.5.2/actionpack/lib/action_controller/metal.rb:210-222",
       ),
       filename: "/repo/packages/actionpack/lib/action-controller/metal.ts",
       errors: [{ messageId: "redundant" }],
