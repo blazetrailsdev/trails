@@ -1043,7 +1043,6 @@ export default defineConfig(
     },
   },
 
-  // ── no-bare-ruby-compat-import: enrolled packages import ruby-compat by subpath (RFC 0267) ──
   {
     files: ["packages/*/lib/**/*.{ts,tsx,mts,cts}"],
     rules: {

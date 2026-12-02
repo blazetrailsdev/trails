@@ -1,19 +1,6 @@
-/**
- * ESLint rule: no-bare-ruby-compat-import (RFC 0267)
- *
- * A run-time import of the bare `@blazetrails/ruby-compat` specifier in
- * `packages/<pkg>/lib` evaluates the whole barrel; a subpath
- * (`@blazetrails/ruby-compat/object`) evaluates one module. `import type`, an
- * import whose every specifier is `type`, and a `declare module` augmentation
- * are erased and are not reported.
- *
- * The enrolled packages are `no-bare-ruby-compat-import.json`, only-grow: a
- * barrel-migration story adds its packages there in the PR that takes them to
- * zero, and nowhere else. There is no exclude file.
- */
 import { readFileSync } from "node:fs";
 
-export const BARE = "@blazetrails/ruby-compat";
+const BARE = "@blazetrails/ruby-compat";
 
 export const ENROLLED = JSON.parse(
   readFileSync(new URL("./no-bare-ruby-compat-import.json", import.meta.url), "utf8"),
@@ -34,7 +21,21 @@ function isErased(node) {
   );
 }
 
-/** @type {import("eslint").Rule.RuleModule} */
+/**
+ * ESLint rule: no-bare-ruby-compat-import (RFC 0267)
+ *
+ * A run-time import of the bare `@blazetrails/ruby-compat` specifier in
+ * `packages/<pkg>/lib` evaluates the whole barrel; a subpath
+ * (`@blazetrails/ruby-compat/object`) evaluates one module. `import type`, an
+ * import whose every specifier is `type`, and a `declare module` augmentation
+ * are erased and are not reported.
+ *
+ * The enrolled packages are `no-bare-ruby-compat-import.json`, only-grow: a
+ * barrel-migration story adds its packages there in the PR that takes them to
+ * zero, and nowhere else. There is no exclude file.
+ *
+ * @type {import("eslint").Rule.RuleModule}
+ */
 export default {
   meta: {
     type: "problem",
