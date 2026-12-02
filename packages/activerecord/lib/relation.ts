@@ -62,6 +62,7 @@ import { ActiveRecord, Associations } from "./namespaces.js";
 import { Preloader } from "./associations/preloader.js";
 import { InsertAll, type InsertAllOptions } from "./insert-all.js";
 import { Result } from "./result.js";
+import { isSchemaLoaded } from "./model-schema.js";
 import { FutureResult, Complete } from "./future-result.js";
 import { ScopeRegistry } from "./scoping.js";
 import { PredicateBuilder } from "./relation/predicate-builder.js";
@@ -506,6 +507,8 @@ export class Relation<T extends Base, G extends boolean = false> {
    * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm loadSerializedAttributes — PERMANENT
+   * @inventedArm ensureSchemaLoaded — PERMANENT
+   * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
   loadAsync(): Relation<T, G> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
@@ -525,7 +528,35 @@ export class Relation<T extends Base, G extends boolean = false> {
       }
 
       if (!this.isLoaded) {
-        const result = this.execMainQuery(!c.currentTransaction().joinable);
+        const async = !c.currentTransaction().joinable;
+        const prerequisites = isSchemaLoaded.call(this._model)
+          ? this._materializeDeferredDistinctPkPredicates()
+          : this._model
+              .ensureSchemaLoaded()
+              .then(() => this._materializeDeferredDistinctPkPredicates());
+        if (prerequisites instanceof Promise) {
+          const token = this._loadToken;
+          const scheduling = prerequisites
+            .then(() => {
+              if (token !== this._loadToken) return Result.empty();
+              const result = this.execMainQuery(async);
+              if (result instanceof Result || result instanceof Promise) return result;
+              if (this._futureResult === scheduling) {
+                this._futureResult = result;
+                return Result.empty();
+              }
+              return result instanceof FutureResult ? result.result() : result.result;
+            })
+            .then(
+              (rows) => ({ rows }),
+              (error: unknown) => ({ error }),
+            );
+          this._futureResult = scheduling;
+          this._loaded = true;
+          return;
+        }
+
+        const result = this.execMainQuery(async);
         if (result instanceof Result) {
           const records = this.instantiateRecords(result);
           this.loadRecords(records);
@@ -733,7 +764,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.skipQueryCacheIfNecessary(async () => {
       await this._model.ensureSchemaLoaded();
 
-      await this._materializeDeferredDistinctPkPredicates();
+      if (!this.isScheduled) await this._materializeDeferredDistinctPkPredicates();
 
       const token = this._loadToken;
 
