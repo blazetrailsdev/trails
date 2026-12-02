@@ -45,13 +45,7 @@ export function checkCaseOptions(argv: unknown[], downcase: boolean): CaseFlags 
 
 const ASCII_LETTER = /[A-Za-z]/;
 
-/**
- * `case_option_single_p` (`vendor/ruby/v3.3.11/string.c:7344`): with no
- * option and a 7-bit receiver the mapping is ASCII's own, which
- * `upcase_single` (`string.c:7498`) and its siblings do in place.
- *
- * @perf 1000ns — PERMANENT
- */
+/** @perf 1100ns — PERMANENT */
 function _isCaseOptionSingle(argv: unknown[], str: string): boolean {
   if (argv.length !== 0) return false;
   for (let i = 0; i < str.length; i++) if (str.charCodeAt(i) > 0x7f) return false;

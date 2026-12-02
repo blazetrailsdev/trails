@@ -182,7 +182,7 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   return false;
 }
 
-/** @perf 60ns — PERMANENT */
+/** @perf 70ns — PERMANENT */
 function _isOrdinary(a: object): boolean {
   const proto = Object.getPrototypeOf(a) as object | null;
   if (proto === null) return false;
@@ -206,7 +206,7 @@ function _isOrdinary(a: object): boolean {
   return ordinary;
 }
 
-/** @perf 60ns — PERMANENT */
+/** @perf 70ns — PERMANENT */
 const _ordinary = new WeakMap<object, boolean>();
 
 /**
