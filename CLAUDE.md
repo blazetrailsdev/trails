@@ -678,8 +678,9 @@ copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
 It licenses an includer list for no other module.
 
 `pnpm parity:modules` (`scripts/parity/module-count.ts`) counts, per package,
-the `new Module` expressions, `superMethod(` calls and `Module` imports from
-`@blazetrails/ruby-compat`, against `scripts/parity/module-count-mark.json`.
+the `new Module` expressions, `superMethod(` calls, `extends Module` classes
+and `Module` imports from `@blazetrails/ruby-compat` or
+`@blazetrails/activesupport`, against `scripts/parity/module-count-mark.json`.
 It is **only-shrink** with no reseed: `--tighten` writes each mark DOWN, every
 mark's destination is 0, and the file is deleted with the class
 (`delete-ruby-compat-module-class-final`). Finding a `Module` next to your work

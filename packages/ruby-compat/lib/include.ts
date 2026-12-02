@@ -20,7 +20,12 @@
  *   include(Relation, QueryMethods);
  */
 
-import { methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import { displacedSlotFor, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import {
+  getAsyncContext,
+  type AsyncContext,
+  type AsyncContextAdapter,
+} from "./async-context-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { abort } from "./process-adapter.js";
 import type { kernelRand, kernelSrand } from "./kernel-rand.js";
@@ -1668,12 +1673,24 @@ export function rbModAppendFeatures(
       }
       if (repeated) continue;
       const entry = superSlotFor(shadowing as AnyFunction, key);
-      const previous = Object.hasOwn(proto, entry.slot)
+      let below = Object.hasOwn(proto, entry.slot)
         ? (Reflect.get(proto, entry.slot) as unknown)
         : undefined;
-      if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      if (below === undefined) entry.seats = (entry.seats ?? 0) + 1;
       descriptors[entry.slot] = { value: method, configurable: true };
-      seatBelow(method as AnyFunction, previous, half);
+      if (typeof below !== "function" || below === method) {
+        below = undefined;
+        for (let link: object | null = above; link; link = Object.getPrototypeOf(link)) {
+          const desc = Object.getOwnPropertyDescriptor(link, key);
+          if (desc && (half === "value" || desc[half] !== undefined)) {
+            below = desc[half];
+            break;
+          }
+        }
+      }
+      if (typeof below !== "function" || below === method) continue;
+      const slot = displacedSlotFor(method as AnyFunction, key)!;
+      descriptors[slot] = { value: below, configurable: true };
     }
   };
 
@@ -1836,16 +1853,21 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * A method the class defines itself is not overwritten by the copy, and JS
  * `super` cannot reach a module, so `include()` seats the module's method
  * under the class's own method: its `super` is `rbCallSuper(this, own, ...)`,
- * and the most recent include wins, as it is the nearest ancestor.
+ * and the most recent include wins, as it is the nearest ancestor. That
+ * module method's own `super` is seated on the class under a second slot and
+ * read while the method runs from there, so an ancestor's copy of the same
+ * module still resumes from beneath the ancestor, and both copies run, as
+ * MRI's `[Sub, M, Super, M]` does.
  *
- * A function seated at two places in one ancestry (a module included into a
- * class and then into its superclass below a prepend, both copies kept by
- * `include_modules_at`, vendor/ruby/v3.3.11/class.c:1253) has one slot, so
- * the lower copy's seat shadows the upper one's; the upper copy's seat is
- * read off the link it was found at. MRI runs the upper copy a second time
- * (`["mod", "prepended", "mod", "base"]` for the subclass in ruby 3.3.11);
- * trails skips it, since one function's slot cannot answer from two ancestry
- * positions and an awaited body carries no frame to tell the copies apart.
+ * A function copied or prepended at two places in one ancestry (a module
+ * included into a class and then into its superclass below a prepend, both
+ * copies kept by `include_modules_at`, vendor/ruby/v3.3.11/class.c:1253) has
+ * one slot for both, so the lower copy's seat shadows the upper one's; the
+ * upper copy's seat is read off the link it was found at. MRI runs the upper
+ * copy a second time (`["mod", "prepended", "mod", "base"]` for the subclass
+ * in ruby 3.3.11); trails skips it, since one slot cannot answer from two
+ * ancestry positions. That skip is for a copied method only: a displaced
+ * one's position is the async-context frame above, and it is not skipped.
  *
  * @inventedArm skip — PERMANENT
  * @noRailsEquivalent PERMANENT
@@ -1854,24 +1876,40 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   let slot = (method as { [_superSlot]?: symbol })[_superSlot];
   let entry;
   if (slot === undefined) slot = (entry = superSlots.get(method))?.slot;
-  let next = slot === undefined ? undefined : (receiver as Record<symbol, unknown>)[slot];
+  const ownDisplacedSlot = displacedSlotFor(method);
+  let holder: object | null | undefined;
+  if (ownDisplacedSlot !== undefined) {
+    for (let frame = displacedFrames().getStore(); frame; frame = frame.parent) {
+      if (frame.receiver === receiver && frame.method === method) {
+        holder = frame.holder;
+        break;
+      }
+    }
+  }
+  let next =
+    holder != null
+      ? (Reflect.get(holder, ownDisplacedSlot!) as unknown)
+      : slot === undefined
+        ? undefined
+        : (receiver as Record<symbol, unknown>)[slot];
   for (
     let nextEntry;
-    slot !== undefined && typeof next === "function" && _superSlot in (next as object);
+    holder == null &&
+    slot !== undefined &&
+    typeof next === "function" &&
+    _superSlot in (next as object);
   ) {
     nextEntry = superSlots.get(next as AnyFunction);
     if (nextEntry === undefined || (nextEntry.seats ?? 0) < 2) break;
-    let holder: object | null = receiver;
-    while (holder && !Object.hasOwn(holder, slot))
-      holder = Object.getPrototypeOf(holder) as object | null;
+    let seat: object | null = receiver;
+    while (seat && !Object.hasOwn(seat, slot)) seat = Object.getPrototypeOf(seat) as object | null;
     let own: object | null = receiver;
     while (own && !Object.hasOwn(own, nextEntry.slot))
       own = Object.getPrototypeOf(own) as object | null;
-    if (!holder || !own || own === holder || !Object.prototype.isPrototypeOf.call(holder, own))
-      break;
+    if (!seat || !own || own === seat || !Object.prototype.isPrototypeOf.call(seat, own)) break;
     slot = nextEntry.slot;
     entry = nextEntry;
-    next = Reflect.get(holder, slot, receiver) as unknown;
+    next = Reflect.get(seat, slot, receiver) as unknown;
   }
   if (next === undefined) {
     const name = (entry ?? superSlots.get(method))?.key ?? method.name;
@@ -1883,7 +1921,52 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
       method.name,
     );
   }
-  return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  const displacedSlot = displacedSlotFor(next as AnyFunction);
+  if (displacedSlot === undefined)
+    return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  if (holder == null && slot !== undefined) {
+    holder = receiver;
+    while (holder && !Object.hasOwn(holder, slot))
+      holder = Object.getPrototypeOf(holder) as object | null;
+  }
+  const frames = displacedFrames();
+  return frames.run(
+    {
+      receiver,
+      method: next as AnyFunction,
+      holder: holder != null && Object.hasOwn(holder, displacedSlot) ? holder : null,
+      parent: frames.getStore(),
+    },
+    () => (next as (...a: unknown[]) => unknown).apply(receiver, args),
+  );
+}
+
+interface DisplacedFrame {
+  receiver: object;
+  method: AnyFunction;
+  holder: object | null;
+  parent: DisplacedFrame | undefined;
+}
+
+let displacedFramesAdapter: AsyncContextAdapter | null = null;
+let displacedFramesContext: AsyncContext<DisplacedFrame> | null = null;
+
+/**
+ * The link each running displaced module method was reached from, per async
+ * context: the frame MRI's `super` reads its position from
+ * (`vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`). A
+ * `null` holder is a copy reached through its own seat.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function displacedFrames(): AsyncContext<DisplacedFrame> {
+  const adapter = getAsyncContext();
+  if (!displacedFramesContext || displacedFramesAdapter !== adapter) {
+    displacedFramesAdapter = adapter;
+    displacedFramesContext = adapter.create<DisplacedFrame>();
+  }
+  return displacedFramesContext;
 }
 
 export type Extended<M extends object> = CallableMethods<M>;
