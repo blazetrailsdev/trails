@@ -41,8 +41,9 @@ describe("kernelCatch", () => {
   });
 
   it("raises ArgumentError when throw is given no tag", () => {
-    const throw0 = kernelThrow;
-    expect(() => throw0()).toThrow("wrong number of arguments (given 0, expected 1..2)");
+    expect(() => Reflect.apply(kernelThrow, undefined, [])).toThrow(
+      "wrong number of arguments (given 0, expected 1..2)",
+    );
   });
 
   it("constructs UncaughtThrowError from a tag and value with an optional message", () => {
