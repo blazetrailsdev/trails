@@ -32,6 +32,7 @@ export class BuildCommand extends Base {
     klass.classOption("openapi", {
       type: "string",
       lazyDefault: "write",
+      enum: ["write", "check"],
       desc: "Write the OpenAPI document after the check; --openapi=check compares it.",
     });
     klass.desc(

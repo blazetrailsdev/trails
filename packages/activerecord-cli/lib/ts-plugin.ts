@@ -338,16 +338,22 @@ function remappedLanguageService(
     }
     return { ...found, spans };
   };
-  const tree = (fileName: string, item: ts.NavigationTree): ts.NavigationTree => ({
-    ...item,
-    spans: item.spans.filter((s) => !dropped(fileName, s)).map((s) => span(fileName, s)),
-    ...(item.nameSpan && { nameSpan: span(fileName, item.nameSpan) }),
-    ...(item.childItems && {
-      childItems: item.childItems
-        .filter((child) => !child.spans.every((s) => dropped(fileName, s)))
-        .map((child) => tree(fileName, child)),
-    }),
-  });
+  const tree = (fileName: string, item: ts.NavigationTree): ts.NavigationTree => {
+    const kept = item.spans.filter((s) => !dropped(fileName, s));
+    const { nameSpan } = item;
+    return {
+      ...item,
+      spans: (kept.length > 0 ? kept : item.spans).map((s) => span(fileName, s)),
+      nameSpan: nameSpan && !dropped(fileName, nameSpan) ? span(fileName, nameSpan) : undefined,
+      ...(item.childItems && {
+        childItems: item.childItems
+          .filter(
+            (child) => child.spans.length === 0 || !child.spans.every((s) => dropped(fileName, s)),
+          )
+          .map((child) => tree(fileName, child)),
+      }),
+    };
+  };
   const proxy: ts.LanguageService = Object.create(service) as ts.LanguageService;
   proxy.getFormattingEditsForRange = (fileName, start, end, options) =>
     changes(

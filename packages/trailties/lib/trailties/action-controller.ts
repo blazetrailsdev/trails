@@ -13,6 +13,7 @@ import { ActionController, AbstractController } from "@blazetrails/actionpack";
 import type { TestCase } from "@blazetrails/actionpack/testing";
 import { except } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { QueryLogs } from "@blazetrails/activerecord";
 import { OpenapiDriftCheck } from "../rack/openapi-drift-check.js";
@@ -144,6 +145,11 @@ export class Trailtie extends BaseTrailtie {
     this.initializer("action_controller.openapi_drift_check", (app) => {
       const action = app.config.actionController.openapiDriftCheck;
       if (action == null || action === false) return;
+      if (action !== true && action !== "log" && action !== "raise") {
+        throw new ArgumentError(
+          `Invalid openapiDriftCheck: ${String(action)}. Valid values are true, "log" and "raise".`,
+        );
+      }
       if (TopLevel.Trails!.env.isProduction()) return;
       app.config.middleware.use(
         OpenapiDriftCheck,

@@ -10,7 +10,7 @@ vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchViews }));
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
 const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
 const exit = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/command.js", () => ({ invoke }));
+vi.mock("../../lib/command.js", async (original) => ({ ...(await original<object>()), invoke }));
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (original) => ({
   ...(await original<object>()),
   trap: vi.fn(),
@@ -67,6 +67,22 @@ describe("BuildCommand", () => {
     });
     await expect(perform({ check: true, openapi: "write" })).rejects.toThrow("exit");
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("parses a bare --openapi before another flag as write, and rejects an unknown value", async () => {
+    await BuildCommand.perform("build", ["--openapi", "--no-check"], {});
+    expect(buildAutoload).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ views: true, types: false }),
+    );
+    expect(typecheck).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", []);
+    vi.clearAllMocks();
+    await BuildCommand.perform("build", ["--openapi=check"], {});
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", ["--check"]);
+    vi.clearAllMocks();
+    await BuildCommand.perform("build", ["--openapi=chek"], {}).catch(() => {});
+    expect(buildAutoload).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
   });
 
