@@ -1148,15 +1148,25 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
 export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   if (c === rbCSymbol) return isSymbol(obj);
   if (c === rbCString && isSymbol(obj)) return false;
+  const cl = rbObjClass(obj) as { prototype: object };
+
+  if (cl === c) return true;
+  if (
+    typeof c === "function" &&
+    typeof c.prototype === "object" &&
+    c.prototype !== null &&
+    _ordinaryHasInstance.call(c, cl.prototype) &&
+    Object.hasOwn(c.prototype as object, "constructor") &&
+    (c.prototype as { constructor: unknown }).constructor === c
+  ) {
+    return true;
+  }
   if (
     (typeof c === "function" || (typeof c === "object" && c !== null)) &&
     singletonSearchAncestor(obj, c)
   ) {
     return true;
   }
-  const cl = rbObjClass(obj) as { prototype: object };
-
-  if (cl === c) return true;
 
   if (typeof c === "function" || (typeof c === "object" && c !== null)) {
     return classSearchAncestor(cl, c);
@@ -1164,6 +1174,9 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
     throw new TypeError("class or module required");
   }
 }
+
+/** @perf 110ns — PERMANENT */
+const _ordinaryHasInstance = Function.prototype[Symbol.hasInstance];
 
 /**
  * `class_search_ancestor` (`vendor/ruby/v3.3.11/object.c:935`) over the

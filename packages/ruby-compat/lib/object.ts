@@ -66,25 +66,39 @@ export function rbObjClass(obj: unknown): Klass {
   if (typeof obj === "number") return Number.isInteger(obj) ? rbCInteger : rbCFloat;
   if (obj instanceof Number) return rbCFloat;
   if (typeof obj === "string") return rbCString;
-  if (obj instanceof String && obj.constructor === String) return rbCString;
-  if (obj instanceof Uint8Array) {
-    const klass = obj.constructor;
-    const nodeBuffer = (globalThis as { Buffer?: unknown }).Buffer;
-    return klass === Uint8Array || klass === nodeBuffer ? rbCString : (klass as Klass);
-  }
   if (typeof obj === "function") {
     if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
       ? rbCClass
       : rbCProc;
   }
+  const tag = temporalTag(obj);
+  if (tag === null) {
+    const klass = obj.constructor as Klass | undefined;
+    if (
+      typeof klass === "function" &&
+      klass !== Date &&
+      klass !== Object &&
+      klass !== String &&
+      klass !== Uint8Array &&
+      klass !== (globalThis as { Buffer?: unknown }).Buffer &&
+      klass.prototype === Object.getPrototypeOf(obj)
+    ) {
+      return klass;
+    }
+  }
+  if (obj instanceof String && obj.constructor === String) return rbCString;
+  if (obj instanceof Uint8Array) {
+    const klass = obj.constructor;
+    const nodeBuffer = (globalThis as { Buffer?: unknown }).Buffer;
+    return klass === Uint8Array || klass === nodeBuffer ? rbCString : (klass as Klass);
+  }
   if (
-    temporalTag(obj) !== null &&
+    tag !== null &&
     typeof (obj as { epochNanoseconds?: unknown }).epochNanoseconds === "bigint"
   ) {
     return reopened(rbCTime) as Klass;
   }
-  const tag = temporalTag(obj);
   if (tag === "Temporal.PlainDate") return reopened(rbCDate) as Klass;
   if (tag === "Temporal.PlainDateTime") return reopened(rbCDateTime) as Klass;
   if (tag === "Temporal.PlainTime") return reopened(rbCTime) as Klass;
@@ -623,7 +637,7 @@ export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
   if (rbObjIsProc(callable)) return callable(...args);
   const call = (callable as { call?: unknown } | null | undefined)?.call;
   if (typeof call === "function") return (call as AnyFunction).apply(callable, args);
-  return sendInternal(args.length + 1, ["call", ...args], callable);
+  return sendInternal(args.length + 1, "call", args, callable);
 }
 
 /**
@@ -1301,8 +1315,12 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
   if (typeof mid === "string" && typeof recv === "object" && recv !== null) {
     const method = _methodFor(recv, mid);
     if (method !== null) return method.apply(recv, args);
+    if (args.length === 0) {
+      const reader = _readerFor(recv, mid);
+      if (reader !== null) return reader.call(recv);
+    }
   }
-  return sendInternal(args.length, [mid, ...args], recv);
+  return sendInternal(args.length, mid, args, recv);
 }
 
 /**
@@ -1352,8 +1370,7 @@ function isComparable(recv: unknown): boolean {
  */
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
-function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
-  const [vid, ...args] = argv;
+function sendInternal(argc: number, vid: unknown, args: unknown[], recv: unknown): unknown {
   const name = rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
   const mid = isSymbol(name) ? symbolToS(name) : name;
@@ -1560,16 +1577,27 @@ function _writerFor(recv: object, mid: string): AnyFunction | null {
   return entry.write;
 }
 
+/** @perf 200ns — PERMANENT */
+function _readerFor(recv: object, mid: string): AnyFunction | null {
+  const proto = Object.getPrototypeOf(recv) as object | null;
+  if (proto === null) return null;
+  const entries = _methodEntries.get(proto);
+  if (entries === undefined || entries.serial !== methodCacheSerial) return null;
+  const reader = entries.readers.get(mid);
+  return reader === undefined || Object.hasOwn(recv, mid) ? null : reader;
+}
+
 /** @perf 240ns — PERMANENT */
 function _methodFor(recv: object, mid: string): AnyFunction | null {
   const proto = Object.getPrototypeOf(recv) as object | null;
   if (proto === null) return null;
   let entries = _methodEntries.get(proto);
   if (entries === undefined || entries.serial !== methodCacheSerial) {
-    entries = { serial: methodCacheSerial, methods: new Map() };
+    entries = { serial: methodCacheSerial, methods: new Map(), readers: new Map() };
     _methodEntries.set(proto, entries);
   }
   let method = entries.methods.get(mid);
+  if (method === null) return null;
   if (method === undefined) {
     if (
       mid === "==" ||
@@ -1587,7 +1615,14 @@ function _methodFor(recv: object, mid: string): AnyFunction | null {
     for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
       const desc = Object.getOwnPropertyDescriptor(o, mid);
       if (desc === undefined) continue;
-      if (typeof desc.value !== "function") return null;
+      if (typeof desc.value !== "function") {
+        const get = desc.get;
+        if (get !== undefined && !isAbsentHalf(get) && !UNDEF_HALVES.has(get)) {
+          entries.methods.set(mid, null);
+          entries.readers.set(mid, get as AnyFunction);
+        }
+        return null;
+      }
       method = desc.value as AnyFunction;
       break;
     }
@@ -1600,7 +1635,10 @@ function _methodFor(recv: object, mid: string): AnyFunction | null {
 }
 
 /** @perf 240ns — PERMANENT */
-const _methodEntries = new WeakMap<object, { serial: number; methods: Map<string, AnyFunction> }>();
+const _methodEntries = new WeakMap<
+  object,
+  { serial: number; methods: Map<string, AnyFunction | null>; readers: Map<string, AnyFunction> }
+>();
 
 /** @perf 100ns — PERMANENT */
 const _writerEntries = new Map<
@@ -1623,7 +1661,7 @@ const _writerEntries = new Map<
  */
 export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): unknown {
   if (!rbObjRespondTo(recv, mid)) return undefined;
-  return sendInternal(args.length, [mid, ...args], recv);
+  return sendInternal(args.length, mid, args, recv);
 }
 
 /**
@@ -2022,6 +2060,7 @@ export function rtest<T>(obj: T): obj is Exclude<T, null | undefined | false> {
  */
 export function isNil(obj: unknown): boolean {
   if (obj === null || obj === undefined) return true;
+  if (typeof (obj as { isNil?: unknown }).isNil !== "function") return false;
   if (rbObjRespondTo(obj, "isNil")) return (obj as { isNil(): boolean }).isNil();
   return false;
 }

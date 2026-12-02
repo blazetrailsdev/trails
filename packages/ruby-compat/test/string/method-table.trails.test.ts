@@ -381,6 +381,33 @@ describe("STRING_METHOD_TABLE", () => {
     for (const [recv, method, args, want] of rows) expect(send(recv, method, args)).toEqual(want);
   });
 
+  it("a 7-bit receiver with no option maps as MRI's single-byte arm does", () => {
+    const rows: Row[] = [
+      [
+        "hello World 1!",
+        "upcase",
+        [],
+        { res: { s: "HELLO WORLD 1!" }, recv: { s: "hello World 1!" } },
+      ],
+      [
+        "hello World 1!",
+        "downcase",
+        [],
+        { res: { s: "hello world 1!" }, recv: { s: "hello World 1!" } },
+      ],
+      [
+        "hello World 1!",
+        "swapcase",
+        [],
+        { res: { s: "HELLO wORLD 1!" }, recv: { s: "hello World 1!" } },
+      ],
+      ["hELLO wORLD", "capitalize", [], { res: { s: "Hello world" }, recv: { s: "hELLO wORLD" } }],
+      ["", "capitalize", [], { res: { s: "" }, recv: { s: "" } }],
+      ["", "swapcase", [], { res: { s: "" }, recv: { s: "" } }],
+    ];
+    for (const [recv, method, args, want] of rows) expect(send(recv, method, args)).toEqual(want);
+  });
+
   it("String#upcase answers as MRI does", () => {
     const rows: Row[] = [
       ["hÉllo Wörld", "upcase", [], { res: { s: "HÉLLO WÖRLD" }, recv: { s: "hÉllo Wörld" } }],
