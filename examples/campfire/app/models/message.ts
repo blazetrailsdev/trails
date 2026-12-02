@@ -1,7 +1,7 @@
 import { Time } from "@blazetrails/date";
 import type { RichText } from "@blazetrails/actiontext/rich-text";
 import type { One } from "@blazetrails/activestorage";
-import { include, inquiry, isPresent, type Included } from "@blazetrails/activesupport";
+import { include, inquiry, isPresent, presence, type Included } from "@blazetrails/activesupport";
 import { SecureRandom } from "@blazetrails/ruby-compat";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
@@ -133,10 +133,12 @@ export class Message extends ApplicationRecord {
 
   async plainTextBody(): Promise<string> {
     await this.richTextBody;
-    const text = await this.body.toPlainText();
-    if (isPresent(text)) return text;
     await this.attachment.load();
-    return this.attachment.isAttached() ? String(this.attachment.filename) : "";
+    return (
+      presence(await this.body.toPlainText()) ??
+      (this.attachment.isAttached() ? String(this.attachment.filename) : null) ??
+      ""
+    );
   }
 
   async contentType(): Promise<ReturnType<typeof inquiry>> {

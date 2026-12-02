@@ -1,5 +1,5 @@
 import type { FormBuilder } from "@blazetrails/actionview";
-import { isPresent, type SafeBuffer } from "@blazetrails/activesupport";
+import { presence, type SafeBuffer } from "@blazetrails/activesupport";
 import { safeJoin } from "@blazetrails/actionview";
 import { toSentence } from "@blazetrails/activesupport/core-ext/array/conversions";
 import { Current } from "../models/current.ts";
@@ -134,9 +134,11 @@ export const RoomsHelper = {
     { forUser = Current.user ?? null }: { forUser?: User | null } = {},
   ): Promise<string | null> {
     if (room.isDirect()) {
-      const names = (await room.users.without(forUser).pluck("name")) as string[];
-      const sentence = toSentence(names);
-      return isPresent(sentence) ? sentence : (forUser?.name ?? null);
+      return (
+        presence(toSentence((await room.users.without(forUser).pluck("name")) as string[])) ??
+        forUser?.name ??
+        null
+      );
     } else {
       return room.name;
     }
