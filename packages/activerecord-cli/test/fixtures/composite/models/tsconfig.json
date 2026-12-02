@@ -11,5 +11,5 @@
     "rootDir": ".",
     "types": []
   },
-  "include": ["base.ts", "author.ts"]
+  "include": ["base.ts", "author.ts", "packages/activerecord/lib/base.ts"]
 }

@@ -135,10 +135,51 @@ describe("activerecord-cli ts-plugin inputs", () => {
 });
 
 describe("activerecord-cli ts-plugin registry", () => {
+  it("virtualizes only the model beside a controller, a job and a mailer", () => {
+    const record = 'import { ApplicationRecord } from "./application-record.js";\n';
+    const files = new Map([
+      [
+        "/app/app/controllers/application-controller.ts",
+        'import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {}\n',
+      ],
+      [
+        "/app/app/jobs/application-job.ts",
+        'import { ActiveJob } from "@blazetrails/activejob";\nexport class ApplicationJob extends ActiveJob.Base {}\n',
+      ],
+      [
+        "/app/app/mailers/application-mailer.ts",
+        'import { Base } from "@blazetrails/actionmailer";\nexport class ApplicationMailer extends Base {}\n',
+      ],
+      ["/app/lib/base.ts", "export class Base {}\nexport class Plain extends Base {}\n"],
+      [
+        "/app/app/models/application-record.ts",
+        'import { ActiveRecord } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends ActiveRecord.Base {}\n',
+      ],
+      ["/app/app/models/post.ts", `${record}export class Post extends ApplicationRecord {}\n`],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    expect([...plugin.models].sort()).toEqual([
+      "/app/app/models/application-record.ts",
+      "/app/app/models/post.ts",
+    ]);
+    const virtualized = [...files].filter(([file, text]) => plugin.virtualize(file, text) !== null);
+    expect(virtualized.map(([file]) => file)).toEqual(["/app/app/models/post.ts"]);
+  });
+
   it("keeps both files when two declare a model class of the same name", () => {
     const files = new Map([
-      ["/app/app/models/admin/post.ts", "export class Post extends Base {}\n"],
-      ["/app/app/models/post.ts", "export class Post extends Base {}\n"],
+      [
+        "/app/app/models/admin/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      ],
+      [
+        "/app/app/models/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      ],
       ["/app/lib/post.ts", "export class Post extends Helper {}\n"],
     ]);
     expect([...appModelsPlugin(ts, files).models].sort()).toEqual([

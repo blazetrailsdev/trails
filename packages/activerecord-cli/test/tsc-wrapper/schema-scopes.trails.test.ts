@@ -43,9 +43,14 @@ describe("--schema <path>=<Base>", () => {
 describe("typecheck", () => {
   test("types a model under the base its schema is paired with", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "typecheck-"));
+    fs.mkdirSync(path.join(root, "packages/activerecord/lib"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "packages/activerecord/lib/base.ts"),
+      "export declare class Base {}\n",
+    );
     fs.writeFileSync(
       path.join(root, "post.ts"),
-      "export declare class Base {}\n" +
+      'import { Base } from "./packages/activerecord/lib/base.js";\n' +
         "export class Stats extends Base {}\n" +
         "export class Post extends Stats {}\n" +
         "export const title: number = new Post().title;\n",

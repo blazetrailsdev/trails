@@ -1,4 +1,10 @@
 {
-  "compilerOptions": { "strict": true, "target": "es2022", "module": "nodenext", "noEmit": true },
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2022",
+    "module": "nodenext",
+    "noEmit": true,
+    "paths": { "@blazetrails/activerecord": ["./app/models/base.ts"] }
+  },
   "include": ["app"]
 }

@@ -35,6 +35,15 @@ pnpm install --no-frozen-lockfile
 TRAILS="bun bin/trails"
 $TRAILS runner 'console.log(1)'
 $TRAILS build --no-check
+if refused="$($TRAILS build 2>&1)"; then
+  echo "bun bin/trails build ran the type check; drop --no-check above" >&2
+  exit 1
+fi
+grep -q "the type check needs Node" <<<"$refused"
+if grep -q "^ *at " <<<"$refused"; then
+  echo "bun bin/trails build printed a stack trace" >&2
+  exit 1
+fi
 $TRAILS generate scaffold Post title:string
 $TRAILS db:migrate
 

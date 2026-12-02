@@ -208,10 +208,11 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
 
 const NON_MODEL_PACKAGE = String.raw`(?:actioncable|actionmailbox|actionmailer|actionpack|actiontext|actionview|activejob)`;
 const NON_MODEL_SPECIFIER = new RegExp(String.raw`^@blazetrails/${NON_MODEL_PACKAGE}(?:/|$)`);
-const NON_MODEL_PATH = new RegExp(String.raw`(?:@blazetrails|/packages)/${NON_MODEL_PACKAGE}/`);
+const ACTIVE_RECORD_BASE_PATH =
+  /(?:@blazetrails|\/packages)\/activerecord\/(?:lib|dist|src)\/base\.(?:d\.)?[cm]?ts$/;
 
-export function isNonModelFrameworkFile(fileName: string): boolean {
-  return NON_MODEL_PATH.test(fileName);
+export function isActiveRecordBaseFile(fileName: string): boolean {
+  return ACTIVE_RECORD_BASE_PATH.test(fileName);
 }
 
 function foreignBaseImports(sourceFile: ts.SourceFile): Set<string> {
