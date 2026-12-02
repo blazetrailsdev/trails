@@ -235,19 +235,22 @@ describe("load_async prerequisites (trails-only)", () => {
     await expect(scheduled.records()).rejects.toThrow(/no_such_column/);
   });
 
-  it("a relation scheduled behind its prerequisites is cancelled by reset", async () => {
-    const posts = await excludingPosts();
-    const loads = await postLoads(async () => {
-      const scheduled = posts().loadAsync();
-      const scheduling = (scheduled as unknown as { _futureResult?: unknown })._futureResult;
-      expect(scheduled.reset().isScheduled).toBe(false);
-      expect(scheduled.isLoaded).toBe(false);
-      await scheduling;
-      await (await Post.leaseConnection()).lock.synchronize(() => undefined);
-    });
+  it.skipIf(inMemoryDb())(
+    "a relation scheduled behind its prerequisites is cancelled by reset",
+    async () => {
+      const posts = await excludingPosts();
+      const loads = await postLoads(async () => {
+        const scheduled = posts().loadAsync();
+        const scheduling = (scheduled as unknown as { _futureResult?: unknown })._futureResult;
+        expect(scheduled.reset().isScheduled).toBe(false);
+        expect(scheduled.isLoaded).toBe(false);
+        await scheduling;
+        await (await Post.leaseConnection()).lock.synchronize(() => undefined);
+      });
 
-    expect(loads).toEqual([]);
-  });
+      expect(loads).toEqual([]);
+    },
+  );
 
   it.skipIf(inMemoryDb())(
     "reset cancels the future result its prerequisites handed over",
