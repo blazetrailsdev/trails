@@ -1,0 +1,36 @@
+<%# Be sure to check/update messages/_template.html.tse when changing this file %>
+
+<%# Bump this version when the message presentation filters change what they emit. Editing this line changes the template digest, which busts BOTH this fragment cache and the collection cache that keys on this partial's digest (helper code changes alone don't). %>
+<% const creator = await message.creator; %>
+<% const room = await message.room; %>
+<% await cache([message, "presentation-v7"], {}, async () => { %>
+  <%= await messageTag(message, async () => { %>
+    <h2 class="message__day-separator"><%= localDatetimeTag(message.created_at, { style: "date" }) %></h2>
+
+    <figure class="avatar message__avatar">
+      <%= avatarTag(creator) %>
+    </figure>
+
+    <turbo-frame id="<%= domId(message, "edit") %>">
+      <div class="message__body">
+        <div class="message__body-content">
+          <div class="message__meta">
+            <h3 class="message__heading">
+              <span class="message__author" title="<%= creator.title() %>">
+                <strong data-reply-target="author"><%= creator.name %></strong>
+              </span>
+              <%= linkTo(messageTimestamp(message, { class: "message__timestamp" }), roomAtMessagePath(room, message), { target: "_top",
+                    class: "message__permalink" }) %>
+              <span class="message__room">
+                <%= linkTo(await roomDisplayName(room, { forUser: null }), roomAtMessagePath(room, message), { target: "_top", data: { replyTarget: "link" } }) %>
+              </span>
+            </h3>
+            <%= await render("messages/actions", { message, url: roomAtMessageUrl(room, message) }) %>
+          </div>
+          <%= await render("messages/presentation", { message }) %>
+          <%= await render("messages/boosts/boosts", { message }) %>
+        </div>
+      </div>
+    </turbo-frame>
+  <% }) %>
+<% }) %>

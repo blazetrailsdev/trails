@@ -57,7 +57,7 @@ export async function cache(
       );
     });
   } else {
-    block?.();
+    await block?.();
   }
 
   return null;
@@ -81,7 +81,7 @@ export async function cacheIf(
   if (condition != null && condition !== false) {
     await cache.call(this, name, options, block);
   } else {
-    block?.();
+    await block?.();
   }
 
   return null;

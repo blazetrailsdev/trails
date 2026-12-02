@@ -1,0 +1,89 @@
+<% this.pageTitle = "Search"; %>
+<% this.bodyClass = "sidebar searches"; %>
+<% const recentSearches = await this.recentSearches.toArray(); %>
+
+<% await contentFor("nav", async () => { %>
+  <% if (this.query != null) { %>
+    <div class="searches__query flex align-center gap pad-block-start-half">
+      <%= tag().div({ class: "btn btn--reversed btn--faux align-center gap txt-nowrap" }, () => { %>
+        <span class="overflow-ellipsis">“<%= this.query %>”</span>
+        <span class="flex-item-no-shrink"><%= this.messages.length %></span>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <div class="searches__recents align-center gap pad-block-half overflow-y overflow-hide-scrollbar">
+    <% for (const search of recentSearches) { %>
+      <%= linkTo(searchesPath({ q: search.query }), { class: "align-center gap room btn txt-nowrap" }, null, () => { %>
+        <span class="overflow-ellipsis">“<%= search.query %>”</span>
+      <% }) %>
+    <% } %>
+
+    <% if (recentSearches.length > 0) { %>
+      <%= await buttonTo(clearSearchesUrl(), { method: "delete", class: "btn searches__btn",
+              data: { turboConfirm: "Are you sure you want to clear your recent searches?" } }, null, () => { %>
+        <%= imageTag("broom.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Clear recent searches</span>
+      <% }) %>
+    <% } %>
+  </div>
+<% }) %>
+
+<% await contentFor("sidebar", async () => { %>
+  <div class="rooms position-relative flex flex-column gap overflow-y overflow-hide-scrollbar">
+    <% for (const search of recentSearches) { %>
+      <%= linkTo(searchesPath({ q: search.query }), { class: "align-center gap room btn txt-nowrap" }, null, () => { %>
+        <span class="overflow-ellipsis">“<%= search.query %>”</span>
+      <% }) %>
+    <% } %>
+
+    <% if (recentSearches.length > 0) { %>
+      <%= await buttonTo(clearSearchesUrl(), { method: "delete", class: "btn searches__btn",
+              data: { turboConfirm: "Are you sure you want to clear your recent searches?" } }, null, () => { %>
+        <%= imageTag("broom.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Clear recent searches</span>
+      <% }) %>
+    <% } %>
+  </div>
+<% }) %>
+
+<div id="message-area" class="message-area">
+  <div class="message-area--empty min-width center">
+    <figure class="center pad">
+      <%= imageTag("search.svg", { aria: { hidden: "true" }, class: "colorize--black translucent" }) %>
+    </figure>
+  </div>
+
+  <%= await searchResultsTag(async () => { %>
+    <%= await render({ partial: "messages/message", collection: this.messages, cached: true }) %>
+  <% }) %>
+</div>
+
+<% await contentFor("footer", async () => { %>
+  <div class="composer flex align-end gap">
+    <%= linkTo(roomPath(this.returnToRoom), {
+            class: "btn flex-item-no-shrink margin-block-end", style: "view-transition-name: input-switcher; --btn-border-radius: 0.5em" }, null, () => { %>
+      <%= imageTag("arrow-left.svg", { aria: { hidden: "true" } }) %>
+      <span class="for-screen-reader">Exit search </span>
+    <% }) %>
+
+    <%= await formWith({ url: searchesPath(), class: "margin-block flex-item-grow contain flex align-center gap",
+          data: { controller: "form", action: "keydown.esc->form#cancel" } }, async (form) => { %>
+      <div class="composer__input flex align-center flex-item-grow gap full-width input input--actor min-width">
+        <%= imageTag("search.svg", { size: 20, aria: { hidden: "true" }, class: "composer__input-hint colorize--black", style: "view-transition-name: input-btn;" }) %>
+
+        <%= form.textField("q", { value: params.get("q"), class: "searches__input input flex-item-grow", role: "searchbox", aria: { label: "search" }, autofocus: true, required: true }) %>
+
+        <%= linkTo(searchesPath(), { data: { formTarget: "cancel" }, role: "button", class: "searches__reset" }, null, () => { %>
+          <%= imageTag("remove.svg", { aria: { hidden: "true" }, size: 14, class: "colorize--black" }) %>
+          <span class="for-screen-reader">Clear search field</span>
+        <% }) %>
+
+        <%= await form.button({ type: "submit", class: "btn btn--reversed flex-item-no-shrink txt-small", style: "--btn-border-radius: 0.5em" }, () => { %>
+          <%= imageTag("arrow-up.svg", { aria: { hidden: "true" } }) %>
+          <span class="for-screen-reader">Search</span>
+        <% }) %>
+      </div>
+    <% }) %>
+  </div>
+<% }) %>

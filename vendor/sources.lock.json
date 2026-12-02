@@ -1,5 +1,9 @@
 {
   "sources": {
+    "addressable": {
+      "ref": "addressable-2.10.0",
+      "sha": "a12466a0e52fe28a721564b5c51f83a092a7719f"
+    },
     "bcrypt-ruby": {
       "ref": "v3.1.20",
       "sha": "58f8afd33d8813e84706b938815bb1aa08d0b470"
@@ -7,6 +11,10 @@
     "builder": {
       "ref": "v3.3.0",
       "sha": "789896b306e36a5fe166388413b16e9323260601"
+    },
+    "campfire": {
+      "ref": "v1.5.13",
+      "sha": "32d5256ffd555cdeb5d29f3b56d8c7eefa7176d7"
     },
     "chronic": {
       "ref": "v0.10.2",
@@ -40,6 +48,10 @@
       "ref": "v1.11.1",
       "sha": "228b53ded4be3d86412b6dd62c831a7a459d9ef4"
     },
+    "geared_pagination": {
+      "ref": "v1.2.0",
+      "sha": "f3f248a7e30deab654c3825bf05e4072fdfd1be2"
+    },
     "globalid": {
       "ref": "v1.3.0",
       "sha": "a10102196ceaa9ffec3744eda857ebe421a57134"
@@ -55,6 +67,10 @@
     "jbuilder": {
       "ref": "v2.14.1",
       "sha": "38339adaa9d44ba89c0dde2a795338a886941e6f"
+    },
+    "lexxy": {
+      "ref": "v0.9.24",
+      "sha": "116d138a7f800d3114198d39cf437a2c5760b09a"
     },
     "libxml-ruby": {
       "ref": "5.0.5",
@@ -124,6 +140,10 @@
       "ref": "v1.6.2",
       "sha": "c75ed8da19c356b52d83da2627295760780d3d36"
     },
+    "platform_agent": {
+      "ref": "v1.0.1",
+      "sha": "fc4b05267986bb49ae05b109a7a2a82c74fade73"
+    },
     "raabro": {
       "ref": "v1.4.0",
       "sha": "aaf1aa27e7bfb86a63339f4ebf3938ff2e0c0258"
@@ -172,6 +192,10 @@
       "ref": "v1.7.2",
       "sha": "bac36ce7efc155383c6eb34326c0e79d6858a799"
     },
+    "rails_autolink": {
+      "ref": "v1.1.8",
+      "sha": "3d910f1e621e3fe7fd122cbca0a85b9c22c98b58"
+    },
     "rake": {
       "ref": "v13.3.0",
       "sha": "0fdacef47aa9a4140e472b0ce302a2dd09423a75"
@@ -212,6 +236,10 @@
       "ref": "v1.3.4",
       "sha": "8e34f2e4dd7716224317b635db1e5d9ed58324b1"
     },
+    "surfguard": {
+      "ref": "59e278c01a537755f22791429051891949231ead",
+      "sha": "59e278c01a537755f22791429051891949231ead"
+    },
     "thor": {
       "ref": "v1.4.0",
       "sha": "518ae0f49bb1c3dc2226607c07da74b591759ed0"
@@ -227,6 +255,10 @@
     "tzinfo-data": {
       "ref": "v1.2026.5",
       "sha": "8df8badc7bed5b6ad5b54440dd9985be8ef54121"
+    },
+    "useragent": {
+      "ref": "v0.16.11",
+      "sha": "680915aa9e271592fac15d9853da1ff5e589da06"
     },
     "vite_ruby": {
       "ref": "vite_ruby@3.11.1",

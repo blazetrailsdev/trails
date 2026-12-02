@@ -99,7 +99,7 @@ export const Subprocess = {
 
         const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 
-        await IO.popen([childEnv, "vitest", "run", file, testOpts], (child) => child.read());
+        await IO.popen([childEnv, "vitest", "run", file, testOpts], (child) => child.readAsync());
         const status = Process.lastStatus;
 
         return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];

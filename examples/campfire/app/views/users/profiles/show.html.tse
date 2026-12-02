@@ -1,0 +1,128 @@
+<% this.pageTitle = this.user.name; %>
+
+<% await contentFor("nav", async () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack() %>
+  </div>
+
+  <div class="flex-item-justify-end">
+    <%= await formWith({ url: sessionPath(), method: "delete", data: { controller: "sessions" } }, () => { %>
+      <%= hiddenFieldTag("push_subscription_endpoint", null, { data: { sessionsTarget: "pushSubscriptionEndpoint" } }) %>
+
+      <button class="btn" data-action="sessions#logout:prevent">
+        <%= imageTag("logout.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Log out</span>
+      </button>
+    <% }) %>
+  </div>
+<% }) %>
+
+<section class="panel flex flex-column gap" style="view-transition-name: avatar-<%= this.user.id %>">
+  <%= await render({ partial: "pwa/install-instructions" }) %>
+
+  <div class="align-center center avatar__form gap" data-controller="upload-preview">
+    <%= await profileFormWith(this.user, { class: "txt-medium" }, (form) => { %>
+      <label class="btn input--file">
+        <%= imageTag("camera.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <%= form.fileField("avatar", { id: "file", class: "input", accept: "image/*",
+            data: { uploadPreviewTarget: "input", action: "upload-preview#previewImage change->form#submit" } }) %>
+        <span class="for-screen-reader">Upload avatar</span>
+      </label>
+    <% }) %>
+
+    <%= await profileFormWith(this.user, {}, (form) => { %>
+      <label class="btn avatar input--file txt-xx-large">
+        <%= imageTag(freshUserAvatarPath(this.user), { aria: { hidden: "true" }, size: 300, data: { uploadPreviewTarget: "image" } }) %>
+        <%= form.fileField("avatar", { id: "file", class: "input", accept: "image/*",
+            data: { uploadPreviewTarget: "input", action: "upload-preview#previewImage change->form#submit" } }) %>
+        <span class="for-screen-reader">Avatar</span>
+      </label>
+    <% }) %>
+
+    <% if (this.user.avatar.isAttached()) { %>
+      <%= await buttonTo(userAvatarPath(this.user), { method: "delete", class: "btn btn--negative txt-small avatar__delete-btn" }, null, () => { %>
+        <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <span class="for-screen-reader">Delete avatar</span>
+      <% }) %>
+    <% } %>
+  </div>
+
+  <%= await profileFormWith(this.user, {}, async (form) => { %>
+    <div class="flex flex-column gap">
+      <div class="flex align-center gap">
+        <%= translationButton("userName") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <%= form.textField("name", { class: "input txt-large ", autocomplete: "name", placeholder: "Enter your name",
+                autofocus: true, required: true,  data: { "1p-ignore": true } }) %>
+          <%= imageTag("person.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%= translationButton("emailAddress") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <%= form.emailField("email_address", { class: "input txt-large", value: this.user.email_address, autocomplete: "username",
+                placeholder: "Enter your email address", required: false }) %>
+          <%= imageTag("email.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%= translationButton("currentPassword") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <%= form.passwordField("passwordChallenge", { class: "input txt-large", autocomplete: "current-password",
+                placeholder: "Current password", required: false, maxlength: 72 }) %>
+          <%= imageTag("password.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%= translationButton("updatePassword") %>
+
+        <label class="flex align-center gap flex-item-grow input input--actor">
+          <%= form.passwordField("password", { class: "input txt-large", autocomplete: "new-password", placeholder: "Change password",
+                required: false, maxlength: 72 }) %>
+          <%= imageTag("password.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-start gap">
+        <%= translationButton("bio") %>
+
+        <label class="flex align--center gap flex-item--grow input input--actor">
+          <%= form.textArea("bio", { class: "input txt-large", placeholder: "A few words about yourself…", maxlength: 200,
+                rows: 3, required: false }) %>
+          <%= imageTag("bio.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <%= await profileFormSubmitButton() %>
+    </div>
+  <% }) %>
+
+  <div class="margin-block pad-inline pad-block fill-shade border-radius">
+    <menu class="flex flex-column gap margin-none pad">
+      <%= await render({ partial: "users/profiles/membership", collection: this.sharedMemberships }) %>
+
+      <% if (this.directMemberships.length > 0 && this.sharedMemberships.length > 0) { %>
+        <hr class="separator full-width" style="--border-style: solid">
+      <% } %>
+
+      <%= await render({ partial: "users/profiles/membership", collection: this.directMemberships }) %>
+    </menu>
+  </div>
+
+  <%= await render("users/profiles/transfer", { user: this.user }) %>
+
+  <% if (TopLevel.Trails!.env.isDevelopment()) { %>
+    <fieldset>
+      <legend>
+        <%= imageTag("key.svg", { aria: { hidden: "true" }, size: 36, class: "colorize--black" }) %>
+      </legend>
+      <%= linkTo("Push Notifications Dev Mode", userPushSubscriptionsUrl(), { class: "btn txt-small center" }) %>
+    </fieldset>
+  <% } %>
+</section>

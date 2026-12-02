@@ -1,0 +1,25 @@
+<% const displayName = await roomDisplayName(room); %>
+<% const logo = (await Current.account())!.logo; %>
+<% await logo.load(); %>
+<% const logoAttached = logo.isAttached(); %>
+<% const bell = await render("rooms/involvements/bell", { room }); %>
+<% contentFor("nav", () => { %>
+  <%= logoAttached ? accountLogoTag() : "" %>
+
+  <%= tag().span({ class: "btn btn--reversed btn--faux room--current" }, () => { %>
+    <h1 class="room__contents txt-medium overflow-ellipsis">
+      <% if (room.isDirect()) { %>
+        <span class="for-screen-reader">Ping with</span>
+      <% } %>
+
+      <%= displayName %>
+    </h1>
+  <% }) %>
+
+  <%= linkToEditRoom(room, () => { %>
+    <%= imageTag("menu-dots-horizontal.svg", { size: 20, aria: { hidden: "true" } }) %>
+    <span class="for-screen-reader">Settings for this <%= room.isDirect() ? "Ping" : "room" %></span>
+  <% }) %>
+
+  <%= bell %>
+<% }) %>

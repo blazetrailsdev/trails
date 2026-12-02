@@ -435,9 +435,10 @@ export function toggle<T extends AttributeIO>(this: T, attribute: string): T {
 export async function incrementBang<T extends CounterBangRecord>(
   this: T & { increment(attribute: string, by?: number): T },
   attribute: string,
-  by: number = 1,
+  by: number | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ) {
+  if (typeof by === "object") [options, by] = [by, 1];
   if (attribute === undefined) {
     throw new ArgumentError("wrong number of arguments (given 0, expected 1..3)");
   }
@@ -454,7 +455,13 @@ export async function decrementBang<
   T extends CounterBangRecord & {
     incrementBang(a: string, b?: number, o?: { touch?: TouchOption }): Promise<T>;
   },
->(this: T, attribute: string, by: number = 1, options: { touch?: TouchOption } = {}): Promise<T> {
+>(
+  this: T,
+  attribute: string,
+  by: number | { touch?: TouchOption } = 1,
+  options: { touch?: TouchOption } = {},
+): Promise<T> {
+  if (typeof by === "object") [options, by] = [by, 1];
   return this.incrementBang(attribute, -by, options);
 }
 

@@ -61,3 +61,10 @@ export class Engine extends TrailsEngine {
     });
   }
 }
+
+type ViteTagHelpers = typeof TagHelpers;
+
+declare module "@blazetrails/actionview" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `include(ActionView::Base, ViteTrails::TagHelpers)` in the `vite_trails.helper` initializer; the merge is how it surfaces on the type side.
+  interface Base extends ViteTagHelpers {}
+}
