@@ -1,13 +1,10 @@
 import { include, inquiry, type StringInquirer } from "@blazetrails/activesupport";
-import {
-  Errno,
-  IO,
-  rbObjId,
-  NotImplementedError,
-  type PipeIO,
-  Thread,
-  classModule,
-} from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { IO, type PipeIO } from "@blazetrails/ruby-compat/io";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbObjId } from "@blazetrails/ruby-compat/object";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { SolidQueue } from "../solid-queue.js";
 import { Timer } from "../timer.js";
 import { Supervised } from "./supervised.js";

@@ -4,14 +4,9 @@ import {
   NotificationEvent as Event,
   type Logger,
 } from "@blazetrails/activesupport";
-import {
-  rbInspect,
-  rbModName,
-  rbObjAsString,
-  rbObjClass,
-  round,
-  slice,
-} from "@blazetrails/ruby-compat";
+import { slice } from "@blazetrails/ruby-compat/hash";
+import { round } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbModName, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { SolidQueue } from "./solid-queue.js";
 import { VERSION } from "./version.js";
 

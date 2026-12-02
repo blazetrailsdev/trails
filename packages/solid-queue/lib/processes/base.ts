@@ -1,5 +1,8 @@
 import { demodulize, include } from "@blazetrails/activesupport";
-import { Process, SecureRandom, Socket, rbModName } from "@blazetrails/ruby-compat";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { Socket } from "@blazetrails/ruby-compat/socket";
 import { AppExecutor } from "../app-executor.js";
 import { Callbacks, type ClassMethods as CallbacksClassMethods } from "./callbacks.js";
 import { Procline } from "./procline.js";

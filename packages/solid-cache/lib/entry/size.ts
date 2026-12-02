@@ -1,5 +1,5 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Relation } from "@blazetrails/activerecord";
 import type { Entry } from "../entry.js";
 import { SolidCache } from "../solid-cache.js";

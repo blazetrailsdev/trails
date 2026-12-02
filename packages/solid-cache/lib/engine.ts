@@ -1,5 +1,8 @@
 import { deprecator, OrderedOptions, TopLevel } from "@blazetrails/activesupport";
-import { constSet, env, File, Pathname } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import type { Application } from "@blazetrails/trailties";
 import { Configuration } from "./configuration.js";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";

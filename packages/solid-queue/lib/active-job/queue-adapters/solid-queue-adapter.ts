@@ -1,4 +1,4 @@
-import { constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { QueueAdapters } from "@blazetrails/activejob";
 import { classAttribute } from "@blazetrails/activesupport";
 

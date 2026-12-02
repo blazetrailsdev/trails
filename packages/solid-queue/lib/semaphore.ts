@@ -1,7 +1,8 @@
 import { SolidQueue } from "./solid-queue.js";
 import { RecordNotUnique, type Relation } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
-import { constSet, Range } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Record } from "./record.js";
 import type { Job } from "./job.js";
 

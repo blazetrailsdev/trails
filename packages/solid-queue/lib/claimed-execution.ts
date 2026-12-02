@@ -1,15 +1,12 @@
 import { type Base, type Relation } from "@blazetrails/activerecord";
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
-import {
-  StandardError,
-  Struct,
-  constSet,
-  excBacktrace,
-  excSetBacktrace,
-  excSetupMessage,
-  rbFArray,
-  rbModName,
-} from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Execution, UndiscardableError } from "./execution.js";
 import { SolidQueue } from "./solid-queue.js";
 import { UnrecoverableError } from "./processes/unrecoverable-error.js";

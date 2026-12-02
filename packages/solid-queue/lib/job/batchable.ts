@@ -1,7 +1,7 @@
 import { Concern, extend, isPresent } from "@blazetrails/activesupport";
 import { ActiveRecordError, type Base } from "@blazetrails/activerecord";
 import type { Time } from "@blazetrails/date";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidQueue } from "../solid-queue.js";
 import type { Job } from "../job.js";
 import type { BatchExecution } from "../batch-execution.js";

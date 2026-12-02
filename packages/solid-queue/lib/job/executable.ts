@@ -1,7 +1,9 @@
 import { Concern, extend, include, indexBy, isPresent } from "@blazetrails/activesupport";
 import type { Base, Relation } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
-import { classModule, type Hash, sortBy } from "@blazetrails/ruby-compat";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { SolidQueue } from "../solid-queue.js";
 import type { Job } from "../job.js";
 import type { Execution } from "../execution.js";

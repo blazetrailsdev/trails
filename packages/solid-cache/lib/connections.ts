@@ -1,5 +1,6 @@
 import { isPresent, pluralize } from "@blazetrails/activesupport";
-import { ArgumentError, constSet } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Sharded } from "./connections/sharded.js";
 import { Single } from "./connections/single.js";
 import { Unmanaged } from "./connections/unmanaged.js";

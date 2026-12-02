@@ -1,12 +1,10 @@
 import { camelize, demodulize, include, underscore } from "@blazetrails/activesupport";
-import {
-  Mutex,
-  NotImplementedError,
-  RuntimeError,
-  type Thread,
-  constGet,
-  rbModName,
-} from "@blazetrails/ruby-compat";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import type { Thread } from "@blazetrails/ruby-compat/thread";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { AppExecutor } from "./app-executor.js";
 import type { ClaimedExecution } from "./claimed-execution.js";
 import { UnrecoverableError } from "./processes/unrecoverable-error.js";

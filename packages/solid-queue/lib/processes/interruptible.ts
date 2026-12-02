@@ -1,4 +1,5 @@
-import { Queue, RuntimeError } from "@blazetrails/ruby-compat";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { include, type Duration } from "@blazetrails/activesupport";
 import { AppExecutor } from "../app-executor.js";
 

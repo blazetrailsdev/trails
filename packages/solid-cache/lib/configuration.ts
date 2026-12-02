@@ -1,7 +1,8 @@
 import { Encryptor, type EncryptsOptions } from "@blazetrails/activerecord/encryption";
 import { MessagePackMessageSerializer } from "@blazetrails/activerecord/encryption/message-pack-message-serializer";
 import { isPresent } from "@blazetrails/activesupport";
-import { ArgumentError, rbFArray } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 
 type ConnectsTo = { shards?: Record<string, Record<string, string>> } & Record<string, unknown>;
 

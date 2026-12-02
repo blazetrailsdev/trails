@@ -1,6 +1,8 @@
 import type { PrimaryKeyValue } from "@blazetrails/activerecord";
 import { include } from "@blazetrails/activesupport";
-import { CancelledOperationError, Mutex, ScheduledTask, rbFArray } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { CancelledOperationError, ScheduledTask } from "@blazetrails/ruby-compat/scheduled-task";
 import { AppExecutor } from "../app-executor.js";
 import { RecurringTask } from "../recurring-task.js";
 import { Time } from "@blazetrails/date";

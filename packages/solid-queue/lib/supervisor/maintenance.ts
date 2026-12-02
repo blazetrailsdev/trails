@@ -1,5 +1,7 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import { StandardError, TimerTask, classModule } from "@blazetrails/ruby-compat";
+import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ClaimedExecution } from "../claimed-execution.js";
 import { Process } from "../process.js";
 import { ProcessMissingError } from "../processes/process-missing-error.js";

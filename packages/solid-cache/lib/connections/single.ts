@@ -1,4 +1,4 @@
-import { toEnum, type Enumerator } from "@blazetrails/ruby-compat";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Record } from "../record.js";
 
 export class Single {

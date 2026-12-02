@@ -2,7 +2,9 @@ import { include, onLoad, OrderedOptions, TopLevel } from "@blazetrails/activesu
 import { Record } from "./record.js";
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
 import { BatchId } from "./active-job/batch-id.js";
-import { File, rbFLoad, rbFSend } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { ConcurrencyControls } from "./active-job/concurrency-controls.js";
 import { Base } from "./processes/base.js";

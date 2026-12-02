@@ -7,7 +7,7 @@ import {
   StatementTimeout,
 } from "@blazetrails/activerecord";
 import { ActiveSupport } from "@blazetrails/activesupport";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { SolidCache } from "../solid-cache.js";
 import type { StoreHost } from "../store.js";
 

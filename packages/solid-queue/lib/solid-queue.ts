@@ -11,7 +11,9 @@ import {
   TimeZone,
   type Duration,
 } from "@blazetrails/activesupport";
-import { STDOUT, TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { nextMajorVersion } from "./version.js";
 
@@ -108,8 +110,8 @@ export const SolidQueue = {
     channel: string,
     options: Record<string, unknown> = {},
     block?: (payload: Record<string, unknown>) => T,
-  ): T extends undefined ? void : T {
-    return Notifications.instrument(`${channel}.solid_queue`, options, block) as never;
+  ): ReturnType<typeof Notifications.instrument<T>> {
+    return Notifications.instrument(`${channel}.solid_queue`, options, block);
   },
 } as {
   name: string;
@@ -179,7 +181,7 @@ export const SolidQueue = {
     channel: string,
     options?: Record<string, unknown>,
     block?: (payload: Record<string, unknown>) => T,
-  ): T extends undefined ? void : T;
+  ): ReturnType<typeof Notifications.instrument<T>>;
 };
 
 mattrAccessor.call(SolidQueue, "logger", { default: SolidQueue.DEFAULT_LOGGER });

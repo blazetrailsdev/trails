@@ -1,4 +1,4 @@
-import { constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Base } from "@blazetrails/activejob";
 import { Message } from "./message.js";
 import { SolidCable } from "./solid-cable.js";

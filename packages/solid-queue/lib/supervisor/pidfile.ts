@@ -1,4 +1,8 @@
-import { Errno, File, FileUtils, Process, abort } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { abort } from "@blazetrails/ruby-compat/process-adapter";
 
 export class Pidfile {
   /** @internal */

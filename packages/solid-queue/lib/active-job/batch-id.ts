@@ -1,6 +1,7 @@
 import { ActiveJob } from "@blazetrails/activejob";
 import { Concern, extend } from "@blazetrails/activesupport";
-import { rbCallSuper, rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
 import { SolidQueue } from "../solid-queue.js";
 import type { Batch } from "../batch.js";
 

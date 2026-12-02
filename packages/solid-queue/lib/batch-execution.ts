@@ -1,5 +1,7 @@
 import type { Base, Relation } from "@blazetrails/activerecord";
-import { StandardError, constSet, toI } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Execution } from "./execution.js";
 import { SolidQueue } from "./solid-queue.js";
 import type { Job } from "./job.js";

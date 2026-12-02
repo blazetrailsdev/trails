@@ -1,6 +1,6 @@
 import { Concern, extend } from "@blazetrails/activesupport";
 import { RecordNotUnique, type Relation } from "@blazetrails/activerecord";
-import { classModule } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Job } from "../job.js";
 import { FailedExecution } from "../failed-execution.js";
 

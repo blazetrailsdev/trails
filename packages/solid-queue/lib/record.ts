@@ -1,4 +1,4 @@
-import { constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { include, runLoadHooks } from "@blazetrails/activesupport";
 import { Base, type Relation } from "@blazetrails/activerecord";
 import { sql } from "@blazetrails/arel";
