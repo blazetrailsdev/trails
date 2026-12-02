@@ -12,6 +12,10 @@ import * as fs from "node:fs";
 import * as ts from "typescript/unstable/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import {
+  classKey,
+  collectBaseDescendants,
+} from "../type-virtualization/transitive-extends-walker.js";
+import {
   virtualize,
   missingTables,
   type ModelTable,
@@ -334,7 +338,13 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaColumnsByTable = loadSchemaColumns(args);
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
+  const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
+  const superKeys =
+    configPath === undefined ? undefined : collectBaseDescendants(configPath).superKeys;
   const { text: virtualized } = virtualize(text, resolved, {
+    isModelClass: (cls) =>
+      cls.name !== undefined && superKeys?.has(classKey(resolved, cls.name.text)) === true,
+    modelSuperKeys: superKeys,
     schemaColumnsByTable,
     schemaScopes,
     onModel: reporter.onModel,

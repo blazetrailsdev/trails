@@ -1,16 +1,16 @@
 import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
-import { walk, type ClassInfo } from "./walker.js";
+import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 
 export function resolveAutoImports(
   originalText: string,
   fileName: string,
   modelRegistry: ReadonlyMap<string, string>,
-  baseNames?: readonly string[],
+  options: WalkOptions,
 ): string[] {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
-  const classes = walk(sf, { baseNames });
+  const classes = walk(sf, options);
 
   const neededNames = new Set<string>();
   for (const info of classes) {

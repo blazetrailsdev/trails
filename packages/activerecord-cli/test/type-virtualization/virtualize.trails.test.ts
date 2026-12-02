@@ -4,12 +4,35 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  virtualize,
+  virtualize as virtualizeModels,
   remapLine,
   missingTables,
   type ModelTable,
+  type VirtualizeOptions,
+  type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
+
+function virtualize(
+  text: string,
+  fileName: string,
+  { baseNames = ["Base"], ...options }: Partial<VirtualizeOptions> & { baseNames?: string[] } = {},
+): VirtualizeResult {
+  return virtualizeModels(text, fileName, {
+    isModelClass: (cls) =>
+      (cls.heritageClauses ?? []).some(
+        (clause) =>
+          clause.token === ts.SyntaxKind.ExtendsKeyword &&
+          clause.types.some(
+            (t) =>
+              ts.isExpressionWithTypeArguments(t) &&
+              ts.isIdentifier(t.expression) &&
+              baseNames.includes(t.expression.text),
+          ),
+      ),
+    ...options,
+  });
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(HERE, "fixtures");
@@ -1296,14 +1319,17 @@ describe("virtualize — aliasAttribute", () => {
 describe("schema scopes and non-model bases", () => {
   const scoped = new Map([["StatsSyncRecord", { pull_requests: { title: "string" } }]]);
 
-  test("does not treat a class extending ActiveJob's Base as a model", () => {
-    const source = `import { Base } from "@blazetrails/activejob";\nexport class ApplicationJob extends Base {}\n`;
+  test("takes its model classes from the caller, not from the name Base", () => {
+    const source = `import { Base } from "./base.js";\nexport class Post extends Record {}\nexport class Plain extends Base {}\n`;
     const seen: string[] = [];
-    virtualize(source, "app/jobs/application-job.ts", {
-      schemaColumnsByTable: { users: { name: "string" } },
+    const { text } = virtualize(source, "app/models/post.ts", {
+      isModelClass: (cls) => cls.name?.text === "Post",
+      schemaColumnsByTable: { posts: { title: "string" }, plains: { name: "string" } },
       onModel: (m) => seen.push(m.className),
     });
-    expect(seen).toEqual([]);
+    expect(seen).toEqual(["Post"]);
+    expect(text).toContain("get title()");
+    expect(text).not.toContain("get name()");
   });
 
   test("applies a scoped schema to a descendant of its base, across files", () => {

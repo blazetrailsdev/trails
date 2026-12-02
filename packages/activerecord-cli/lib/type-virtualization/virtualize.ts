@@ -1,8 +1,14 @@
 import * as ts from "./ts-ast.js";
-import { walk, findIncludeCalls, type WalkOptions, type ClassInfo } from "./walker.js";
+import {
+  walk,
+  findIncludeCalls,
+  isActiveRecordBaseFile,
+  type WalkOptions,
+  type ClassInfo,
+} from "./walker.js";
 import { pluralize, underscore } from "@blazetrails/activesupport";
 import { synthesizeDeclares } from "./synthesize.js";
-import { classKey, classKeyName } from "./transitive-extends-walker.js";
+import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
 const INCLUDED_IMPORT_LINE = `import type { Included as ${INCLUDED_ALIAS} } from "@blazetrails/activesupport";`;
@@ -78,7 +84,11 @@ export function missingTables(
   for (const m of models) {
     if (m.abstract || m.optedOut) continue;
     const base = baseClassOf(m, parentOf);
-    if (base.superName && !parentOf(base) && !rootNames.has(base.superName)) continue;
+    const rooted =
+      base.superKey === undefined
+        ? base.superName !== undefined && rootNames.has(base.superName)
+        : isActiveRecordBaseFile(classKeyFile(base.superKey));
+    if (base.superName && !parentOf(base) && !rooted) continue;
     if (base !== m && base.optedOut) continue;
     if (m.dynamicTableName || base.dynamicTableName) continue;
     const tableName = m.tableName ?? base.tableName ?? pluralize(underscore(base.className));
@@ -126,7 +136,7 @@ function baseClassOf(
 export function virtualize(
   originalText: string,
   fileName: string,
-  options: VirtualizeOptions = {},
+  options: VirtualizeOptions,
 ): VirtualizeResult {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, options);
