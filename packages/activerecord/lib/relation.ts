@@ -507,6 +507,8 @@ export class Relation<T extends Base, G extends boolean = false> {
    * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
    * @inventedArm loadSerializedAttributes — PERMANENT
+   * @inventedArm ensureSchemaLoaded — PERMANENT
+   * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
   loadAsync(): Relation<T, G> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
