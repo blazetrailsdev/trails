@@ -39,7 +39,7 @@ FIXTURES["packages/ruby-compat/lib/bare-ref.ts"] = {
 const TAG = "@inlinedFrom ActiveModel::API#initialize";
 
 FIXTURES["packages/activerecord/lib/tagged.ts"] = {
-  input: `/**\n * ${TAG} rails/v7.1.0/activemodel/lib/active_model/api.rb:80-84\n */\n`,
+  input: `/**\n * ${TAG} rails/v0.0.0/activemodel/lib/active_model/api.rb:80-84\n */\n`,
   recited: `/**\n * ${TAG} rails/${rails}/activemodel/lib/active_model/api.rb:80-84\n */\n`,
 };
 

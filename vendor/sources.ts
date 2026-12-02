@@ -320,8 +320,8 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/rack/rack-test.git",
       // vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41 declares
-      // `add_dependency "rack-test", ">= 0.6.3"`, resolved to 2.2.0 by
-      // vendor/rails/v8.0.5.2/Gemfile.lock:453.
+      // `add_dependency "rack-test", ">= 0.6.3"`;
+      // vendor/rails/v8.0.5.2/Gemfile.lock:453 resolves rack-test (2.2.0).
       ref: "v2.2.0",
     },
     packages: [
@@ -414,8 +414,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/bcrypt-ruby/bcrypt-ruby.git",
-      // vendor/rails/v8.0.5.2/Gemfile:35 declares `gem "bcrypt", "~> 3.1.11"`,
-      // resolved to 3.1.20 by vendor/rails/v8.0.5.2/Gemfile.lock:149.
+      // vendor/rails/v8.0.5.2/Gemfile:35 declares `gem "bcrypt", "~> 3.1.11"`;
+      // vendor/rails/v8.0.5.2/Gemfile.lock:149 resolves bcrypt (3.1.20).
       ref: "v3.1.20",
     },
     packages: [
@@ -704,7 +704,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/rails-dom-testing.git",
-      // vendor/rails/v8.0.5.2/Gemfile.lock:457; a read-anchor only, like minitest.
+      // vendor/rails/v8.0.5.2/Gemfile.lock:457 resolves rails-dom-testing (2.3.0); a
+      // read-anchor only, like minitest.
       ref: "v2.3.0",
     },
     packages: [
@@ -722,8 +723,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/sparklemotion/nokogiri.git",
-      // vendor/rails/v8.0.5.2/Gemfile.lock:399; a read-anchor for
-      // packages/nokogiri, like rails-dom-testing.
+      // vendor/rails/v8.0.5.2/Gemfile.lock:399 resolves nokogiri (1.19.7); a read-anchor
+      // for packages/nokogiri, like rails-dom-testing.
       ref: "v1.19.7",
     },
     packages: [
@@ -1235,7 +1236,8 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/ruby/net-protocol.git",
       // vendor/net-smtp/v0.5.1/net-smtp.gemspec:30 declares an unbounded
-      // `net-protocol`; vendor/rails/v8.0.5.2/Gemfile.lock:389 resolves 0.2.2.
+      // `net-protocol`; vendor/rails/v8.0.5.2/Gemfile.lock:389 resolves
+      // net-protocol (0.2.2).
       ref: "v0.2.2",
     },
     packages: [],

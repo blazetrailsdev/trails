@@ -124,6 +124,12 @@ export const NOT_EXERCISED: {
     predictor: "schema",
   },
   {
+    name: "Gemfile.lock citations",
+    covers: ["scripts/vendor-lock-citations"],
+    reason: "reads the active version directory's Gemfile.lock against vendor/sources.ts",
+    predictor: "lockCitations",
+  },
+  {
     name: "Mail parsers regeneration check",
     covers: ["pnpm mail:parsers"],
     reason: "TS-side only",

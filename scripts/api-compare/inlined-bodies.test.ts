@@ -8,6 +8,7 @@ import type {
 } from "@blazetrails/parity/types";
 import { dropWeakCalls, significantMissingCalls } from "./compare.js";
 import { compareArms, type SkeletonRow } from "./report-arms.js";
+import { activeVersion, SOURCES } from "../../vendor/sources.js";
 import {
   blockRidesZsuper,
   inlinedHookBody,
@@ -25,6 +26,8 @@ import {
   taggedBodies,
   uncomparedInlinedTags,
 } from "./inlined-bodies.js";
+
+const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 
 const site = (name: string, args: string[] = []): CallSite => ({ name, args, flags: [] });
 
@@ -186,7 +189,7 @@ describe("same-file module bodies join by convention", () => {
             [
               {
                 ...api,
-                vendorFile: "rails/v8.0.5.2/activemodel/lib/active_model/api.rb",
+                vendorFile: `${RAILS}/activemodel/lib/active_model/api.rb`,
                 line: 80,
                 endLine: 84,
               },
@@ -294,7 +297,7 @@ describe("same-file module bodies join by convention", () => {
       name: "save",
       line: 360,
       endLine: 362,
-      vendorFile: "rails/v8.0.5.2/activerecord/lib/active_record/transactions.rb",
+      vendorFile: `${RAILS}/activerecord/lib/active_record/transactions.rb`,
     });
     const manifest = {
       packages: {
@@ -529,7 +532,7 @@ describe("a module hook is credited through the tag on an includer's constructor
   const def = (name: string) => ({
     ...body([]),
     name,
-    vendorFile: "rails/v8.0.5.2/x.rb",
+    vendorFile: `${RAILS}/x.rb`,
     line: 1,
     endLine: 2,
   });

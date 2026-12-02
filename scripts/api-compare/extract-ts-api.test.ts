@@ -37,6 +37,9 @@ import { overlappingSubDirs, packageSrcDir } from "./config.js";
 import { COMPARED_TS_FILES, walkTsFilesSync } from "./ts-file-walk.js";
 import { EXTERNAL_DECL_FILE } from "@blazetrails/parity/types";
 import type { CallSite, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
+import { activeVersion, SOURCES } from "../../vendor/sources.js";
+
+const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
 
 const VIRTUAL = "virtual.ts";
 
@@ -9037,10 +9040,8 @@ describe("staticClassExpressions", () => {
 });
 
 describe("extractClass — @inlinedFrom on a constructor", () => {
-  const api =
-    "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84";
-  const core =
-    "ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482";
+  const api = `ActiveModel::API#initialize ${RAILS}/activemodel/lib/active_model/api.rb:80-84`;
+  const core = `ActiveRecord::Core#initialize ${RAILS}/activerecord/lib/active_record/core.rb:471-482`;
 
   it("registers the one-line form", () => {
     const [ctor] = extractFromSource(
@@ -9073,11 +9074,9 @@ describe("extractClass — @inlinedFrom on a constructor", () => {
 });
 
 describe("extractClass — @inlinedFrom on a static async new", () => {
-  const api =
-    "ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84";
+  const api = `ActiveModel::API#initialize ${RAILS}/activemodel/lib/active_model/api.rb:80-84`;
 
-  const NEW =
-    "ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78";
+  const NEW = `ActiveRecord::Inheritance::ClassMethods#new ${RAILS}/activerecord/lib/active_record/inheritance.rb:56-78`;
 
   it("folds static new into a protected constructor at its new this(...) call", () => {
     const info = extractFromSource(
