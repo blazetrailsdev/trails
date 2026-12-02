@@ -1,17 +1,15 @@
 import { Concern, classAttribute, extend } from "@blazetrails/activesupport";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
+import { defineModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  block,
-  ArgumentError,
-  defineModule,
-  fetch,
   rbCNumeric,
   rbCSymbol,
   rbFSend,
   rbInspect,
   rbObjClass,
-  rbObjIsKindOf,
   rbObjIsProc,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
 
 type Callback = (this: unknown) => unknown;
 type PeriodicTimer = [Callback, { every: unknown }];

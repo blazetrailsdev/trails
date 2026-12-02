@@ -8,16 +8,14 @@ import {
   tryCall,
   underscore,
 } from "@blazetrails/activesupport";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { classModule, rbCModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  ArgumentError,
-  classModule,
-  rbCModule,
   rbClassSuperclass,
   rbModName,
   rbObjClass,
-  rbObjIsKindOf,
   rbObjRespondTo,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
 import { ActiveJob, QueueAdapters } from "./namespaces.js";
 
 interface QueueAdapterClass {

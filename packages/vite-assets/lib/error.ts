@@ -1,4 +1,4 @@
-import { StandardError } from "@blazetrails/ruby-compat";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 const TROUBLESHOOTING = `Visit the Troubleshooting guide for more information:
   https://vite-ruby.netlify.app/guide/troubleshooting.html#troubleshooting

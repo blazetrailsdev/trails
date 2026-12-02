@@ -1,14 +1,14 @@
 import { Concern, classAttribute, extend, underscore } from "@blazetrails/activesupport";
+import { filterMap } from "@blazetrails/ruby-compat/enumerable";
+import { defineModule } from "@blazetrails/ruby-compat/include";
 import {
-  Set,
-  defineModule,
   rbModAttrReader,
   rbModAttrWriter,
   rbObjIvarGet,
   rbObjRespondTo,
   toS,
-  filterMap,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 
 interface IdentificationClass {
   prototype: object;

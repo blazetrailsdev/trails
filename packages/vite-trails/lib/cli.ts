@@ -1,12 +1,9 @@
-import {
-  defineModule,
-  Dir,
-  File,
-  Pathname,
-  rbCallSuper,
-  rbFRequireFile,
-  stderr as $stderr,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { defineModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { stderr as $stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import type { Config } from "@blazetrails/vite-assets/config.js";
 import { CLI as ViteAssetsCLI } from "@blazetrails/vite-assets/cli.js";

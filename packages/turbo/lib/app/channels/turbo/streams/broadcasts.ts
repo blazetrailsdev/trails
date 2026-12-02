@@ -6,7 +6,9 @@ import {
   isPresent,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
-import { TopLevel, constGet, include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Turbo } from "../../../../turbo-trails.js";
 import { ActionHelper } from "../../../helpers/turbo/streams/action-helper.js";
 import { ThreadDebouncer } from "../../../models/turbo/thread-debouncer.js";

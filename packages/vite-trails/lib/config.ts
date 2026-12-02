@@ -1,5 +1,6 @@
 import { TopLevel } from "@blazetrails/activesupport";
-import { Dir, prepend, rbCallSuper } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Config as ViteAssetsConfig } from "@blazetrails/vite-assets";
 import "@blazetrails/trailties";
 import { ViteTrails } from "./vite-trails.js";

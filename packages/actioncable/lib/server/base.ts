@@ -1,5 +1,6 @@
 import { cattrAccessor, include, runLoadHooks, type Included } from "@blazetrails/activesupport";
-import { Monitor, rbDeclareIvar } from "@blazetrails/ruby-compat";
+import { Monitor } from "@blazetrails/ruby-compat/monitor";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { INTERNAL } from "../action-cable.js";
 import { Server } from "../namespaces.js";
 import { StreamEventLoop } from "../connection/stream-event-loop.js";

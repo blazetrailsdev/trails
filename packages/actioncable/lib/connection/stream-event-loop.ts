@@ -1,4 +1,7 @@
-import { Thread, ThreadPoolExecutor, TimerTask, rbDeclareIvar } from "@blazetrails/ruby-compat";
+import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 
 interface Io {
   waitReadable(): Promise<unknown>;

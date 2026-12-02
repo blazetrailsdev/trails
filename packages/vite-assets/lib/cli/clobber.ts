@@ -1,4 +1,4 @@
-import { env as ENV } from "@blazetrails/ruby-compat";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { ViteAssets } from "../vite-assets.js";
 import { Command } from "./command.js";
 

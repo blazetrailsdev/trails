@@ -1,4 +1,5 @@
-import { NotImplementedError, Process } from "@blazetrails/ruby-compat";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { Process } from "@blazetrails/ruby-compat/process";
 
 export interface AdapterServer {
   logger: unknown;

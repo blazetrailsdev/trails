@@ -1,5 +1,6 @@
 import Driver from "websocket-driver";
-import { ArgumentError, rbDeclareIvar } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Stream } from "./stream.js";
 
 type Env = Record<string, unknown>;

@@ -1,4 +1,5 @@
-import { RuntimeError, defineModule } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActionCable } from "../namespaces.js";
 import type { Base as Server } from "../server/base.js";
 

@@ -1,12 +1,8 @@
 import { ActiveSupportJSON, Concern, extend } from "@blazetrails/activesupport";
-import {
-  aryDelete,
-  defineModule,
-  hashDelete,
-  isPlainHash,
-  rbModName,
-  rbObjClass,
-} from "@blazetrails/ruby-compat";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { isPlainHash, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 
 export type Handler = (message: unknown) => unknown;
 

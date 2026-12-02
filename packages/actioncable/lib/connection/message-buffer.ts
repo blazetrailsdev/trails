@@ -1,4 +1,4 @@
-import { rbObjClassname } from "@blazetrails/ruby-compat";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 interface MessageBufferConnection {
   logger: { error(message: string): unknown };

@@ -1,4 +1,5 @@
-import { ArgumentError, File } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
 import { exec } from "@blazetrails/ruby-compat/process-adapter";
 import { ViteAssets } from "../vite-assets.js";
 import { Vite } from "./vite.js";

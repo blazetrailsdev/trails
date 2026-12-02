@@ -1,13 +1,10 @@
-import {
-  Digest,
-  Dir,
-  File,
-  FileUtils,
-  getFs,
-  type FsStatResult,
-  type Pathname,
-  type Process,
-} from "@blazetrails/ruby-compat";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { type FsStatResult, getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+import type { Process } from "@blazetrails/ruby-compat/process";
 import { Build, type BuildAttrs } from "./build.js";
 import type { Config } from "./config.js";
 import type { ViteAssets } from "./vite-assets.js";

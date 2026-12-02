@@ -1,4 +1,4 @@
-import { defineModule } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
 
 interface Connection {
   beat(): unknown;

@@ -1,4 +1,8 @@
-import { EOFError, Errno, Mutex, Queue, rbDeclareIvar } from "@blazetrails/ruby-compat";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
+import { Queue } from "@blazetrails/ruby-compat/queue";
 
 type Data = string | Uint8Array;
 

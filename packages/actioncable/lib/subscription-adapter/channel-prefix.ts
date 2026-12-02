@@ -1,4 +1,4 @@
-import { defineModule, rbCallSuper } from "@blazetrails/ruby-compat";
+import { defineModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 interface ChannelPrefixHost {
   server: { config: { cable: Record<string, unknown> } };

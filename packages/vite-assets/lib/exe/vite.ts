@@ -1,4 +1,4 @@
-import { env as ENV, rbArgv, setEnv } from "@blazetrails/ruby-compat";
+import { env as ENV, rbArgv, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 
 if (!ENV["TRAILS_ENV"]) setEnv("TRAILS_ENV", ENV["RACK_ENV"]);
 

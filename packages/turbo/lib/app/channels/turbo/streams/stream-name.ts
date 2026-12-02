@@ -1,5 +1,5 @@
 import { toParam, tryCall } from "@blazetrails/activesupport";
-import { hashAref } from "@blazetrails/ruby-compat";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { Turbo } from "../../../../turbo-trails.js";
 
 type ClassMethodsHost = {

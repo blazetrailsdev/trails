@@ -4,7 +4,7 @@ import {
   extend,
   type FilterListEntry,
 } from "@blazetrails/activesupport";
-import { defineModule, include } from "@blazetrails/ruby-compat";
+import { defineModule, include } from "@blazetrails/ruby-compat/include";
 
 interface CallbacksClass {
   defineCallbacks(...names: Array<string | Record<string, unknown>>): void;
