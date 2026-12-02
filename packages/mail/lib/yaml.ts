@@ -1,4 +1,4 @@
-import { rbObjClass } from "@blazetrails/ruby-compat";
+import { rbObjClass } from "@blazetrails/ruby-compat/object";
 import { YAML as RubyYAML } from "@blazetrails/ruby-compat/yaml";
 import { Body } from "./body.js";
 import { Mail } from "./mail.js";

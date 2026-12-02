@@ -2,7 +2,9 @@ import { Encodings } from "../encodings.js";
 import { AddressListsParser } from "../parsers/address-lists-parser.js";
 import * as Constants from "../constants.js";
 import { Utilities } from "../utilities.js";
-import { rbInspect, rbObjDup, rbObjId, strip } from "@blazetrails/ruby-compat";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 
 export class Address {
   /** @internal */

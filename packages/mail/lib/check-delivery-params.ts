@@ -1,4 +1,6 @@
-import { ArgumentError, rbFArray, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Mail } from "./mail.js";
 import type { Message } from "./message.js";
 import { SmtpEnvelope } from "./smtp-envelope.js";

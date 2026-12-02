@@ -1,4 +1,6 @@
-import { ArgumentError, toI, TopLevel } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Configuration } from "../../configuration.js";
 import { Mail } from "../../mail.js";
 import type { Message } from "../../message.js";
@@ -34,7 +36,7 @@ interface NetIMAPClass {
   encodeUtf7(s: string): string;
 }
 
-declare module "@blazetrails/ruby-compat" {
+declare module "@blazetrails/ruby-compat/net/protocol" {
   interface NetModule {
     /** @noRailsEquivalent PERMANENT */
     IMAP?: NetIMAPClass;

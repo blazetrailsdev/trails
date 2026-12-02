@@ -1,10 +1,7 @@
 import { Address, Message, type AddressList } from "@blazetrails/mail";
-import {
-  rbFArray,
-  rbObjAsString,
-  rbObjRespondTo,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 declare module "@blazetrails/mail/message" {
   interface Message {

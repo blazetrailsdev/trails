@@ -4,7 +4,7 @@ import {
   extend,
   type FilterListEntry,
 } from "@blazetrails/activesupport";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { ActionMailer } from "./namespaces.js";
 
 interface CallbacksClass {

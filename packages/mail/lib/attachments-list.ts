@@ -1,4 +1,8 @@
-import { flatten, IndexError, isPlainHash, RuntimeError, IO } from "@blazetrails/ruby-compat";
+import { flatten } from "@blazetrails/ruby-compat/array";
+import { IndexError } from "@blazetrails/ruby-compat/index-error";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { type Info, MiniMime } from "@blazetrails/mini-mime";
 import { Encodings } from "./encodings.js";
 import { Mail } from "./mail.js";

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import rule, { ENROLLED, enrolledPackage } from "./no-bare-ruby-compat-import.mjs";
 
 const LIB = "packages/activerecord/lib/relation.ts";
-const UNENROLLED = "packages/mail/lib/message.ts";
+const UNENROLLED = "packages/unenrolled/lib/message.ts";
 
 const tester = new RuleTester({
   languageOptions: {
@@ -81,7 +81,7 @@ tester.run("no-bare-ruby-compat-import", rule, {
     },
     {
       filename: UNENROLLED,
-      options: [["mail"]],
+      options: [["unenrolled"]],
       code: 'import { rbFSend } from "@blazetrails/ruby-compat";',
       errors: [{ messageId: "bare" }],
     },
@@ -92,7 +92,7 @@ describe("no-bare-ruby-compat-import enrollment", () => {
   it("names the package whose lib holds the file", () => {
     expect(enrolledPackage("/repo/packages/arel/lib/nodes/node.ts")).toBe("arel");
     expect(enrolledPackage("packages/arel/test/nodes/node.test.ts")).toBeNull();
-    expect(enrolledPackage("packages/mail/lib/message.ts")).toBeNull();
+    expect(enrolledPackage("packages/unenrolled/lib/message.ts")).toBeNull();
   });
 
   it("holds the eight packages already at zero, sorted", () => {

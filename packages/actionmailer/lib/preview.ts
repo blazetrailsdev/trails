@@ -10,14 +10,10 @@ import {
 } from "@blazetrails/activesupport";
 import type { ActionController } from "@blazetrails/actionpack";
 import type { Message } from "@blazetrails/mail";
-import {
-  Dir,
-  aryDelete,
-  Kernel,
-  rbModName,
-  rbFSend,
-  publicInstanceMethods,
-} from "@blazetrails/ruby-compat";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Kernel, publicInstanceMethods } from "@blazetrails/ruby-compat/include";
+import { rbModName, rbFSend } from "@blazetrails/ruby-compat/object";
 import { InlinePreviewInterceptor } from "./inline-preview-interceptor.js";
 import { MessageDelivery } from "./message-delivery.js";
 import { ActionMailer } from "./namespaces.js";

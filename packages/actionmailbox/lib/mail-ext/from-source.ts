@@ -1,5 +1,5 @@
 import { Mail, Utilities, type Message } from "@blazetrails/mail";
-import { rbObjAsString } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 declare module "@blazetrails/mail/mail" {
   interface MailConstants {

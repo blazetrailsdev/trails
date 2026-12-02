@@ -1,4 +1,6 @@
-import { Encoding, forceEncoding, rbObjEncoding, rbObjDup } from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { EncodingError } from "./encoding-error.js";
 
 /** @internal */
