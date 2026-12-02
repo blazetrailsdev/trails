@@ -168,12 +168,10 @@ export class Encryptor {
   }
 
   /** @internal */
-  private serializePayload(message: unknown): Uint8Array {
-    const dumped = this.serializer.dump(message);
-    const serializedData = this.serializer === JSON ? b(dumped) : dumped;
+  private serializePayload(message: unknown): Uint8Array | string {
+    const serializedData = this.serializer.dump(message);
 
-    if (this.options.padSize == null)
-      return rbStrPlus(pack([0], "v"), serializedData) as Uint8Array;
+    if (this.options.padSize == null) return rbStrPlus(pack([0], "v"), serializedData);
 
     const padSize = this.options.padSize as number;
     const size =
@@ -184,7 +182,7 @@ export class Encryptor {
     return rbStrPlus(
       rbStrPlus(pack([paddingBytes], "v"), paddingData) as Uint8Array,
       serializedData,
-    ) as Uint8Array;
+    );
   }
 
   /** @internal */
