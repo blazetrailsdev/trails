@@ -268,7 +268,7 @@ export class XmlDocument extends XmlNode {
     return this._decorators.get(key)!;
   }
 
-  decorate(node: XmlNode): void {
+  decorate(node: object): void {
     if (this._decorators === null) return;
 
     for (const [klass, list] of this._decorators) {

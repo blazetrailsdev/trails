@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { HTML5 } from "@blazetrails/nokogiri";
-
 import { Loofah } from "../../../lib/loofah.js";
-import { ScrubBehavior } from "../../../lib/loofah/concerns.js";
+
+type Scrubbable = { scrubBang(scrubber: unknown): unknown };
 
 const INVALID_FRAGMENT = "<invalid>foo<p>bar</p>bazz</invalid><div>quux</div>";
 const INVALID_ESCAPED =
@@ -156,23 +155,22 @@ describe("IntegrationTestScrubbers", () => {
   describe("scrubbing shortcuts", () => {
     describe("#scrub_html5_fragment", () => {
       it("is a shortcut for parse-and-scrub", () => {
-        const mockDoc = HTML5.DocumentFragment.parse("");
-        const parse = vi.spyOn(HTML5.DocumentFragment, "parse").mockReturnValue(mockDoc);
-        const scrubBang = vi.spyOn(ScrubBehavior.Node, "scrubBang").mockReturnValue(mockDoc);
+        const mockDoc = Loofah.HTML5.DocumentFragment.parse("");
+        const scrubBang = vi.spyOn(mockDoc, "scrubBang").mockReturnValue(mockDoc);
+        const parse = vi.spyOn(Loofah.HTML5.DocumentFragment, "parse").mockReturnValue(mockDoc);
         try {
           Loofah.scrubHtml5Fragment("string", "method");
           expect(scrubBang).toHaveBeenCalledWith("method");
         } finally {
           parse.mockRestore();
-          scrubBang.mockRestore();
         }
       });
     });
   });
 
-  for (const klass of [HTML5.Document, HTML5.DocumentFragment]) {
+  for (const klass of [Loofah.HTML5.Document, Loofah.HTML5.DocumentFragment]) {
     const wrap = (html: string) =>
-      klass === HTML5.Document ? `<html><body>${html}</body></html>` : html;
+      klass === Loofah.HTML5.Document ? `<html><body>${html}</body></html>` : html;
 
     describe("Node", () => {
       describe("#scrub!", () => {
@@ -183,7 +181,7 @@ describe("IntegrationTestScrubbers", () => {
             ),
           );
           const node = xml.atCss("div.scrub") as never;
-          ScrubBehavior.Node.scrubBang.call(node, "prune");
+          (node as Scrubbable).scrubBang("prune");
 
           expect(xml.toString()).toMatch(/I should remain/);
           expect(xml.toString()).not.toMatch(/I should be removed/);
@@ -202,7 +200,7 @@ describe("IntegrationTestScrubbers", () => {
           const nodeSet = xml.css("div.scrub");
 
           expect(nodeSet.length).toBe(2);
-          ScrubBehavior.NodeSet.scrubBang.call(nodeSet, "prune");
+          (nodeSet as never as Scrubbable).scrubBang("prune");
 
           expect(xml.toString()).toMatch(/I should remain/);
           expect(xml.toString()).not.toMatch(/I should be removed/);
@@ -214,7 +212,7 @@ describe("IntegrationTestScrubbers", () => {
 
   describe("#to_s", () => {
     it("generate HTML", () => {
-      const doc = HTML5.Document.parse(
+      const doc = Loofah.HTML5.Document.parse(
         "<html><head><title>quux</title></head><body><div>foo</div></body></html>",
       );
       const string = doc.toString();
@@ -232,7 +230,7 @@ describe("IntegrationTestScrubbers", () => {
   });
   describe("#serialize", () => {
     it("generate HTML", () => {
-      const doc = HTML5.Document.parse(
+      const doc = Loofah.HTML5.Document.parse(
         "<html><head><title>quux</title></head><body><div>foo</div></body></html>",
       );
       const string = doc.serialize();
@@ -250,7 +248,7 @@ describe("IntegrationTestScrubbers", () => {
   });
   describe("#to_s", () => {
     it("not remove entities", () => {
-      const string = HTML5.DocumentFragment.parse(ENTITY_FRAGMENT).toString();
+      const string = Loofah.HTML5.DocumentFragment.parse(ENTITY_FRAGMENT).toString();
 
       expect(string).toMatch(/this is &lt;/);
     });
@@ -258,8 +256,8 @@ describe("IntegrationTestScrubbers", () => {
 
   {
     const scrubbed = (fragment: string, method: string) => {
-      const doc = HTML5.Document.parse(`<html><body>${fragment}</body></html>`);
-      const result = ScrubBehavior.Node.scrubBang.call(doc, method);
+      const doc = Loofah.HTML5.Document.parse(`<html><body>${fragment}</body></html>`);
+      const result = doc.scrubBang(method);
       expect(result).toBe(doc);
       return doc.xpath("/html/body").innerHtml();
     };
@@ -328,9 +326,11 @@ describe("IntegrationTestScrubbers", () => {
 
         for (const [description, input, expected] of BREAKPOINT_CASES) {
           it(description, () => {
-            const doc = HTML5.Document.parse(`<html><body>${input}</body></html>`);
-            ScrubBehavior.Node.scrubBang.call(doc, "double-breakpoint");
-            const expectedDoc = HTML5.Document.parse(`<html><body>${expected}</body></html>`);
+            const doc = Loofah.HTML5.Document.parse(`<html><body>${input}</body></html>`);
+            doc.scrubBang("double-breakpoint");
+            const expectedDoc = Loofah.HTML5.Document.parse(
+              `<html><body>${expected}</body></html>`,
+            );
 
             expect(doc.xpath("/html/body").innerHtml()).toBe(
               expectedDoc.xpath("/html/body").innerHtml(),
@@ -339,10 +339,10 @@ describe("IntegrationTestScrubbers", () => {
         }
 
         it("replaces double line breaks only inside the scrubbed paragraph", () => {
-          const doc = HTML5.Document.parse(
+          const doc = Loofah.HTML5.Document.parse(
             "<html><body><p>a<br><br>b</p><p>c<br><br>d</p></body></html>",
           );
-          ScrubBehavior.Node.scrubBang.call(doc.atCss("p") as never, "double-breakpoint");
+          (doc.atCss("p") as never as Scrubbable).scrubBang("double-breakpoint");
 
           expect(doc.xpath("/html/body").innerHtml().replaceAll("\n", "")).toBe(
             "<p>a</p><p>b</p><p>c<br><br>d</p>",
@@ -350,10 +350,10 @@ describe("IntegrationTestScrubbers", () => {
         });
 
         it("replaces double line breaks only inside the scrubbed node", () => {
-          const doc = HTML5.Document.parse(
+          const doc = Loofah.HTML5.Document.parse(
             "<html><body><div><p>a<br><br>b</p></div><p>c<br><br>d</p></body></html>",
           );
-          ScrubBehavior.Node.scrubBang.call(doc.atCss("div") as never, "double-breakpoint");
+          (doc.atCss("div") as never as Scrubbable).scrubBang("double-breakpoint");
 
           expect(doc.xpath("/html/body").innerHtml().replaceAll("\n", "")).toBe(
             "<div><p>a</p><p>b</p></div><p>c<br><br>d</p>",
@@ -365,8 +365,8 @@ describe("IntegrationTestScrubbers", () => {
 
   {
     const scrubbed = (fragment: string, method: string) => {
-      const doc = HTML5.DocumentFragment.parse(`<div>${fragment}</div>`);
-      const result = ScrubBehavior.Node.scrubBang.call(doc, method);
+      const doc = Loofah.HTML5.DocumentFragment.parse(`<div>${fragment}</div>`);
+      const result = doc.scrubBang(method);
       expect(result).toBe(doc);
       return doc.xpath("./div").innerHtml();
     };
@@ -448,8 +448,8 @@ describe("IntegrationTestScrubbers", () => {
 
       describe(":double_breakpoint", () => {
         it("replaces double line breaks with paragraph tags", () => {
-          const doc = HTML5.DocumentFragment.parse(BREAKPOINT_FRAGMENT);
-          const result = ScrubBehavior.Node.scrubBang.call(doc, "double-breakpoint");
+          const doc = Loofah.HTML5.DocumentFragment.parse(BREAKPOINT_FRAGMENT);
+          const result = doc.scrubBang("double-breakpoint");
 
           expect(doc.toHtml().replaceAll("\n", "")).toBe(BREAKPOINT_RESULT);
           expect(result).toBe(doc);
@@ -457,10 +457,10 @@ describe("IntegrationTestScrubbers", () => {
 
         for (const [description, input, expected] of BREAKPOINT_CASES) {
           it(description, () => {
-            const doc = HTML5.DocumentFragment.parse(input);
-            ScrubBehavior.Node.scrubBang.call(doc, "double-breakpoint");
+            const doc = Loofah.HTML5.DocumentFragment.parse(input);
+            doc.scrubBang("double-breakpoint");
 
-            expect(doc.toHtml()).toBe(HTML5.DocumentFragment.parse(expected).toHtml());
+            expect(doc.toHtml()).toBe(Loofah.HTML5.DocumentFragment.parse(expected).toHtml());
           });
         }
       });

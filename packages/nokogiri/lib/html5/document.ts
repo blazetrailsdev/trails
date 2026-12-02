@@ -1,5 +1,6 @@
 import { defaultTreeAdapter, html, parse, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { extend } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
@@ -31,6 +32,7 @@ export class Document extends Node {
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
+  private _decorators: Map<unknown, object[]> | null = null;
 
   constructor(_node: Parse5Document = defaultTreeAdapter.createDocument()) {
     super(_node as never);
@@ -121,6 +123,22 @@ export class Document extends Node {
       elm.namespace = ns;
     }
     return elm;
+  }
+
+  decorators(key: unknown): object[] {
+    this._decorators ??= new Map();
+    if (!this._decorators.has(key)) this._decorators.set(key, []);
+    return this._decorators.get(key)!;
+  }
+
+  decorate(node: object): void {
+    if (this._decorators == null) return;
+
+    for (const [klass, list] of this._decorators) {
+      if (!(node instanceof (klass as typeof Node))) continue;
+
+      for (const mod of list) extend(node, mod);
+    }
   }
 
   fragment(markup: string | null = null): DocumentFragment {

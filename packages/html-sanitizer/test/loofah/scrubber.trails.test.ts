@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { HTML5 } from "@blazetrails/nokogiri";
-
 import { Loofah } from "../../lib/loofah.js";
-import { ScrubBehavior } from "../../lib/loofah/concerns.js";
 
 describe("Loofah::Scrubber#append_attribute", () => {
   test("writes the value alone when the attribute is absent", () => {
@@ -23,10 +20,9 @@ describe("Loofah::Scrubber#append_attribute", () => {
 
 describe("Loofah::ScrubBehavior#scrub!", () => {
   test("traverses a document from its root", () => {
-    const document = HTML5.Document.parse("<p>x</p>");
+    const document = Loofah.HTML5.Document.parse("<p>x</p>");
     const seen: string[] = [];
-    ScrubBehavior.Node.scrubBang.call(
-      document,
+    document.scrubBang(
       new Loofah.Scrubber({}, (node) => {
         seen.push(node.name);
       }),
@@ -51,5 +47,32 @@ describe("Loofah::Scrubbers::MAP", () => {
     expect(fragment.toString()).toBe("\na\nb\nc");
     const doc = Loofah.scrubHtml5Fragment("<p>a<br><br>b</p>", "double-breakpoint");
     expect(doc.toString()).toBe("<p>a</p><p>b</p>");
+  });
+});
+
+describe("Loofah::HTML5 (trails)", () => {
+  test("html5_fragment returns a Loofah::HTML5::DocumentFragment on a Loofah::HTML5::Document", () => {
+    const fragment = Loofah.html5Fragment("<div>a</div>");
+
+    expect(fragment).toBeInstanceOf(Loofah.HTML5.DocumentFragment);
+    expect(fragment.document).toBeInstanceOf(Loofah.HTML5.Document);
+    expect(Loofah.HTML5.DocumentFragment.documentKlass()).toBe(Loofah.HTML5.Document);
+  });
+
+  test("a node and a node set of a Loofah document answer scrub!", () => {
+    const fragment = Loofah.html5Fragment("<div><script>x</script></div><p>ok</p>");
+    const scrubbed = (fragment.children as never as { scrubBang(s: unknown): unknown }).scrubBang(
+      "prune",
+    );
+
+    expect(scrubbed).toBeInstanceOf(Object);
+    expect(fragment.toString()).toBe("<div></div><p>ok</p>");
+  });
+
+  test("Loofah::HTML5::Document.parse removes comments before the html element", () => {
+    const doc = Loofah.HTML5.Document.parse("<!-- c --><html><body><p>a</p></body></html>");
+
+    expect(doc.children.toA().some((child) => child.isComment())).toBe(false);
+    expect(doc.serializeRoot()!.name).toBe("body");
   });
 });
