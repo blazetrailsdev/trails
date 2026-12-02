@@ -2253,6 +2253,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   }
   trackIncludedModule(klass.prototype, mod);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
+  rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
@@ -2358,6 +2359,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
   const isClassModule = typeof mod === "function" && (mod as AnyClass).prototype;
+  rbIvarDeclarationsCopy(klass, isClassModule ? ((mod as AnyClass).prototype as object) : mod);
   const owners = new Map<string, object>();
   if (isClassModule && Object.hasOwn(mod, classModule)) {
     const proto = (mod as AnyClass).prototype as object;
