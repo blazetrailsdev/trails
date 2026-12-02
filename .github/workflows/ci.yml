@@ -2771,10 +2771,6 @@ jobs:
         # test/schema/schema.rb (not just synthetic snippets), so it only has
         # signal after the vendor:fetch step above — hence here rather than in
         # the unit-tests job, where the rest of the compare tooling's tests run.
-        # scripts/vendor-lock-citations.test.ts needs the fetched tree too.
-        # One vitest process for both: the `other` project's globalSetup
-        # rebuilds packages/actionview/test-fixtures/precompiled/.trails
-        # (rm -rf, then rewrite), so two concurrent runs race on it.
         run: node scripts/ci/bg-gates.mjs wait schema-tests
       - name: Dependency lint
         run: node scripts/ci/bg-gates.mjs wait dep-lint
