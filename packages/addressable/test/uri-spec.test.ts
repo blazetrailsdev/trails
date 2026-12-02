@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -30,13 +30,23 @@ describe("when created with a invalid encoded port number", () => {
 });
 
 describe("when created with a port number with a line break", () => {
-  for (const port of ["8080\n", "\n8080", "80\nx"]) {
-    it(`should raise an error for ${rbInspect(port)}`, () => {
-      expect(() => {
-        new URI({ host: "example.com", port });
-      }).toThrow(URI.InvalidURIError);
-    });
-  }
+  it('should raise an error for "8080\\n"', () => {
+    expect(() => {
+      new URI({ host: "example.com", port: "8080\n" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it('should raise an error for "\\n8080"', () => {
+    expect(() => {
+      new URI({ host: "example.com", port: "\n8080" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it('should raise an error for "80\\nx"', () => {
+    expect(() => {
+      new URI({ host: "example.com", port: "80\nx" });
+    }).toThrow(URI.InvalidURIError);
+  });
 });
 
 describe("when assigned a port number with a line break", () => {
@@ -44,15 +54,61 @@ describe("when assigned a port number with a line break", () => {
     uri = URI.parse("http://example.com:8080/")!;
   });
 
-  for (const port of ["81\n", "\n81", "81\nx", "x\n81", ":\n81", "81\r\n", "%0A81"]) {
-    it(`should raise an error for ${rbInspect(port)}`, () => {
-      expect(() => {
-        uri.port = port;
-      }).toThrow(URI.InvalidURIError);
-      expect(uri.port).toBe(8080);
-      expect(uri.toString()).toBe("http://example.com:8080/");
-    });
-  }
+  it('should raise an error for "81\\n"', () => {
+    expect(() => {
+      uri.port = "81\n";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for "\\n81"', () => {
+    expect(() => {
+      uri.port = "\n81";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for "81\\nx"', () => {
+    expect(() => {
+      uri.port = "81\nx";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for "x\\n81"', () => {
+    expect(() => {
+      uri.port = "x\n81";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for ":\\n81"', () => {
+    expect(() => {
+      uri.port = ":\n81";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for "81\\r\\n"', () => {
+    expect(() => {
+      uri.port = "81\r\n";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
+
+  it('should raise an error for "%0A81"', () => {
+    expect(() => {
+      uri.port = "%0A81";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.port).toBe(8080);
+    expect(uri.toString()).toBe("http://example.com:8080/");
+  });
 
   it("should still accept a port number without one", () => {
     uri.port = "81";
@@ -193,20 +249,44 @@ describe("when created from nil components", () => {
   });
 
   for (const value of [true, false]) {
-    for (const source of ["", "/path", "http://example.com/path?q#f"]) {
-      it(`should raise a TypeError when the scheme of '${source}' is set to ${value}`, () => {
-        const target = URI.parse(source)!;
-        expect(() => {
-          target.scheme = value as unknown as string;
-        }).toThrow(
-          expect.objectContaining({
-            constructor: TypeError,
-            message: `Can't convert ${rbObjClassname(value)} into String.`,
-          }),
-        );
-        expect(target.toString()).toBe(source);
-      });
-    }
+    it(`should raise a TypeError when the scheme of '' is set to ${value}`, () => {
+      const target = URI.parse("")!;
+      expect(() => {
+        target.scheme = value as unknown as string;
+      }).toThrow(
+        expect.objectContaining({
+          constructor: TypeError,
+          message: `Can't convert ${rbObjClassname(value)} into String.`,
+        }),
+      );
+      expect(target.toString()).toBe("");
+    });
+
+    it(`should raise a TypeError when the scheme of '/path' is set to ${value}`, () => {
+      const target = URI.parse("/path")!;
+      expect(() => {
+        target.scheme = value as unknown as string;
+      }).toThrow(
+        expect.objectContaining({
+          constructor: TypeError,
+          message: `Can't convert ${rbObjClassname(value)} into String.`,
+        }),
+      );
+      expect(target.toString()).toBe("/path");
+    });
+
+    it(`should raise a TypeError when the scheme of 'http://example.com/path?q#f' is set to ${value}`, () => {
+      const target = URI.parse("http://example.com/path?q#f")!;
+      expect(() => {
+        target.scheme = value as unknown as string;
+      }).toThrow(
+        expect.objectContaining({
+          constructor: TypeError,
+          message: `Can't convert ${rbObjClassname(value)} into String.`,
+        }),
+      );
+      expect(target.toString()).toBe("http://example.com/path?q#f");
+    });
   }
 });
 
@@ -253,6 +333,12 @@ describe("when assigning query values", () => {
           { e: "e", f: "f" },
         ],
       } as never);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise an error attempting to assign {:a => 'a', :b => {:c => true, :d => 'd'}}", () => {
+    expect(() => {
+      uri.setQueryValues({ a: "a", b: { c: true, d: "d" } } as never);
     }).toThrow(TypeError);
   });
 
@@ -522,14 +608,6 @@ describe("when unencoding a bogus object", () => {
   });
 });
 
-describe("when encoding a bogus object", () => {
-  it("should raise a TypeError", () => {
-    expect(() => {
-      URI.encodeComponent("günther", {} as never);
-    }).toThrow(TypeError);
-  });
-});
-
 describe("when encoding a string with existing encodings to upcase", () => {
   it("should result in correct percent encoded sequence", () => {
     expect(URI.encodeComponent("JK%4c", "0-9A-IKM-Za-z%", "L")).toBe("%4AK%4C");
@@ -635,11 +713,5 @@ describe("when normalizing pct-encoded reserved characters", () => {
 describe("when parsing a non-String object", () => {
   it("should correctly parse anything with a 'to_str' method", () => {
     URI.parse(new SuperString(42));
-  });
-
-  it("should raise a TypeError for objects than cannot be converted", () => {
-    expect(() => {
-      URI.parse(42);
-    }).toThrow(TypeError);
   });
 });

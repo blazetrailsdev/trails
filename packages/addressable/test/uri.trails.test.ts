@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -34,5 +35,27 @@ describe("when converting to a string", () => {
     uri = new URI();
     uri.path = "acct:bob@sporkmonger.com";
     expect(() => uri.toString()).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when encoding a bogus object", () => {
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.encodeComponent("günther", {} as never);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.encodeComponent({});
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when parsing a non-String object", () => {
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.parse(42);
+    }).toThrow(TypeError);
   });
 });
