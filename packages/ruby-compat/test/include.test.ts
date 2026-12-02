@@ -2738,6 +2738,20 @@ describe("Module#include of a module that is an instance of a plain class", () =
     expect(rbObjInstanceVariables(object)).toEqual(["@terms"]);
   });
 
+  it("an extended object carries the ivars of a class module its module included", () => {
+    class Nested {
+      static readonly [classModule] = true;
+    }
+    rbModAttrReader(Nested, "terms");
+    const outer = {};
+    include(outer, Nested);
+    const object: { terms?: unknown; _terms?: unknown } = {};
+    extend(object, outer);
+    rbObjIvarSet(object, "@terms", "3");
+    expect(object._terms).toBe("3");
+    expect(object.terms).toBe("3");
+  });
+
   it("copies own enumerable members and accessors, and not the class's methods", () => {
     class Host extends Base {}
     include(Host, new Activation("token"));
