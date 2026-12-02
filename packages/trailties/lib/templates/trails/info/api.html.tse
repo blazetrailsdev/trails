@@ -35,7 +35,7 @@
 
 <% if (this.openapi == null) { %>
   <p id="openapi_missing">
-    No OpenAPI document has been generated. Run <code>trails-tsc-views openapi</code>
+    No OpenAPI document has been generated. Run <code>bin/trails openapi</code>
     to write <code>tmp/openapi.json</code>, then reload this page.
   </p>
 <% } else { %>

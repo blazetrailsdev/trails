@@ -1,6 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
 
-Trails.application!.routes().draw(function () {
+Trails.application.routes().draw(function () {
   this.resources("posts", { only: ["show", "create"] }, function () {
     this.resources("comments", { shallow: true, only: ["create", "destroy"] });
     this.member(function () {
