@@ -2033,6 +2033,10 @@
       "module": "object.js",
       "scc": 0
     },
+    "RUBY_DESCRIPTION": {
+      "module": "ruby-platform.js",
+      "scc": null
+    },
     "RUBY_ENGINE": {
       "module": "ruby-platform.js",
       "scc": null

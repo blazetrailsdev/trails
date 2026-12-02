@@ -1,14 +1,21 @@
 import * as libxml2 from "libxml2-wasm";
 import {
+  addFunction,
   allocCStringArray,
   error,
   free,
+  xmlC14NExecute,
+  xmlOutputBufferClose,
+  xmlOutputBufferCreateIO,
   xmlAddChild,
   xmlAddNextSibling,
   xmlAddPrevSibling,
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
+  xmlDocSetRootElement,
   xmlFreeParserCtxt,
+  xmlGetNodePath,
+  xmlHasNsProp,
   xmlNewCDataBlock,
   xmlNewDoc as _xmlNewDoc,
   xmlNewDocComment,
@@ -19,6 +26,7 @@ import {
   xmlNodeSetContent,
   XmlNsStruct,
   xmlNewParserCtxt,
+  xmlReadMemory,
   xmlReadString,
   XmlTreeCommonStruct,
   xmlSaveClose,
@@ -31,6 +39,11 @@ import {
 } from "libxml2-wasm/lib/libxml2.mjs";
 import { createNode } from "libxml2-wasm/lib/nodes.mjs";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
+
+declare module "libxml2-wasm/lib/libxml2.mjs" {
+  export function addFunction(func: (...args: number[]) => number, sig: string): number;
+  export function xmlOutputBufferCreateIO(handler: libxml2.XmlOutputBufferHandler): number;
+}
 
 declare module "libxml2-wasm/lib/nodes.mjs" {
   export function createNode(nodePtr: number): XmlNode;
@@ -47,13 +60,22 @@ function xmlNewDoc(version: string): number {
 
 Nokogiri.LibXml2 = {
   ...libxml2,
+  addFunction,
+  allocCStringArray,
   error,
+  free,
+  xmlC14NExecute,
+  xmlOutputBufferClose,
+  xmlOutputBufferCreateIO,
   xmlAddChild,
   xmlAddNextSibling,
   xmlAddPrevSibling,
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
+  xmlDocSetRootElement,
   xmlFreeParserCtxt,
+  xmlGetNodePath,
+  xmlHasNsProp,
   createNode,
   xmlNewCDataBlock,
   xmlNewDoc,
@@ -65,6 +87,7 @@ Nokogiri.LibXml2 = {
   xmlNodeSetContent,
   XmlNsStruct,
   xmlNewParserCtxt,
+  xmlReadMemory,
   xmlReadString,
   XmlTreeCommonStruct,
   xmlSaveClose,

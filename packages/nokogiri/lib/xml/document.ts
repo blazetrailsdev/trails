@@ -1,15 +1,25 @@
 import type { XmlDocument as LibXmlDocument } from "libxml2-wasm";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import {
+  rbBuiltinClassName,
+  rbModUndefMethod,
+  rbObjClassname,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
 import { HTML5, XML, Nokogiri } from "../namespaces.js";
 
 import type { DocumentFragment } from "./document-fragment.js";
+import type { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
-import { XmlNode, nodeCaches, nokoXmlNodeWrap } from "./node.js";
+import { XmlNode, nodeCaches, nokoXmlNamespaceWrap, nokoXmlNodeWrap } from "./node.js";
 import { Element } from "./element.js";
 import { Text } from "./text.js";
 import { Comment } from "./comment.js";
@@ -63,18 +73,23 @@ export class XmlDocument extends XmlNode {
 
   static parse(
     stringOrIo: string | Readable | Pathname | null,
-    url: string | null = null,
+    url:
+      | string
+      | null
+      | { url?: string | null; encoding?: string | null; options?: ParseOptions | number } = null,
     encoding: string | null = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ): XmlDocument {
+    if (url !== null && typeof url === "object") {
+      ({ url = null, encoding = encoding, options = options } = url);
+    }
     if (typeof options === "number") options = new ParseOptions(options);
     if (block !== undefined) block(options);
 
-    url ??=
-      stringOrIo !== null && typeof stringOrIo === "object" && "path" in stringOrIo
-        ? String(stringOrIo.path)
-        : null;
+    url ??= rbObjRespondTo(stringOrIo, "path")
+      ? (stringOrIo as unknown as { path(): string | null }).path()
+      : null;
 
     if (XmlDocument.isEmptyDoc(stringOrIo)) {
       if (options.isStrict()) {
@@ -125,11 +140,11 @@ export class XmlDocument extends XmlNode {
     encoding: string | null,
     options: number,
   ): XmlDocument {
-    return XmlDocument.readMemory(readSource(io), url, encoding, options);
+    return this.readMemory(readSource(io), url, encoding, options);
   }
 
   static readMemory(
-    string: string,
+    string: string | Uint8Array,
     url: string | null,
     encoding: string | null,
     options: number,
@@ -141,7 +156,10 @@ export class XmlDocument extends XmlNode {
     let rbErrors: SyntaxError[];
     try {
       libxml.xmlCtxtSetErrorHandler(ctxt, libxml.error.errorCollector, errIndex);
-      cDocument = libxml.xmlReadString(ctxt, string, url, encoding, options);
+      cDocument =
+        string instanceof Uint8Array
+          ? libxml.xmlReadMemory(ctxt, string, url, encoding, options)
+          : libxml.xmlReadString(ctxt, String(string), url, encoding, options);
       rbErrors = libxml.error.storage
         .get(errIndex)
         .map(({ message, level, line, col: column }) =>
@@ -197,6 +215,107 @@ export class XmlDocument extends XmlNode {
     const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
     return nokoXmlNodeWrap(null, root, this);
+  }
+
+  /**
+   * @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+   * @missingRailsCall noko_xml_document_pin_node — CONVERGEABLE nokogiri-document-pins-unlinked-nodes
+   */
+  set root(rbNewRoot: XmlNode | null) {
+    const libxml = Nokogiri.LibXml2!;
+    const cDocument = this.pointerId;
+    let cNewRoot = 0;
+
+    if (rbNewRoot != null) {
+      if (!(rbNewRoot instanceof XmlNode)) {
+        throw new ArgumentError(
+          `expected Nokogiri::XML::Node but received ${rbObjClassname(rbNewRoot)}`,
+        );
+      }
+
+      cNewRoot = rbNewRoot.pointerId;
+
+      if (libxml.XmlTreeCommonStruct.type(cNewRoot) !== XmlNode.ELEMENT_NODE) {
+        throw new TypeError("root must be a Nokogiri::XML::Element");
+      }
+    }
+
+    if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
+      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
+    }
+
+    const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
+    if (cCurrentRoot) {
+      libxml.xmlUnlinkNode(cCurrentRoot);
+    }
+
+    libxml.xmlDocSetRootElement(cDocument, cNewRoot);
+  }
+
+  canonicalize(
+    rbMode: number | null = null,
+    rbNamespaces: string[] | null = null,
+    rbCommentsP: boolean | null = null,
+    block?: C14nBlock,
+  ): string {
+    const libxml = Nokogiri.LibXml2!;
+    let cMode = 0;
+    let cNamespaces = 0;
+    let cCallbackWrapper = 0;
+    let rbCallback = 0;
+
+    if (rbMode != null) {
+      if (!Number.isInteger(rbMode)) {
+        throw new TypeError(`wrong argument type ${rbBuiltinClassName(rbMode)} (expected Integer)`);
+      }
+      cMode = rbMode;
+    }
+    if (rbNamespaces != null) {
+      if (!Array.isArray(rbNamespaces)) {
+        throw new TypeError(
+          `wrong argument type ${rbBuiltinClassName(rbNamespaces)} (expected Array)`,
+        );
+      }
+      if (cMode === XML.XML_C14N_1_0 || cMode === XML.XML_C14N_1_1) {
+        throw new RuntimeError("This canonicalizer does not support this operation");
+      }
+
+      cNamespaces = libxml.allocCStringArray(rbNamespaces.map((entry) => stringValue(entry)));
+    }
+
+    const cDoc = this.pointerId;
+
+    const rbIo = new libxml.XmlStringOutputBufferHandler();
+    const cObuf = libxml.xmlOutputBufferCreateIO(rbIo);
+
+    if (block !== undefined) {
+      cCallbackWrapper = cBlockCaller ??= libxml.addFunction(blockCaller, "iiii");
+      rbCallback = ++c14nBlockIndex;
+      c14nBlocks.set(rbCallback, [block, this]);
+    }
+
+    let ret: number;
+    try {
+      ret = libxml.xmlC14NExecute(
+        cDoc,
+        cCallbackWrapper,
+        rbCallback,
+        cMode,
+        cNamespaces,
+        rbCommentsP != null && rbCommentsP !== false ? 1 : 0,
+        cObuf,
+      );
+    } finally {
+      if (cNamespaces) libxml.free(cNamespaces);
+      libxml.xmlOutputBufferClose(cObuf);
+      c14nBlocks.delete(rbCallback);
+    }
+
+    if (ret < 0) {
+      throw new RuntimeError("canonicalization failed");
+    }
+
+    return rbIo.result;
   }
 
   createElement(
@@ -260,6 +379,10 @@ export class XmlDocument extends XmlNode {
     );
     if (block) block(node);
     return node;
+  }
+
+  override get name(): string {
+    return "document";
   }
 
   decorators(key: unknown): object[] {
@@ -330,8 +453,53 @@ export class XmlDocument extends XmlNode {
   }
 }
 
+rbModUndefMethod(
+  XmlDocument,
+  "parent",
+  "namespace",
+  "addNamespaceDefinition",
+  "attributes",
+  "namespaceDefinitions",
+);
+
 include(XmlDocument, Searchable);
 XML.Document = XmlDocument;
+
+type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const c14nBlocks = new Map<number, [C14nBlock, XmlDocument]>();
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let c14nBlockIndex = 0;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let cBlockCaller: number | null = null;
+
+/** @internal */
+function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
+  const libxml = Nokogiri.LibXml2!;
+  const [block, document] = c14nBlocks.get(ctx)!;
+  let rbNode: XmlNode | Namespace;
+
+  if (libxml.XmlTreeCommonStruct.type(cNode) === XmlNode.NAMESPACE_DECL) {
+    rbNode = nokoXmlNamespaceWrap(cNode, document);
+  } else {
+    rbNode = nokoXmlNodeWrap(null, cNode, document);
+  }
+  const rbParentNode = cParentNode ? nokoXmlNodeWrap(null, cParentNode, document) : null;
+
+  const ret = block(rbNode, rbParentNode);
+
+  return ret === false || ret == null ? 0 : 1;
+}
 
 /** @internal */
 /** @noRailsEquivalent PERMANENT */

@@ -14,6 +14,7 @@ import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { XML, Nokogiri } from "../namespaces.js";
 
 import type { Node } from "../html5/node.js";
+import type { Attr } from "./attr.js";
 import type { XmlDocument } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { Namespace } from "./namespace.js";
@@ -55,6 +56,7 @@ export class XmlNode {
   static readonly ELEMENT_DECL = 15;
   static readonly ATTRIBUTE_DECL = 16;
   static readonly ENTITY_DECL = 17;
+  static readonly NAMESPACE_DECL = 18;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
@@ -355,10 +357,48 @@ export class XmlNode {
     );
   }
 
-  /** @missingRailsCall get — PERMANENT */
-  get(name: string): string | null {
+  /**
+   * @missingRailsCall get — PERMANENT
+   * @inventedArm xmlHasNsProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop
+   */
+  get(name: string | null): string | null {
+    if (name == null) return null;
+
     if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return null;
-    return this._node.attr(String(name))?.value ?? null;
+    const libxml = Nokogiri.LibXml2!;
+    const node = this.pointerId;
+    const attribute = String(name);
+    let prop: number;
+
+    const colon = attribute.indexOf(":");
+    if (colon !== -1) {
+      const prefix = attribute.slice(0, colon);
+      const attrName = attribute.slice(colon + 1);
+
+      const ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, prefix);
+      if (ns) {
+        prop = libxml.xmlHasNsProp(node, attrName, libxml.XmlNsStruct.href(ns));
+      } else {
+        prop = libxml.xmlHasNsProp(node, attribute, null);
+      }
+    } else {
+      prop = libxml.xmlHasNsProp(node, attribute, null);
+    }
+
+    if (!prop) return null;
+
+    return (libxml.createNode(prop) as LibXmlAttribute).value;
+  }
+
+  attributeWithNs(name: string, namespace: string | null): Attr | null {
+    const prop = Nokogiri.LibXml2!.xmlHasNsProp(this.pointerId, name, namespace);
+
+    if (!prop) return null;
+    return nokoXmlNodeWrap(null, prop, this.document) as Attr;
+  }
+
+  get path(): string {
+    return Nokogiri.LibXml2!.xmlGetNodePath(this.pointerId) ?? "?";
   }
 
   isComment(): boolean {
@@ -450,7 +490,6 @@ export class XmlNode {
   }
 
   get children(): NodeSet {
-    if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return new NodeSet(this.document);
     const libxml = Nokogiri.LibXml2!;
     const result: XmlNode[] = [];
     let child = libxml.XmlTreeCommonStruct.children(this.pointerId);
@@ -604,6 +643,14 @@ export class XmlNode {
   toXml(options: { saveWith?: number; encoding?: string | null; indent?: number } = {}): string {
     options.saveWith ||= SaveOptions.DEFAULT_XML;
     return this.serialize(options);
+  }
+
+  writeXmlTo(
+    io: StringIO,
+    options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
+  ): void {
+    options.saveWith ||= SaveOptions.DEFAULT_XML;
+    this.writeTo(io, options);
   }
 
   toXhtml(options: { saveWith?: number } = {}): string {
@@ -880,7 +927,7 @@ export function nokoXmlNodeWrap(
 }
 
 /** @internal */
-function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace {
+export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace {
   const libxml = Nokogiri.LibXml2!;
   return new Namespace(
     {
