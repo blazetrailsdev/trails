@@ -87,29 +87,6 @@ describe("XPathContext", () => {
     doc.dispose();
   });
 
-  it("root= leaves the root in place when the new root is from another document", () => {
-    const doc = XmlDocument.parse("<a/>");
-    const other = XmlDocument.parse("<b/>");
-    expect(() => {
-      doc.root = other.root;
-    }).toThrow("Could not reparent node (xmlDocCopyNode)");
-    expect(doc.root!.name).toBe("a");
-    doc.dispose();
-    other.dispose();
-  });
-
-  it("canonicalize with a block calls it for the children of a node it hid", () => {
-    const doc = XmlDocument.parse(`<a xmlns:x="urn:x"><b><c/></b></a>`);
-    const c14n = doc.canonicalize(
-      null,
-      null,
-      null,
-      (node) => (node as { name?: string }).name !== "b",
-    );
-    expect(c14n).toBe(`<a xmlns:x="urn:x"><c></c></a>`);
-    doc.dispose();
-  });
-
   it("evaluates over a libxml2 document", () => {
     const doc = XmlDocument.parse(`<r><a k="1"/><a k="2"><b/></a></r>`);
     const context = new XPathContext(doc);

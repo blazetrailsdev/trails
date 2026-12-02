@@ -219,7 +219,7 @@ export class XmlDocument extends XmlNode {
 
   /**
    * @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
-   * @inventedArm if — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+   * @missingRailsCall noko_xml_document_pin_node — CONVERGEABLE nokogiri-document-pins-unlinked-nodes
    */
   set root(rbNewRoot: XmlNode | null) {
     const libxml = Nokogiri.LibXml2!;

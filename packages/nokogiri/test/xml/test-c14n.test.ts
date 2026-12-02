@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { XmlDocument } from "../../lib/xml/document.js";
+import { isJruby } from "../../lib/version/info.js";
 import type { XmlNode } from "../../lib/xml/node.js";
 import type { Namespace } from "../../lib/xml/namespace.js";
 
@@ -13,16 +14,30 @@ describe("TestC14N", () => {
       list.push([node, parent]);
       return true;
     });
-    expect(list.flat().map((x) => (x ? (x as XmlNode).name : x))).toEqual([
-      "a",
-      "document",
-      "document",
-      null,
-      "b",
-      "a",
-      "a",
-      "document",
-    ]);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_c14n.rb:46
+    if (isJruby() != null) {
+      // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_c14n.rb:47
+      expect(list.flat().map((x) => (x ? (x as XmlNode).name : x))).toEqual([
+        "a",
+        "document",
+        "document",
+        null,
+        "b",
+        "a",
+      ]);
+    } else {
+      // eslint-disable-next-line vitest/no-conditional-expect -- mirrors test_c14n.rb:52
+      expect(list.flat().map((x) => (x ? (x as XmlNode).name : x))).toEqual([
+        "a",
+        "document",
+        "document",
+        null,
+        "b",
+        "a",
+        "a",
+        "document",
+      ]);
+    }
   });
 
   it("exclude block true", () => {
