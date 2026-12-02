@@ -1,5 +1,5 @@
 import { CGI } from "@blazetrails/ruby-compat/cgi";
-import { usesLibxml, type Html5Document, type Html5Node } from "@blazetrails/nokogiri";
+import { VersionInfo, type Html5Document, type Html5Node } from "@blazetrails/nokogiri";
 
 import { Crass } from "../../crass.js";
 import type { Node as CrassNode } from "../../crass/tokenizer.js";
@@ -280,7 +280,7 @@ export const Scrub = {
   },
 
   forceCorrectAttributeEscapingBang(node: Html5Node): void {
-    if (!usesLibxml()) return;
+    if (!VersionInfo.instance().isLibxml2()) return;
 
     for (const attrNode of node.attributeNodes) {
       if (!LibxmlWorkarounds.BROKEN_ESCAPING_ATTRIBUTES.has(attrNode.name)) continue;

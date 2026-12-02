@@ -141,7 +141,7 @@ export { ArgumentError, TypeError, NameError, NoMethodError, NotImplementedError
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE update-must-call-assign-attributes-carried-from-0087
+ * @noRailsEquivalent PERMANENT
  */
 export function synchronousAssignmentError(methodName: string): RuntimeError {
   return new RuntimeError(
@@ -151,7 +151,7 @@ export function synchronousAssignmentError(methodName: string): RuntimeError {
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE update-must-call-assign-attributes-carried-from-0087
+ * @noRailsEquivalent PERMANENT
  */
 export function assertAssignedSynchronously(pending: unknown, methodName: string): void {
   if (!(pending instanceof Promise)) return;

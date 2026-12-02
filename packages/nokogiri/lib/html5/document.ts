@@ -7,6 +7,7 @@ import { childNodes, Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
+import { XmlDocument } from "../xml/document.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
@@ -18,6 +19,8 @@ export const QuirksMode = {
 
 export class Document extends Node {
   declare document: Document;
+  declare decorators: XmlDocument["decorators"];
+  declare decorate: XmlDocument["decorate"];
 
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = ["//"];
   static readonly NCNAME_START_CHAR = "A-Za-z_";
@@ -173,6 +176,9 @@ export class Document extends Node {
     return XPathVisitor.DoctypeConfig.HTML5;
   }
 }
+
+Document.prototype.decorators = XmlDocument.prototype.decorators;
+Document.prototype.decorate = XmlDocument.prototype.decorate;
 
 HTML5.Document = Document;
 HTML5.QuirksMode = QuirksMode;

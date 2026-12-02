@@ -8,6 +8,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import * as Searchable from "../xml/searchable.js";
@@ -55,6 +56,7 @@ export class Node extends XmlNode {
     document: unknown = null,
   ) {
     super(_node, document);
+    if (document !== null) (document as Document).decorate(this);
   }
 
   get pointerId(): number {
