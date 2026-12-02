@@ -294,6 +294,36 @@ export function pack(
       }
       continue;
     }
+    if (type === "H") {
+      const from = nextfrom();
+      const ptr =
+        from == null
+          ? ""
+          : from instanceof Uint8Array
+            ? String.fromCharCode(...from)
+            : String.fromCharCode(...b(String(from)));
+      const plen = ptr.length;
+      if (star) len = plen;
+      let byte = 0;
+      let j = 0;
+      if (len > plen) {
+        j = Math.trunc((len + 1) / 2) - Math.trunc((plen + 1) / 2);
+        len = plen;
+      }
+      for (let i = 0; i++ < len; ) {
+        const c = ptr.charCodeAt(i - 1);
+        if (/[A-Za-z]/.test(ptr[i - 1])) byte |= ((c & 15) + 9) & 15;
+        else byte |= c & 15;
+        if (i & 1) byte <<= 4;
+        else {
+          res.push(String.fromCharCode(byte & 0xff));
+          byte = 0;
+        }
+      }
+      if (len & 1) res.push(String.fromCharCode(byte & 0xff));
+      res.push("\0".repeat(j));
+      continue;
+    }
     if (
       type === "C" ||
       type === "n" ||

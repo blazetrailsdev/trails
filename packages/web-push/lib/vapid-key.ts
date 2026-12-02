@@ -1,6 +1,6 @@
 import { WebPush as WebPushSeat } from "./namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { rbObjId } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjId } from "@blazetrails/ruby-compat/object";
 import { WebPush } from "./web-push.js";
 
 type EC = InstanceType<typeof OpenSSL.PKey.EC>;
@@ -19,7 +19,8 @@ export class VapidKey {
   curve: EC;
 
   constructor(pkey: EC | null = null) {
-    this.curve = pkey ?? OpenSSL.PKey.EC.generate("prime256v1");
+    this.curve = pkey!;
+    if (this.curve == null) this.curve = OpenSSL.PKey.EC.generate("prime256v1");
   }
 
   publicKey(): string {
@@ -43,12 +44,19 @@ export class VapidKey {
   }
 
   setKeysBang(publicKey: string | null = null, privateKey: string | null = null): void {
-    const publicPoint =
-      publicKey == null
-        ? this.curve.publicKey!
-        : new OpenSSL.PKey.EC.Point(this.group(), this.toBigNum(publicKey));
+    let publicPoint: InstanceType<typeof OpenSSL.PKey.EC.Point>;
+    if (publicKey == null) {
+      publicPoint = this.curve.publicKey!;
+    } else {
+      publicPoint = new OpenSSL.PKey.EC.Point(this.group(), this.toBigNum(publicKey));
+    }
 
-    const privateBn = privateKey == null ? this.curve.privateKey! : this.toBigNum(privateKey);
+    let privateBn: InstanceType<typeof OpenSSL.BN>;
+    if (privateKey == null) {
+      privateBn = this.curve.privateKey!;
+    } else {
+      privateBn = this.toBigNum(privateKey);
+    }
 
     const asn1 = new OpenSSL.ASN1.Sequence([
       new OpenSSL.ASN1.Integer(1),
@@ -92,7 +100,7 @@ export class VapidKey {
 
   inspect(): string {
     const h = { public_key: this.publicKey(), private_key: this.privateKey() };
-    return `#<WebPush::VapidKey:${rbObjId(this).toString(16)} ${Object.entries(h)
+    return `#<${rbModName(this.constructor)}:${rbObjId(this).toString(16)} ${Object.entries(h)
       .map(([k, v]) => `:${k}=${v}`)
       .join(" ")}>`;
   }

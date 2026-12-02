@@ -1,23 +1,10 @@
 import { WebPush as WebPushSeat } from "./namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { pack } from "@blazetrails/ruby-compat/array";
+import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
+import { Random } from "@blazetrails/ruby-compat/random";
 import { WebPush } from "./web-push.js";
-
-function bytes(value: string | Uint8Array): Uint8Array {
-  return typeof value === "string" ? new TextEncoder().encode(value) : value;
-}
-
-function concat(...parts: (string | Uint8Array)[]): Uint8Array {
-  const bs = parts.map(bytes);
-  const out = new Uint8Array(bs.reduce((n, p) => n + p.length, 0));
-  let o = 0;
-  for (const p of bs) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
-}
 
 export const Encryption = {
   encrypt(
@@ -29,7 +16,7 @@ export const Encryption = {
 
     const groupName = "prime256v1";
     const hash = "SHA256";
-    const salt = SecureRandom.bytes(16);
+    const salt = new Random().bytes(16);
 
     const server = OpenSSL.PKey.EC.generate(groupName);
     const serverPublicKeyBn = server.publicKey!.toBn();
@@ -42,7 +29,13 @@ export const Encryption = {
 
     const clientAuthToken = WebPush.decode64(auth!);
 
-    const info = concat("WebPush: info\0", clientPublicKeyBn.toS(2), serverPublicKeyBn.toS(2));
+    const info = rbStrPlus(
+      rbStrPlus(
+        new TextEncoder().encode("WebPush: info\0"),
+        clientPublicKeyBn.toS(2),
+      ) as Uint8Array,
+      serverPublicKeyBn.toS(2),
+    ) as Uint8Array;
     const contentEncryptionKeyInfo = "Content-Encoding: aes128gcm\0";
     const nonceInfo = "Content-Encoding: nonce\0";
 
@@ -57,25 +50,26 @@ export const Encryption = {
 
     const nonce = OpenSSL.KDF.hkdf(prk, { salt, info: nonceInfo, hash, length: 12 });
 
-    const ciphertext = Encryption.encryptPayload(bytes(message!), contentEncryptionKey, nonce);
+    const ciphertext = Encryption.encryptPayload(message!, contentEncryptionKey, nonce);
 
     const serverkey16bn = Encryption.convert16bit(serverPublicKeyBn);
     const rs = ciphertext.length;
     if (rs > 4096) throw new ArgumentError("encrypted payload is too big");
 
-    const aes128gcmheader = concat(
-      salt,
-      Uint8Array.of((rs >>> 24) & 0xff, (rs >>> 16) & 0xff, (rs >>> 8) & 0xff, rs & 0xff),
-      Uint8Array.of(serverkey16bn.length),
+    const aes128gcmheader = rbStrPlus(
+      rbStrPlus(
+        rbStrPlus(salt, pack([rs], "N*")) as Uint8Array,
+        pack([serverkey16bn.length], "C*"),
+      ) as Uint8Array,
       serverkey16bn,
-    );
+    ) as Uint8Array;
 
-    return concat(aes128gcmheader, ciphertext);
+    return rbStrPlus(aes128gcmheader, ciphertext) as Uint8Array;
   },
 
   /** @internal */
   encryptPayload(
-    plaintext: Uint8Array,
+    plaintext: string | Uint8Array,
     contentEncryptionKey: Uint8Array,
     nonce: Uint8Array,
   ): Uint8Array {
@@ -84,17 +78,16 @@ export const Encryption = {
     cipher.key = contentEncryptionKey;
     cipher.iv = nonce;
     const text = cipher.update(plaintext);
-    const padding = cipher.update(Uint8Array.of(2, 0));
-    const eText = concat(text, padding, cipher.final());
+    const padding = cipher.update("\x02\0");
+    const eText = rbStrPlus(rbStrPlus(text, padding) as Uint8Array, cipher.final()) as Uint8Array;
     const eTag = cipher.authTag;
 
-    return concat(eText, eTag);
+    return rbStrPlus(eText, eTag) as Uint8Array;
   },
 
   /** @internal */
   convert16bit(key: InstanceType<typeof OpenSSL.BN>): Uint8Array {
-    const hex = key.toS(16);
-    return Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
+    return pack([key.toS(16)], "H*");
   },
 
   /** @internal */

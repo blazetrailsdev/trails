@@ -107,7 +107,7 @@
   "ruby-compat": {
     "tarball": {
       "value": 967700,
-      "reason": "Net::HTTPResponse#inspect and Net::HTTPRequestEntityTooLarge for web-push, 57 bytes past the 1% tolerance main had already used up since trails#10929"
+      "reason": "Random (Mersenne Twister), Array#pack H, Net::HTTPResponse#inspect and Net::HTTPRequestEntityTooLarge for web-push (trails#11021); main sat 57 bytes under the 1% tolerance since trails#10929"
     },
     "unpacked": {
       "value": 4677000,

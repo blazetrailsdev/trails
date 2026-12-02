@@ -39,7 +39,7 @@ export interface RequestOptions {
   proxy?: string | null;
 }
 
-type Response = InstanceType<typeof Net.HTTPResponse> & { message: string; body: unknown };
+type Response = InstanceType<typeof Net.HTTPResponse>;
 
 export class Request {
   /** @internal */
@@ -50,7 +50,7 @@ export class Request {
   _vapidOptions: VapidOptions;
   /** @internal */
   _options: RequestOptions & { ttl: number | string; urgency: string };
-  private _uri?: InstanceType<typeof URI.Generic>;
+  private _uri?: URIHTTP;
 
   constructor({
     message = "",
@@ -76,17 +76,17 @@ export class Request {
     if (this._options.openTimeout != null) http.openTimeout = this._options.openTimeout;
     if (this._options.readTimeout != null) http.readTimeout = this._options.readTimeout;
 
-    const req = new HTTP.Post((this.uri() as unknown as URIHTTP).requestUri()!, this.headers());
+    const req = new HTTP.Post(this.uri().requestUri()!, this.headers());
     req.body = this.body();
 
-    const resp = (await http.request(req)) as Response;
+    const resp = await http.request(req);
     this.verifyResponse(resp);
 
     return resp;
   }
 
-  proxyOptions(): (string | number | null)[] {
-    if (!this._options.proxy) return [];
+  proxyOptions(): [] | [string | null, number | null, string | null, string | null] {
+    if (this._options.proxy == null) return [];
 
     const proxyUri = URI.parse(this._options.proxy);
 
@@ -99,7 +99,7 @@ export class Request {
     headers["Ttl"] = this.ttl();
     headers["Urgency"] = this.urgency();
 
-    if (this._payload) {
+    if (this._payload != null) {
       headers["Content-Encoding"] = "aes128gcm";
       headers["Content-Length"] = String(this._payload.length);
     }
@@ -112,10 +112,10 @@ export class Request {
   }
 
   buildVapidHeader(): string {
-    const pem = this.vapidPem();
-    const vapidKey = pem
-      ? VapidKey.fromPem(pem)
-      : VapidKey.fromKeys(this.vapidPublicKey()!, this.vapidPrivateKey()!);
+    const vapidKey =
+      this.vapidPem() != null
+        ? VapidKey.fromPem(this.vapidPem()!)
+        : VapidKey.fromKeys(this.vapidPublicKey()!, this.vapidPrivateKey()!);
     const jwt = JWT.encode(this.jwtPayload(), vapidKey.curve, "ES256", this.jwtHeaderFields());
     const p256ecdsa = vapidKey.publicKeyForPushHeader();
     return `vapid t=${jwt},k=${p256ecdsa}`;
@@ -126,8 +126,8 @@ export class Request {
   }
 
   /** @internal */
-  private uri(): InstanceType<typeof URI.Generic> {
-    return (this._uri ??= URI.parse(this._endpoint));
+  private uri(): URIHTTP {
+    return (this._uri ??= URI.parse(this._endpoint) as URIHTTP);
   }
 
   /** @internal */

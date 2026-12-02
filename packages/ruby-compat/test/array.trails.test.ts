@@ -92,6 +92,13 @@ describe("Array#pack", () => {
     expect(pack(["abc"], "m0")).toBe("YWJj");
   });
 
+  it("pack H packs a hex string, high nibble first", () => {
+    expect(Array.from(pack(["04a1ff"], "H*"))).toEqual([4, 161, 255]);
+    expect(Array.from(pack(["abc"], "H*"))).toEqual([171, 192]);
+    expect(Array.from(pack(["4a"], "H6"))).toEqual([74, 0, 0]);
+    expect(Array.from(pack(["4a5b6c"], "H3"))).toEqual([74, 80]);
+  });
+
   it("encodes the empty string as the empty string", () => {
     expect(pack([""], "m")).toBe("");
     expect(pack([""], "m0")).toBe("");
