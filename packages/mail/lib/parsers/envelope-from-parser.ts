@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars, @typescript-eslint/no-unnecessary-type-assertion */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unnecessary-type-assertion, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
 import { extend } from "@blazetrails/ruby-compat/include";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { rstrip } from "@blazetrails/ruby-compat/string/method-table";
