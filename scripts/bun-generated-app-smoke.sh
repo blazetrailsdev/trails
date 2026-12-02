@@ -34,6 +34,7 @@ pnpm install --no-frozen-lockfile
 
 TRAILS="bun bin/trails"
 $TRAILS runner 'console.log(1)'
+$TRAILS build --no-check
 $TRAILS generate scaffold Post title:string
 $TRAILS db:migrate
 
