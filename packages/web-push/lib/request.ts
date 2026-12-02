@@ -2,6 +2,7 @@ import { WebPush as WebPushSeat } from "./namespaces.js";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { URI, type HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
 import { JWT } from "@blazetrails/jwt";
 import { Encryption } from "./encryption.js";
@@ -17,10 +18,10 @@ import {
 import { VapidKey } from "./vapid-key.js";
 import { WebPush } from "./web-push.js";
 
-export interface Subscription {
+export type Subscription = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
-}
+};
 
 export interface VapidOptions {
   subject?: string;
@@ -31,15 +32,16 @@ export interface VapidOptions {
 }
 
 export interface RequestOptions {
-  ttl?: number | string;
+  ttl?: number | string | null;
   urgency?: string;
   sslTimeout?: number | null;
   openTimeout?: number | null;
   readTimeout?: number | null;
   proxy?: string | null;
+  [option: string]: unknown;
 }
 
-type Response = InstanceType<typeof Net.HTTPResponse> & { message: string; body: unknown };
+type Response = InstanceType<typeof Net.HTTPResponse>;
 
 export class Request {
   /** @internal */
@@ -49,8 +51,8 @@ export class Request {
   /** @internal */
   _vapidOptions: VapidOptions;
   /** @internal */
-  _options: RequestOptions & { ttl: number | string; urgency: string };
-  private _uri?: InstanceType<typeof URI.Generic>;
+  _options: RequestOptions & { ttl: number | string | null; urgency: string };
+  private _uri?: URIHTTP;
 
   constructor({
     message = "",
@@ -62,10 +64,7 @@ export class Request {
     subscription: Subscription;
     vapid: VapidOptions;
   } & RequestOptions) {
-    const endpoint = fetch(
-      subscription as unknown as Record<string, unknown>,
-      "endpoint",
-    ) as string;
+    const endpoint = fetch<string>(subscription, "endpoint");
     this._endpoint = endpoint;
     this._payload = this.buildPayload(message, subscription);
     this._vapidOptions = vapid;
@@ -79,17 +78,17 @@ export class Request {
     if (this._options.openTimeout != null) http.openTimeout = this._options.openTimeout;
     if (this._options.readTimeout != null) http.readTimeout = this._options.readTimeout;
 
-    const req = new HTTP.Post((this.uri() as unknown as URIHTTP).requestUri()!, this.headers());
+    const req = new HTTP.Post(this.uri().requestUri()!, this.headers());
     req.body = this.body();
 
-    const resp = (await http.request(req)) as Response;
+    const resp = await http.request(req);
     this.verifyResponse(resp);
 
     return resp;
   }
 
-  proxyOptions(): (string | number | null)[] {
-    if (!this._options.proxy) return [];
+  proxyOptions(): [] | [string | null, number | null, string | null, string | null] {
+    if (this._options.proxy == null) return [];
 
     const proxyUri = URI.parse(this._options.proxy);
 
@@ -102,7 +101,7 @@ export class Request {
     headers["Ttl"] = this.ttl();
     headers["Urgency"] = this.urgency();
 
-    if (this._payload) {
+    if (this._payload != null) {
       headers["Content-Encoding"] = "aes128gcm";
       headers["Content-Length"] = String(this._payload.length);
     }
@@ -115,10 +114,10 @@ export class Request {
   }
 
   buildVapidHeader(): string {
-    const pem = this.vapidPem();
-    const vapidKey = pem
-      ? VapidKey.fromPem(pem)
-      : VapidKey.fromKeys(this.vapidPublicKey()!, this.vapidPrivateKey()!);
+    const vapidKey =
+      this.vapidPem() != null
+        ? VapidKey.fromPem(this.vapidPem()!)
+        : VapidKey.fromKeys(this.vapidPublicKey()!, this.vapidPrivateKey()!);
     const jwt = JWT.encode(this.jwtPayload(), vapidKey.curve, "ES256", this.jwtHeaderFields());
     const p256ecdsa = vapidKey.publicKeyForPushHeader();
     return `vapid t=${jwt},k=${p256ecdsa}`;
@@ -129,18 +128,18 @@ export class Request {
   }
 
   /** @internal */
-  private uri(): InstanceType<typeof URI.Generic> {
-    return (this._uri ??= URI.parse(this._endpoint));
+  private uri(): URIHTTP {
+    return (this._uri ??= URI.parse(this._endpoint) as URIHTTP);
   }
 
   /** @internal */
   private ttl(): string {
-    return String(fetch(this._options, "ttl"));
+    return rbObjAsString(fetch<unknown>(this._options, "ttl"));
   }
 
   /** @internal */
   private urgency(): string {
-    return String(fetch(this._options, "urgency"));
+    return rbObjAsString(fetch<unknown>(this._options, "urgency"));
   }
 
   /** @internal */
@@ -178,17 +177,17 @@ export class Request {
 
   /** @internal */
   private vapidPublicKey(): string | null {
-    return this._vapidOptions.publicKey ?? null;
+    return Object.hasOwn(this._vapidOptions, "publicKey") ? this._vapidOptions.publicKey! : null;
   }
 
   /** @internal */
   private vapidPrivateKey(): string | null {
-    return this._vapidOptions.privateKey ?? null;
+    return Object.hasOwn(this._vapidOptions, "privateKey") ? this._vapidOptions.privateKey! : null;
   }
 
   /** @internal */
   private vapidPem(): string | null {
-    return this._vapidOptions.pem ?? null;
+    return Object.hasOwn(this._vapidOptions, "pem") ? this._vapidOptions.pem! : null;
   }
 
   /** @internal */
@@ -206,10 +205,7 @@ export class Request {
   ): Uint8Array | null {
     if (message == null || message === "") return null;
 
-    return this.encryptPayload(
-      message,
-      fetch(subscription as unknown as Record<string, unknown>, "keys") as Subscription["keys"],
-    );
+    return this.encryptPayload(message, fetch<Subscription["keys"]>(subscription, "keys"));
   }
 
   /** @internal */
@@ -232,25 +228,24 @@ export class Request {
 
   /** @internal */
   private verifyResponse(resp: Response): void {
-    const host = this.uri().host;
     if (resp instanceof Net.HTTPGone) {
-      throw new ExpiredSubscription(resp, host);
+      throw new ExpiredSubscription(resp, this.uri().host);
     } else if (resp instanceof Net.HTTPNotFound) {
-      throw new InvalidSubscription(resp, host);
+      throw new InvalidSubscription(resp, this.uri().host);
     } else if (
       resp instanceof Net.HTTPUnauthorized ||
       resp instanceof Net.HTTPForbidden ||
       (resp instanceof Net.HTTPBadRequest && resp.message === "UnauthorizedRegistration")
     ) {
-      throw new Unauthorized(resp, host);
+      throw new Unauthorized(resp, this.uri().host);
     } else if (resp instanceof Net.HTTPRequestEntityTooLarge) {
-      throw new PayloadTooLarge(resp, host);
+      throw new PayloadTooLarge(resp, this.uri().host);
     } else if (resp instanceof Net.HTTPTooManyRequests) {
-      throw new TooManyRequests(resp, host);
+      throw new TooManyRequests(resp, this.uri().host);
     } else if (resp instanceof Net.HTTPServerError) {
-      throw new PushServiceError(resp, host);
+      throw new PushServiceError(resp, this.uri().host);
     } else if (!(resp instanceof Net.HTTPSuccess)) {
-      throw new ResponseError(resp, host);
+      throw new ResponseError(resp, this.uri().host);
     }
   }
 }

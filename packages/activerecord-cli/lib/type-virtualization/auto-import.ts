@@ -1,26 +1,32 @@
 import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
-import { walk, type ClassInfo } from "./walker.js";
+import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 
 export function resolveAutoImports(
   originalText: string,
   fileName: string,
   modelRegistry: ReadonlyMap<string, string>,
-  baseNames?: readonly string[],
+  options: WalkOptions,
 ): string[] {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
-  const classes = walk(sf, { baseNames });
+  const classes = walk(sf, options);
 
   const neededNames = new Set<string>();
+  let polymorphic = false;
   for (const info of classes) {
-    collectTargetNames(info, neededNames);
+    if (collectTargetNames(info, neededNames)) polymorphic = true;
   }
 
-  if (neededNames.size === 0) return [];
+  if (neededNames.size === 0 && !polymorphic) return [];
 
   const inScope = collectNamesInScope(sf);
   const imports: string[] = [];
+
+  if (polymorphic && !inScope.has("Base")) {
+    imports.push('import type { Base } from "@blazetrails/activerecord";');
+    neededNames.delete("Base");
+  }
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
@@ -35,7 +41,8 @@ export function resolveAutoImports(
   return imports;
 }
 
-function collectTargetNames(info: ClassInfo, out: Set<string>): void {
+function collectTargetNames(info: ClassInfo, out: Set<string>): boolean {
+  let polymorphic = false;
   for (const call of info.calls) {
     if (
       call.kind === "hasMany" ||
@@ -44,10 +51,12 @@ function collectTargetNames(info: ClassInfo, out: Set<string>): void {
       call.kind === "hasOne"
     ) {
       const assocCall = call;
-      if (call.kind === "belongsTo" && assocCall.options["polymorphic"] === "true") continue;
-      out.add(resolveAssociationTarget(assocCall));
+      if (call.kind === "belongsTo" && assocCall.options["polymorphic"] === "true")
+        polymorphic = true;
+      else out.add(resolveAssociationTarget(assocCall));
     }
   }
+  return polymorphic;
 }
 
 function collectNamesInScope(sf: ts.SourceFile): Set<string> {

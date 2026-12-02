@@ -13,4 +13,5 @@ export type {
 } from "./walker.js";
 export { synthesizeDeclares } from "./synthesize.js";
 export { resolveAutoImports } from "./auto-import.js";
+export { collectImportedBaseDescendants } from "./import-extends-walker.js";
 export { ATTRIBUTE_TYPE_MAP, tsTypeFor } from "./type-registry.js";

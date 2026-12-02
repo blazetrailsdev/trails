@@ -76,10 +76,10 @@
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/tzinfo": "workspace:*",
     "@blazetrails/useragent": "workspace:*",
+    "@blazetrails/web-push": "workspace:*",
     "@blazetrails/vite-assets": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@blazetrails/web-push": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*"
   }
 }

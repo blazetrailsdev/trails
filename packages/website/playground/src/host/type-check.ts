@@ -2,6 +2,7 @@ import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
+import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/template-problems.ts";
 
 /**
  * The model virtualizer, loaded once `./model-types/environment.ts` has given
@@ -123,8 +124,6 @@ function languageService(): ts.LanguageService {
   return service;
 }
 
-type Mapping = { genLine: number; genCol?: number; srcLine: number; srcCol?: number };
-
 /** Each `.tse` view, as the `.ts` module `trails-tsc` checks it as, keyed by `<view>.ts`. */
 const views = new Map<string, { source: string; scope: string; mappings: readonly Mapping[] }>();
 
@@ -164,50 +163,31 @@ const models = new Map<
   { source: string; context: string; text: string; deltas: readonly LineDelta[]; error?: string }
 >();
 
-/**
- * The models under `app/models/`, by class name, and the classes a model can
- * extend: `Base` and every class there that descends from it. `trails-tsc`
- * asks its checker; the playground reads the `extends` clauses.
- */
-function modelClasses(files: Record<string, string>): {
-  baseNames: string[];
-  registry: Map<string, string>;
-} {
-  const parents = new Map<string, [parent: string, path: string]>();
-  for (const [path, text] of Object.entries(files)) {
-    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
-    for (const m of text.matchAll(/\bclass\s+([\w$]+)\s+extends\s+([\w$.]+)/gu)) {
-      parents.set(m[1], [m[2].split(".").at(-1)!, path]);
-    }
-  }
-  const names = new Set(["Base"]);
-  const registry = new Map<string, string>();
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [name, [parent, path]] of parents) {
-      if (!names.has(parent) || names.has(name)) continue;
-      names.add(name);
-      registry.set(name, path);
-      grew = true;
-    }
-  }
-  return { baseNames: [...names], registry };
-}
+const modules: Parameters<typeof modelTypes.collectImportedBaseDescendants>[2] = new Map();
 
 function virtualizeModels(files: Record<string, string>, out: Record<string, string>): void {
-  const { baseNames, registry } = modelClasses(files);
-  const schema = files[SCHEMA] ?? "";
-  const context = `${schema}\0${[...registry].join("\0")}`;
-  let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  const sources = new Map<string, string>();
   for (const [path, text] of Object.entries(files)) {
-    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
+    if (path.startsWith(MODELS) && path.endsWith(".ts")) sources.set(path, text);
+  }
+  const { modelKeys, modelRegistry: registry } = modelTypes.collectImportedBaseDescendants(
+    ts,
+    sources,
+    modules,
+  );
+  const schema = files[SCHEMA] ?? "";
+  const context = `${schema}\0${[...modelKeys].join("\0")}\0${[...registry].join("\0")}`;
+  let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  for (const [path, text] of sources) {
     let model = models.get(path);
     if (model?.source !== text || model.context !== context) {
       try {
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
+        const isModelClass = (cls: { name?: { text: string } }): boolean =>
+          cls.name !== undefined && modelKeys.has(`${path}#${cls.name.text}`);
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
-          baseNames,
-          prependImports: modelTypes.resolveAutoImports(text, path, registry, baseNames),
+          isModelClass,
+          prependImports: modelTypes.resolveAutoImports(text, path, registry, { isModelClass }),
           schemaColumnsByTable: columns,
         });
         model = { source: text, context, text: code, deltas };
@@ -245,34 +225,12 @@ function virtualize(files: Record<string, string>): Record<string, string> {
   return out;
 }
 
-/** A position in a virtualized view, mapped back to the view's own line, or null in generated code. */
-function viewPosition(
-  mappings: readonly Mapping[],
-  line: number,
-  character: number,
-): { line: number; character: number } | null {
-  let best: Mapping | undefined;
-  for (const m of mappings) {
-    const col = m.genCol ?? 0;
-    if (m.genLine > line || (m.genLine === line && col > character)) continue;
-    if (
-      !best ||
-      m.genLine > best.genLine ||
-      (m.genLine === best.genLine && col >= (best.genCol ?? 0))
-    )
-      best = m;
-  }
-  if (!best) return null;
-  return best.genLine === line
-    ? { line: best.srcLine, character: (best.srcCol ?? 0) + character - (best.genCol ?? 0) }
-    : { line: best.srcLine + line - best.genLine, character };
-}
-
 /**
  * The type errors in an app's `.ts` files and `.tse` views, as warnings: the
  * playground runs an app that does not type-check, as `tsx` would, and shows
  * them alongside. Syntax errors are left to the runtime, which stops the boot
- * on them. A view is checked as the module `trails-tsc` virtualizes it to.
+ * on a syntax error in a `.ts` file and reports one in a view. A view is
+ * checked as the module `trails-tsc` virtualizes it to.
  */
 export async function typeProblems(
   declarationFiles: Record<string, string>,

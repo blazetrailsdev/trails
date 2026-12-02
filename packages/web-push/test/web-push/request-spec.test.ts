@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { JWT } from "@blazetrails/jwt";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Encryption } from "../../lib/encryption.js";
@@ -27,7 +28,6 @@ const encrypted = new TextEncoder().encode("encrypted");
 describe("WebPush::Request", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.useRealTimers();
   });
 
   describe("#headers", () => {
@@ -87,13 +87,14 @@ describe("WebPush::Request", () => {
       const jwtHeaderFields = { typ: "JWT", alg: "ES256" };
 
       const vapidKey = VapidKey.fromKeys(vapidPublicKey(), vapidPrivateKey());
-      vi.useFakeTimers({ now: time * 1000 });
+      const now = vi.spyOn(Date, "now").mockReturnValue(time * 1000);
       const fromKeys = vi.spyOn(VapidKey, "fromKeys").mockReturnValue(vapidKey);
       const encode = vi.spyOn(JWT, "encode").mockReturnValue("jwt.encoded.payload");
 
       const request = buildRequest();
       const header = request.buildVapidHeader();
 
+      expect(now).toHaveBeenCalled();
       expect(fromKeys).toHaveBeenCalledWith(vapidPublicKey(), vapidPrivateKey());
       expect(encode).toHaveBeenCalledWith(jwtPayload, vapidKey.curve, "ES256", jwtHeaderFields);
       expect(header).toBe(`vapid t=jwt.encoded.payload,k=${vapidPublicKey().replaceAll("=", "")}`);
@@ -134,7 +135,7 @@ describe("WebPush::Request", () => {
     it("returns empty array", () => {
       const request = buildRequest();
 
-      expect(request.proxyOptions()).toHaveLength(0);
+      expect(request.proxyOptions()).toBeEmpty();
     });
   });
 });

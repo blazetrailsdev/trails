@@ -679,6 +679,7 @@ describe("trails-tsc — schemaColumnsByTable (Phase R.3)", () => {
     const reporter = missingTableReporter({ posts: {} });
     const model = {
       className: "PullRequest",
+      superKey: "/node_modules/@blazetrails/activerecord/dist/base.d.ts#Base",
       dynamicTableName: false,
       abstract: false,
       optedOut: false,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Storage } from "@google-cloud/storage";
-import { base58 } from "@blazetrails/activesupport";
+import { base58 } from "../support/service-configurations.js";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";

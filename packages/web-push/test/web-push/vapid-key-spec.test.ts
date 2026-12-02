@@ -14,29 +14,29 @@ describe("WebPush::VapidKey", () => {
   it("returns an encoded public key", () => {
     const key = new VapidKey();
 
-    expect(Base64.urlsafeDecode64(key.publicKey()).length).toBe(65);
+    expect(Base64.urlsafeDecode64(key.publicKey).length).toBe(65);
   });
 
   it("returns an encoded private key", () => {
     const key = new VapidKey();
 
-    expect(Base64.urlsafeDecode64(key.privateKey()).length).toBe(32);
+    expect(Base64.urlsafeDecode64(key.privateKey).length).toBe(32);
   });
 
   it("pretty prints encoded keys", () => {
     const key = new VapidKey();
     const printed = key.inspect();
 
-    expect(printed).toContain(`public_key=${key.publicKey()}`);
-    expect(printed).toContain(`private_key=${key.privateKey()}`);
+    expect(printed).toMatch(new RegExp(`public_key=${key.publicKey}`));
+    expect(printed).toMatch(new RegExp(`private_key=${key.privateKey}`));
   });
 
   it("returns hash of public and private keys", () => {
     const key = new VapidKey();
     const hash = key.toH();
 
-    expect(hash.publicKey).toBe(key.publicKey());
-    expect(hash.privateKey).toBe(key.privateKey());
+    expect(hash.publicKey).toBe(key.publicKey);
+    expect(hash.privateKey).toBe(key.privateKey);
   });
 
   it("returns pem of public and private keys", () => {
@@ -87,13 +87,13 @@ ywi8hhBvcuQs6YGF6HdgLo0HYa0T23piBpe3jbyuntsL0mO4+0Bj0BBpHw==
     it("returns an encoded public key", () => {
       const key = VapidKey.fromKeys(vapidPublicKey(), vapidPrivateKey());
 
-      expect(key.publicKey()).toBe(vapidPublicKey());
+      expect(key.publicKey).toBe(vapidPublicKey());
     });
 
     it("returns an encoded private key", () => {
       const key = VapidKey.fromKeys(vapidPublicKey(), vapidPrivateKey());
 
-      expect(key.privateKey()).toBe(vapidPrivateKey());
+      expect(key.privateKey).toBe(vapidPrivateKey());
     });
   });
 });

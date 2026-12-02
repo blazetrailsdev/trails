@@ -1,5 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat";
+import { unpack } from "@blazetrails/ruby-compat/array";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { describe, expect, it } from "vitest";
@@ -14,47 +16,46 @@ describe("WebPush::Encryption", () => {
 
     function decrypt(payload: Uint8Array): string {
       const salt = payload.slice(0, 16);
-      const rs = new DataView(payload.buffer, payload.byteOffset + 16, 4).getUint32(0);
-      const idlen = payload[20];
+      const rs = unpack(payload.slice(16, 20), "N*")[0] as number;
+      const idlen = unpack(payload.slice(20), "C*")[0] as number;
       const serverkey16bn = payload.slice(21, 21 + idlen);
       const ciphertext = payload.slice(21 + idlen, 21 + idlen + rs);
 
       expect(payload.length).toBe(21 + idlen + rs);
 
-      const group = new OpenSSL.PKey.EC.Group("prime256v1");
-      const serverPublicKeyBn = new OpenSSL.BN(
-        Array.from(serverkey16bn, (b) => b.toString(16).padStart(2, "0")).join(""),
-        16,
-      );
+      const groupName = "prime256v1";
+      const group = new OpenSSL.PKey.EC.Group(groupName);
+      const serverPublicKeyBn = new OpenSSL.BN(unpack(serverkey16bn, "H*")[0], 16);
       const serverPublicKey = new OpenSSL.PKey.EC.Point(group, serverPublicKeyBn);
       const sharedSecret = curve.dhComputeKey(serverPublicKey);
 
       const clientPublicKeyBn = curve.publicKey!.toBn();
       const clientAuthToken = WebPush.decode64(auth);
 
-      const info = Uint8Array.from([
-        ...new TextEncoder().encode("WebPush: info\0"),
-        ...clientPublicKeyBn.toS(2),
-        ...serverPublicKeyBn.toS(2),
-      ]);
+      const info = rbStrPlus(
+        rbStrPlus(
+          new TextEncoder().encode("WebPush: info\0"),
+          clientPublicKeyBn.toS(2),
+        ) as Uint8Array,
+        serverPublicKeyBn.toS(2),
+      ) as Uint8Array;
+      const contentEncryptionKeyInfo = "Content-Encoding: aes128gcm\0";
+      const nonceInfo = "Content-Encoding: nonce\0";
+
       const prk = OpenSSL.KDF.hkdf(sharedSecret, {
         salt: clientAuthToken,
         info,
         hash: "SHA256",
         length: 32,
       });
+
       const contentEncryptionKey = OpenSSL.KDF.hkdf(prk, {
         salt,
-        info: "Content-Encoding: aes128gcm\0",
+        info: contentEncryptionKeyInfo,
         hash: "SHA256",
         length: 16,
       });
-      const nonce = OpenSSL.KDF.hkdf(prk, {
-        salt,
-        info: "Content-Encoding: nonce\0",
-        hash: "SHA256",
-        length: 12,
-      });
+      const nonce = OpenSSL.KDF.hkdf(prk, { salt, info: nonceInfo, hash: "SHA256", length: 12 });
 
       return decryptCiphertext(ciphertext, contentEncryptionKey, nonce);
     }

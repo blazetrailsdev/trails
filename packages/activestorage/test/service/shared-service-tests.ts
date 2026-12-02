@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { base58, TopLevel } from "@blazetrails/activesupport";
+import { TopLevel } from "@blazetrails/activesupport";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import type { RouteSet } from "@blazetrails/actionpack";
 import { Digest, OpenSSL, Range, StringIO } from "@blazetrails/ruby-compat";
@@ -9,6 +9,7 @@ import { FileNotFoundError, IntegrityError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
 import type { Service } from "../../lib/service.js";
 import "../support/database/setup.js";
+import { base58 } from "../support/service-configurations.js";
 
 export const FIXTURE_DATA = Uint8Array.from(
   "89504e470d0a1a0a0000000d4948445200000010000000100103000000253d6d2200000006504c5445000000ffffffa5d99fdd0000003349444154789c63f8ff9fe1ff5f86ff9f190eb033dc3fcc707f32c3cdcd0c378d19ee1483d0bdcf0cf78152cc0c0fc0e8ff7f0051861728ce5d9b500000000049454e44ae426082"

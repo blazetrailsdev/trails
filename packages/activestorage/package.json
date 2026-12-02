@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activestorage",
-  "version": "0.1.0-alpha0.5",
+  "version": "0.1.0-alpha0.6",
   "description": "File attachments for Trails models, mirroring the activestorage gem",
   "license": "MIT",
   "repository": {
@@ -64,6 +64,7 @@
     "@aws-sdk/client-s3": "3.1175.0",
     "@aws-sdk/lib-storage": "3.1175.0",
     "@aws-sdk/s3-request-presigner": "3.1175.0",
+    "@azure/identity": "4.14.1",
     "@azure/storage-blob": "12.34.0",
     "@blazetrails/image-processing": "workspace:*",
     "@blazetrails/mini-magick": "workspace:*",
@@ -77,7 +78,8 @@
     "@aws-sdk/lib-storage": "^3.1161.0",
     "@aws-sdk/s3-request-presigner": "^3.1161.0",
     "@google-cloud/storage": "^8.4.0",
-    "@azure/storage-blob": "^12.34.0"
+    "@azure/storage-blob": "^12.34.0",
+    "@azure/identity": "^4.14.1"
   },
   "peerDependenciesMeta": {
     "@blazetrails/image-processing": {
@@ -96,6 +98,9 @@
       "optional": true
     },
     "@azure/storage-blob": {
+      "optional": true
+    },
+    "@azure/identity": {
       "optional": true
     }
   },

@@ -407,6 +407,7 @@ const alias = {
   "@blazetrails/turbo": path.resolve(__dirname, "packages/turbo/lib/turbo-trails.ts"),
   "@blazetrails/solid-queue/": path.resolve(__dirname, "packages/solid-queue/lib") + "/",
   "@blazetrails/solid-queue": path.resolve(__dirname, "packages/solid-queue/lib/index.ts"),
+  "@blazetrails/trails-tsc/": path.resolve(__dirname, "packages/trails-tsc/lib") + "/",
   "@blazetrails/trails-tsc": path.resolve(__dirname, "packages/trails-tsc/lib/index.ts"),
   "@blazetrails/tsc-core": path.resolve(__dirname, "packages/tsc-core/lib/index.ts"),
   "@blazetrails/trailties/code-statistics": path.resolve(
@@ -484,6 +485,7 @@ const alias = {
   "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
+  "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
@@ -616,6 +618,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jwt$/,
     replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
+  },
+  {
+    find: /^@blazetrails\/web-push$/,
+    replacement: path.resolve(__dirname, "packages/web-push/lib/web-push.ts"),
   },
   {
     find: /^@blazetrails\/chunky-png$/,

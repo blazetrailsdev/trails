@@ -430,6 +430,8 @@ type _Exceptions = typeof Exceptions;
 /** @noRailsEquivalent PERMANENT */
 export interface NetModule extends _Responses, _Exceptions {
   /** @noRailsEquivalent PERMANENT */
+  HTTPRequestEntityTooLarge: _Responses["HTTPPayloadTooLarge"];
+  /** @noRailsEquivalent PERMANENT */
   Protocol: typeof Protocol;
   /** @noRailsEquivalent PERMANENT */
   ProtocolError: typeof ProtocolError;

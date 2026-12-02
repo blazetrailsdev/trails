@@ -4,12 +4,35 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  virtualize,
+  virtualize as virtualizeModels,
   remapLine,
   missingTables,
   type ModelTable,
+  type VirtualizeOptions,
+  type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
+
+function virtualize(
+  text: string,
+  fileName: string,
+  { baseNames = ["Base"], ...options }: Partial<VirtualizeOptions> & { baseNames?: string[] } = {},
+): VirtualizeResult {
+  return virtualizeModels(text, fileName, {
+    isModelClass: (cls) =>
+      (cls.heritageClauses ?? []).some(
+        (clause) =>
+          clause.token === ts.SyntaxKind.ExtendsKeyword &&
+          clause.types.some(
+            (t) =>
+              ts.isExpressionWithTypeArguments(t) &&
+              ts.isIdentifier(t.expression) &&
+              baseNames.includes(t.expression.text),
+          ),
+      ),
+    ...options,
+  });
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(HERE, "fixtures");
@@ -1136,13 +1159,28 @@ describe("virtualize — idempotence", () => {
   });
 });
 
+const ACTIVE_RECORD_BASE_KEY = "/node_modules/@blazetrails/activerecord/dist/base.d.ts#Base";
+
 describe("virtualize — missingTables", () => {
   const schema = { posts: { title: "string" } };
   const missing = (...files: string[]): string[] => {
     const models: ModelTable[] = [];
+    const fileName = (i: number): string => (i === 0 ? "m.ts" : `m${i}.ts`);
+    const modelSuperKeys = new Map<string, string>();
+    files.forEach((src, i) => {
+      for (const [, name, parent] of src.matchAll(/class (\w+) extends (\w+)/g)) {
+        const declared = files.findIndex((other) => other.includes(`class ${parent} `));
+        const parentFile = declared === -1 ? "elsewhere.ts" : fileName(declared);
+        modelSuperKeys.set(
+          `${fileName(i)}#${name}`,
+          parent === "Base" ? ACTIVE_RECORD_BASE_KEY : `${parentFile}#${parent}`,
+        );
+      }
+    });
     files.forEach((src, i) =>
-      virtualize(src, i === 0 ? "m.ts" : `m${i}.ts`, {
+      virtualize(src, fileName(i), {
         baseNames: ["Base", "ApplicationRecord", "Article", "Post"],
+        modelSuperKeys,
         schemaColumnsByTable: schema,
         onModel: (m) => models.push(m),
       }),
@@ -1296,14 +1334,17 @@ describe("virtualize — aliasAttribute", () => {
 describe("schema scopes and non-model bases", () => {
   const scoped = new Map([["StatsSyncRecord", { pull_requests: { title: "string" } }]]);
 
-  test("does not treat a class extending ActiveJob's Base as a model", () => {
-    const source = `import { Base } from "@blazetrails/activejob";\nexport class ApplicationJob extends Base {}\n`;
+  test("takes its model classes from the caller, not from the name Base", () => {
+    const source = `import { Base } from "./base.js";\nexport class Post extends Record {}\nexport class Plain extends Base {}\n`;
     const seen: string[] = [];
-    virtualize(source, "app/jobs/application-job.ts", {
-      schemaColumnsByTable: { users: { name: "string" } },
+    const { text } = virtualize(source, "app/models/post.ts", {
+      isModelClass: (cls) => cls.name?.text === "Post",
+      schemaColumnsByTable: { posts: { title: "string" }, plains: { name: "string" } },
       onModel: (m) => seen.push(m.className),
     });
-    expect(seen).toEqual([]);
+    expect(seen).toEqual(["Post"]);
+    expect(text).toContain("get title()");
+    expect(text).not.toContain("get name()");
   });
 
   test("applies a scoped schema to a descendant of its base, across files", () => {
@@ -1350,9 +1391,9 @@ describe("schema scopes and non-model bases", () => {
       model("PullRequest", "StatsSyncRecord"),
       model("WorkflowRun", "StatsSyncRecord"),
     ];
-    expect(
-      missingTables(models, { workflow_runs: {} }, undefined, scoped).map((m) => m.className),
-    ).toEqual(["WorkflowRun"]);
+    expect(missingTables(models, { workflow_runs: {} }, scoped).map((m) => m.className)).toEqual([
+      "WorkflowRun",
+    ]);
   });
 });
 
@@ -1360,6 +1401,7 @@ test("scopes each of two same-named models by its own superclass", () => {
   const model = (superName: string, fileName: string) => ({
     className: "PullRequest",
     superName,
+    superKey: ACTIVE_RECORD_BASE_KEY,
     dynamicTableName: false,
     abstract: false,
     optedOut: false,
@@ -1367,9 +1409,7 @@ test("scopes each of two same-named models by its own superclass", () => {
   });
   const models = [model("Stats", "a.ts"), model("StatsSyncRecord", "b.ts")];
   const scopes = new Map([["StatsSyncRecord", { pull_requests: {} }]]);
-  expect(
-    missingTables(models, {}, new Set(["Base", "Stats"]), scopes).map((m) => m.fileName),
-  ).toEqual(["a.ts"]);
+  expect(missingTables(models, {}, scopes).map((m) => m.fileName)).toEqual(["a.ts"]);
 });
 
 test("resolves same-named intermediates to their own parents by class identity", () => {
@@ -1395,11 +1435,7 @@ test("resolves same-named intermediates to their own parents by class identity",
     model("PullRequest", "stats/pull-request.ts", "Record", "stats/record.ts#Record"),
   ];
   const scopes = new Map([["StatsSyncRecord", { pull_requests: {} }]]);
-  expect(
-    missingTables(models, {}, new Set(["Base", "Hub", "StatsSyncRecord"]), scopes).map(
-      (m) => m.fileName,
-    ),
-  ).toEqual(["hub/pull-request.ts"]);
+  expect(missingTables(models, {}, scopes).map((m) => m.fileName)).toEqual(["hub/pull-request.ts"]);
 });
 
 describe("virtualize — constructor", () => {

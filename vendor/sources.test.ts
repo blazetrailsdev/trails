@@ -245,6 +245,7 @@ describe("vendor/sources.ts", () => {
       "rqrcode-core",
       "chunky-png",
       "jwt",
+      "web-push",
       "jbuilder",
     ]);
     expect(apiComparePackages()).toContain("i18n");

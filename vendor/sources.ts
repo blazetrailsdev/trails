@@ -955,23 +955,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
-    name: "web-push",
-    origin: {
-      type: "git",
-      url: "https://github.com/pushpad/web-push.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:415 resolves web-push (3.1.0).
-      ref: "v3.1.0",
-    },
-    packages: [
-      {
-        name: "web-push",
-        libPath: "lib/web_push",
-        libEntryFile: "lib/web_push.rb",
-        testPath: "spec/web_push",
-      },
-    ],
-  },
-  {
     name: "rails_autolink",
     origin: {
       type: "git",
@@ -1549,6 +1532,23 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/jwt",
         libEntryFile: "lib/jwt.rb",
         testPath: "spec/jwt",
+      },
+    ],
+  },
+  {
+    name: "web-push",
+    origin: {
+      type: "git",
+      url: "https://github.com/pushpad/web-push.git",
+      // Campfire's Gemfile.lock resolves web-push (3.1.0).
+      ref: "v3.1.0",
+    },
+    packages: [
+      {
+        name: "web-push",
+        libPath: "lib/web_push",
+        libEntryFile: "lib/web_push.rb",
+        testPath: "spec",
       },
     ],
   },
