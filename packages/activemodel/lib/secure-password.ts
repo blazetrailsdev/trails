@@ -1,4 +1,4 @@
-import { camelize, include, isPresent, Module, TopLevel } from "@blazetrails/activesupport";
+import { camelize, include, isPresent, TopLevel } from "@blazetrails/activesupport";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -131,57 +131,57 @@ function publicSend(record: object, name: string): unknown {
   return Reflect.get(record, name);
 }
 
-export class InstanceMethodsOnActivation extends Module {
+export class InstanceMethodsOnActivation {
   constructor(attribute: string, options: { resetToken: boolean }) {
-    super();
     const digestAttr = `${attribute}_digest`;
     const passwordIvar = `_${attribute}`;
     const confirmationIvar = `_${attribute}Confirmation`;
     const challengeIvar = `_${attribute}Challenge`;
 
-    this.moduleEval((mod) => {
-      Object.defineProperty(mod, attribute, {
-        get(this: Record<string, unknown>) {
-          return (this[passwordIvar] as string | null | undefined) ?? null;
-        },
-        set(this: Record<string, unknown>, unencryptedPassword: unknown) {
-          if (unencryptedPassword == null) {
-            this[passwordIvar] = null;
-            publicSendWriter(this, digestAttr, null);
-          } else if ((unencryptedPassword as string).length !== 0) {
-            this[passwordIvar] = unencryptedPassword;
-            const cost = SecurePassword.minCost
-              ? TopLevel.BCrypt!.Engine.MIN_COST
-              : TopLevel.BCrypt!.Engine.cost;
-            publicSendWriter(
-              this,
-              digestAttr,
-              TopLevel.BCrypt!.Password.create(unencryptedPassword, { cost }),
-            );
-          }
-        },
-        configurable: true,
-      });
+    Object.defineProperty(this, attribute, {
+      get(this: Record<string, unknown>) {
+        return (this[passwordIvar] as string | null | undefined) ?? null;
+      },
+      set(this: Record<string, unknown>, unencryptedPassword: unknown) {
+        if (unencryptedPassword == null) {
+          this[passwordIvar] = null;
+          publicSendWriter(this, digestAttr, null);
+        } else if ((unencryptedPassword as string).length !== 0) {
+          this[passwordIvar] = unencryptedPassword;
+          const cost = SecurePassword.minCost
+            ? TopLevel.BCrypt!.Engine.MIN_COST
+            : TopLevel.BCrypt!.Engine.cost;
+          publicSendWriter(
+            this,
+            digestAttr,
+            TopLevel.BCrypt!.Password.create(unencryptedPassword, { cost }),
+          );
+        }
+      },
+      enumerable: true,
+      configurable: true,
+    });
 
-      Object.defineProperty(mod, `${attribute}Confirmation`, {
-        get(this: Record<string, unknown>) {
-          return this[confirmationIvar] ?? null;
-        },
-        set(this: Record<string, unknown>, value: unknown) {
-          this[confirmationIvar] = value;
-        },
-        configurable: true,
-      });
+    Object.defineProperty(this, `${attribute}Confirmation`, {
+      get(this: Record<string, unknown>) {
+        return this[confirmationIvar] ?? null;
+      },
+      set(this: Record<string, unknown>, value: unknown) {
+        this[confirmationIvar] = value;
+      },
+      enumerable: true,
+      configurable: true,
+    });
 
-      Object.defineProperty(mod, `${attribute}Challenge`, {
-        get(this: Record<string, unknown>) {
-          return this[challengeIvar] ?? null;
-        },
-        set(this: Record<string, unknown>, value: unknown) {
-          this[challengeIvar] = value;
-        },
-        configurable: true,
-      });
+    Object.defineProperty(this, `${attribute}Challenge`, {
+      get(this: Record<string, unknown>) {
+        return this[challengeIvar] ?? null;
+      },
+      set(this: Record<string, unknown>, value: unknown) {
+        this[challengeIvar] = value;
+      },
+      enumerable: true,
+      configurable: true,
     });
 
     const authenticateAttribute = function (this: Model, unencryptedPassword: unknown) {
@@ -192,30 +192,28 @@ export class InstanceMethodsOnActivation extends Module {
         this
       );
     };
-    this.defineMethod(`authenticate${camelize(attribute)}`, authenticateAttribute);
+    Reflect.set(this, `authenticate${camelize(attribute)}`, authenticateAttribute);
 
-    this.moduleEval((mod) => {
-      Object.defineProperty(mod, `${attribute}Salt`, {
-        get(this: Model) {
-          const attributeDigest = publicSend(this, digestAttr) as string | null;
-          return isPresent(attributeDigest)
-            ? new TopLevel.BCrypt!.Password(attributeDigest as string).salt
-            : null;
-        },
-        configurable: true,
-      });
+    Object.defineProperty(this, `${attribute}Salt`, {
+      get(this: Model) {
+        const attributeDigest = publicSend(this, digestAttr) as string | null;
+        return isPresent(attributeDigest)
+          ? new TopLevel.BCrypt!.Password(attributeDigest as string).salt
+          : null;
+      },
+      enumerable: true,
+      configurable: true,
     });
 
-    if (attribute === "password") this.defineMethod("authenticate", authenticateAttribute);
+    if (attribute === "password") Reflect.set(this, "authenticate", authenticateAttribute);
 
     if (options.resetToken) {
-      this.moduleEval((mod) => {
-        Object.defineProperty(mod, `${attribute}ResetToken`, {
-          get(this: { generateTokenFor(purpose: string): string }) {
-            return this.generateTokenFor(`${attribute}_reset`);
-          },
-          configurable: true,
-        });
+      Object.defineProperty(this, `${attribute}ResetToken`, {
+        get(this: { generateTokenFor(purpose: string): string }) {
+          return this.generateTokenFor(`${attribute}_reset`);
+        },
+        enumerable: true,
+        configurable: true,
       });
     }
   }
