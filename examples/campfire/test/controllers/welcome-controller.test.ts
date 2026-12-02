@@ -20,7 +20,7 @@ describe("WelcomeControllerTest", () => {
   });
 
   it("redirects to the last room visited, if we have one", async () => {
-    t().cookies.set("last_room", (await rooms("watercooler")).id);
+    t().cookies.set("last_room", String((await rooms("watercooler")).id));
 
     await t().get(t().rootUrl());
 

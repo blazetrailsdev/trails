@@ -15,6 +15,7 @@ export interface RoomScopes {
   directs(): RoomRelation;
   withoutDirects(): RoomRelation;
   ordered(): RoomRelation;
+  original(): Promise<Room | null>;
 }
 
 export type RoomRelation = Relation<Room> & RoomScopes;

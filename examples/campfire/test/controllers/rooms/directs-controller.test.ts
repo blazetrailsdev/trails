@@ -44,7 +44,7 @@ describe("Rooms::DirectsControllerTest", () => {
       () => Room.count(),
       -1,
       async () => {
-        await t().performEnqueuedJobs(async () => {
+        await t().performEnqueuedJobs({}, async () => {
           await t().delete(t().roomsDirectUrl(await rooms("david_and_kevin")));
           t().assertRedirectedTo(t().rootUrl());
         });

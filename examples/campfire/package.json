@@ -17,8 +17,8 @@
     "trails": "trails",
     "db:prepare": "trails db:prepare",
     "start": "trails server",
-    "test": "vitest run",
-    "typecheck": "trails-tsc-views build-autoload && trails-tsc --schema db/schema.ts --noEmit -p tsconfig.json",
+    "test": "pnpm build:views && vitest run",
+    "typecheck": "pnpm build:views && trails-tsc-views build-autoload && trails-tsc --schema db/schema.ts --noEmit -p tsconfig.json",
     "test:system": "pnpm build:assets && TRAILS_SYSTEM_TESTS=1 vitest run"
   },
   "dependencies": {

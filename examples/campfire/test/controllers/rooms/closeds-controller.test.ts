@@ -77,7 +77,7 @@ describe("Rooms::ClosedsControllerTest", () => {
 
   it("update with membership revisions", async () => {
     await assertDifference(
-      async () => await (await (await rooms("designers")).reload()).users.count(),
+      async () => (await (await (await rooms("designers")).reload()).users.count()) as number,
       -1,
       async () => {
         await t().put(t().roomsClosedUrl(await rooms("designers")), {
@@ -137,7 +137,7 @@ describe("Rooms::ClosedsControllerTest", () => {
 
   it("remove yourself", async () => {
     await assertDifference(
-      async () => await (await users("david")).rooms.count(),
+      async () => (await (await users("david")).rooms.count()) as number,
       -1,
       async () => {
         await t().put(

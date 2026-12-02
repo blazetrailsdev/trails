@@ -1,7 +1,8 @@
 <%= await cache(membership, {}, async () => { %>
   <% const room = (await membership.room)!; %>
   <% const member = (await membership.user)!; %>
-  <% const members = presence(await room.users.without(member).toArray()) ?? [member]; %>
+  <% const others = await room.users.without(member).toArray(); %>
+  <% const members = (presence(others) as typeof others | null) ?? [member]; %>
 
   <%= await linkToRoom(room, { class: ["direct", { unread: membership.isUnread() }], id: domId(room, "list"),
         data: { sortedListNumber: room.updated_at.toFs("epoch") } }, () => { %>

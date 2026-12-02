@@ -138,9 +138,12 @@ export interface CampfireCableTestCase extends InstanceType<typeof ActionCableTe
 include(CampfireCableTestCase, ActionCableTestHelper);
 
 /** Runs Campfire's test setup and teardown around each test of the enclosing `describe`. */
-export function useTestCase<
-  T extends { beforeSetup(): Promise<unknown>; afterTeardown(): Promise<unknown> },
->(klass: new (name: string) => T = CampfireTestCase as never): () => T {
+type Hooks = { beforeSetup(): Promise<unknown>; afterTeardown(): Promise<unknown> };
+export function useTestCase(): () => CampfireTestCase;
+export function useTestCase<T extends Hooks>(klass: new (name: string) => T): () => T;
+export function useTestCase<T extends Hooks>(
+  klass: new (name: string) => T = CampfireTestCase as never,
+): () => T {
   let current: T;
   beforeEach(async () => {
     cachedFixtures.clear();
@@ -364,7 +367,10 @@ export class CampfireIntegrationTest extends IntegrationTest {
 export interface CampfireIntegrationTest
   extends
     Omit<InstanceType<typeof ActiveJobTestHelper>, "beforeSetup" | "afterTeardown">,
-    Omit<typeof TurboTestHelper, symbol> {}
+    Omit<typeof TurboTestHelper, symbol>,
+    InstanceType<typeof ActionCableTestHelper> {
+  streamNameFrom(streamables: unknown): string;
+}
 include(CampfireIntegrationTest, ActiveJobTestHelper);
 include(CampfireIntegrationTest, TurboTestHelper);
 
@@ -373,5 +379,6 @@ export type RouteHelpers = Record<`${string}Url` | `${string}Path`, (...args: un
 
 /** `useTestCase(CampfireIntegrationTest)`, typed with the route helpers. */
 export function useIntegrationTest(): () => CampfireIntegrationTest & RouteHelpers {
-  return useTestCase(CampfireIntegrationTest) as () => CampfireIntegrationTest & RouteHelpers;
+  return useTestCase(CampfireIntegrationTest as never) as unknown as () => CampfireIntegrationTest &
+    RouteHelpers;
 }
