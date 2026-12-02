@@ -58,6 +58,7 @@ import {
   rbCTime,
   rbModAttrReader,
   rbModAttrWriter,
+  rbIvarDeclarationsCopy,
   isAbsentHalf,
   defineAccessorHalf,
   rbModName,
@@ -1627,6 +1628,7 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  rbIvarDeclarationsCopy(klass.prototype, typeof mod === "function" ? mod.prototype : mod);
   const descriptors: PropertyDescriptorMap = {};
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
