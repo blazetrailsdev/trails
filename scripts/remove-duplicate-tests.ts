@@ -79,7 +79,7 @@ interface ManifestPackage {
 }
 
 const manifest: { packages: Record<string, ManifestPackage> } = JSON.parse(
-  fs.readFileSync("scripts/test-compare/output/ts-tests.json", "utf-8"),
+  fs.readFileSync("packages/parity/lib/test-compare/output/ts-tests.json", "utf-8"),
 );
 const dryRun = process.argv.includes("--dry-run");
 let totalRemoved = 0;
