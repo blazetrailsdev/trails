@@ -32,9 +32,10 @@ To reach a CLI command with no script of its own, use the `bin/trails` binstub:
 
 ## Views and deployment
 
-`.tse` views are precompiled into `.trails/views/`. In development,
-`bin/dev` watches `app/views/`, rebuilds a changed view and
-re-imports it on the next render. In production templates load once from the
-deploy-time build, so the deploy must run `trails-tsc-views build --views
-app/views` (the `prepare` script) before the server boots; a view with no
-built module raises `LoadError`.
+`.tse` views are precompiled into `.trails/views/` by `bin/trails build`,
+which also writes the autoload manifests and type-checks the app. In
+development, `bin/dev` runs `bin/trails build --watch`: it rebuilds a changed
+view, re-checks the app, and the server re-imports the view on the next render.
+In production templates load once from the deploy-time build, so the deploy
+must run `bin/trails build` (the `build` script) before the server boots; a
+view with no built module raises `LoadError`.

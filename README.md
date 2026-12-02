@@ -362,7 +362,7 @@ export class PostsController extends ApplicationController {
 <!-- #region quickstart-server -->
 
 ```sh
-pnpm prepare                # builds app/views, the scaffold's views included
+bin/trails build            # builds app/views, the scaffold's views included, and type-checks
 bin/trails server -p 3927   # the default port is 3000; this run used 3927
 ```
 

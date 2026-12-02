@@ -202,9 +202,9 @@ export function openapiDocument(
   if (pending.length > 0) {
     const schemas = generateSchemas(program, sources, plugins);
     const used: Record<string, unknown> = {};
-    const hoist = (type: ts.Type | undefined, schema: unknown, depth = 0): unknown => {
-      if (!type || depth > 8 || schema === null || typeof schema !== "object") return schema;
-      type = settled(checker, type);
+    const hoist = (rendered: ts.Type | undefined, schema: unknown, depth = 0): unknown => {
+      if (!rendered || depth > 8 || schema === null || typeof schema !== "object") return schema;
+      const type = settled(checker, rendered);
       const name = depth > 0 ? named.get(type) : undefined;
       if (name !== undefined && schemas[components.get(name)!.alias] !== undefined) {
         use(name);

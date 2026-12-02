@@ -1445,20 +1445,19 @@ describe("AppGeneratorTest", () => {
       expect(dev).toContain("spawn(command");
     });
     await t.assertFile("my-app/Procfile.dev", (procfile: string) => {
-      expect(procfile).toBe(
-        "web: bin/trails server\nviews: pnpm exec trails-tsc-views dev --views app/views\n",
-      );
+      expect(procfile).toBe("web: bin/trails server\ntypes: bin/trails build --watch\n");
     });
     await t.assertFile("my-app/README.md", (readme: string) => {
       expect(readme).not.toMatch(/^\| `trails /m);
     });
   });
 
-  it("emits prepare hook that builds .tse views", async () => {
+  it("builds .tse views through trails build, with no prepare hook", async () => {
     await t.runGenerator();
     await t.assertFile("package.json", (content: string) => {
       const pkg = json(content);
-      expect(pkg.scripts.prepare).toBe("trails-tsc-views build --views app/views");
+      expect(pkg.scripts.prepare).toBeUndefined();
+      expect(pkg.scripts.build).toBe("trails build && cp -R bin dist/");
       expect(pkg.scripts.postinstall).toBeUndefined();
       expect(pkg.devDependencies["@blazetrails/trails-tsc"]).toBeDefined();
       expect(pkg.dependencies["@blazetrails/trails"]).toBeDefined();
