@@ -1,18 +1,16 @@
 import { compact, isPresent } from "@blazetrails/activesupport";
 import { find } from "@blazetrails/ruby-compat/enumerable";
-import {
-  Errno,
-  File,
-  Hash,
-  IO,
-  JSON,
-  Process,
-  kernelFloat,
-  kernelInteger,
-  toF,
-  stringSplit,
-} from "@blazetrails/ruby-compat";
-import type { Tempfile } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { JSON } from "@blazetrails/ruby-compat/json";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "../active-storage.js";
 import { Analyzer } from "../analyzer.js";
 import type { Blob } from "../app/models/active-storage/blob.js";

@@ -1,5 +1,8 @@
 import { ImageProcessing } from "./namespaces.js";
-import { File, rbGetKwargs, rbObjRespondTo, Tempfile } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import type { Operation, Options } from "./chainable.js";
 import { Error } from "./image-processing.js";
 

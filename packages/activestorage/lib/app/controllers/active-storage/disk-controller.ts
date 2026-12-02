@@ -1,5 +1,7 @@
 import { Constants } from "@blazetrails/actionpack";
-import { Errno, include, rbEqual, type Included } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActiveStorage } from "../../../active-storage.js";
 import { BaseController } from "./base-controller.js";
 import { IntegrityError, InvalidKeyError } from "../../../errors.js";

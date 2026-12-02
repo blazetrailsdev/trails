@@ -1,0 +1,23 @@
+{
+  "name": "@blazetrails/parity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rails-parity tooling: comparers, ratchet gates and their registers, the parity lint rules, the stats sync and the vendor citation tools",
+  "bin": {
+    "parity": "./bin/parity.js"
+  },
+  "exports": {
+    "./conventions": "./lib/conventions.ts",
+    "./shared-cache": "./lib/shared-cache.ts",
+    "./types": "./lib/types.ts",
+    "./unported-files": "./lib/unported-files/index.ts",
+    "./write-json-manifest": "./lib/write-json-manifest.ts"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*"
+  }
+}

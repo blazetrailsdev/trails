@@ -10,6 +10,7 @@ import {
   assertNotEqual,
 } from "@blazetrails/activesupport/testing/assertions";
 import { Static } from "../../../lib/action-dispatch/middleware/static.js";
+import { File } from "@blazetrails/ruby-compat/file";
 import { FIXTURE_LOAD_PATH } from "../../support/abstract-unit.js";
 
 const DummyApp = async (_env: RackEnv | null): Promise<RackResponse> => [
@@ -267,7 +268,7 @@ for (const [testCase, publicPath] of [
 
     it("serves gzip files with not modified", async () => {
       const fileName = "/gzip/application-a71b3024f80aea3181c09774ca17e712.js";
-      const lastModified = (await stat(`${root}${fileName}.gz`)).mtime;
+      const lastModified = File.mtime(File.join(root, `${fileName}.gz`));
       const response = await get(fileName, {
         HTTP_ACCEPT_ENCODING: "gzip",
         HTTP_IF_MODIFIED_SINCE: lastModified.toUTCString(),

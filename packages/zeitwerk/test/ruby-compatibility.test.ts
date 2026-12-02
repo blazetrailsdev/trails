@@ -59,7 +59,7 @@ describe("TestRubyCompatibility", () => {
     await teardown();
   });
 
-  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `scripts/parity/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
+  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `packages/parity/lib/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
   it.skip("autoload calls Kernel#require", () => {});
 
   it("within a file triggered by an autoload, the constant being autoloaded is not defined", async () => {
@@ -75,7 +75,7 @@ describe("TestRubyCompatibility", () => {
     });
   });
 
-  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `scripts/parity/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
+  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `packages/parity/lib/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
   it.skip("absolute paths passed to require end up in $LOADED_FEATURES as is", () => {});
 
   it("you can set autoloads on directories", async () => {
@@ -211,7 +211,7 @@ describe("TestRubyCompatibility", () => {
     });
   });
 
-  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `scripts/parity/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
+  // PERMANENT-SKIP: names the `Kernel#require` decoration, a scoped skip on `core_ext/kernel.rb` in `packages/parity/lib/conventions.ts`; an ES `import` does not pass through it (CLAUDE.md, "`Module#autoload` is a build step").
   it.skip("required pathnames end up as strings in $LOADED_FEATURES", () => {});
 
   it("autoloads and constant references are synchronized", async () => {

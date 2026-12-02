@@ -167,7 +167,7 @@ differences from the gem:
   other 45 are.
 
 `compareApi` and `compareTests` are both on. The gem's examples are
-`specify "..." do`, which `scripts/test-compare/extract-ruby-tests.rb` reads as
+`specify "..." do`, which `packages/parity/lib/test-compare/extract-ruby-tests.rb` reads as
 it reads `it`.
 
 ## `vendor/turbo-rails/`, `vendor/stimulus-rails/`, `vendor/vite_ruby/` — the Hotwire-via-Vite anchors
@@ -196,9 +196,9 @@ pnpm parity:bump:dry-run --source <name> --ref <tag>
 It fetches the candidate beside the active version, runs every gating step of
 ci.yml's `rails-comparison` job against the active manifests and then against
 the candidate's, and writes the versioned report to
-`scripts/parity/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
+`packages/parity/lib/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
 it), plus the ledger seed, the attribution of every new gate row and the size
-tables under `scripts/parity/output/bump-dry-run/<source>@<ref>/`. It needs a
+tables under `packages/parity/lib/output/bump-dry-run/<source>@<ref>/`. It needs a
 clean tracked tree, restores every tracked file from `HEAD` when it finishes,
 and refuses a run that left one changed. Commit or set aside your work before
 starting it.
@@ -209,7 +209,7 @@ report (`pnpm parity:api:drift --ref <tag>`, writing
 Rails API alone: classes added and removed, signature, visibility and call-set
 deltas, each flagged `ported`, and the `addedPackages` / `removedPackages`
 delta of the monorepo's gemspecs. The diff core is
-`scripts/api-compare/version-diff.ts`.
+`packages/parity/lib/api-compare/version-diff.ts`.
 
 ## Upgrading a source (bumping `ref`)
 
@@ -268,7 +268,7 @@ bump inside a line moves only `TINY` / `PRE`.
    outside the ledger, every gate is green on `main`, zero unpinned matched
    bodies. **Retake the pin floor on the old ref**, as late as possible:
    For Rails, `pnpm parity:api:pins:all`. For a gem,
-   `pnpm tsx scripts/api-compare/body-pins.ts --pin-all --source <name>`,
+   `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin-all --source <name>`,
    which pins only that source's packages and touches no other source's
    pins or bump ledger. `git diff --stat` should show only
    `body-pins/<package>.json`, with additions only. **If the bump will need a
@@ -286,7 +286,7 @@ bump inside a line moves only `TINY` / `PRE`.
      `mirrors` names the ref the gates measure against, not a finished
      burn-down.
    - The dry-run report and, if one is needed, the seeded ledger
-     (`scripts/parity/bump-ledger/<source>.json` and `<source>.tests.json`).
+     (`packages/parity/lib/bump-ledger/<source>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
      `bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
      `pnpm vendor:recite`, as its own commit, so a reviewer reads it as the
@@ -297,7 +297,7 @@ bump inside a line moves only `TINY` / `PRE`.
      A `Gemfile.lock:<line>` citation moves with every bump, and the version
      it says the line resolves may have changed with it. In `vendor/sources.ts`
      each one is written `Gemfile.lock:<line> resolves <gem> (<version>)`, and
-     `pnpm vitest run scripts/vendor-lock-citations.test.ts` (rails-comparison,
+     `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts` (rails-comparison,
      since it needs the fetched tree) fails on one whose line is not that
      spec, naming the line that is. It reads that shape only: a requirement
      line, the reason a version was chosen, and the citations in
@@ -325,7 +325,7 @@ bump inside a line moves only `TINY` / `PRE`.
    Write the story ids into the ledger rows.
 7. **Burn down.** Each story re-verifies its ledgered bodies against the new
    tree, fixes the port, and runs
-   `pnpm tsx scripts/api-compare/body-pins.ts --pin <ruby-file>`, which
+   `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which
    deletes the rows it clears; `pnpm parity:api:pins` shows what is left. Port
    what is new, delete what is gone, and re-read each recited citation from
    the saved `--check` list: `vendor:recite` rewrites only the version

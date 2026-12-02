@@ -1,5 +1,7 @@
 import { delegateMissingTo, isPresent } from "@blazetrails/activesupport";
-import { RuntimeError, Thread, rbFSend } from "@blazetrails/ruby-compat";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ActiveStorage } from "../active-storage.js";
 import { Attached } from "../attached.js";
 import type { Attachment } from "../app/models/active-storage/attachment.js";

@@ -1,7 +1,7 @@
 import { Model } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { rbInspect, rbModName, toS } from "@blazetrails/ruby-compat";
+import { rbInspect, rbModName, toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import type { Attachment } from "./attachment.js";
 import { Fragment } from "./fragment.js";

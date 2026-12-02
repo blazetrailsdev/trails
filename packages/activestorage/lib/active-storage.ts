@@ -8,7 +8,11 @@ import {
   type Logger,
 } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
-import { Digest, OpenSSL, StandardError, TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Deprecation } from "@blazetrails/activesupport";
 import type { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import type { Analyzer } from "./analyzer.js";

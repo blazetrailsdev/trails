@@ -1,5 +1,8 @@
 import { presence, squish } from "@blazetrails/activesupport";
-import { File, RuntimeError, TopLevel, rbFArray, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
+import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveStorage } from "./active-storage.js";
 
 type MiniMagickModule = typeof import("@blazetrails/mini-magick").MiniMagick;

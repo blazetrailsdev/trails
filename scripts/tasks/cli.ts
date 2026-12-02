@@ -3719,7 +3719,7 @@ Set $TASKS_DIR to override the default ~/github/blazetrailsdev/tasks.
 
 // CLI entry — only runs when this module is the script entrypoint, not
 // when imported (e.g. by the smoke test). Matches the pattern used by
-// scripts/fixtures-compare/compare.ts and scripts/api-compare/lint-deps.ts.
+// scripts/fixtures-compare/compare.ts and packages/parity/lib/api-compare/lint-deps.ts.
 // Wrap main() so an unexpected throw surfaces the real error message + stack
 // instead of node's bare `Node.js <version>` + exit 1 — that swallowed crash
 // is exactly what made a mid-mutation failure undiagnosable. The CLI's own

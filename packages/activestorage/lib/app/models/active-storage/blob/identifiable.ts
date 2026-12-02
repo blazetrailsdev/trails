@@ -1,7 +1,7 @@
 import "../../../../constants.identifiable.generated.js";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { Marcel } from "@blazetrails/marcel";
-import { Range } from "@blazetrails/ruby-compat";
+import { Range } from "@blazetrails/ruby-compat/range";
 import type { Blob } from "../blob.js";
 
 async function identify(this: Blob): Promise<void> {

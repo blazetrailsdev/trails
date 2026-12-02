@@ -8,7 +8,7 @@ import {
   threadMattrKey,
   type Extended,
 } from "@blazetrails/activesupport";
-import { rbEnsure } from "@blazetrails/ruby-compat";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { ActionText } from "./action-text.js";
 
 interface RendererLike {

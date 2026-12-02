@@ -1,19 +1,16 @@
-import {
-  fetch,
-  chomp,
-  stringSplit,
-  rbStrEnumerateLines,
-  matchOperator,
-  RangeError,
-  kernelInteger,
-  File,
-  ArgumentError,
-  TypeError,
-  excSetupMessage,
-  JSON,
-  rbAryFetch,
-  block as blockPass,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbAryFetch } from "@blazetrails/ruby-compat/array";
+import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
+import { File } from "@blazetrails/ruby-compat/file";
+import { fetch, block as blockPass } from "@blazetrails/ruby-compat/hash";
+import { JSON } from "@blazetrails/ruby-compat/json";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { RangeError } from "@blazetrails/ruby-compat/range-error";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { rbStrEnumerateLines } from "@blazetrails/ruby-compat/string/each";
+import { matchOperator } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Invalid } from "../mini-magick.js";
 import type { CliTool } from "../tool.js";
 import { MiniMagick } from "../mini-magick.js";

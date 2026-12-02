@@ -1,7 +1,7 @@
 import { Naming } from "@blazetrails/activemodel";
 import { extend, safeConstantize } from "@blazetrails/activesupport";
 import { SignedGlobalID } from "@blazetrails/globalid";
-import { toS } from "@blazetrails/ruby-compat";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "../action-text.js";
 
 export class MissingAttachable {

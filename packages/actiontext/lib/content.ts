@@ -11,7 +11,8 @@ import {
   type Included,
 } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { rbClassNewInstance, rbInspect, rbModName } from "@blazetrails/ruby-compat";
+import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { Attachable } from "./attachable.js";
 import { Attachment } from "./attachment.js";

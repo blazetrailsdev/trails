@@ -1,6 +1,7 @@
 import { MacroReflection, Reflection, type Base } from "@blazetrails/activerecord";
 import { classAttribute, Concern, extend, onLoad } from "@blazetrails/activesupport";
-import { include, prepend, rbCallSuper, rbObjSingletonClass } from "@blazetrails/ruby-compat";
+import { include, prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { NamedVariant } from "./app/models/active-storage/named-variant.js";
 
 export class HasAttachedReflection extends MacroReflection {

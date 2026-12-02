@@ -1,12 +1,9 @@
 import { from } from "@blazetrails/activesupport";
-import {
-  equals as cmpEquals,
-  File,
-  rbObjAsString,
-  scrub,
-  strip,
-  type Comparable,
-} from "@blazetrails/ruby-compat";
+import { equals as cmpEquals, type Comparable } from "@blazetrails/ruby-compat/comparable";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 
 export class Filename implements Comparable {
   private filename: string;

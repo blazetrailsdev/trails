@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { runtimeConfig } from "@blazetrails/browser-runtime/vite";
 import { declarationFiles } from "./scripts/declarations.ts";
+import { starterImages } from "./scripts/images.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -48,9 +49,22 @@ function trailsDeclarations(): Plugin {
   };
 }
 
+/** The starter app images (RFC 0270), emitted as `images/<name>.sqlite`. */
+function trailsStarterImages(): Plugin {
+  return {
+    name: "trails-starter-images",
+    apply: "build",
+    async generateBundle() {
+      for (const [fileName, source] of Object.entries(await starterImages())) {
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+  };
+}
+
 export default defineConfig(
   mergeConfig(runtimeConfig("@blazetrails/browser-runtime > "), {
-    plugins: [trailsTypeCheckUrl(), trailsDeclarations()],
+    plugins: [trailsTypeCheckUrl(), trailsDeclarations(), trailsStarterImages()],
     resolve: {
       alias: {
         "typescript/unstable/ast": resolve("src/host/model-types/ast.ts"),

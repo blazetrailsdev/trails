@@ -1,0 +1,197 @@
+import { execFileSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
+
+function rubyTestCases(src: string): Record<string, { count: number; kinds: string[] }> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-forms-rb-"));
+  try {
+    fs.writeFileSync(path.join(dir, "spec_foo.rb"), src);
+    const driver = `
+      require_relative ${JSON.stringify(RUBY_SCRIPT)}
+      require "json"
+      ex = TestExtractor.new
+      ex.process_file(File.join(${JSON.stringify(dir)}, "spec_foo.rb"), ${JSON.stringify(dir)})
+      out = {}
+      ex.test_files.each { |f| f[:testCases].each { |tc| out[tc[:description]] = { count: tc[:assertionCount], kinds: tc[:assertionKinds] } } }
+      puts JSON.generate(out)
+    `;
+    return JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("Ruby extractor minitest spec forms", () => {
+  const cases = rubyTestCases(`
+    describe Foo do
+      it "predicates" do
+        r.must_be :empty?
+        r.wont_be :empty?
+        r.wont_be :nil?
+      end
+
+      it "operators" do
+        r.must_be :<, 3
+      end
+
+      it "any instance expectations" do
+        expect_any_instance_of(Foo).to receive(:bar)
+        allow_any_instance_of(Foo).to receive(:baz)
+      end
+
+      it "should be literals" do
+        (a == b).should be true
+        a.eql?(b).should be false
+      end
+
+      it "expect receivers" do
+        expect(r).must_equal 1
+        expect(r).must_be :<=, 2
+      end
+    end
+  `);
+
+  it("reads a one-operand must_be / wont_be as assert_predicate / refute_predicate", () => {
+    expect(cases["predicates"]).toEqual({
+      count: 3,
+      kinds: ["assert_predicate", "refute_predicate", "refute_nil"],
+    });
+  });
+
+  it("keeps must_be with an operand as an operator", () => {
+    expect(cases["operators"]).toEqual({ count: 1, kinds: ["must_be"] });
+  });
+
+  it("counts expect_any_instance_of as a receive expectation and allow_any_instance_of as none", () => {
+    expect(cases["any instance expectations"]).toEqual({ count: 1, kinds: ["expect_to_receive"] });
+  });
+
+  it("reads should be true / should be false with a bare matcher argument", () => {
+    expect(cases["should be literals"]).toEqual({
+      count: 2,
+      kinds: ["should_be_true", "should_be_false"],
+    });
+  });
+
+  it("does not count the expect receiver of a must_* call", () => {
+    expect(cases["expect receivers"]).toEqual({ count: 2, kinds: ["must_equal", "must_be"] });
+  });
+});
+
+describe("Ruby extractor loop-member string escapes", () => {
+  it("unescapes a double-quoted member before inspecting it into a test name", () => {
+    const cases = rubyTestCases(`
+      describe Foo do
+        [ "\\n2018 +11", 'a\\nb' ].each do |s|
+          it "parses #{s.inspect}" do
+            expect(s).to eq(s)
+          end
+        end
+      end
+    `);
+    expect(Object.keys(cases)).toEqual(['parses "\\n2018 +11"', 'parses "a\\\\nb"']);
+  });
+});
+
+describe("Ruby extractor loop-member floats", () => {
+  it("unrolls a Float member into the test name, bound as a string like an Integer member", () => {
+    const cases = rubyTestCases(`
+      describe Foo do
+        [ [ 1001.05, 'PT1001.05S' ] ].each do |source, target|
+          it "turns numeric #{source.inspect} into ISO #{target.inspect}" do
+            expect(source).to eq(source)
+          end
+        end
+      end
+    `);
+    expect(Object.keys(cases)).toEqual(['turns numeric "1001.05" into ISO "PT1001.05S"']);
+  });
+});
+
+describe("Ruby extractor receiver expect", () => {
+  const cases = rubyTestCases(`
+    describe Foo do
+      it "receiverless" do
+        expect(x).to eq(1)
+      end
+
+      it "mock" do
+        mock.expect(:call, nil)
+        mock.expect :new, mock, [1]
+      end
+
+      it "receiver" do
+        params.expect(person: [:name])
+        @params.expect(:person)
+        params.expect(:a, :b)
+        assert_equal 1, x
+      end
+    end
+  `);
+
+  it("reads an escaped quote in a single-quoted name as the quote", () => {
+    const named = rubyTestCases(`
+      describe Foo do
+        it 'doesn\\'t confuse sendmail' do
+          expect(r).to eq 1
+        end
+      end
+    `);
+    expect(Object.keys(named)).toEqual(["doesn't confuse sendmail"]);
+  });
+
+  it("keeps a backslashed double quote in a single-quoted name", () => {
+    const named = rubyTestCases(`
+      describe Foo do
+        it 'should handle |"Mikel \\"quotes\\" Lindsaar"|' do
+          expect(r).to eq 1
+        end
+      end
+    `);
+    expect(Object.keys(named)).toEqual(['should handle |"Mikel \\"quotes\\" Lindsaar"|']);
+  });
+
+  it("reads an escaped quote in a double-quoted name as the quote", () => {
+    const named = rubyTestCases(`
+      describe Foo do
+        it "should say it is the \\"same\\" as nil" do
+          expect(r).to eq 1
+        end
+      end
+    `);
+    expect(Object.keys(named)).toEqual(['should say it is the "same" as nil']);
+  });
+
+  it("counts a receiver-less expect", () => {
+    expect(cases["receiverless"].count).toBe(1);
+  });
+
+  it("counts a Minitest::Mock#expect", () => {
+    expect(cases["mock"].count).toBe(2);
+  });
+
+  it("does not count Parameters#expect", () => {
+    expect(cases["receiver"].count).toBe(1);
+    expect(cases["receiver"].kinds).toEqual(["assert_equal"]);
+  });
+});
+
+describe("Ruby extractor spec titles", () => {
+  it("joins a title built from string literals with +", () => {
+    const cases = rubyTestCases(`
+      describe Foo do
+        it 'reloads when no-cache present ' +
+           'when allow_reload is set true' do
+          assert true
+        end
+      end
+    `);
+    expect(Object.keys(cases)).toEqual([
+      "reloads when no-cache present when allow_reload is set true",
+    ]);
+  });
+});

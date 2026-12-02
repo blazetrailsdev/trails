@@ -371,7 +371,7 @@ second `Mysql2Adapter` under a Rails name that means "not mysql2". MySQL goes
 through `Mysql2Adapter`.
 
 - `trilogy_adapter.rb`, `adapters/trilogy/` and `trilogy_adapter_test.rb` stay
-  in `scripts/parity/unported-files/unscoped.ts`, and their rows are
+  in `packages/parity/lib/unported-files/unscoped.ts`, and their rows are
   **permanent** — not a burndown row, and not covered by the "a documented
   deviation is debt" rule.
 - Out of scope means the adapter, not the name: `register_task(/trilogy/, ...)`
@@ -394,7 +394,7 @@ a `BasicObject` over a thread-backed `FutureResult` whose `value` (`:20-29`)
 blocks until the query completes; `Promise::Complete` (`:63-81`) is the same
 surface over a value already there, returned by the `async_*` readers when
 there is no query to wait for. **The native JS promise is the port.**
-`promise.rb` is not ported and stays in `scripts/parity/unported-files/unscoped.ts`;
+`promise.rb` is not ported and stays in `packages/parity/lib/unported-files/unscoped.ts`;
 every `async_*` reader returns a native promise, and so does the reader it
 wraps. A complete port was written and dropped on the maintainer's decision
 (2026-10-01): `value` cannot be ported, an `async function` unwraps any
@@ -406,7 +406,7 @@ As a consequence:
 - A Rails `Promise.new`, `Promise::Complete.new` or `Promise.wrap` call is
   omitted and the value returned as it is. It needs no receipt: the parity
   extractor drops those sites by receiver (`native_promise_call?`,
-  `scripts/api-compare/extract-ruby-api.rb`). Do not write
+  `packages/parity/lib/api-compare/extract-ruby-api.rb`). Do not write
   `@missingRailsCall new` or `@missingRailsCall wrap` for one.
 - An arm that does something else is kept: `StatementCache#execute` keeps its
   `async:` kwarg and dispatches to `async_find_by_sql`

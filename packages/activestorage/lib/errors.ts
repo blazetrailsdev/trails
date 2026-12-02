@@ -1,4 +1,4 @@
-import { StandardError } from "@blazetrails/ruby-compat";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveStorage } from "./active-storage.js";
 
 export class Error extends StandardError {}

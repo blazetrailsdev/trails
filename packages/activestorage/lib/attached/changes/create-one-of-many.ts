@@ -1,4 +1,5 @@
-import { rbEqual, rbFSend } from "@blazetrails/ruby-compat";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Attachment } from "../../app/models/active-storage/attachment.js";
 import { Changes } from "../changes.js";
 import { CreateOne } from "./create-one.js";

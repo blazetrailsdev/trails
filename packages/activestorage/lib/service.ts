@@ -1,6 +1,8 @@
 import { Notifications, presenceIn } from "@blazetrails/activesupport";
 import { ContentDisposition } from "@blazetrails/actionpack";
-import { NotImplementedError, rbModName, type Tempfile } from "@blazetrails/ruby-compat";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Downloader } from "./downloader.js";
 import { ActiveStorage } from "./active-storage.js";
 import type { Filename } from "./app/models/active-storage/filename.js";

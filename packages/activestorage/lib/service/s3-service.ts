@@ -14,7 +14,7 @@ import {
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
-import type { Range } from "@blazetrails/ruby-compat";
+import type { Range } from "@blazetrails/ruby-compat/range";
 import { FileNotFoundError, IntegrityError } from "../errors.js";
 import type { Filename } from "../app/models/active-storage/filename.js";
 import { Service } from "../service.js";

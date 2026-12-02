@@ -1,7 +1,7 @@
 import { ActiveStorage } from "../../../../active-storage.js";
 import type { ActionController } from "@blazetrails/actionpack";
 import { isPresent } from "@blazetrails/activesupport";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { BaseController } from "../base-controller.js";
 import type { Blob } from "../../../models/active-storage/blob.js";
 import { DisableSession } from "../../concerns/active-storage/disable-session.js";

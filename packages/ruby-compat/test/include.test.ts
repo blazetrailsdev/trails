@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
+import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import * as EnsureNamespace from "../lib/ensure.js";
 import { NameError } from "../lib/name-error.js";
 import { constGet, rbModRemoveConst } from "../lib/variable.js";
@@ -2915,6 +2916,187 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Host, First);
     include(Host, Second);
     expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
+
+  it("keeps an ancestor's copy of a displaced module resuming from beneath the ancestor", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {}
+    function prepended(this: Base): string[] {
+      return ["prepended", ...(rbCallSuper(this, prepended) as string[])];
+    }
+    prepend(Parent, { foo: prepended });
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...super.foo()];
+      }
+    }
+    function foo(this: Base): string[] {
+      return ["mod", ...(rbCallSuper(this, foo) as string[])];
+    }
+    const mod = { foo };
+    include(Child, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "prepended", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["prepended", "mod", "base"]);
+  });
+
+  it("runs a displaced module at each position its class and an ancestor include it", async () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {
+      foo(): string[] {
+        return ["parent", ...(rbCallSuper(this, Parent.prototype.foo) as string[])];
+      }
+      async bar(): Promise<string[]> {
+        return ["parent", ...((await rbCallSuper(this, Parent.prototype.bar)) as string[])];
+      }
+    }
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...(rbCallSuper(this, Child.prototype.foo) as string[])];
+      }
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    class Inlining extends Parent {
+      foo(): string[] {
+        return ["inlining", ...super.foo()];
+      }
+    }
+    const mod = {
+      foo(this: Base): string[] {
+        return ["mod", ...(rbCallSuper(this, mod.foo) as string[])];
+      },
+      async bar(this: Base): Promise<string[]> {
+        await Promise.resolve();
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Inlining, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "mod", "parent", "mod", "base"]);
+    expect(await new Child().bar()).toEqual(["child", "mod", "parent", "mod", "base"]);
+    expect(new Inlining().foo()).toEqual(["inlining", "parent", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["parent", "mod", "base"]);
+  });
+
+  it("keeps each of two overlapping calls on one receiver at its own position", async () => {
+    class Base {
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {
+      async bar(): Promise<string[]> {
+        return ["parent", ...((await rbCallSuper(this, Parent.prototype.bar)) as string[])];
+      }
+    }
+    class Child extends Parent {
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    const mod = {
+      async bar(this: Base): Promise<string[]> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Parent, mod);
+    const child = new Child();
+    const first = child.bar();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    const second = child.bar();
+    expect(await Promise.all([first, second])).toEqual([
+      ["child", "mod", "parent", "mod", "base"],
+      ["child", "mod", "parent", "mod", "base"],
+    ]);
+  });
+
+  it("runs overlapping calls through one displaced seat without an async context", async () => {
+    class Base {
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Child extends Base {
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    const mod = {
+      async bar(this: Base): Promise<string[]> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      const first = new Child().bar();
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      const second = new Child().bar();
+      expect(await Promise.all([first, second])).toEqual([
+        ["child", "mod", "base"],
+        ["child", "mod", "base"],
+      ]);
+    } finally {
+      asyncContextAdapterConfig.adapter = null;
+    }
+  });
+
+  it("does not reach a copy an ancestor with no method of the name takes after the seat", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {}
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...(rbCallSuper(this, Child.prototype.foo) as string[])];
+      }
+    }
+    const mod = {
+      foo(this: Base): string[] {
+        return ["mod", ...(rbCallSuper(this, mod.foo) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["mod", "base"]);
+  });
+
+  it("seats a frozen module method a class's own method displaces", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Host extends Base {
+      foo(): string[] {
+        return ["host", ...(rbCallSuper(this, Host.prototype.foo) as string[])];
+      }
+    }
+    const foo = Object.freeze(function (this: Base): string[] {
+      return ["mod", ...(rbCallSuper(this, foo) as string[])];
+    });
+    include(Host, { foo });
+    expect(new Host().foo()).toEqual(["host", "mod", "base"]);
   });
 
   it("leaves a name the class lists under shadowsIncluded unseated", () => {

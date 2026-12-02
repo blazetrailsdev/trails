@@ -27,7 +27,7 @@ nothing to wake. **Node's event loop stands in for the nio4r selector and its
 thread.** The `connection/` port, when it lands, follows these rules:
 
 - The private `spawn`, `run` and `wakeup` are not ported. They are a
-  `SCOPED_SKIP_GROUPS` entry in `scripts/parity/conventions.ts` citing this
+  `SCOPED_SKIP_GROUPS` entry in `packages/parity/lib/conventions.ts` citing this
   section.
 - `writes_pending` and `Stream#flush_write_buffer` are ported, because the
   hijacked io's `write_nonblock` can write part of a frame. `@map` holds a

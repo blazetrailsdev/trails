@@ -1,4 +1,8 @@
-import { stringSplit, fetch, File, Tempfile, env as ENV } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { MiniMagick } from "./mini-magick.js";
 
 export function which(cmd: string) {

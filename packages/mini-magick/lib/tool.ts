@@ -1,17 +1,12 @@
 import { Shell } from "./shell.js";
-import {
-  PROTOCOL_PROBES,
-  chomp,
-  rbFArray,
-  rbObjAsString,
-  rbFSend,
-  rbConstWarnIfDeprecated,
-  rbModDeprecateConstant,
-  rbSetClassPathString,
-  rbBlockGivenP,
-  rbObjDup,
-} from "@blazetrails/ruby-compat";
-import type { Block } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { rbObjAsString, rbFSend, rbSetClassPathString } from "@blazetrails/ruby-compat/object";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { rbConstWarnIfDeprecated, rbModDeprecateConstant } from "@blazetrails/ruby-compat/variable";
+import type { Block } from "@blazetrails/ruby-compat/hash";
 import { MiniMagick } from "./mini-magick.js";
 
 type BlockPass<F> = F & Pick<Block<unknown>, keyof Block<unknown>>;

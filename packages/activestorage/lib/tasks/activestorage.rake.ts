@@ -1,5 +1,8 @@
 import { DSL, Task } from "@blazetrails/rake";
-import { File, Pathname, block, setEnv } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Engine } from "../engine.js";
 
 await DSL.namespace("active_storage", async () => {

@@ -1,5 +1,6 @@
 import { camelize, isBlank } from "@blazetrails/activesupport";
-import { chomp, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import type { Html5DocumentFragment, Html5Node } from "@blazetrails/nokogiri";
 import { ActionText } from "./action-text.js";
 

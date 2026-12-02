@@ -1,19 +1,18 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { block as blockPass, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import {
-  block as blockPass,
-  Dir,
-  File,
-  format,
   isPlainHash,
-  TypeError,
-  rbBlockGivenP,
-  rbGetKwargs,
   rbInspect,
   rbFSend,
   rbObjAsString,
   rbObjRespondTo,
-  ArgumentError,
-  warn,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import * as MiniMagickGem from "@blazetrails/mini-magick";
 import { Tool, type CliTool } from "@blazetrails/mini-magick/tool";
 import { Chainable, chainableProxy } from "./chainable.js";

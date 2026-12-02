@@ -1,5 +1,5 @@
 import { ActionController } from "@blazetrails/actionpack";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { SetCurrent } from "../concerns/active-storage/set-current.js";
 
 export class BaseController extends ActionController.Base {

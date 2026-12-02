@@ -1,14 +1,9 @@
 import { camelize, TopLevel, underscore } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import {
-  except,
-  excBacktrace,
-  kernelInteger,
-  rbInspect,
-  rbModName,
-  slice,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { except, slice } from "@blazetrails/ruby-compat/hash";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbInspect, rbModName, toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { HtmlConversion } from "./html-conversion.js";
 

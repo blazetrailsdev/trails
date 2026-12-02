@@ -1,5 +1,7 @@
 import { Marcel } from "@blazetrails/marcel";
-import { block as rbBlock, getChildProcess, type Tempfile } from "@blazetrails/ruby-compat";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "../active-storage.js";
 import type { Blob } from "../app/models/active-storage/blob.js";
 import { Previewer } from "../previewer.js";

@@ -1,2 +1,0 @@
-$ pnpm tsx scripts/vendor-recite.ts --check
-0 file(s) carry a citation to recite

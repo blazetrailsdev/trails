@@ -1,10 +1,7 @@
-import {
-  isPlainHash,
-  NoMethodError,
-  PROTOCOL_PROBES,
-  rbBlockGivenP,
-  rbFSend,
-} from "@blazetrails/ruby-compat";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { isPlainHash, rbFSend } from "@blazetrails/ruby-compat/object";
 import type { Builder } from "./builder.js";
 import { ImageProcessing } from "./namespaces.js";
 

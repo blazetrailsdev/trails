@@ -1,4 +1,6 @@
-import { include, OpenSSL, type Included, type Tempfile } from "@blazetrails/ruby-compat";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage } from "../../../active-storage.js";
 import { Servable } from "./blob/servable.js";
 import type { Blob } from "./blob.js";

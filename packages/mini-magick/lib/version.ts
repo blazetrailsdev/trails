@@ -1,4 +1,5 @@
-import { Gem, classModule } from "@blazetrails/ruby-compat";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { classModule } from "@blazetrails/ruby-compat/include";
 
 export function version() {
   return new Gem.Version(VERSION.STRING as string | number | null);

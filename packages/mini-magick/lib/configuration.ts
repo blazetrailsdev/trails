@@ -1,5 +1,7 @@
-import { Logger } from "@blazetrails/ruby-compat";
-import { Dir, stdout as $stdout, classModule, extended } from "@blazetrails/ruby-compat";
+import { Logger } from "@blazetrails/ruby-compat/logger";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { classModule, extended } from "@blazetrails/ruby-compat/include";
+import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 export class Configuration {
   declare _graphicsmagick: unknown;

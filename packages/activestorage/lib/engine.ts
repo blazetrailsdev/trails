@@ -10,17 +10,12 @@ import {
   TopLevel,
   type Duration,
 } from "@blazetrails/activesupport";
-import {
-  File,
-  constDefined,
-  env,
-  include,
-  prepend,
-  rbObjSingletonClass,
-  RuntimeError,
-  loadIseqEval,
-  resolveTsThenJs,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { constDefined, include, prepend } from "@blazetrails/ruby-compat/include";
+import { loadIseqEval, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
+import { rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Reflection, type Base } from "@blazetrails/activerecord";
 import { setMultipleFileFieldIncludeHidden } from "@blazetrails/actionview/helpers/form-helper";
 import type { TestCase } from "@blazetrails/activesupport/test-case";

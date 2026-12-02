@@ -1,4 +1,6 @@
-import { constSet, StandardError, TopLevel } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ChunkyPNG } from "./namespaces.js";
 import { VERSION } from "./version.js";
 

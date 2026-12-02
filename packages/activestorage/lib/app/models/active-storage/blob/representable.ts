@@ -1,7 +1,7 @@
 import "../../../../constants.representable.generated.js";
 import { isPresent, type Extended } from "@blazetrails/activesupport";
 import { Marcel } from "@blazetrails/marcel";
-import { included } from "@blazetrails/ruby-compat";
+import { included } from "@blazetrails/ruby-compat/include";
 import { ActiveStorage } from "../../../../active-storage.js";
 import type { ClassMethods } from "../../../../attached/model.js";
 import type { Blob } from "../blob.js";

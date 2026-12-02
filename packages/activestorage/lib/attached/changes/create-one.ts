@@ -1,17 +1,16 @@
 import { UploadedFile } from "@blazetrails/actionpack";
 import { UploadedFile as RackTestUploadedFile } from "@blazetrails/rack-test";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import {
-  ArgumentError,
-  fetch,
-  File,
-  Hash,
   isPlainHash,
-  Pathname,
-  rbEqual,
   rbInspect,
   rbObjRespondTo,
   rbProcCall,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Attachment } from "../../app/models/active-storage/attachment.js";
 import { Attached, type AssociationWriter, type AttachedRecord } from "../../attached.js";
 import { ActiveStorage } from "../../active-storage.js";

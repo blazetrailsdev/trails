@@ -1,14 +1,12 @@
 import { camelize, isPresent } from "@blazetrails/activesupport";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
-import {
-  ArgumentError,
-  Hash,
-  isPlainHash,
-  LoadError,
-  constGet,
-  StandardError,
-  type Tempfile,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ActiveStorage, Transformers } from "../active-storage.js";
 import { Transformer } from "./transformer.js";
 import "../constants.excluded.generated.js";

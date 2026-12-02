@@ -2,7 +2,8 @@ import "./constants.fixture-set.generated.js";
 import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { FileFixtures } from "@blazetrails/activesupport/testing/file-fixtures";
 import { Base } from "@blazetrails/activerecord";
-import { include, type Included, type Pathname } from "@blazetrails/ruby-compat";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ActiveStorage } from "./active-storage.js";
 import type { Blob } from "./app/models/active-storage/blob.js";
 

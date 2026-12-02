@@ -1,5 +1,5 @@
 import { squish } from "@blazetrails/activesupport";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveStorage } from "./active-storage.js";
 
 /** @missingRailsCall require — PERMANENT */

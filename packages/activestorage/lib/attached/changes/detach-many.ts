@@ -1,4 +1,4 @@
-import { rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Attachment } from "../../app/models/active-storage/attachment.js";
 import type { AttachedRecord } from "../../attached.js";
 import { Changes } from "../changes.js";

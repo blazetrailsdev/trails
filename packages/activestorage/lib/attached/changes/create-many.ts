@@ -1,4 +1,5 @@
-import { rbFArray, rbFSend } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import type { Attachment } from "../../app/models/active-storage/attachment.js";
 import type { AssociationWriter, AttachedRecord } from "../../attached.js";
 import { ActiveStorage } from "../../active-storage.js";

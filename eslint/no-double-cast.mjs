@@ -4,7 +4,7 @@
  * Reports `x as unknown as T`: a cast through `unknown` that discards every
  * check the compiler had on `x`. Held at `warn` in the type-polish packages'
  * `lib/` (RFC 0242) and counted per file against `origin/main` by
- * `pnpm parity:lint:counts` (scripts/parity/eslint-count.ts), so a file's
+ * `pnpm parity:lint:counts` (packages/parity/lib/eslint-count.ts), so a file's
  * count may only shrink.
  */
 

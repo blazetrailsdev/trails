@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { SQLite3 } from "@blazetrails/sqlite3";
+import { engine } from "@blazetrails/sqlite3/engine/better-sqlite3";
+import { Dir, getFs } from "@blazetrails/ruby-compat";
+import { starterImages } from "../scripts/images.ts";
+
+describe("starterImages", () => {
+  it("bakes each starter into an app image whose schema names neither image table", async () => {
+    const images = await starterImages();
+    expect(Object.keys(images)).toEqual(["images/blog.sqlite", "images/library.sqlite"]);
+    const fs = getFs();
+    const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-test-`);
+    try {
+      for (const [name, open] of [
+        ["blog", "app/controllers/posts-controller.ts"],
+        ["library", "app/models/author.ts"],
+      ]) {
+        const path = `${dir}/${name}.sqlite`;
+        await fs.writeFile!(path, images[`images/${name}.sqlite`]);
+        const db = new SQLite3.Database(path, { engine });
+        expect(await db.execute("PRAGMA application_id")).toEqual([[1414679635]]);
+        expect(await db.execute("PRAGMA user_version")).toEqual([[1]]);
+        const meta = Object.fromEntries(
+          (await db.execute("SELECT key, value FROM trails_meta")) as [string, string][],
+        );
+        expect(meta).toEqual({ trails: expect.any(String), name, open });
+        const names = ((await db.execute("SELECT name FROM sqlar")) as unknown[][]).map(
+          (r) => r[0],
+        );
+        expect(names).toContain(open);
+        const [[schema]] = (await db.execute(
+          "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",
+        )) as unknown[][];
+        const text = new TextDecoder().decode(schema as Uint8Array);
+        expect(text).toContain("createTable");
+        expect(text).not.toMatch(/sqlar|trails_meta/);
+        db.close();
+      }
+    } finally {
+      await fs.rm!(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

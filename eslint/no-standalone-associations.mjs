@@ -38,7 +38,7 @@
  *     is reported only.
  *
  * Existing violators are counted per file against origin/main by
- * `pnpm parity:lint:counts` (scripts/parity/eslint-count.ts); the rule itself
+ * `pnpm parity:lint:counts` (packages/parity/lib/eslint-count.ts); the rule itself
  * reports every site.
  */
 

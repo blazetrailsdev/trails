@@ -275,12 +275,12 @@ describe("vendor/sources.ts", () => {
     }
   });
 
-  it("contains every scripts/api-compare/config.ts PACKAGES key (parity for wave 4 derivation)", async () => {
+  it("contains every packages/parity/lib/api-compare/config.ts PACKAGES key (parity for wave 4 derivation)", async () => {
     // Wave 4 will derive PACKAGES from SOURCES. SOURCES may legitimately
     // contain extras not in PACKAGES (e.g. "rack" — vendored for test-compare
     // but not api-compared today). The invariant we need is the other
     // direction: every PACKAGES key must exist in SOURCES.
-    const { PACKAGES } = await import("../scripts/api-compare/config.js");
+    const { PACKAGES } = await import("../packages/parity/lib/api-compare/config.js");
     const sourcePackageNames = new Set(SOURCES.flatMap((s) => s.packages.map((p) => p.name)));
     for (const pkg of PACKAGES) {
       expect(sourcePackageNames.has(pkg)).toBe(true);

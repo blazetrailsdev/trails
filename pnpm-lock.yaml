@@ -34,7 +34,7 @@ importers:
         version: link:packages/activerecord
       '@blazetrails/parity':
         specifier: workspace:*
-        version: link:scripts/parity
+        version: link:packages/parity
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:packages/ruby-compat
@@ -1880,6 +1880,21 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/parity:
+    dependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:../arel
+
   packages/pg:
     dependencies:
       '@blazetrails/date':
@@ -3036,21 +3051,6 @@ importers:
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../../packages/zeitwerk
-
-  scripts/parity:
-    dependencies:
-      '@blazetrails/activemodel':
-        specifier: workspace:*
-        version: link:../../packages/activemodel
-      '@blazetrails/activerecord':
-        specifier: workspace:*
-        version: link:../../packages/activerecord
-      '@blazetrails/activesupport':
-        specifier: workspace:*
-        version: link:../../packages/activesupport
-      '@blazetrails/arel':
-        specifier: workspace:*
-        version: link:../../packages/arel
 
 packages:
 

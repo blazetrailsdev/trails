@@ -1,7 +1,7 @@
 import { ActiveStorage } from "../../../../active-storage.js";
 import { BaseController } from "../base-controller.js";
 import type { Blob } from "../../../models/active-storage/blob.js";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { SetBlob } from "../../concerns/active-storage/set-blob.js";
 
 export class RedirectController extends BaseController {

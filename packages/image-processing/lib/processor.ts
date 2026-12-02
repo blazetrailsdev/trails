@@ -1,13 +1,13 @@
 import { ImageProcessing } from "./namespaces.js";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
-  rbBlockGivenP,
   rbFSend,
   rbInspect,
-  constSet,
   rbModDefineMethod,
   rbObjRespondTo,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
 import type { Operation } from "./chainable.js";
 import { Error } from "./image-processing.js";
 

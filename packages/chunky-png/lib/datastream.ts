@@ -1,4 +1,7 @@
-import { type Enumerator, File, pack, StringIO, toEnum } from "@blazetrails/ruby-compat";
+import { pack } from "@blazetrails/ruby-compat/array";
+import { type Enumerator, toEnum } from "@blazetrails/ruby-compat/enumerator";
+import { File } from "@blazetrails/ruby-compat/file";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import type { Base, ChunkIO, End, Header, ImageData, Palette, Transparency } from "./chunk.js";
 
 export class Datastream {

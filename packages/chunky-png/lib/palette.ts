@@ -1,4 +1,4 @@
-import { pack } from "@blazetrails/ruby-compat";
+import { pack } from "@blazetrails/ruby-compat/array";
 import { Palette as PaletteChunk, Transparency } from "./chunk.js";
 import { Color } from "./color.js";
 import { ChunkyPNG } from "./namespaces.js";

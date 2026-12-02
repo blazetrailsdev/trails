@@ -1,7 +1,8 @@
 import { Base } from "@blazetrails/activerecord";
 import { writingRole } from "@blazetrails/activerecord/active-record";
 import { isPresent } from "@blazetrails/activesupport";
-import { include, type Included, type Tempfile } from "@blazetrails/ruby-compat";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import type { One } from "../../../attached/one.js";
 import { Servable } from "./blob/servable.js";
 import type { Blob } from "./blob.js";

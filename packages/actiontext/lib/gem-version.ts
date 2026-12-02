@@ -1,4 +1,4 @@
-import { Gem } from "@blazetrails/ruby-compat";
+import { Gem } from "@blazetrails/ruby-compat/gem";
 import { ActionText } from "./action-text.js";
 
 export function gemVersion(): InstanceType<typeof Gem.Version> {

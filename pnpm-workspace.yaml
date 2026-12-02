@@ -2,7 +2,6 @@ packages:
   - "packages/*"
   - "examples/*"
   - "scripts/guides-typecheck"
-  - "scripts/parity"
 
 # pnpm 11 replaced the package.json `pnpm.onlyBuiltDependencies` list with
 # this `allowBuilds` map (onlyBuiltDependencies was removed). These native

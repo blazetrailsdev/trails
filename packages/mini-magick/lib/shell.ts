@@ -1,14 +1,12 @@
-import {
-  Process,
-  env as ENV,
-  STDERR as $stderr,
-  slice,
-  rbInspect,
-  Open3,
-  Errno,
-  IOError,
-  format,
-} from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { slice } from "@blazetrails/ruby-compat/hash";
+import { STDERR as $stderr } from "@blazetrails/ruby-compat/io";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Open3 } from "@blazetrails/ruby-compat/open3";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { TimeoutError, Error } from "./mini-magick.js";
 import { MiniMagick } from "./mini-magick.js";
 

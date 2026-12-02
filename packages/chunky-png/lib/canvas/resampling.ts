@@ -1,4 +1,5 @@
-import { rbAryInitialize, rbObjDup } from "@blazetrails/ruby-compat";
+import { rbAryInitialize } from "@blazetrails/ruby-compat/array";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Canvas } from "../canvas.js";
 
 declare module "../canvas.js" {
