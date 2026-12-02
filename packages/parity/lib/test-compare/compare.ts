@@ -1972,6 +1972,8 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   marcel: "packages/marcel/test/",
   jwt: "packages/jwt/test/",
   "web-push": "packages/web-push/test/",
+  "geared-pagination": "packages/geared-pagination/test/",
+  addressable: "packages/addressable/test/",
   jbuilder: "packages/jbuilder/test/",
   "chunky-png": "packages/chunky-png/test/",
   "rqrcode-core": "packages/rqrcode-core/test/",
