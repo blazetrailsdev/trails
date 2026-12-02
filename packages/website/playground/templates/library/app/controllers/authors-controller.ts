@@ -8,7 +8,9 @@ export class AuthorsController extends ApplicationController {
 
   async show(): Promise<void> {
     const author = await Author.find(this.params.expect("id"));
-    await this.render({ json: { ...author.asJson(), books: await author.books.toArray() } });
+    await this.render({
+      json: { ...(await author.asJson()), books: await author.books.toArray() },
+    });
   }
 
   async create(): Promise<void> {

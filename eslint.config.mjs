@@ -1354,6 +1354,15 @@ export default defineConfig(
   //    passed where a void return is expected; `checksSpreads` catches a
   //    Promise spread into an object.
   {
+    files: ["packages/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-misused-promises": [
+        "warn",
+        { checksConditionals: true, checksVoidReturn: true, checksSpreads: true },
+      ],
+    },
+  },
+  {
     files: [
       "packages/activemodel/lib/**/*.ts",
       "packages/activerecord/{lib,test}/**/*.ts",
@@ -1370,7 +1379,8 @@ export default defineConfig(
   //    `scripts/`, with `ignoreVoid: false` so `void <promise>` is a finding
   //    (RFC 0234 § 1); no-floating-maybe-promise, the thenable unions upstream
   //    skips; no-swallowed-rejection (RFC 0234 § 1); and
-  //    constructor-creates-no-promise (RFC 0234 § 2). All four are `warn`: `pnpm parity:promises` holds each package to its
+  //    constructor-creates-no-promise (RFC 0234 § 2). All four, and
+  //    no-misused-promises above, are `warn`: `pnpm parity:promises` holds each package to its
   //    only-shrink mark in `scripts/parity/promise-count-mark.json`, so a new
   //    finding reds CI there.
   {

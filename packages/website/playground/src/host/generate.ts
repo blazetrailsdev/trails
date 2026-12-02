@@ -150,21 +150,20 @@ export function installGenerate(
     if (next) next.focus();
     else if (!submit.disabled) form.requestSubmit(submit);
   });
-  copy.addEventListener("click", async () => {
+  const failed = (error: unknown) =>
+    hooks.log("error", error instanceof Error ? error.message : String(error));
+  copy.addEventListener("click", () => {
     if (!chosen) return;
-    try {
-      await navigator.clipboard.writeText(
-        `bin/trails generate ${commandLine(chosen, fields).join(" ")}`,
-      );
-      copy.textContent = "Copied";
-    } catch (error) {
-      hooks.log("error", error instanceof Error ? error.message : String(error));
-    }
+    navigator.clipboard
+      .writeText(`bin/trails generate ${commandLine(chosen, fields).join(" ")}`)
+      .then(() => {
+        copy.textContent = "Copied";
+      }, failed);
   });
   fields.addEventListener("input", update);
   let loading: Promise<void> | null = null;
   let opens = 0;
-  button.addEventListener("click", async () => {
+  button.addEventListener("click", () => {
     const open = ++opens;
     search.value = "";
     chosen = null;
@@ -187,28 +186,25 @@ export function installGenerate(
       .finally(() => {
         loading = null;
       });
-    try {
-      await loading;
-    } catch (error) {
-      if (!all.length) dialog.close();
-      return hooks.log("error", error instanceof Error ? error.message : String(error));
-    }
-    if (open !== opens || !dialog.open) return;
-    search.disabled = false;
-    render();
-    search.focus();
+    loading.then(
+      () => {
+        if (open !== opens || !dialog.open) return;
+        search.disabled = false;
+        render();
+        search.focus();
+      },
+      (error: unknown) => {
+        if (!all.length) dialog.close();
+        failed(error);
+      },
+    );
   });
-  form.addEventListener("submit", async (e) => {
+  form.addEventListener("submit", (e) => {
     if (e.submitter?.getAttribute("value") !== "run" || !chosen) return;
     const line = commandLine(chosen, fields);
     hooks.log("input", `$ bin/trails generate ${line.join(" ")}`);
-    try {
-      const { files } = await hooks.ask<{ files: Record<string, string | null> }>("host:generate", {
-        args: line,
-      });
-      hooks.wrote(files);
-    } catch (error) {
-      hooks.log("error", error instanceof Error ? error.message : String(error));
-    }
+    hooks
+      .ask<{ files: Record<string, string | null> }>("host:generate", { args: line })
+      .then(({ files }) => hooks.wrote(files), failed);
   });
 }

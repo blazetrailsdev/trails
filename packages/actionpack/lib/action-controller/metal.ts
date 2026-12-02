@@ -305,7 +305,7 @@ export class Metal extends AbstractControllerBase {
     if (body != null && body !== false) {
       if (typeof body === "string" || body instanceof SafeBuffer) body = [String(body)];
       await this.response.setBody(body);
-      super.setResponseBody(body);
+      await super.setResponseBody(body);
     } else {
       await this.response.resetBodyBang();
     }

@@ -410,7 +410,7 @@ const inspect = (v: unknown): string => {
 };
 
 export type RoutingAssertions = {
-  setup(): void;
+  setup(): unknown;
   withRouting: typeof withRouting;
   assertRecognizes: typeof assertRecognizes;
   assertGenerates: typeof assertGenerates;

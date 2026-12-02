@@ -66,12 +66,8 @@ export class Server {
                   });
               });
               return () => {
-                server.middlewares.use(async (req, res, next) => {
-                  try {
-                    await new node(vite.app!).service(req, res);
-                  } catch (err: unknown) {
-                    next(err);
-                  }
+                server.middlewares.use((req, res, next) => {
+                  new node(vite.app!).service(req, res).catch(next);
                 });
               };
             },

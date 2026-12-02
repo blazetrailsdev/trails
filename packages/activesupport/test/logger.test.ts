@@ -343,7 +343,7 @@ describe("LoggerTest", () => {
     await t.join();
   });
 
-  it("logger level local thread safety", () => {
+  it("logger level local thread safety", async () => {
     logger.level = Logger.INFO;
     assertLevel(Logger.INFO);
 
@@ -361,7 +361,7 @@ describe("LoggerTest", () => {
     };
     threads.unshift(new Thread(thread(1)));
 
-    threads.forEach((t) => t.join());
+    for (const t of threads) await t.join();
     assertLevel(Logger.INFO);
   });
 

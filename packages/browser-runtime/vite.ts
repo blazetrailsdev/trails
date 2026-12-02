@@ -128,11 +128,13 @@ function runtimeAssets(): Plugin {
       base = config.base;
     },
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+      server.middlewares.use((req, res, next) => {
         const name = ASSETS.find((a) => req.url?.split("?")[0] === `${base}${a}`);
         if (!name) return next();
-        res.setHeader("content-type", "text/javascript; charset=utf-8");
-        res.end(await readFile(resolve(`public/${name}`)));
+        readFile(resolve(`public/${name}`)).then((source) => {
+          res.setHeader("content-type", "text/javascript; charset=utf-8");
+          res.end(source);
+        }, next);
       });
     },
     async generateBundle() {

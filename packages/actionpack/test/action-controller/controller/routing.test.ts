@@ -30,7 +30,7 @@ import "../../support/lib/controller/fake-controllers.js";
 type NamedRoutes = Record<string, (...args: unknown[]) => string>;
 
 class MilestonesController extends Base {
-  declare show: () => void;
+  declare show: () => Promise<void>;
 
   async index(): Promise<void> {
     await this.head(":ok");
