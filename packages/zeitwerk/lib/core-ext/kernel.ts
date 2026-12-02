@@ -1,5 +1,6 @@
+import "@blazetrails/ruby-compat";
 import { Kernel } from "@blazetrails/ruby-compat/include";
-import { LOADED_FEATURES, loadingTable, loadedFileExports } from "@blazetrails/ruby-compat/load";
+import { LOADED_FEATURES, setFileEvaluation } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
@@ -64,63 +65,45 @@ function _loadingConstant(cpath: string): Promise<void> | undefined {
   return undefined;
 }
 
-export async function require(path: string): Promise<boolean> {
-  const loader = Registry.autoloads.isRegistered(path);
-  if (loader == null) return false;
+/** @noRailsEquivalent PERMANENT */
+function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
+  const loader = Registry.autoloads.isRegistered(fname);
+  const cref = loader?.autoloads[fname];
+  if (loader == null || cref === undefined) return undefined;
 
-  const ruby = await loader.isRuby(path);
-  if (_requiring.has(path)) return !ruby;
-  if (!Object.hasOwn(loader.autoloads, path)) {
-    if (ruby) return false;
-    await loader.__onDirAutoloaded(path);
-    return true;
-  }
+  const thunk = loader._generation === 1 ? loader.imports?.[cref.path()] : undefined;
+  if (thunk !== undefined) return thunk;
 
-  const cpath = loader.autoloads[path].path();
-  const held = _held();
-  const load = held.run([...(held.getStore() ?? []), cpath], async () => {
-    if (ruby) {
-      const thunk =
-        loader._generation === 1 ? loader.imports?.[loader.autoloads[path].path()] : undefined;
-      const url = getPath().pathToFileURL!(path);
-      if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
-      let exports: Record<string, unknown>;
-      loadingTable.add(path);
-      try {
-        if (thunk !== undefined) exports = (await thunk()) as Record<string, unknown>;
-        else if (loader.importer !== null)
-          exports = (await loader.importer(url.href)) as Record<string, unknown>;
-        else exports = (await import(url.href)) as Record<string, unknown>;
-      } finally {
-        loadingTable.delete(path);
-      }
-      LOADED_FEATURES.push(path);
-      await loader.__onFileAutoloaded(path, exports);
-    } else {
-      await loader.__onDirAutoloaded(path);
-    }
-  });
-  _requiring.set(path, { cpath, load });
-  try {
-    await load;
-  } finally {
-    _requiring.delete(path);
-  }
-  return true;
+  const url = getPath().pathToFileURL!(fname);
+  if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
+  const importer = loader.importer;
+  return importer !== null ? () => importer(url.href) : () => import(url.href);
 }
+
+setFileEvaluation(_evaluation);
 
 /** @noRailsEquivalent PERMANENT */
 export async function autoloadGet(cref: Cref): Promise<unknown> {
   for (;;) {
-    const loading = _loadingConstant(cref.path());
+    const cpath = cref.path();
+    const loading = _loadingConstant(cpath);
     if (loading !== undefined) {
       await loading.catch(() => undefined);
       continue;
     }
     const autoloadPath = cref.isAutoload();
-    if (autoloadPath == null) break;
-    await require(autoloadPath);
-    if (_loadingConstant(cref.path()) === undefined) break;
+    if (autoloadPath == null || _requiring.has(autoloadPath)) break;
+    const held = _held();
+    const load = held.run([...(held.getStore() ?? []), cpath], async () => {
+      await require(autoloadPath);
+    });
+    _requiring.set(autoloadPath, { cpath, load });
+    try {
+      await load;
+    } finally {
+      _requiring.delete(autoloadPath);
+    }
+    if (_loadingConstant(cpath) === undefined) break;
   }
   return cref.get();
 }
@@ -134,18 +117,27 @@ declare module "@blazetrails/ruby-compat/include" {
 export const zeitwerkOriginalRequire = Kernel.require;
 Kernel.zeitwerkOriginalRequire = zeitwerkOriginalRequire;
 
-Kernel.require = async function (path: string): Promise<boolean> {
+export async function require(path: string): Promise<boolean> {
   let loader = Registry.autoloads.isRegistered(path);
   if (loader != null) {
-    return require(path);
+    if (await loader.isRuby(path)) {
+      const required = await zeitwerkOriginalRequire(path);
+      if (required) await loader.__onFileAutoloaded(path);
+      return required;
+    } else {
+      await loader.__onDirAutoloaded(path);
+      return true;
+    }
   } else {
     const required = await zeitwerkOriginalRequire(path);
     if (required) {
       const abspath = LOADED_FEATURES.at(-1)!;
       if ((loader = Registry.autoloads.isRegistered(abspath)) != null) {
-        await loader.__onFileAutoloaded(abspath, loadedFileExports(abspath)!);
+        await loader.__onFileAutoloaded(abspath);
       }
     }
     return required;
   }
-};
+}
+
+Kernel.require = require;

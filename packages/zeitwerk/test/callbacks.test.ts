@@ -26,9 +26,9 @@ describe("TestCallbacks", () => {
 
   it("autoloading a file triggers on_file_autoloaded (Object)", async () => {
     const onFileAutoloaded = loader.__onFileAutoloaded;
-    loader.__onFileAutoloaded = function (this: Loader, file, exports) {
+    loader.__onFileAutoloaded = function (this: Loader, file) {
       if (file === File.expandPath("x.ts")) called = true;
-      return onFileAutoloaded.call(this, file, exports);
+      return onFileAutoloaded.call(this, file);
     };
     await withSetup(loader, [["x.ts", "export const X = true"]], {}, async () => {
       expect(await get(Object, "X")).toBeTruthy();
@@ -38,9 +38,9 @@ describe("TestCallbacks", () => {
 
   it("autoloading a file triggers on_file_autoloaded (Namespace)", async () => {
     const onFileAutoloaded = loader.__onFileAutoloaded;
-    loader.__onFileAutoloaded = function (this: Loader, file, exports) {
+    loader.__onFileAutoloaded = function (this: Loader, file) {
       if (file === File.expandPath("x.ts")) called = true;
-      return onFileAutoloaded.call(this, file, exports);
+      return onFileAutoloaded.call(this, file);
     };
     const files: [string, string][] = [["x.ts", "export const X = true"]];
     await withSetup(loader, files, { namespace: Namespace }, async () => {
@@ -51,9 +51,9 @@ describe("TestCallbacks", () => {
 
   it("requiring an autoloadable file triggers on_file_autoloaded (Object)", async () => {
     const onFileAutoloaded = loader.__onFileAutoloaded;
-    loader.__onFileAutoloaded = function (this: Loader, file, exports) {
+    loader.__onFileAutoloaded = function (this: Loader, file) {
       if (file === File.expandPath("y.ts")) called = true;
-      return onFileAutoloaded.call(this, file, exports);
+      return onFileAutoloaded.call(this, file);
     };
     const files: [string, string][] = [
       ["x.ts", "export const X = true"],
@@ -68,9 +68,9 @@ describe("TestCallbacks", () => {
 
   it("requiring an autoloadable file triggers on_file_autoloaded (Namespace)", async () => {
     const onFileAutoloaded = loader.__onFileAutoloaded;
-    loader.__onFileAutoloaded = function (this: Loader, file, exports) {
+    loader.__onFileAutoloaded = function (this: Loader, file) {
       if (file === File.expandPath("y.ts")) called = true;
-      return onFileAutoloaded.call(this, file, exports);
+      return onFileAutoloaded.call(this, file);
     };
     const files: [string, string][] = [
       ["x.ts", "export const X = true"],
