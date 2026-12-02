@@ -38,12 +38,8 @@ export function trailsPlugin(options: TrailsPluginOptions): Plugin {
           });
       });
       return () => {
-        server.middlewares.use(async (req, res, next) => {
-          try {
-            await handler.service(req, res);
-          } catch (err: unknown) {
-            next(err);
-          }
+        server.middlewares.use((req, res, next) => {
+          handler.service(req, res).catch(next);
         });
       };
     },

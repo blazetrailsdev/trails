@@ -12,7 +12,7 @@ import {
   tightened,
 } from "./promise-count.js";
 
-const [FLOAT, CTOR, SWALLOW, MAYBE] = RULES;
+const [FLOAT, CTOR, SWALLOW, MAYBE, MISUSED] = RULES;
 
 describe("promise-count gate", () => {
   it("keys a file by its package", () => {
@@ -24,13 +24,14 @@ describe("promise-count gate", () => {
   it("tallies the gated rules only", () => {
     const counts = tally([
       { file: "packages/rack/lib/a.ts", ruleIds: [FLOAT, FLOAT, "other", null] },
-      { file: "packages/rake/lib/b.ts", ruleIds: [CTOR, SWALLOW, MAYBE] },
+      { file: "packages/rake/lib/b.ts", ruleIds: [CTOR, SWALLOW, MAYBE, MISUSED] },
     ]);
     expect(counts).toEqual({
       [FLOAT]: { rack: 2 },
       [CTOR]: { rake: 1 },
       [SWALLOW]: { rake: 1 },
       [MAYBE]: { rake: 1 },
+      [MISUSED]: { rake: 1 },
     });
   });
 
@@ -47,6 +48,7 @@ describe("promise-count gate", () => {
       [CTOR]: { rake: 1 },
       [SWALLOW]: {},
       [MAYBE]: {},
+      [MISUSED]: {},
     };
     const current = { [FLOAT]: { rack: 9, rake: 3 }, [CTOR]: {}, [SWALLOW]: {}, [MAYBE]: {} };
     expect(tightened(mark, current, ["rack", "rake"])).toEqual({
@@ -54,6 +56,7 @@ describe("promise-count gate", () => {
       [CTOR]: {},
       [SWALLOW]: {},
       [MAYBE]: {},
+      [MISUSED]: {},
     });
     expect(tightened(mark, current, ["rack"])).toEqual(mark);
   });

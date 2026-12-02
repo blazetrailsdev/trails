@@ -74,8 +74,9 @@ export class Base {
   get responseBody(): unknown {
     return this._responseBody;
   }
-  setResponseBody(responseBody: unknown): void {
+  setResponseBody(responseBody: unknown): unknown {
     this._responseBody = responseBody;
+    return undefined;
   }
 
   protected _formats: unknown = null;

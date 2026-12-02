@@ -214,7 +214,9 @@ export class Test {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  setup(): void {}
+  setup(): unknown {
+    return undefined;
+  }
 
   /** @noRailsEquivalent PERMANENT */
   afterSetup(): unknown {
