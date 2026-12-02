@@ -40,7 +40,7 @@ export type CompiledMethod = ((
   localAssigns: Record<string, unknown>,
   outputBuffer: OutputBuffer,
   kwargs?: Record<string, unknown>,
-  block?: (...name: unknown[]) => unknown,
+  block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
 ) => unknown) & { parameters?: Array<[type: string, name?: string]> };
 
 export interface CompiledMethodContainer {
@@ -282,7 +282,7 @@ export class Base {
     locals: Record<string, unknown>,
     buffer: OutputBuffer,
     options: { addToStack?: boolean; hasStrictLocals?: boolean } = {},
-    block?: (...name: unknown[]) => unknown,
+    block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
   ): unknown {
     const compiled = this.compiledMethodContainer()._compiledMethods.get(method);
     if (!compiled) throw new Error(`undefined method '${method}'`);

@@ -18,6 +18,14 @@ export interface RubyPairing {
   classIvars?: ReadonlySet<string>;
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
+  /**
+   * `_`-leading Symbols the paired Ruby bodies read off an options hash
+   * (`option_keys`) or pass to a call on `options` / `opts`
+   * (`options.except(:_uses_legacy_reference_index_name, …)`,
+   * `connection_adapters/abstract/schema_definitions.rb:595`).
+   * Only a bodiless declaration, an options-interface key, pairs with one.
+   */
+  optionKeys?: ReadonlySet<string>;
 }
 
 export interface ShapeInput {
@@ -25,6 +33,8 @@ export interface ShapeInput {
   isStatic?: boolean;
   noRailsEquivalent?: string;
   attributeReader?: boolean;
+  /** A property or method signature with no body: an interface member or a `declare`. */
+  bodyless?: boolean;
 }
 
 /**
@@ -67,9 +77,16 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
     for (const rubyName of ruby.methods.keys()) {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
     }
+    if (decl.bodyless === true) {
+      for (const rubyName of ruby.optionKeys ?? []) {
+        if (pairsWith(rubyName, name)) return "rails-underscore";
+      }
+    }
     const ivars = decl.isStatic === true ? [...ruby.ivars, ...(ruby.classIvars ?? [])] : ruby.ivars;
     for (const ivar of ivars) {
-      if (`_${snakeToCamel(ivar.replace(/^_/, ""))}` === name) return "ivar";
+      const field = `_${snakeToCamel(ivar.replace(/^_/, ""))}`;
+      if (field === name) return "ivar";
+      if (ivar.startsWith("_") && ruby.methods.has(ivar) && `_${field}` === name) return "ivar";
     }
     for (const [rubyName, isPrivate] of ruby.methods) {
       if (isPrivate && !rubyName.startsWith("_") && pairsWith(rubyName, name)) {
@@ -217,6 +234,17 @@ function hostClasses(
   return out.filter((f) => entities.has(f));
 }
 
+function underscoreSymbols(info: ClassInfo): string[] {
+  return [...info.instanceMethods, ...info.classMethods]
+    .flatMap((m) => [
+      ...(m.option_keys ?? []),
+      ...(m.callArgs ?? [])
+        .filter((c) => c.recv === "id:options" || c.recv === "id:opts")
+        .flatMap((c) => c.args.filter((arg) => arg.startsWith("sym:")).map((arg) => arg.slice(4))),
+    ])
+    .filter((name) => name.startsWith("_"));
+}
+
 function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
   for (const m of [...info.instanceMethods, ...info.classMethods]) {
     const isPrivate = m.internal === true;
@@ -321,6 +349,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         ivars: new Set(withHosts.flatMap((info) => info.ivars ?? [])),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
         predicates,
+        optionKeys: new Set(paired.flatMap(underscoreSymbols)),
       };
     };
     const pairings = new Map<string, RubyPairing>();
