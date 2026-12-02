@@ -17,7 +17,7 @@ function makeLookupContext(): LookupContext {
   return new LookupContext();
 }
 
-const ctx: ViewContext = { viewRenderer: { cacheHits: {} } };
+const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
 
 describe("TemplateRenderer", () => {
   let lc: LookupContext;
@@ -79,7 +79,7 @@ describe("TemplateRenderer", () => {
 
     it("renders inline: through the handler for its type", async () => {
       const renderer = new TemplateRenderer(lc);
-      const view = new (DetailsKey.viewContextClass())(lc, {}, null) as unknown as ViewContext;
+      const view = new (DetailsKey.viewContextClass())(lc, {}, null);
       const result = await renderer.render(view, {
         inline: "Hello, <%= name %>!",
         locals: { name: "Josh" },

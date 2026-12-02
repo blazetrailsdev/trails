@@ -258,7 +258,6 @@ describe("sync loadSchema / columnsHash", () => {
       "_attributesBuilder",
       "_schemaLoaded",
       "_cachedDefaultAttributes",
-      "_returningColumnsForInsertCache",
     ];
     for (const key of memoKeys)
       (Circle as unknown as Record<string, unknown>)[key] = { stale: true };
