@@ -20,6 +20,8 @@ type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
 type Parse5Attr = DefaultTreeAdapterMap["element"]["attrs"][number];
 
 const pointerIds = new WeakMap<object, number>();
+const FOREIGN_PREFIXES: Record<string, string> = { [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" };
+const foreignNamespaces = new WeakMap<object, Record<string, Namespace>>();
 let lastPointerId = 0;
 
 /** @noRailsEquivalent PERMANENT */
@@ -344,11 +346,15 @@ export class Node extends XmlNode {
       (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
     );
     if (declared !== undefined) return declared;
-    const foreign = ({ [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" } as Record<string, string>)[
-      n.namespaceURI
-    ];
+    const foreign = FOREIGN_PREFIXES[n.namespaceURI];
     if (foreign === undefined) return null;
-    return new Namespace({ owner: this, prefix: foreign, href: n.namespaceURI }, this.document);
+    const doc = this.document as object;
+    let seated = foreignNamespaces.get(doc);
+    if (seated === undefined) foreignNamespaces.set(doc, (seated = {}));
+    return (seated[foreign] ??= new Namespace(
+      { prefix: foreign, href: n.namespaceURI },
+      this.document,
+    ));
   }
 
   set namespace(ns: Namespace | null) {

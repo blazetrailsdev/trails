@@ -13,17 +13,17 @@ export class SyntaxError extends StandardError {
     return new this(messages.join("\n"));
   }
 
-  domain: number | null = null;
-  code: number | null = null;
-  level: number | null = null;
-  file: string | null = null;
-  line: number | null = null;
-  path: string | null = null;
-  str1: string | null = null;
-  str2: string | null = null;
-  str3: string | null = null;
-  int1: number | null = null;
-  column: number | null = null;
+  readonly domain: number | null = null;
+  readonly code: number | null = null;
+  readonly level: number | null = null;
+  readonly file: string | null = null;
+  readonly line: number | null = null;
+  readonly path: string | null = null;
+  readonly str1: string | null = null;
+  readonly str2: string | null = null;
+  readonly str3: string | null = null;
+  readonly int1: number | null = null;
+  readonly column: number | null = null;
 
   isNone(): boolean {
     return this.level === 0;
