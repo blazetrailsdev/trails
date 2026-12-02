@@ -39,7 +39,7 @@ export interface ActionControllerConfig {
   alwaysPermittedParameters?: string[] | null;
   actionOnUnpermittedParameters?: false | "log" | "raise" | null;
   /** @noRailsEquivalent PERMANENT */
-  openapiDriftCheck?: boolean;
+  openapiDriftCheck?: boolean | "log" | "raise";
 }
 
 type QueryLogsController = { controllerName(): string | null; actionName: string };
@@ -142,12 +142,14 @@ export class Trailtie extends BaseTrailtie {
     });
 
     this.initializer("action_controller.openapi_drift_check", (app) => {
-      if (!app.config.actionController.openapiDriftCheck) return;
+      const action = app.config.actionController.openapiDriftCheck;
+      if (action == null || action === false) return;
       if (TopLevel.Trails!.env.isProduction()) return;
       app.config.middleware.use(
         OpenapiDriftCheck,
         app.config.root!.join("tmp", "openapi.json").toString(),
         TopLevel.Trails!.logger,
+        action === "raise" ? "raise" : "log",
       );
     });
 

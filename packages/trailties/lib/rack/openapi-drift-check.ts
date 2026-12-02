@@ -3,6 +3,7 @@ import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 type Schema = Record<string, unknown>;
 type Operation = { responses?: Record<string, { content?: Record<string, { schema?: Schema }> }> };
@@ -16,11 +17,18 @@ export class OpenapiDriftCheck {
   private app: RackApp | { call: RackApp };
   private path: string;
   private logger: Logger;
+  private action: "log" | "raise";
 
-  constructor(app: RackApp | { call: RackApp }, path: string, logger: Logger) {
+  constructor(
+    app: RackApp | { call: RackApp },
+    path: string,
+    logger: Logger,
+    action: "log" | "raise" = "log",
+  ) {
     this.app = app;
     this.path = path;
     this.logger = logger;
+    this.action = action;
   }
 
   async call(env: RackEnv): Promise<RackResponse> {
@@ -46,14 +54,19 @@ export class OpenapiDriftCheck {
     try {
       json = JSON.parse(text);
     } catch {
-      this.logger.warn(`OpenAPI drift: ${route} ${status}: body is not JSON`);
+      this.drift(`OpenAPI drift: ${route} ${status}: body is not JSON`);
       return response;
     }
     const pointer = firstDifference(document, schema, json, "");
     if (pointer != null) {
-      this.logger.warn(`OpenAPI drift: ${route} ${status} at ${pointer === "" ? "/" : pointer}`);
+      this.drift(`OpenAPI drift: ${route} ${status} at ${pointer === "" ? "/" : pointer}`);
     }
     return response;
+  }
+
+  private drift(message: string): void {
+    if (this.action === "raise") throw new RuntimeError(message);
+    this.logger.warn(message);
   }
 }
 

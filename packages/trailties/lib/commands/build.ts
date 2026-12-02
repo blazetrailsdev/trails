@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { exit, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 
 function report(err: Error): void {
@@ -12,7 +13,9 @@ function report(err: Error): void {
 
 /** @noRailsEquivalent PERMANENT */
 export class BuildCommand extends Base {
-  declare options: ThorOptions<Record<string, unknown> & { check?: boolean; watch?: boolean }>;
+  declare options: ThorOptions<
+    Record<string, unknown> & { check?: boolean; watch?: boolean; openapi?: string }
+  >;
 
   static {
     const klass = this as unknown as ThorClass;
@@ -25,6 +28,11 @@ export class BuildCommand extends Base {
       type: "boolean",
       default: false,
       desc: "Rebuild the views and re-check on change.",
+    });
+    klass.classOption("openapi", {
+      type: "string",
+      lazyDefault: "write",
+      desc: "Write the OpenAPI document after the check; --openapi=check compares it.",
     });
     klass.desc(
       "build",
@@ -42,6 +50,8 @@ export class BuildCommand extends Base {
       await buildAutoload({ cwd, views: true, types: check });
       const status = check ? await this.typecheck(cwd) : 0;
       if (status !== 0) exit(status);
+      const openapi = this.options?.openapi;
+      if (openapi != null) await invoke("openapi", openapi === "check" ? ["--check"] : []);
       return;
     }
     let checking: Thread | null = null;

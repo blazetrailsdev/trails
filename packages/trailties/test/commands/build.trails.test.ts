@@ -8,9 +8,13 @@ const typecheck = vi.hoisted(() =>
 );
 vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchViews }));
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
+const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
+const exit = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/command.js", () => ({ invoke }));
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (original) => ({
   ...(await original<object>()),
   trap: vi.fn(),
+  exit,
 }));
 
 function perform(options: object): Promise<void> {
@@ -42,6 +46,18 @@ describe("BuildCommand", () => {
       expect.objectContaining({ views: true, types: false }),
     );
     expect(typecheck).not.toHaveBeenCalled();
+  });
+
+  it("writes the OpenAPI document after a successful check under --openapi", async () => {
+    await perform({ check: true, openapi: "write" });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", []);
+    expect(typecheck.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]);
+    invoke.mockClear();
+    await perform({ check: true, openapi: "check" });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("openapi", ["--check"]);
+    invoke.mockClear();
+    await perform({ check: true });
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("watches the views and re-checks each change in turn under --watch", async () => {
