@@ -166,7 +166,7 @@ export function parseSource(src: string): FileDeps {
   if (fxSet.size > 0 && testRanges.length > 0) {
     // A namespaced set `admin/accounts` is dereferenced as `admin_accounts(:david)`.
     // Key the results by the DECLARED name so consumers can intersect the two
-    // (eslint/expected-fixtures.mjs) instead of silently dropping every namespaced set.
+    // (packages/parity/eslint/expected-fixtures.mjs) instead of silently dropping every namespaced set.
     // Collisions are last-write-wins. Declaring both `:"admin/accounts"` and
     // `:admin_accounts` would drop the first from `tests.*.fixtures` silently, but
     // Rails cannot reach that state — both generate the same `admin_accounts`
