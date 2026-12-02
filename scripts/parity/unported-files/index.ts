@@ -9,6 +9,7 @@
 
 import type { UnportedFile } from "./types.js";
 import { ACTIONCABLE_UNPORTED_FILES } from "./actioncable.js";
+import { ADDRESSABLE_UNPORTED_FILES } from "./addressable.js";
 import { ACTIONPACK_UNPORTED_FILES } from "./actionpack.js";
 import { ACTIVERECORD_UNPORTED_FILES } from "./activerecord.js";
 import { ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES } from "./activerecord-test-support.js";
@@ -46,6 +47,7 @@ export type { UnportedFile } from "./types.js";
 
 export const UNPORTED_FILES: UnportedFile[] = [
   ...ACTIONCABLE_UNPORTED_FILES,
+  ...ADDRESSABLE_UNPORTED_FILES,
   ...ACTIONPACK_UNPORTED_FILES,
   ...ACTIONVIEW_UNPORTED_FILES,
   ...ACTIVEJOB_UNPORTED_FILES,

@@ -44,6 +44,8 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "chronic",
     "jwt",
     "web-push",
+    "geared-pagination",
+    "addressable",
     "chunky-png",
     "rqrcode-core",
     "jbuilder",

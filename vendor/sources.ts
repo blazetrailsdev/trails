@@ -1435,6 +1435,39 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "addressable",
+    origin: {
+      type: "git",
+      url: "https://github.com/sporkmonger/addressable.git",
+      // geared_pagination's Headers#uri parses with Addressable::URI (RFC 0262).
+      ref: "addressable-2.10.0",
+    },
+    packages: [
+      {
+        name: "addressable",
+        libPath: "lib/addressable",
+        testPath: "spec/addressable",
+      },
+    ],
+  },
+  {
+    name: "geared_pagination",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/geared_pagination.git",
+      // Campfire's Gemfile.lock resolves geared_pagination (1.2.0).
+      ref: "v1.2.0",
+    },
+    packages: [
+      {
+        name: "geared-pagination",
+        libPath: "lib/geared_pagination",
+        libEntryFile: "lib/geared_pagination.rb",
+        testPath: "test",
+      },
+    ],
+  },
 ];
 
 /**
