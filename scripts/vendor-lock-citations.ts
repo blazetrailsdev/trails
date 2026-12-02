@@ -1,12 +1,12 @@
 const WRAP = "(?:\\s|\\/\\/)+";
 
 const CITATION = new RegExp(
-  `Gemfile\\.lock:(\\d+)${WRAP}resolves${WRAP}([\\w.-]+)${WRAP}\\(([^()\\s]+)\\)`,
+  `\\bvendor\\/rails\\/[^/\\s]+\\/Gemfile\\.lock:(\\d+)${WRAP}resolves${WRAP}([\\w.-]+)${WRAP}\\(([^()\\s]+)\\)`,
   "g",
 );
 
 /**
- * One message per `Gemfile.lock:<n> resolves <gem> (<version>)` citation in
+ * One message per `vendor/rails/<v>/Gemfile.lock:<n> resolves <gem> (<version>)` citation in
  * `text` (a `//` comment may wrap between the words) whose line `<n>` of
  * `lock` is not `<gem> (<version>)` indented four spaces, as a resolved spec
  * is under `GEM` / `specs:`. Each names the citation's `path:line` and the
