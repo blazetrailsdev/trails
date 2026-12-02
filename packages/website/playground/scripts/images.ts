@@ -1,21 +1,20 @@
 import { BinaryType } from "@blazetrails/activemodel";
 import { Base, QueryAttribute, SchemaDumper } from "@blazetrails/activerecord";
-import { Dir, getFs, rbFLoad, StringIO } from "@blazetrails/ruby-compat";
+import { constSet, Dir, getFs, rbFLoad, StringIO, TopLevel } from "@blazetrails/ruby-compat";
+import { EXAMPLES } from "../src/host/examples.ts";
 
 const APPLICATION_ID = 0x54524c53;
 const USER_VERSION = 1;
 const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
-const STARTERS: Record<string, [string, string[], string]> = {
+const STARTERS: Record<string, [string, string[]]> = {
   blog: [
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
-    "app/controllers/posts-controller.ts",
   ],
   library: [
     new URL("../templates/library/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
-    "app/models/author.ts",
   ],
 };
 
@@ -36,7 +35,8 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
 
 async function starterImage(name: string, version: string): Promise<Uint8Array> {
   const fs = getFs();
-  const [root, entries, open] = STARTERS[name];
+  const [root, entries] = STARTERS[name];
+  const open = EXAMPLES[name].open.slice(1);
   const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-`);
   const database = `${dir}/${name}.sqlite`;
   try {
@@ -50,7 +50,8 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
     pool.schemaReflection.clearBang();
     await pool.schemaReflection.loadAllBang(pool);
     for (const file of (await fs.readdir!(`${root}app/models`)).sort()) {
-      await rbFLoad(`${root}app/models/${file}`);
+      const exports = await import(`${root}app/models/${file}`);
+      for (const [id, klass] of Object.entries(exports)) constSet(TopLevel, id, klass);
     }
     await rbFLoad(`${root}db/seeds.ts`);
 

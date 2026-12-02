@@ -2,15 +2,12 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
+import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
-const EXAMPLES: Record<string, { title: string; open: string; path: string }> = {
-  blog: { title: "Blog", open: "/app/controllers/posts-controller.ts", path: "/" },
-  library: { title: "Library API", open: "/app/models/author.ts", path: "/authors" },
-};
 const EXAMPLE_KEY = "trails-browser:example";
 const requested = new URLSearchParams(location.search).get("example");
 const example =
