@@ -357,7 +357,10 @@ export class XmlNode {
     );
   }
 
-  /** @missingRailsCall get — PERMANENT */
+  /**
+   * @missingRailsCall get — PERMANENT
+   * @inventedArm xmlHasNsProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop
+   */
   get(name: string | null): string | null {
     if (name == null) return null;
 
