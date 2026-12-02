@@ -1,0 +1,14 @@
+# bench
+
+Benchmarks that run outside vitest, whose transform inflates a microbenchmark.
+Each imports the built packages, so run `pnpm build` first.
+
+```sh
+pnpm tsx scripts/bench/ruby-compat-dispatch.mts      # ns per call, one row per case
+pnpm tsx scripts/bench/activerecord-load-records.mts
+```
+
+`ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
+warm-up calls, then the best of 5 timed runs of 2,000,000 calls (200,000 for a
+case over 1 µs), in ns per call. The first row is the loop floor; an indented
+row is the native form of the row above it.

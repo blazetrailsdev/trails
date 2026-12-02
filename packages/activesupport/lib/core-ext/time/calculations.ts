@@ -1,5 +1,6 @@
 import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbPlus } from "@blazetrails/ruby-compat/numeric";
 import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -10,8 +11,12 @@ import { ArgumentError } from "../../hash-utils.js";
 import { TimeWithZone } from "../../time-with-zone.js";
 import { zone as timeZone } from "../../time-zone-config.js";
 import { advance as dateAdvance } from "../date/calculations.js";
+import * as DateAndTimeCalculations from "../date-and-time/calculations.js";
 import { compare as dateTimeCompare, since as dateTimeSince } from "../date-time/calculations.js";
 import { toF } from "../date-time/conversions.js";
+
+include(RubyTime, DateAndTimeCalculations);
+Object.assign(RubyTime, { DAYS_INTO_WEEK: DateAndTimeCalculations.DAYS_INTO_WEEK });
 
 export const COMMON_YEAR_DAYS_IN_MONTH = [null, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -369,6 +374,11 @@ export function nextYear(this: RubyTime, years = 1): RubyTime {
 }
 
 declare module "@blazetrails/date" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Time extends Included<typeof DateAndTimeCalculations> {}
+  namespace Time {
+    export const DAYS_INTO_WEEK: Record<string, number>;
+  }
   interface Time {
     secondsSinceMidnight(): number;
     secondsUntilEndOfDay(): number;

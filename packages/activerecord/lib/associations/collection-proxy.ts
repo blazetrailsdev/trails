@@ -76,11 +76,11 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   private _association!: CollectionAssociation;
   private _assocName: string;
   private get _target(): T[] {
-    return this._association._targetStore as T[];
+    return this._association._target as T[];
   }
 
   private set _target(records: T[]) {
-    this._association._targetStore = records;
+    this._association._target = records;
   }
 
   protected override get _records(): T[] {
@@ -92,11 +92,11 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   }
 
   private get _targetLoaded(): boolean {
-    return this._association._loadedStore;
+    return this._association._loaded;
   }
 
   private set _targetLoaded(value: boolean) {
-    this._association._loadedStore = value;
+    this._association._loaded = value;
   }
   private _scope: unknown;
   private get _replacedOrAddedTargets(): Set<T> {

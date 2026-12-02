@@ -28,6 +28,9 @@
       "path": "../activesupport"
     },
     {
+      "path": "../date"
+    },
+    {
       "path": "../image-processing"
     },
     {

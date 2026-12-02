@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 // `vendor/<source-name>/<versionDir>/` (see `versionDir`). `libPath` /
 // `testPath` on each package are relative paths *inside* that root — for
 // monorepo origins they reach into the gem subdir
-// (e.g. `vendor/rails/v8.0.2/actionpack/lib/action_dispatch`).
+// (e.g. `vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch`).
 
 export interface GitOrigin {
   type: "git";
@@ -283,7 +283,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/cyu/rack-cors.git",
-      // vendor/rails/v8.0.2/railties/lib/rails/generators/rails/app/templates/Gemfile.tt:50
+      // vendor/rails/v8.0.5.2/railties/lib/rails/generators/rails/app/templates/Gemfile.tt:50
       // lists `rack-cors`; v3.0.0 is the latest release on rubygems.org.
       ref: "v3.0.0",
     },
@@ -414,8 +414,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/bcrypt-ruby/bcrypt-ruby.git",
-      // vendor/rails/v8.0.2/Gemfile:34 declares `gem "bcrypt", "~> 3.1.11"`,
-      // resolved to 3.1.20 by vendor/rails/v8.0.2/Gemfile.lock:145.
+      // vendor/rails/v8.0.5.2/Gemfile:35 declares `gem "bcrypt", "~> 3.1.11"`,
+      // resolved to 3.1.20 by vendor/rails/v8.0.5.2/Gemfile.lock:149.
       ref: "v3.1.20",
     },
     packages: [
@@ -447,7 +447,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/brianmario/mysql2.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:380 resolves mysql2 (0.5.6).
+      // vendor/rails/v8.0.5.2/Gemfile.lock:379 resolves mysql2 (0.5.6).
       ref: "0.5.6",
     },
     packages: [
@@ -501,7 +501,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/marcel.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:344 resolves marcel (1.0.4), which
+      // vendor/rails/v8.0.5.2/Gemfile.lock:350 resolves marcel (1.0.4), which
       // Active Storage depends on.
       ref: "v1.0.4",
     },
@@ -521,7 +521,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/builder.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:156 resolves builder (3.3.0), which
+      // vendor/rails/v8.0.5.2/Gemfile.lock:159 resolves builder (3.3.0), which
       // ActionView's `Template::Handlers::Builder` requires.
       ref: "v3.3.0",
     },
@@ -541,7 +541,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/minimagick/minimagick.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:352 resolves mini_magick (5.2.0), which
+      // vendor/rails/v8.0.5.2/Gemfile.lock:358 resolves mini_magick (5.3.1), which
       // image_processing (Active Storage's variant processor) depends on.
       ref: "v5.3.1",
     },
@@ -578,7 +578,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ruby/rake.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:455 resolves rake (13.2.1).
+      // vendor/rails/v8.0.5.2/Gemfile.lock:465 resolves rake (13.3.0); the pin
+      // moves with bump-rake-to-13-3-0.
       ref: "v13.2.1",
     },
     packages: [
@@ -705,7 +706,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/rails-dom-testing.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:447; a read-anchor only, like minitest.
+      // vendor/rails/v8.0.5.2/Gemfile.lock:457; a read-anchor only, like minitest.
       ref: "v2.3.0",
     },
     packages: [
@@ -741,7 +742,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/xml4r/libxml-ruby.git",
-      // vendor/rails/v8.0.2/Gemfile.lock:336 resolves libxml-ruby (5.0.5),
+      // vendor/rails/v8.0.5.2/Gemfile.lock:336 resolves libxml-ruby (5.0.5),
       // which ActiveSupport's XmlMini LibXML engines require.
       ref: "5.0.5",
     },
@@ -1388,7 +1389,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/ruby/net-protocol.git",
       // vendor/net-smtp/v0.5.1/net-smtp.gemspec:30 declares an unbounded
-      // `net-protocol`; vendor/rails/v8.0.2/Gemfile.lock:388 resolves 0.2.2.
+      // `net-protocol`; vendor/rails/v8.0.5.2/Gemfile.lock:389 resolves 0.2.2.
       ref: "v0.2.2",
     },
     packages: [],
@@ -1651,7 +1652,7 @@ function sourceRoot(source: UpstreamSource, vendorDir: string = VENDOR_DIR): str
 /**
  * Absolute path to a vendored package's `lib` (default) or `test` dir, e.g.
  * `resolvePath("activerecord")` →
- * `/.../vendor/rails/v8.0.2/activerecord/lib/active_record`.
+ * `/.../vendor/rails/v8.0.5.2/activerecord/lib/active_record`.
  * Throws if the package isn't in SOURCES, or if `kind` is "test" but the
  * package has no `testPath`.
  */
@@ -1685,7 +1686,7 @@ export function apiComparePackages(): string[] {
 
 /**
  * Absolute path to a vendored source's clone root, e.g.
- * `vendoredRoot("rails")` → `/.../vendor/rails/v8.0.2`. Throws on unknown name.
+ * `vendoredRoot("rails")` → `/.../vendor/rails/v8.0.5.2`. Throws on unknown name.
  */
 export function vendoredRoot(sourceName: string): string {
   return resolveSourcePath(sourceName);

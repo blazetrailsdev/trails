@@ -1,3 +1,0 @@
-[
-{"package":"activerecord","rubyFile":"primary_keys_test.rb","path":"PrimaryKeyIntegerNilDefaultTest > schema dump primary key integer with default nil","kind":"changed","from":"v8.0.2","to":"v8.0.5.2"}
-]

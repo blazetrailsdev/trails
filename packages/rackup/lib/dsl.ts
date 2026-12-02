@@ -1,4 +1,4 @@
-import { File, kernelInteger } from "@blazetrails/ruby-compat";
+import { File, RuntimeError, kernelInteger } from "@blazetrails/ruby-compat";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
@@ -13,6 +13,13 @@ export interface DSLOptions extends ClusterOptions {
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
 }
+
+/** @noRailsEquivalent PERMANENT */
+export const DEFAULTS = Object.freeze({
+  workerBootTimeout: 60,
+  workerCheckInterval: 5,
+  workerTimeout: 60,
+});
 
 let loads = 0;
 
@@ -88,6 +95,28 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   environment(environment: string): void {
     this.options.environment = environment;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  workerCheckInterval(interval: number | string): void {
+    this.options.workerCheckInterval = Number(kernelInteger(interval));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  workerTimeout(timeout: number | string): void {
+    const seconds = Number(kernelInteger(timeout));
+    const min = this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval;
+    if (seconds <= min) {
+      throw new RuntimeError(
+        `The minimum worker_timeout must be greater than the worker reporting interval (${min})`,
+      );
+    }
+    this.options.workerTimeout = seconds;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  workerBootTimeout(timeout: number | string): void {
+    this.options.workerBootTimeout = Number(kernelInteger(timeout));
   }
 
   /** @noRailsEquivalent PERMANENT */

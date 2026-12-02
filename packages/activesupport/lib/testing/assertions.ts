@@ -806,7 +806,7 @@ export function assertNotEmpty(
   refute(empty, msg);
 }
 
-/** @noRailsEquivalent CONVERGEABLE assert-includes-receipt-is-a-scoring-gap-not-permanent */
+/** @noRailsEquivalent PERMANENT */
 export function assertIncludes(
   collection: { isInclude(obj: never): Promise<unknown> },
   obj: unknown,

@@ -27,6 +27,16 @@ pnpm tsx scripts/boot-graph/measure.mts --entry @blazetrails/ruby-compat --runs 
   `dist` module and the index of its strongly-connected component in `sccs`
   (`null` when outside every cycle). Phase 2 codemods read it to pick subpaths.
 
+- `baseline.json`'s `rubyCompatMarks` holds four only-shrink marks (`marks.ts`):
+  `largestCycle`, the size of ruby-compat's largest strongly connected
+  component (`scc-map.json`'s `sccs[0]`), and `/range`, `/rb-equal` and `/hash`,
+  the ruby-compat modules a process loads by importing
+  `@blazetrails/ruby-compat/<subpath>` alone.
+
 CI (`Build & Type Check`) prints the table and fails when ruby-compat's
-loaded count exceeds `baseline.json` or `scc-map.json` is stale; every other package is report-only. When a
-migration lowers the count, rerun with `--write` and commit the new baseline.
+loaded count exceeds `baseline.json`, when any of the four marks rises, or when
+`scc-map.json` is stale; every other package is report-only. When a
+migration lowers the count or a mark, rerun with `--write` and commit the new
+baseline. `--write` lowers a mark and never raises one: on a rise it keeps the
+committed value and exits non-zero. The fix for a rise is the import edge that
+caused it (drop it, or make it an `import type`), not the mark.

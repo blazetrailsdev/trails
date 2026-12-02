@@ -19,14 +19,14 @@ describe("vendor citations", () => {
     const root = await mkdtemp(join(tmpdir(), "vendor-citations-"));
     const files: Record<string, string> = {
       "vendor/sources.lock.json": JSON.stringify({
-        sources: { rails: { ref: "v8.0.2" }, ruby: { ref: "v3_3_11" } },
+        sources: { rails: { ref: "v8.0.5.2" }, ruby: { ref: "v3_3_11" } },
       }),
       "packages/a/src/unversioned.ts":
         "// ok\n// vendor/rails/activerecord/lib/active_record.rb:1\n",
       "docs/stale.md": "See `vendor/ruby/v3.3.0/re.c:4144`.\n",
-      "packages/a/src/current.ts": "// vendor/rails/v8.0.2/activerecord/lib/active_record.rb:1\n",
+      "packages/a/src/current.ts": "// vendor/rails/v8.0.5.2/activerecord/lib/active_record.rb:1\n",
       "packages/a/src/tagged.ts":
-        "/**\n * @inlinedFrom ActiveModel::API#initialize rails/v8.0.2/activemodel/lib/active_model/api.rb:80-84\n" +
+        "/**\n * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84\n" +
         " * @inlinedFrom ActiveRecord::Core#initialize rails/v7.1.0/activerecord/lib/active_record/core.rb:471-482\n */\n",
     };
     try {
@@ -35,7 +35,7 @@ describe("vendor citations", () => {
         await writeFile(join(root, path), text);
       }
       const fixtureVersions = await lockedVersions(root);
-      expect(fixtureVersions).toEqual({ rails: "v8.0.2", ruby: "v3.3.11" });
+      expect(fixtureVersions).toEqual({ rails: "v8.0.5.2", ruby: "v3.3.11" });
       const found = await unrecitedCitations(root, Object.keys(files), fixtureVersions);
       expect(found).toEqual([
         "packages/a/src/unversioned.ts:2",

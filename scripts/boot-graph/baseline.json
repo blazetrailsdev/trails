@@ -39,5 +39,11 @@
   "rubyCompatTarget": 186,
   "rubyCompatTargetWithWholeBarrelImports": 186,
   "wholeBarrelImports": [],
-  "appTarget": 1721
+  "appTarget": 1721,
+  "rubyCompatMarks": {
+    "largestCycle": 34,
+    "/range": 75,
+    "/rb-equal": 75,
+    "/hash": 75
+  }
 }

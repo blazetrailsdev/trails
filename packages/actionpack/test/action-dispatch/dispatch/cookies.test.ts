@@ -9,7 +9,7 @@ import {
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { MessageEncryptor } from "@blazetrails/activesupport/message-encryptor";
-import "@blazetrails/activesupport/message-pack";
+import { MessagePack } from "@blazetrails/activesupport/message-pack";
 import {
   assertEqual,
   assertNotIncludes,
@@ -32,7 +32,7 @@ import { CookieAssertions } from "../../support/abstract-unit.js";
 import { TestRequest } from "../../../lib/action-dispatch/testing/test-request.js";
 import { Base } from "../../../lib/action-controller/base.js";
 import { TestCase } from "../../../lib/action-controller/test-case.js";
-import { Duration, include, isPresent } from "@blazetrails/activesupport";
+import { Duration, asJson, include, isPresent } from "@blazetrails/activesupport";
 import { travel, travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 
@@ -633,8 +633,12 @@ describe("CookiesTest", () => {
     assertEqual(45, cookies.signed.get("user_id"));
   });
 
-  it.skip("wrapped signed cookie using json serializer", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("wrapped signed cookie using json serializer", async () => {
+    tc.request.env["action_dispatch.cookies_serializer"] = ":json";
+    await tc.get("setWrappedSignedCookie");
+    const cookies = controllerCookies();
+    assertNotEqual("wrapped: 45", cookies.get("user_id"));
+    assertEqual("wrapped: 45", cookies.signed.get("user_id"));
   });
 
   it("signed cookie using message pack serializer", async () => {
@@ -705,8 +709,25 @@ describe("CookiesTest", () => {
     assertNil(tc.response.cookies["foo"]);
   });
 
-  it.skip("signed cookie using message pack serializer can migrate json dumped value to message pack", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("signed cookie using message pack serializer can migrate json dumped value to message pack", async () => {
+    tc.request.env["action_dispatch.cookies_serializer"] = ":message_pack";
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const secret = keyGenerator.generateKey(
+      tc.request.env["action_dispatch.signed_cookie_salt"] as string,
+    );
+
+    const jsonValue = new MessageVerifier(secret, { serializer: JSON }).generate(45);
+    tc.request.headers.set("Cookie", `user_id=${jsonValue}`);
+
+    await tc.get("getSignedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual(45, cookies.get("user_id"));
+    assertEqual(45, cookies.signed.get("user_id"));
+
+    const verifier = new MessageVerifier(secret, { serializer: MessagePack });
+    assertEqual(45, verifier.verify(tc.response.cookies["user_id"]!));
   });
 
   it("encrypted cookie using marshal serializer", async () => {
@@ -718,8 +739,13 @@ describe("CookiesTest", () => {
     assertEqual("bar", cookies.encrypted.get("foo"));
   });
 
-  it.skip("wrapped encrypted cookie using json serializer", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("wrapped encrypted cookie using json serializer", async () => {
+    tc.request.env["action_dispatch.cookies_serializer"] = ":json";
+    await tc.get("setWrappedEncryptedCookie");
+    const cookies = controllerCookies();
+    assertNotEqual("wrapped: bar", cookies.get("foo"));
+    assertNil(cookies.signed.get("foo"));
+    assertEqual("wrapped: bar", cookies.encrypted.get("foo"));
   });
 
   it("encrypted cookie using message pack serializer", async () => {
@@ -810,8 +836,34 @@ describe("CookiesTest", () => {
     assertNil(tc.response.cookies["foo"]);
   });
 
-  it.skip("encrypted cookie using message pack serializer can migrate json dumped value to message pack", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("encrypted cookie using message pack serializer can migrate json dumped value to message pack", async () => {
+    tc.request.env["action_dispatch.cookies_serializer"] = ":message_pack";
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const secret = keyGenerator.generateKey(
+      tc.request.env["action_dispatch.authenticated_encrypted_cookie_salt"] as string,
+      32,
+    ) as Buffer;
+
+    const encryptor = new MessageEncryptor(secret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: JSON,
+    });
+    const marshalValue = encryptor.encryptAndSign("bar");
+    tc.request.headers.set("Cookie", `foo=${escape(marshalValue)}`);
+
+    await tc.get("getEncryptedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual("bar", cookies.get("foo"));
+    assertEqual("bar", cookies.encrypted.get("foo"));
+
+    const jsonEncryptor = new MessageEncryptor(secret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: MessagePack,
+    });
+    assertNotNil(tc.response.cookies["foo"]);
+    assertEqual("bar", jsonEncryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
   it("cookie jar mutated by request persists on future requests", async () => {
@@ -832,8 +884,7 @@ describe("CookiesTest", () => {
     assertEqual(100, controllerCookies().signed.get("remember_me"));
   });
 
-  it.skip("use authenticated cookie encryption uses legacy hmac aes cbc encryption when not enabled", async () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("use authenticated cookie encryption uses legacy hmac aes cbc encryption when not enabled", async () => {
     tc.request.env["action_dispatch.use_authenticated_cookie_encryption"] = null;
 
     const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
@@ -860,16 +911,118 @@ describe("CookiesTest", () => {
     assertEqual("bar", encryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
-  it.skip("rotating signed cookies digest", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it.skip("rotating signed cookies digest", async () => {
+    // BLOCKED: message-verifier-and-encryptor-inherit-codec-marshal-default
+    tc.request.env["action_dispatch.signed_cookie_digest"] = "SHA256";
+    (tc.request.env["action_dispatch.cookies_rotations"] as RotationConfiguration).rotate(
+      "signed",
+      {
+        digest: "SHA1",
+      },
+    );
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+
+    const oldSecret = keyGenerator.generateKey(
+      tc.request.env["action_dispatch.signed_cookie_salt"] as string,
+    );
+    const oldValue = new MessageVerifier(oldSecret).generate(45);
+
+    tc.request.headers.set("Cookie", `user_id=${oldValue}`);
+    await tc.get("getSignedCookie");
+
+    assertEqual(45, controllerCookies().signed.get("user_id"));
+
+    const secret = keyGenerator.generateKey(
+      tc.request.env["action_dispatch.signed_cookie_salt"] as string,
+    );
+    const verifier = new MessageVerifier(secret, { digest: "SHA256" });
+    assertEqual(45, verifier.verify(tc.response.cookies["user_id"]!));
   });
 
-  it.skip("legacy hmac aes cbc marshal mode falls back to authenticated encrypted cookie", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("legacy hmac aes cbc marshal mode falls back to authenticated encrypted cookie", async () => {
+    tc.request.env["action_dispatch.use_authenticated_cookie_encryption"] = null;
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const aeadSalt = tc.request.env[
+      "action_dispatch.authenticated_encrypted_cookie_salt"
+    ] as string;
+    const aeadSecret = keyGenerator.generateKey(
+      aeadSalt,
+      MessageEncryptor.keyLen("aes-256-gcm"),
+    ) as Buffer;
+    const aeadEncryptor = new MessageEncryptor(aeadSecret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: Marshal,
+    });
+    const marshalValue = aeadEncryptor.encryptAndSign("bar");
+
+    tc.request.headers.set("Cookie", `foo=${escape(marshalValue)}`);
+
+    await tc.get("getEncryptedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual("bar", cookies.get("foo"));
+    assertEqual("bar", cookies.encrypted.get("foo"));
+
+    const encryptedCookieSalt = tc.request.env["action_dispatch.encrypted_cookie_salt"] as string;
+    const encryptedSignedCookieSalt = tc.request.env[
+      "action_dispatch.encrypted_signed_cookie_salt"
+    ] as string;
+    const secret = keyGenerator.generateKey(
+      encryptedCookieSalt,
+      MessageEncryptor.keyLen("aes-256-cbc"),
+    ) as Buffer;
+    const signSecret = keyGenerator.generateKey(encryptedSignedCookieSalt) as Buffer;
+    const hmacCbcEncryptor = new MessageEncryptor(secret, signSecret, {
+      cipher: "aes-256-cbc",
+      serializer: Marshal,
+    });
+
+    assertEqual("bar", hmacCbcEncryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
-  it.skip("legacy hmac aes cbc json mode falls back to authenticated encrypted cookie", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("legacy hmac aes cbc json mode falls back to authenticated encrypted cookie", async () => {
+    tc.request.env["action_dispatch.use_authenticated_cookie_encryption"] = null;
+    tc.request.env["action_dispatch.cookies_serializer"] = ":json";
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const aeadSalt = tc.request.env[
+      "action_dispatch.authenticated_encrypted_cookie_salt"
+    ] as string;
+    const aeadSecret = keyGenerator.generateKey(
+      aeadSalt,
+      MessageEncryptor.keyLen("aes-256-gcm"),
+    ) as Buffer;
+    const aeadEncryptor = new MessageEncryptor(aeadSecret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: JSON,
+    });
+    const marshalValue = aeadEncryptor.encryptAndSign("bar");
+
+    tc.request.headers.set("Cookie", `foo=${escape(marshalValue)}`);
+
+    await tc.get("getEncryptedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual("bar", cookies.get("foo"));
+    assertEqual("bar", cookies.encrypted.get("foo"));
+
+    const encryptedCookieSalt = tc.request.env["action_dispatch.encrypted_cookie_salt"] as string;
+    const encryptedSignedCookieSalt = tc.request.env[
+      "action_dispatch.encrypted_signed_cookie_salt"
+    ] as string;
+    const secret = keyGenerator.generateKey(
+      encryptedCookieSalt,
+      MessageEncryptor.keyLen("aes-256-cbc"),
+    ) as Buffer;
+    const signSecret = keyGenerator.generateKey(encryptedSignedCookieSalt) as Buffer;
+    const hmacCbcEncryptor = new MessageEncryptor(secret, signSecret, {
+      cipher: "aes-256-cbc",
+      serializer: JSON,
+    });
+
+    assertEqual("bar", hmacCbcEncryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
   it("encrypted cookie rotating secret", async () => {
@@ -906,16 +1059,87 @@ describe("CookiesTest", () => {
     assertEqual(45, encryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
-  it.skip("legacy hmac aes cbc encrypted marshal cookie is upgraded to authenticated encrypted cookie", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("legacy hmac aes cbc encrypted marshal cookie is upgraded to authenticated encrypted cookie", async () => {
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const encryptedCookieSalt = tc.request.env["action_dispatch.encrypted_cookie_salt"] as string;
+    const encryptedSignedCookieSalt = tc.request.env[
+      "action_dispatch.encrypted_signed_cookie_salt"
+    ] as string;
+    const secret = keyGenerator.generateKey(
+      encryptedCookieSalt,
+      MessageEncryptor.keyLen("aes-256-cbc"),
+    ) as Buffer;
+    const signSecret = keyGenerator.generateKey(encryptedSignedCookieSalt) as Buffer;
+    const marshalValue = new MessageEncryptor(secret, signSecret, {
+      cipher: "aes-256-cbc",
+      serializer: Marshal,
+    }).encryptAndSign("bar");
+
+    tc.request.headers.set("Cookie", `foo=${marshalValue}`);
+
+    await tc.get("getEncryptedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual("bar", cookies.get("foo"));
+    assertEqual("bar", cookies.encrypted.get("foo"));
+
+    const aeadSalt = tc.request.env[
+      "action_dispatch.authenticated_encrypted_cookie_salt"
+    ] as string;
+    const aeadSecret = keyGenerator.generateKey(
+      aeadSalt,
+      MessageEncryptor.keyLen("aes-256-gcm"),
+    ) as Buffer;
+    const aeadEncryptor = new MessageEncryptor(aeadSecret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: Marshal,
+    });
+
+    assertEqual("bar", aeadEncryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
-  it.skip("legacy hmac aes cbc encrypted json cookie is upgraded to authenticated encrypted cookie", () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("legacy hmac aes cbc encrypted json cookie is upgraded to authenticated encrypted cookie", async () => {
+    tc.request.env["action_dispatch.cookies_serializer"] = ":json";
+
+    const keyGenerator = tc.request.env["action_dispatch.key_generator"] as KeyGenerator;
+    const encryptedCookieSalt = tc.request.env["action_dispatch.encrypted_cookie_salt"] as string;
+    const encryptedSignedCookieSalt = tc.request.env[
+      "action_dispatch.encrypted_signed_cookie_salt"
+    ] as string;
+    const secret = keyGenerator.generateKey(
+      encryptedCookieSalt,
+      MessageEncryptor.keyLen("aes-256-cbc"),
+    ) as Buffer;
+    const signSecret = keyGenerator.generateKey(encryptedSignedCookieSalt) as Buffer;
+    const marshalValue = new MessageEncryptor(secret, signSecret, {
+      cipher: "aes-256-cbc",
+      serializer: JSON,
+    }).encryptAndSign("bar");
+
+    tc.request.headers.set("Cookie", `foo=${marshalValue}`);
+
+    await tc.get("getEncryptedCookie");
+
+    const cookies = controllerCookies();
+    assertNotEqual("bar", cookies.get("foo"));
+    assertEqual("bar", cookies.encrypted.get("foo"));
+
+    const aeadSalt = tc.request.env[
+      "action_dispatch.authenticated_encrypted_cookie_salt"
+    ] as string;
+    const aeadSecret = (keyGenerator.generateKey(aeadSalt) as Buffer).subarray(
+      0,
+      MessageEncryptor.keyLen("aes-256-gcm"),
+    );
+    const aeadEncryptor = new MessageEncryptor(aeadSecret, undefined, {
+      cipher: "aes-256-gcm",
+      serializer: JSON,
+    });
+
+    assertEqual("bar", aeadEncryptor.decryptAndVerify(tc.response.cookies["foo"]!));
   });
 
-  it.skip("legacy hmac aes cbc encrypted cookie using 64 byte key is upgraded to authenticated encrypted cookie", async () => {
-    // BLOCKED: cookie-jar-serializer-fallbacks-and-legacy-cbc-upgrade
+  it("legacy hmac aes cbc encrypted cookie using 64 byte key is upgraded to authenticated encrypted cookie", async () => {
     tc.request.env["action_dispatch.secret_key_base"] = "c3b95688f35581fad38df788add315ff";
     tc.request.env["action_dispatch.encrypted_cookie_salt"] = "b3c631c314c0bbca50c1b2843150fe33";
     tc.request.env["action_dispatch.encrypted_signed_cookie_salt"] =
@@ -1158,6 +1382,28 @@ describe("CookiesTest", () => {
 
     async setEncryptedCookie(): Promise<void> {
       this.cookies().encrypted.set("foo", "bar");
+      await this.head(":ok");
+    }
+
+    static JSONWrapper = class JSONWrapper {
+      private obj: unknown;
+
+      constructor(obj: unknown) {
+        this.obj = obj;
+      }
+
+      asJson(options: Parameters<typeof asJson>[1] = null): string {
+        return `wrapped: ${asJson(this.obj, options)}`;
+      }
+    };
+
+    async setWrappedSignedCookie(): Promise<void> {
+      this.cookies().signed.set("user_id", new TestController.JSONWrapper(45));
+      await this.head(":ok");
+    }
+
+    async setWrappedEncryptedCookie(): Promise<void> {
+      this.cookies().encrypted.set("foo", new TestController.JSONWrapper("bar"));
       await this.head(":ok");
     }
 

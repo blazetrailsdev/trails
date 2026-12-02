@@ -1,5 +1,9 @@
 import { Process, env } from "@blazetrails/ruby-compat";
 import { Node } from "../../dist/handler/node.js";
 
-const app = async () => [200, { "content-type": "text/plain" }, [String(Process.pid)]];
-await Node.run(app, { Port: Number(env.PORT), Host: "127.0.0.1" });
+const app = async (request) => {
+  if (request.PATH_INFO === "/block") for (;;);
+  return [200, { "content-type": "text/plain" }, [String(Process.pid)]];
+};
+if (env.CLUSTER_WORKER_NEVER_LISTENS === "1") setInterval(() => {}, 1 << 30);
+else await Node.run(app, { Port: Number(env.PORT), Host: "127.0.0.1" });

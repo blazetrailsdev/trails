@@ -385,7 +385,9 @@ export class CookieJar implements Iterable<[string, string | null]> {
 export type SerializedSetOptions = Omit<SetCookieOptions, "value"> & { value: unknown };
 
 function isHash(value: unknown): value is SerializedSetOptions {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 export class AbstractCookieJar {

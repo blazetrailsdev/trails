@@ -1521,9 +1521,25 @@ function featureHook(mod: unknown, name: string): ((base: unknown) => void) | un
   if (!(mod instanceof Module)) {
     if (mod === null || (typeof mod !== "object" && typeof mod !== "function")) return undefined;
     const descriptor = Object.getOwnPropertyDescriptor(mod, name);
-    return descriptor && !descriptor.enumerable && typeof descriptor.value === "function"
-      ? (descriptor.value as (base: unknown) => void).bind(mod)
-      : undefined;
+    if (descriptor && !descriptor.enumerable && typeof descriptor.value === "function") {
+      return (descriptor.value as (base: unknown) => void).bind(mod);
+    }
+    if (typeof mod !== "object") return undefined;
+    for (
+      let klass = Object.getPrototypeOf(mod) as object | null;
+      klass && klass !== Object.prototype;
+      klass = Object.getPrototypeOf(klass) as object | null
+    ) {
+      const method = Object.getOwnPropertyDescriptor(klass, name);
+      if (
+        method &&
+        typeof method.value === "function" &&
+        typeof Object.getOwnPropertyDescriptor(klass, "constructor")?.value === "function"
+      ) {
+        return (method.value as (base: unknown) => void).bind(mod);
+      }
+    }
+    return undefined;
   }
   const hook = (mod as unknown as Record<string, unknown>)[name];
   if (hook === (Module.prototype as unknown as Record<string, unknown>)[name]) return undefined;

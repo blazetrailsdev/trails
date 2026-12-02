@@ -35,6 +35,22 @@ describe("DSL", () => {
     });
   });
 
+  it("records the worker check-in settings and rejects a timeout at or under the interval, as Puma's DSL does", () => {
+    const dsl = new DSL();
+    dsl.workerCheckInterval("10");
+    dsl.workerTimeout(30);
+    dsl.workerBootTimeout("90");
+    expect(dsl.options).toMatchObject({
+      workerCheckInterval: 10,
+      workerTimeout: 30,
+      workerBootTimeout: 90,
+    });
+    expect(() => dsl.workerTimeout(10)).toThrow(
+      "The minimum worker_timeout must be greater than the worker reporting interval (10)",
+    );
+    expect(() => new DSL().workerTimeout(5)).toThrow("worker reporting interval (5)");
+  });
+
   it("finds config/puma/<environment>.ts before config/puma.ts, and an explicit -C overrides both", async () => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "puma-config-")));
     fs.mkdirSync(path.join(root, "config/puma"), { recursive: true });

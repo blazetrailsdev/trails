@@ -127,4 +127,63 @@ describe("Cluster", () => {
     await cluster.stop();
     await running;
   }, 30000);
+
+  it("worker timeout", async () => {
+    const port = await freePort();
+    setEnv("PORT", String(port));
+    const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2, workerTimeout: 1 });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0]!.listening;
+    const hung = cluster.workers[0]!.pid;
+
+    await rbFSleep(1.5);
+    expect(cluster.workers[0]!.pid).toEqual(hung);
+
+    await fetch(`http://127.0.0.1:${port}/block`, { signal: AbortSignal.timeout(500) }).catch(
+      () => null,
+    );
+    await until(() => cluster.workers[0]!.pid !== hung);
+    await cluster.workers[0]!.listening;
+    expect(await servingPids(port, 3)).toEqual(new Set([String(cluster.workers[0]!.pid)]));
+
+    await cluster.stop();
+    await running;
+  }, 30000);
+
+  it("worker boot timeout", async () => {
+    setEnv("PORT", String(await freePort()));
+    setEnv("CLUSTER_WORKER_NEVER_LISTENS", "1");
+    try {
+      const cluster = new Cluster(entry, {
+        workers: 1,
+        workerCheckInterval: 0.2,
+        workerBootTimeout: 0.5,
+      });
+      const running = cluster.run();
+      await until(() => cluster.workers.length === 1);
+      const first = cluster.workers[0]!.pid;
+      await until(() => cluster.workers[0]!.pid !== first);
+      expect(cluster.workers[0]!.pid).not.toEqual(first);
+      await cluster.stop();
+      await running;
+    } finally {
+      setEnv("CLUSTER_WORKER_NEVER_LISTENS", undefined);
+    }
+  }, 30000);
+
+  it("worker check interval", async () => {
+    setEnv("PORT", String(await freePort()));
+    const cluster = new Cluster(entry, { workers: 1, workerCheckInterval: 0.2 });
+    const running = cluster.run();
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0]!.listening;
+    const checkin1 = cluster.workers[0]!.lastCheckin;
+    await rbFSleep(0.5);
+    const checkin2 = cluster.workers[0]!.lastCheckin;
+    expect(checkin2).toBeGreaterThan(checkin1);
+
+    await cluster.stop();
+    await running;
+  }, 30000);
 });

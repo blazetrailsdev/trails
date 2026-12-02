@@ -118,7 +118,7 @@ describe("AppGenerator (trails-only)", () => {
       { destinationRoot: tmpDir },
     ).invokeAll();
     const dockerfile = await File.readAsync(File.join(tmpDir, "my-app/Dockerfile"));
-    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build");
+    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build --no-check");
     expect(dockerfile).toContain("RUN pnpm prune --prod");
     expect(dockerfile).toContain("COPY --from=build /app/dist /app\n");
     expect(dockerfile).toContain("COPY --from=build /app/node_modules /app/node_modules\n");
@@ -270,7 +270,7 @@ describe("AppGenerator (trails-only)", () => {
     ).invokeAll();
 
     const pkg = JSON.parse(File.read(File.join(tmpDir, "my-app", "package.json")));
-    expect(pkg.scripts.build).toBe("trails-tsc --schema db/schema.ts && cp -R bin dist/");
+    expect(pkg.scripts.build).toBe("trails build && cp -R bin dist/");
     expect(pkg.devDependencies["@blazetrails/activerecord-cli"]).toBeDefined();
     expect(File.isExist(File.join(tmpDir, "my-app", "db", "schema.ts"))).toBe(false);
   });

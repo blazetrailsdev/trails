@@ -216,7 +216,10 @@ export interface LookupableTypeMap {
 
 export interface RegtypeOidHost {
   typeMap: LookupableTypeMap;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _regtypeOids?: Map<string, number>;
 }
 

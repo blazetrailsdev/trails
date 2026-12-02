@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activestorage",
-  "version": "0.1.0-alpha0.4",
+  "version": "0.1.0-alpha0.5",
   "description": "File attachments for Trails models, mirroring the activestorage gem",
   "license": "MIT",
   "repository": {
@@ -49,6 +49,7 @@
     "@blazetrails/activejob": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/globalid": "workspace:*",
     "@blazetrails/marcel": "workspace:*",
     "@blazetrails/rack": "workspace:*",

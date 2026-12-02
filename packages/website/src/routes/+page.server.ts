@@ -39,6 +39,12 @@ const blocks = [
     title: "Typed templates, even in email.",
     body: "A mailer view is checked like any other: `post` has the type `PostMailer` declares, and `render` checks the partial's locals against its `locals:` signature.",
   },
+  {
+    file: "app/controllers/feeds-controller.ts",
+    lang: "ts",
+    title: "Your API documents itself.",
+    body: "`asJson` and `render` carry the type of the JSON they produce, so `bin/trails openapi` writes an OpenAPI 3.1 spec from your actions and routes, and `--client` generates a typed client for the frontend.",
+  },
 ];
 
 const HERO = path.join(EXAMPLE_ROOT, "hero");

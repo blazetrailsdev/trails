@@ -21,8 +21,8 @@ function entity(
   return { file, includes: [], extends: [], instanceMethods, classMethods: [], ...mixins };
 }
 
-const AM = "rails/v8.0.2/activemodel/lib/active_model";
-const AR = "rails/v8.0.2/activerecord/lib/active_record";
+const AM = "rails/v8.0.5.2/activemodel/lib/active_model";
+const AR = "rails/v8.0.5.2/activerecord/lib/active_record";
 
 const CONCERN = { extends: ["ActiveSupport::Concern"] };
 
@@ -179,7 +179,7 @@ describe("inlinedFromFindings on a method inlining module super", () => {
 
   it("flags a stale citation, out-of-order tags and a module the class does not include", () => {
     expect(methodMessages([tag("ActiveRecord::Core#save", `${AR}/core.rb:491-492`)])).toEqual([
-      "save ActiveRecord::Core#save citation is stale: cited at rails/v8.0.2/activerecord/lib/active_record/core.rb:491-492, the manifest has rails/v8.0.2/activerecord/lib/active_record/core.rb:490-492",
+      "save ActiveRecord::Core#save citation is stale: cited at rails/v8.0.5.2/activerecord/lib/active_record/core.rb:491-492, the manifest has rails/v8.0.5.2/activerecord/lib/active_record/core.rb:490-492",
     ]);
     expect(methodMessages([CORE_SAVE, PLAIN_SAVE])).toEqual([
       "save ActiveRecord::Plain#save is out of chain order: Rails runs it before ActiveRecord::Core#save",
@@ -486,7 +486,7 @@ describe("inlinedFromFindings", () => {
 });
 
 describe("inlinedFromFindings on a Ruby superclass from an unvendored gem", () => {
-  const AD = "rails/v8.0.2/actionpack/lib/action_dispatch";
+  const AD = "rails/v8.0.5.2/actionpack/lib/action_dispatch";
   const store = {
     packages: {
       actiondispatch: {

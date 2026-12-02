@@ -920,6 +920,9 @@ export default defineConfig({
                   "packages/actioncable/test/subscription-adapter/redis.test.ts",
                   "packages/activesupport/test/cache/stores/redis-cache-store.test.ts",
                 ]),
+            ...(process.env.MEMCACHE_SERVERS
+              ? []
+              : ["packages/activesupport/test/cache/stores/mem-cache-store.test.ts"]),
             ...SHARED_EXCLUDE,
           ],
           globalSetup: ["./packages/actionview/test/support/build-precompiled-fixtures.ts"],

@@ -821,7 +821,7 @@ describe("DeprecationTest", () => {
       message: "foo",
     });
 
-    (OLD as { toS(): unknown }).toS();
+    (OLD as unknown as { toS(): unknown }).toS();
     expect(deprecator.messages[deprecator.messages.length - 1]).toMatch("foo");
   });
 

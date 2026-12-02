@@ -1290,6 +1290,10 @@ export function toS(obj: unknown): string | Uint8Array {
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#send` (`vendor/ruby/v3.3.11/vm_eval.c:1330`).
  */
 export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknown {
+  if (typeof mid === "string") {
+    const ary = _aryMethod(recv, mid);
+    if (ary !== undefined) return ary(recv, ...args);
+  }
   if (args.length === 1 && typeof mid === "string" && typeof recv === "object" && recv !== null) {
     const write = _writerFor(recv, mid);
     if (write !== null) return write.call(recv, args[0]);
@@ -1397,6 +1401,8 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
     return rbStrSend(recv, mid, ...args)[0];
   }
   if (mid === "call" && rbObjIsProc(recv)) return rbProcCall(recv, ...args);
+  const ary = _aryMethod(recv, mid);
+  if (ary !== undefined) return ary(recv, ...args);
   const obj = Object(recv) as Record<string, unknown>;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
@@ -1494,6 +1500,16 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
 }
 
 type AnyFunction = (...args: unknown[]) => unknown;
+
+/** @perf 500ns — PERMANENT */
+function _aryMethod(recv: unknown, mid: string): AnyFunction | undefined {
+  return Array.isArray(recv) &&
+    Object.hasOwn(ARRAY_METHOD_TABLE, mid) &&
+    Object.getPrototypeOf(recv) === Array.prototype &&
+    !Object.hasOwn(recv, mid)
+    ? (ARRAY_METHOD_TABLE[mid] as AnyFunction)
+    : undefined;
+}
 
 /** @perf 100ns — PERMANENT */
 function _writerFor(recv: object, mid: string): AnyFunction | null {

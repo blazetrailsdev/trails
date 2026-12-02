@@ -18,7 +18,7 @@
     "db:seed": "trails db:seed",
     "db:setup": "trails db:setup",
     "db:reset": "trails db:reset",
-    "build:views": "trails build",
+    "build:views": "trails build --no-check",
     "build:assets": "vite build",
     "test": "vitest run"
   },

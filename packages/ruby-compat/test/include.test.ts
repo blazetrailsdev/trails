@@ -2429,6 +2429,65 @@ describe("include with a plain-object or class module's own hooks", () => {
     expect((new Host() as unknown as DynMethods).greet()).toBe("hi");
   });
 
+  it("calls appendFeatures, prependFeatures and extended defined on a module's class", () => {
+    const calls: string[] = [];
+    const target = { greet: () => "hi" };
+    class Forwarder {
+      appendFeatures(base: new () => unknown): void {
+        calls.push("appendFeatures");
+        include(base, target);
+      }
+      prependFeatures(base: new () => unknown): void {
+        calls.push("prependFeatures");
+        prepend(base, target);
+      }
+      extended(base: object): void {
+        calls.push("extended");
+        extend(base, target);
+      }
+    }
+    class Sub extends Forwarder {}
+    class Included {}
+    include(Included, new Forwarder());
+    class Prepended {}
+    prepend(Prepended, new Sub());
+    const obj = {};
+    extend(obj, new Forwarder());
+    expect(calls).toEqual(["appendFeatures", "prependFeatures", "extended"]);
+    expect((new Included() as unknown as DynMethods).greet()).toBe("hi");
+    expect((new Prepended() as unknown as DynMethods).greet()).toBe("hi");
+    expect((obj as DynMethods).greet()).toBe("hi");
+  });
+
+  it("calls included and prepended defined on a module's class", () => {
+    const calls: string[] = [];
+    class Notifier {
+      greet(): string {
+        return "hi";
+      }
+      included(base: unknown): void {
+        calls.push(`included ${(base as { name: string }).name}`);
+      }
+      prepended(base: unknown): void {
+        calls.push(`prepended ${(base as { name: string }).name}`);
+      }
+    }
+    class Included {}
+    include(Included, new Notifier());
+    class Prepended {}
+    prepend(Prepended, new Notifier());
+    expect(calls).toEqual(["included Included", "prepended Prepended"]);
+  });
+
+  it("does not read a hook off a plain module's prototype chain", () => {
+    const calls: string[] = [];
+    const parent = { greet: () => "hi" };
+    extend(parent, { appendFeatures: () => calls.push("appendFeatures") });
+    const mod = Object.create(parent) as object;
+    include(class {}, mod);
+    expect(calls).toEqual([]);
+  });
+
   it("does not treat an enumerable member named included as a hook", () => {
     const calls: string[] = [];
     const mod = { included: () => calls.push("included") };

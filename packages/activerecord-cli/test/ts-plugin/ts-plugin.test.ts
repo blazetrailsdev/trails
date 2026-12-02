@@ -147,3 +147,63 @@ describe("activerecord-cli ts-plugin registry", () => {
     ]);
   });
 });
+
+describe("activerecord-cli ts-plugin positions", () => {
+  const user = `${app}/app/models/user.ts`;
+  const userText = `${ts.sys
+    .readFile(user)!
+    .replace(
+      "extends ApplicationRecord {\n",
+      "extends ApplicationRecord {\n  declare nickname: string;\n",
+    )}export const broken: number = "x";\n`;
+
+  function service(): ts.LanguageService {
+    const roots = [...ts.sys.readDirectory(`${app}/app/models`, [".ts"]), `${app}/db/schema.ts`];
+    const read = (f: string) => (f === user ? userText : ts.sys.readFile(f));
+    const host: ts.LanguageServiceHost = {
+      getScriptFileNames: () => roots,
+      getScriptVersion: () => "1",
+      getScriptSnapshot: (f) => {
+        const text = read(f);
+        return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
+      },
+      getCurrentDirectory: () => app,
+      getCompilationSettings: () => ({
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        target: ts.ScriptTarget.ESNext,
+        allowImportingTsExtensions: true,
+        noEmit: true,
+        strict: true,
+      }),
+      getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
+      fileExists: ts.sys.fileExists,
+      readFile: read,
+      directoryExists: ts.sys.directoryExists,
+      getDirectories: ts.sys.getDirectories,
+      realpath: ts.sys.realpath,
+    };
+    return init({ typescript: ts }).create({
+      languageService: ts.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => app },
+      config: {},
+    });
+  }
+
+  it("reports a diagnostic and quick info below the inserted declarations at the source line", () => {
+    const ls = service();
+    const broken = ls
+      .getSemanticDiagnostics(user)
+      .find((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n").includes("not assignable"));
+    expect(broken?.start).toBe(userText.indexOf("broken"));
+    const position = userText.indexOf("validatesUniquenessOf");
+    const info = ls.getQuickInfoAtPosition(user, position);
+    expect(ts.displayPartsToString(info?.displayParts)).toContain("validatesUniquenessOf");
+    expect(info?.textSpan.start).toBe(position);
+    const boundary = userText.indexOf("nickname");
+    expect(ls.getQuickInfoAtPosition(user, boundary)?.textSpan.start).toBe(boundary);
+    const renames = ls.findRenameLocations(user, userText.indexOf("broken"), false, false, {});
+    expect(renames?.map((r) => r.textSpan.start)).toEqual([userText.indexOf("broken")]);
+  });
+});

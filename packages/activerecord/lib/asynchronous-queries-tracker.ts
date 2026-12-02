@@ -3,20 +3,7 @@ import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import "@blazetrails/ruby-compat/concurrent/atomic-boolean";
 import "@blazetrails/ruby-compat/concurrent/read-write-lock";
 import { ActiveRecordError } from "./errors.js";
-import type { Base } from "./base.js";
-
-/** @internal */
-let _base: typeof Base | undefined;
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
-}
+import { ActiveRecord } from "./namespaces.js";
 
 /** @internal */
 export class AsynchronousQueriesTracker {
@@ -33,7 +20,7 @@ export class AsynchronousQueriesTracker {
   }
 
   static run(): AsynchronousQueriesTracker {
-    const tracker = baseClass().asynchronousQueriesTracker();
+    const tracker = ActiveRecord.Base.asynchronousQueriesTracker();
     tracker.startSession();
     return tracker;
   }

@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Deprecation } from "../../lib/deprecation.js";
-import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
+import {
+  constSet,
+  constDefined,
+  include,
+  isModuleIncluded,
+} from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -145,5 +150,55 @@ describe("prototype-chain method_missing", () => {
     expect((sub as unknown as { includes(x: number): boolean }).includes(2)).toBe(true);
     expect(sub instanceof DeprecationProxy).toBe(true);
     expect(Object.getPrototypeOf(sub)).toBe(Sub.prototype);
+  });
+});
+
+describe("DeprecatedConstantProxy as an included module", () => {
+  const deprecator = new Deprecation();
+  const GriddleModule = {
+    isGriddle(): boolean {
+      return true;
+    },
+    flip(): string {
+      return "flipped";
+    },
+  };
+
+  beforeAll(() => {
+    constSet(TopLevel, "GriddleModule", GriddleModule);
+  });
+  afterAll(() => {
+    rbModRemoveConst(TopLevel, "GriddleModule");
+  });
+
+  it("records the target, not the proxy, as the included module", async () => {
+    const proxy = new DeprecatedConstantProxy("OldGriddleModule", "GriddleModule", deprecator);
+    const klass = class {};
+    await assertDeprecated("OldGriddleModule", deprecator, () => {
+      include(klass, proxy);
+    });
+    expect(isModuleIncluded(klass, GriddleModule)).toBe(true);
+    expect(isModuleIncluded(klass, proxy)).toBe(false);
+  });
+
+  it("delegates instance_methods to the target with its inherit argument", () => {
+    class Appliance {
+      plugIn(): boolean {
+        return true;
+      }
+    }
+    class Griddle extends Appliance {
+      flip(): string {
+        return "flipped";
+      }
+    }
+    constSet(TopLevel, "Griddle", Griddle);
+    try {
+      const proxy = new DeprecatedConstantProxy("OldGriddle", "Griddle", deprecator);
+      expect(proxy.instanceMethods()).toEqual(["flip", "plugIn"]);
+      expect(proxy.instanceMethods(false)).toEqual(["flip"]);
+    } finally {
+      rbModRemoveConst(TopLevel, "Griddle");
+    }
   });
 });

@@ -100,7 +100,10 @@ export class HTML4FullSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang(fragment, new TextOnlyScrubber());
+    return ScrubBehavior.Node.scrubBang.call(
+      fragment,
+      new TextOnlyScrubber(),
+    ) as Html5DocumentFragment;
   }
 
   /** @internal */
@@ -133,7 +136,7 @@ export class HTML4LinkSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang(fragment, this.linkScrubber);
+    return ScrubBehavior.Node.scrubBang.call(fragment, this.linkScrubber) as Html5DocumentFragment;
   }
 
   /** @internal */
@@ -173,14 +176,14 @@ export class HTML4SafeListSanitizer extends Sanitizer {
   scrub(fragment: Html5DocumentFragment, options: SanitizeOptions = {}): Html5DocumentFragment {
     const scrubber = options.scrubber;
     if (scrubber) {
-      return ScrubBehavior.Node.scrubBang(fragment, scrubber);
+      return ScrubBehavior.Node.scrubBang.call(fragment, scrubber) as Html5DocumentFragment;
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
       const permitScrubber = new PermitScrubber({ prune: this.prune });
       permitScrubber.tags = this.allowedTags(options);
       permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
+      return ScrubBehavior.Node.scrubBang.call(fragment, permitScrubber) as Html5DocumentFragment;
     } else {
-      return ScrubBehavior.Node.scrubBang(fragment, "strip");
+      return ScrubBehavior.Node.scrubBang.call(fragment, "strip") as Html5DocumentFragment;
     }
   }
 
@@ -242,7 +245,10 @@ export class HTML5FullSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang(fragment, new TextOnlyScrubber());
+    return ScrubBehavior.Node.scrubBang.call(
+      fragment,
+      new TextOnlyScrubber(),
+    ) as Html5DocumentFragment;
   }
 
   /** @internal */
@@ -275,7 +281,7 @@ export class HTML5LinkSanitizer extends Sanitizer {
   }
 
   scrub(fragment: Html5DocumentFragment, _options: SanitizeOptions = {}): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang(fragment, this.linkScrubber);
+    return ScrubBehavior.Node.scrubBang.call(fragment, this.linkScrubber) as Html5DocumentFragment;
   }
 
   /** @internal */
@@ -315,14 +321,14 @@ export class HTML5SafeListSanitizer extends Sanitizer {
   scrub(fragment: Html5DocumentFragment, options: SanitizeOptions = {}): Html5DocumentFragment {
     const scrubber = options.scrubber;
     if (scrubber) {
-      return ScrubBehavior.Node.scrubBang(fragment, scrubber);
+      return ScrubBehavior.Node.scrubBang.call(fragment, scrubber) as Html5DocumentFragment;
     } else if (this.allowedTags(options) || this.allowedAttributes(options)) {
       const permitScrubber = new PermitScrubber({ prune: this.prune });
       permitScrubber.tags = this.allowedTags(options);
       permitScrubber.attributes = this.allowedAttributes(options);
-      return ScrubBehavior.Node.scrubBang(fragment, permitScrubber);
+      return ScrubBehavior.Node.scrubBang.call(fragment, permitScrubber) as Html5DocumentFragment;
     } else {
-      return ScrubBehavior.Node.scrubBang(fragment, "strip");
+      return ScrubBehavior.Node.scrubBang.call(fragment, "strip") as Html5DocumentFragment;
     }
   }
 

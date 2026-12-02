@@ -146,6 +146,19 @@ describe("buildViews", { timeout: 30_000 }, () => {
     expect(emitted).not.toContain("deleted.html.tse.js");
   });
 
+  it("keeps the type shims and augmentations under an app/views root built in place with types", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/views/posts/index.html.tse", "<%= 1 %>");
+
+    await buildViews({ cwd, inPlace: true, types: true });
+
+    const emitted = fs.readdirSync(path.join(cwd, ".trails/views/posts"));
+    expect(emitted).toContain("index.html.tse.js");
+    expect(emitted).toContain("index.html.tse.ts");
+    expect(fs.existsSync(path.join(cwd, ".trails/routes-augmentation.d.ts"))).toBe(true);
+    expect(fs.readdirSync(path.join(cwd, "app/views/posts"))).toEqual(["index.html.tse"]);
+  });
+
   it("is a no-op when the views dir is absent", async () => {
     const cwd = mkScratch();
     const { count } = await buildViews({ cwd });

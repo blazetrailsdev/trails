@@ -1,22 +1,9 @@
 import type { ConnectionPool, NullPool } from "./connection-adapters/abstract/connection-pool.js";
-import { ActiveRecordError } from "./errors.js";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { toI as stringToI } from "@blazetrails/activesupport";
-import type { Base } from "./base.js";
+import { ActiveRecord } from "./namespaces.js";
 import { Table, SelectManager, InsertManager, DeleteManager, Nodes, star } from "@blazetrails/arel";
-
-let _base: typeof Base | undefined;
-
-/** @internal */
-export function _registerBase(base: typeof Base): void {
-  _base = base;
-}
-
-function baseClass(): typeof Base {
-  if (!_base) throw new ActiveRecordError("ActiveRecord::Base has not finished loading");
-  return _base;
-}
 
 export class NullSchemaMigration {}
 
@@ -34,7 +21,7 @@ export class SchemaMigration {
   }
 
   get tableName(): string {
-    const base = baseClass();
+    const base = ActiveRecord.Base;
     return `${base.tableNamePrefix ?? ""}${base.schemaMigrationsTableName}${base.tableNameSuffix ?? ""}`;
   }
 

@@ -395,7 +395,7 @@
     }
   },
   "activerecord": {
-    "rows": 576,
+    "rows": 577,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -466,6 +466,7 @@
       "attribute-methods/serialization.ts::ClassMethods": "ActiveRecord::AttributeMethods::Serialization::ClassMethods",
       "attribute-methods/serialization.ts::ColumnNotSerializableError": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
       "attribute-methods/time-zone-conversion.ts::TimeZoneConverter": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
+      "autosave-association.ts::AssociationBuilderExtension": "ActiveRecord::AutosaveAssociation::AssociationBuilderExtension",
       "callbacks.ts::ClassMethods": "ActiveRecord::Callbacks::ClassMethods",
       "connection-adapters/abstract-adapter.ts::Version": "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version",
       "connection-adapters/abstract-mysql-adapter.ts::StatementPool": "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::StatementPool",
@@ -696,7 +697,7 @@
     }
   },
   "activesupport": {
-    "rows": 204,
+    "rows": 205,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
@@ -957,16 +958,21 @@
     }
   },
   "html-sanitizer": {
-    "rows": 36,
+    "rows": 42,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "loofah/concerns.ts::ScrubBehavior": "Loofah::ScrubBehavior",
+      "loofah/helpers.ts::ClassMethods": "Loofah::Helpers::ActionView::ClassMethods",
+      "loofah/helpers.ts::FullSanitizer": "Loofah::Helpers::ActionView::FullSanitizer",
+      "loofah/helpers.ts::SafeListSanitizer": "Loofah::Helpers::ActionView::SafeListSanitizer",
       "loofah/html5/libxml2-workarounds.ts::LibxmlWorkarounds": "Loofah::LibxmlWorkarounds",
       "loofah/html5/safelist.ts::SafeList": "Loofah::HTML5::SafeList",
       "loofah/html5/scrub.ts::Scrub": "Loofah::HTML5::Scrub",
       "loofah/metahelpers.ts::MetaHelpers": "Loofah::MetaHelpers",
       "loofah/scrubber.ts::ScrubberNotFound": "Loofah::ScrubberNotFound",
+      "loofah/xml/document-fragment.ts::DocumentFragment": "Loofah::XML::DocumentFragment",
+      "loofah/xml/document.ts::Document": "Loofah::XML::Document",
       "sanitizer.ts::HTML4FullSanitizer": "Trails::HTML4::FullSanitizer",
       "sanitizer.ts::HTML4LinkSanitizer": "Trails::HTML4::LinkSanitizer",
       "sanitizer.ts::HTML4SafeListSanitizer": "Trails::HTML4::SafeListSanitizer",

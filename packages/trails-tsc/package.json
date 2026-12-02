@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trails-tsc",
-  "version": "0.1.0-alpha0.4",
+  "version": "0.1.0-alpha0.5",
   "description": "Plugin-driven TypeScript compiler wrapper for trails framework packages",
   "license": "MIT",
   "repository": {
@@ -22,6 +22,10 @@
     "./ts-plugin": {
       "types": "./dist/lsp-plugin.d.ts",
       "default": "./dist/lsp-plugin.js"
+    },
+    "./plugins/tse": {
+      "types": "./dist/plugins/tse.d.ts",
+      "default": "./dist/plugins/tse.js"
     }
   },
   "scripts": {

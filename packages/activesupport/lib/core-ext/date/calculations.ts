@@ -7,8 +7,13 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { TEMPORAL_METHOD_TABLE } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import * as DateAndTimeCalculations from "../date-and-time/calculations.js";
 import { DAYS_INTO_WEEK } from "../date-and-time/calculations.js";
 import { inTimeZone } from "../date-and-time/zones.js";
+
+include(RubyDate, DateAndTimeCalculations);
+Object.assign(RubyDate, { DAYS_INTO_WEEK });
 
 const BEGINNING_OF_WEEK = "beginning_of_week";
 
@@ -226,7 +231,10 @@ export function compareWithoutCoercion(
 }
 
 declare module "@blazetrails/date" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Date extends Included<typeof DateAndTimeCalculations> {}
   namespace Date {
+    export const DAYS_INTO_WEEK: Record<string, number>;
     export function current(): RubyDate;
     export function beginningOfWeek(): string;
     export function setBeginningOfWeek(weekStart: string): void;
