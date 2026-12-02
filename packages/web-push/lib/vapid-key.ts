@@ -4,6 +4,8 @@ import { rbModName, rbObjId } from "@blazetrails/ruby-compat/object";
 import { WebPush } from "./web-push.js";
 
 type EC = InstanceType<typeof OpenSSL.PKey.EC>;
+type Point = InstanceType<typeof OpenSSL.PKey.EC.Point>;
+type BN = InstanceType<typeof OpenSSL.BN>;
 
 export class VapidKey {
   static fromKeys(publicKey: string, privateKey: string): VapidKey {
@@ -23,7 +25,7 @@ export class VapidKey {
     if (this.curve == null) this.curve = OpenSSL.PKey.EC.generate("prime256v1");
   }
 
-  publicKey(): string {
+  get publicKey(): string {
     return this.encode64(this.curve.publicKey!.toBn().toS(2));
   }
 
@@ -31,38 +33,39 @@ export class VapidKey {
     return this.trimEncode64(this.curve.publicKey!.toBn().toS(2));
   }
 
-  privateKey(): string {
+  get privateKey(): string {
     return this.encode64(this.curve.privateKey!.toS(2));
   }
 
-  setPublicKey(key: string): void {
+  set publicKey(key: string) {
     this.setKeysBang(key, null);
   }
 
-  setPrivateKey(key: string): void {
+  set privateKey(key: string) {
     this.setKeysBang(null, key);
   }
 
-  setKeysBang(publicKey: string | null = null, privateKey: string | null = null): void {
-    let publicPoint: InstanceType<typeof OpenSSL.PKey.EC.Point>;
+  setKeysBang(
+    publicKey: string | Point | null = null,
+    privateKey: string | BN | null = null,
+  ): void {
     if (publicKey == null) {
-      publicPoint = this.curve.publicKey!;
+      publicKey = this.curve.publicKey!;
     } else {
-      publicPoint = new OpenSSL.PKey.EC.Point(this.group(), this.toBigNum(publicKey));
+      publicKey = new OpenSSL.PKey.EC.Point(this.group(), this.toBigNum(publicKey as string));
     }
 
-    let privateBn: InstanceType<typeof OpenSSL.BN>;
     if (privateKey == null) {
-      privateBn = this.curve.privateKey!;
+      privateKey = this.curve.privateKey!;
     } else {
-      privateBn = this.toBigNum(privateKey);
+      privateKey = this.toBigNum(privateKey as string);
     }
 
     const asn1 = new OpenSSL.ASN1.Sequence([
       new OpenSSL.ASN1.Integer(1),
-      new OpenSSL.ASN1.OctetString(privateBn.toS(2)),
+      new OpenSSL.ASN1.OctetString(privateKey.toS(2)),
       new OpenSSL.ASN1.ObjectId("prime256v1", 0, "EXPLICIT"),
-      new OpenSSL.ASN1.BitString(publicPoint.toOctetString("uncompressed"), 1, "EXPLICIT"),
+      new OpenSSL.ASN1.BitString(publicKey.toOctetString("uncompressed"), 1, "EXPLICIT"),
     ]);
 
     const der = asn1.toDer();
@@ -79,7 +82,7 @@ export class VapidKey {
   }
 
   toH(): { publicKey: string; privateKey: string } {
-    return { publicKey: this.publicKey(), privateKey: this.privateKey() };
+    return { publicKey: this.publicKey, privateKey: this.privateKey };
   }
 
   toHash(): { publicKey: string; privateKey: string } {
@@ -99,14 +102,15 @@ export class VapidKey {
   }
 
   inspect(): string {
-    const h = { public_key: this.publicKey(), private_key: this.privateKey() };
-    return `#<${rbModName(this.constructor)}:${rbObjId(this).toString(16)} ${Object.entries(h)
-      .map(([k, v]) => `:${k}=${v}`)
+    return `#<${rbModName(this.constructor)}:${rbObjId(this).toString(16)} ${Object.entries(
+      this.toH(),
+    )
+      .map(([k, v]) => `:${k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}=${v}`)
       .join(" ")}>`;
   }
 
   /** @internal */
-  private toBigNum(key: string): InstanceType<typeof OpenSSL.BN> {
+  private toBigNum(key: string): BN {
     return new OpenSSL.BN(WebPush.decode64(key), 2);
   }
 

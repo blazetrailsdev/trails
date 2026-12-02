@@ -296,12 +296,15 @@ export function pack(
     }
     if (type === "H") {
       const from = nextfrom();
+      if (from != null && typeof from !== "string" && !(from instanceof Uint8Array)) {
+        throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into String`);
+      }
       const ptr =
         from == null
           ? ""
-          : from instanceof Uint8Array
-            ? String.fromCharCode(...from)
-            : String.fromCharCode(...b(String(from)));
+          : Array.from(from instanceof Uint8Array ? from : b(from), (c) =>
+              String.fromCharCode(c),
+            ).join("");
       const plen = ptr.length;
       if (star) len = plen;
       let byte = 0;

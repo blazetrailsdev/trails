@@ -3,7 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { pack } from "@blazetrails/ruby-compat/array";
 import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
-import { Random } from "@blazetrails/ruby-compat/random";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { WebPush } from "./web-push.js";
 
 export const Encryption = {
@@ -16,7 +16,7 @@ export const Encryption = {
 
     const groupName = "prime256v1";
     const hash = "SHA256";
-    const salt = new Random().bytes(16);
+    const salt = SecureRandom.bytes(16);
 
     const server = OpenSSL.PKey.EC.generate(groupName);
     const serverPublicKeyBn = server.publicKey!.toBn();

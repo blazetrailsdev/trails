@@ -1,3 +1,4 @@
+import { classpaths } from "../../classpath.js";
 import { Net } from "../protocol.js";
 import { HTTPResponse } from "./response.js";
 import {
@@ -535,8 +536,7 @@ Net.HTTPGone = HTTPGone;
 Net.HTTPLengthRequired = HTTPLengthRequired;
 Net.HTTPPreconditionFailed = HTTPPreconditionFailed;
 Net.HTTPPayloadTooLarge = HTTPPayloadTooLarge;
-(Net as { HTTPRequestEntityTooLarge: unknown }).HTTPRequestEntityTooLarge =
-  HTTPRequestEntityTooLarge;
+Net.HTTPRequestEntityTooLarge = HTTPRequestEntityTooLarge;
 Net.HTTPURITooLong = HTTPURITooLong;
 Net.HTTPUnsupportedMediaType = HTTPUnsupportedMediaType;
 Net.HTTPRangeNotSatisfiable = HTTPRangeNotSatisfiable;
@@ -565,3 +565,13 @@ Net.HTTPError = HTTPError;
 Net.HTTPRetriableError = HTTPRetriableError;
 Net.HTTPClientException = HTTPClientException;
 Net.HTTPFatalError = HTTPFatalError;
+
+for (const [id, klass] of Object.entries(Net)) {
+  if (
+    typeof klass === "function" &&
+    (klass === HTTPResponse || klass.prototype instanceof HTTPResponse) &&
+    !classpaths.has(klass)
+  ) {
+    classpaths.set(klass, { path: `Net::${id}`, permanent: true });
+  }
+}

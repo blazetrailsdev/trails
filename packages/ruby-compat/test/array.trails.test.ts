@@ -97,6 +97,9 @@ describe("Array#pack", () => {
     expect(Array.from(pack(["abc"], "H*"))).toEqual([171, 192]);
     expect(Array.from(pack(["4a"], "H6"))).toEqual([74, 0, 0]);
     expect(Array.from(pack(["4a5b6c"], "H3"))).toEqual([74, 80]);
+    expect(() => pack([1], "H*")).toThrow(
+      new TypeError("no implicit conversion of Integer into String"),
+    );
   });
 
   it("encodes the empty string as the empty string", () => {

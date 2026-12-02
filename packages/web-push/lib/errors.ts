@@ -15,7 +15,7 @@ export class ResponseError extends Error {
 
   constructor(response: Response, host: string | null) {
     super(
-      `host: ${host}, ${rbInspect(response)}\nbody:\n${response.body instanceof Uint8Array ? new TextDecoder().decode(response.body) : rbObjAsString(response.body)}`,
+      `host: ${rbObjAsString(host)}, ${rbInspect(response)}\nbody:\n${response.body instanceof Uint8Array ? new TextDecoder().decode(response.body) : rbObjAsString(response.body)}`,
     );
     this.response = response;
     this.host = host;

@@ -5,6 +5,7 @@ import type { HTTP as URIHTTP } from "../../uri/http.js";
 import { Zlib } from "../../zlib.js";
 import { Net, ReadAdapter, type BufferedIO } from "../protocol.js";
 import { rbStrDump } from "../../string/convert.js";
+import { rbModName } from "../../object.js";
 
 /**
  * `Net::HTTPResponse` (`vendor/ruby/v3.3.11/lib/net/http/response.rb:136`), with
@@ -101,7 +102,7 @@ export class HTTPResponse {
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:262-264`. */
   inspect(): string {
-    return `#<Net::${this.constructor.name} ${this.code} ${this.message} readbody=${this._read}>`;
+    return `#<${rbModName(this.constructor)} ${this.code} ${this.message} readbody=${this._read}>`;
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/response.rb:270-272`. */
