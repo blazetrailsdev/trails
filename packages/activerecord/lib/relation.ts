@@ -544,7 +544,7 @@ export class Relation<T extends Base, G extends boolean = false> {
                   this._futureResult = result;
                   return Result.empty();
                 }
-                return result instanceof FutureResult ? result.result() : result;
+                return result instanceof FutureResult ? result.result() : result.result;
               }),
             )
             .then(
