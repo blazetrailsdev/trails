@@ -2917,6 +2917,80 @@ describe("Module#include of a module whose member the class defines itself", () 
     expect((new Host() as Host & { token: string }).token).toBe("second+first");
   });
 
+  it("keeps an ancestor's copy of a displaced module resuming from beneath the ancestor", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {}
+    function prepended(this: Base): string[] {
+      return ["prepended", ...(rbCallSuper(this, prepended) as string[])];
+    }
+    prepend(Parent, { foo: prepended });
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...super.foo()];
+      }
+    }
+    function foo(this: Base): string[] {
+      return ["mod", ...(rbCallSuper(this, foo) as string[])];
+    }
+    const mod = { foo };
+    include(Child, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "prepended", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["prepended", "mod", "base"]);
+  });
+
+  it("runs a displaced module at each position its class and an ancestor include it", async () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {
+      foo(): string[] {
+        return ["parent", ...(rbCallSuper(this, Parent.prototype.foo) as string[])];
+      }
+      async bar(): Promise<string[]> {
+        return ["parent", ...((await rbCallSuper(this, Parent.prototype.bar)) as string[])];
+      }
+    }
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...(rbCallSuper(this, Child.prototype.foo) as string[])];
+      }
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    class Inlining extends Parent {
+      foo(): string[] {
+        return ["inlining", ...super.foo()];
+      }
+    }
+    const mod = {
+      foo(this: Base): string[] {
+        return ["mod", ...(rbCallSuper(this, mod.foo) as string[])];
+      },
+      async bar(this: Base): Promise<string[]> {
+        await Promise.resolve();
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Inlining, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "mod", "parent", "mod", "base"]);
+    expect(await new Child().bar()).toEqual(["child", "mod", "parent", "mod", "base"]);
+    expect(new Inlining().foo()).toEqual(["inlining", "parent", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["parent", "mod", "base"]);
+  });
+
   it("leaves a name the class lists under shadowsIncluded unseated", () => {
     class Host {
       static readonly [shadowsIncluded] = ["greet"];

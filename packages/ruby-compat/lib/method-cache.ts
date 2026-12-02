@@ -32,6 +32,18 @@ export const superSlots = new WeakMap<
 >();
 
 /**
+ * A module method's second slot, seated on a class whose own method displaced
+ * it at `include` (MRI `include_modules_at`,
+ * `vendor/ruby/v3.3.11/class.c:1253`, inserts the module above the class).
+ * It is apart from the method's {@link superSlots} slot so that this seat
+ * does not shadow the one an ancestor's copy of the same module reads.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const _displacedSlot = Symbol("displacedSlot");
+
+/**
  * A method's own copy of its {@link superSlots} slot (MRI
  * `vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).
  *
