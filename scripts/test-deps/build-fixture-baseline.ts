@@ -7,7 +7,7 @@
  * list, so the lint rule can ship at `error` severity with zero new CI
  * failures. Porters remove their file from this list once they migrate.
  *
- * Output: eslint/expected-fixtures-exclude.json (committed).
+ * Output: packages/parity/eslint/expected-fixtures-exclude.json (committed).
  *
  * Run via `pnpm fixture-baseline:refresh`.
  */
@@ -22,14 +22,14 @@ import type { FileDeps } from "./rails-test-deps.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DEPS_PATH = path.join(ROOT, "scripts/test-deps/output/activerecord-test-deps.json");
-const OUT_PATH = path.join(ROOT, "eslint/expected-fixtures-exclude.json");
+const OUT_PATH = path.join(ROOT, "packages/parity/eslint/expected-fixtures-exclude.json");
 const AR_SRC = path.join(ROOT, "packages/activerecord/test/cases");
 
 async function main(): Promise<void> {
   // Dynamic import avoids the CJS-style top-level / static-`.mjs`-import
   // interop fragility that tsx exposes under module: Node16.
   const { collectUseFixturesKeys, railsToTrailsRel, requiredFixtureSets } =
-    await import("../../eslint/expected-fixtures.mjs");
+    await import("../../packages/parity/eslint/expected-fixtures.mjs");
   if (!fs.existsSync(DEPS_PATH)) {
     console.error(`Deps JSON not found: ${DEPS_PATH}\nRun: pnpm test:deps`);
     process.exit(1);

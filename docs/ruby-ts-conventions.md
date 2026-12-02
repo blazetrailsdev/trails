@@ -2,8 +2,8 @@
 
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with `pnpm parity:api:conventions`. The source of truth is
-     `explainConventions()` in scripts/parity/conventions.ts; CI runs
-     `tsx scripts/parity/conventions-doc.ts --check` and fails if this
+     `explainConventions()` in packages/parity/lib/conventions.ts; CI runs
+     `tsx packages/parity/lib/conventions-doc.ts --check` and fails if this
      file drifts from it. -->
 
 These are the exact rules `parity:api` uses to match a Ruby method or file to
@@ -69,7 +69,7 @@ collapses too (`visit_Arel_Nodes_X` → `visitArelNodesX`).
 Private-helper details: every candidate above additionally offers its
 `_`-prefixed spelling as a LAST candidate (`convert_value_to_parameters` →
 `_convertValueToParameters`). trails prefixes a private helper with `_` to keep
-it off the public surface — the convention `eslint/rails-private-methods.json`
+it off the public surface — the convention `packages/parity/eslint/rails-private-methods.json`
 is generated from — so a Ruby private method legitimately ports underscored.
 Being last, it never moves an existing pairing. `parity:api:extra` and the
 naming-shape label accept it only where the paired Ruby method is private: a
@@ -112,7 +112,7 @@ methods like `get()`/`set()` as the surrounding code does):
 `[]`, `[]=`, `==`, `===`, `!=`, `<=>`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`, `/`, `%`, `&`, `|`, `^`, `~`, `!`, `!~`, `=~`, `>>`, `<<`, `~@`
 
 The named spelling a given class picked is pinned per Ruby fqn in
-`OPERATOR_SPELLING_BY_FQN` (`scripts/api-compare/operator-order-spelling.ts`) —
+`OPERATOR_SPELLING_BY_FQN` (`packages/parity/lib/api-compare/operator-order-spelling.ts`) —
 `Arel::Math#*` is `multiply`, `Arel::Table#[]` is `get`. Both the method-ORDER
 manifest and `parity:api:extra` resolve operators through that table, so a
 ported operator sorts into its Rails slot and does not read as extra surface.
@@ -165,7 +165,7 @@ Test names are not an exception. Rails'
 (`activesupport/test/core_ext/string_ext_test.rb:1086`) is
 `it("TSE::Util.html_escape should escape unsafe characters")` in
 `core-ext/string-ext.test.ts`. It still credits: `normalizeErb` in
-`scripts/test-compare/compare.ts` applies this table to both sides of the
+`packages/parity/lib/test-compare/compare.ts` applies this table to both sides of the
 comparison, so the Ruby name and the TSE-spelled trails name normalize to the
 same key. `ERB` survives in trails only where the text quotes the Ruby side —
 a JSDoc `Mirrors:` line naming `ERB::Util`, a Rails path like

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S npx tsx
 /**
- * Generates eslint/test-fixture-parity.json — trails file → the Rails test
+ * Generates packages/parity/eslint/test-fixture-parity.json — trails file → the Rails test
  * classes it declares and its fixture-using tests, each keyed `Class > desc`
  * so a title Rails reuses across classes is marked only where it reads rows.
  *
@@ -33,7 +33,7 @@ import { resolvePath } from "../vendor/sources.js";
 
 const ROOT = path.resolve(__dirname, "..");
 const CASES_DIR = resolvePath("activerecord", "test");
-const OUT_FILE = path.join(ROOT, "eslint/test-fixture-parity.json");
+const OUT_FILE = path.join(ROOT, "packages/parity/eslint/test-fixture-parity.json");
 
 const SYM_OR_STR = /(?::([a-zA-Z_][\w-]*)|["']([^"']+)["'])/g;
 

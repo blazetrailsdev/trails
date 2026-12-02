@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PARITY_INPUTS_RE='^(scripts/parity/pipeline/|packages/(actionpack|actionview|activejob|activemodel|activerecord|activesupport|arel|bcrypt|builder|date|did-you-mean|globalid|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-session|rack-test|rackup|rake|ruby-compat|trails-tsc|tse-compiler|tzinfo|vitest-matchers|zeitwerk)/lib/)'
+PARITY_INPUTS_RE='^(packages/parity/(lib|test)/pipeline/|packages/(actionpack|actionview|activejob|activemodel|activerecord|activesupport|arel|bcrypt|builder|date|did-you-mean|globalid|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-session|rack-test|rackup|rake|ruby-compat|trails-tsc|tse-compiler|tzinfo|vitest-matchers|zeitwerk)/lib/)'
 
 lanes() {
   local files="$1" ar_body="$2"
@@ -26,7 +26,7 @@ if [ "${1:-}" = --self-test ]; then
       exit 1
     fi
   }
-  expect "scripts/parity/pipeline/fixtures/ar-36/query.ts" "" "parity_inputs=true sqlite_mem=false "
+  expect "packages/parity/lib/pipeline/fixtures/ar-36/query.ts" "" "parity_inputs=true sqlite_mem=false "
   expect "packages/arel/lib/nodes/node.ts" "" "parity_inputs=true sqlite_mem=false "
   expect "packages/activerecord/test/cases/base.test.ts" "" "parity_inputs=false sqlite_mem=false "
   expect "packages/thor/lib/thor.ts" "" "parity_inputs=false sqlite_mem=false "
