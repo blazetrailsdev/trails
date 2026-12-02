@@ -1,5 +1,6 @@
 import { camelize, remove, underscore } from "@blazetrails/activesupport";
-import { sort, type Pathname } from "@blazetrails/ruby-compat";
+import { sort } from "@blazetrails/ruby-compat/array";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Stimulus } from "./stimulus-trails.js";
 
 export const Manifest = {

@@ -1,5 +1,6 @@
 import { Task } from "@blazetrails/rake";
-import { Dir, File } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { ViteAssets } from "@blazetrails/vite-assets";
 
 await ViteAssets.installTasks();

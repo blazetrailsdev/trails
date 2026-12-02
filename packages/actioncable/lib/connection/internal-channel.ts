@@ -1,11 +1,8 @@
 import { Concern, extend, isPresent } from "@blazetrails/activesupport";
-import {
-  defineModule,
-  excBacktrace,
-  rbFArray,
-  rbObjAsString,
-  rbObjClass,
-} from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { INTERNAL } from "../action-cable.js";
 
 type Callback = (message: unknown) => unknown;

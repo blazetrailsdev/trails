@@ -11,17 +11,17 @@ import {
 import { Time } from "@blazetrails/date";
 import { CONTENT_TYPE, Request as RackRequest } from "@blazetrails/rack";
 import type { Set as RubySet } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import {
-  rbEqq,
-  rbFArray,
   rbInspect,
   rbModName,
   rbObjId,
   rbObjRespondTo,
   rbProcCall,
-  sprintf,
   toS,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { INTERNAL } from "../action-cable.js";
 import { Connection } from "../namespaces.js";
 import type { Base as ServerBase } from "../server/base.js";

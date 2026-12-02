@@ -1,5 +1,6 @@
 import { camelize } from "@blazetrails/activesupport";
-import { Hash, rbClearMethodCache } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { Thor, type ThorClass } from "@blazetrails/thor";
 import type { GroupClass } from "@blazetrails/thor/group.js";
 import { ViteAssets } from "./vite-assets.js";
@@ -38,6 +39,7 @@ export class CLI extends Thor {
       return Thor.register.call(this, name, klass as string, ...(rest as [string, string]));
     }
     const { aliases = [] } = (rest[0] ?? {}) as { aliases?: string[] };
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrows the parameter; the autofix leaves a self-assignment
     klass = klass as typeof Command;
     this.desc(name, klass._description);
     for (const [

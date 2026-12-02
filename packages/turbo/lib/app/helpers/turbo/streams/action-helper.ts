@@ -1,7 +1,8 @@
 import { htmlSafe, presence, wrap, type SafeBuffer } from "@blazetrails/activesupport";
 import { TagHelper } from "@blazetrails/actionview/helpers/tag-helper.js";
 import { RecordIdentifier } from "@blazetrails/actionview/record-identifier.js";
-import { include, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "../../../../turbo-trails.js";
 
 type Options = Record<string, unknown>;

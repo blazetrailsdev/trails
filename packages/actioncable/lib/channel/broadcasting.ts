@@ -1,5 +1,6 @@
 import { Concern, extend, toParam } from "@blazetrails/activesupport";
-import { defineModule, rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ActionCable } from "../namespaces.js";
 
 interface BroadcastingClass {

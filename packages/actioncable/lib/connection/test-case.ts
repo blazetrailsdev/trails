@@ -21,18 +21,12 @@ import {
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-lookup";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
-import {
-  defineModule,
-  Hash,
-  hashAref,
-  rbClassInheritedP,
-  rbObjRespondTo,
-  rbObjSingletonClass,
-  RuntimeError,
-  StandardError,
-  toS,
-  URI,
-} from "@blazetrails/ruby-compat";
+import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
+import { defineModule, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo, rbObjSingletonClass, toS } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { URI } from "@blazetrails/ruby-compat/uri";
 import { ActionCable, Connection } from "../namespaces.js";
 import { Authorization } from "./authorization.js";
 import { Base } from "./base.js";

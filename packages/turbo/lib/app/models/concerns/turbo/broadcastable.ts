@@ -7,7 +7,7 @@ import {
   reverseMerge,
   threadMattrAccessor,
 } from "@blazetrails/activesupport";
-import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat";
+import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "../../../../turbo-trails.js";
 import type {} from "@blazetrails/activerecord/base.js";
 

@@ -1,4 +1,4 @@
-import { Mutex } from "@blazetrails/ruby-compat";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 
 type Subscriber = (message: unknown) => unknown;
 

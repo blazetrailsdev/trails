@@ -1,16 +1,13 @@
 import { CompatibilityCheck } from "./compatibility-check.js";
 import { underscore } from "@blazetrails/activesupport";
-import {
-  Dir,
-  env as ENV,
-  Errno,
-  File,
-  Pathname,
-  rbFLoad,
-  TopLevel,
-  stderr as $stderr,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { env as ENV, stderr as $stderr } from "@blazetrails/ruby-compat/process-adapter";
 
 export interface ConfigOptions {
   additionalEntrypoints: string[];

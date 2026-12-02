@@ -1,6 +1,10 @@
 import { cattrAccessor } from "@blazetrails/activesupport";
 import { prepend } from "@blazetrails/ruby-compat/include";
-import { Mutex, Queue, StandardError, Thread, except } from "@blazetrails/ruby-compat";
+import { except } from "@blazetrails/ruby-compat/hash";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Redis as IORedis } from "ioredis";
 import type { StreamEventLoop } from "../connection/stream-event-loop.js";
 import { SubscriptionAdapter } from "../namespaces.js";

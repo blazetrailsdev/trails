@@ -3,7 +3,8 @@ import { OrderedOptions, TopLevel, include, onLoad } from "@blazetrails/activesu
 import "@blazetrails/trailties/trailties/action-controller";
 import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
-import { File, constDefined } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { constDefined } from "@blazetrails/ruby-compat/include";
 import { Turbo } from "./turbo-trails.js";
 import type { IdentityEncoder } from "@blazetrails/actionpack/testing";
 import type { SystemTestHelper } from "./system-test-helper.js";

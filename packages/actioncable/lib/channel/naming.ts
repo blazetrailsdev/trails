@@ -1,5 +1,6 @@
 import { Concern, extend, underscore } from "@blazetrails/activesupport";
-import { defineModule, rbModName, rbObjClass } from "@blazetrails/ruby-compat";
+import { defineModule } from "@blazetrails/ruby-compat/include";
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 
 interface NamingClass {
   /** @internal */

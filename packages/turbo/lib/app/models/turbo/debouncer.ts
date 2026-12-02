@@ -1,4 +1,4 @@
-import { ScheduledTask } from "@blazetrails/ruby-compat";
+import { ScheduledTask } from "@blazetrails/ruby-compat/scheduled-task";
 import { Turbo } from "../../../turbo-trails.js";
 
 export class Debouncer {

@@ -5,7 +5,9 @@ import {
   assertEqual,
   _assertNothingRaisedOrWarn,
 } from "@blazetrails/activesupport/testing/assertions";
-import { classModule, rbCallSuper, rbEqual, rbObjIvarSet, toS } from "@blazetrails/ruby-compat";
+import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbObjIvarSet, toS } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActionCable } from "./namespaces.js";
 import type { AsyncServer } from "./subscription-adapter/async.js";
 import { Test } from "./subscription-adapter/test.js";

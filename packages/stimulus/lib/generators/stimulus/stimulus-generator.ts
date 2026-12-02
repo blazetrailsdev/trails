@@ -1,4 +1,4 @@
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { underscore } from "@blazetrails/activesupport";
 import { NamedBase, type GeneratorOptions } from "@blazetrails/trailties/generators";
 

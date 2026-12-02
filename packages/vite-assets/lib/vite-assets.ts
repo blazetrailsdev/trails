@@ -1,16 +1,13 @@
-import {
-  env as ENV,
-  Dir,
-  File,
-  getHttpAsync,
-  Logger,
-  rbFLoad,
-  stdout as $stdout,
-  StandardError,
-  SystemCallError,
-  Timeout,
-  TopLevel,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { SystemCallError } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { Logger } from "@blazetrails/ruby-compat/logger";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { env as ENV, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Build } from "./build.js";
 import { Builder } from "./builder.js";
 import { Commands } from "./commands.js";

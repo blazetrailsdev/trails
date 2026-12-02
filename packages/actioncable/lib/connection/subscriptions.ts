@@ -4,14 +4,11 @@ import {
   safeConstantize,
   withIndifferentAccess,
 } from "@blazetrails/activesupport";
-import {
-  RuntimeError,
-  excBacktrace,
-  hashDelete,
-  rbInspect,
-  rbModGt,
-  rbObjClassname,
-} from "@blazetrails/ruby-compat";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { rbModGt } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Base } from "../channel/base.js";
 
 interface SubscriptionsConnection {
