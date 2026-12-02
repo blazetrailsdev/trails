@@ -223,7 +223,6 @@ describe("vendor/sources.ts", () => {
       "thor",
       "zeitwerk",
       "rails-dom-testing",
-      "web-push",
       "useragent",
       "i18n",
       "erubi",
