@@ -1,0 +1,10 @@
+[
+  "actionpack",
+  "actionview",
+  "activemodel",
+  "activerecord",
+  "activesupport",
+  "arel",
+  "rack",
+  "trailties"
+]
