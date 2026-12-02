@@ -52,6 +52,7 @@ import {
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
 import noRubyCompatReimplementation from "./eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
+import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import {
   noRubyCompatReimplementationFiles,
   noRubyCompatReimplementationIgnores,
@@ -415,6 +416,7 @@ export default defineConfig(
           "no-standalone-associations": noStandaloneAssociations,
           "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
           "ruby-compat-native-required": rubyCompatNativeRequired,
+          "no-bare-ruby-compat-import": noBareRubyCompatImport,
           "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
           "no-load-schema-with-stubbed-ddl": noLoadSchemaWithStubbedDdl,
@@ -1039,6 +1041,13 @@ export default defineConfig(
     files: ["packages/*/{src,lib,test}/**/*.ts"],
     rules: {
       "blazetrails/ruby-compat-native-required": "error",
+    },
+  },
+
+  {
+    files: ["packages/*/lib/**/*.{ts,tsx,mts,cts}"],
+    rules: {
+      "blazetrails/no-bare-ruby-compat-import": "error",
     },
   },
 
