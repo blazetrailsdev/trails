@@ -2,7 +2,8 @@ import { Concern, extend, tryCall, type Extended } from "@blazetrails/activesupp
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { Locator } from "@blazetrails/globalid";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { rbCallSuper, rbObjRespondTo, toS } from "@blazetrails/ruby-compat";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { ContentAttachment } from "./attachables/content-attachment.js";
 import { MissingAttachable } from "./attachables/missing-attachable.js";

@@ -1,6 +1,6 @@
 import type { Base, Relation } from "@blazetrails/activerecord";
 import { camelize, Concern, extend, isPresent, type Extended } from "@blazetrails/activesupport";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActionText } from "./action-text.js";
 import type { RichText } from "./rich-text.js";
 

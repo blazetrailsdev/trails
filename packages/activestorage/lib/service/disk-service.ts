@@ -1,15 +1,13 @@
 import { isBlank, TopLevel, type Duration } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
-import {
-  ArgumentError,
-  Dir,
-  Errno,
-  File,
-  FileUtils,
-  IO,
-  OpenSSL,
-  type Range,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import type { Range } from "@blazetrails/ruby-compat/range";
 import { ActiveStorage } from "../active-storage.js";
 import { Current } from "../app/models/active-storage/current.js";
 import { FileNotFoundError, IntegrityError, InvalidKeyError } from "../errors.js";

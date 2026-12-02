@@ -1,5 +1,6 @@
 import { isPlainObject } from "@blazetrails/activesupport/hash-utils";
-import { ArgumentError, RuntimeError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { RQRCodeCore } from "../namespaces.js";
 import { QRAlphanumeric } from "./qr-alphanumeric.js";
 import { QRBitBuffer } from "./qr-bit-buffer.js";

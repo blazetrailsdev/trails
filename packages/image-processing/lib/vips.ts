@@ -1,12 +1,9 @@
-import {
-  warn,
-  rbFSend,
-  rbObjRespondTo,
-  ArgumentError,
-  RuntimeError,
-  getChildProcess,
-  Tempfile,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import WasmVips from "wasm-vips";
 import { Chainable, chainableProxy } from "./chainable.js";
 import { Error } from "./image-processing.js";

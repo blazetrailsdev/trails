@@ -1,6 +1,8 @@
 import { Autoload, extend, type Deprecation, type Extended } from "@blazetrails/activesupport";
 import { HTML5 } from "@blazetrails/nokogiri";
-import { TopLevel, constSet, type Gem } from "@blazetrails/ruby-compat";
+import type { Gem } from "@blazetrails/ruby-compat/gem";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Attachable } from "./attachable.js";
 import type { ContentAttachment } from "./attachables/content-attachment.js";
 import type { MissingAttachable } from "./attachables/missing-attachable.js";

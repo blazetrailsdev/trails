@@ -1,7 +1,7 @@
 import { Naming } from "@blazetrails/activemodel";
 import { extend } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { toS } from "@blazetrails/ruby-compat";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "../action-text.js";
 
 interface RemoteImageAttributes {
