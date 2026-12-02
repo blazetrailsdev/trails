@@ -31,6 +31,11 @@ export class Tokenizer {
     return block();
   }
 
+  scan(str: string): unknown {
+    this.scanSetup(str);
+    return (this as unknown as { doParse(): unknown }).doParse();
+  }
+
   nextToken(): [string, string] | undefined {
     if (this._ss.isEos()) return;
 

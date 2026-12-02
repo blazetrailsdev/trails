@@ -30,6 +30,7 @@ export class VersionInfo {
     return RUBY_ENGINE();
   }
 
+  /** @missingRailsCall scan — PERMANENT */
   loadedLibxmlVersion(): InstanceType<typeof Gem.Version> {
     return new Gem.Version(
       [...Nokogiri.LIBXML_LOADED_VERSION!.matchAll(/^(\d+)(\d\d)(\d\d)(?!\d)/gm)][0]
@@ -43,6 +44,7 @@ export class VersionInfo {
     return new Gem.Version(Nokogiri.LIBXML_COMPILED_VERSION!);
   }
 
+  /** @missingRailsCall scan — PERMANENT */
   loadedLibxsltVersion(): InstanceType<typeof Gem.Version> {
     return new Gem.Version(
       [...Nokogiri.LIBXSLT_LOADED_VERSION!.matchAll(/^(\d+)(\d\d)(\d\d)(?!\d)/gm)][0]

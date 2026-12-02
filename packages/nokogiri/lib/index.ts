@@ -31,15 +31,15 @@ import { Node as Html5Node } from "./html5/node.js";
 import { NodeSet } from "./xml/node-set.js";
 import "./xml/xpath-context.js";
 import "./xml/xpath/syntax-error.js";
-import { SyntaxError as CssSyntaxError } from "./css/syntax-error.js";
-import { Node as CssNode } from "./css/node.js";
-import { Parser as CssParser } from "./css/parser.js";
-import { SelectorCache } from "./css/selector-cache.js";
-import { Tokenizer as CssTokenizer } from "./css/tokenizer.js";
-import { XPathVisitor } from "./css/xpath-visitor.js";
+import "./css/syntax-error.js";
+import "./css/node.js";
+import "./css/parser.js";
+import "./css/selector-cache.js";
+import "./css/tokenizer.js";
+import "./css/xpath-visitor.js";
 export { SaveOptions } from "./xml/node/save-options.js";
 export { usesGumbo, usesLibxml, VersionInfo } from "./version/info.js";
-import { parse, xpathFor } from "./css.js";
+import "./css.js";
 import "./constants.generated.js";
 export const HTML5 = {
   Document: Html5Document,
@@ -50,15 +50,6 @@ export const HTML5 = {
 };
 export type { Html5Document, Html5DocumentFragment, Html5Node };
 export type { NodeSet };
-export const CSS = {
-  Node: CssNode,
-  Parser: CssParser,
-  SelectorCache,
-  SyntaxError: CssSyntaxError,
-  Tokenizer: CssTokenizer,
-  XPathVisitor,
-  parse,
-  xpathFor,
-};
+export { CSS } from "./namespaces.js";
 export { Nokogiri } from "./namespaces.js";
 import { Nokogiri as NokogiriNamespace } from "./namespaces.js";

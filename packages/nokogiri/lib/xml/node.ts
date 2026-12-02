@@ -277,6 +277,20 @@ export class XmlNode {
     this.setNamespace(ns);
   }
 
+  get namespaceScopes(): Namespace[] {
+    const scopes: Namespace[] = [];
+    const seen = new Set<string | null>();
+    for (const node of [this, ...this.ancestors().toA()]) {
+      if (!node.isElement()) continue;
+      for (const ns of node.namespaceDefinitions) {
+        if (seen.has(ns.prefix)) continue;
+        seen.add(ns.prefix);
+        scopes.push(ns);
+      }
+    }
+    return scopes;
+  }
+
   get namespaceDefinitions(): Namespace[] {
     const libxml = Nokogiri.LibXml2!;
     const definitions: Namespace[] = [];
@@ -879,6 +893,6 @@ function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace
   );
 }
 
-include(XmlNode, ClassResolver);
 include(XmlNode, Searchable);
+include(XmlNode, ClassResolver);
 XML.Node = XmlNode;

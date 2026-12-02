@@ -3,7 +3,6 @@ import { defaultTreeAdapter } from "parse5";
 import { XML, Nokogiri } from "../namespaces.js";
 
 import { XmlDocument } from "./document.js";
-import type { Namespace } from "./namespace.js";
 import { XmlNode } from "./node.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
@@ -122,7 +121,7 @@ export class DocumentFragment extends XmlNode {
   }
 
   /** @internal */
-  protected namespaceDeclarations(ctx: { namespaceScopes: Namespace[] }): string {
+  protected namespaceDeclarations(ctx: XmlNode): string {
     return ctx.namespaceScopes
       .map((namespace) => {
         const prefix = namespace.prefix == null ? "" : `:${namespace.prefix}`;

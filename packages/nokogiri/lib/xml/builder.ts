@@ -158,6 +158,7 @@ export class Builder {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a tag name is any string `methodMissing` answers.
 export interface Builder {
+  relatedClass(className: string): unknown;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [tag: string]: any;
 }
