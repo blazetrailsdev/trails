@@ -40,9 +40,10 @@ export class PoolManager {
     if (role != null) {
       return eachValue(this._roleToShardMapping[role], block);
     } else {
-      return eachValue(this._roleToShardMapping, (shardMap) => {
+      for (const shardMap of Object.values(this._roleToShardMapping)) {
         for (const pool of Object.values(shardMap)) block!(pool);
-      });
+      }
+      return this._roleToShardMapping;
     }
   }
 
