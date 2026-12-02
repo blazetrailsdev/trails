@@ -125,12 +125,14 @@ describe("vendor:recite", () => {
       "eslint/ruby-compat-needs-mri-citation.test.mjs",
       "scripts/api-compare/jsdoc-tag-line.test.ts",
       "scripts/parity/legacy-script-names.ts",
-      "vendor/sources.ts",
-      "vendor/sources.test.ts",
-      "vendor/README.md",
+      "vendor/fetch.ts",
+      "vendor/fetch.test.ts",
       "vendor/sources.lock.json",
     ]) {
       expect(isExcluded(path), path).toBe(true);
+    }
+    for (const path of ["vendor/sources.ts", "vendor/sources.test.ts", "vendor/README.md"]) {
+      expect(isExcluded(path), path).toBe(false);
     }
     for (const reason of Object.values(EXCLUDED)) expect(reason.trim()).not.toBe("");
   });

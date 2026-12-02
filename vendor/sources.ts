@@ -261,10 +261,10 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rack/rack-session.git",
-      // vendor/rails/Gemfile.lock:440 resolves rack-session (2.1.0), inside
+      // vendor/rails/v8.0.5.2/Gemfile.lock:450 resolves rack-session (2.1.1), inside
       // both declared ranges (actionpack `>= 1.0.1`,
-      // vendor/rails/actionpack/actionpack.gemspec:40; railties
-      // `>= 2.0.0, < 3`, vendor/rails/Gemfile.lock:569).
+      // vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40; sinatra
+      // `>= 2.0.0, < 3`, vendor/rails/v8.0.5.2/Gemfile.lock:590).
       ref: "v2.1.1",
     },
     // libPath points at `lib/rack/session/` (the Rack::Session module root)
@@ -319,9 +319,9 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rack/rack-test.git",
-      // vendor/rails/actionpack/actionpack.gemspec:41 declares
+      // vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41 declares
       // `add_dependency "rack-test", ">= 0.6.3"`, resolved to 2.2.0 by
-      // vendor/rails/Gemfile.lock:443.
+      // vendor/rails/v8.0.5.2/Gemfile.lock:453.
       ref: "v2.2.0",
     },
     packages: [
@@ -363,8 +363,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rack/rackup.git",
-      // vendor/rails/Gemfile.lock:445 resolves rackup (2.2.1), required by
-      // railties `rackup (>= 1.0.0)` (vendor/rails/Gemfile.lock:93).
+      // vendor/rails/v8.0.5.2/Gemfile.lock:455 resolves rackup (2.2.1), required by
+      // railties `rackup (>= 1.0.0)` (vendor/rails/v8.0.5.2/Gemfile.lock:93).
       ref: "v2.2.1",
     },
     // `lib/rackup/` (the Rackup module root), the same shape as `rack`.
@@ -482,7 +482,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/sparklemotion/sqlite3-ruby.git",
-      // vendor/rails/Gemfile.lock:603 resolves sqlite3 (2.6.0).
+      // vendor/rails/v8.0.5.2/Gemfile.lock:625 resolves sqlite3 (2.7.3).
       ref: "v2.7.3",
     },
     packages: [
@@ -1465,7 +1465,7 @@ validateSources(SOURCES);
 /**
  * Absolute path of this checkout's `vendor/` — the directory every source's
  * clone root hangs off. Exported so a caller that needs a repo-relative
- * spelling (`vendor/rails/...`) derives it from here instead of a literal.
+ * spelling (`vendor/rails/<version>/…`) derives it from here instead of a literal.
  */
 export const VENDOR_DIR = dirname(fileURLToPath(import.meta.url));
 

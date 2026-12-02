@@ -46,4 +46,30 @@ describe("vendor citations", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("flags a stale citation in vendor/sources.ts and vendor/README.md, and no registry data", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vendor-citations-"));
+    const files: Record<string, string> = {
+      "vendor/sources.lock.json": JSON.stringify({
+        sources: { rails: { ref: "v8.0.5.2" }, rake: { ref: "v13.3.0" } },
+      }),
+      "vendor/sources.ts":
+        "// (e.g. `vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch`).\n" +
+        "      // vendor/rails/v8.0.2/Gemfile.lock:465 resolves rake (13.3.0)\n" +
+        '      ref: "v13.3.0",\n',
+      "vendor/README.md":
+        "## `vendor/rake/` — the Rake anchor\n\nResolved to **13.3.0** by\n`vendor/rails/v8.0.2/Gemfile.lock:465`.\n",
+      "vendor/fetch.test.ts": 'const dir = "vendor/rails/v9.9.9";\n',
+    };
+    try {
+      for (const [path, text] of Object.entries(files)) {
+        await mkdir(dirname(join(root, path)), { recursive: true });
+        await writeFile(join(root, path), text);
+      }
+      const found = await unrecitedCitations(root, Object.keys(files), await lockedVersions(root));
+      expect(found).toEqual(["vendor/sources.ts:2", "vendor/README.md:4"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
