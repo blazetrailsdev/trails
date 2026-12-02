@@ -1620,12 +1620,7 @@ export function rbModAppendFeatures(
   const optOut = Object.hasOwn(klass, shadowsIncluded)
     ? (klass as unknown as Record<symbol, readonly (string | symbol)[]>)[shadowsIncluded]
     : [];
-  const seatDisplaced = (
-    key: string,
-    modDesc: PropertyDescriptor,
-    descriptors: PropertyDescriptorMap,
-    fill: boolean,
-  ): void => {
+  const seatDisplaced = (key: string, modDesc: PropertyDescriptor, fill: boolean): void => {
     if (optOut.includes(key)) return;
     const proto = klass.prototype;
     const own = Object.getOwnPropertyDescriptor(proto, key)!;
@@ -1708,13 +1703,13 @@ export function rbModAppendFeatures(
         };
         installed.add(key);
       } else if (isAccessorPair) {
-        seatDisplaced(key, modDesc, descriptors, true);
+        seatDisplaced(key, modDesc, true);
         if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) skipped.push(key);
       } else if (existingIsMixin) {
         descriptors[key] = modDesc;
       } else {
         skipped.push(key);
-        seatDisplaced(key, modDesc, descriptors, false);
+        seatDisplaced(key, modDesc, false);
       }
     }
   } else {
@@ -1757,7 +1752,7 @@ export function rbModAppendFeatures(
         }
         if (Object.hasOwn(klass.prototype, key) && !installed.has(key)) {
           skipped.push(key);
-          if (typeof key === "string") seatDisplaced(key, modDesc, descriptors, true);
+          if (typeof key === "string") seatDisplaced(key, modDesc, true);
           continue;
         }
         installed.add(key);

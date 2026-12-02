@@ -818,8 +818,9 @@ the class's own, and the class's `super` is `rbCallSuper(this, own, ...args)`,
 `def password=(v); ...; super; end`
 (`vendor/rails/v8.0.5.2/activemodel/test/models/user.rb:19-23`). The most
 recent include is the one reached, and each seated method's own `super`
-reaches the one included before it. Ruled by the operator on 2026-12-02
-(trails#11008). Inlining stays the rule for a module whose includers are a
+reaches the one included before it. A class that inlines instead lists the
+name under `static readonly [shadowsIncluded]`, which leaves it unseated
+(`Base#initInternals`). Ruled by the operator on 2026-12-02 (trails#11008). Inlining stays the rule for a module whose includers are a
 closed set of framework classes.
 
 ## Generated attribute readers are properties (`define_method_attribute`)

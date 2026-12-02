@@ -2916,4 +2916,18 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Host, Second);
     expect((new Host() as Host & { token: string }).token).toBe("second+first");
   });
+
+  it("leaves a name the class lists under shadowsIncluded unseated", () => {
+    class Host {
+      static readonly [shadowsIncluded] = ["greet"];
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, { greet: () => "mod" });
+    expect(Object.getOwnPropertySymbols(Host.prototype.greet)).toEqual([]);
+    expect(() => new Host().greet()).toThrow(
+      "super: no superclass method 'greet' for an instance of Host",
+    );
+  });
 });
