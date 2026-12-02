@@ -1,4 +1,4 @@
-import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, html, parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 import { Attr } from "../xml/attr.js";
 import { Namespace } from "../xml/namespace.js";
@@ -340,9 +340,15 @@ export class Node extends XmlNode {
     if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
     const colon = n.tagName?.indexOf(":") ?? -1;
     const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
-    return (
-      this.namespaceScopes.find((ns) => ns.prefix === prefix && ns.href === n.namespaceURI) ?? null
+    const declared = this.namespaceScopes.find(
+      (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
     );
+    if (declared !== undefined) return declared;
+    const foreign = ({ [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" } as Record<string, string>)[
+      n.namespaceURI
+    ];
+    if (foreign === undefined) return null;
+    return new Namespace({ owner: this, prefix: foreign, href: n.namespaceURI }, this.document);
   }
 
   set namespace(ns: Namespace | null) {

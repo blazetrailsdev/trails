@@ -80,7 +80,7 @@ export class XmlDocument extends XmlNode {
       if (options.isStrict()) {
         throw new SyntaxError("Empty document");
       } else {
-        const doc = new XmlDocument();
+        const doc = new this();
         if (encoding !== null) doc.encoding = encoding;
         return doc;
       }
@@ -94,9 +94,9 @@ export class XmlDocument extends XmlNode {
         url ??= file.path();
       }
 
-      doc = XmlDocument.readIo(stringOrIo, url, encoding, options.toI());
+      doc = this.readIo(stringOrIo, url, encoding, options.toI());
     } else {
-      doc = XmlDocument.readMemory(stringOrIo as string, url, encoding, options.toI());
+      doc = this.readMemory(stringOrIo as string, url, encoding, options.toI());
     }
 
     if (options.isXinclude()) doc.doXinclude(options, { safeCopy: false });

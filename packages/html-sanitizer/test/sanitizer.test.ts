@@ -910,15 +910,8 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
       ["<math><style>&lt;img src=: onerror=alert(1)&gt;</style></math>", "<math></math>"],
     ],
   ];
-  // BLOCKED: html-sanitizer-foreign-content-style-scrubbing
-  const blockedPayloadCases = [
-    "combination of svg and style with script payload",
-    "combination of style and disallowed svg with script payload",
-    "combination of style and disallowed math with script payload",
-    "math with disallowed mtext and img payload",
-  ];
   for (const [name, input, tags, acceptableResults] of payloadCases) {
-    test.skipIf(blockedPayloadCases.includes(name))(name, () => {
+    test(name, () => {
       assertIncludes(acceptableResults, safeListSanitize(input, { tags }));
     });
   }
@@ -1073,8 +1066,7 @@ describe.skipIf(!loofahHtml5Support)("HTML5SafeListSanitizerTest", () => {
     expect(browser.atXpath("//script") ?? null).toBeNull();
   });
 
-  // BLOCKED: html-sanitizer-foreign-content-style-scrubbing
-  test.skip("should not be vulnerable to ns confusion 2519941", () => {
+  test("should not be vulnerable to ns confusion 2519941", () => {
     const input = "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>";
     const browser = Nokogiri.HTML5.Document.parse(
       new HTML5.SafeListSanitizer().sanitize(input, { tags: ["math", "style"] }) ?? null,
