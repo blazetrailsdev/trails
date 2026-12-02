@@ -1,6 +1,6 @@
 /**
- * Builds eslint/rails-private-methods.json from
- * scripts/api-compare/output/rails-api.json.
+ * Builds packages/parity/eslint/rails-private-methods.json from
+ * packages/parity/lib/api-compare/output/rails-api.json.
  *
  * The manifest maps each TS source path (relative to repo root) to the
  * set of method/function names whose Rails counterpart is *exclusively*
@@ -73,7 +73,7 @@
  * is unreachable from outside, so `rails-private-jsdoc` puts `@internal` on a
  * public member with one of these names.
  *
- * Run after `pnpm parity:api` (or `ruby scripts/api-compare/extract-ruby-api.rb`):
+ * Run after `pnpm parity:api` (or `ruby packages/parity/lib/api-compare/extract-ruby-api.rb`):
  *   pnpm rails-privates:manifest
  */
 import * as fs from "fs";
@@ -87,28 +87,28 @@ import {
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { PACKAGE_DIRS } from "./api-compare/config.js";
-import { railsApiAvailable } from "./api-compare/require-rails-api.js";
-import { scopeOf } from "./api-compare/scope.js";
-import { entitiesByTsFile } from "./api-compare/privates-entities.js";
-import { projectPrivateNames } from "./api-compare/privates-projection.js";
+import { PACKAGE_DIRS } from "../packages/parity/lib/api-compare/config.js";
+import { railsApiAvailable } from "../packages/parity/lib/api-compare/require-rails-api.js";
+import { scopeOf } from "../packages/parity/lib/api-compare/scope.js";
+import { entitiesByTsFile } from "../packages/parity/lib/api-compare/privates-entities.js";
+import { projectPrivateNames } from "../packages/parity/lib/api-compare/privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-const RAILS_API_PATH = path.join(ROOT, "scripts/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "eslint/rails-private-methods.json");
+const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
+const OUT = path.join(ROOT, "packages/parity/eslint/rails-private-methods.json");
 
-const DEPRECATED_OUT = path.join(ROOT, "eslint/rails-deprecated-methods.json");
+const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-methods.json");
 
 // The `files` half of OUT, re-emitted as a committed TS module so a runtime
-// package can read the Ruby-side private set. `eslint/rails-private-methods.json`
+// package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
 // is gitignored and only exists in the one CI job that has Ruby, and a runtime
 // package may not reach it: `node:*` imports and `process.*` are banned under
 // `packages/`, and fs there must be async. Emitted ONLY when rails-api.json is
 // present — a `--allow-missing` prelint run must not clobber the committed
-// bytes with an empty map. `scripts/parity/write-json-manifest.ts` stages its
+// bytes with an empty map. `packages/parity/lib/write-json-manifest.ts` stages its
 // temp with a `.json` extension so prettier picks the JSON parser, which is
 // wrong for a `.ts` target; hence the direct spawn below.
 const RUNTIME_MODULE_PATH = path.join(
@@ -157,7 +157,7 @@ if (process.argv.slice(2).includes("--check-deprecated")) {
 const hasRailsApi = railsApiAvailable({
   scriptName: "build-rails-privates-manifest",
   railsApiPath: RAILS_API_PATH,
-  manifestName: "eslint/rails-private-methods.json",
+  manifestName: "packages/parity/eslint/rails-private-methods.json",
   ruleName: "rails-private-jsdoc",
   argv: process.argv.slice(2),
 });
@@ -730,7 +730,7 @@ function callbackTsNames(rubyMethod: string): string[] {
 }
 
 function emitCallbackInvocationsManifest(): void {
-  const CALLBACK_OUT = path.join(ROOT, "eslint/rails-callback-invocations.json");
+  const CALLBACK_OUT = path.join(ROOT, "packages/parity/eslint/rails-callback-invocations.json");
   const libPaths = libPathsManifest();
   // Scoped to ActiveRecord (the ESLint rule scopes to packages/activerecord/lib).
   const libDir = libPaths.activerecord;

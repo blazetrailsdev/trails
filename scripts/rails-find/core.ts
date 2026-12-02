@@ -5,7 +5,7 @@
  * (test-compare's `rails-tests.json`, api-compare's `rails-api.json`) and falls
  * back to a scoped grep of `vendor/rails/v8.0.5.2/activerecord/` when neither hits.
  *
- * Constraints (mirrors scripts/api-compare/shared-cache.ts): async fs only, no
+ * Constraints (mirrors packages/parity/lib/api-compare/shared-cache.ts): async fs only, no
  * `node:` specifiers, no `process` — pure I/O over the root bin.ts supplies, so
  * it resolves against ANY worktree and stays unit-testable.
  */
@@ -19,7 +19,7 @@ import {
   testPathsManifest,
   VENDOR_DIR,
 } from "../../vendor/sources.js";
-import type { TestCaseInfo, TestManifest } from "../test-compare/types.js";
+import type { TestCaseInfo, TestManifest } from "../../packages/parity/lib/test-compare/types.js";
 
 /** Where each result came from — printed so the caller knows how it matched. */
 export type FindMode = "test" | "method" | "constant" | "grep";
@@ -50,8 +50,8 @@ export const TEST_BASE: Record<string, string> = repoRelativeManifest(testPathsM
 
 export const LIB_BASE: Record<string, string> = repoRelativeManifest(libPathsManifest());
 
-export const TEST_MANIFEST = "scripts/test-compare/output/rails-tests.json";
-export const API_MANIFEST = "scripts/api-compare/output/rails-api.json";
+export const TEST_MANIFEST = "packages/parity/lib/test-compare/output/rails-tests.json";
+export const API_MANIFEST = "packages/parity/lib/api-compare/output/rails-api.json";
 
 // Bumped by `pnpm vendor:fetch` whenever the pinned Rails/gem versions change;
 // a manifest older than it was built against a prior vendor tree and may be

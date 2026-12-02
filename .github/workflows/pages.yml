@@ -7,6 +7,7 @@ on:
       - "packages/website/**"
       - "packages/*/lib/**"
       - "packages/*/package.json"
+      - "!packages/parity/**"
       - "README.md"
       - "scripts/quickstart/**"
       - ".github/workflows/pages.yml"
@@ -36,16 +37,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          mkdir -p scripts/parity/output
-          echo "$GITHUB_SHA" > scripts/parity/output/build.sha
+          mkdir -p packages/parity/lib/output
+          echo "$GITHUB_SHA" > packages/parity/lib/output/build.sha
           gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
             --event push --status completed --limit 50 --json databaseId,headSha \
             --jq '.[] | "\(.databaseId) \(.headSha)"' |
           while read -r id sha; do
             if gh run download "$id" --repo "$GITHUB_REPOSITORY" \
                 --name "parity-outputs-$sha" --dir "$RUNNER_TEMP/parity" 2>/dev/null &&
-              cp "$RUNNER_TEMP/parity/scripts/parity/output/package-summary.json" scripts/parity/output/; then
-              echo "$sha" > scripts/parity/output/package-summary.sha
+              cp "$RUNNER_TEMP/parity/packages/parity/lib/output/package-summary.json" packages/parity/lib/output/; then
+              echo "$sha" > packages/parity/lib/output/package-summary.sha
               echo "parity summary from run $id at $sha"
               break
             fi

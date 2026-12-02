@@ -1,5 +1,5 @@
 /**
- * Builds eslint/rails-tosql-classes.json — the allow-set for the
+ * Builds packages/parity/eslint/rails-tosql-classes.json — the allow-set for the
  * `rails-arel-tosql` ESLint rule. A TS class may only define `toSql` /
  * `toSqlAndBinds` if its Rails counterpart actually defines `to_sql` /
  * `to_sql_and_binds`; a bespoke `toSql` on a class whose Rails counterpart
@@ -7,7 +7,7 @@
  * route through real Arel AST nodes + visitors instead.
  *
  * Source of truth is the api-compare Rails manifest
- * (`scripts/api-compare/output/rails-api.json`, regenerate via
+ * (`packages/parity/lib/api-compare/output/rails-api.json`, regenerate via
  * `pnpm parity:api`). We scan the in-scope packages for every class/module
  * that defines `to_sql` or `to_sql_and_binds`, map the Ruby class name +
  * file to its TS counterpart with the shared api-compare conventions
@@ -37,8 +37,8 @@ const PACKAGES = ["activerecord", "activemodel", "arel"] as const;
 // rule compares against exactly what api-compare would expect.
 const TOSQL_METHODS = ["to_sql", "to_sql_and_binds"];
 
-const MANIFEST = path.join(ROOT, "scripts/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "eslint/rails-tosql-classes.json");
+const MANIFEST = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
+const OUT = path.join(ROOT, "packages/parity/eslint/rails-tosql-classes.json");
 
 interface RailsMethod {
   name: string;
@@ -104,8 +104,8 @@ async function main() {
   // overwriting it with empty data.
   if (!existsSync(MANIFEST)) {
     console.warn(
-      "[build-rails-tosql-manifest] no scripts/api-compare/output/rails-api.json found; " +
-        "preserving committed eslint/rails-tosql-classes.json. Run `pnpm parity:api` to regenerate.",
+      "[build-rails-tosql-manifest] no packages/parity/lib/api-compare/output/rails-api.json found; " +
+        "preserving committed packages/parity/eslint/rails-tosql-classes.json. Run `pnpm parity:api` to regenerate.",
     );
     return;
   }
