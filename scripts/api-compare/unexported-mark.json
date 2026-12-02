@@ -11,7 +11,7 @@
   "libxml-ruby": 1,
   "msgpack": 2,
   "mysql2": 2,
-  "nokogiri": 10,
+  "nokogiri": 9,
   "rack": 58,
   "rackup": 2,
   "rails-html-sanitizer": 6,
