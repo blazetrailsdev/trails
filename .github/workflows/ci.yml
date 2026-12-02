@@ -2501,8 +2501,7 @@ jobs:
           test-compare after ruby-tests: pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts --gates --check
           assertions after test-compare: pnpm exec tsx scripts/test-compare/lint-assertion-mismatches.ts --no-regen
           closure after ruby-tests: pnpm exec tsx scripts/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare
-          lock-citations: pnpm vitest run scripts/vendor-lock-citations.test.ts
+          schema-tests: pnpm vitest run scripts/schema-compare scripts/vendor-lock-citations.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
           legacy-names: pnpm exec tsx scripts/parity/lint-legacy-script-names.ts
@@ -2767,14 +2766,12 @@ jobs:
         # debt only, and the baseline must never grow. Shape divergences on
         # shared tables are report-only for now (`--verbose` lists them).
         run: node scripts/ci/bg-gates.mjs wait schema
-      - name: Schema comparison unit tests
+      - name: Schema comparison and Gemfile.lock citation unit tests
         # scripts/schema-compare/compare.test.ts parses the REAL vendored
         # test/schema/schema.rb (not just synthetic snippets), so it only has
         # signal after the vendor:fetch step above — hence here rather than in
         # the unit-tests job, where the rest of the compare tooling's tests run.
         run: node scripts/ci/bg-gates.mjs wait schema-tests
-      - name: Gemfile.lock citations against the fetched vendor tree
-        run: node scripts/ci/bg-gates.mjs wait lock-citations
       - name: Dependency lint
         run: node scripts/ci/bg-gates.mjs wait dep-lint
       - name: Rails-private JSDoc lint
