@@ -54,7 +54,7 @@ function _defaultAzureCredential(): TokenCredential {
           credential = new (await import("@azure/identity")).DefaultAzureCredential();
         } catch (error) {
           const { code, message } = error as { code?: unknown; message?: unknown };
-          if (code !== "ERR_MODULE_NOT_FOUND" || !String(message).includes("@azure/identity"))
+          if (code !== "ERR_MODULE_NOT_FOUND" || !String(message).includes("'@azure/identity'"))
             throw error;
           throw new RuntimeError(
             'Missing "@azure/identity", which an AzureStorage service without storageAccessKey needs',

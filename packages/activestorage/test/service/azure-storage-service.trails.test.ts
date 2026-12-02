@@ -76,7 +76,7 @@ describe("AzureStorageService (trails)", () => {
   });
 });
 
-describe("AzureStorageService without storage_access_key (trails)", () => {
+describe("AzureStorageService without storageAccessKey (trails)", () => {
   const userDelegationKey = {
     signedObjectId: "23657296-5cd5-45b0-a809-d972a7f4dfe1",
     signedTenantId: "dd0d0df1-06c3-436c-8034-4b9a153097ce",
@@ -184,7 +184,7 @@ describe("AzureStorageService without storage_access_key (trails)", () => {
     );
   });
 
-  it("raises ArgumentError when expires_in is longer than a user delegation key lives", async () => {
+  it("raises ArgumentError when expiresIn is longer than a user delegation key lives", async () => {
     const service = configure();
     const getUserDelegationKey = stubUserDelegationKey(service);
 
@@ -194,7 +194,7 @@ describe("AzureStorageService without storage_access_key (trails)", () => {
     expect(getUserDelegationKey).not.toHaveBeenCalled();
   });
 
-  it("raises ArgumentError when expires_in is nil", async () => {
+  it("raises ArgumentError when expiresIn is null", async () => {
     const service = configure();
     const getUserDelegationKey = stubUserDelegationKey(service);
 
