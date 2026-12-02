@@ -1675,11 +1675,13 @@ export function rbModAppendFeatures(
         if (existingIsMixin) installed.add(key);
         else if ((existing.get && modDesc.get) || (existing.set && modDesc.set)) {
           skipped.push(key);
+          seatDisplaced(klass.prototype, key, modDesc, descriptors, false);
         }
       } else if (existingIsMixin) {
         descriptors[key] = modDesc;
       } else {
         skipped.push(key);
+        seatDisplaced(klass.prototype, key, modDesc, descriptors, false);
       }
     }
   } else {
@@ -1722,6 +1724,8 @@ export function rbModAppendFeatures(
         }
         if (Object.hasOwn(klass.prototype, key) && !installed.has(key)) {
           skipped.push(key);
+          if (typeof key === "string")
+            seatDisplaced(klass.prototype, key, modDesc, descriptors, true);
           continue;
         }
         installed.add(key);
@@ -1746,6 +1750,60 @@ export function rbModAppendFeatures(
     const mods = names.get(key);
     if (!mods) names.set(key, [mod]);
     else if (!mods.includes(mod)) mods.push(mod);
+  }
+}
+
+const filledHalves = new WeakMap<object, Map<string, Set<string>>>();
+
+/**
+ * Seats `modDesc`'s methods beneath the `key` member `proto` defines itself,
+ * where `include_modules_at` (vendor/ruby/v3.3.11/class.c:1253) puts a module:
+ * directly above the class, so the class's own method reaches it with
+ * {@link rbCallSuper}, and it reaches the module included before it, or the
+ * superclass. With `fill`, an accessor half the class does not define is the
+ * module's.
+ */
+function seatDisplaced(
+  proto: object,
+  key: string,
+  modDesc: PropertyDescriptor,
+  descriptors: PropertyDescriptorMap,
+  fill: boolean,
+): void {
+  const own = Object.getOwnPropertyDescriptor(proto, key)!;
+  const above = Object.getPrototypeOf(proto) as object;
+  const seatBelow = (method: AnyFunction, below: unknown, half: "value" | "get" | "set") => {
+    if (typeof below !== "function" || below === method) {
+      return rbSeatSuper(above, key, method, descriptors, half);
+    }
+    const entry = superSlotFor(method, key);
+    if (Object.hasOwn(descriptors, entry.slot)) return;
+    descriptors[entry.slot] = { value: below, configurable: true };
+    entry.seats = (entry.seats ?? 0) + 1;
+  };
+  for (const half of ["value", "get", "set"] as const) {
+    const method = modDesc[half] as unknown;
+    const shadowing = own[half] as unknown;
+    if (typeof method !== "function") continue;
+    const filled = filledHalves.get(proto)?.get(key)?.has(half) === true;
+    if (typeof shadowing !== "function" || filled) {
+      if (!fill || half === "value" || (own.get ?? own.set) === undefined) continue;
+      descriptors[key] = { ...own, ...descriptors[key], [half]: method };
+      seatBelow(method as AnyFunction, shadowing, half);
+      let keys = filledHalves.get(proto);
+      if (!keys) filledHalves.set(proto, (keys = new Map()));
+      let halves = keys.get(key);
+      if (!halves) keys.set(key, (halves = new Set()));
+      halves.add(half);
+      continue;
+    }
+    const entry = superSlotFor(shadowing as AnyFunction, key);
+    const previous = Object.hasOwn(proto, entry.slot)
+      ? (Reflect.get(proto, entry.slot) as unknown)
+      : undefined;
+    if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
+    descriptors[entry.slot] = { value: method, configurable: true };
+    seatBelow(method as AnyFunction, previous, half);
   }
 }
 
@@ -1785,6 +1843,11 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * includer's ancestry: the one `include()` found on the includer's prototype
  * when it copied `method` there, seated under `method`'s own slot. With none
  * seated, the search ends in `Kernel`, where every Ruby ancestry ends.
+ *
+ * A method the class defines itself is not overwritten by the copy, and JS
+ * `super` cannot reach a module, so `include()` seats the module's method
+ * under the class's own method: its `super` is `rbCallSuper(this, own, ...)`,
+ * and the most recent include wins, as it is the nearest ancestor.
  *
  * A function seated at two places in one ancestry (a module included into a
  * class and then into its superclass below a prepend, both copies kept by
