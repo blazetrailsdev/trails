@@ -4,7 +4,7 @@
  * (RFC 0262: "ported to the four methods geared_pagination calls, not
  * whole"); the rest of the gem waits for a caller. The unported
  * methods of `uri.rb` itself are `SCOPED_SKIP_GROUPS` rows in
- * `scripts/parity/conventions.ts`. Schema: ./types.ts.
+ * `packages/parity/lib/conventions.ts`. Schema: ./types.ts.
  */
 
 import type { UnportedFile } from "./types.js";
