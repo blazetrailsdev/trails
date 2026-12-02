@@ -4,12 +4,35 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  virtualize,
+  virtualize as virtualizeModels,
   remapLine,
   missingTables,
   type ModelTable,
+  type VirtualizeOptions,
+  type VirtualizeResult,
 } from "../../lib/type-virtualization/virtualize.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
+
+function virtualize(
+  text: string,
+  fileName: string,
+  { baseNames = ["Base"], ...options }: Partial<VirtualizeOptions> & { baseNames?: string[] } = {},
+): VirtualizeResult {
+  return virtualizeModels(text, fileName, {
+    isModelClass: (cls) =>
+      (cls.heritageClauses ?? []).some(
+        (clause) =>
+          clause.token === ts.SyntaxKind.ExtendsKeyword &&
+          clause.types.some(
+            (t) =>
+              ts.isExpressionWithTypeArguments(t) &&
+              ts.isIdentifier(t.expression) &&
+              baseNames.includes(t.expression.text),
+          ),
+      ),
+    ...options,
+  });
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(HERE, "fixtures");

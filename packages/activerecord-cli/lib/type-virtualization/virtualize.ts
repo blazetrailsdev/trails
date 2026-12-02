@@ -136,7 +136,7 @@ function baseClassOf(
 export function virtualize(
   originalText: string,
   fileName: string,
-  options: VirtualizeOptions = {},
+  options: VirtualizeOptions,
 ): VirtualizeResult {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, options);

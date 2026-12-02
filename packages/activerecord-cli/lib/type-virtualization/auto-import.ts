@@ -7,7 +7,7 @@ export function resolveAutoImports(
   originalText: string,
   fileName: string,
   modelRegistry: ReadonlyMap<string, string>,
-  options: WalkOptions = {},
+  options: WalkOptions,
 ): string[] {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, options);

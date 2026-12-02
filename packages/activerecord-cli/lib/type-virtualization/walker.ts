@@ -83,15 +83,13 @@ export interface ClassInfo {
 }
 
 export interface WalkOptions {
-  baseNames?: readonly string[];
-  isModelClass?: (cls: ts.ClassDeclaration) => boolean;
+  isModelClass: (cls: ts.ClassDeclaration) => boolean;
 }
 
-export function walk(sourceFile: ts.SourceFile, opts: WalkOptions = {}): ClassInfo[] {
-  const baseNames = new Set(opts.baseNames ?? ["Base"]);
+export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] {
   const out: ClassInfo[] = [];
 
-  const isModel = opts.isModelClass ?? ((cls: ts.ClassDeclaration) => extendsOneOf(cls, baseNames));
+  const isModel = opts.isModelClass;
   const visit = (node: ts.Node): void => {
     if (ts.isClassDeclaration(node) && node.name && isModel(node)) {
       out.push(buildClassInfo(node, sourceFile));
@@ -209,18 +207,6 @@ const ACTIVE_RECORD_BASE_PATH =
 
 export function isActiveRecordBaseFile(fileName: string): boolean {
   return ACTIVE_RECORD_BASE_PATH.test(fileName);
-}
-
-function extendsOneOf(cls: ts.ClassDeclaration, names: Set<string>): boolean {
-  for (const hc of cls.heritageClauses ?? []) {
-    if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
-    for (const t of hc.types) {
-      if (!ts.isExpressionWithTypeArguments(t)) continue;
-      const expr = t.expression;
-      if (ts.isIdentifier(expr) && names.has(expr.text)) return true;
-    }
-  }
-  return false;
 }
 
 function findOpenBrace(text: string, cls: ts.ClassDeclaration): number {

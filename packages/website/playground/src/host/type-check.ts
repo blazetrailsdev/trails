@@ -170,7 +170,7 @@ const models = new Map<
  * asks its checker; the playground reads the `extends` clauses.
  */
 function modelClasses(files: Record<string, string>): {
-  baseNames: string[];
+  modelKeys: Set<string>;
   registry: Map<string, string>;
 } {
   const parents = new Map<string, [parent: string, path: string]>();
@@ -191,11 +191,12 @@ function modelClasses(files: Record<string, string>): {
       grew = true;
     }
   }
-  return { baseNames: [...names], registry };
+  const modelKeys = new Set([...registry].map(([name, path]) => `${path}#${name}`));
+  return { modelKeys, registry };
 }
 
 function virtualizeModels(files: Record<string, string>, out: Record<string, string>): void {
-  const { baseNames, registry } = modelClasses(files);
+  const { modelKeys, registry } = modelClasses(files);
   const schema = files[SCHEMA] ?? "";
   const context = `${schema}\0${[...registry].join("\0")}`;
   let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
@@ -205,9 +206,11 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
     if (model?.source !== text || model.context !== context) {
       try {
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
+        const isModelClass = (cls: { name?: { text: string } }): boolean =>
+          cls.name !== undefined && modelKeys.has(`${path}#${cls.name.text}`);
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
-          baseNames,
-          prependImports: modelTypes.resolveAutoImports(text, path, registry, { baseNames }),
+          isModelClass,
+          prependImports: modelTypes.resolveAutoImports(text, path, registry, { isModelClass }),
           schemaColumnsByTable: columns,
         });
         model = { source: text, context, text: code, deltas };

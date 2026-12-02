@@ -10,7 +10,9 @@ const SOURCE =
   "}\n";
 
 function specifier(fromFile: string, toFile: string): string | undefined {
-  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]));
+  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]), {
+    isModelClass: () => true,
+  });
   return /from "(.*)";$/.exec(line ?? "")?.[1];
 }
 
