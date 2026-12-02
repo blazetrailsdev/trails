@@ -106,6 +106,21 @@ describe("LazilyDefineAttributes#matches?", () => {
     expect(await agreement.isValid()).toBe(false);
   });
 
+  it("setup! copies the accessors onto the model and none of the module's own methods", () => {
+    class Agreement extends Model {
+      static {
+        this.validates("terms", { acceptance: true });
+      }
+    }
+
+    const descriptor = Object.getOwnPropertyDescriptor(Agreement.prototype, "terms");
+    expect(typeof descriptor?.get).toBe("function");
+    expect(typeof descriptor?.set).toBe("function");
+    for (const name of ["matches", "defineOn", "equals", "attributes"]) {
+      expect(name in Agreement.prototype).toBe(false);
+    }
+  });
+
   it("matches the writer name as well as the reader", () => {
     const mod = new LazilyDefineAttributes(["terms"]);
 
