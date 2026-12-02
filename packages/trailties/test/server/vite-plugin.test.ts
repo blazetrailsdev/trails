@@ -76,9 +76,9 @@ describe("trailsPlugin", () => {
       res.end = vi.fn().mockReturnValue(res);
       const next = vi.fn();
 
-      await middlewares[0](req, res, next);
+      middlewares[0](req, res, next);
 
-      expect(next).toHaveBeenCalledWith(thrownError);
+      await vi.waitFor(() => expect(next).toHaveBeenCalledWith(thrownError));
       expect(res.writeHead).not.toHaveBeenCalled();
     }
   });
@@ -115,9 +115,9 @@ describe("trailsPlugin", () => {
         req.push(null);
       });
 
-      await middlewares[0](req, res, next);
+      middlewares[0](req, res, next);
 
-      expect(next).toHaveBeenCalled();
+      await vi.waitFor(() => expect(next).toHaveBeenCalled());
       const err = next.mock.calls[0][0];
       expect(err).toBeInstanceOf(Error);
       expect((err as Error).message).toContain("too large");
@@ -141,9 +141,9 @@ describe("trailsPlugin", () => {
     res.end = vi.fn().mockReturnValue(res);
     const next = vi.fn();
 
-    await middlewares[0](createMockReq({}), res, next);
+    middlewares[0](createMockReq({}), res, next);
 
+    await vi.waitFor(() => expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything()));
     expect(next).not.toHaveBeenCalled();
-    expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything());
   });
 });
