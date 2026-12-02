@@ -13,7 +13,7 @@ Around that loop the page has:
   tree and in the editor's gutter; a template that does not compile says which one
 - **A console line**: `await Post.count()` runs in the booted app with every model in scope, as
   `trails console` does
-- **Type checking as `trails-tsc` does it**: a model declares no attributes, associations or
+- **Type checking as `bin/trails build` does it**: a model declares no attributes, associations or
   scopes; the checker writes them in from `db/schema.ts`, which the runtime dumps after every
   migration, as `db:migrate` does. Phones, which show no editor, load no checker
 - **A database tab**: each table and its rows, read from the same SQLite database
@@ -97,7 +97,7 @@ The editor in dark mode:
 | Virtual filesystem (`src/runtime/vfs.ts`)              | An in-memory ruby-compat `FsAdapter`. Zeitwerk, the template resolver and the migrator read the app's files from it; the app's `log/development.log` is written to it and tailed into the console                                                                                                                                          |
 | Service worker (`public/sw.js`)                        | Sends a tab's `/preview/<tab>/*` requests to that tab's runtime, which hands them to the Rack app with `SCRIPT_NAME=/preview/<tab>`, and serves the app's modules: `pathToFileURL("/app/models/post.ts")` is a `/rt/<tab>/<run>/vfs/...` URL the worker answers. It keeps no state: it finds the runtime frame by its URL on every request |
 | Module loading (`src/runtime/modules.ts`)              | Transpiles an app file with TypeScript's `transpileModule`, and points its `@blazetrails/*` imports at shims that `export *` from the URL each package is served at (by the dev server, or as its own chunk in a build), so app code shares the framework's module instances and live bindings                                             |
-| Templates (`src/runtime/template-compiler.ts`)         | A trails app precompiles `.tse` with `trails-tsc-views build`; here the source is in the editor, so `setTemplateCompiler` builds the same stand-in module from it at first render                                                                                                                                                          |
+| Templates (`src/runtime/template-compiler.ts`)         | A trails app precompiles `.tse` with `bin/trails build`; here the source is in the editor, so `setTemplateCompiler` builds the same stand-in module from it at first render                                                                                                                                                                |
 | SQLite (`src/runtime/expo-sqlite-sqljs.ts`)            | The app's `database.ts` says `adapter: "expo-sqlite"`; the runtime answers expo-sqlite's async API with sql.js, so the stock `SQLite3Adapter` runs unchanged                                                                                                                                                                               |
 
 ## What a browser needs that Node does not

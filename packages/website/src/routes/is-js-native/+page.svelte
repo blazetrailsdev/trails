@@ -196,7 +196,7 @@
     <article class="reveal">
       <span class="num">01</span>
       <h3>Typed from end to end.</h3>
-      <p>Types come straight from your database, through your app, and out into OpenAPI. <code>trails-tsc</code> reads <code>db/schema.ts</code>, the schema dumped from your real database, so every model attribute has its column&rsquo;s type with nothing to declare by hand. Views are type-checked, so a template that passes the wrong locals to a partial fails the build, not the request. The OpenAPI document is built from what each action passes to <code>render</code>, so your frontend, in whatever framework you choose, works from the database&rsquo;s real types. It&rsquo;s all compiled quickly by the TypeScript 7 native compiler.</p>
+      <p>Types come straight from your database, through your app, and out into OpenAPI. <code>bin/trails build</code> reads <code>db/schema.ts</code>, the schema dumped from your real database, so every model attribute has its column&rsquo;s type with nothing to declare by hand. Views are type-checked, so a template that passes the wrong locals to a partial fails the build, not the request. The OpenAPI document is built from what each action passes to <code>render</code>, so your frontend, in whatever framework you choose, works from the database&rsquo;s real types. It&rsquo;s all compiled quickly by the TypeScript 7 native compiler.</p>
     </article>
     <article class="reveal">
       <span class="num">02</span>
@@ -286,7 +286,7 @@ await Post.createBang(&#123; title: "Hello" &#125;);</pre>
 
   <section class="statement reveal"><div class="scrim">
     <h2>OpenAPI, from types you already wrote.</h2>
-    <p class="small"><code>trails-tsc-views openapi</code> reads your routes and your controllers&rsquo; TypeScript types and writes an OpenAPI document to <code>tmp/openapi.json</code>, with no annotations to maintain. In development, <code>/trails/info/api</code> renders it. Add <code>--check</code> in CI to fail the build when the API changed and the document wasn&rsquo;t regenerated.</p>
+    <p class="small">The OpenAPI generator reads your routes and your controllers&rsquo; TypeScript types and writes an OpenAPI document to <code>tmp/openapi.json</code>, with no annotations to maintain. In development, <code>/trails/info/api</code> renders it. Run it with <code>--check</code> in CI to fail the build when the API changed and the document wasn&rsquo;t regenerated.</p>
   </div></section>
 
   <section class="cta reveal"><div class="scrim">

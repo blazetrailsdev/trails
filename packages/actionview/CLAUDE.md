@@ -57,7 +57,7 @@ environment, and shipped code has no eval pipeline.** The split is:
 - **The typed stand-in is `compiled_source`.** `virtualizeTse`
   (`packages/trails-tsc/lib/plugins/tse.ts`) writes the method body, its
   locals binding (Rails' `locals_code`) and its strict-locals signature as a
-  TypeScript module, and `build-views` (`trails-tsc-views build`) writes one
+  TypeScript module, and `build-views` (`trails build`) writes one
   for every `.tse` file, partials and unused templates included, into
   `.trails/views/` (`--in-place` beside the file, for a package's own
   templates). It builds each stand-in with the options `Tse#call` would use
