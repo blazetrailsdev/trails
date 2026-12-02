@@ -40,7 +40,10 @@ if refused="$($TRAILS build 2>&1)"; then
   exit 1
 fi
 grep -q "the type check needs Node" <<<"$refused"
-! grep -q "^ *at " <<<"$refused"
+if grep -q "^ *at " <<<"$refused"; then
+  echo "bun bin/trails build printed a stack trace" >&2
+  exit 1
+fi
 $TRAILS generate scaffold Post title:string
 $TRAILS db:migrate
 
