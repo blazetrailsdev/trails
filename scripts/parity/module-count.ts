@@ -2,9 +2,10 @@
  * The ruby-compat `Module` ratchet (RFC 0197).
  *
  * Counts, per package outside ruby-compat, the `new Module` expressions,
- * `superMethod(` calls, and `import` / `export … from` statements naming
- * `Module` from `@blazetrails/ruby-compat` or one of its subpaths in the `.ts` files under its `src`
- * (tests included), and fails when any count is above its mark in
+ * `superMethod(` calls, `class X extends Module` declarations, and `import` /
+ * `export … from` statements naming `Module` from `@blazetrails/ruby-compat`,
+ * or from `@blazetrails/activesupport`, which re-exports it, or one of their
+ * subpaths in the `.ts` files under its `lib` and `test`, and fails when any count is above its mark in
  * `module-count-mark.json`, or below it (a stale mark). The marks only go down: `--tighten`
  * writes each one DOWN to the current count and never up, and there is no
  * reseed. The file is deleted together with the class
@@ -21,7 +22,7 @@ import { fileURLToPath } from "url";
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const MARK_FILE = path.join(ROOT_DIR, "scripts/parity/module-count-mark.json");
 
-export const KINDS = ["newModule", "superMethod", "moduleImport"] as const;
+export const KINDS = ["newModule", "superMethod", "moduleImport", "extendsModule"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Counts = Record<Kind, number>;
 export type Marks = Record<string, Counts>;
@@ -29,13 +30,15 @@ export type Marks = Record<string, Counts>;
 const NEW_MODULE_RE = /\bnew\s+Module\b/g;
 const SUPER_METHOD_RE = /\bsuperMethod\s*\(/g;
 const IMPORT_RE =
-  /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"@blazetrails\/ruby-compat(?:\/[^"]+)?"/g;
+  /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"@blazetrails\/(?:ruby-compat|activesupport)(?:\/[^"]+)?"/g;
+const EXTENDS_MODULE_RE = /\bclass\s+\w+(?:<[^>]*>)?\s+extends\s+Module\b/g;
 const MODULE_SPECIFIER_RE = /^(?:type\s+)?Module(?:\s+as\s+\w+)?$/;
 
 export function countText(text: string): Counts {
-  const counts: Counts = { newModule: 0, superMethod: 0, moduleImport: 0 };
+  const counts: Counts = { newModule: 0, superMethod: 0, moduleImport: 0, extendsModule: 0 };
   counts.newModule = text.match(NEW_MODULE_RE)?.length ?? 0;
   counts.superMethod = text.match(SUPER_METHOD_RE)?.length ?? 0;
+  counts.extendsModule = text.match(EXTENDS_MODULE_RE)?.length ?? 0;
   for (const [, specifiers] of text.matchAll(IMPORT_RE)) {
     if (specifiers.split(",").some((s) => MODULE_SPECIFIER_RE.test(s.trim()))) {
       counts.moduleImport++;
@@ -64,7 +67,7 @@ export async function measure(root = ROOT_DIR): Promise<Marks> {
   const packagesDir = path.join(root, "packages");
   for (const pkg of (await fs.readdir(packagesDir)).sort()) {
     if (pkg === "ruby-compat") continue;
-    const counts: Counts = { newModule: 0, superMethod: 0, moduleImport: 0 };
+    const counts: Counts = { newModule: 0, superMethod: 0, moduleImport: 0, extendsModule: 0 };
     for (const root of ["lib", "test"]) {
       const src = path.join(packagesDir, pkg, root);
       if (!(await fs.stat(src).catch(() => null))?.isDirectory()) continue;

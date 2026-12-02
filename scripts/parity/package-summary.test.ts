@@ -349,7 +349,7 @@ describe("package-summary", () => {
       rubyCompatBaseline: 1,
       extraSurfaceNovel: 3,
       extraSurfaceTotal: 6,
-      modules: { newModule: 1, superMethod: 0, moduleImport: 1 },
+      modules: { newModule: 1, superMethod: 0, moduleImport: 1, extendsModule: 0 },
       sends: 1,
     });
   });
