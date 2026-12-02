@@ -890,7 +890,7 @@ export class Application {
    */
   private standardSystemDir(): string {
     if (Win32.isWindows()) return Win32.win32SystemDir();
-    return File.join(File.expandPath("~"), ".rake");
+    return File.join(Dir.home(), ".rake");
   }
 
   /** @internal */
