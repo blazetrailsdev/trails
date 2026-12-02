@@ -1,19 +1,13 @@
-import {
-  type Encoding,
-  ArgumentError,
-  Enumerable,
-  type Hash,
-  include,
-  type Included,
-  NoMethodError,
-  rbInspect,
-  rbObjAsString,
-  rbObjDup,
-  stringSplit,
-  warn,
-  binaryBytes,
-  binaryString,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { include, type Included, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import * as Constants from "./constants.js";
 import { Field, type FieldFor } from "./field.js";
 import { FieldList } from "./field-list.js";

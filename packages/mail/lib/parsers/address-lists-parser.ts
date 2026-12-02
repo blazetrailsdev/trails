@@ -1,5 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars */
-import { b, extend, rstrip, strip, Struct } from "@blazetrails/ruby-compat";
+/* eslint-disable @typescript-eslint/no-explicit-any, no-useless-assignment, prefer-const, unused-imports/no-unused-vars, @typescript-eslint/no-unnecessary-type-assertion */
+import { extend } from "@blazetrails/ruby-compat/include";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { rstrip, strip } from "@blazetrails/ruby-compat/string/method-table";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Field } from "../field.js";
 import { AddressList } from "../elements/address-list.js";
 import { ParserTools } from "../parser-tools.js";

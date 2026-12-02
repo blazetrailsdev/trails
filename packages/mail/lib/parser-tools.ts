@@ -1,4 +1,7 @@
-import { byteslice, Encoding, forceEncoding, Range } from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
 export const ParserTools = {
   chars(data: Uint8Array, fromBytes: number | null, toBytes: number | null): string | Uint8Array {

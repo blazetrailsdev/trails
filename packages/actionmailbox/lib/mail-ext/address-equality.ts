@@ -1,4 +1,4 @@
-import { rbClearMethodCache } from "@blazetrails/ruby-compat";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { Address } from "@blazetrails/mail";
 
 declare module "@blazetrails/mail/elements/address" {

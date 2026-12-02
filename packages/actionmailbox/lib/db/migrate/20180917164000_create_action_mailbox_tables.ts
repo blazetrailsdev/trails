@@ -1,5 +1,5 @@
 import { Migration } from "@blazetrails/activerecord";
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 export class CreateActionMailboxTables extends Migration.get(6.0) {
   async change(): Promise<void> {

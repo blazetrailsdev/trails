@@ -1,5 +1,5 @@
 import { Mail } from "../../mail.js";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { SMTP as NetSMTP } from "@blazetrails/net-smtp";
 import { SmtpEnvelope } from "../../smtp-envelope.js";
 import type { Message } from "../../message.js";

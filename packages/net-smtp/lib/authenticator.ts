@@ -1,4 +1,5 @@
-import { ArgumentError, pack } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack } from "@blazetrails/ruby-compat/array";
 import { Net } from "./protocol.js";
 import type { Response } from "./smtp.js";
 

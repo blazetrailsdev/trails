@@ -1,6 +1,9 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { TopLevel, isPresent, remove, underscore } from "@blazetrails/activesupport";
-import { ArgumentError, constSet, env, rbModName } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "@blazetrails/trailties";
 import { ActionMailbox } from "../../../action-mailbox.js";
 import type { InboundEmailsController } from "../trails/conductor/action-mailbox/inbound-emails-controller.js";

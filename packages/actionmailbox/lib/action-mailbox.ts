@@ -8,7 +8,10 @@ import {
   type Extended,
   type Logger,
 } from "@blazetrails/activesupport";
-import { File, LOAD_PATH, TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import type { Base } from "./base.js";
 import type { BaseController } from "./app/controllers/action-mailbox/base-controller.js";

@@ -11,9 +11,9 @@ export {
   ProtoAuthError,
   OpenTimeout,
   ReadTimeout,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/net/protocol";
 
-declare module "@blazetrails/ruby-compat" {
+declare module "@blazetrails/ruby-compat/net/protocol" {
   interface NetModule {
     /** @noRailsEquivalent PERMANENT */
     SMTP: typeof SMTP;

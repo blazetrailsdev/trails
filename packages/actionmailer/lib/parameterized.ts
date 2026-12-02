@@ -1,10 +1,7 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-import {
-  NoMethodError,
-  PROTOCOL_PROBES,
-  rbModName,
-  rbObjRespondTo,
-} from "@blazetrails/ruby-compat";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import {
   MessageDelivery as BaseMessageDelivery,
   type MailerClass,

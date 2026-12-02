@@ -1,5 +1,7 @@
 import { Concern, Rescuable as ASRescuable, extend, include } from "@blazetrails/activesupport";
-import { Exception, StandardError, rtest } from "@blazetrails/ruby-compat";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActionMailer } from "./namespaces.js";
 
 interface RescuableClassHost {

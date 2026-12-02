@@ -1,12 +1,8 @@
-import {
-  binaryBytes,
-  forceEncoding,
-  rbObjEncoding,
-  binaryString,
-  rbObjAsString,
-  casecmp,
-  type Encoding,
-} from "@blazetrails/ruby-compat";
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
+import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
 const FILENAME_RE = /\b(filename|name)=([^;"\r\n]+[ \t\r\n\f\v][^;"\r\n]+)/;
 

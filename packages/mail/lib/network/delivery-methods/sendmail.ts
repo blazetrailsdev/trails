@@ -1,5 +1,10 @@
 import { Mail } from "../../mail.js";
-import { IO, Process, StringIO, StandardError, rbInspect, warn } from "@blazetrails/ruby-compat";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { SmtpEnvelope } from "../../smtp-envelope.js";
 import { Utilities } from "../../utilities.js";
 import type { Message } from "../../message.js";

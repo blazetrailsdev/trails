@@ -1,20 +1,16 @@
 import { isIP } from "node:net";
 import { checkServerIdentity, rootCertificates, type PeerCertificate } from "node:tls";
 import SMTPConnection from "nodemailer/lib/smtp-connection/index.js";
-import {
-  binaryBytes,
-  binaryString,
-  ArgumentError,
-  EOFError,
-  IOError,
-  include,
-  isModuleIncluded,
-  OpenSSL,
-  rbBlockGivenP,
-  rbFArray,
-  rbModName,
-  type HttpSslOptions,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import type { HttpSslOptions } from "@blazetrails/ruby-compat/http-adapter";
+import { include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Authenticator } from "./authenticator.js";
 import {
   Net,

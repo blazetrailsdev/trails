@@ -12,7 +12,11 @@ import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/te
 import * as DomAssertions from "@blazetrails/actionview/rails-dom-testing/assertions/dom-assertions";
 import * as SelectorAssertions from "@blazetrails/actionview/rails-dom-testing/assertions/selector-assertions";
 import { Encodings, Mail, type Message } from "@blazetrails/mail";
-import { File, IO, StandardError, TopLevel, include, rbModName } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { include } from "@blazetrails/ruby-compat/include";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Base } from "./base.js";
 import "./base.js";
 import { ActionMailer } from "./namespaces.js";

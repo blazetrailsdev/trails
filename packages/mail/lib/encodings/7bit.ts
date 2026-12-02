@@ -1,4 +1,4 @@
-import { isAsciiOnly } from "@blazetrails/ruby-compat";
+import { isAsciiOnly } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Encodings } from "../encodings.js";
 import { Utilities } from "../utilities.js";
 import { EightBit } from "./8bit.js";

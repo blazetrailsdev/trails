@@ -3,7 +3,9 @@ import { Concern, extend } from "@blazetrails/activesupport";
 import { RecordNotUnique, type Base } from "@blazetrails/activerecord";
 import { Blob } from "@blazetrails/activestorage/app/models/active-storage/blob";
 import { Mail, MessageIdField } from "@blazetrails/mail";
-import { OpenSSL, Socket, StringIO } from "@blazetrails/ruby-compat";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Socket } from "@blazetrails/ruby-compat/socket";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { ActionMailbox } from "../../../../action-mailbox.js";
 
 type MessageIdHost = typeof Base & typeof ClassMethods;
