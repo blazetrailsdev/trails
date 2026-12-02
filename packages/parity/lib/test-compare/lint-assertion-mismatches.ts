@@ -141,7 +141,16 @@ async function runAsScript(): Promise<void> {
       code = await main(
         {
           artifact: ARTIFACT_PATH,
-          base: path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH)),
+          base: await fs.access(path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH))).then(
+            () => path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH)),
+            () =>
+              path.join(
+                base.dir,
+                path
+                  .relative(ROOT_DIR, ARTIFACT_PATH)
+                  .replace(/^packages\/parity\/lib\//, "scripts/"),
+              ),
+          ),
         },
         scope,
       );

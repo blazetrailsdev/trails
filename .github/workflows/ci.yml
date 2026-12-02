@@ -985,6 +985,8 @@ jobs:
       # parses the REAL vendored test/schema/schema.rb, so it runs as a step of
       # rails-comparison, the job that fetches vendor/.
       - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+        env:
+          OTHER_EXCLUDE: packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
         run: >
           pnpm vitest run
           scripts/guides-typecheck
@@ -1024,9 +1026,6 @@ jobs:
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
-          --exclude packages/parity/test/vendor-lock-citations.test.ts
-          --exclude packages/parity/test/vendor-citations.test.ts
-          --exclude packages/parity/test/vendor-mirrors.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
         run: >
           pnpm vitest run

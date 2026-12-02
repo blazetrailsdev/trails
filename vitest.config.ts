@@ -845,6 +845,7 @@ export default defineConfig({
             "vendor/*.test.ts",
           ],
           exclude: [
+            ...(process.env.OTHER_EXCLUDE ? process.env.OTHER_EXCLUDE.split(",") : []),
             "packages/activerecord/**",
             "packages/solid-queue/**",
             "packages/solid-cable/**",
