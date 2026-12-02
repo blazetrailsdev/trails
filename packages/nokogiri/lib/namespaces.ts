@@ -82,6 +82,10 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlSaveTree"
     | "xmlSaveClose"
     | "xmlDocGetRootElement"
+    | "xmlDocSetRootElement"
+    | "xmlGetNodePath"
+    | "xmlHasNsProp"
+    | "xmlReadMemory"
     | "xmlNewCDataBlock"
     | "xmlNewDocComment"
     | "xmlNewDocNode"
@@ -111,6 +115,12 @@ export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML5, CSS } as {
   CSS: typeof CSS;
   ClassResolver: typeof ClassResolver;
   VersionInfo: typeof VersionInfo;
+  VERSION: string;
+  VERSION_INFO: ReturnType<VersionInfo["toHash"]>;
+  LIBXML_MEMORY_MANAGEMENT?: string;
+  LIBXSLT_PATCHES?: string[] | null;
+  OTHER_LIBRARY_VERSIONS?: string;
+  JAR_DEPENDENCIES?: Record<string, string>;
   LIBXML_COMPILED_VERSION?: string;
   LIBXML_LOADED_VERSION?: string;
   LIBXSLT_COMPILED_VERSION?: string;
