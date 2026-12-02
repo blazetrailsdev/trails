@@ -31,7 +31,7 @@ const NEW_MODULE_RE = /\bnew\s+Module\b/g;
 const SUPER_METHOD_RE = /\bsuperMethod\s*\(/g;
 const IMPORT_RE =
   /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"@blazetrails\/(?:ruby-compat|activesupport)(?:\/[^"]+)?"/g;
-const EXTENDS_MODULE_RE = /\bextends\s+Module\b/g;
+const EXTENDS_MODULE_RE = /\bclass\s+\w+(?:<[^>]*>)?\s+extends\s+Module\b/g;
 const MODULE_SPECIFIER_RE = /^(?:type\s+)?Module(?:\s+as\s+\w+)?$/;
 
 export function countText(text: string): Counts {

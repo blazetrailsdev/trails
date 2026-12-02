@@ -43,6 +43,32 @@ export const superSlots = new WeakMap<
  */
 export const _displacedSlot = Symbol("displacedSlot");
 
+const displacedSlots = new WeakMap<(...args: never[]) => unknown, symbol>();
+
+/**
+ * `method`'s {@link _displacedSlot}, made when `key` is given and it has
+ * none; a function that cannot carry the property keeps it in a table, as
+ * {@link superSlotFor} does (MRI `vm_search_super_method`,
+ * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function displacedSlotFor(
+  method: (...args: never[]) => unknown,
+  key?: string,
+): symbol | undefined {
+  let slot = (method as { [_displacedSlot]?: symbol })[_displacedSlot];
+  if (slot !== undefined) return slot;
+  const extensible = Object.isExtensible(method);
+  if (!extensible) slot = displacedSlots.get(method);
+  if (slot !== undefined || key === undefined) return slot;
+  slot = Symbol(`displaced:${key}`);
+  if (extensible) Object.defineProperty(method, _displacedSlot, { value: slot });
+  else displacedSlots.set(method, slot);
+  return slot;
+}
+
 /**
  * A method's own copy of its {@link superSlots} slot (MRI
  * `vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).

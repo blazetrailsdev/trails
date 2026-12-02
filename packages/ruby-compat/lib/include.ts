@@ -20,7 +20,12 @@
  *   include(Relation, QueryMethods);
  */
 
-import { _displacedSlot, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import { displacedSlotFor, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import {
+  getAsyncContext,
+  type AsyncContext,
+  type AsyncContextAdapter,
+} from "./async-context-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { abort } from "./process-adapter.js";
 import type { kernelRand, kernelSrand } from "./kernel-rand.js";
@@ -1683,12 +1688,8 @@ export function rbModAppendFeatures(
           }
         }
       }
-      if (typeof below !== "function" || below === method || !Object.isExtensible(method)) continue;
-      let slot = (method as AnyFunction & { [_displacedSlot]?: symbol })[_displacedSlot];
-      if (slot === undefined) {
-        slot = Symbol(`displaced:${key}`);
-        Object.defineProperty(method, _displacedSlot, { value: slot });
-      }
+      if (typeof below !== "function" || below === method) continue;
+      const slot = displacedSlotFor(method as AnyFunction, key)!;
       descriptors[slot] = { value: below, configurable: true };
     }
   };
@@ -1858,14 +1859,15 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * module still resumes from beneath the ancestor, and both copies run, as
  * MRI's `[Sub, M, Super, M]` does.
  *
- * A function seated at two places in one ancestry (a module included into a
- * class and then into its superclass below a prepend, both copies kept by
- * `include_modules_at`, vendor/ruby/v3.3.11/class.c:1253) has one slot, so
- * the lower copy's seat shadows the upper one's; the upper copy's seat is
- * read off the link it was found at. MRI runs the upper copy a second time
- * (`["mod", "prepended", "mod", "base"]` for the subclass in ruby 3.3.11);
- * trails skips it, since one function's slot cannot answer from two ancestry
- * positions and an awaited body carries no frame to tell the copies apart.
+ * A function copied or prepended at two places in one ancestry (a module
+ * included into a class and then into its superclass below a prepend, both
+ * copies kept by `include_modules_at`, vendor/ruby/v3.3.11/class.c:1253) has
+ * one slot for both, so the lower copy's seat shadows the upper one's; the
+ * upper copy's seat is read off the link it was found at. MRI runs the upper
+ * copy a second time (`["mod", "prepended", "mod", "base"]` for the subclass
+ * in ruby 3.3.11); trails skips it, since one slot cannot answer from two
+ * ancestry positions. That skip is for a copied method only: a displaced
+ * one's position is the async-context frame above, and it is not skipped.
  *
  * @inventedArm skip — PERMANENT
  * @noRailsEquivalent PERMANENT
@@ -1874,10 +1876,19 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   let slot = (method as { [_superSlot]?: symbol })[_superSlot];
   let entry;
   if (slot === undefined) slot = (entry = superSlots.get(method))?.slot;
-  let holder = displacedFrames > 0 ? displacedFrame.get(receiver)?.get(method)?.at(-1) : undefined;
+  const ownDisplacedSlot = displacedSlotFor(method);
+  let holder: object | null | undefined;
+  if (ownDisplacedSlot !== undefined) {
+    for (let frame = displacedFrames().getStore(); frame; frame = frame.parent) {
+      if (frame.receiver === receiver && frame.method === method) {
+        holder = frame.holder;
+        break;
+      }
+    }
+  }
   let next =
     holder != null
-      ? Reflect.get(holder, (method as unknown as Record<symbol, symbol>)[_displacedSlot])
+      ? (Reflect.get(holder, ownDisplacedSlot!) as unknown)
       : slot === undefined
         ? undefined
         : (receiver as Record<symbol, unknown>)[slot];
@@ -1910,7 +1921,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
       method.name,
     );
   }
-  const displacedSlot = (next as { [_displacedSlot]?: symbol })[_displacedSlot];
+  const displacedSlot = displacedSlotFor(next as AnyFunction);
   if (displacedSlot === undefined)
     return (next as (...a: unknown[]) => unknown).apply(receiver, args);
   if (holder == null && slot !== undefined) {
@@ -1918,36 +1929,45 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     while (holder && !Object.hasOwn(holder, slot))
       holder = Object.getPrototypeOf(holder) as object | null;
   }
-  let frames = displacedFrame.get(receiver);
-  if (!frames) displacedFrame.set(receiver, (frames = new Map()));
-  let stack = frames.get(next as AnyFunction);
-  if (!stack) frames.set(next as AnyFunction, (stack = []));
-  stack.push(holder != null && Object.hasOwn(holder, displacedSlot) ? holder : null);
-  displacedFrames++;
-  const leave = (): void => {
-    stack.pop();
-    displacedFrames--;
-  };
-  let result: unknown;
-  try {
-    result = (next as (...a: unknown[]) => unknown).apply(receiver, args);
-  } catch (error) {
-    leave();
-    throw error;
-  }
-  if (result instanceof Promise) return result.finally(leave);
-  leave();
-  return result;
+  const frames = displacedFrames();
+  return frames.run(
+    {
+      receiver,
+      method: next as AnyFunction,
+      holder: holder != null && Object.hasOwn(holder, displacedSlot) ? holder : null,
+      parent: frames.getStore(),
+    },
+    () => (next as (...a: unknown[]) => unknown).apply(receiver, args),
+  );
 }
 
+interface DisplacedFrame {
+  receiver: object;
+  method: AnyFunction;
+  holder: object | null;
+  parent: DisplacedFrame | undefined;
+}
+
+let displacedFramesAdapter: AsyncContextAdapter | null = null;
+let displacedFramesContext: AsyncContext<DisplacedFrame> | null = null;
+
 /**
- * Per receiver, the links a displaced module method is running from, the
- * frame MRI's `super` reads its position from (`vm_search_super_method`,
- * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`). `null` is a copy reached
- * through its own seat.
+ * The link each running displaced module method was reached from, per async
+ * context: the frame MRI's `super` reads its position from
+ * (`vm_search_super_method`, `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`). A
+ * `null` holder is a copy reached through its own seat.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
  */
-const displacedFrame = new WeakMap<object, Map<AnyFunction, (object | null)[]>>();
-let displacedFrames = 0;
+function displacedFrames(): AsyncContext<DisplacedFrame> {
+  const adapter = getAsyncContext();
+  if (!displacedFramesContext || displacedFramesAdapter !== adapter) {
+    displacedFramesAdapter = adapter;
+    displacedFramesContext = adapter.create<DisplacedFrame>();
+  }
+  return displacedFramesContext;
+}
 
 export type Extended<M extends object> = CallableMethods<M>;
 
