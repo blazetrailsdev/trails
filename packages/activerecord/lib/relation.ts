@@ -382,7 +382,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _futureResult?: FutureResult | Complete | Promise<{ rows: Result } | { error: unknown }>;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _loadResult?: Promise<T[]>;
   private _loadToken = 0;
@@ -390,7 +390,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _joinDependency: JoinDependency | null = null;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _fromLimitedIds: [from: object, ids: unknown[]] | null = null;
 
@@ -1073,7 +1073,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _isDeferredDistinctPkSubquery(): boolean {
     if (this.groupValues.length > 0) return false;
@@ -1090,7 +1090,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   _buildDeferredDistinctPkInlineSubquery(): SelectManager {
     const basePk = this._model.primaryKey ?? "id";
@@ -1104,7 +1104,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
+   * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
   async _materializeDistinctPkIds(): Promise<unknown[]> {
     const basePk = this._model.primaryKey ?? "id";

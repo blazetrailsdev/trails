@@ -61,8 +61,6 @@ import {
   fullUrlFor as fullUrlForFn,
   routeFor as routeForFn,
   urlOptions as urlOptionsFn,
-  _routesContext as routesContextFn,
-  _withRoutes as withRoutesFn,
   type UrlForHost,
   type UrlForOptions,
   type UrlForRoutes,
@@ -1402,19 +1400,6 @@ export class RouteSet {
 
   polymorphicUrl(recordOrHashOrArray: PolymorphicArg, options: PolymorphicOptions = {}): string {
     return polymorphicUrlFn.call(this, recordOrHashOrArray, options);
-  }
-
-  /** @internal */
-  _withRoutes<T>(
-    routes: UrlForRoutes,
-    block: () => Exclude<T, Promise<unknown>>,
-  ): Exclude<T, Promise<unknown>> {
-    return withRoutesFn.call(this, routes, block) as Exclude<T, Promise<unknown>>;
-  }
-
-  /** @internal */
-  _routesContext(): RouteSet {
-    return routesContextFn.call(this) as RouteSet;
   }
 
   recognizePathWithRequest(

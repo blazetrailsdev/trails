@@ -31,6 +31,8 @@ function reflectionAdapter(klass: any): any {
   return pool.withConnectionSync((connection: any) => connection);
 }
 
+const returningColumnsForInsert = new WeakMap<object, string[]>();
+
 /** @internal */
 function ownSchemaMemo<K extends keyof SchemaHost>(
   host: SchemaHost,
@@ -196,11 +198,6 @@ export interface SchemaHost {
   _columnsHash?: Record<string, Column>;
   /** @internal */
   _columns?: any[];
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-burn-down-final-ar-actionview-actionpack-rows
-   */
-  _returningColumnsForInsertCache?: string[];
   /** @internal */
   _attributesBuilder?: any;
   /** @internal */
@@ -280,7 +277,7 @@ export async function _returningColumnsForInsert(
     isReturnValueAfterInsert(column: { name: string }): boolean;
   },
 ): Promise<string[]> {
-  const memo = ownSchemaMemo(this, "_returningColumnsForInsertCache");
+  const memo = returningColumnsForInsert.get(this);
   if (memo) return memo;
 
   await connection.databaseVersion;
@@ -289,8 +286,10 @@ export async function _returningColumnsForInsert(
     if (connection.isReturnValueAfterInsert(c)) autoPopulatedColumns.push(c.name);
   }
 
-  return (this._returningColumnsForInsertCache =
-    autoPopulatedColumns.length === 0 ? kernelArray(this.primaryKey) : autoPopulatedColumns);
+  const returning =
+    autoPopulatedColumns.length === 0 ? kernelArray(this.primaryKey) : autoPopulatedColumns;
+  returningColumnsForInsert.set(this, returning);
+  return returning;
 }
 
 /** @inventedArm if — PERMANENT */
@@ -444,7 +443,7 @@ export async function resetColumnInformation(this: SchemaKlass): Promise<void> {
 
 /** @internal */
 export function reloadSchemaFromCache(this: SchemaKlass, recursive = true): void {
-  this._returningColumnsForInsertCache = undefined;
+  returningColumnsForInsert.delete(this);
   (this as { _arelTable?: unknown })._arelTable = undefined;
   this._columnNames = undefined;
   this._symbolColumnToStringNameHash = undefined;
