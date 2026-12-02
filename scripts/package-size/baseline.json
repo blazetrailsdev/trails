@@ -110,8 +110,8 @@
       "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
     },
     "unpacked": {
-      "value": 4630000,
-      "reason": "OpenSSL::PKey::EC, BN, ASN1, KDF and OpenSSL::Digest.new for jwt (trails#10929), after Process.waitpid / Process.wait and Errno::EBADF (trails#10914)"
+      "value": 4677000,
+      "reason": "setFileEvaluation, the import a required file's owner makes (trails#11012), 37 bytes past the 1% tolerance main had already used up since trails#10929"
     },
     "entries": {
       "value": 636

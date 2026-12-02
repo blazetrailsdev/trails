@@ -2,7 +2,7 @@ import { Dir } from "./dir.js";
 import { File } from "./file.js";
 import { getPath } from "./fs-adapter.js";
 import { LoadError } from "./load-error.js";
-import { constSet } from "./include.js";
+import { Kernel, constSet } from "./include.js";
 import { TopLevel, rbClassSuperclass } from "./object.js";
 import { LOADED_FEATURES, loadingTable, rbFeatureProvided } from "./loaded-features.js";
 
@@ -23,6 +23,27 @@ let importer: ((url: string) => Promise<unknown>) | null = null;
  */
 export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null): void {
   importer = fn;
+}
+
+let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | null = null;
+
+/**
+ * Sets the evaluation {@link loadIseqEval} (`load_iseq_eval`,
+ * `vendor/ruby/v3.3.11/load.c:744`) makes of a file its owner imports itself:
+ * `fn` answers the import for an expanded path, or `undefined` for a path it
+ * does not own. Only the `require` arm asks; `Kernel#load` evaluates the file
+ * again whoever owns it. Zeitwerk owns each file a loader has an autoload for, which
+ * it imports by its reload generation, `Loader#importer` or a build's
+ * `imports` (zeitwerk CLAUDE.md, "Module#autoload is a build step").
+ * {@link rbFRequireFile} seats none of an owned file's exports on `TopLevel`:
+ * its owner binds the constant.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function setFileEvaluation(
+  fn: ((fname: string) => (() => Promise<unknown>) | undefined) | null,
+): void {
+  fileEvaluation = fn;
 }
 
 /**
@@ -165,10 +186,11 @@ export function setClassDefinedHook(
 export async function loadIseqEval(fname: string, fresh = false): Promise<Record<string, unknown>> {
   const full = File.expandPath(fname);
   const compiled =
-    fresh && loadedFiles.has(full) && (await File.isExistAsync(full))
+    (fresh ? undefined : fileEvaluation?.(full)) ??
+    (fresh && loadedFiles.has(full) && (await File.isExistAsync(full))
       ? undefined
       : (compiledFiles.get(full) ??
-        (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined));
+        (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined)));
   let exports: Record<string, unknown>;
   try {
     if (compiled !== undefined) {
@@ -213,11 +235,13 @@ export async function rbFRequireFile(feature: string): Promise<boolean> {
   for (const path of explicit ? [Dir.pwd()] : LOAD_PATH) {
     for (const ext of hasExt ? [""] : loadableExt) {
       const full = File.expandPath(`${feature}${ext}`, path);
-      if (!isCompiledFile(full) && !(await File.isExistAsync(full))) continue;
+      const owned = fileEvaluation?.(full) !== undefined;
+      if (!owned && !isCompiledFile(full) && !(await File.isExistAsync(full))) continue;
       if (rbFeatureProvided(full)) return false;
       loadingTable.add(full);
       try {
-        await rbFLoad(full);
+        if (owned) await loadIseqEval(full);
+        else await rbFLoad(full);
       } finally {
         loadingTable.delete(full);
       }
@@ -229,6 +253,8 @@ export async function rbFRequireFile(feature: string): Promise<boolean> {
   error.path = feature;
   throw error;
 }
+
+Kernel.require = rbFRequireFile;
 
 const loadedFeatures = new Map<string, Record<string, unknown>>();
 const loadFailures = new Map<string, LoadError>();
