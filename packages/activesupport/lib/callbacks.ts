@@ -1,7 +1,7 @@
 import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend } from "@blazetrails/ruby-compat/include";
-import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchSettling } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbClassSuperclass, rbModSingletonP, rbModName } from "@blazetrails/ruby-compat/object";
@@ -928,7 +928,7 @@ export class CallbackChain {
   ) => boolean | Promise<boolean> {
     return (target, resultLambda) => {
       let terminate = true;
-      const caught = kernelCatch(":abort", () => {
+      const caught = kernelCatchSettling(":abort", () => {
         const result = resultLambda();
         if (isThenable(result)) {
           return Promise.resolve(result).then(() => {
