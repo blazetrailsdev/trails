@@ -2,13 +2,10 @@ import { BinaryType } from "@blazetrails/activemodel";
 import { Base, QueryAttribute, SchemaDumper } from "@blazetrails/activerecord";
 import { constSet, getFs, StringIO, TopLevel } from "@blazetrails/ruby-compat";
 
-/** `PRAGMA application_id` of an app image: `TRLS`. */
 const APPLICATION_ID = 0x54524c53;
-/** `PRAGMA user_version` of an app image: the image format's version. */
 const USER_VERSION = 1;
 const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
-/** Each starter: its directory, and the entries that are the app (as `host/templates.ts` globs them). */
 const STARTERS: Record<string, [string, string[], string]> = {
   blog: [
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,
@@ -18,7 +15,7 @@ const STARTERS: Record<string, [string, string[], string]> = {
   library: [
     new URL("../templates/library/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
-    "/app/controllers/books-controller.ts",
+    "/app/models/author.ts",
   ],
 };
 
@@ -37,11 +34,6 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
   return files;
 }
 
-/**
- * The starter image for one example: its migrations and seeds run against a
- * new SQLite file, then its files written into `sqlar` and its metadata into
- * `trails_meta` and the header (RFC 0270, "The image format").
- */
 async function starterImage(name: string, version: string): Promise<Uint8Array> {
   const fs = getFs();
   const [root, entries, open] = STARTERS[name];
