@@ -2750,3 +2750,60 @@ describe("Module#include of a module that is an instance of a plain class", () =
     expect(new Host().greet()).toBe("mod+nested");
   });
 });
+
+describe("Module#include of a module whose member the class defines itself", () => {
+  it("seats the module's method under the class's own, for rbCallSuper", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    const mod = {
+      greet(this: object): string {
+        return `mod+${rbCallSuper(this, mod.greet) as string}`;
+      },
+    };
+    include(Host, mod);
+    expect(new Host().greet()).toBe("own+mod+base");
+    expect(displacedIncludedMembers(Host).get("greet")).toEqual([mod]);
+  });
+
+  it("reaches the most recently included module first", () => {
+    class Host {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, { greet: () => "first" });
+    include(Host, { greet: () => "second" });
+    expect(new Host().greet()).toBe("own+second");
+  });
+
+  it("seats an accessor's writer under the class's own, and fills in the reader it lacks", () => {
+    class Host {
+      declare _token: string;
+      calls = 0;
+      set token(value: string) {
+        this.calls += 1;
+        rbCallSuper(this, Object.getOwnPropertyDescriptor(Host.prototype, "token")!.set!, value);
+      }
+    }
+    include(Host, {
+      get token(): string {
+        return (this as unknown as Host)._token;
+      },
+      set token(value: string) {
+        (this as unknown as Host)._token = `mod:${value}`;
+      },
+    });
+    const host = new Host() as Host & { token: string };
+    host.token = "abc";
+    expect(host.calls).toBe(1);
+    expect(host.token).toBe("mod:abc");
+  });
+});

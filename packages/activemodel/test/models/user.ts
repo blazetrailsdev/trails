@@ -2,7 +2,7 @@
    `include ActiveModel::Attributes` / `include ActiveModel::Dirty` are spelled with `include()`;
    the empty class/interface merge beside the class is how those members surface on the type side. */
 import { include } from "@blazetrails/activesupport";
-import { displacedIncludedMembers } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Model } from "../../lib/index.js";
 import { Attributes, type AttributesClassHalf } from "../../lib/attributes.js";
 import { Dirty } from "../../lib/dirty.js";
@@ -30,16 +30,14 @@ export class User extends (Model as Pick<typeof Model, keyof typeof Model> &
 
   passwordCalled: number | null = null;
 
-  override get password(): unknown {
-    const [activation] = displacedIncludedMembers(User).get("password")!;
-    return Reflect.get(activation, "password", this);
-  }
-
   override set password(unencryptedPassword: unknown) {
     this.passwordCalled ??= 0;
     this.passwordCalled += 1;
-    const [activation] = displacedIncludedMembers(User).get("password")!;
-    Reflect.set(activation, "password", unencryptedPassword, this);
+    rbCallSuper(
+      this,
+      Object.getOwnPropertyDescriptor(User.prototype, "password")!.set!,
+      unencryptedPassword,
+    );
   }
 }
 
