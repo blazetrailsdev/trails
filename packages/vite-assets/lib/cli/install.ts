@@ -1,15 +1,11 @@
-import {
-  Dir,
-  env as ENV,
-  File,
-  FileUtils as RbFileUtils,
-  Pathname,
-  setEnv,
-  stderr,
-  StringIO,
-  STDOUT as $stdout,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils as RbFileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { env as ENV, setEnv, stderr } from "@blazetrails/ruby-compat/process-adapter";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import type { Config } from "../config.js";
 import { IO } from "../io.js";
 import { ViteAssets } from "../vite-assets.js";

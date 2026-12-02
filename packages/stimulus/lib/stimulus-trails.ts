@@ -1,4 +1,4 @@
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { VERSION } from "./version.js";
 import type { Engine } from "./engine.js";
 import type { Manifest } from "./manifest.js";

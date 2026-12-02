@@ -1,5 +1,5 @@
 import { Trails } from "@blazetrails/trailties";
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Stimulus } from "./stimulus-trails.js";
 

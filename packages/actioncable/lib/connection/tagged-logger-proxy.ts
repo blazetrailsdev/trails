@@ -1,10 +1,5 @@
-import {
-  ARRAY_METHOD_TABLE,
-  flatten,
-  rbModDefineMethod,
-  rbObjRespondTo,
-  uniq,
-} from "@blazetrails/ruby-compat";
+import { ARRAY_METHOD_TABLE, flatten, uniq } from "@blazetrails/ruby-compat/array";
+import { rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 type Severity = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 

@@ -1,4 +1,6 @@
-import { ArgumentError, Gem, type Pathname } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { DEFAULT_PLUGIN_VERSION, VERSION } from "./version.js";
 
 export const CompatibilityCheck = {

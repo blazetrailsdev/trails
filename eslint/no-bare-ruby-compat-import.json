@@ -1,10 +1,16 @@
 [
+  "actioncable",
   "actionpack",
   "actionview",
+  "activejob",
   "activemodel",
   "activerecord",
   "activesupport",
   "arel",
   "rack",
-  "trailties"
+  "stimulus",
+  "trailties",
+  "turbo",
+  "vite-assets",
+  "vite-trails"
 ]

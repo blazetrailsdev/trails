@@ -1,4 +1,8 @@
-import { ArgumentError, Errno, File, partition, rbInspect } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { exec } from "@blazetrails/ruby-compat/process-adapter";
 import type { Config } from "./config.js";
 import { IO } from "./io.js";

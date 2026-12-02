@@ -1,4 +1,7 @@
-import { Open3, STDOUT as $stdout, Thread, type Process } from "@blazetrails/ruby-compat";
+import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
+import { Open3 } from "@blazetrails/ruby-compat/open3";
+import type { Process } from "@blazetrails/ruby-compat/process";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 type CaptureResult = [string, string, InstanceType<typeof Process.Status>];
 

@@ -6,7 +6,8 @@ import {
   included,
 } from "@blazetrails/activesupport";
 import { RecordIdentifier } from "@blazetrails/actionview/record-identifier.js";
-import { rbBlockGivenP, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "./turbo-trails.js";
 
 type Block = ((selected: unknown) => unknown) | null;

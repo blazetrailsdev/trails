@@ -1,5 +1,7 @@
 import { isPresent } from "@blazetrails/activesupport";
-import { include, rbModName, rbObjRespondTo, reduce } from "@blazetrails/ruby-compat";
+import { reduce } from "@blazetrails/ruby-compat/enumerable";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StreamName } from "./app/channels/turbo/streams/stream-name.js";
 import { Turbo } from "./turbo-trails.js";
 

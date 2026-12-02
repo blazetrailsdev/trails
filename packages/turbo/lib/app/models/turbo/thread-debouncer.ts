@@ -1,5 +1,5 @@
 import { classAttribute } from "@blazetrails/activesupport";
-import { Thread } from "@blazetrails/ruby-compat";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Turbo } from "../../../turbo-trails.js";
 import { Debouncer } from "./debouncer.js";
 

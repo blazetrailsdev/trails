@@ -16,17 +16,11 @@ import {
 import { assert } from "@blazetrails/activesupport/testing/assertions";
 import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-lookup";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
-import {
-  defineModule,
-  filterMap,
-  rbClassInheritedP,
-  rbObjRespondTo,
-  rbObjSingletonClass,
-  RuntimeError,
-  rbCallSuper,
-  StandardError,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { filterMap } from "@blazetrails/ruby-compat/enumerable";
+import { defineModule, rbCallSuper, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo, rbObjSingletonClass, toS } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActionCable, Channel } from "../namespaces.js";
 import { Subscriptions } from "../connection/subscriptions.js";
 import { TestHelper } from "../test-helper.js";

@@ -1,15 +1,11 @@
 import { classAttribute, Concern, extend } from "@blazetrails/activesupport";
-import {
-  aryCount,
-  classModule,
-  flatten,
-  groupBy,
-  rbBlockGivenP,
-  rbObjIsKindOf,
-  rbObjRespondTo,
-  StandardError,
-  toF,
-} from "@blazetrails/ruby-compat";
+import { aryCount, flatten } from "@blazetrails/ruby-compat/array";
+import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { classModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveJob } from "./namespaces.js";
 
 export class EnqueueError extends StandardError {}

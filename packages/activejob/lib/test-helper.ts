@@ -16,26 +16,22 @@ import {
   _assertNothingRaisedOrWarn,
 } from "@blazetrails/activesupport/testing/assertions";
 import { Time } from "@blazetrails/date";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { classModule, include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
+import { toF } from "@blazetrails/ruby-compat/numeric";
 import {
-  ArgumentError,
-  aryDelete,
-  Range,
-  classModule,
-  fetch,
-  include,
-  rbCallSuper,
-  rbEql,
-  rbEqual,
-  rbGetKwargs,
   rbInspect,
   rbModName,
   rbObjClass,
-  rbObjDup,
   rbObjIsProc,
   rbObjRespondTo,
-  toF,
   toS,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Base } from "./base.js";
 import { Arguments } from "./arguments.js";
 import { TestAdapter } from "./queue-adapters/test-adapter.js";

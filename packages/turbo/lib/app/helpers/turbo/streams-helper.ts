@@ -4,7 +4,7 @@ import {
   isPresent,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
-import { rbObjAsString } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "../../../turbo-trails.js";
 import { StreamsChannel } from "../../channels/turbo/streams-channel.js";
 import { TagBuilder } from "../../models/turbo/streams/tag-builder.js";

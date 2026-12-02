@@ -1,4 +1,7 @@
-import { ArgumentError, File, FileUtils as RbFileUtils, Pathname } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils as RbFileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
 type Path = Pathname | string;
 type Finder = (content: string[], path: Path, target: string) => number;

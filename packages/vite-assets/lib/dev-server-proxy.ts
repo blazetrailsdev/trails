@@ -1,6 +1,9 @@
 import type { RackResponse } from "@blazetrails/rack";
 import { Proxy } from "@blazetrails/rack-proxy";
-import { hashDelete, kernelURI, rbProcCall, stringSplit, TopLevel } from "@blazetrails/ruby-compat";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { TopLevel, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { kernelURI } from "@blazetrails/ruby-compat/uri";
 import type { Config } from "./config.js";
 import type { ViteAssets } from "./vite-assets.js";
 

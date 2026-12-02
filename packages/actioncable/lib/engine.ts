@@ -8,7 +8,10 @@ import {
   safeConstantize,
   TopLevel,
 } from "@blazetrails/activesupport";
-import { File, Pathname, block, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Engine as BaseEngine } from "@blazetrails/trailties/engine";
 import { HealthController } from "@blazetrails/trailties/health-controller";
 import { ActionCable } from "./index.js";
