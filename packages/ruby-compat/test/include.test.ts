@@ -17,6 +17,10 @@ import {
   rbFSend,
   rbCString,
   rbCSymbol,
+  rbModAttrReader,
+  rbObjIvarGet,
+  rbObjIvarSet,
+  rbObjInstanceVariables,
   TopLevel,
 } from "../lib/object.js";
 import {
@@ -2695,6 +2699,23 @@ describe("Module#include of a module that is an instance of a plain class", () =
       return "base";
     }
   }
+
+  it("an includer's instances carry the ivars the module's attr_reader declared", () => {
+    class Readers {
+      constructor(...names: string[]) {
+        rbModAttrReader({ prototype: this }, ...names);
+      }
+    }
+    class Host extends Base {}
+    include(Host, new Readers("terms"));
+    const host = new Host() as Host & { terms: unknown; _terms?: unknown };
+    rbObjIvarSet(host, "@terms", "1");
+    expect(host._terms).toBe("1");
+    expect(Object.hasOwn(host, "terms")).toBe(false);
+    expect(host.terms).toBe("1");
+    expect(rbObjIvarGet(host, "@terms")).toBe("1");
+    expect(rbObjInstanceVariables(host)).toEqual(["@terms"]);
+  });
 
   it("copies own enumerable members and accessors, and not the class's methods", () => {
     class Host extends Base {}
