@@ -1,0 +1,29 @@
+<% this.pageTitle = "Edit bot"; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBackTo(accountBotsPath()) %>
+  </div>
+<% }) %>
+
+<section class="panel" style="view-transition-name: chat-bot-<%= this.bot.id %>">
+  <%= await formWith({ model: this.bot, url: accountBotPath(this.bot), class: "flex flex-column gap" }, async (form) => { %>
+    <%= await render("accounts/bots/form", { form, bot: this.bot }) %>
+  <% }) %>
+
+  <hr class="separator full-width margin-block-double">
+
+  <div class="flex align-center gap justify-space-between">
+    <%= await buttonTo(accountBotPath(this.bot), { method: "delete", class: "btn txt--small btn--negative", aria: { label: "Delete this chat bot" },
+          data: { turboConfirm: "Are you sure you want to permanently remove this bot from the account? This can’t be undone." } }, null, () => { %>
+      <%= imageTag("trash.svg", { aria: { hidden: "true" }, size: 20 }) %>
+      <%= imageTag("bot.svg", { aria: { hidden: "true" }, size: 20 }) %>
+    <% }) %>
+
+    <%= await buttonTo(accountBotKeyPath(this.bot), { method: "put", class: "btn full-width txt--small btn--negative", aria: { label: "Generate a new key" },
+          data: { turboConfirm: "Are you sure you want to change the bot key? All usage of this bot must be updated." } }, null, () => { %>
+      <%= imageTag("refresh.svg", { aria: { hidden: "true" }, size: 20 }) %>
+      <%= imageTag("key.svg", { aria: { hidden: "true" }, size: 20 }) %>
+    <% }) %>
+  </div>
+</section>

@@ -1,0 +1,36 @@
+<% this.pageTitle = "Custom styles"; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBackTo(editAccountPath()) %>
+  </div>
+<% }) %>
+
+<section class="panel panel--wide txt-align-center flex flex-column position-relative" style="view-transition-name: custom-styles">
+  <%= await formWith({ model: this.account, url: accountCustomStylesUrl(), class: "flex flex-column gap",
+      data: { controller: "form", action: "keydown.ctrl+enter->form#submit keydown.meta+enter->form#submit" } }, async (form) => { %>
+    <div class="panel__button">
+      <%= translationButton("customStyles") %>
+    </div>
+
+    <div class="pad-inline-double margin-inline">
+      <h1 class="margin-none">Custom CSS</h1>
+      <p class="flex flex-wrap align-center justify-center gap margin-none-block-start" style="--column-gap: 0.5ch; --row-gap: 0">
+        <span>Add custom CSS styles.</span>
+        <%= imageTag("alert.svg", { class: "flex-inline colorize--black", size: 16, aria: { hidden: "true" } }) %>
+        <span>Use Caution: you could break things.</span>
+      </p>
+    </div>
+
+    <label class="flex align-start gap flex-item-grow">
+      <%= form.textArea("custom_styles", { class: "input input--code txt--small", placeholder: "Add CSS styles…",
+            autocomplete: "off", spellcheck: "false", autocorrect: "off", autocapitalize: "off",
+            rows: 16, required: false }) %>
+    </label>
+
+    <%= await form.button({ class: "btn btn--reversed center txt-large", type: "submit" }, () => { %>
+      <%= imageTag("check.svg", { aria: { hidden: "true" }, size: 20 }) %>
+      <span class="for-screen-reader">Save changes</span>
+    <% }) %>
+  <% }) %>
+</section>
