@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
+import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import * as EnsureNamespace from "../lib/ensure.js";
 import { NameError } from "../lib/name-error.js";
 import { constGet, rbModRemoveConst } from "../lib/variable.js";
@@ -3023,6 +3024,61 @@ describe("Module#include of a module whose member the class defines itself", () 
       ["child", "mod", "parent", "mod", "base"],
       ["child", "mod", "parent", "mod", "base"],
     ]);
+  });
+
+  it("runs overlapping calls through one displaced seat without an async context", async () => {
+    class Base {
+      async bar(): Promise<string[]> {
+        return ["base"];
+      }
+    }
+    class Child extends Base {
+      async bar(): Promise<string[]> {
+        return ["child", ...((await rbCallSuper(this, Child.prototype.bar)) as string[])];
+      }
+    }
+    const mod = {
+      async bar(this: Base): Promise<string[]> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return ["mod", ...((await rbCallSuper(this, mod.bar)) as string[])];
+      },
+    };
+    include(Child, mod);
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      const first = new Child().bar();
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      const second = new Child().bar();
+      expect(await Promise.all([first, second])).toEqual([
+        ["child", "mod", "base"],
+        ["child", "mod", "base"],
+      ]);
+    } finally {
+      asyncContextAdapterConfig.adapter = null;
+    }
+  });
+
+  it("does not reach a copy an ancestor with no method of the name takes after the seat", () => {
+    class Base {
+      foo(): string[] {
+        return ["base"];
+      }
+    }
+    class Parent extends Base {}
+    class Child extends Parent {
+      foo(): string[] {
+        return ["child", ...(rbCallSuper(this, Child.prototype.foo) as string[])];
+      }
+    }
+    const mod = {
+      foo(this: Base): string[] {
+        return ["mod", ...(rbCallSuper(this, mod.foo) as string[])];
+      },
+    };
+    include(Child, mod);
+    include(Parent, mod);
+    expect(new Child().foo()).toEqual(["child", "mod", "base"]);
+    expect(new Parent().foo()).toEqual(["mod", "base"]);
   });
 
   it("seats a frozen module method a class's own method displaces", () => {
