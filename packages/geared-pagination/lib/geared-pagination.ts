@@ -3,24 +3,19 @@ import { Deprecation } from "@blazetrails/activesupport";
 import { VERSION } from "./version.js";
 import "./constants.generated.js";
 
-let deprecator: Deprecation | undefined;
+export function isTrails71(): boolean {
+  return true;
+}
 
-const GearedPaginationMembers = {
+export function deprecator(): Deprecation {
+  return (GearedPaginationSeat._deprecator ??= new Deprecation(VERSION, "GearedPagination"));
+}
+
+export const GearedPagination = Object.assign(GearedPaginationSeat, {
   VERSION,
-
-  isRails71(): boolean {
-    return true;
-  },
-
-  deprecator(): Deprecation {
-    return (deprecator ??= new Deprecation(VERSION, "GearedPagination"));
-  },
-};
-
-export const GearedPagination = Object.defineProperties(
-  GearedPaginationSeat,
-  Object.getOwnPropertyDescriptors(GearedPaginationMembers),
-) as typeof GearedPaginationSeat & typeof GearedPaginationMembers;
+  isTrails71,
+  deprecator,
+});
 
 export { Controller } from "./controller.js";
 export { Cursor } from "./cursor.js";

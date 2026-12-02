@@ -828,14 +828,16 @@
     }
   },
   "addressable": {
-    "rows": 4,
+    "rows": 6,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "unicode-normalization.ts::UnicodeNormalization": "Addressable::UnicodeNormalization",
       "uri.ts::URI": "Addressable::URI",
       "uri.ts::URI.CharacterClasses": "Addressable::URI::CharacterClasses",
       "uri.ts::URI.CharacterClassesRegexps": "Addressable::URI::CharacterClassesRegexps",
-      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError"
+      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError",
+      "uri.ts::URI.NormalizeCharacterClasses": "Addressable::URI::NormalizeCharacterClasses"
     }
   },
   "arel": {

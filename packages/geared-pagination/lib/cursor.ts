@@ -7,9 +7,9 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 type Values = Record<string, unknown>;
 
 export class Cursor {
-  static fromParam(key: string | null | undefined): Cursor {
+  static fromParam(key: string | null | undefined): Cursor | null {
     try {
-      return isPresent(key) ? (this.decode(key!) ?? new this()) : new this();
+      return isPresent(key) ? this.decode(key!) : new this();
     } catch (error) {
       if (error instanceof ArgumentError || error instanceof SyntaxError) return new this();
       throw error;

@@ -1,6 +1,7 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
-import { GearedPagination } from "./geared-pagination.js";
+import { deprecate } from "@blazetrails/activesupport";
+import { deprecator, isTrails71 } from "./geared-pagination.js";
 import type { PortionAtCursor } from "./portions/portion-at-cursor.js";
 import type { PortionAtOffset } from "./portions/portion-at-offset.js";
 import type { Recordset } from "./recordset.js";
@@ -56,13 +57,18 @@ export class Page {
   }
 
   nextNumber(): Promise<string> | number {
-    GearedPagination.deprecator().warn("next_number is deprecated (use #next_param instead)");
     return this.nextParam();
   }
 
   cacheKey(): string {
     return `page/${this.portion.cacheKey()}`;
   }
+}
+
+if (isTrails71()) {
+  deprecate.call(Page, { nextNumber: "use #next_param instead", deprecator: deprecator() });
+} else {
+  deprecate.call(Page, { nextNumber: "use #next_param instead" });
 }
 
 GearedPaginationSeat.Page = Page;
