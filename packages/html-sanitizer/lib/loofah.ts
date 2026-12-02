@@ -16,6 +16,7 @@ import type { Helpers } from "./loofah/helpers.js";
 import { Document as XmlDocument } from "./loofah/xml/document.js";
 import { DocumentFragment as XmlDocumentFragment } from "./loofah/xml/document-fragment.js";
 interface LoofahModule {
+  isHtml5Support(): boolean;
   Scrubber: typeof Scrubber;
   ScrubberNotFound: typeof ScrubberNotFound;
   Elements: typeof Elements;
@@ -31,7 +32,6 @@ interface LoofahModule {
   HtmlDocumentBehavior: typeof HtmlDocumentBehavior;
   HtmlFragmentBehavior: typeof HtmlFragmentBehavior;
   Scrubbers: typeof Scrubbers;
-  isHtml5Support(): boolean;
   html4Fragment(string: string): Html5DocumentFragment;
   html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment;
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment;
@@ -43,6 +43,10 @@ interface LoofahModule {
 }
 
 export const Loofah: LoofahModule = {
+  isHtml5Support(): boolean {
+    return usesGumbo();
+  },
+
   Scrubber,
   ScrubberNotFound,
   Elements,
@@ -52,10 +56,6 @@ export const Loofah: LoofahModule = {
   ScrubBehavior,
   HtmlDocumentBehavior,
   HtmlFragmentBehavior,
-
-  isHtml5Support(): boolean {
-    return usesGumbo();
-  },
   Scrubbers,
   XML: { Document: XmlDocument, DocumentFragment: XmlDocumentFragment },
 

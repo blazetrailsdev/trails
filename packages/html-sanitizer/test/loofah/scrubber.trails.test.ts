@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import type { NodeSet } from "@blazetrails/nokogiri";
+
 import { Loofah } from "../../lib/loofah.js";
 
 describe("Loofah::Scrubber#append_attribute", () => {
@@ -61,11 +63,9 @@ describe("Loofah::HTML5 (trails)", () => {
 
   test("a node and a node set of a Loofah document answer scrub!", () => {
     const fragment = Loofah.html5Fragment("<div><script>x</script></div><p>ok</p>");
-    const scrubbed = (fragment.children as never as { scrubBang(s: unknown): unknown }).scrubBang(
-      "prune",
-    );
+    const children = fragment.children as NodeSet & { scrubBang(scrubber: unknown): NodeSet };
 
-    expect(scrubbed).toBeInstanceOf(Object);
+    expect(children.scrubBang("prune")).toBe(children);
     expect(fragment.toString()).toBe("<div></div><p>ok</p>");
   });
 

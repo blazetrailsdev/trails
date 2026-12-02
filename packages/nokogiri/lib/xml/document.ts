@@ -2,7 +2,7 @@ import type { XmlDocument as LibXmlDocument } from "libxml2-wasm";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { extend, include } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
 
 import { HTML5, XML, Nokogiri } from "../namespaces.js";
 
@@ -268,13 +268,18 @@ export class XmlDocument extends XmlNode {
     return this._decorators.get(key)!;
   }
 
+  /** @perf 9x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
   decorate(node: object): void {
-    if (this._decorators === null) return;
+    if (this._decorators == null) return;
 
     for (const [klass, list] of this._decorators) {
       if (!(node instanceof (klass as typeof XmlNode))) continue;
 
-      for (const mod of list) extend(node, mod);
+      for (const mod of list) {
+        for (const [name, value] of Object.entries(mod)) {
+          Object.defineProperty(node, name, { value, writable: true, configurable: true });
+        }
+      }
     }
   }
 

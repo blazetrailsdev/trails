@@ -1,6 +1,5 @@
 import { defaultTreeAdapter, html, parse, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { extend } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
@@ -8,6 +7,7 @@ import { childNodes, Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
+import { XmlDocument } from "../xml/document.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
@@ -19,6 +19,8 @@ export const QuirksMode = {
 
 export class Document extends Node {
   declare document: Document;
+  declare decorators: XmlDocument["decorators"];
+  declare decorate: XmlDocument["decorate"];
 
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = ["//"];
   static readonly NCNAME_START_CHAR = "A-Za-z_";
@@ -32,7 +34,6 @@ export class Document extends Node {
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
-  private _decorators: Map<unknown, object[]> | null = null;
 
   constructor(_node: Parse5Document = defaultTreeAdapter.createDocument()) {
     super(_node as never);
@@ -125,22 +126,6 @@ export class Document extends Node {
     return elm;
   }
 
-  decorators(key: unknown): object[] {
-    this._decorators ??= new Map();
-    if (!this._decorators.has(key)) this._decorators.set(key, []);
-    return this._decorators.get(key)!;
-  }
-
-  decorate(node: object): void {
-    if (this._decorators == null) return;
-
-    for (const [klass, list] of this._decorators) {
-      if (!(node instanceof (klass as typeof Node))) continue;
-
-      for (const mod of list) extend(node, mod);
-    }
-  }
-
   fragment(markup: string | null = null): DocumentFragment {
     return new DocumentFragment(this, markup);
   }
@@ -163,6 +148,9 @@ export class Document extends Node {
     return XPathVisitor.DoctypeConfig.HTML5;
   }
 }
+
+Document.prototype.decorators = XmlDocument.prototype.decorators;
+Document.prototype.decorate = XmlDocument.prototype.decorate;
 
 HTML5.Document = Document;
 HTML5.QuirksMode = QuirksMode;

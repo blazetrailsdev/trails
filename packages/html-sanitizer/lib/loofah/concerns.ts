@@ -9,6 +9,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
 import type { Loofah } from "../loofah.js";
 import { Scrubber, ScrubberNotFound } from "./scrubber.js";
@@ -101,12 +102,14 @@ export const HtmlFragmentBehavior = {
     ): Html5DocumentFragment {
       const doc = new (this.documentKlass())();
 
-      encoding ??= "UTF-8";
+      encoding ??=
+        typeof tags === "string" || tags instanceof Uint8Array ? rbObjEncoding(tags).name : "UTF-8";
       doc.encoding = encoding;
 
       return new this(doc, tags);
     },
 
+    /** @missingRailsCall == — CONVERGEABLE loofah-html4-document-and-fragment */
     documentKlass(this: HtmlFragmentClass): typeof Html5Document {
       if (Object.hasOwn(this, "_documentKlass")) return this._documentKlass!;
 
