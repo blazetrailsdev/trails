@@ -237,7 +237,7 @@ describe("HasAndBelongsToManyAssociationsTest", () => {
   });
 
   it.skip("marshal dump", () => {
-    // PERMANENT-SKIP: Ruby-only (see scripts/api-compare/unported-files.ts) — marshal
+    // PERMANENT-SKIP: Ruby-only (see packages/parity/lib/api-compare/unported-files.ts) — marshal
   });
 
   it("should property quote string primary keys", async () => {

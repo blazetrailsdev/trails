@@ -41,8 +41,8 @@ TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths | jq -c "$only")
 LOCKFILE_PATH="$PWD/vendor/sources.lock.json"
 export LIB_PATHS_JSON LIB_ENTRY_FILES_JSON LIB_EXTRA_PATHS_JSON TEST_PATHS_JSON LOCKFILE_PATH
 
-api='pnpm exec tsx scripts/api-compare'
-tests='pnpm exec tsx scripts/test-compare'
+api='pnpm exec tsx packages/parity/lib/api-compare'
+tests='pnpm exec tsx packages/parity/lib/test-compare'
 unscoped_reasons=(
   "inlined: takes no --package; reads the pairs the scoped compare wrote"
   "reasons: takes no --package; reads committed @missingRailsCall tags and baseline reasons"
@@ -50,15 +50,15 @@ unscoped_reasons=(
 )
 unscoped=$(
   cat <<SPEC
-reasons: pnpm exec tsx scripts/api-compare/lint-missing-rails-call-reasons.ts
-legacy: pnpm exec tsx scripts/parity/lint-legacy-script-names.ts
+reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
+legacy: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts
 SPEC
 )
 scoped=$(
   cat <<SPEC
 ts-api: $api/extract-ts-api.ts --package $pkg
-ruby-api: cd scripts/api-compare && API_COMPARE_FORCE=1 ruby extract-ruby-api.rb
-ruby-tests: cd scripts/test-compare && ruby extract-ruby-tests.rb
+ruby-api: cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 ruby extract-ruby-api.rb
+ruby-tests: cd packages/parity/lib/test-compare && ruby extract-ruby-tests.rb
 compare after ts-api,ruby-api: $api/compare.ts --package $pkg && $api/compare.ts --privates --package $pkg && $api/compare.ts --calls --package $pkg
 extra-tags after compare: $api/extra-surface.ts --package $pkg
 extra-ratchet after compare: $api/lint-extra-surface-ratchet.ts --package $pkg
@@ -77,7 +77,7 @@ parents after compare: $api/lint-ambiguous-parents.ts --package $pkg
 inlined after compare: $api/lint-inlined-from.ts
 class-paths after compare: $api/class-paths.ts --check --package $pkg
 privates-manifest after ruby-api: pnpm exec tsx scripts/build-rails-privates-manifest.ts --package $pkg
-rails-private after privates-manifest: pnpm exec eslint --no-inline-config --no-error-on-unmatched-pattern --config eslint/rails-private-jsdoc.config.mjs $src
+rails-private after privates-manifest: pnpm exec eslint --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs $src
 detached-jsdoc: $api/lint-detached-jsdoc-tags.ts --package $pkg
 test-compare after ruby-tests: $tests/extract-ts-tests.ts --package $pkg && $tests/compare.ts --package $pkg --gates
 assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --package $pkg

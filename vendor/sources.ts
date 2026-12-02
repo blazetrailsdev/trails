@@ -91,7 +91,7 @@ export interface UpstreamSource {
 }
 
 /**
- * Package names mirror scripts/api-compare/config.ts PACKAGES exactly,
+ * Package names mirror packages/parity/lib/api-compare/config.ts PACKAGES exactly,
  * including the trails-side rename `trailties` (← railties) and the
  * actionpack split into `actiondispatch` / `actioncontroller` /
  * `abstractcontroller` — each pointing at a distinct lib subdir so
@@ -645,7 +645,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         // The gem's surface is implemented in C, so the Ruby extractor sees
         // almost nothing. Measured by RFC 0088-date-gem-port's
         // `date-c-source-extractor-decision` spike, running
-        // `scripts/api-compare/extract-ruby-api.rb` against this `libPath`:
+        // `packages/parity/lib/api-compare/extract-ruby-api.rb` against this `libPath`:
         // `date: 2 classes, 0 modules, 12 public methods (1 internal)` — all of
         // `lib/date.rb`'s `Date#infinite?` and the `:nodoc:` `Date::Infinity`,
         // against 2,805 lines of port. parity:api scores what matches there;
@@ -672,7 +672,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/minitest/minitest.git",
-      // The version scripts/parity/pipeline/schema/ruby/Gemfile.lock:32 pins.
+      // The version packages/parity/lib/pipeline/schema/ruby/Gemfile.lock:32 pins.
       // Move this ref when that pin moves, so the `gem/path.rb:LINE` citations
       // in activesupport/lib/testing/assertions.ts stay checkable.
       ref: "v6.0.0",
@@ -854,7 +854,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         // Keyed to the TS package it measures — `packages/ruby-compat/lib` —
         // not to the source name, because the test comparator maps a package
-        // key onto a TS src dir (scripts/test-compare/compare.ts pkgDirs).
+        // key onto a TS src dir (packages/parity/lib/test-compare/compare.ts pkgDirs).
         name: "ruby-compat",
         // The cited C lives at the repo root, which has no `libPath` shape;
         // `lib` is the Ruby-visible stdlib, and is what verifyPackages checks
@@ -867,7 +867,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         //
         // Scoped inside the extractor to the surface ruby-compat actually
         // ports (`RUBY_COMPAT_SPECS` in
-        // scripts/test-compare/extract-ruby-tests.rb). The narrowing is
+        // packages/parity/lib/test-compare/extract-ruby-tests.rb). The narrowing is
         // deliberate: all of `spec/ruby` is thousands of test names for
         // language and library surface ruby-compat has no port of, which would
         // drown the compare output.
@@ -901,13 +901,13 @@ export const SOURCES: readonly UpstreamSource[] = [
         // both sides and no mapping is needed.
         testPath: "spec/ruby",
         // Vendored as a read-anchor only, the way `date` above is. MRI's
-        // surface is C, so `scripts/api-compare/extract-ruby-api.rb` — which
+        // surface is C, so `packages/parity/lib/api-compare/extract-ruby-api.rb` — which
         // globs `**/*.rb` — extracts nothing from the files every citation
         // points at. `compareApi` stays off permanently; no later story flips
         // it.
         compareApi: false,
         apiExcludedReason:
-          "a port of Ruby itself, not of a gem: trails-only (see TS_ONLY_PACKAGES in scripts/api-compare/config.ts).",
+          "a port of Ruby itself, not of a gem: trails-only (see TS_ONLY_PACKAGES in packages/parity/lib/api-compare/config.ts).",
       },
     ],
   },
@@ -1540,7 +1540,7 @@ export function resolvePath(packageName: string, kind: "lib" | "test" = "lib"): 
 /**
  * Names of packages eligible for api-compare's PACKAGES list — every package
  * across all sources whose compareApi flag isn't explicitly set to false.
- * Wave 4: feeds scripts/api-compare/config.ts so PACKAGES becomes derived
+ * Wave 4: feeds packages/parity/lib/api-compare/config.ts so PACKAGES becomes derived
  * instead of a hand-maintained literal that drifts from SOURCES.
  */
 export function apiComparePackages(): string[] {
