@@ -3,13 +3,13 @@ import { Cursor } from "../lib/cursor.js";
 
 describe("GearedPagination::CursorTest", () => {
   it("from empty param", () => {
-    expect(Cursor.fromParam(null).pageNumber()).toBe(1);
-    expect(Cursor.fromParam(" ").pageNumber()).toBe(1);
+    expect(Cursor.fromParam(null)!.pageNumber()).toBe(1);
+    expect(Cursor.fromParam(" ")!.pageNumber()).toBe(1);
   });
 
   it("from an invalid param", () => {
-    expect(Cursor.fromParam("aGVsbG8K").pageNumber()).toBe(1);
-    expect(Cursor.fromParam("\\o/ not base64").pageNumber()).toBe(1);
+    expect(Cursor.fromParam("aGVsbG8K")!.pageNumber()).toBe(1);
+    expect(Cursor.fromParam("\\o/ not base64")!.pageNumber()).toBe(1);
   });
 
   it("decode", () => {

@@ -1,9 +1,6 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
-function toI(value: unknown): number {
-  if (typeof value === "number") return Math.trunc(value);
-  const n = parseInt(String(value), 10);
-  return Number.isNaN(n) ? 0 : n;
-}
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 
 export class Ratios {
   static readonly DEFAULTS = [15, 30, 50, 100];
@@ -11,8 +8,9 @@ export class Ratios {
   private ratios: number[];
 
   constructor(ratios: unknown = null) {
-    const value = ratios ?? Ratios.DEFAULTS;
-    this.ratios = (Array.isArray(value) ? value : [value]).map(toI);
+    this.ratios = rbFArray(ratios != null && ratios !== false ? ratios : Ratios.DEFAULTS).map(
+      (ratio) => Number(toI(ratio)),
+    );
   }
 
   get(pageNumber: number): number {

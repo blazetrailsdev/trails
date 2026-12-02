@@ -1,5 +1,6 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import type { Relation } from "@blazetrails/activerecord";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import { Cursor } from "./cursor.js";
 import { Order } from "./order.js";
 import { Page } from "./page.js";
@@ -66,13 +67,12 @@ export class Recordset {
 
   /** @internal */
   private pageNumberFrom(param: unknown): number {
-    const i = parseInt(String(param ?? ""), 10) || 0;
-    return i > 0 ? i : 1;
+    return Number(toI(param)) > 0 ? Number(toI(param)) : 1;
   }
 
   /** @internal */
   private cursorFrom(param: unknown): Cursor {
-    return Cursor.fromParam(param as string | null);
+    return Cursor.fromParam(param as string | null) as Cursor;
   }
 }
 

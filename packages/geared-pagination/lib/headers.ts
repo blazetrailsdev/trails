@@ -1,9 +1,10 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { URI } from "@blazetrails/addressable";
+import { update } from "@blazetrails/ruby-compat/hash";
 import type { Page } from "./page.js";
 
 interface HeadersController {
-  headers: Record<string, unknown> | { update?(h: object): unknown };
+  headers: Map<string, string> | Record<string, string>;
   request: { url: string; format(): { isJson?(): boolean } | null | undefined };
 }
 
@@ -20,10 +21,7 @@ export class Headers {
 
   async apply(): Promise<void> {
     if (this.isApplicable()) {
-      const headers = await this.headers();
-      const target = this.controller.headers as { update?(h: object): unknown };
-      if (typeof target.update === "function") target.update(headers);
-      else Object.assign(target, headers);
+      update(this.controller.headers as Map<string, string>, await this.headers());
     }
   }
 
