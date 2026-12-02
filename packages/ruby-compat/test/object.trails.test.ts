@@ -801,6 +801,36 @@ describe("rbFSend", () => {
   });
 });
 
+describe("rbFSend to an accessor reader", () => {
+  it("serves a repeated reader send, and still reads an own property over it", () => {
+    class Book {
+      get title(): string {
+        return "inherited";
+      }
+    }
+    const book = new Book();
+    expect(rbFSend(book, "title")).toBe("inherited");
+    expect(rbFSend(book, "title")).toBe("inherited");
+    const own = Object.defineProperty(new Book(), "title", { value: "own" });
+    expect(rbFSend(own, "title")).toBe("own");
+    expect(() => rbFSend(book, "title", 1)).toThrow(/wrong number of arguments/);
+  });
+
+  it("reads the reader a later define_method seats", () => {
+    class Book {
+      get title(): string {
+        return "first";
+      }
+    }
+    class Novel extends Book {}
+    const novel = new Novel();
+    expect(rbFSend(novel, "title")).toBe("first");
+    expect(rbFSend(novel, "title")).toBe("first");
+    rbModDefineMethod(Novel, "title", { get: () => "second" });
+    expect(rbFSend(novel, "title")).toBe("second");
+  });
+});
+
 describe("rbProcCall", () => {
   it("applies a proc to the arguments", () => {
     expect(rbProcCall((a: number, b: number) => a + b, 1, 2)).toBe(3);
@@ -979,6 +1009,18 @@ describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
 });
 
 describe("rbObjIsKindOf", () => {
+  it("answers an instance of a class whose Symbol.hasInstance asks rbObjIsKindOf", () => {
+    class Hooked {
+      static [Symbol.hasInstance](other: unknown): boolean {
+        return rbObjIsKindOf(other, this);
+      }
+    }
+    class Sub extends Hooked {}
+    expect(rbObjIsKindOf(new Sub(), Hooked)).toBe(true);
+    expect(rbObjIsKindOf({}, Hooked)).toBe(false);
+    expect(rbObjClass(new Sub())).toBe(Sub);
+  });
+
   it("answers through the class, its superclasses and its included modules", () => {
     class Base {}
     class Sub extends Base {}
@@ -1285,6 +1327,19 @@ describe("isNil", () => {
     expect(isNil("")).toBe(false);
     expect(isNil(false)).toBe(false);
     expect(isNil({})).toBe(false);
+  });
+
+  it("is false for an instance whose class defines no nil?", () => {
+    expect(isNil(new (class {})())).toBe(false);
+    expect(
+      isNil(
+        new (class {
+          isNil(): boolean {
+            return true;
+          }
+        })(),
+      ),
+    ).toBe(true);
   });
 
   it("answers through the receiver's own nil?", () => {
