@@ -65,7 +65,6 @@ export interface MissingTable {
 export function missingTables(
   models: readonly ModelTable[],
   schema: Readonly<Record<string, unknown>>,
-  rootNames: ReadonlySet<string> = new Set(["Base"]),
   scopes?: SchemaScopes,
 ): MissingTable[] {
   const byName = new Map<string, ModelTable>();
@@ -85,10 +84,8 @@ export function missingTables(
     if (m.abstract || m.optedOut) continue;
     const base = baseClassOf(m, parentOf);
     const rooted =
-      base.superKey === undefined
-        ? base.superName !== undefined && rootNames.has(base.superName)
-        : isActiveRecordBaseFile(classKeyFile(base.superKey));
-    if (base.superName && !parentOf(base) && !rooted) continue;
+      base.superKey !== undefined && isActiveRecordBaseFile(classKeyFile(base.superKey));
+    if (!parentOf(base) && !rooted) continue;
     if (base !== m && base.optedOut) continue;
     if (m.dynamicTableName || base.dynamicTableName) continue;
     const tableName = m.tableName ?? base.tableName ?? pluralize(underscore(base.className));

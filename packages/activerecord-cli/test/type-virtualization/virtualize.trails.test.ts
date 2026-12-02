@@ -1159,13 +1159,28 @@ describe("virtualize — idempotence", () => {
   });
 });
 
+const ACTIVE_RECORD_BASE_KEY = "/node_modules/@blazetrails/activerecord/dist/base.d.ts#Base";
+
 describe("virtualize — missingTables", () => {
   const schema = { posts: { title: "string" } };
   const missing = (...files: string[]): string[] => {
     const models: ModelTable[] = [];
+    const fileName = (i: number): string => (i === 0 ? "m.ts" : `m${i}.ts`);
+    const modelSuperKeys = new Map<string, string>();
+    files.forEach((src, i) => {
+      for (const [, name, parent] of src.matchAll(/class (\w+) extends (\w+)/g)) {
+        const declared = files.findIndex((other) => other.includes(`class ${parent} `));
+        const parentFile = declared === -1 ? "elsewhere.ts" : fileName(declared);
+        modelSuperKeys.set(
+          `${fileName(i)}#${name}`,
+          parent === "Base" ? ACTIVE_RECORD_BASE_KEY : `${parentFile}#${parent}`,
+        );
+      }
+    });
     files.forEach((src, i) =>
-      virtualize(src, i === 0 ? "m.ts" : `m${i}.ts`, {
+      virtualize(src, fileName(i), {
         baseNames: ["Base", "ApplicationRecord", "Article", "Post"],
+        modelSuperKeys,
         schemaColumnsByTable: schema,
         onModel: (m) => models.push(m),
       }),
@@ -1376,9 +1391,9 @@ describe("schema scopes and non-model bases", () => {
       model("PullRequest", "StatsSyncRecord"),
       model("WorkflowRun", "StatsSyncRecord"),
     ];
-    expect(
-      missingTables(models, { workflow_runs: {} }, undefined, scoped).map((m) => m.className),
-    ).toEqual(["WorkflowRun"]);
+    expect(missingTables(models, { workflow_runs: {} }, scoped).map((m) => m.className)).toEqual([
+      "WorkflowRun",
+    ]);
   });
 });
 
@@ -1386,6 +1401,7 @@ test("scopes each of two same-named models by its own superclass", () => {
   const model = (superName: string, fileName: string) => ({
     className: "PullRequest",
     superName,
+    superKey: ACTIVE_RECORD_BASE_KEY,
     dynamicTableName: false,
     abstract: false,
     optedOut: false,
@@ -1393,9 +1409,7 @@ test("scopes each of two same-named models by its own superclass", () => {
   });
   const models = [model("Stats", "a.ts"), model("StatsSyncRecord", "b.ts")];
   const scopes = new Map([["StatsSyncRecord", { pull_requests: {} }]]);
-  expect(
-    missingTables(models, {}, new Set(["Base", "Stats"]), scopes).map((m) => m.fileName),
-  ).toEqual(["a.ts"]);
+  expect(missingTables(models, {}, scopes).map((m) => m.fileName)).toEqual(["a.ts"]);
 });
 
 test("resolves same-named intermediates to their own parents by class identity", () => {
@@ -1421,11 +1435,7 @@ test("resolves same-named intermediates to their own parents by class identity",
     model("PullRequest", "stats/pull-request.ts", "Record", "stats/record.ts#Record"),
   ];
   const scopes = new Map([["StatsSyncRecord", { pull_requests: {} }]]);
-  expect(
-    missingTables(models, {}, new Set(["Base", "Hub", "StatsSyncRecord"]), scopes).map(
-      (m) => m.fileName,
-    ),
-  ).toEqual(["hub/pull-request.ts"]);
+  expect(missingTables(models, {}, scopes).map((m) => m.fileName)).toEqual(["hub/pull-request.ts"]);
 });
 
 describe("virtualize — constructor", () => {

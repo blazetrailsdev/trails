@@ -164,44 +164,22 @@ const models = new Map<
   { source: string; context: string; text: string; deltas: readonly LineDelta[]; error?: string }
 >();
 
-/**
- * The models under `app/models/`, by class name, and the classes a model can
- * extend: `Base` and every class there that descends from it. `trails-tsc`
- * asks its checker; the playground reads the `extends` clauses.
- */
-function modelClasses(files: Record<string, string>): {
-  modelKeys: Set<string>;
-  registry: Map<string, string>;
-} {
-  const parents = new Map<string, [parent: string, path: string]>();
-  for (const [path, text] of Object.entries(files)) {
-    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
-    for (const m of text.matchAll(/\bclass\s+([\w$]+)\s+extends\s+([\w$.]+)/gu)) {
-      parents.set(m[1], [m[2].split(".").at(-1)!, path]);
-    }
-  }
-  const names = new Set(["Base"]);
-  const registry = new Map<string, string>();
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [name, [parent, path]] of parents) {
-      if (!names.has(parent) || names.has(name)) continue;
-      names.add(name);
-      registry.set(name, path);
-      grew = true;
-    }
-  }
-  const modelKeys = new Set([...registry].map(([name, path]) => `${path}#${name}`));
-  return { modelKeys, registry };
-}
+const modules: Parameters<typeof modelTypes.collectImportedBaseDescendants>[2] = new Map();
 
 function virtualizeModels(files: Record<string, string>, out: Record<string, string>): void {
-  const { modelKeys, registry } = modelClasses(files);
-  const schema = files[SCHEMA] ?? "";
-  const context = `${schema}\0${[...registry].join("\0")}`;
-  let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  const sources = new Map<string, string>();
   for (const [path, text] of Object.entries(files)) {
-    if (!path.startsWith(MODELS) || !path.endsWith(".ts")) continue;
+    if (path.startsWith(MODELS) && path.endsWith(".ts")) sources.set(path, text);
+  }
+  const { modelKeys, modelRegistry: registry } = modelTypes.collectImportedBaseDescendants(
+    ts,
+    sources,
+    modules,
+  );
+  const schema = files[SCHEMA] ?? "";
+  const context = `${schema}\0${[...modelKeys].join("\0")}\0${[...registry].join("\0")}`;
+  let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  for (const [path, text] of sources) {
     let model = models.get(path);
     if (model?.source !== text || model.context !== context) {
       try {

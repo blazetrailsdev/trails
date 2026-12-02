@@ -292,7 +292,6 @@ export function missingTableReporter(
       for (const { className, tableName, fileName } of missingTables(
         [...models.values()],
         schema ?? {},
-        undefined,
         scopes,
       )) {
         process.stderr.write(
@@ -339,11 +338,15 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
-  const superKeys =
-    configPath === undefined ? undefined : collectBaseDescendants(configPath).superKeys;
-  const { text: virtualized } = virtualize(text, resolved, {
+  const { modelFiles, superKeys } =
+    configPath === undefined
+      ? { modelFiles: new Set<string>(), superKeys: new Map<string, string>() }
+      : collectBaseDescendants(configPath);
+  const real = fs.realpathSync(resolved);
+  const fileName = [...modelFiles].find((file) => fs.realpathSync(file) === real) ?? resolved;
+  const { text: virtualized } = virtualize(text, fileName, {
     isModelClass: (cls) =>
-      cls.name !== undefined && superKeys?.has(classKey(resolved, cls.name.text)) === true,
+      cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text)),
     modelSuperKeys: superKeys,
     schemaColumnsByTable,
     schemaScopes,

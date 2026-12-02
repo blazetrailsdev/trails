@@ -304,8 +304,25 @@ function buildAssociationTargets(
   return targets;
 }
 
+const ACTIVE_RECORD_BASE_SPECIFIER = /(?:^@blazetrails\/activerecord|\/lib\/(?:base|index)\.js)$/;
+
+function activeRecordBaseNames(sf: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteralLikeNode(stmt.moduleSpecifier))
+      continue;
+    if (!ACTIVE_RECORD_BASE_SPECIFIER.test(stmt.moduleSpecifier.text)) continue;
+    const bindings = stmt.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const el of bindings.elements) {
+      if ((el.propertyName ?? el.name).text === "Base") names.add(el.name.text);
+    }
+  }
+  return names;
+}
+
 function collectModelClassNodes(sf: ts.SourceFile): Set<ts.ClassDeclaration> {
-  const rootNames = new Set(["Base"]);
+  const rootNames = activeRecordBaseNames(sf);
   const memo = new Map<ts.ClassDeclaration, boolean>();
   const all: ts.ClassDeclaration[] = [];
   const collect = (node: ts.Node): void => {
@@ -323,12 +340,8 @@ function collectModelClassNodes(sf: ts.SourceFile): Set<ts.ClassDeclaration> {
       for (const t of hc.types) {
         const expr = t.expression;
         if (!ts.isIdentifier(expr)) continue;
-        if (rootNames.has(expr.text)) {
-          memo.set(cls, true);
-          return true;
-        }
         const parent = resolveLexicalClass(cls, expr.text);
-        if (parent && isBaseDescendant(parent)) {
+        if (parent ? isBaseDescendant(parent) : rootNames.has(expr.text)) {
           memo.set(cls, true);
           return true;
         }

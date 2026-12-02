@@ -25,7 +25,7 @@ function symKey(sym: Symbol, project: Project): string {
   for (const handle of sym.declarations) {
     const decl = handle.resolve(project);
     if (decl && ts.isClassDeclaration(decl))
-      return classKey(decl.getSourceFile().fileName, sym.name);
+      return classKey(decl.getSourceFile().fileName, decl.name?.text ?? sym.name);
   }
   return classKey("", sym.name);
 }

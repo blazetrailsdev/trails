@@ -89,12 +89,19 @@ describe("collectBaseDescendants", () => {
       `import { Hub } from "./base.js";\nexport class Record extends Hub {}\nexport class A extends Record {}\n`,
     );
     write(
+      "default.ts",
+      `import { Hub } from "./base.js";\nexport default class Post extends Hub {}\n`,
+    );
+    write(
       "b.ts",
       `import { Stats } from "./base.js";\nexport class Record extends Stats {}\nexport class B extends Record {}\n`,
     );
     const { superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
     const file = (f: string) => path.join(dir, f);
     expect(superKeys.get(classKey(file("a.ts"), "Record"))).toBe(classKey(file("base.ts"), "Hub"));
+    expect(superKeys.get(classKey(file("default.ts"), "Post"))).toBe(
+      classKey(file("base.ts"), "Hub"),
+    );
     expect(superKeys.get(classKey(file("b.ts"), "Record"))).toBe(
       classKey(file("base.ts"), "Stats"),
     );

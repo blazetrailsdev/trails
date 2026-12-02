@@ -70,7 +70,7 @@ type RootArm<R, J> = R extends string
 
 type IncludeRootInJson<M> = M extends { constructor: { includeRootInJson: infer R } } ? R : false;
 
-type ClassRootArm<R, J> = [boolean] extends [R] ? J : [string] extends [R] ? J : RootArm<R, J>;
+type ClassRootArm<R, J> = [boolean | string] extends [R] ? J : RootArm<R, J>;
 
 type Rooted<M, O, J> = O extends { root: infer R }
   ? RootArm<R, J>

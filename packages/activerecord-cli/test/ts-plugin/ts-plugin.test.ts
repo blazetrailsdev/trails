@@ -235,6 +235,22 @@ describe("activerecord-cli ts-plugin registry", () => {
     expect(text).not.toContain("get name()");
   });
 
+  it("leaves a file whose only model is nested in a function unvirtualized", () => {
+    const files = new Map([
+      [
+        "/app/test/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport function build() {\n  class Post extends Base {}\n  return Post;\n}\n',
+      ],
+    ]);
+    const schema = {
+      path: "/app/db/schema.ts",
+      text: 'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+    };
+    const plugin = appModelsPlugin(ts, files, schema);
+    expect([...plugin.models]).toEqual([]);
+    expect(plugin.virtualize("/app/test/post.ts", files.get("/app/test/post.ts")!)).toBe(null);
+  });
+
   it("keeps both files when two declare a model class of the same name", () => {
     const files = new Map([
       [

@@ -25,6 +25,16 @@ class NamedRootPost extends Post {
   declare ["constructor"]: typeof NamedRootPost;
 }
 
+class WideRootPost extends Post {
+  static override includeRootInJson: string = "entry";
+  declare ["constructor"]: typeof WideRootPost;
+}
+
+class MaybeRootPost extends Post {
+  static override includeRootInJson: boolean = true;
+  declare ["constructor"]: typeof MaybeRootPost;
+}
+
 describe("typed serializableHash", () => {
   it("types only: without as const", () => {
     expectTypeOf((post: Post) => {
@@ -117,6 +127,17 @@ describe("typed asJson", () => {
       expectTypeOf(rooted.asJson({ only: ["id"], root: "post" })).toExtend<{
         post: { id: number };
       }>();
+    }).toBeFunction();
+  });
+
+  it("types a class flag declared string or boolean as an explicit root: of that type", () => {
+    expectTypeOf((wide: WideRootPost, maybe: MaybeRootPost) => {
+      expectTypeOf(wide.asJson({ only: ["id"] })).toExtend<Record<string, { id: number }>>();
+      expectTypeOf(wide.asJson({ only: ["id"] })).not.toExtend<{ id: number }>();
+      expectTypeOf(maybe.asJson({ only: ["id"] })).toExtend<
+        { id: number } | Record<string, { id: number }>
+      >();
+      expectTypeOf(maybe.asJson({ only: ["id"] })).not.toExtend<{ id: number }>();
     }).toBeFunction();
   });
 
