@@ -245,6 +245,18 @@ try {
     "a type error in a view is a warning on the view's own line, and the app keeps running",
   );
 
+  await type(view.replace("<h1>Edited posts</h1>", "<h1><%= posts.length %</h1>"));
+  await page
+    .locator("#problems button:not(.warning)", { hasText: "Line 3: Type expected." })
+    .waitFor({ timeout: 60_000 });
+  await page.locator("#tree .file.broken", { hasText: "index.html.tse" }).waitFor();
+  await page.locator("#code .squiggly-error").first().waitFor();
+  await see("body", "/app/views/posts/index.html.tse:3:24 does not compile: Type expected.");
+  await type(view);
+  await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+  await see("h1", "Edited posts");
+  console.log("a syntax error in a view names its line in the editor and on the error page");
+
   await page.locator("#tree .file", { hasText: "_form.html.tse" }).first().click();
   await page.locator("#editor-path", { hasText: "_form.html.tse" }).waitFor();
   if (await page.locator("#problems").isVisible()) {
