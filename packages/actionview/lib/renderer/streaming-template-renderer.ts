@@ -87,7 +87,8 @@ export class StreamingTemplateRenderer extends TemplateRenderer<
     locals: Record<string, unknown>,
   ): Promise<void> {
     const output = new StreamingBuffer(buffer);
-    const yielder = (...name: unknown[]) => view._layoutFor!(...name);
+    const yielder = (...name: unknown[]) =>
+      view._layoutFor(...(name as Parameters<ViewContext["_layoutFor"]>));
 
     await Notifications.instrument(
       "render_template.action_view",
@@ -103,7 +104,7 @@ export class StreamingTemplateRenderer extends TemplateRenderer<
           if (layout) {
             await layout.render(view, locals, output, {}, yielder);
           } else {
-            output.safeConcat(await view._layoutFor!());
+            output.safeConcat(await view._layoutFor());
           }
         });
 

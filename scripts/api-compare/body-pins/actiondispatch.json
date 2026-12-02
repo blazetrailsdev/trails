@@ -1124,8 +1124,6 @@
 {"package":"actiondispatch","rubyFile":"routing/redirection.rb","rubyName":"redirect","digest":"12a51ae140da4f0c","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/redirection.rb","rubyName":"redirect?","digest":"357b923f2251ef17","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/redirection.rb","rubyName":"relative_path?","digest":"f3434d2539cc1d66","ref":"v8.0.2"},
-{"package":"actiondispatch","rubyFile":"routing/route_set.rb","rubyName":"_routes_context","digest":"832c7b33610d2135","ref":"v8.0.2"},
-{"package":"actiondispatch","rubyFile":"routing/route_set.rb","rubyName":"_with_routes","digest":"d31426cbc8e78639","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/route_set.rb","rubyName":"add","digest":"631161652f729caa","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/route_set.rb","rubyName":"add_polymorphic_mapping","digest":"669fd68d1225c75b","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/route_set.rb","rubyName":"add_route","digest":"6f3ab5434102f8c0","ref":"v8.0.2"},

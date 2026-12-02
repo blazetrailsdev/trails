@@ -6,7 +6,7 @@ import { LookupContext } from "../../lib/lookup-context.js";
 import { MissingTemplate } from "../../lib/template/error.js";
 import type { RenderableTemplate, ViewContext } from "../../lib/renderer/abstract-renderer.js";
 
-const ctx: ViewContext = { viewRenderer: { cacheHits: {} } };
+const ctx = { viewRenderer: { cacheHits: {} } } as unknown as ViewContext;
 
 function fakeTemplate(body: string): RenderableTemplate {
   return { identifier: "fake", format: ":html", render: vi.fn().mockReturnValue(body) };
@@ -62,11 +62,11 @@ describe("TemplateRenderer _layout_for blocks", () => {
 
   it("renders the template and the layout with a view._layout_for block (template_renderer.rb:66,77)", async () => {
     const layoutFor = vi.fn((...name: unknown[]) => `<${name.join(",")}>`);
-    const view: ViewContext = {
+    const view = {
       viewRenderer: { cacheHits: {} },
       _layoutFor: layoutFor,
       viewFlow: { set: () => {} },
-    };
+    } as unknown as ViewContext;
     const template: RenderableTemplate = {
       identifier: "t",
       format: ":html",

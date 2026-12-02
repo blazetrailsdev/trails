@@ -2,6 +2,7 @@ import { constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Concern, extend, include } from "@blazetrails/activesupport";
 import { UrlFor as RoutingUrlFor } from "../action-dispatch/routing/url-for.js";
+import type { RouteSet } from "../action-dispatch/routing/route-set.js";
 import { AbstractController } from "../namespaces.js";
 
 export interface NamedRoutesLike {
@@ -14,12 +15,12 @@ export interface RouteSetLike {
 }
 
 interface UrlForClass {
-  readonly _routes: RouteSetLike | null;
+  readonly _routes: RouteSet | null;
   _actionMethodCache?: ReadonlySet<string>;
 }
 
 export const ClassMethods = {
-  get _routes(): RouteSetLike | null {
+  get _routes(): RouteSet | null {
     return null;
   },
 

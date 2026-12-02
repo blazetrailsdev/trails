@@ -20,22 +20,19 @@ describe("_returningColumnsForInsert memoization", () => {
       static tableName = "topics";
     }
     class Child extends Parent {}
-    const sentinel = ["LEAKED_FROM_BASE"];
-    (
-      Parent as unknown as { _returningColumnsForInsertCache?: string[] }
-    )._returningColumnsForInsertCache = sentinel;
-
-    const connection = {
-      databaseVersion: null,
-      isReturnValueAfterInsert: (column: { name: string }) => column.name === "id",
-    };
+    const parent = Parent as unknown as typeof schemaHost;
     const child = Child as unknown as typeof schemaHost;
+    const returning = (name: string) => ({
+      databaseVersion: null,
+      isReturnValueAfterInsert: (column: { name: string }) => column.name === name,
+    });
+    await Parent.loadSchema();
+    await Child.loadSchema();
 
-    expect(await child._returningColumnsForInsert(connection)).not.toEqual(sentinel);
-    expect(
-      (Parent as unknown as { _returningColumnsForInsertCache?: string[] })
-        ._returningColumnsForInsertCache,
-    ).toBe(sentinel);
+    const parentMemo = await parent._returningColumnsForInsert(returning("title"));
+
+    expect(await child._returningColumnsForInsert(returning("id"))).toEqual(["id"]);
+    expect(await parent._returningColumnsForInsert(returning("id"))).toBe(parentMemo);
   });
 
   it("computes the auto-populated filter only once per class", async () => {
@@ -97,15 +94,13 @@ describe("_returningColumnsForInsert memoization", () => {
     await sub._returningColumnsForInsert(connection);
     const afterSubMemo = calls;
     expect(afterSubMemo).toBeGreaterThan(0);
-    expect(Object.hasOwn(Reply, "_returningColumnsForInsertCache")).toBe(true);
     await sub._returningColumnsForInsert(connection);
     expect(calls).toBe(afterSubMemo);
 
     await schemaHost.resetColumnInformation();
     await Reply.loadSchema();
 
-    const memoized = await sub._returningColumnsForInsert(connection);
-    Reflect.deleteProperty(Reply, "_returningColumnsForInsertCache");
-    expect(memoized).toEqual(await sub._returningColumnsForInsert(connection));
+    await sub._returningColumnsForInsert(connection);
+    expect(calls).toBeGreaterThan(afterSubMemo);
   });
 });
