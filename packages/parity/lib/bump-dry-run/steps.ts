@@ -199,7 +199,7 @@ export function railsComparisonScripts(ciYml: string): string[] {
     .filter((l) => !l.trim().startsWith("#"))
     .join("\n");
   const found = job.match(
-    /(?:scripts|packages\/parity\/lib)\/[\w./-]+\.(?:ts|mjs|rb)|pnpm (?:mail:parsers|parity:[a-z:]+)|vitest run (?:scripts|packages\/parity\/lib)\/[\w-]+|eslint\/[\w.-]+\.mjs/g,
+    /(?:scripts|packages\/parity\/lib)\/[\w./-]+\.(?:ts|mjs|rb)|pnpm (?:mail:parsers|parity:[a-z:]+)|vitest run (?:scripts|packages\/parity\/lib)\/[\w-]+|(?:packages\/parity\/)?eslint\/[\w.-]+\.mjs/g,
   );
   return [...new Set((found ?? []).map((s) => s.replace(/^vitest run /, "")))].sort();
 }

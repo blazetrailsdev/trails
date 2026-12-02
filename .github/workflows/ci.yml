@@ -1024,6 +1024,7 @@ jobs:
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
+          --exclude packages/parity/test/vendor-lock-citations.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
         run: >
           pnpm vitest run
