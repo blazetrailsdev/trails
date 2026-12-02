@@ -1683,6 +1683,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
       # Blocking gate for trails-tsc's runtime unit tests. Deliberately plain:
       # no --coverage, so the v8 instrumentation that pegs a worker long enough
       # to trip vitest's `onTaskUpdate` worker-RPC timeout is absent, and
@@ -1729,6 +1731,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
       # trails-tsc is isolated in its own job: its watcher/build tests spawn
       # subprocesses and run heavy tsc compiles that, under v8 instrumentation,
       # peg a worker long enough to trip vitest's `onTaskUpdate` worker-RPC
@@ -2403,6 +2407,8 @@ jobs:
         run: pnpm --filter @blazetrails/website run docs:build
       - name: Check the home page hero's compiler errors
         run: pnpm --filter @blazetrails/example-homepage check:hero
+      - name: Check the home page example's generated OpenAPI document and client
+        run: pnpm --filter @blazetrails/example-homepage check:openapi
 
   rails-comparison:
     name: Rails API/Test Comparison
