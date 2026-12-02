@@ -1977,7 +1977,6 @@ interface DisplacedFrame {
   parent: DisplacedFrame | undefined;
 }
 
-let displacedFramesAdapter: AsyncContextAdapter | null = null;
 /**
  * The link each running displaced module method was reached from, per async
  * context: the frame MRI's `super` reads its position from
@@ -1985,6 +1984,7 @@ let displacedFramesAdapter: AsyncContextAdapter | null = null;
  * `null` holder is a copy reached through its own seat.
  */
 let displacedFramesContext: AsyncContext<DisplacedFrame> | null = null;
+let displacedFramesAdapter: AsyncContextAdapter | null = null;
 
 export type Extended<M extends object> = CallableMethods<M>;
 
