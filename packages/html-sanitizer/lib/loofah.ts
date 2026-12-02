@@ -1,9 +1,10 @@
-import { HTML5, type Html5DocumentFragment } from "@blazetrails/nokogiri";
+import { usesGumbo } from "@blazetrails/nokogiri";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { constSet } from "@blazetrails/ruby-compat/include";
 
-import { ScrubBehavior } from "./loofah/concerns.js";
+import { HtmlDocumentBehavior, HtmlFragmentBehavior, ScrubBehavior } from "./loofah/concerns.js";
 import { Elements } from "./loofah/elements.js";
+import { Document as Html5Document } from "./loofah/html5/document.js";
+import { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 import { LibxmlWorkarounds } from "./loofah/html5/libxml2-workarounds.js";
 import { SafeList } from "./loofah/html5/safelist.js";
 import { Scrub } from "./loofah/html5/scrub.js";
@@ -14,16 +15,24 @@ import type { Helpers } from "./loofah/helpers.js";
 import { Document as XmlDocument } from "./loofah/xml/document.js";
 import { DocumentFragment as XmlDocumentFragment } from "./loofah/xml/document-fragment.js";
 interface LoofahModule {
+  isHtml5Support(): boolean;
   Scrubber: typeof Scrubber;
   ScrubberNotFound: typeof ScrubberNotFound;
   Elements: typeof Elements;
-  HTML5: { SafeList: typeof SafeList; Scrub: typeof Scrub };
+  HTML5: {
+    SafeList: typeof SafeList;
+    Scrub: typeof Scrub;
+    Document: typeof Html5Document;
+    DocumentFragment: typeof Html5DocumentFragment;
+  };
   LibxmlWorkarounds: typeof LibxmlWorkarounds;
   MetaHelpers: typeof MetaHelpers;
   ScrubBehavior: typeof ScrubBehavior;
+  HtmlDocumentBehavior: typeof HtmlDocumentBehavior;
+  HtmlFragmentBehavior: typeof HtmlFragmentBehavior;
   Scrubbers: typeof Scrubbers;
   html4Fragment(string: string): Html5DocumentFragment;
-  html5Fragment(string: string): Html5DocumentFragment;
+  html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment;
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment;
   xmlFragment(tags: string | null): XmlDocumentFragment;
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
@@ -33,30 +42,33 @@ interface LoofahModule {
 }
 
 export const Loofah: LoofahModule = {
+  isHtml5Support(): boolean {
+    return usesGumbo();
+  },
+
   Scrubber,
   ScrubberNotFound,
   Elements,
-  HTML5: { SafeList, Scrub },
+  HTML5: { SafeList, Scrub, Document: Html5Document, DocumentFragment: Html5DocumentFragment },
   LibxmlWorkarounds,
   MetaHelpers,
   ScrubBehavior,
+  HtmlDocumentBehavior,
+  HtmlFragmentBehavior,
   Scrubbers,
   XML: { Document: XmlDocument, DocumentFragment: XmlDocumentFragment },
 
   /** @missingRailsCall parse — CONVERGEABLE html-sanitizer-parser-concerns */
   html4Fragment(string: string): Html5DocumentFragment {
-    return HTML5.DocumentFragment.parse(string);
+    return Loofah.HTML5.DocumentFragment.parse(string);
   },
 
-  html5Fragment(string: string): Html5DocumentFragment {
-    return HTML5.DocumentFragment.parse(string);
+  html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment {
+    return Loofah.HTML5.DocumentFragment.parse(...args);
   },
 
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment {
-    return ScrubBehavior.Node.scrubBang.call(
-      HTML5.DocumentFragment.parse(stringOrIo),
-      method,
-    ) as Html5DocumentFragment;
+    return Loofah.HTML5.DocumentFragment.parse(stringOrIo).scrubBang(method);
   },
 
   xmlFragment(tags: string | null): XmlDocumentFragment {
@@ -72,4 +84,10 @@ export const Loofah: LoofahModule = {
   },
 };
 
-constSet(TopLevel, "Loofah", Loofah);
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Loofah?: typeof Loofah;
+  }
+}
+
+TopLevel.Loofah = Loofah;

@@ -119,8 +119,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4264383,
-      "reason": "main measured 4258720 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 5663"
+      "value": 4482019,
+      "reason": "libxml2-wasm 0.7.2 (diagnostic levels, trails#11006) embeds its wasm as a binary string that esbuild escapes: its share is 1345947 and the bundle 4482019, while gzip fell to 1286998"
     },
     "gzip": {
       "value": 1319157,
