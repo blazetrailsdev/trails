@@ -60,6 +60,16 @@ describe("BuildCommand", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("exits on a failing check before the OpenAPI step", async () => {
+    typecheck.mockResolvedValueOnce({ diagnostics: [], exitStatus: 1, output: "" });
+    exit.mockImplementationOnce(() => {
+      throw new Error("exit");
+    });
+    await expect(perform({ check: true, openapi: "write" })).rejects.toThrow("exit");
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it("watches the views and re-checks each change in turn under --watch", async () => {
     await perform({ check: true, watch: true });
     expect(watchViews).toHaveBeenCalledOnce();
