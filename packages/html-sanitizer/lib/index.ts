@@ -8,7 +8,7 @@ export { ActionView } from "./rails-html-sanitizer.js";
 export { Crass } from "./crass.js";
 export { Loofah } from "./loofah.js";
 export { PermitScrubber, TargetScrubber, TextOnlyScrubber } from "./scrubbers.js";
-export { ScrubBehavior } from "./loofah/concerns.js";
+export { HtmlDocumentBehavior, HtmlFragmentBehavior, ScrubBehavior } from "./loofah/concerns.js";
 export { Elements } from "./loofah/elements.js";
 export { Scrub } from "./loofah/html5/scrub.js";
 export { MetaHelpers } from "./loofah/metahelpers.js";
@@ -28,5 +28,7 @@ export {
   Whitewash,
 } from "./loofah/scrubbers.js";
 export { ClassMethods, FullSanitizer, Helpers, SafeListSanitizer } from "./loofah/helpers.js";
+export { Document as Html5Document } from "./loofah/html5/document.js";
+export { DocumentFragment as Html5DocumentFragment } from "./loofah/html5/document-fragment.js";
 export { Document } from "./loofah/xml/document.js";
 export { DocumentFragment } from "./loofah/xml/document-fragment.js";
