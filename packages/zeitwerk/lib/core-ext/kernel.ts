@@ -92,7 +92,7 @@ export async function autoloadGet(cref: Cref): Promise<unknown> {
       continue;
     }
     const autoloadPath = cref.isAutoload();
-    if (autoloadPath == null) break;
+    if (autoloadPath == null || _requiring.has(autoloadPath)) break;
     const held = _held();
     const load = held.run([...(held.getStore() ?? []), cpath], async () => {
       await require(autoloadPath);
