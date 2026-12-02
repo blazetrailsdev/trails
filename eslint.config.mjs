@@ -1343,9 +1343,6 @@ export default defineConfig(
   //    truthy); `checksVoidReturn` catches an async callback / adapter override
   //    passed where a void return is expected; `checksSpreads` catches a
   //    Promise spread into an object.
-  //    Every other package runs it as `warn` (RFC 0269), counted by
-  //    `pnpm parity:promises` like the rules below; the `error` block follows
-  //    the `warn` one so it wins where both match.
   {
     files: ["packages/**/*.ts"],
     rules: {
