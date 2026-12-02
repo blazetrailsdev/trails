@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { Base } from "../../../lib/index.js";
 import { DisableJoinsAssociationScope } from "../../../lib/associations/disable-joins-association-scope.js";
@@ -21,10 +21,6 @@ describe("DisableJoinsAssociationScope", () => {
       origin_id: origin?.id ?? null,
       origin_type: origin ? "Member" : null,
     });
-
-  afterEach(() => {
-    Notifications.unsubscribeAll();
-  });
 
   it("scope(association) returns a sync Relation loadable via toArray", async () => {
     const author = await Author.create({ name: "A" });
