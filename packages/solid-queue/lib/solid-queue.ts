@@ -181,7 +181,7 @@ export const SolidQueue = {
     channel: string,
     options?: Record<string, unknown>,
     block?: (payload: Record<string, unknown>) => T,
-  ): T extends undefined ? void : T;
+  ): ReturnType<typeof Notifications.instrument<T>>;
 };
 
 mattrAccessor.call(SolidQueue, "logger", { default: SolidQueue.DEFAULT_LOGGER });
