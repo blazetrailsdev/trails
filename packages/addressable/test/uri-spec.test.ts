@@ -367,6 +367,123 @@ describe("when initialized from individual components", () => {
   });
 });
 
+describe("when initialized from frozen individual components", () => {
+  beforeEach(() => {
+    uri = new URI({
+      scheme: "http",
+      user: "user",
+      password: "password",
+      host: "example.com",
+      port: "8080",
+      path: "/path",
+      query: "query=value",
+      fragment: "fragment",
+    });
+  });
+
+  it("returns 'http' for #scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("returns 'http' for #normalized_scheme", () => {
+    expect(uri.normalizedScheme()).toBe("http");
+  });
+
+  it("returns 'user' for #user", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("returns 'password' for #password", () => {
+    expect(uri.password).toBe("password");
+  });
+
+  it("returns 'user:password' for #userinfo", () => {
+    expect(uri.userinfo).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #host", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #authority", () => {
+    expect(uri.authority).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #port", () => {
+    expect(uri.port).toBe(8080);
+  });
+
+  it("returns '/path' for #path", () => {
+    expect(uri.path).toBe("/path");
+  });
+
+  it("returns 'query=value' for #query", () => {
+    expect(uri.query).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #fragment", () => {
+    expect(uri.fragment).toBe("fragment");
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
+  });
+});
+
+describe("when parsed from a frozen string", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://user:password@example.com:8080/path?query=value#fragment")!;
+  });
+
+  it("returns 'http' for #scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("returns 'http' for #normalized_scheme", () => {
+    expect(uri.normalizedScheme()).toBe("http");
+  });
+
+  it("returns 'user' for #user", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("returns 'password' for #password", () => {
+    expect(uri.password).toBe("password");
+  });
+
+  it("returns 'user:password' for #userinfo", () => {
+    expect(uri.userinfo).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #host", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #authority", () => {
+    expect(uri.authority).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #port", () => {
+    expect(uri.port).toBe(8080);
+  });
+
+  it("returns '/path' for #path", () => {
+    expect(uri.path).toBe("/path");
+  });
+
+  it("returns 'query=value' for #query", () => {
+    expect(uri.query).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #fragment", () => {
+    expect(uri.fragment).toBe("fragment");
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
+  });
+});
+
 describe("when created with a nil host but non-nil authority components", () => {
   it("should raise an error", () => {
     expect(() => {
@@ -1689,6 +1806,22 @@ describe("when parsed from 'http://user:pass@example.com/path/to/resource?query=
     expect(uri.toString()).toBe("http://user:pass@example.com/path/to/resource#fragment");
   });
 
+  it("should have the correct query string after hash assignment", () => {
+    uri.setQueryValues({ "?uestion mark": "=sign", hello: "günther" });
+    expect(uri.query!.split("&")).toContain("%3Fuestion%20mark=%3Dsign");
+    expect(uri.query!.split("&")).toContain("hello=g%C3%BCnther");
+    expect(uri.queryValues()).toEqual({ "?uestion mark": "=sign", hello: "günther" });
+  });
+
+  it("should have the correct query string after flag hash assignment", () => {
+    uri.setQueryValues({ "flag?1": null, "fl=ag2": null, flag3: null });
+    expect(uri.query!.split("&")).toContain("flag%3F1");
+    expect(uri.query!.split("&")).toContain("fl%3Dag2");
+    expect(uri.query!.split("&")).toContain("flag3");
+    expect([...uri.queryValues(Array)].sort()).toEqual([["fl=ag2"], ["flag3"], ["flag?1"]]);
+    expect(uri.queryValues(Object)).toEqual({ "flag?1": null, "fl=ag2": null, flag3: null });
+  });
+
   it("should raise an error if query values are set to a bogus type", () => {
     expect(() => {
       uri.setQueryValues("bogus" as never);
@@ -2946,6 +3079,19 @@ describe("when given a port", () => {
     expect(URI.parse("http://h.example:000/")!.port).toBeNull();
   });
 
+  for (const scheme of Object.keys(URI.portMapping())) {
+    it(`keeps port 65535 in a ${scheme} URI`, () => {
+      const uri = URI.parse(`${scheme}://h.example:65535/`)!;
+      expect(uri.port).toBe(65535);
+    });
+
+    it(`raises for a port above 65535 in a ${scheme} URI`, () => {
+      expect(() => {
+        URI.parse(`${scheme}://h.example:65536/`);
+      }).toThrow(URI.InvalidURIError);
+    });
+  }
+
   it("raises for a port above 65535 in a scheme written in uppercase", () => {
     expect(() => {
       URI.parse("HTTP://h.example:70000/")!;
@@ -2982,17 +3128,4 @@ describe("when given a port", () => {
       uri.port = "70000";
     }).toThrow(URI.InvalidURIError);
   });
-
-  for (const scheme of Object.keys(URI.portMapping())) {
-    it(`keeps port 65535 in a ${scheme} URI`, () => {
-      const uri = URI.parse(`${scheme}://h.example:65535/`)!;
-      expect(uri.port).toBe(65535);
-    });
-
-    it(`raises for a port above 65535 in a ${scheme} URI`, () => {
-      expect(() => {
-        URI.parse(`${scheme}://h.example:65536/`);
-      }).toThrow(URI.InvalidURIError);
-    });
-  }
 });
