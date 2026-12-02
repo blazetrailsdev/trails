@@ -1,9 +1,197 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
 let uri: URI;
+
+function invalidURIError(message: RegExp): Error {
+  return expect.objectContaining({
+    constructor: URI.InvalidURIError,
+    message: expect.stringMatching(message),
+  });
+}
+
+describe("when created with a non-numeric port number", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ port: "bogus" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with a invalid encoded port number", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ port: "%eb" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with a port number with a line break", () => {
+  for (const port of ["8080\n", "\n8080", "80\nx"]) {
+    it(`should raise an error for ${rbInspect(port)}`, () => {
+      expect(() => {
+        new URI({ host: "example.com", port });
+      }).toThrow(URI.InvalidURIError);
+    });
+  }
+});
+
+describe("when assigned a port number with a line break", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com:8080/")!;
+  });
+
+  for (const port of ["81\n", "\n81", "81\nx", "x\n81", ":\n81", "81\r\n", "%0A81"]) {
+    it(`should raise an error for ${rbInspect(port)}`, () => {
+      expect(() => {
+        uri.port = port;
+      }).toThrow(URI.InvalidURIError);
+      expect(uri.port).toBe(8080);
+      expect(uri.toString()).toBe("http://example.com:8080/");
+    });
+  }
+
+  it("should still accept a port number without one", () => {
+    uri.port = "81";
+    expect(uri.port).toBe(81);
+  });
+});
+
+describe("when created with a scheme but no hierarchical segment", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      URI.parse("http:");
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("quote handling", () => {
+  describe("in host name", () => {
+    it("should raise an error for single quote", () => {
+      expect(() => {
+        URI.parse('http://local"host/');
+      }).toThrow(URI.InvalidURIError);
+    });
+  });
+});
+
+describe("newline normalization", () => {
+  it("should not accept newlines in scheme", () => {
+    expect(() => {
+      URI.parse("ht%0atp://localhost/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("should not accept newline in hostname", () => {
+    uri = URI.parse("http://localhost/")!;
+    expect(() => {
+      uri.host = "local\nhost";
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with ambiguous path", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      URI.parse("::http");
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with an invalid host", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ host: "<invalid>" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with a host consisting of sub-delims characters", () => {
+  it("should not raise an error", () => {
+    expect(() => {
+      new URI({ host: URI.CharacterClasses.SUB_DELIMS.replace(/\\/g, "") });
+    }).not.toThrow();
+  });
+});
+
+describe("when created with a host consisting of unreserved characters", () => {
+  it("should not raise an error", () => {
+    expect(() => {
+      new URI({ host: URI.CharacterClasses.UNRESERVED.replace(/\\/g, "") });
+    }).not.toThrow();
+  });
+});
+
+describe("when created from nil components", () => {
+  beforeEach(() => {
+    uri = new URI();
+  });
+
+  it("should have an empty path", () => {
+    expect(uri.path).toBe("");
+  });
+
+  it("should be an empty uri", () => {
+    expect(uri.toString()).toBe("");
+  });
+
+  it("should raise an error if the scheme is set to whitespace", () => {
+    expect(() => {
+      uri.scheme = "\t \n";
+    }).toThrow(invalidURIError(/'\t \n'/));
+  });
+
+  it("should raise an error if the scheme is set to all digits", () => {
+    expect(() => {
+      uri.scheme = "123";
+    }).toThrow(invalidURIError(/'123'/));
+  });
+
+  it("should raise an error if the scheme begins with a digit", () => {
+    expect(() => {
+      uri.scheme = "1scheme";
+    }).toThrow(invalidURIError(/'1scheme'/));
+  });
+
+  it("should raise an error if the scheme begins with a plus", () => {
+    expect(() => {
+      uri.scheme = "+scheme";
+    }).toThrow(invalidURIError(/'\+scheme'/));
+  });
+
+  it("should raise an error if the scheme begins with a dot", () => {
+    expect(() => {
+      uri.scheme = ".scheme";
+    }).toThrow(invalidURIError(/'\.scheme'/));
+  });
+
+  it("should raise an error if the scheme begins with a dash", () => {
+    expect(() => {
+      uri.scheme = "-scheme";
+    }).toThrow(invalidURIError(/'-scheme'/));
+  });
+
+  it("should raise an error if the scheme contains an illegal character", () => {
+    expect(() => {
+      uri.scheme = "scheme!";
+    }).toThrow(invalidURIError(/'scheme!'/));
+  });
+
+  it("should raise an error if the scheme contains whitespace", () => {
+    expect(() => {
+      uri.scheme = "sch eme";
+    }).toThrow(invalidURIError(/'sch eme'/));
+  });
+
+  it("should raise an error if the scheme contains a newline", () => {
+    expect(() => {
+      uri.scheme = "sch\neme";
+    }).toThrow(URI.InvalidURIError);
+  });
+});
 
 describe("when assigning query values", () => {
   beforeEach(() => {

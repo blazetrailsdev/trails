@@ -1463,6 +1463,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "geared-pagination",
         libPath: "lib/geared_pagination",
+        libEntryFile: "lib/geared_pagination.rb",
         testPath: "test",
       },
     ],

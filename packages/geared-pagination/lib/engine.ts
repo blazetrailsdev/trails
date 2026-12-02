@@ -15,7 +15,7 @@ export class Engine extends TrailsEngine {
       });
     });
 
-    if (GearedPagination.isRails71()) {
+    if (GearedPagination.isTrails71()) {
       this.initializer("geared_pagination.deprecator", (app: Application) => {
         app.deprecators.set("gearedPagination", GearedPagination.deprecator());
       });

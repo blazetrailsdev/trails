@@ -57,11 +57,9 @@ export class Match {
     this.tail = tail;
   }
 
-  conditionOn(table: Table, cursor: Cursor): Node | undefined {
+  conditionOn(table: Table, cursor: Cursor): Node | null {
     const conditions = this.conditionsOn(table, cursor);
-    return conditions.length === 0
-      ? undefined
-      : conditions.reduce((left, right) => left.and(right));
+    return conditions.length === 0 ? null : conditions.reduce((left, right) => left.and(right));
   }
 
   /** @internal */
@@ -101,9 +99,9 @@ export class Selection {
   }
 
   /** @internal */
-  private conditionOn(cursor: Cursor): Node | undefined {
+  private conditionOn(cursor: Cursor): Node | null {
     const conditions = this.conditionsOn(cursor);
-    return conditions.length === 0 ? undefined : conditions.reduce((left, right) => left.or(right));
+    return conditions.length === 0 ? null : conditions.reduce((left, right) => left.or(right));
   }
 
   /** @internal */
@@ -174,11 +172,12 @@ export class PortionAtCursor {
   }
 
   async nextParam(scope: AnyRelation): Promise<string> {
-    const last = (await this.from(scope).last()) as { slice(...keys: string[]): object } | null;
-    const values = last?.slice(...this.attributes()) ?? {};
+    const last = (await this.from(scope).last()) as {
+      slice(...keys: string[]): Record<string, unknown>;
+    } | null;
     return Cursor.encode({
       pageNumber: this.pageNumber() + 1,
-      values: JSON.parse(JSON.stringify(values)) as Record<string, unknown>,
+      values: last?.slice(...this.attributes()) ?? {},
     });
   }
 
