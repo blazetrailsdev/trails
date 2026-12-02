@@ -53,7 +53,7 @@ const SCOPED = ts.TypeFormatFlags.NoTruncation;
 const ALIAS = "TrailsOpenapi";
 
 const IMPORT_TYPE =
-  /import\("((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
+  /import\("(?![^"]*\.json")((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
 const OPTIONAL = /\([^()]*\)/;
 const UNTYPED = new Set(["unknown", "any", "Record<string, unknown>", "Record<string, any>"]);
 
@@ -674,7 +674,8 @@ function generateSchemas(
   const virtual = new Map<string, string>();
   for (const { file, text } of sources) {
     const name = file.fileName;
-    virtual.set(name, `${virtual.get(name) ?? readFile(name) ?? file.text}\n${text}`);
+    const current = virtual.get(name) ?? readFile(name);
+    if (current !== undefined) virtual.set(name, `${current}\n${text}`);
   }
   const getSourceFile = host.getSourceFile.bind(host);
   host.readFile = (name) => virtual.get(name) ?? readFile(name);
