@@ -736,6 +736,8 @@ export class URI {
     this.removeCompositeValues();
   }
 
+  queryValues(returnType: ArrayConstructor): QueryPair[] | null;
+  queryValues(returnType?: ObjectConstructor): Record<string, string | null> | null;
   queryValues(
     returnType: ObjectConstructor | ArrayConstructor = Object,
   ): Record<string, string | null> | QueryPair[] | null {

@@ -1818,11 +1818,7 @@ describe("when parsed from 'http://user:pass@example.com/path/to/resource?query=
     expect(uri.query!.split("&")).toContain("flag%3F1");
     expect(uri.query!.split("&")).toContain("fl%3Dag2");
     expect(uri.query!.split("&")).toContain("flag3");
-    expect([...(uri.queryValues(Array) as unknown[][])].sort()).toEqual([
-      ["fl=ag2"],
-      ["flag3"],
-      ["flag?1"],
-    ]);
+    expect([...uri.queryValues(Array)!].sort()).toEqual([["fl=ag2"], ["flag3"], ["flag?1"]]);
     expect(uri.queryValues(Object)).toEqual({ "flag?1": null, "fl=ag2": null, flag3: null });
   });
 
