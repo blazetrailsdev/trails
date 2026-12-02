@@ -535,18 +535,16 @@ export class Relation<T extends Base, G extends boolean = false> {
         if (prerequisites instanceof Promise) {
           const token = this._loadToken;
           const scheduling = prerequisites
-            .then(() =>
-              this.withConnection(() => {
-                if (token !== this._loadToken) return Result.empty();
-                const result = this.execMainQuery(async);
-                if (result instanceof Result || result instanceof Promise) return result;
-                if (this._futureResult === scheduling) {
-                  this._futureResult = result;
-                  return Result.empty();
-                }
-                return result instanceof FutureResult ? result.result() : result.result;
-              }),
-            )
+            .then(() => {
+              if (token !== this._loadToken) return Result.empty();
+              const result = this.execMainQuery(async);
+              if (result instanceof Result || result instanceof Promise) return result;
+              if (this._futureResult === scheduling) {
+                this._futureResult = result;
+                return Result.empty();
+              }
+              return result instanceof FutureResult ? result.result() : result.result;
+            })
             .then(
               (rows) => ({ rows }),
               (error: unknown) => ({ error }),

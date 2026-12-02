@@ -202,6 +202,17 @@ describe("load_async prerequisites (trails-only)", () => {
     expect((await scheduled).map((p) => [p.id, p.title])).toEqual(expected);
   });
 
+  it("drains a deferred predicate for a relation scheduled inside a transaction", async () => {
+    const posts = await excludingPosts();
+    const expected = (await posts()).map((p) => p.id);
+
+    await Post.transaction(async () => {
+      const scheduled = posts().loadAsync();
+
+      expect((await scheduled).map((p) => p.id)).toEqual(expected);
+    });
+  });
+
   it("a relation scheduled behind its prerequisites is cancelled by reset", async () => {
     const posts = await excludingPosts();
     const loads = await postLoads(async () => {
