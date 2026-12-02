@@ -118,6 +118,8 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "listen",
   "jwt",
   "web-push",
+  "geared-pagination",
+  "addressable",
   "chunky-png",
   "rqrcode-core",
   "jbuilder",
