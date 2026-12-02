@@ -1,6 +1,7 @@
 import type { Base } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
-import { filterMap, rbCallSuper } from "@blazetrails/ruby-compat";
+import { filterMap } from "@blazetrails/ruby-compat/enumerable";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { ActionText } from "./action-text.js";
 import type { EncryptedRichText } from "./encrypted-rich-text.js";
 

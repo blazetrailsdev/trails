@@ -16,15 +16,12 @@ import {
 import { JSON as CodersJSON } from "@blazetrails/activerecord/coders/json";
 import type { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { Marcel } from "@blazetrails/marcel";
-import {
-  ArgumentError,
-  b,
-  include,
-  OpenSSL,
-  rbObjRespondTo,
-  type Included,
-  type Tempfile,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import "../../../attached/model.js";
 import "../../../reflection.js";
 import { ActiveStorage } from "../../../active-storage.js";

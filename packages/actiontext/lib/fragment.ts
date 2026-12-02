@@ -1,6 +1,6 @@
 import { delegate } from "@blazetrails/activesupport";
 import { XML, type Html5DocumentFragment, type Html5Node } from "@blazetrails/nokogiri";
-import { toS } from "@blazetrails/ruby-compat";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { HtmlConversion } from "./html-conversion.js";
 import { PlainTextConversion } from "./plain-text-conversion.js";

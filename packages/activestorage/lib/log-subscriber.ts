@@ -3,7 +3,7 @@ import {
   NotificationEvent as Event,
   type Logger,
 } from "@blazetrails/activesupport";
-import { round } from "@blazetrails/ruby-compat";
+import { round } from "@blazetrails/ruby-compat/numeric";
 import { ActiveStorage } from "./active-storage.js";
 
 export class LogSubscriber extends BaseLogSubscriber {

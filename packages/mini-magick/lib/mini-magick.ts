@@ -3,16 +3,12 @@ import { Configuration } from "./configuration.js";
 import { Utilities } from "./utilities.js";
 import { Tool, type CliTool } from "./tool.js";
 import "./image.js";
-import type { Block } from "@blazetrails/ruby-compat";
-import {
-  extend,
-  RuntimeError,
-  StandardError,
-  block as blockPass,
-  rbBlockGivenP,
-  rbSetClassPathString,
-  TopLevel,
-} from "@blazetrails/ruby-compat";
+import type { Block } from "@blazetrails/ruby-compat/hash";
+import { block as blockPass, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { rbSetClassPathString, TopLevel } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 type BlockPass<F> = F & Pick<Block<unknown>, keyof Block<unknown>>;
 

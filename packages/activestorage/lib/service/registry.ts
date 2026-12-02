@@ -1,5 +1,5 @@
 import { toSentence } from "@blazetrails/activesupport";
-import { KeyError } from "@blazetrails/ruby-compat";
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import type { Service } from "../service.js";
 import { Configurator } from "./configurator.js";
 

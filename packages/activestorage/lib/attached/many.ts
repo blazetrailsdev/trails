@@ -1,5 +1,5 @@
 import { delegateMissingTo, isPresent } from "@blazetrails/activesupport";
-import { rbFSend } from "@blazetrails/ruby-compat";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Attached } from "../attached.js";
 import type { Attachment } from "../app/models/active-storage/attachment.js";
 import type { Blob } from "../app/models/active-storage/blob.js";

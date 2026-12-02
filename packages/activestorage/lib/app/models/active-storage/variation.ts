@@ -1,7 +1,10 @@
 import { Notifications, reverseMerge } from "@blazetrails/activesupport";
 import { Marcel } from "@blazetrails/marcel";
-import { ArgumentError, Marshal, OpenSSL, rbInspect } from "@blazetrails/ruby-compat";
-import type { Tempfile } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ActiveStorage, Transformers } from "../../../active-storage.js";
 import type { ImageProcessingTransformer } from "../../../transformers/image-processing-transformer.js";
 

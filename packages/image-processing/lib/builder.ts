@@ -1,4 +1,4 @@
-import { include, type Included } from "@blazetrails/ruby-compat";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Chainable, chainableProxy, type Options } from "./chainable.js";
 import { ImageProcessing } from "./namespaces.js";
 import { Pipeline } from "./pipeline.js";

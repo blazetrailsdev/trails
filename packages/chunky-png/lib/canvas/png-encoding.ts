@@ -1,11 +1,8 @@
-import {
-  ArgumentError,
-  File,
-  pack,
-  rbInspect,
-  rbObjRespondTo,
-  Zlib,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import type { Canvas } from "../canvas.js";
 import { End, Header, ImageData, type ChunkIO } from "../chunk.js";
 import { Color } from "../color.js";

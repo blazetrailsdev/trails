@@ -1,5 +1,6 @@
 import "../../../constants.action-text-install-install-generator.generated.js";
-import { File, Pathname } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type * as ThorActions from "@blazetrails/thor/actions";
 import { Base } from "@blazetrails/trailties/generators";
 
