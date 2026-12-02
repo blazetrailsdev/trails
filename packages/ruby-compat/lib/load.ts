@@ -31,7 +31,8 @@ let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | 
  * Sets the evaluation {@link loadIseqEval} (`load_iseq_eval`,
  * `vendor/ruby/v3.3.11/load.c:744`) makes of a file its owner imports itself:
  * `fn` answers the import for an expanded path, or `undefined` for a path it
- * does not own. Zeitwerk owns each file a loader has an autoload for, which
+ * does not own. Only the `require` arm asks; `Kernel#load` evaluates the file
+ * again whoever owns it. Zeitwerk owns each file a loader has an autoload for, which
  * it imports by its reload generation, `Loader#importer` or a build's
  * `imports` (zeitwerk CLAUDE.md, "Module#autoload is a build step").
  * {@link rbFRequireFile} seats none of an owned file's exports on `TopLevel`:
@@ -185,7 +186,7 @@ export function setClassDefinedHook(
 export async function loadIseqEval(fname: string, fresh = false): Promise<Record<string, unknown>> {
   const full = File.expandPath(fname);
   const compiled =
-    fileEvaluation?.(full) ??
+    (fresh ? undefined : fileEvaluation?.(full)) ??
     (fresh && loadedFiles.has(full) && (await File.isExistAsync(full))
       ? undefined
       : (compiledFiles.get(full) ??
