@@ -117,6 +117,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "mini-magick",
   "listen",
   "jwt",
+  "web-push",
   "chunky-png",
   "rqrcode-core",
   "jbuilder",

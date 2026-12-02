@@ -1794,5 +1794,24 @@
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
     }
   },
+  "web-push": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "encryption.ts::Encryption": "WebPush::Encryption",
+      "errors.ts::ConfigurationError": "WebPush::ConfigurationError",
+      "errors.ts::Error": "WebPush::Error",
+      "errors.ts::ExpiredSubscription": "WebPush::ExpiredSubscription",
+      "errors.ts::InvalidSubscription": "WebPush::InvalidSubscription",
+      "errors.ts::PayloadTooLarge": "WebPush::PayloadTooLarge",
+      "errors.ts::PushServiceError": "WebPush::PushServiceError",
+      "errors.ts::ResponseError": "WebPush::ResponseError",
+      "errors.ts::TooManyRequests": "WebPush::TooManyRequests",
+      "errors.ts::Unauthorized": "WebPush::Unauthorized",
+      "request.ts::Request": "WebPush::Request",
+      "vapid-key.ts::VapidKey": "WebPush::VapidKey"
+    }
+  },
   "zeitwerk": { "rows": 20, "excluded": [], "unwalked": [], "residue": {} }
 }

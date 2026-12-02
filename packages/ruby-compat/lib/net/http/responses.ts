@@ -1,3 +1,4 @@
+import { classpaths } from "../../classpath.js";
 import { Net } from "../protocol.js";
 import { HTTPResponse } from "./response.js";
 import {
@@ -271,6 +272,13 @@ export class HTTPPayloadTooLarge extends HTTPClientError {
   static override readonly HAS_BODY: boolean = true;
 }
 
+/**
+ * `Net::HTTPRequestEntityTooLarge` (`vendor/ruby/v3.3.11/lib/net/http/responses.rb:691`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const HTTPRequestEntityTooLarge = HTTPPayloadTooLarge;
+
 /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/responses.rb:705` */
 export class HTTPURITooLong extends HTTPClientError {
   /** @noRailsEquivalent PERMANENT */
@@ -528,6 +536,7 @@ Net.HTTPGone = HTTPGone;
 Net.HTTPLengthRequired = HTTPLengthRequired;
 Net.HTTPPreconditionFailed = HTTPPreconditionFailed;
 Net.HTTPPayloadTooLarge = HTTPPayloadTooLarge;
+Net.HTTPRequestEntityTooLarge = HTTPRequestEntityTooLarge;
 Net.HTTPURITooLong = HTTPURITooLong;
 Net.HTTPUnsupportedMediaType = HTTPUnsupportedMediaType;
 Net.HTTPRangeNotSatisfiable = HTTPRangeNotSatisfiable;
@@ -556,3 +565,13 @@ Net.HTTPError = HTTPError;
 Net.HTTPRetriableError = HTTPRetriableError;
 Net.HTTPClientException = HTTPClientException;
 Net.HTTPFatalError = HTTPFatalError;
+
+for (const [id, klass] of Object.entries(Net)) {
+  if (
+    typeof klass === "function" &&
+    (klass === HTTPResponse || klass.prototype instanceof HTTPResponse) &&
+    klass.name === id
+  ) {
+    classpaths.set(klass, { path: `Net::${id}`, permanent: true });
+  }
+}

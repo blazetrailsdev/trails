@@ -1971,6 +1971,7 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   mysql2: "packages/mysql2/test/",
   marcel: "packages/marcel/test/",
   jwt: "packages/jwt/test/",
+  "web-push": "packages/web-push/test/",
   jbuilder: "packages/jbuilder/test/",
   "chunky-png": "packages/chunky-png/test/",
   "rqrcode-core": "packages/rqrcode-core/test/",
