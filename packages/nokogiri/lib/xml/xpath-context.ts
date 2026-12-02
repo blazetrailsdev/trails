@@ -12,7 +12,7 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Node } from "../html5/node.js";
 import { XML, Nokogiri } from "../namespaces.js";
 import { Attr } from "./attr.js";
-import { XmlNode as XMLNode } from "./node.js";
+import { nokoXmlNodeWrap } from "./node.js";
 import { NodeSet } from "./node-set.js";
 import { Namespace } from "./namespace.js";
 import {
@@ -210,7 +210,22 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
     return node.parent ?? libXmlRoot(node.doc);
   },
   children(node) {
-    if (node instanceof LibXmlRoot) return node.doc.find("/node()");
+    if (node instanceof LibXmlRoot) {
+      const libxml = Nokogiri.LibXml2!;
+      const children: XmlNode[] = [];
+      for (
+        let child = libxml.XmlTreeCommonStruct.children(
+          (node.doc as unknown as { _ptr: number })._ptr,
+        );
+        child;
+        child = libxml.XmlTreeCommonStruct.next(child)
+      ) {
+        if (libxml.XmlTreeCommonStruct.type(child) !== XML.Node.DTD_NODE) {
+          children.push(libxml.createNode(child));
+        }
+      }
+      return children;
+    }
     if (!(node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
     return node.find("node()");
   },
@@ -419,11 +434,12 @@ export class XPathContext {
     if (node instanceof NamespaceNode) {
       return new Namespace(node, this._document) as unknown as Node;
     }
-    if (node instanceof Nokogiri.LibXml2!.XmlAttribute || node instanceof Parse5AttrNode) {
+    if (node instanceof Nokogiri.LibXml2!.XmlNode) {
+      return nokoXmlNodeWrap(null, libXmlPtr(node), this._document) as unknown as Node;
+    }
+    if (node instanceof Parse5AttrNode) {
       return new Attr(node, this._document) as unknown as Node;
     }
-    if (node instanceof Nokogiri.LibXml2!.XmlNode)
-      return new XMLNode(node, this._document) as unknown as Node;
     if (this._tree.kind(node) === "root") return this._document as Node;
     return new Node(node as DefaultTreeAdapterMap["childNode"], this._document);
   }

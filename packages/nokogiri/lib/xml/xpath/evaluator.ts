@@ -928,10 +928,15 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
 
 /** @noRailsEquivalent PERMANENT */
 export function evaluate<N>(expression: string, context: EvaluationContext<N>): Value<N> {
-  const ast = new Parser(tokenize(expression)).parse();
-  const evaluator = new Evaluator(context);
-  const value = evaluator.evaluate(ast, context.node, 1, 1);
-  return Array.isArray(value) ? evaluator.sorted(value) : value;
+  try {
+    const ast = new Parser(tokenize(expression)).parse();
+    const evaluator = new Evaluator(context);
+    const value = evaluator.evaluate(ast, context.node, 1, 1);
+    return Array.isArray(value) ? evaluator.sorted(value) : value;
+  } catch (e) {
+    if (e instanceof SyntaxError && e.str1 == null) Object.assign(e, { str1: expression });
+    throw e;
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */

@@ -9,6 +9,7 @@ import {
   RuntimeError,
   StandardError,
   StringIO,
+  rbFSend,
   rbInspect,
 } from "@blazetrails/ruby-compat";
 import { block } from "@blazetrails/ruby-compat/hash";
@@ -577,17 +578,39 @@ describe("TestDocument", () => {
       expect(doc.search("//xmlns:foo").search("./xmlns:bar").length).toBe(1);
     });
 
+    it("to xml with indent", () => {
+      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>");
+      doc = XmlDocument.parse(doc.toXml({ indent: 5 }));
+
+      assertIndent(5, doc);
+    });
+
+    it("write xml to with indent", () => {
+      const io = new StringIO();
+      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>");
+      doc.writeXmlTo(io, { indent: 5 });
+      io.rewind();
+      doc = XmlDocument.parse(io.read());
+      assertIndent(5, doc);
+    });
+
     type Unported = XmlDocument & {
-      root: XmlNode | null;
-      path: string;
       dup(): XmlDocument;
       clone(): XmlDocument;
-      canonicalize(): string;
       removeNamespacesBang(): void;
       createInternalSubset(name: string, externalId: null, systemId: null): XmlNode;
     };
-    type UnportedNode = XmlNode & {
-      attributeWithNs(name: string, namespace: string | null): Attr | null;
+
+    const assertIndent = (amount: number, doc: XmlDocument) => {
+      const nodes: XmlNode[] = [];
+      doc.traverse((node) => {
+        if (node.isText() && node.isBlank()) nodes.push(node);
+      });
+      expect(nodes).not.toBeEmpty();
+      for (const node of nodes) {
+        const len = node.content.replace(/[\r\n]/g, "").length;
+        expect(len % amount).toBe(0);
+      }
     };
 
     const utilDecorate = (document: XmlDocument, decoratorModule: object) => {
@@ -649,13 +672,10 @@ describe("TestDocument", () => {
       expect(doc.clone().errors).toEqual(doc.errors);
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("strict document throws syntax error", () => {
+    it("strict document throws syntax error", () => {
       expect(() => XmlDocument.parse("<foo><bar></foo>", null, null, 0)).toThrow(XmlSyntaxError);
 
-      expect(() => XmlDocument.parse("<foo><bar></foo>", { options: 0 } as never)).toThrow(
-        XmlSyntaxError,
-      );
+      expect(() => XmlDocument.parse("<foo><bar></foo>", { options: 0 })).toThrow(XmlSyntaxError);
 
       expect(() =>
         XmlDocument.parse("<foo><bar></foo>", null, null, undefined, (options) => options.strict()),
@@ -678,26 +698,22 @@ describe("TestDocument", () => {
       expect(xml().url).toBe(XML_FILE);
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("url kwarg", () => {
-      const xml = XmlDocument.parse(STAFF, { url: XML_FILE } as never);
+    it("url kwarg", () => {
+      const xml = XmlDocument.parse(STAFF, { url: XML_FILE });
       expect(xml.url).toBe(XML_FILE);
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("document parent", () => {
+    it("document parent", () => {
       const xml = XmlDocument.parse(STAFF, XML_FILE);
-      expect(() => xml.parent).toThrow(NoMethodError);
+      expect(() => rbFSend(xml, "parent")).toThrow(NoMethodError);
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("document name", () => {
+    it("document name", () => {
       const xml = XmlDocument.parse(STAFF, XML_FILE);
       expect(xml.name).toBe("document");
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("parse can take io", async () => {
+    it("parse can take io", async () => {
       const path = new Pathname(Dir.tmpdir()).join(`nokogiri-staff-${Date.now()}.xml`);
       await path.write(STAFF);
       const f = path.open("rb");
@@ -738,9 +754,8 @@ describe("TestDocument", () => {
       expect(() => XmlDocument.parse(io as never)).toThrow(interrupt);
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("parse io raising a non standard error does not leave a stale error handler", () => {
-      const c14nDoc = XmlDocument.parse(`<root xmlns="relative-uri"/>`) as Unported;
+    it("parse io raising a non standard error does not leave a stale error handler", () => {
+      const c14nDoc = XmlDocument.parse(`<root xmlns="relative-uri"/>`);
       const interrupt = class extends Exception {};
       const io = {
         read(_len?: number): string {
@@ -750,11 +765,12 @@ describe("TestDocument", () => {
 
       expect(() => XmlDocument.parse(io as never)).toThrow(interrupt);
 
+      const canaries = Array.from({ length: 10_000 }, (): unknown[] => []);
       expect(() => c14nDoc.canonicalize()).toThrow(RuntimeError);
+      expect(canaries.every((canary) => canary.length === 0)).toBeTruthy();
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("parse works with an object that responds to path", () => {
+    it("parse works with an object that responds to path", () => {
       const xml = Object.assign(new String("<root><sub>hello</sub></root>"), {
         path: () => "/i/should/be/the/document/url",
       });
@@ -764,8 +780,7 @@ describe("TestDocument", () => {
       expect(doc.url).toBe("/i/should/be/the/document/url");
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("search on empty documents", () => {
+    it("search on empty documents", () => {
       const doc = new XmlDocument();
       let ns = doc.search("//foo");
       expect(ns.length).toBe(0);
@@ -823,14 +838,15 @@ describe("TestDocument", () => {
       expect(xml().document).toBeTruthy();
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("singleton methods", () => {
+    it("singleton methods", () => {
       const doc = xml();
       let nodeSet = doc.search("//name");
-      expect(nodeSet.length).not.toBe(0);
+      expect(nodeSet).toBeTruthy();
+      expect(nodeSet).not.toBeEmpty();
       const node = nodeSet.first()! as unknown as XmlNode & { test(): string };
       node.test = () => "test";
       nodeSet = doc.search("//name");
+      expect(nodeSet).toBeTruthy();
       expect((nodeSet.first() as unknown as typeof node).test()).toBe("test");
     });
 
@@ -875,7 +891,7 @@ describe("TestDocument", () => {
       expect(doc.root).toBeNull();
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
+    // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
     it.skip("remove namespaces", () => {
       const doc = XmlDocument.parse(
         `<root xmlns:a="http://a.flavorjon.es/" xmlns:b="http://b.flavorjon.es/">\n  <a:foo>hello from a</a:foo>\n  <b:foo>hello from b</b:foo>\n  <container xmlns:c="http://c.flavorjon.es/">\n    <c:foo c:attr='attr-value'>hello from c</c:foo>\n  </container>\n</root>\n`,
@@ -890,7 +906,7 @@ describe("TestDocument", () => {
       expect(doc.xpath("//a:foo").length).toBe(1);
       expect(doc.xpath("//x:foo", { x: "http://c.flavorjon.es/" }).length).toBe(1);
       expect(doc.toXml()).toMatch(/foo c:attr/);
-      let node = doc.atXpath("//x:foo", { x: "http://c.flavorjon.es/" }) as UnportedNode;
+      let node = doc.atXpath("//x:foo", { x: "http://c.flavorjon.es/" })!;
       expect(node.get("attr")).toBeNull();
       expect(node.get("c:attr")).toBe("attr-value");
       expect(node.attributeWithNs("attr", null)).toBeNull();
@@ -906,7 +922,7 @@ describe("TestDocument", () => {
       expect(doc.xpath("//a:foo", namespaces).length).toBe(0);
       expect(doc.xpath("//x:foo", { x: "http://c.flavorjon.es/" }).length).toBe(0);
       expect(doc.toXml()).toMatch(/foo attr/);
-      node = doc.atXpath("//container/foo") as UnportedNode;
+      node = doc.atXpath("//container/foo")!;
       expect(node.get("attr")).toBe("attr-value");
       expect(node.get("c:attr")).toBeNull();
       expect(node.attributeWithNs("attr", null)!.value).toBe("attr-value");
@@ -914,8 +930,7 @@ describe("TestDocument", () => {
       expect(node.attributes["attr"].value).toBe("attr-value");
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("attribute decoration", () => {
+    it("attribute decoration", () => {
       const decorator = { testMethod() {} };
       const doc = xml();
 
@@ -924,29 +939,31 @@ describe("TestDocument", () => {
       expect(doc.search("//@street").first()).toRespondTo("testMethod");
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("subset is decorated", () => {
+    it("subset is decorated", () => {
       const x = { awesomeBang() {} };
       const doc = xml();
       utilDecorate(doc, x);
 
       expect(doc).toRespondTo("awesomeBang");
       const nodeSet = doc.search("//staff");
+      expect(nodeSet).toBeTruthy();
       expect(nodeSet).toRespondTo("awesomeBang");
       const subset = nodeSet.search(".//employee");
+      expect(subset).toBeTruthy();
       expect(subset).toRespondTo("awesomeBang");
       const subSubset = nodeSet.search(".//name");
+      expect(subSubset).toBeTruthy();
       expect(subSubset).toRespondTo("awesomeBang");
     });
 
-    // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-    it.skip("decorator is applied", () => {
+    it("decorator is applied", () => {
       const x = { awesomeBang() {} };
       const doc = xml();
       utilDecorate(doc, x);
 
       expect(doc).toRespondTo("awesomeBang");
       const nodeSet = doc.search("//employee");
+      expect(nodeSet).toBeTruthy();
       expect(nodeSet).toRespondTo("awesomeBang");
       nodeSet.each((node) => {
         expect(node).toRespondTo("awesomeBang");
@@ -1003,12 +1020,11 @@ describe("TestDocument", () => {
             expect(error.path).toBeNull();
           });
 
-          // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-          it.skip("raises exception on parse error with kwargs", () => {
+          it("raises exception on parse error with kwargs", () => {
             let error!: XmlSyntaxError;
             expect(() => {
               try {
-                XmlDocument.parse(input, { options: xmlStrict() } as never);
+                XmlDocument.parse(input, { options: xmlStrict() });
               } catch (e) {
                 throw (error = e as XmlSyntaxError);
               }
@@ -1035,9 +1051,8 @@ describe("TestDocument", () => {
             );
           });
 
-          // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-          it.skip("raises exception on parse error with kwargs", () => {
-            expect(() => XmlDocument.parse(input(), { options: xmlStrict() } as never)).toThrow(
+          it("raises exception on parse error with kwargs", () => {
+            expect(() => XmlDocument.parse(input(), { options: xmlStrict() })).toThrow(
               StandardError,
             );
           });
@@ -1113,9 +1128,8 @@ describe("TestDocument", () => {
     });
 
     describe("#root=", () => {
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-      it.skip("assigns a root node", () => {
-        const doc = new XmlDocument() as Unported;
+      it("assigns a root node", () => {
+        const doc = new XmlDocument();
         const node = doc.createElement("div");
         expect(doc.root).toBeNull();
 
@@ -1124,24 +1138,23 @@ describe("TestDocument", () => {
         expect(doc.root).toEqual(node);
       });
 
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-      it.skip("allows removing the root node by setting to nil", () => {
-        const doc = xml() as Unported;
+      it("allows removing the root node by setting to nil", () => {
+        const doc = xml();
         expect(doc.root).toBeInstanceOf(XmlNode);
-        doc.root = null;
+        expect((doc.root = null)).toBeNull();
         expect(doc.root).toBeNull();
       });
 
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
+      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
       it.skip("supports moving nodes across documents", () => {
         const source = XmlDocument.parse("<root>foo</root>");
-        const target = new XmlDocument() as Unported;
+        const target = new XmlDocument();
         expect(target.root).toBeNull();
         target.root = source.root;
         expect(target.root!.content).toBe("foo");
       });
 
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
+      // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
       it.skip("raises an exception when assigning a non-element node as the root", () => {
         const doc = XmlDocument.parse("<root/>") as Unported;
         const dtd = doc.createInternalSubset("a", null, null);
@@ -1154,27 +1167,29 @@ describe("TestDocument", () => {
         expect(doc.root!.name).toBe("root");
       });
 
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-      it.skip("raises an exception if passed something besides a Node", () => {
+      it("raises an exception if passed something besides a Node", () => {
         const doc = XmlDocument.parse(
           "<root>\n  <div>one</div>\n  <div>two</div>\n  <div>three</div>\n</root>\n",
-        ) as Unported;
+        );
         const nodeSet = doc.css("div");
         expect(nodeSet).toBeInstanceOf(NodeSet);
+        let e!: ArgumentError;
         expect(() => {
-          doc.root = nodeSet as never;
-        }).toThrow(
-          new ArgumentError("expected Nokogiri::XML::Node but received Nokogiri::XML::NodeSet"),
-        );
+          try {
+            doc.root = nodeSet as never;
+          } catch (error) {
+            throw (e = error as ArgumentError);
+          }
+        }).toThrow(ArgumentError);
+        expect(e.message).toBe("expected Nokogiri::XML::Node but received Nokogiri::XML::NodeSet");
       });
     });
 
     describe("#path", () => {
-      // BLOCKED: nokogiri-xml-document-c-methods-and-parse-kwargs
-      it.skip("should return '/'", () => {
+      it("should return '/'", () => {
         const xml = "<root></root>\n";
 
-        const doc = XmlDocument.parse(xml) as Unported;
+        const doc = XmlDocument.parse(xml);
         expect(doc.path).toBe("/");
         expect(doc.atXpath(doc.path)).toEqual(doc);
       });

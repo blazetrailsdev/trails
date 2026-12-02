@@ -65,6 +65,51 @@ describe("XPathContext", () => {
     expect(() => new XPathContext(doc).evaluate("//li[nokogiri:nope(.)]")).toThrow(SyntaxError);
   });
 
+  it("an XPath error carries the expression in str1, and to_s renders it", () => {
+    const doc = XmlDocument.parse("<a/>");
+    let error!: SyntaxError;
+    try {
+      doc.xpath("//foo(");
+    } catch (e) {
+      error = e as SyntaxError;
+    }
+    expect(error.str1).toBe("//foo(");
+    expect(error.toString()).toBe("ERROR: Invalid expression: //foo(");
+    expect(() => doc.xpath("//x:foo")).toThrow("ERROR: Undefined namespace prefix: //x:foo");
+    doc.dispose();
+  });
+
+  it("searches the top-level children of a document with no root", () => {
+    const doc = new XmlDocument();
+    doc.addChild(doc.createComment("hi"));
+    expect(doc.xpath("/comment()").length).toBe(1);
+    expect(doc.xpath("//foo").length).toBe(0);
+    doc.dispose();
+  });
+
+  it("root= leaves the root in place when the new root is from another document", () => {
+    const doc = XmlDocument.parse("<a/>");
+    const other = XmlDocument.parse("<b/>");
+    expect(() => {
+      doc.root = other.root;
+    }).toThrow("Could not reparent node (xmlDocCopyNode)");
+    expect(doc.root!.name).toBe("a");
+    doc.dispose();
+    other.dispose();
+  });
+
+  it("canonicalize with a block calls it for the children of a node it hid", () => {
+    const doc = XmlDocument.parse(`<a xmlns:x="urn:x"><b><c/></b></a>`);
+    const c14n = doc.canonicalize(
+      null,
+      null,
+      null,
+      (node) => (node as { name?: string }).name !== "b",
+    );
+    expect(c14n).toBe(`<a xmlns:x="urn:x"><c></c></a>`);
+    doc.dispose();
+  });
+
   it("evaluates over a libxml2 document", () => {
     const doc = XmlDocument.parse(`<r><a k="1"/><a k="2"><b/></a></r>`);
     const context = new XPathContext(doc);

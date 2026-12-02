@@ -146,7 +146,6 @@ export const NOKOGIRI_UNPORTED_FILES: UnportedFile[] = [
   { testFile: "/xml/test_attr.rb", package: "nokogiri", reason: NOT_YET_PORTED },
   { testFile: "/xml/test_attribute_decl.rb", package: "nokogiri", reason: NOT_CALLED },
   { testFile: "/xml/test_builder.rb", package: "nokogiri", reason: NOT_CALLED },
-  { testFile: "/xml/test_c14n.rb", package: "nokogiri", reason: NOT_YET_PORTED },
   { testFile: "/xml/test_cdata.rb", package: "nokogiri", reason: NOT_YET_PORTED },
   { testFile: "/xml/test_comment.rb", package: "nokogiri", reason: NOT_YET_PORTED },
   { testFile: "/xml/test_document_encoding.rb", package: "nokogiri", reason: NOT_YET_PORTED },
