@@ -380,7 +380,7 @@ export class XPathContext {
           if (namespaceUri === null) {
             warn(
               `A custom XPath or CSS handler function named '${name}' is being invoked without a namespace. Please update your query to reference this function as 'nokogiri:${name}'. Invoking custom handler functions without a namespace is deprecated and will become an error in Nokogiri v1.17.0.`,
-              { category: "deprecated" },
+              { category: ":deprecated" },
             );
           }
           return (context, args) =>

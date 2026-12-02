@@ -309,6 +309,11 @@ export class XmlDocument extends XmlNode {
     return XPathVisitor.DoctypeConfig.XML;
   }
 
+  /** @internal */
+  protected override inspectAttributes(): string[] {
+    return ["name", "children"];
+  }
+
   dispose(): void {
     this._doc?.dispose();
     this._doc = null;

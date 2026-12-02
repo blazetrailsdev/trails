@@ -196,35 +196,27 @@ describe("TestHtml5API", () => {
     });
   }
 
-  // BLOCKED: nokogiri-html5-document-read-io-read-memory
-  it.skip("document io", () => {
+  it("document io", () => {
     const html = new StringIO("<!DOCTYPE html><span>test</span>");
-    const doc = (Document as unknown as { readIo(io: unknown): Document }).readIo(html);
+    const doc = Document.readIo(html);
     expect(doc.atXpath("/html/body/span") ?? null).not.toBeNull();
   });
 
-  // BLOCKED: nokogiri-html5-document-read-io-read-memory
-  it.skip("document memory", () => {
+  it("document memory", () => {
     const html = "<!DOCTYPE html><span>test</span>";
-    const doc = (Document as unknown as { readMemory(s: unknown): Document }).readMemory(html);
+    const doc = Document.readMemory(html);
     expect(doc).not.toBeNull();
     expect(doc.atXpath("/html/body/span") ?? null).not.toBeNull();
   });
 
-  // BLOCKED: nokogiri-html5-document-read-io-read-memory
-  it.skip("document io failure", () => {
+  it("document io failure", () => {
     const html = "<!DOCTYPE html><span>test</span>";
-    expect(() => (Document as unknown as { readIo(io: unknown): Document }).readIo(html)).toThrow(
-      ArgumentError,
-    );
+    expect(() => Document.readIo(html as never)).toThrow(ArgumentError);
   });
 
-  // BLOCKED: nokogiri-html5-document-read-io-read-memory
-  it.skip("document memory failure", () => {
+  it("document memory failure", () => {
     const html = new StringIO("<!DOCTYPE html><span>test</span>");
-    expect(() =>
-      (Document as unknown as { readMemory(s: unknown): Document }).readMemory(html),
-    ).toThrow(ArgumentError);
+    expect(() => Document.readMemory(html as never)).toThrow(ArgumentError);
   });
 
   it("document parse failure", () => {

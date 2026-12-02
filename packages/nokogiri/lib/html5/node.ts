@@ -400,29 +400,6 @@ export class Node extends XmlNode {
     });
   }
 
-  get namespaceScopes(): Namespace[] {
-    const scopes: Namespace[] = [];
-    const seen = new Set<string | null>();
-    for (const node of [this, ...this.ancestors().toA()]) {
-      if (!node.isElement()) continue;
-      for (const ns of node.namespaceDefinitions) {
-        if (seen.has(ns.prefix)) continue;
-        seen.add(ns.prefix);
-        scopes.push(ns);
-      }
-    }
-    return scopes;
-  }
-
-  get namespaces(): Record<string, string> {
-    return this.namespaceScopes.reduce<Record<string, string>>((hash, ns) => {
-      const prefix = ns.prefix;
-      const key = prefix != null ? `xmlns:${prefix}` : "xmlns";
-      hash[key] = ns.href;
-      return hash;
-    }, {});
-  }
-
   get nextSibling(): Node | null {
     const sibling = this._node.parentNode ? _nextSibling(this._node) : null;
     return sibling ? new Node(sibling, this.document) : null;

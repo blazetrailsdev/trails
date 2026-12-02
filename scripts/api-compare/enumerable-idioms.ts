@@ -82,6 +82,9 @@ export const JS_ENUMERABLE_ALIASES = new Map<string, string[]>([
   // it cannot silence a dropped call the way a loose pair would.
   ["match?", ["test"]],
   ["match", ["exec"]],
+  // `String#scan(re)` is every match of the pattern, which JS spells
+  // `String#matchAll` with a global regex: the whole call's analogue.
+  ["scan", ["matchAll"]],
 ]);
 
 /**

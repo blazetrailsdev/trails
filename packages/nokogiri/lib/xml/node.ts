@@ -20,6 +20,7 @@ import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
+import { ClassResolver } from "../class-resolver.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -35,6 +36,7 @@ export interface XmlNode {
   search(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;
   atXpath(...args: unknown[]): XmlNode | undefined;
+  relatedClass(className: string): unknown;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
@@ -75,13 +77,12 @@ export class XmlNode {
   }
 
   get namespaces(): Record<string, string> {
-    if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return {};
-    const hash: Record<string, string> = {};
-    for (const [prefix, href] of Object.entries(this._node.namespaces)) {
-      const key = prefix ? `xmlns:${prefix}` : "xmlns";
-      hash[key] = href;
-    }
-    return hash;
+    return this.namespaceScopes.reduce<Record<string, string>>((hash, ns) => {
+      const prefix = ns.prefix;
+      const key = prefix != null ? `xmlns:${prefix}` : "xmlns";
+      hash[key] = ns.href;
+      return hash;
+    }, {});
   }
 
   get type(): number {
@@ -273,6 +274,20 @@ export class XmlNode {
     }
 
     this.setNamespace(ns);
+  }
+
+  get namespaceScopes(): Namespace[] {
+    const scopes: Namespace[] = [];
+    const seen = new Set<string | null>();
+    for (const node of [this, ...this.ancestors().toA()]) {
+      if (!node.isElement()) continue;
+      for (const ns of node.namespaceDefinitions) {
+        if (seen.has(ns.prefix)) continue;
+        seen.add(ns.prefix);
+        scopes.push(ns);
+      }
+    }
+    return scopes;
   }
 
   get namespaceDefinitions(): Namespace[] {
@@ -541,7 +556,9 @@ export class XmlNode {
   }
 
   fragment(tags: string): DocumentFragment {
-    return new XML.DocumentFragment(this.document as XmlDocument, tags, this);
+    return new ((this.document as XmlDocument).relatedClass(
+      "DocumentFragment",
+    ) as typeof DocumentFragment)(this.document as XmlDocument, tags, this);
   }
 
   toString(): string {
@@ -876,4 +893,5 @@ function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Namespace
 }
 
 include(XmlNode, Searchable);
+include(XmlNode, ClassResolver);
 XML.Node = XmlNode;

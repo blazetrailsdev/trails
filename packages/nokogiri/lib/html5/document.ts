@@ -60,6 +60,34 @@ export class Document extends Node {
     return this.doParse(stringOrIo, url, encoding, options);
   }
 
+  static readIo(
+    io: Readable,
+    url: string | null = null,
+    encoding: string | null = null,
+    options: { url?: string | null; encoding?: string | null; [key: string]: unknown } = {},
+  ): Document {
+    ({ url = url, encoding = encoding, ...options } = options);
+    if (!rbObjRespondTo(io, "read")) {
+      throw new ArgumentError("io object doesn't respond to :read");
+    }
+
+    return this.doParse(io, url, encoding, options);
+  }
+
+  static readMemory(
+    string: string,
+    url: string | null = null,
+    encoding: string | null = null,
+    options: { url?: string | null; encoding?: string | null; [key: string]: unknown } = {},
+  ): Document {
+    ({ url = url, encoding = encoding, ...options } = options);
+    if (!rbObjRespondTo(string, "toStr")) {
+      throw new ArgumentError("string object doesn't respond to :to_str");
+    }
+
+    return this.doParse(string, url, encoding, options);
+  }
+
   /** @internal */
   private static doParse(
     stringOrIo: string | Readable,
