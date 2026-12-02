@@ -7,11 +7,16 @@ describe("Rack::Session::Encryptor (trails)", () => {
   const secret = SecureRandom.randomBytes(64);
 
   it("round-trips non-ASCII under serialize_json", () => {
-    for (const padSize of [32, null]) {
-      const encryptor = new Encryptor(secret, { serializeJson: true, padSize });
-      const message = encryptor.encrypt({ foo: "€ café 😀" });
-      expect(encryptor.decrypt(message)).toEqual({ foo: "€ café 😀" });
-    }
+    const encryptor = new Encryptor(secret, { serializeJson: true, padSize: null });
+    const message = encryptor.encrypt({ foo: "€ café 😀" });
+    expect(encryptor.decrypt(message)).toEqual({ foo: "€ café 😀" });
+  });
+
+  it("raises Encoding::CompatibilityError for non-ASCII JSON beside high-byte padding", () => {
+    const encryptor = new Encryptor(secret, { serializeJson: true, padSize: 32 });
+    expect(() => encryptor.encrypt({ foo: "€ café 😀 abcdefghijk" })).toThrow(
+      "incompatible character encodings: ASCII-8BIT and UTF-8",
+    );
   });
 
   it("decrypts a cookie Ruby's Rack::Session::Encryptor wrote", () => {

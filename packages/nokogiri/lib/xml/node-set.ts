@@ -6,6 +6,7 @@ import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
 
 import type { Node } from "../html5/node.js";
+import type { XmlDocument } from "./document.js";
 import * as Searchable from "./searchable.js";
 import type { SearchableHost } from "./searchable.js";
 
@@ -27,6 +28,7 @@ export class NodeSet implements Iterable<Node> {
     readonly document: unknown,
     list: Node[] = [],
   ) {
+    (document as XmlDocument).decorate(this);
     for (const x of list) this._list.push(x);
   }
 
