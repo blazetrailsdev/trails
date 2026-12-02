@@ -9,7 +9,7 @@ import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
-import { rbDefineAllocFunc, rbObjClone } from "@blazetrails/ruby-compat/include";
+import { plainIvars, rbDefineAllocFunc, rbObjClone } from "@blazetrails/ruby-compat/include";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { RelationMethods as SignedIdRelationMethods } from "./signed-id.js";
@@ -319,6 +319,12 @@ export class Relation<T extends Base, G extends boolean = false> {
   declare static WhereClause: typeof WhereClause;
   declare static QueryAttribute: typeof QueryAttribute;
   static create = _delegationCreate;
+
+  /**
+   * @noRailsEquivalent PERMANENT
+   * @perf 15x — PERMANENT
+   */
+  static readonly [plainIvars] = true;
 
   static readonly MULTI_VALUE_METHODS = [
     "includes",

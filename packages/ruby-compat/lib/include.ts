@@ -1926,7 +1926,7 @@ export function rbObjClone<T>(obj: T): T {
   if (temporalTag(obj) !== null) return obj;
   const frozen = Object.isFrozen(obj);
   if (!frozen && !isClassConstructor(obj)) {
-    const clone = _plainDataClone(obj);
+    const clone = _plainIvarsClone(obj) ?? _plainDataClone(obj);
     if (clone !== null) {
       hiddenIvarsCopy(clone, obj);
       initCopyHook(clone, "initializeClone", obj);
@@ -2112,6 +2112,70 @@ function rbObjAlloc(obj: object, proto: object | null): object {
 /** @perf 3x — PERMANENT */
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
+
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 15x — PERMANENT
+ */
+export const plainIvars = Symbol.for("@blazetrails/ruby-compat:plainIvars");
+
+type _IvarCopier = (obj: object, alloc: object, define: typeof _defineIvar) => object;
+
+/** @perf 15x — PERMANENT */
+const _ivarCopiers = new WeakMap<object, { names: string[]; copy: _IvarCopier }[]>();
+
+/** @perf 15x — PERMANENT */
+let _ivarCopierCodegen = true;
+
+/** @perf 15x — PERMANENT */
+function _defineIvar(alloc: object, key: string, value: unknown): void {
+  Object.defineProperty(alloc, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+/** @perf 15x — PERMANENT */
+function _ivarCopier(proto: object, names: string[]): _IvarCopier | null {
+  if (!_ivarCopierCodegen) return null;
+  const body = names.map((name) => {
+    const key = JSON.stringify(name);
+    return _lookupSetter.call(proto, name) !== undefined
+      ? `define(alloc, ${key}, obj[${key}]);`
+      : `alloc[${key}] = obj[${key}];`;
+  });
+  try {
+    return new Function("obj", "alloc", "define", `${body.join("")}return alloc;`) as _IvarCopier;
+  } catch {
+    _ivarCopierCodegen = false;
+    return null;
+  }
+}
+
+/** @perf 15x — PERMANENT */
+function _plainIvarsClone(obj: object): object | null {
+  const proto = Object.getPrototypeOf(obj) as { constructor?: unknown } | null;
+  const klass = proto?.constructor;
+  if (typeof klass !== "function") return null;
+  if ((klass as unknown as Record<symbol, unknown>)[plainIvars] !== true) return null;
+  if (extendedOwners.has(obj) || Object.isSealed(obj)) return null;
+  if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
+  const names = Object.getOwnPropertyNames(obj);
+  let copiers = _ivarCopiers.get(proto!);
+  if (copiers === undefined) _ivarCopiers.set(proto!, (copiers = []));
+  search: for (const entry of copiers) {
+    if (entry.names.length !== names.length) continue;
+    for (let i = 0; i < names.length; i++) if (entry.names[i] !== names[i]) continue search;
+    return entry.copy(obj, Object.create(proto), _defineIvar);
+  }
+  if (Object.keys(obj).length !== names.length) return null;
+  const copy = _ivarCopier(proto!, names);
+  if (copy === null) return null;
+  copiers.push({ names, copy });
+  return copy(obj, Object.create(proto), _defineIvar);
+}
 
 /** @perf 3x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
