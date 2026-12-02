@@ -141,7 +141,7 @@ describe("Room::PushTest", () => {
 
     const payloadSend = vi
       .spyOn(WebPush, "payloadSend")
-      .mockRejectedValue(new ExpiredSubscription({ body: "" }, "example.com"));
+      .mockRejectedValue(new ExpiredSubscription({ body: new Uint8Array() }, "example.com"));
     await t().performEnqueuedJobs({ only: PushMessageJob }, async () => {
       await (
         await rooms("designers")
