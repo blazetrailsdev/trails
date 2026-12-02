@@ -2806,4 +2806,70 @@ describe("Module#include of a module whose member the class defines itself", () 
     expect(host.calls).toBe(1);
     expect(host.token).toBe("mod:abc");
   });
+
+  it("chains each displaced module's super to the module included before it", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    const first = {
+      greet(this: object): string {
+        return `first+${rbCallSuper(this, first.greet) as string}`;
+      },
+    };
+    const second = {
+      greet(this: object): string {
+        return `second+${rbCallSuper(this, second.greet) as string}`;
+      },
+    };
+    include(Host, first);
+    include(Host, second);
+    expect(new Host().greet()).toBe("own+second+first+base");
+  });
+
+  it("fills a reader the class lacks from the most recently included module", () => {
+    class Host {
+      set token(_value: string) {}
+    }
+    include(Host, {
+      get token(): string {
+        return "first";
+      },
+    });
+    const second = Object.defineProperty({}, "token", {
+      get(this: object): string {
+        return `second+${rbCallSuper(this, Object.getOwnPropertyDescriptor(second, "token")!.get!) as string}`;
+      },
+      enumerable: true,
+    });
+    include(Host, second);
+    expect((new Host() as Host & { token: string }).token).toBe("second+first");
+  });
+
+  it("seats a class module's method under the class's own", () => {
+    class Base {
+      greet() {
+        return "base";
+      }
+    }
+    class Mod {
+      static readonly [classModule] = true;
+      greet(): string {
+        return `mod+${rbCallSuper(this, Mod.prototype.greet) as string}`;
+      }
+    }
+    class Host extends Base {
+      greet(): string {
+        return `own+${rbCallSuper(this, Host.prototype.greet) as string}`;
+      }
+    }
+    include(Host, Mod);
+    expect(new Host().greet()).toBe("own+mod+base");
+  });
 });
