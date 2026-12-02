@@ -1,7 +1,6 @@
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 
 import { Loofah } from "../loofah.js";
-import { ScrubBehavior } from "./concerns.js";
 import { Scrub } from "./html5/scrub.js";
 
 export class FullSanitizer {
@@ -48,7 +47,7 @@ export const Helpers = {
 
   sanitize(stringOrIo: string): string {
     const loofahFragment = Loofah.html4Fragment(stringOrIo);
-    ScrubBehavior.Node.scrubBang.call(loofahFragment, "strip");
+    loofahFragment.scrubBang("strip");
     loofahFragment.xpath("./form").each((node) => node.remove());
     return loofahFragment.toString();
   },

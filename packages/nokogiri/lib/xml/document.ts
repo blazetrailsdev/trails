@@ -144,8 +144,8 @@ export class XmlDocument extends XmlNode {
       cDocument = libxml.xmlReadString(ctxt, string, url, encoding, options);
       rbErrors = libxml.error.storage
         .get(errIndex)
-        .map(({ message, line, col: column }) =>
-          Object.assign(new SyntaxError(message), { level: 3, line, column }),
+        .map(({ message, level, line, col: column }) =>
+          Object.assign(new SyntaxError(message), { level, line, column }),
         );
     } finally {
       libxml.error.storage.free(errIndex);
@@ -268,7 +268,7 @@ export class XmlDocument extends XmlNode {
     return this._decorators.get(key)!;
   }
 
-  decorate(node: XmlNode): void {
+  decorate(node: object): void {
     if (this._decorators === null) return;
 
     for (const [klass, list] of this._decorators) {

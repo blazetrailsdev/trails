@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { Loofah } from "../../../lib/loofah.js";
 import { Scrub } from "../../../lib/loofah/html5/scrub.js";
-import { ScrubBehavior } from "../../../lib/loofah/concerns.js";
 
 describe("UnitHTML5Scrub", () => {
   describe(".scrub_css", () => {
@@ -545,9 +544,7 @@ describe("UnitHTML5Scrub", () => {
         `<svg><use href="http://bad.com/x" fill="url(http://bad.com/) #fff"></use></svg>`,
       );
 
-      expect(ScrubBehavior.Node.scrubBang.call(fragment, "strip").toString()).toEqual(
-        `<svg><use fill="#fff"></use></svg>`,
-      );
+      expect(fragment.scrubBang("strip").toString()).toEqual(`<svg><use fill="#fff"></use></svg>`);
     });
 
     it("keeps scrubbing the remaining attributes after a uri attribute is removed", () => {
@@ -555,9 +552,7 @@ describe("UnitHTML5Scrub", () => {
         `<svg><use href="javascript:alert(1)" fill="url(http://bad.com/) #fff"></use></svg>`,
       );
 
-      expect(ScrubBehavior.Node.scrubBang.call(fragment, "strip").toString()).toEqual(
-        `<svg><use fill="#fff"></use></svg>`,
-      );
+      expect(fragment.scrubBang("strip").toString()).toEqual(`<svg><use fill="#fff"></use></svg>`);
     });
   });
 });
