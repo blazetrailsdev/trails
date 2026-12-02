@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -11,6 +11,18 @@ function invalidURIError(message: RegExp): Error {
     constructor: URI.InvalidURIError,
     message: expect.stringMatching(message),
   });
+}
+
+class SuperString {
+  private string: string;
+
+  constructor(string: unknown) {
+    this.string = String(string);
+  }
+
+  toStr(): string {
+    return this.string;
+  }
 }
 
 describe("when created with a non-numeric port number", () => {
@@ -52,6 +64,11 @@ describe("when created with a port number with a line break", () => {
 describe("when assigned a port number with a line break", () => {
   beforeEach(() => {
     uri = URI.parse("http://example.com:8080/")!;
+  });
+
+  it("should still accept a port number without one", () => {
+    uri.port = "81";
+    expect(uri.port).toBe(81);
   });
 
   it('should raise an error for "81\\n"', () => {
@@ -108,11 +125,6 @@ describe("when assigned a port number with a line break", () => {
     }).toThrow(URI.InvalidURIError);
     expect(uri.port).toBe(8080);
     expect(uri.toString()).toBe("http://example.com:8080/");
-  });
-
-  it("should still accept a port number without one", () => {
-    uri.port = "81";
-    expect(uri.port).toBe(81);
   });
 });
 
@@ -249,45 +261,2320 @@ describe("when created from nil components", () => {
   });
 
   for (const value of [true, false]) {
-    it(`should raise a TypeError when the scheme of '' is set to ${value}`, () => {
-      const target = URI.parse("")!;
-      expect(() => {
-        target.scheme = value as unknown as string;
-      }).toThrow(
-        expect.objectContaining({
-          constructor: TypeError,
-          message: `Can't convert ${rbObjClassname(value)} into String.`,
-        }),
-      );
-      expect(target.toString()).toBe("");
-    });
+    for (const uri of ["", "/path", "http://example.com/path?q#f"]) {
+      it(`should raise a TypeError when the scheme of '${uri}' is set to ${value}`, () => {
+        const target = URI.parse(uri)!;
+        expect(() => {
+          target.scheme = value as unknown as string;
+        }).toThrow(
+          expect.objectContaining({
+            constructor: TypeError,
+            message: `Can't convert ${rbObjClassname(value)} into String.`,
+          }),
+        );
+        expect(target.toString()).toBe(uri);
+      });
+    }
+  }
 
-    it(`should raise a TypeError when the scheme of '/path' is set to ${value}`, () => {
-      const target = URI.parse("/path")!;
-      expect(() => {
-        target.scheme = value as unknown as string;
-      }).toThrow(
-        expect.objectContaining({
-          constructor: TypeError,
-          message: `Can't convert ${rbObjClassname(value)} into String.`,
-        }),
-      );
-      expect(target.toString()).toBe("/path");
-    });
+  it("should raise an error if set into an invalid state", () => {
+    expect(() => {
+      uri.user = "user";
+    }).toThrow(URI.InvalidURIError);
+  });
 
-    it(`should raise a TypeError when the scheme of 'http://example.com/path?q#f' is set to ${value}`, () => {
-      const target = URI.parse("http://example.com/path?q#f")!;
-      expect(() => {
-        target.scheme = value as unknown as string;
-      }).toThrow(
-        expect.objectContaining({
-          constructor: TypeError,
-          message: `Can't convert ${rbObjClassname(value)} into String.`,
-        }),
-      );
-      expect(target.toString()).toBe("http://example.com/path?q#f");
+  it("should raise an error if set into an invalid state", () => {
+    expect(() => {
+      uri.password = "pass";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("should raise an error if set into an invalid state", () => {
+    expect(() => {
+      uri.scheme = "http";
+      uri.fragment = "fragment";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("should raise an error if set into an invalid state", () => {
+    expect(() => {
+      uri.fragment = "fragment";
+      uri.scheme = "http";
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when initialized from individual components", () => {
+  beforeEach(() => {
+    uri = new URI({
+      scheme: "http",
+      user: "user",
+      password: "password",
+      host: "example.com",
+      port: 8080,
+      path: "/path",
+      query: "query=value",
+      fragment: "fragment",
+    });
+  });
+
+  it("returns 'http' for #scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("returns 'http' for #normalized_scheme", () => {
+    expect(uri.normalizedScheme()).toBe("http");
+  });
+
+  it("returns 'user' for #user", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("returns 'password' for #password", () => {
+    expect(uri.password).toBe("password");
+  });
+
+  it("returns 'user:password' for #userinfo", () => {
+    expect(uri.userinfo).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #host", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #authority", () => {
+    expect(uri.authority).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #port", () => {
+    expect(uri.port).toBe(8080);
+  });
+
+  it("returns '/path' for #path", () => {
+    expect(uri.path).toBe("/path");
+  });
+
+  it("returns 'query=value' for #query", () => {
+    expect(uri.query).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #fragment", () => {
+    expect(uri.fragment).toBe("fragment");
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
+  });
+});
+
+describe("when created with a nil host but non-nil authority components", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ user: "user", password: "pass", port: 80 });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with both an authority and a user", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ user: "user", authority: "user@example.com:80" });
+    }).toThrow(ArgumentError);
+  });
+});
+
+describe("when created with a host with a backslash", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ authority: "example\\example" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with a host with a slash", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ authority: "example/example" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with a host with a space", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ authority: "example example" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when created with both a userinfo and a user", () => {
+  it("should raise an error", () => {
+    expect(() => {
+      new URI({ user: "user", userinfo: "user:pass" });
+    }).toThrow(ArgumentError);
+  });
+});
+
+describe("when parsed from an Addressable::URI object", () => {
+  it("should not have unexpected side-effects", () => {
+    const originalUri = URI.parse("http://example.com/")!;
+    const newUri = URI.parse(originalUri)!;
+    newUri.host = "www.example.com";
+    expect(newUri.host).toBe("www.example.com");
+    expect(newUri.toString()).toBe("http://www.example.com/");
+    expect(originalUri.host).toBe("example.com");
+    expect(originalUri.toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from ''", () => {
+  beforeEach(() => {
+    uri = URI.parse("")!;
+  });
+
+  it("should have no scheme", () => {
+    expect(uri.scheme).toBe(null);
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of ''", () => {
+    expect(uri.path).toBe("");
+  });
+});
+
+describe("when parsed from 'ftp://ftp.is.co.za/rfc/rfc1808.txt'", () => {
+  beforeEach(() => {
+    uri = URI.parse("ftp://ftp.is.co.za/rfc/rfc1808.txt")!;
+  });
+
+  it("should use the 'ftp' scheme", () => {
+    expect(uri.scheme).toBe("ftp");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have a host of 'ftp.is.co.za'", () => {
+    expect(uri.host).toBe("ftp.is.co.za");
+  });
+
+  it("should have a path of '/rfc/rfc1808.txt'", () => {
+    expect(uri.path).toBe("/rfc/rfc1808.txt");
+  });
+});
+
+describe("when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://www.ietf.org/rfc/rfc2396.txt")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have a host of 'www.ietf.org'", () => {
+    expect(uri.host).toBe("www.ietf.org");
+  });
+
+  it("should have a path of '/rfc/rfc2396.txt'", () => {
+    expect(uri.path).toBe("/rfc/rfc2396.txt");
+  });
+});
+
+describe("when parsed from 'ldap://[2001:db8::7]/c=GB?objectClass?one'", () => {
+  beforeEach(() => {
+    uri = URI.parse("ldap://[2001:db8::7]/c=GB?objectClass?one")!;
+  });
+
+  it("should use the 'ldap' scheme", () => {
+    expect(uri.scheme).toBe("ldap");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have a host of '[2001:db8::7]'", () => {
+    expect(uri.host).toBe("[2001:db8::7]");
+  });
+
+  it("should have a path of '/c=GB'", () => {
+    expect(uri.path).toBe("/c=GB");
+  });
+
+  it("should have a query of 'objectClass?one'", () => {
+    expect(uri.query).toBe("objectClass?one");
+  });
+});
+
+describe("when parsed from 'mailto:John.Doe@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("mailto:John.Doe@example.com")!;
+  });
+
+  it("should use the 'mailto' scheme", () => {
+    expect(uri.scheme).toBe("mailto");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of 'John.Doe@example.com'", () => {
+    expect(uri.path).toBe("John.Doe@example.com");
+  });
+});
+
+describe("when parsed from 'mailto:?to=addr1@an.example,addr2@an.example'", () => {
+  beforeEach(() => {
+    uri = URI.parse("mailto:?to=addr1@an.example,addr2@an.example")!;
+  });
+
+  it("should use the 'mailto' scheme", () => {
+    expect(uri.scheme).toBe("mailto");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of ''", () => {
+    expect(uri.path).toBe("");
+  });
+});
+
+describe("when parsed from 'news:comp.infosystems.www.servers.unix'", () => {
+  beforeEach(() => {
+    uri = URI.parse("news:comp.infosystems.www.servers.unix")!;
+  });
+
+  it("should use the 'news' scheme", () => {
+    expect(uri.scheme).toBe("news");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of 'comp.infosystems.www.servers.unix'", () => {
+    expect(uri.path).toBe("comp.infosystems.www.servers.unix");
+  });
+});
+
+describe("when parsed from 'tel:+1-816-555-1212'", () => {
+  beforeEach(() => {
+    uri = URI.parse("tel:+1-816-555-1212")!;
+  });
+
+  it("should use the 'tel' scheme", () => {
+    expect(uri.scheme).toBe("tel");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of '+1-816-555-1212'", () => {
+    expect(uri.path).toBe("+1-816-555-1212");
+  });
+});
+
+describe("when parsed from 'telnet://192.0.2.16:80/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("telnet://192.0.2.16:80/")!;
+  });
+
+  it("should use the 'telnet' scheme", () => {
+    expect(uri.scheme).toBe("telnet");
+  });
+
+  it("should have a host of '192.0.2.16'", () => {
+    expect(uri.host).toBe("192.0.2.16");
+  });
+
+  it("should have a port of 80", () => {
+    expect(uri.port).toBe(80);
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have a path of '/'", () => {
+    expect(uri.path).toBe("/");
+  });
+});
+
+describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'", () => {
+  beforeEach(() => {
+    uri = URI.parse("urn:oasis:names:specification:docbook:dtd:xml:4.1.2")!;
+  });
+
+  it("should use the 'urn' scheme", () => {
+    expect(uri.scheme).toBe("urn");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of 'oasis:names:specification:docbook:dtd:xml:4.1.2'", () => {
+    expect(uri.path).toBe("oasis:names:specification:docbook:dtd:xml:4.1.2");
+  });
+});
+
+describe("when parsed from 'http://example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should be considered ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should not have a specified port", () => {
+    expect(uri.port).toBe(null);
+  });
+
+  it("should have an empty path", () => {
+    expect(uri.path).toBe("");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+    expect(uri.queryValues()).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.password).toBe(null);
+    expect(uri.toString()).toBe("http://newuser@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.user).toBe("");
+    expect(uri.toString()).toBe("http://:newpass@example.com");
+  });
+
+  it("should have the correct user/pass after repeated assignment", () => {
+    uri.user = null;
+    expect(uri.user).toBe(null);
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.user).toBe("");
+    expect(uri.toString()).toBe("http://:newpass@example.com");
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    uri.password = null;
+    expect(uri.password).toBe(null);
+    expect(uri.toString()).toBe("http://newuser@example.com");
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    uri.password = "";
+    expect(uri.password).toBe("");
+    expect(uri.toString()).toBe("http://newuser:@example.com");
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    uri.user = null;
+    expect(uri.user).toBe("");
+    expect(uri.toString()).toBe("http://:newpass@example.com");
+  });
+
+  it("should have the correct user/pass after userinfo assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    uri.userinfo = null;
+    expect(uri.userinfo).toBe(null);
+    expect(uri.user).toBe(null);
+    expect(uri.password).toBe(null);
+  });
+});
+
+describe("when a setter raises an error", () => {
+  it("should keep the changes of setters that succeed", () => {
+    const uri = URI.parse("http://example.com/")!;
+    uri.host = "other.example";
+    expect(() => {
+      uri.port = "bogus";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("http://other.example/");
+  });
+});
+
+describe("when parsing IPv6 addresses", () => {
+  it("should not raise an error for 'http://[3ffe:1900:4545:3:200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[3ffe:1900:4545:3:200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[fe80:0:0:0:200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[fe80:0:0:0:200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[fe80::200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[fe80::200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[::1]/'", () => {
+    URI.parse("http://[::1]/")!;
+  });
+
+  it("should not raise an error for 'http://[fe80::1]/'", () => {
+    URI.parse("http://[fe80::1]/")!;
+  });
+
+  it("should raise an error for 'http://[<invalid>]/'", () => {
+    expect(() => {
+      URI.parse("http://[<invalid>]/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when assigning IPv6 address", () => {
+  it("should not allow to set bare IPv6 address as host", () => {
+    const uri = URI.parse("http://[::1]/")!;
+    expect(() => {
+      uri.host = "3ffe:1900:4545:3:200:f8ff:fe21:67cf";
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when parsing IPvFuture addresses", () => {
+  it("should not raise an error for 'http://[v9.3ffe:1900:4545:3:200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[v9.3ffe:1900:4545:3:200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[vff.fe80:0:0:0:200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[vff.fe80:0:0:0:200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[v12.fe80::200:f8ff:fe21:67cf]/'", () => {
+    URI.parse("http://[v12.fe80::200:f8ff:fe21:67cf]/")!;
+  });
+
+  it("should not raise an error for 'http://[va0.::1]/'", () => {
+    URI.parse("http://[va0.::1]/")!;
+  });
+
+  it("should not raise an error for 'http://[v255.fe80::1]/'", () => {
+    URI.parse("http://[v255.fe80::1]/")!;
+  });
+
+  it("should raise an error for 'http://[v0.<invalid>]/'", () => {
+    expect(() => {
+      URI.parse("http://[v0.<invalid>]/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when parsing a host in brackets", () => {
+  it("raises when parsing a URI whose host is a name in brackets", () => {
+    expect(() => {
+      URI.parse("http://[localhost]:8080/path")!;
+    }).toThrow(invalidURIError(/\[localhost\]/));
+  });
+
+  it("raises when setting the host to a name in brackets, and leaves the URI unchanged", () => {
+    const uri = URI.parse("http://example.com/")!;
+    expect(() => {
+      uri.host = "[127.0.0.1]";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("http://example.com/");
+  });
+
+  it("raises when setting the authority to one with a name in brackets", () => {
+    const uri = URI.parse("http://example.com/")!;
+    expect(() => {
+      uri.authority = "user@[127.0.0.1]:8080";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [127.0.0.1], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[127.0.0.1]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [localhost], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[localhost]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [example.com], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[example.com]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [127.1], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[127.1]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [2130706433], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[2130706433]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [0x7f.1], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[0x7f.1]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:2:3:4:5:6:7], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:2:3:4:5:6:7]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:2:3:4:5:6:7:8:9], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:2:3:4:5:6:7:8:9]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:2:3:4:5:6:7:8::], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:2:3:4:5:6:7:8::]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::1:2:3:4:5:6:7:8], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::1:2:3:4:5:6:7:8]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1::2::3], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1::2::3]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [:::], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[:::]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [:1], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[:1]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:::2], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:::2]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [12345::], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[12345::]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::g], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::g]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::1.2.3], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::1.2.3]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::1.2.3.256], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::1.2.3.256]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::01.2.3.4], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::01.2.3.4]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1.2.3.4::], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1.2.3.4::]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [1:2:3:4:5:6:7:1.2.3.4], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[1:2:3:4:5:6:7:1.2.3.4]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [::1.2.3.4:1], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[::1.2.3.4:1]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [v.x], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[v.x]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [v1.], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[v1.]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [v1x], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[v1x]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [vg.x], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[vg.x]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [v1.x/y], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[v1.x/y]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [v1.%41], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[v1.%41]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for [fe80::1%25en0], which isn't an IP literal", () => {
+    expect(() => {
+      URI.parse("http://[fe80::1%25en0]/");
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in example[.]com", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "example[.]com" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in [::1]x", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "[::1]x" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in x[::1]", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "x[::1]" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in [::1", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "[::1" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in ::1]", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "::1]" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in [[::1]]", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "[[::1]]" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for brackets that don't enclose the whole host, as in [::1][::2]", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "[::1][::2]" });
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when parsed from 'http://example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/")!;
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = null;
+    expect(uri.user).toBe(null);
+    expect(uri.password).toBe(null);
+    expect(uri.toString()).toBe("http://example.com/");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = null;
+    expect(uri.password).toBe(null);
+    expect(uri.user).toBe(null);
+    expect(uri.toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when normalizing pct-encoded reserved characters", () => {
+  it("doesn't decode a triplet twice when leaving characters encoded", () => {
+    expect(URI.normalizeComponent("a%252Bb%2B", URI.CharacterClasses.QUERY, "+")).toBe(
+      "a%252Bb%2B",
+    );
+  });
+
+  it("leaves U+037E out of NFC with any character class", () => {
+    expect(URI.normalizeComponent("a%CD%BEb", "a-z;")).toBe("a%CD%BEb");
+    expect(URI.normalizeComponent("a%CD%BEb", "a-z;", "/")).toBe("a%CD%BEb");
+    expect(URI.normalizeComponent("a\u037E%41", /[^a-zA-Z;%]/, "%")).toBe("a%CD%BEA");
+  });
+});
+
+describe("when parsed from 'http://example.com/?q=string'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q=string")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a path of '/'", () => {
+    expect(uri.path).toBe("/");
+  });
+
+  it("should have a query string of 'q=string'", () => {
+    expect(uri.query).toBe("q=string");
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com:80/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com:80/")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com:80'", () => {
+    expect(uri.authority).toBe("example.com:80");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have explicit port 80", () => {
+    expect(uri.port).toBe(80);
+  });
+
+  it("should have a path of '/'", () => {
+    expect(uri.path).toBe("/");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com:8080/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com:8080/")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com:8080'", () => {
+    expect(uri.authority).toBe("example.com:8080");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have explicit port 8080", () => {
+    expect(uri.port).toBe(8080);
+  });
+
+  it("should have a path of '/'", () => {
+    expect(uri.path).toBe("/");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com:%38%30/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com:%38%30/")!;
+  });
+
+  it("should have the correct port", () => {
+    expect(uri.port).toBe(80);
+  });
+});
+
+describe("when parsed from '/..//example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("/..//example.com")!;
+  });
+
+  it("should have a path of '/..//example.com'", () => {
+    expect(uri.path).toBe("/..//example.com");
+  });
+});
+
+describe("when parsed from 'http://example.com/path/to/resource/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/path/to/resource/")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a path of '/path/to/resource/'", () => {
+    expect(uri.path).toBe("/path/to/resource/");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'relative/path/to/resource'", () => {
+  beforeEach(() => {
+    uri = URI.parse("relative/path/to/resource")!;
+  });
+
+  it("should not have a scheme", () => {
+    expect(uri.scheme).toBe(null);
+  });
+
+  it("should not be considered ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should not have an authority segment", () => {
+    expect(uri.authority).toBe(null);
+  });
+
+  it("should not have a host", () => {
+    expect(uri.host).toBe(null);
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should not have a port", () => {
+    expect(uri.port).toBe(null);
+  });
+
+  it("should have a path of 'relative/path/to/resource'", () => {
+    expect(uri.path).toBe("relative/path/to/resource");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'relative_path_with_no_slashes'", () => {
+  beforeEach(() => {
+    uri = URI.parse("relative_path_with_no_slashes")!;
+  });
+
+  it("should not have a scheme", () => {
+    expect(uri.scheme).toBe(null);
+  });
+
+  it("should not be considered ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should not have an authority segment", () => {
+    expect(uri.authority).toBe(null);
+  });
+
+  it("should not have a host", () => {
+    expect(uri.host).toBe(null);
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should not have a port", () => {
+    expect(uri.port).toBe(null);
+  });
+
+  it("should have a path of 'relative_path_with_no_slashes'", () => {
+    expect(uri.path).toBe("relative_path_with_no_slashes");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com/file.txt'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/file.txt")!;
+  });
+
+  it("should have a scheme of 'http'", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a path of '/file.txt'", () => {
+    expect(uri.path).toBe("/file.txt");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com/file.txt;parameter'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/file.txt;parameter")!;
+  });
+
+  it("should have a scheme of 'http'", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a path of '/file.txt;parameter'", () => {
+    expect(uri.path).toBe("/file.txt;parameter");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'http://example.com/file.txt;x=y'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/file.txt;x=y")!;
+  });
+
+  it("should have a scheme of 'http'", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a scheme of 'http'", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'example.com'", () => {
+    expect(uri.authority).toBe("example.com");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have no username", () => {
+    expect(uri.user).toBe(null);
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a path of '/file.txt;x=y'", () => {
+    expect(uri.path).toBe("/file.txt;x=y");
+  });
+
+  it("should have no query string", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have no fragment", () => {
+    expect(uri.fragment).toBe(null);
+  });
+});
+
+describe("when parsed from 'svn+ssh://developername@rubyforge.org/var/svn/project'", () => {
+  beforeEach(() => {
+    uri = URI.parse("svn+ssh://developername@rubyforge.org/var/svn/project")!;
+  });
+
+  it("should have a scheme of 'svn+ssh'", () => {
+    expect(uri.scheme).toBe("svn+ssh");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeTruthy();
+  });
+
+  it("should have a path of '/var/svn/project'", () => {
+    expect(uri.path).toBe("/var/svn/project");
+  });
+
+  it("should have a username of 'developername'", () => {
+    expect(uri.user).toBe("developername");
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+});
+
+describe("when parsed from 'ssh+svn://developername@RUBYFORGE.ORG/var/svn/project'", () => {
+  beforeEach(() => {
+    uri = URI.parse("ssh+svn://developername@RUBYFORGE.ORG/var/svn/project")!;
+  });
+
+  it("should have a scheme of 'ssh+svn'", () => {
+    expect(uri.scheme).toBe("ssh+svn");
+  });
+
+  it("should have a normalized scheme of 'svn+ssh'", () => {
+    expect(uri.normalizedScheme()).toBe("svn+ssh");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of '/var/svn/project'", () => {
+    expect(uri.path).toBe("/var/svn/project");
+  });
+
+  it("should have a username of 'developername'", () => {
+    expect(uri.user).toBe("developername");
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+});
+
+describe("when parsed from 'mailto:user@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("mailto:user@example.com")!;
+  });
+
+  it("should have a scheme of 'mailto'", () => {
+    expect(uri.scheme).toBe("mailto");
+  });
+
+  it("should not be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of 'user@example.com'", () => {
+    expect(uri.path).toBe("user@example.com");
+  });
+
+  it("should have no user", () => {
+    expect(uri.user).toBe(null);
+  });
+});
+
+describe("when parsed from 'tag:example.com,2006-08-18:/path/to/something'", () => {
+  beforeEach(() => {
+    uri = URI.parse("tag:example.com,2006-08-18:/path/to/something")!;
+  });
+
+  it("should have a scheme of 'tag'", () => {
+    expect(uri.scheme).toBe("tag");
+  });
+
+  it("should be considered to be ip-based", () => {
+    expect(uri.isIpBased()).toBeFalsy();
+  });
+
+  it("should have a path of 'example.com,2006-08-18:/path/to/something'", () => {
+    expect(uri.path).toBe("example.com,2006-08-18:/path/to/something");
+  });
+
+  it("should have no user", () => {
+    expect(uri.user).toBe(null);
+  });
+});
+
+describe("when parsed from 'view-source:http://example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("view-source:http://example.com/")!;
+  });
+
+  it("should have a scheme of 'view-source'", () => {
+    expect(uri.scheme).toBe("view-source");
+  });
+
+  it("should have a path of 'http://example.com/'", () => {
+    expect(uri.path).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://user:pass@example.com/path/to/resource?query=x#fragment'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://user:pass@example.com/path/to/resource?query=x#fragment")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have an authority segment of 'user:pass@example.com'", () => {
+    expect(uri.authority).toBe("user:pass@example.com");
+  });
+
+  it("should have a username of 'user'", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("should have a password of 'pass'", () => {
+    expect(uri.password).toBe("pass");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have a path of '/path/to/resource'", () => {
+    expect(uri.path).toBe("/path/to/resource");
+  });
+
+  it("should have a query string of 'query=x'", () => {
+    expect(uri.query).toBe("query=x");
+  });
+
+  it("should have a fragment of 'fragment'", () => {
+    expect(uri.fragment).toBe("fragment");
+  });
+
+  it("should have the correct scheme after assignment", () => {
+    uri.scheme = "ftp";
+    expect(uri.scheme).toBe("ftp");
+    expect(uri.toString()).toBe("ftp://user:pass@example.com/path/to/resource?query=x#fragment");
+    expect(uri.toStr()).toBe("ftp://user:pass@example.com/path/to/resource?query=x#fragment");
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.authority).toBe("newuser:pass@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.authority).toBe("user:newpass@example.com");
+  });
+
+  it("should have the correct host after assignment", () => {
+    uri.host = "newexample.com";
+    expect(uri.host).toBe("newexample.com");
+    expect(uri.authority).toBe("user:pass@newexample.com");
+  });
+
+  it("should have the correct port after assignment", () => {
+    uri.port = 8080;
+    expect(uri.port).toBe(8080);
+    expect(uri.authority).toBe("user:pass@example.com:8080");
+  });
+
+  it("should have the correct path after assignment", () => {
+    uri.path = "/newpath/to/resource";
+    expect(uri.path).toBe("/newpath/to/resource");
+    expect(uri.toString()).toBe(
+      "http://user:pass@example.com/newpath/to/resource?query=x#fragment",
+    );
+  });
+
+  it("should have the correct path after nil assignment", () => {
+    uri.path = null;
+    expect(uri.path).toBe("");
+    expect(uri.toString()).toBe("http://user:pass@example.com?query=x#fragment");
+  });
+
+  it("should have the correct query string after assignment", () => {
+    uri.query = "newquery=x";
+    expect(uri.query).toBe("newquery=x");
+    expect(uri.toString()).toBe(
+      "http://user:pass@example.com/path/to/resource?newquery=x#fragment",
+    );
+    uri.query = null;
+    expect(uri.query).toBe(null);
+    expect(uri.toString()).toBe("http://user:pass@example.com/path/to/resource#fragment");
+  });
+
+  it("should raise an error if query values are set to a bogus type", () => {
+    expect(() => {
+      uri.setQueryValues("bogus" as never);
+    }).toThrow(TypeError);
+  });
+
+  it("should have the correct fragment after assignment", () => {
+    uri.fragment = "newfragment";
+    expect(uri.fragment).toBe("newfragment");
+    expect(uri.toString()).toBe(
+      "http://user:pass@example.com/path/to/resource?query=x#newfragment",
+    );
+    uri.fragment = null;
+    expect(uri.fragment).toBe(null);
+    expect(uri.toString()).toBe("http://user:pass@example.com/path/to/resource?query=x");
+  });
+});
+
+describe("when assigning userinfo", () => {
+  it("should split 'alice:one:two' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice:one:two";
+    expect([uri.user, uri.password]).toEqual(["alice", "one:two"]);
+    expect(uri.userinfo).toBe("alice:one:two");
+    expect(uri.toString()).toBe("http://alice:one:two@example.com");
+  });
+
+  it("should split 'alice:one:two' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice:one:two";
+    const parsed = URI.parse("http://alice:one:two@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = "alice:one:two@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+
+  it("should split 'alice' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice";
+    expect([uri.user, uri.password]).toEqual(["alice", null]);
+    expect(uri.userinfo).toBe("alice");
+    expect(uri.toString()).toBe("http://alice@example.com");
+  });
+
+  it("should split 'alice' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice";
+    const parsed = URI.parse("http://alice@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = "alice@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+
+  it("should split 'alice:' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice:";
+    expect([uri.user, uri.password]).toEqual(["alice", ""]);
+    expect(uri.userinfo).toBe("alice:");
+    expect(uri.toString()).toBe("http://alice:@example.com");
+  });
+
+  it("should split 'alice:' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "alice:";
+    const parsed = URI.parse("http://alice:@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = "alice:@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+
+  it("should split ':secret' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = ":secret";
+    expect([uri.user, uri.password]).toEqual(["", "secret"]);
+    expect(uri.userinfo).toBe(":secret");
+    expect(uri.toString()).toBe("http://:secret@example.com");
+  });
+
+  it("should split ':secret' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = ":secret";
+    const parsed = URI.parse("http://:secret@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = ":secret@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+
+  it("should split '' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "";
+    expect([uri.user, uri.password]).toEqual(["", null]);
+    expect(uri.userinfo).toBe("");
+    expect(uri.toString()).toBe("http://@example.com");
+  });
+
+  it("should split '' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "";
+    const parsed = URI.parse("http://@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = "@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+
+  it("should split '%3A:x:y' at its first colon", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "%3A:x:y";
+    expect([uri.user, uri.password]).toEqual(["%3A", "x:y"]);
+    expect(uri.userinfo).toBe("%3A:x:y");
+    expect(uri.toString()).toBe("http://%3A:x:y@example.com");
+  });
+
+  it("should split '%3A:x:y' as parsing and authority= do", () => {
+    const uri = URI.parse("http://example.com")!;
+    uri.userinfo = "%3A:x:y";
+    const parsed = URI.parse("http://%3A:x:y@example.com")!;
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+    uri.authority = "%3A:x:y@example.com";
+    expect([uri.user, uri.password]).toEqual([parsed.user, parsed.password]);
+  });
+});
+
+describe("when parsed from 'http://example.com/search?q=Q%26A'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/search?q=Q%26A")!;
+  });
+
+  it("should have a query of 'q=Q%26A'", () => {
+    expect(uri.query).toBe("q=Q%26A");
+  });
+
+  it("should have query_values of {'q' => 'Q&A'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "Q&A" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?&x=b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?&x=b")!;
+  });
+
+  it("should have a query of '&x=b'", () => {
+    expect(uri.query).toBe("&x=b");
+  });
+
+  it("should have query_values of {'x' => 'b'}", () => {
+    expect(uri.queryValues()).toEqual({ x: "b" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?q='one;two'&x=1'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q='one;two'&x=1")!;
+  });
+
+  it("should have a query of 'q='one;two'&x=1'", () => {
+    expect(uri.query).toBe("q='one;two'&x=1");
+  });
+
+  it('should have query_values of {"q" => "\'one;two\'", "x" => "1"}', () => {
+    expect(uri.queryValues()).toEqual({ q: "'one;two'", x: "1" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?&&x=b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?&&x=b")!;
+  });
+
+  it("should have a query of '&&x=b'", () => {
+    expect(uri.query).toBe("&&x=b");
+  });
+
+  it("should have query_values of {'x' => 'b'}", () => {
+    expect(uri.queryValues()).toEqual({ x: "b" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?q=a&&x=b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q=a&&x=b")!;
+  });
+
+  it("should have a query of 'q=a&&x=b'", () => {
+    expect(uri.query).toBe("q=a&&x=b");
+  });
+
+  it("should have query_values of {'q' => 'a, 'x' => 'b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a", x: "b" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?q&&x=b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q&&x=b")!;
+  });
+
+  it("should have a query of 'q&&x=b'", () => {
+    expect(uri.query).toBe("q&&x=b");
+  });
+
+  it("should have query_values of {'q' => true, 'x' => 'b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: null, x: "b" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?q=a+b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q=a+b")!;
+  });
+
+  it("should have a query of 'q=a+b'", () => {
+    expect(uri.query).toBe("q=a+b");
+  });
+
+  it("should have query_values of {'q' => 'a b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a b" });
+  });
+});
+
+describe("when parsed from 'https://example.com/?q=a+b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("https://example.com/?q=a+b")!;
+  });
+
+  it("should have query_values of {'q' => 'a b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a b" });
+  });
+});
+
+describe("when parsed from 'example.com?q=a+b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("example.com?q=a+b")!;
+  });
+
+  it("should have query_values of {'q' => 'a b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a b" });
+  });
+});
+
+describe("when parsed from 'mailto:?q=a+b'", () => {
+  beforeEach(() => {
+    uri = URI.parse("mailto:?q=a+b")!;
+  });
+
+  it("should have query_values of {'q' => 'a+b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a+b" });
+  });
+});
+
+describe("when reading form-encoded query names", () => {
+  for (const [uri, values] of Object.entries({
+    "http://example.com/?a+b=c+d": [["a b", "c d"]],
+    "https://example.com/?a+b=c+d": [["a b", "c d"]],
+    "/path?a+b=c+d": [["a b", "c d"]],
+    "HTTP://example.com/?a+b=c+d": [["a b", "c d"]],
+    "HttpS://example.com/?a+b=c+d": [["a b", "c d"]],
+    "http://example.com/?a%2Bb=c%2Bd": [["a+b", "c+d"]],
+    "http://example.com/?a+%2B+b=1&+": [["a + b", "1"], [" "]],
+    "mailto:?a+b=c+d": [["a+b", "c+d"]],
+    "ftp://example.com/?a+b=c+d": [["a+b", "c+d"]],
+  })) {
+    it(`should have query_values of ${rbInspect(values)} for '${uri}'`, () => {
+      expect(URI.parse(uri)!.queryValues(Array)).toEqual(values);
     });
   }
+});
+
+describe("when parsed from 'http://example.com/?q=a%2bb'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q=a%2bb")!;
+  });
+
+  it("should have a query of 'q=a+b'", () => {
+    expect(uri.query).toBe("q=a%2bb");
+  });
+
+  it("should have query_values of {'q' => 'a+b'}", () => {
+    expect(uri.queryValues()).toEqual({ q: "a+b" });
+  });
+});
+
+describe("when parsed from 'http://example.com/?q='", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?q=")!;
+  });
+
+  it("should have a query of 'q='", () => {
+    expect(uri.query).toBe("q=");
+  });
+
+  it("should have query_values of {'q' => ''}", () => {
+    expect(uri.queryValues()).toEqual({ q: "" });
+  });
+});
+
+describe("when parsed from 'http://user@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://user@example.com")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a username of 'user'", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("should have no password", () => {
+    expect(uri.password).toBe(null);
+  });
+
+  it("should have a userinfo of 'user'", () => {
+    expect(uri.userinfo).toBe("user");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.password).toBe(null);
+    expect(uri.toString()).toBe("http://newuser@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.toString()).toBe("http://user:newpass@example.com");
+  });
+
+  it("should raise an error after nil assignment of authority segment", () => {
+    expect(() => {
+      uri.authority = null;
+    }).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when parsed from 'http://user:@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://user:@example.com")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a username of 'user'", () => {
+    expect(uri.user).toBe("user");
+  });
+
+  it("should have a password of ''", () => {
+    expect(uri.password).toBe("");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.password).toBe("");
+    expect(uri.toString()).toBe("http://newuser:@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.toString()).toBe("http://user:newpass@example.com");
+  });
+});
+
+describe("when parsed from 'http://:pass@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://:pass@example.com")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a username of ''", () => {
+    expect(uri.user).toBe("");
+  });
+
+  it("should have a password of 'pass'", () => {
+    expect(uri.password).toBe("pass");
+  });
+
+  it("should have a userinfo of ':pass'", () => {
+    expect(uri.userinfo).toBe(":pass");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.password).toBe("pass");
+    expect(uri.toString()).toBe("http://newuser:pass@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.user).toBe("");
+    expect(uri.toString()).toBe("http://:newpass@example.com");
+  });
+});
+
+describe("when parsed from 'http://:@example.com'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://:@example.com")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a username of ''", () => {
+    expect(uri.user).toBe("");
+  });
+
+  it("should have a password of ''", () => {
+    expect(uri.password).toBe("");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have the correct username after assignment", () => {
+    uri.user = "newuser";
+    expect(uri.user).toBe("newuser");
+    expect(uri.password).toBe("");
+    expect(uri.toString()).toBe("http://newuser:@example.com");
+  });
+
+  it("should have the correct password after assignment", () => {
+    uri.password = "newpass";
+    expect(uri.password).toBe("newpass");
+    expect(uri.user).toBe("");
+    expect(uri.toString()).toBe("http://:newpass@example.com");
+  });
+});
+
+describe("when parsed from '#example'", () => {
+  beforeEach(() => {
+    uri = URI.parse("#example")!;
+  });
+
+  it("should have a host of nil", () => {
+    expect(uri.host).toBe(null);
+  });
+
+  it("should have a path of ''", () => {
+    expect(uri.path).toBe("");
+  });
+
+  it("should have a query string of nil", () => {
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have a fragment of 'example'", () => {
+    expect(uri.fragment).toBe("example");
+  });
+});
+
+describe("when parsed from the network-path reference '//example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("//example.com/")!;
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have a path of '/'", () => {
+    expect(uri.path).toBe("/");
+  });
+});
+
+describe("when parsed from 'feed://http://example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("feed://http://example.com/")!;
+  });
+
+  it("should have a host of 'http'", () => {
+    expect(uri.host).toBe("http");
+  });
+
+  it("should have a path of '//example.com/'", () => {
+    expect(uri.path).toBe("//example.com/");
+  });
+});
+
+describe("when parsed from 'feed:http://example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("feed:http://example.com/")!;
+  });
+
+  it("should have a path of 'http://example.com/'", () => {
+    expect(uri.path).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/indirect/path/./to/../resource/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/indirect/path/./to/../resource/")!;
+  });
+
+  it("should use the 'http' scheme", () => {
+    expect(uri.scheme).toBe("http");
+  });
+
+  it("should have a host of 'example.com'", () => {
+    expect(uri.host).toBe("example.com");
+  });
+
+  it("should have a path of '/indirect/path/./to/../resource/'", () => {
+    expect(uri.path).toBe("/indirect/path/./to/../resource/");
+  });
+});
+
+describe("when parsed from 'http://under_score.example.com/'", () => {
+  it("should not cause an error", () => {
+    expect(() => {
+      URI.parse("http://under_score.example.com/")!;
+    }).not.toThrow();
+  });
+});
+
+describe("when parsed from './this:that'", () => {
+  beforeEach(() => {
+    uri = URI.parse("./this:that")!;
+  });
+
+  it("should have no scheme", () => {
+    expect(uri.scheme).toBe(null);
+  });
+});
+
+describe("when parsed from 'this:that'", () => {
+  beforeEach(() => {
+    uri = URI.parse("this:that")!;
+  });
+
+  it("should have a scheme of 'this'", () => {
+    expect(uri.scheme).toBe("this");
+  });
+});
+
+describe("when parsed from '?'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?")!;
+  });
+
+  it("should have the correct return type", () => {
+    expect(uri.queryValues()).toEqual({});
+    expect(uri.queryValues(Object)).toEqual({});
+    expect(uri.queryValues(Array)).toEqual([]);
+  });
+});
+
+describe("when parsed from '?one=1&two=2&three=3'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one=1&two=2&three=3")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ one: "1", two: "2", three: "3" });
+  });
+
+  it("should raise an error for invalid return type values", () => {
+    expect(() => {
+      uri.queryValues(Number as never);
+    }).toThrow(ArgumentError);
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one", "1"],
+      ["two", "2"],
+      ["three", "3"],
+    ]);
+  });
+});
+
+describe("when parsed from '?one=1=uno&two=2=dos'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one=1=uno&two=2=dos")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ one: "1=uno", two: "2=dos" });
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one", "1=uno"],
+      ["two", "2=dos"],
+    ]);
+  });
+});
+
+describe("when parsed from '?one[two][three]=four'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three]=four")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ "one[two][three]": "four" });
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([["one[two][three]", "four"]]);
+  });
+});
+
+describe("when parsed from '?one.two.three=four'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one.two.three=four")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ "one.two.three": "four" });
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([["one.two.three", "four"]]);
+  });
+});
+
+describe("when parsed from '?one[two][three]=four&one[two][five]=six'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three]=four&one[two][five]=six")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ "one[two][three]": "four", "one[two][five]": "six" });
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one[two][three]", "four"],
+      ["one[two][five]", "six"],
+    ]);
+  });
+});
+
+describe("when parsed from '?one.two.three=four&one.two.five=six'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one.two.three=four&one.two.five=six")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({ "one.two.three": "four", "one.two.five": "six" });
+  });
+
+  it("should have the correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one.two.three", "four"],
+      ["one.two.five", "six"],
+    ]);
+  });
+});
+
+describe("when parsed from '?one=two&one=three'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one=two&one=three&one=four")!;
+  });
+
+  it("should have correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one", "two"],
+      ["one", "three"],
+      ["one", "four"],
+    ]);
+  });
+
+  it("should handle assignment with keys of mixed type", () => {
+    uri.setQueryValues({ ...(uri.queryValues(Object) as Record<string, string>), one: "three" });
+    expect(uri.queryValues(Object)).toEqual({ one: "three" });
+  });
+});
+
+describe("when parsed from '?one[two][three][]=four&one[two][three][]=five'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three][]=four&one[two][three][]=five")!;
+  });
+
+  it("should have correct query values", () => {
+    expect(uri.queryValues(Object)).toEqual({ "one[two][three][]": "five" });
+  });
+
+  it("should have correct array query values", () => {
+    expect(uri.queryValues(Array)).toEqual([
+      ["one[two][three][]", "four"],
+      ["one[two][three][]", "five"],
+    ]);
+  });
+});
+
+describe("when parsed from '?one[two][three][0]=four&one[two][three][1]=five'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three][0]=four&one[two][three][1]=five")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({
+      "one[two][three][0]": "four",
+      "one[two][three][1]": "five",
+    });
+  });
+});
+
+describe("when parsed from '?one[two][three][1]=four&one[two][three][0]=five'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three][1]=four&one[two][three][0]=five")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({
+      "one[two][three][1]": "four",
+      "one[two][three][0]": "five",
+    });
+  });
+});
+
+describe("when parsed from '?one[two][three][2]=four&one[two][three][1]=five'", () => {
+  beforeEach(() => {
+    uri = URI.parse("?one[two][three][2]=four&one[two][three][1]=five")!;
+  });
+
+  it("should have the correct query values", () => {
+    expect(uri.queryValues()).toEqual({
+      "one[two][three][2]": "four",
+      "one[two][three][1]": "five",
+    });
+  });
+});
+
+describe("when parsing a non-String object", () => {
+  it("should correctly parse anything with a 'to_str' method", () => {
+    URI.parse(new SuperString(42));
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.parse(42)!;
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when normalizing a non-String object", () => {
+  it("should correctly parse anything with a 'to_str' method", () => {
+    URI.normalizeComponent(new SuperString(42));
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.normalizeComponent(42);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.normalizeComponent("component", 42 as never);
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when normalizing a partially encoded string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("partially % encoded%21")).toBe("partially%20%25%20encoded!");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("partially %25 encoded!")).toBe("partially%20%25%20encoded!");
+  });
+});
+
+describe("when normalizing a unicode sequence", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("/C%CC%A7")).toBe("/%C3%87");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("/%C3%87")).toBe("/%C3%87");
+  });
+});
+
+describe("when normalizing a multibyte string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("günther")).toBe("g%C3%BCnther");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("g%C3%BCnther")).toBe("g%C3%BCnther");
+  });
+});
+
+describe("when normalizing a string but leaving some characters encoded", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("%58X%59Y%5AZ", "0-9a-zXY", "Y")).toBe("XX%59Y%5A%5A");
+  });
+
+  it("should not modify the character class", () => {
+    const characterClass = "0-9a-zXY";
+
+    const characterClassCopy = characterClass;
+
+    URI.normalizeComponent("%58X%59Y%5AZ", characterClass, "Y");
+
+    expect(characterClass).toBe(characterClassCopy);
+  });
+});
+
+describe("when encoding a string with existing encodings to upcase", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("JK%4c", "0-9A-IKM-Za-z%", "L")).toBe("%4AK%4C");
+  });
+});
+
+describe("when encoding a multibyte string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("günther")).toBe("g%C3%BCnther");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("günther", /[^a-zA-Z0-9:/?#[\]@!$&'()*+,;=\-._~]/)).toBe(
+      "g%C3%BCnther",
+    );
+  });
+});
+
+describe("when encoding a string with ASCII chars 0-15", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("one\ntwo")).toBe("one%0Atwo");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("one\ntwo", /[^a-zA-Z0-9:/?#[\]@!$&'()*+,;=\-._~]/)).toBe(
+      "one%0Atwo",
+    );
+  });
+});
+
+describe("when unencoding a multibyte string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.unencodeComponent("g%C3%BCnther")).toBe("günther");
+  });
+});
+
+describe("when partially unencoding a string", () => {
+  it("should unencode all characters by default", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String)).toBe("%%~~++");
+  });
+
+  it("should unencode characters not in leave_encoded", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String, "~")).toBe("%%~%7e++");
+  });
+
+  it("should leave characters in leave_encoded alone", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String, "%~+")).toBe("%%25~%7e+%2b");
+  });
+});
+
+describe("when unencoding a bogus object", () => {
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.unencodeComponent(42);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.unencode("/path?g%C3%BCnther", Number as never);
+    }).toThrow(TypeError);
+  });
 });
 
 describe("when assigning query values", () => {
@@ -395,323 +2682,317 @@ describe("when assigning query values", () => {
   });
 });
 
-describe("when parsed from '?'", () => {
+describe("when assigning path values", () => {
   beforeEach(() => {
-    uri = URI.parse("?")!;
+    uri = new URI();
   });
 
-  it("should have the correct return type", () => {
-    expect(uri.queryValues()).toEqual({});
-    expect(uri.queryValues(Object)).toEqual({});
-    expect(uri.queryValues(Array)).toEqual([]);
-  });
-});
-
-describe("when parsed from '?one=1&two=2&three=3'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one=1&two=2&three=3")!;
-  });
-
-  it("should have the correct query values", () => {
-    expect(uri.queryValues()).toEqual({ one: "1", two: "2", three: "3" });
-  });
-
-  it("should raise an error for invalid return type values", () => {
+  it("should not allow relative paths to be assigned on absolute URIs", () => {
     expect(() => {
-      uri.queryValues(Number as never);
-    }).toThrow(ArgumentError);
+      uri.scheme = "http";
+      uri.host = "example.com";
+      uri.path = "acct:bob@sporkmonger.com";
+    }).toThrow(URI.InvalidURIError);
   });
 
-  it("should have the correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([
-      ["one", "1"],
-      ["two", "2"],
-      ["three", "3"],
-    ]);
-  });
-});
-
-describe("when parsed from '?one=1=uno&two=2=dos'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one=1=uno&two=2=dos")!;
-  });
-
-  it("should have the correct query values", () => {
-    expect(uri.queryValues()).toEqual({ one: "1=uno", two: "2=dos" });
-  });
-
-  it("should have the correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([
-      ["one", "1=uno"],
-      ["two", "2=dos"],
-    ]);
-  });
-});
-
-describe("when parsed from '?one[two][three]=four'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one[two][three]=four")!;
-  });
-
-  it("should have the correct query values", () => {
-    expect(uri.queryValues()).toEqual({ "one[two][three]": "four" });
-  });
-
-  it("should have the correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([["one[two][three]", "four"]]);
-  });
-});
-
-describe("when parsed from '?one.two.three=four'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one.two.three=four")!;
-  });
-
-  it("should have the correct query values", () => {
-    expect(uri.queryValues()).toEqual({ "one.two.three": "four" });
-  });
-
-  it("should have the correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([["one.two.three", "four"]]);
-  });
-});
-
-describe("when parsed from '?one[two][three]=four&one[two][five]=six'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one[two][three]=four&one[two][five]=six")!;
-  });
-
-  it("should have the correct query values", () => {
-    expect(uri.queryValues()).toEqual({ "one[two][three]": "four", "one[two][five]": "six" });
-  });
-
-  it("should have the correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([
-      ["one[two][three]", "four"],
-      ["one[two][five]", "six"],
-    ]);
-  });
-});
-
-describe("when parsed from '?one=two&one=three'", () => {
-  beforeEach(() => {
-    uri = URI.parse("?one=two&one=three&one=four")!;
-  });
-
-  it("should have correct array query values", () => {
-    expect(uri.queryValues(Array)).toEqual([
-      ["one", "two"],
-      ["one", "three"],
-      ["one", "four"],
-    ]);
-  });
-
-  it("should handle assignment with keys of mixed type", () => {
-    uri.setQueryValues({ ...(uri.queryValues(Object) as Record<string, string>), one: "three" });
-    expect(uri.queryValues(Object)).toEqual({ one: "three" });
-  });
-});
-
-describe("when parsed from 'http://example.com/?q=a+b'", () => {
-  beforeEach(() => {
-    uri = URI.parse("http://example.com/?q=a+b")!;
-  });
-
-  it("should have query_values of {'q' => 'a b'}", () => {
-    expect(uri.queryValues()).toEqual({ q: "a b" });
-  });
-});
-
-describe("when parsed from 'example.com?q=a+b'", () => {
-  beforeEach(() => {
-    uri = URI.parse("example.com?q=a+b")!;
-  });
-
-  it("should have query_values of {'q' => 'a b'}", () => {
-    expect(uri.queryValues()).toEqual({ q: "a b" });
-  });
-});
-
-describe("when parsed from 'mailto:?q=a+b'", () => {
-  beforeEach(() => {
-    uri = URI.parse("mailto:?q=a+b")!;
-  });
-
-  it("should have query_values of {'q' => 'a+b'}", () => {
-    expect(uri.queryValues()).toEqual({ q: "a+b" });
-  });
-});
-
-describe("when parsed from 'http://example.com/?q='", () => {
-  beforeEach(() => {
-    uri = URI.parse("http://example.com/?q=")!;
-  });
-
-  it("should have query_values of {'q' => ''}", () => {
-    expect(uri.queryValues()).toEqual({ q: "" });
-  });
-});
-
-describe("when parsed from 'http://example.com/?q&&x=b'", () => {
-  beforeEach(() => {
-    uri = URI.parse("http://example.com/?q&&x=b")!;
-  });
-
-  it("should have query_values of {'q' => true, 'x' => 'b'}", () => {
-    expect(uri.queryValues()).toEqual({ q: null, x: "b" });
-  });
-});
-
-describe("when encoding a multibyte string", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("günther")).toBe("g%C3%BCnther");
-  });
-
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("günther", /[^a-zA-Z0-9:/?#[\]@!$&'()*+,;=\-._~]/)).toBe(
-      "g%C3%BCnther",
-    );
-  });
-});
-
-describe("when unencoding a multibyte string", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.unencodeComponent("g%C3%BCnther")).toBe("günther");
-  });
-});
-
-describe("when partially unencoding a string", () => {
-  it("should unencode all characters by default", () => {
-    expect(URI.unencode("%%25~%7e+%2b", String)).toBe("%%~~++");
-  });
-
-  it("should unencode characters not in leave_encoded", () => {
-    expect(URI.unencode("%%25~%7e+%2b", String, "~")).toBe("%%~%7e++");
-  });
-
-  it("should leave characters in leave_encoded alone", () => {
-    expect(URI.unencode("%%25~%7e+%2b", String, "%~+")).toBe("%%25~%7e+%2b");
-  });
-});
-
-describe("when unencoding a bogus object", () => {
-  it("should raise a TypeError", () => {
+  it("should not allow relative paths to be assigned on absolute URIs", () => {
     expect(() => {
-      URI.unencodeComponent(42);
-    }).toThrow(TypeError);
+      uri.path = "acct:bob@sporkmonger.com";
+      uri.scheme = "http";
+      uri.host = "example.com";
+    }).toThrow(URI.InvalidURIError);
   });
 
-  it("should raise a TypeError", () => {
+  it("should not allow relative paths to be assigned on absolute URIs", () => {
     expect(() => {
-      URI.unencode("/path?g%C3%BCnther", Number as never);
-    }).toThrow(TypeError);
+      uri.path = "uuid:0b3ecf60-3f93-11df-a9c3-001f5bfffe12";
+      uri.scheme = "urn";
+    }).not.toThrow();
   });
 });
 
-describe("when encoding a string with existing encodings to upcase", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("JK%4c", "0-9A-IKM-Za-z%", "L")).toBe("%4AK%4C");
+describe("when a host has a colon outside brackets", () => {
+  it("raises when setting the host", () => {
+    const uri = URI.parse("http://example.com/")!;
+    expect(() => {
+      uri.host = "evil.example:9";
+    }).toThrow(invalidURIError(/evil\.example:9/));
+    expect(uri.toString()).toBe("http://example.com/");
+  });
+
+  it("raises when creating a URI", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "evil.example:9" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for an IPv6 address without brackets", () => {
+    expect(() => {
+      new URI({ scheme: "http", host: "3ffe::1" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when setting the authority", () => {
+    const uri = URI.parse("http://example.com/")!;
+    expect(() => {
+      uri.authority = "a:b:80";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when parsing a URI with two colons in its authority", () => {
+    expect(() => {
+      URI.parse("http://a:b:80/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when parsing an IPv6 address without brackets", () => {
+    expect(() => {
+      URI.parse("http://::1/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("still accepts a pct-encoded colon", () => {
+    const uri = new URI({ scheme: "http", host: "example.com%3A9" });
+    expect(uri.toString()).toBe("http://example.com%3A9");
+    expect(uri.port).toBeNull();
   });
 });
 
-describe("when encoding a string with ASCII chars 0-15", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("one\ntwo")).toBe("one%0Atwo");
+describe("when the userinfo has a delimiter", () => {
+  it("raises when setting userinfo whose password has a slash", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    expect(() => {
+      uri.userinfo = "u:x@evil.example/";
+    }).toThrow(URI.InvalidURIError);
   });
 
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("one\ntwo", /[^a-zA-Z0-9:/?#[\]@!$&'()*+,;=\-._~]/)).toBe(
-      "one%0Atwo",
-    );
+  it("raises when creating a URI with a slash in the user", () => {
+    expect(() => {
+      new URI({ scheme: "https", host: "api.example.com", user: "alice@evil.example/" });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when setting an authority with a backslash in the userinfo", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    expect(() => {
+      uri.authority = "a\\b@api.example.com";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when parsing a URI with a backslash in the userinfo", () => {
+    expect(() => {
+      URI.parse("http://a\\b@example.com/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("accepts a colon in the password", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    uri.userinfo = "u:p:w";
+    const reparsed = URI.parse(uri.toString())!;
+    expect([reparsed.user, reparsed.password]).toEqual(["u", "p:w"]);
+  });
+
+  it("accepts an @ in the user, which reads the same once serialized", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    uri.user = "me@example.com";
+    const reparsed = URI.parse(uri.toString())!;
+    expect([reparsed.user, reparsed.host]).toEqual(["me@example.com", "api.example.com"]);
+  });
+
+  it("still parses a URI with an unencoded email address as the user", () => {
+    const uri = URI.parse("http://me@example.com:pw@host.example/")!;
+    expect([uri.user, uri.password, uri.host]).toEqual(["me@example.com", "pw", "host.example"]);
+  });
+
+  it("accepts a space or a line break in the user", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    uri.user = "a b\r\nc";
+    expect(uri.user).toBe("a b\r\nc");
+    expect(uri.host).toBe("api.example.com");
+  });
+
+  it("accepts pct-encoded delimiters", () => {
+    const uri = URI.parse("https://api.example.com/")!;
+    uri.user = "alice%40evil.example%2F";
+    expect(URI.parse(uri.toString())!.host).toBe("api.example.com");
+  });
+
+  it('raises when setting a user with "/", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice/evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with "?", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice?evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with "#", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice#evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with "[", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice[evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with "]", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice]evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with "\\\\\\\\", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice\\evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a user with ":", and leaves the URI unchanged', () => {
+    const uri = URI.parse("https://api.example.com/v1")!;
+    expect(() => {
+      uri.user = "alice:evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://api.example.com/v1");
+  });
+
+  it('raises when setting a password with "/"', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x/evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it('raises when setting a password with "?"', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x?evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it('raises when setting a password with "#"', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x#evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it('raises when setting a password with "["', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x[evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it('raises when setting a password with "]"', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x]evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it('raises when setting a password with "\\\\\\\\"', () => {
+    const uri = URI.parse("https://u@api.example.com/")!;
+    expect(() => {
+      uri.password = "x\\evil.example";
+    }).toThrow(URI.InvalidURIError);
+    expect(uri.toString()).toBe("https://u@api.example.com/");
+  });
+
+  it("doesn't check the address in mailto:me@example.com, which is in the path", () => {
+    const uri = URI.parse("mailto:me@example.com")!;
+    expect(uri.user).toBeNull();
+    expect(uri.path).toBe("me@example.com");
+  });
+
+  it("doesn't check the address in mailto:a\\b@example.com?subject=a/b, which is in the path", () => {
+    const uri = URI.parse("mailto:a\\b@example.com?subject=a/b")!;
+    expect(uri.user).toBeNull();
+    expect(uri.path).toBe("a\\b@example.com");
+  });
+
+  it("doesn't check the address in acct:bob@example.com, which is in the path", () => {
+    const uri = URI.parse("acct:bob@example.com")!;
+    expect(uri.user).toBeNull();
+    expect(uri.path).toBe("bob@example.com");
   });
 });
 
-class SuperString {
-  private string: string;
+describe("when given a port", () => {
+  it("still gives no port for a port of zero", () => {
+    expect(URI.parse("http://h.example:0/")!.port).toBeNull();
+    expect(URI.parse("http://h.example:000/")!.port).toBeNull();
+  });
 
-  constructor(string: unknown) {
-    this.string = String(string);
+  it("raises for a port above 65535 in a scheme written in uppercase", () => {
+    expect(() => {
+      URI.parse("HTTP://h.example:70000/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises for a port above 65535 in an ssh+svn URI", () => {
+    expect(() => {
+      URI.parse("ssh+svn://h.example:70000/")!;
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("keeps a port above 65535 in a URI with another scheme", () => {
+    expect(URI.parse("x://h.example:70000/")!.port).toBe(70000);
+    expect(URI.parse("//h.example:70000/")!.port).toBe(70000);
+  });
+
+  it("raises when the scheme set later doesn't allow the port", () => {
+    const uri = new URI({ host: "h.example", port: 70000 });
+    expect(() => {
+      uri.scheme = "http";
+    }).toThrow(URI.InvalidURIError);
+    expect(() => {
+      new URI({ scheme: "https", host: "h.example", port: 70000 });
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  it("raises when the port set later is above 65535", () => {
+    const uri = URI.parse("http://h.example/")!;
+    expect(() => {
+      uri.port = 65536;
+    }).toThrow(URI.InvalidURIError);
+    expect(() => {
+      uri.port = "70000";
+    }).toThrow(URI.InvalidURIError);
+  });
+
+  for (const scheme of Object.keys(URI.portMapping())) {
+    it(`keeps port 65535 in a ${scheme} URI`, () => {
+      const uri = URI.parse(`${scheme}://h.example:65535/`)!;
+      expect(uri.port).toBe(65535);
+    });
+
+    it(`raises for a port above 65535 in a ${scheme} URI`, () => {
+      expect(() => {
+        URI.parse(`${scheme}://h.example:65536/`);
+      }).toThrow(URI.InvalidURIError);
+    });
   }
-
-  toStr(): string {
-    return this.string;
-  }
-}
-
-describe("when normalizing a non-String object", () => {
-  it("should correctly parse anything with a 'to_str' method", () => {
-    URI.normalizeComponent(new SuperString(42));
-  });
-
-  it("should raise a TypeError for objects than cannot be converted", () => {
-    expect(() => {
-      URI.normalizeComponent(42);
-    }).toThrow(TypeError);
-  });
-
-  it("should raise a TypeError for objects than cannot be converted", () => {
-    expect(() => {
-      URI.normalizeComponent("component", 42 as never);
-    }).toThrow(TypeError);
-  });
-});
-
-describe("when normalizing a partially encoded string", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("partially % encoded%21")).toBe("partially%20%25%20encoded!");
-  });
-
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("partially %25 encoded!")).toBe("partially%20%25%20encoded!");
-  });
-});
-
-describe("when normalizing a unicode sequence", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("/C%CC%A7")).toBe("/%C3%87");
-  });
-
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("/%C3%87")).toBe("/%C3%87");
-  });
-});
-
-describe("when normalizing a multibyte string", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("günther")).toBe("g%C3%BCnther");
-  });
-
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("g%C3%BCnther")).toBe("g%C3%BCnther");
-  });
-});
-
-describe("when normalizing a string but leaving some characters encoded", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.normalizeComponent("%58X%59Y%5AZ", "0-9a-zXY", "Y")).toBe("XX%59Y%5A%5A");
-  });
-
-  it("should not modify the character class", () => {
-    const characterClass = "0-9a-zXY";
-
-    const characterClassCopy = characterClass;
-
-    URI.normalizeComponent("%58X%59Y%5AZ", characterClass, "Y");
-
-    expect(characterClass).toBe(characterClassCopy);
-  });
-});
-
-describe("when normalizing pct-encoded reserved characters", () => {
-  it("leaves U+037E out of NFC with any character class", () => {
-    expect(URI.normalizeComponent("a%CD%BEb", "a-z;")).toBe("a%CD%BEb");
-    expect(URI.normalizeComponent("a%CD%BEb", "a-z;", "/")).toBe("a%CD%BEb");
-    expect(URI.normalizeComponent("a;%41", /[^a-zA-Z;%]/, "%")).toBe("a%CD%BEA");
-  });
-});
-
-describe("when parsing a non-String object", () => {
-  it("should correctly parse anything with a 'to_str' method", () => {
-    URI.parse(new SuperString(42));
-  });
 });
