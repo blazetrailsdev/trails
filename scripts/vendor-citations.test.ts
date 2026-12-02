@@ -27,7 +27,7 @@ describe("vendor citations", () => {
       "packages/a/src/current.ts": "// vendor/rails/v8.0.5.2/activerecord/lib/active_record.rb:1\n",
       "packages/a/src/tagged.ts":
         "/**\n * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84\n" +
-        " * @inlinedFrom ActiveRecord::Core#initialize rails/v7.1.0/activerecord/lib/active_record/core.rb:471-482\n */\n",
+        " * @inlinedFrom ActiveRecord::Core#initialize rails/v0.0.0/activerecord/lib/active_record/core.rb:471-482\n */\n",
     };
     try {
       for (const [path, text] of Object.entries(files)) {
