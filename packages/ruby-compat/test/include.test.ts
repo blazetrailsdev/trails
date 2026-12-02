@@ -36,6 +36,7 @@ import {
   Kernel,
   Module,
   isModuleIncluded,
+  includedModules,
   methodOwner,
   rbModAncestors,
   defineModule,
@@ -2657,5 +2658,95 @@ describe("displacedIncludedMembers", () => {
     include(Host, first);
     include(Host, second);
     expect(displacedIncludedMembers(Host).get("greet")).toEqual([first, second]);
+  });
+});
+
+describe("Module#include of a module that is an instance of a plain class", () => {
+  class Activation {
+    declare token: string;
+    declare greet: (this: object) => string;
+    [included]?: (base: unknown) => void;
+
+    constructor(attribute: string, hook?: (base: unknown) => void) {
+      this.greet = function greet() {
+        return `mod+${rbCallSuper(this, greet) as string}`;
+      };
+      Object.defineProperty(this, attribute, {
+        get(this: { _token?: string }) {
+          return this._token ?? null;
+        },
+        set(this: { _token?: string }, value: string) {
+          this._token = value;
+        },
+        enumerable: true,
+        configurable: true,
+      });
+      if (hook) Object.defineProperty(this, included, { value: hook });
+    }
+
+    classMethod() {
+      return "class";
+    }
+  }
+
+  class Base {
+    greet() {
+      return "base";
+    }
+  }
+
+  it("copies own enumerable members and accessors, and not the class's methods", () => {
+    class Host extends Base {}
+    include(Host, new Activation("token"));
+    const host = new Host() as Host & { token: string | null; classMethod?: unknown };
+    expect(host.token).toBeNull();
+    host.token = "abc";
+    expect(host.token).toBe("abc");
+    expect(Object.hasOwn(Host.prototype, "greet")).toBe(true);
+    expect(host.classMethod).toBeUndefined();
+  });
+
+  it("is reported by isModuleIncluded and includedModules, and its class by rbObjClass", () => {
+    class Host extends Base {}
+    const mod = new Activation("token");
+    include(Host, mod);
+    expect(isModuleIncluded(Host, mod)).toBe(true);
+    expect(includedModules(Host)).toContain(mod);
+    expect(rbObjClass(mod)).toBe(Activation);
+  });
+
+  it("fires the included hook with the includer", () => {
+    class Host extends Base {}
+    const bases: unknown[] = [];
+    include(Host, new Activation("token", (base) => bases.push(base)));
+    expect(bases).toEqual([Host]);
+  });
+
+  it("reaches the host's superclass method through rbCallSuper from a copied method", () => {
+    class Host extends Base {}
+    include(Host, new Activation("token"));
+    expect(new Host().greet()).toBe("mod+base");
+  });
+
+  it("includes the modules its constructor included ahead of its own members", () => {
+    const nested = {
+      greet() {
+        return "nested";
+      },
+      nestedOnly() {
+        return "nested";
+      },
+    };
+    class Composite extends Activation {
+      constructor() {
+        super("token");
+        include(this, nested);
+      }
+    }
+    class Host extends Base {}
+    include(Host, new Composite());
+    expect(isModuleIncluded(Host, nested)).toBe(true);
+    expect((new Host() as Host & { nestedOnly(): string }).nestedOnly()).toBe("nested");
+    expect(new Host().greet()).toBe("mod+nested");
   });
 });

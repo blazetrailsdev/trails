@@ -1,6 +1,6 @@
 import { Time } from "@blazetrails/date";
-import { Module, isPlainObject } from "@blazetrails/activesupport";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { isPlainObject } from "@blazetrails/activesupport";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 
 export interface InstanceMethods<T = unknown> {
@@ -43,29 +43,26 @@ export const InstanceMethods = {
   },
 };
 
-export class AcceptsMultiparameterTime extends Module {
+export class AcceptsMultiparameterTime {
+  valueFromMultiparameterAssignment: (
+    this: { defaultTimezone: "utc" | "local" },
+    valuesHash: Record<string, unknown>,
+  ) => Time | null;
+
   constructor({ defaults = {} }: { defaults?: Record<string, number> } = {}) {
-    super();
+    include(this, InstanceMethods);
 
-    this.include(InstanceMethods);
-
-    this.defineMethod(
-      "valueFromMultiparameterAssignment",
-      function (
-        this: { defaultTimezone: "utc" | "local" },
-        valuesHash: Record<string, unknown>,
-      ): Time | null {
-        for (const [k, v] of Object.entries(defaults)) {
-          if (!rtest(valuesHash[k])) valuesHash[k] = v;
-        }
-        if (!(rtest(valuesHash["1"]) && rtest(valuesHash["2"]) && rtest(valuesHash["3"]))) {
-          return null;
-        }
-        const values = Object.entries(valuesHash)
-          .sort(([a], [b]) => Number(a) - Number(b))
-          .map(([, v]) => v as number | string);
-        return Time[this.defaultTimezone](...(values as [number, number, number]));
-      },
-    );
+    this.valueFromMultiparameterAssignment = function (valuesHash) {
+      for (const [k, v] of Object.entries(defaults)) {
+        if (!rtest(valuesHash[k])) valuesHash[k] = v;
+      }
+      if (!(rtest(valuesHash["1"]) && rtest(valuesHash["2"]) && rtest(valuesHash["3"]))) {
+        return null;
+      }
+      const values = Object.entries(valuesHash)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([, v]) => v as number | string);
+      return Time[this.defaultTimezone](...(values as [number, number, number]));
+    };
   }
 }

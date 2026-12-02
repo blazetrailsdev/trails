@@ -4,7 +4,6 @@ import {
   Time as RubyTime,
   type DateParts,
 } from "@blazetrails/date";
-import { rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
 import { numericMul, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import {
@@ -85,10 +84,10 @@ export class DateTimeType extends ValueType<DateTimeCastResult> {
         `Provided hash ${toS(valuesHash)} doesn't contain necessary keys: ${toS(missing)}`,
       );
     }
-    const time = rbModInstanceMethod(
-      { prototype: Object.getPrototypeOf(DateTimeType.prototype) as object },
-      "valueFromMultiparameterAssignment",
-    ).bindCall(this, valuesHash) as RubyTime | null;
+    const time = acceptsMultiparameterTime.valueFromMultiparameterAssignment.call(
+      this,
+      valuesHash,
+    ) as RubyTime | null;
     return time;
   }
 }
