@@ -9,6 +9,9 @@ type AnyRelation = any;
 interface ControllerHost {
   page?: unknown;
   params: { get(key: string): unknown };
+  currentPageFrom(records: AnyRelation, options?: { orderedBy?: unknown; perPage?: unknown }): Page;
+  isGearedPage(): boolean;
+  currentPageParam(): unknown;
 }
 
 interface ControllerClass {
@@ -23,7 +26,7 @@ export const Controller = {
     records: AnyRelation,
     { orderedBy = null, perPage = null }: { orderedBy?: unknown; perPage?: unknown } = {},
   ): AnyRelation {
-    const page = Controller.currentPageFrom.call(this, records, { orderedBy, perPage });
+    const page = this.currentPageFrom(records, { orderedBy, perPage });
     this.page = page;
     return page.records();
   },
@@ -34,14 +37,12 @@ export const Controller = {
     records: AnyRelation,
     { orderedBy = null, perPage = null }: { orderedBy?: unknown; perPage?: unknown } = {},
   ): Page {
-    return new Recordset(records, { orderedBy, perPage }).page(
-      Controller.currentPageParam.call(this),
-    );
+    return new Recordset(records, { orderedBy, perPage }).page(this.currentPageParam());
   },
 
   /** @internal */
   async setPaginatedHeaders(this: ControllerHost): Promise<void> {
-    if (Controller.isGearedPage.call(this)) {
+    if (this.isGearedPage()) {
       await new Headers({ page: this.page as Page, controller: this as never }).apply();
     }
   },
@@ -65,7 +66,7 @@ extend(Controller, Concern);
 ).included(null, function (this: ControllerClass) {
   this.afterAction(":setPaginatedHeaders");
   this.etag(function (this: ControllerHost) {
-    return Controller.isGearedPage.call(this) ? this.page : null;
+    return this.isGearedPage() ? this.page : null;
   });
 });
 

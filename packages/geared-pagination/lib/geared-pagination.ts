@@ -3,6 +3,7 @@ import { Deprecation } from "@blazetrails/activesupport";
 import { VERSION } from "./version.js";
 import "./constants.generated.js";
 
+/** @missingRailsCall version — CONVERGEABLE geared-pagination-rails-7-1-reads-a-rails-compat-version */
 export function isTrails71(): boolean {
   return true;
 }
@@ -16,13 +17,3 @@ export const GearedPagination = Object.assign(GearedPaginationSeat, {
   isTrails71,
   deprecator,
 });
-
-export { Controller } from "./controller.js";
-export { Cursor } from "./cursor.js";
-export { Headers } from "./headers.js";
-export { Order } from "./order.js";
-export { Page } from "./page.js";
-export { PortionAtCursor } from "./portions/portion-at-cursor.js";
-export { PortionAtOffset } from "./portions/portion-at-offset.js";
-export { Ratios } from "./ratios.js";
-export { Recordset } from "./recordset.js";

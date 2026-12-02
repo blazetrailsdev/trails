@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { Cursor } from "../lib/cursor.js";
 import { Recordset } from "../lib/recordset.js";
 import { Recording } from "./dummy/app/models/recording.js";
@@ -17,17 +17,17 @@ async function includes(r: { toArray(): Promise<unknown[]> }, record: unknown): 
 
 describe("GearedPagination::RecordsetTest", () => {
   useRecordings();
-  const setup = createRecordings;
+  beforeEach(async () => {
+    await createRecordings();
+  });
 
   it("single limit pagination by offset", async () => {
-    await setup();
     const recordset = new Recordset(Recording.all(), { perPage: 10 });
     expect(await size(recordset.page(1).records())).toBe(10);
     expect(await size(recordset.page(2).records())).toBe(10);
   });
 
   it("variable limit pagination by offset", async () => {
-    await setup();
     const recordset = new Recordset(Recording.all(), { perPage: [10, 15, 20] });
     const all = await Recording.all().toArray();
 
@@ -45,7 +45,6 @@ describe("GearedPagination::RecordsetTest", () => {
   });
 
   it("single limit pagination by cursor", async () => {
-    await setup();
     const recordset = new Recordset(Recording.all(), { orderedBy: "number", perPage: 10 });
 
     let cursor = Cursor.encode({ pageNumber: 1 });
@@ -59,7 +58,6 @@ describe("GearedPagination::RecordsetTest", () => {
   });
 
   it("variable limit pagination by cursor", async () => {
-    await setup();
     const recordset = new Recordset(Recording.all(), {
       orderedBy: ["number", "id"],
       perPage: [10, 15, 20],
@@ -90,19 +88,16 @@ describe("GearedPagination::RecordsetTest", () => {
   });
 
   it("page count", async () => {
-    await setup();
     expect(await new Recordset(Recording.all(), { perPage: [10, 15, 20] }).pageCount()).toBe(7);
   });
 
   it("records count", async () => {
-    await setup();
     expect(await new Recordset(Recording.all(), { perPage: [10, 15, 20] }).recordsCount()).toBe(
       Number(await Recording.all().count()),
     );
   });
 
   it("unscope select for count", async () => {
-    await setup();
     const selectScopedRecords = Recording.all().select("id", "number");
     const recordset = new Recordset(selectScopedRecords, { perPage: [10, 15, 20] });
     expect(await recordset.recordsCount()).toBe(Number(await Recording.all().count()));

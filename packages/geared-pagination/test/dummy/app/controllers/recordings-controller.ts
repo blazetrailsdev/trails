@@ -6,6 +6,9 @@ import { Recording } from "../models/recording.js";
 export class RecordingsController extends ActionController.Base {
   declare page: unknown;
   declare setPageAndExtractPortionFrom: (typeof Controller)["setPageAndExtractPortionFrom"];
+  declare currentPageFrom: (typeof Controller)["currentPageFrom"];
+  declare isGearedPage: (typeof Controller)["isGearedPage"];
+  declare currentPageParam: (typeof Controller)["currentPageParam"];
 
   async index(): Promise<void> {
     this.setPageAndExtractPortionFrom(Recording.all(), { perPage: this.params.get("per_page") });
