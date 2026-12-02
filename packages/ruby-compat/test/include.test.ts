@@ -2717,6 +2717,26 @@ describe("Module#include of a module that is an instance of a plain class", () =
     expect(rbObjInstanceVariables(host)).toEqual(["@terms"]);
   });
 
+  it("a prepender's instances and an extended object carry them too", () => {
+    class Readers {
+      constructor(...names: string[]) {
+        rbModAttrReader({ prototype: this }, ...names);
+      }
+    }
+    class Host extends Base {}
+    prepend(Host, new Readers("terms"));
+    const host = new Host() as Host & { terms: unknown; _terms?: unknown };
+    rbObjIvarSet(host, "@terms", "1");
+    expect(host._terms).toBe("1");
+    expect(rbObjIvarGet(host, "@terms")).toBe("1");
+
+    const object = extend({}, new Readers("terms"));
+    rbObjIvarSet(object, "@terms", "2");
+    expect(object._terms).toBe("2");
+    expect(object.terms).toBe("2");
+    expect(rbObjInstanceVariables(object)).toEqual(["@terms"]);
+  });
+
   it("copies own enumerable members and accessors, and not the class's methods", () => {
     class Host extends Base {}
     include(Host, new Activation("token"));
