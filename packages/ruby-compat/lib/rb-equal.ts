@@ -51,6 +51,16 @@ export function rbEql(a: unknown, b: unknown): boolean {
 function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   if (a === b) return true;
   if (a == null || b == null) return false;
+  const type = typeof a;
+  if (type !== "object") {
+    if (type === typeof b && type !== "function") return false;
+  } else if (
+    _isOrdinary(a) &&
+    typeof (a as { equals?: unknown }).equals !== "function" &&
+    typeof (a as { eql?: unknown }).eql !== "function"
+  ) {
+    return false;
+  }
   if (a instanceof Set && b instanceof Set) {
     if (a.size !== b.size) return false;
     const members = [...a];
@@ -171,6 +181,33 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   if (isHash(a)) return rbHashEqual(a, b, eql);
   return false;
 }
+
+/** @perf 60ns — PERMANENT */
+function _isOrdinary(a: object): boolean {
+  const proto = Object.getPrototypeOf(a) as object | null;
+  if (proto === null) return false;
+  let ordinary = _ordinary.get(proto);
+  if (ordinary === undefined) {
+    ordinary =
+      !(
+        Array.isArray(a) ||
+        a instanceof Set ||
+        a instanceof Map ||
+        a instanceof String ||
+        a instanceof Number ||
+        a instanceof Uint8Array ||
+        a instanceof RegExp ||
+        a instanceof Date
+      ) &&
+      temporalTag(a) === null &&
+      !isHash(a);
+    _ordinary.set(proto, ordinary);
+  }
+  return ordinary;
+}
+
+/** @perf 60ns — PERMANENT */
+const _ordinary = new WeakMap<object, boolean>();
 
 /**
  * `hash_equal` (`vendor/ruby/v3.3.11/hash.c:3746`), the body of `Hash#==` and

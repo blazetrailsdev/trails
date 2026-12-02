@@ -45,6 +45,19 @@ export function checkCaseOptions(argv: unknown[], downcase: boolean): CaseFlags 
 
 const ASCII_LETTER = /[A-Za-z]/;
 
+/**
+ * `case_option_single_p` (`vendor/ruby/v3.3.11/string.c:7344`): with no
+ * option and a 7-bit receiver the mapping is ASCII's own, which
+ * `upcase_single` (`string.c:7498`) and its siblings do in place.
+ *
+ * @perf 1000ns — PERMANENT
+ */
+function _isCaseOptionSingle(argv: unknown[], str: string): boolean {
+  if (argv.length !== 0) return false;
+  for (let i = 0; i < str.length; i++) if (str.charCodeAt(i) > 0x7f) return false;
+  return true;
+}
+
 function upcaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii) return ASCII_LETTER.test(c) ? c.toUpperCase() : c;
   if (flags.turkic && c === "i") return "İ";
@@ -93,6 +106,7 @@ function titlecaseChar(c: string, flags: CaseFlags): string {
  * @noRailsEquivalent PERMANENT
  */
 export function upcase(str: string, argv: unknown[]): string {
+  if (_isCaseOptionSingle(argv, str)) return str.toUpperCase();
   const flags = checkCaseOptions(argv, false);
   if (!flags.ascii && /\p{Surrogate}/u.test(str)) throw new ArgumentError("input string invalid");
   return Array.from(str, (c) => upcaseChar(c, flags)).join("");
@@ -104,6 +118,7 @@ export function upcase(str: string, argv: unknown[]): string {
  * @noRailsEquivalent PERMANENT
  */
 export function downcase(str: string, argv: unknown[]): string {
+  if (_isCaseOptionSingle(argv, str)) return str.toLowerCase();
   const flags = checkCaseOptions(argv, true);
   return Array.from(str, (c) => downcaseChar(c, flags)).join("");
 }
@@ -115,6 +130,9 @@ export function downcase(str: string, argv: unknown[]): string {
  * @noRailsEquivalent PERMANENT
  */
 export function capitalize(str: string, argv: unknown[]): string {
+  if (_isCaseOptionSingle(argv, str)) {
+    return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+  }
   const flags = checkCaseOptions(argv, false);
   const [first, ...rest] = str;
   if (first === undefined) return str;
@@ -127,6 +145,13 @@ export function capitalize(str: string, argv: unknown[]): string {
  * @noRailsEquivalent PERMANENT
  */
 export function swapcase(str: string, argv: unknown[]): string {
+  if (_isCaseOptionSingle(argv, str)) {
+    const upper = str.toUpperCase();
+    const lower = str.toLowerCase();
+    let swapped = "";
+    for (let i = 0; i < str.length; i++) swapped += lower[i] !== str[i] ? lower[i] : upper[i];
+    return swapped;
+  }
   const flags = checkCaseOptions(argv, false);
   return Array.from(str, (c) => {
     const down = downcaseChar(c, flags);
