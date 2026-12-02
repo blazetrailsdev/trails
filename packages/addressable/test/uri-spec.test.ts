@@ -493,3 +493,153 @@ describe("when unencoding a multibyte string", () => {
     expect(URI.unencodeComponent("g%C3%BCnther")).toBe("günther");
   });
 });
+
+describe("when partially unencoding a string", () => {
+  it("should unencode all characters by default", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String)).toBe("%%~~++");
+  });
+
+  it("should unencode characters not in leave_encoded", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String, "~")).toBe("%%~%7e++");
+  });
+
+  it("should leave characters in leave_encoded alone", () => {
+    expect(URI.unencode("%%25~%7e+%2b", String, "%~+")).toBe("%%25~%7e+%2b");
+  });
+});
+
+describe("when unencoding a bogus object", () => {
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.unencodeComponent(42);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.unencode("/path?g%C3%BCnther", Number as never);
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when encoding a bogus object", () => {
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.encodeComponent("günther", {} as never);
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when encoding a string with existing encodings to upcase", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("JK%4c", "0-9A-IKM-Za-z%", "L")).toBe("%4AK%4C");
+  });
+});
+
+describe("when encoding a string with ASCII chars 0-15", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("one\ntwo")).toBe("one%0Atwo");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.encodeComponent("one\ntwo", /[^a-zA-Z0-9:/?#[\]@!$&'()*+,;=\-._~]/)).toBe(
+      "one%0Atwo",
+    );
+  });
+});
+
+class SuperString {
+  private string: string;
+
+  constructor(string: unknown) {
+    this.string = String(string);
+  }
+
+  toStr(): string {
+    return this.string;
+  }
+}
+
+describe("when normalizing a non-String object", () => {
+  it("should correctly parse anything with a 'to_str' method", () => {
+    URI.normalizeComponent(new SuperString(42));
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.normalizeComponent(42);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.normalizeComponent("component", 42 as never);
+    }).toThrow(TypeError);
+  });
+});
+
+describe("when normalizing a partially encoded string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("partially % encoded%21")).toBe("partially%20%25%20encoded!");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("partially %25 encoded!")).toBe("partially%20%25%20encoded!");
+  });
+});
+
+describe("when normalizing a unicode sequence", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("/C%CC%A7")).toBe("/%C3%87");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("/%C3%87")).toBe("/%C3%87");
+  });
+});
+
+describe("when normalizing a multibyte string", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("günther")).toBe("g%C3%BCnther");
+  });
+
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("g%C3%BCnther")).toBe("g%C3%BCnther");
+  });
+});
+
+describe("when normalizing a string but leaving some characters encoded", () => {
+  it("should result in correct percent encoded sequence", () => {
+    expect(URI.normalizeComponent("%58X%59Y%5AZ", "0-9a-zXY", "Y")).toBe("XX%59Y%5A%5A");
+  });
+
+  it("should not modify the character class", () => {
+    const characterClass = "0-9a-zXY";
+
+    const characterClassCopy = characterClass;
+
+    URI.normalizeComponent("%58X%59Y%5AZ", characterClass, "Y");
+
+    expect(characterClass).toBe(characterClassCopy);
+  });
+});
+
+describe("when normalizing pct-encoded reserved characters", () => {
+  it("leaves U+037E out of NFC with any character class", () => {
+    expect(URI.normalizeComponent("a%CD%BEb", "a-z;")).toBe("a%CD%BEb");
+    expect(URI.normalizeComponent("a%CD%BEb", "a-z;", "/")).toBe("a%CD%BEb");
+    expect(URI.normalizeComponent("a;%41", /[^a-zA-Z;%]/, "%")).toBe("a%CD%BEA");
+  });
+});
+
+describe("when parsing a non-String object", () => {
+  it("should correctly parse anything with a 'to_str' method", () => {
+    URI.parse(new SuperString(42));
+  });
+
+  it("should raise a TypeError for objects than cannot be converted", () => {
+    expect(() => {
+      URI.parse(42);
+    }).toThrow(TypeError);
+  });
+});

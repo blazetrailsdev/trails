@@ -16,27 +16,7 @@ describe("when given a UTF-8 query", () => {
   });
 });
 
-describe("when encoding a component", () => {
-  it("should leave an unreserved character alone", () => {
-    expect(URI.encodeComponent("simple-ascii_.~", URI.CharacterClassesRegexps.UNRESERVED)).toBe(
-      "simple-ascii_.~",
-    );
-  });
-
-  it("should accept a character class string", () => {
-    expect(URI.encodeComponent("abc", "b-zB-Z0-9")).toBe("%61bc");
-  });
-
-  it("should return nil for nil", () => {
-    expect(URI.encodeComponent(null)).toBeNull();
-  });
-});
-
 describe("when unencoding a component", () => {
-  it("should leave the given characters encoded", () => {
-    expect(URI.unencodeComponent("%2F%2F", String, "/")).toBe("%2F%2F");
-  });
-
   it("should return a URI when asked", () => {
     expect(String(URI.unencodeComponent("http%3A%2F%2Fexample.com%2F", URI))).toBe(
       "http://example.com/",
