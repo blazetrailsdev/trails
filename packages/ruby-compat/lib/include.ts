@@ -2351,6 +2351,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       extendObject(klass, table);
       (klass as Record<symbol, Set<object>>)[includedModulesKey].delete(table);
       trackIncludedModule(klass, nested);
+      rbIvarDeclarationsCopy(klass, (nested as AnyClass).prototype as object);
       if (typeof klass !== "function") {
         const singleton = rbObjSingletonClass(klass).prototype as Record<symbol, Set<object>>;
         singleton[includedModulesKey].delete(table);
