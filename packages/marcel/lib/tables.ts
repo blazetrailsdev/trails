@@ -1,4 +1,4 @@
-import { b as rbStrB } from "@blazetrails/ruby-compat/string/b";
+import { b as rbB } from "@blazetrails/ruby-compat/string/b";
 import { Hash, hashAset, hashAref } from "@blazetrails/ruby-compat/hash";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Marcel as MarcelSeat } from "./namespaces.js";
@@ -2504,7 +2504,7 @@ export const TYPE_PARENTS: Record<string, string[]> = {
   "video/x-ogm": ["video/ogg"],
 };
 
-const b = new Hash<string, Uint8Array>((h, k) => hashAset(h, k, rbStrB(k)));
+const b = new Hash<string, Uint8Array>((h, k) => hashAset(h, k, rbB(k)));
 
 export const MAGIC = [
   ["image/jpeg", [[0, hashAref(b, "\udcff\udcd8\udcff")]]],
