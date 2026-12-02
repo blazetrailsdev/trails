@@ -472,7 +472,12 @@ export class Server<TOptions extends ServerOptions = ServerOptions> {
     if (filename != null) {
       return await block(filename);
     } else {
-      return Dir.Tmpname.create("profile.dump", null, {}, (tmpname) => block(tmpname));
+      let yielded: Promise<T> | undefined;
+      const tmpname = Dir.Tmpname.create("profile.dump", null, {}, (tmpname) => {
+        yielded = block(tmpname);
+      });
+      await yielded;
+      return tmpname;
     }
   }
 

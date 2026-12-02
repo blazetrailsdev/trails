@@ -78,11 +78,11 @@ function serve(s: Socket, handle: (s: Socket, cmd: string) => Promise<Socket | n
   });
 }
 
-async function listen(onConnection: (s: Socket) => void): Promise<number> {
+async function listen(onConnection: (s: Socket) => void | Promise<void>): Promise<number> {
   serverSocket = createServer((s) => {
     clientSockets.push(s);
     s.on("error", () => {});
-    onConnection(s);
+    Promise.resolve(onConnection(s)).catch(() => s.destroy());
   });
   await new Promise<void>((resolve) => serverSocket!.listen(0, "localhost", () => resolve()));
   return (serverSocket.address() as { port: number }).port;

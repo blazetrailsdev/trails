@@ -20,5 +20,6 @@
     "activestorage": 4,
     "arel": 5,
     "ruby-compat": 2
-  }
+  },
+  "@typescript-eslint/no-misused-promises": {}
 }

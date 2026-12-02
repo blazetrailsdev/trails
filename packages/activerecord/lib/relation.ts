@@ -605,14 +605,17 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
   }
 
-  async create(attributes: Record<string, unknown>[], block?: (r: T) => void): Promise<T[]>;
+  async create(
+    attributes: Record<string, unknown>[],
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T[]>;
   async create(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T>;
   async create(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | T[]> {
     if (Array.isArray(attributes)) {
       const records: T[] = [];
@@ -625,14 +628,17 @@ export class Relation<T extends Base, G extends boolean = false> {
     return await this.scoping(() => this._create(attributes, restoring));
   }
 
-  async createBang(attributes: Record<string, unknown>[], block?: (r: T) => void): Promise<T[]>;
+  async createBang(
+    attributes: Record<string, unknown>[],
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T[]>;
   async createBang(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T>;
   async createBang(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | T[]> {
     if (Array.isArray(attributes)) {
       const records: T[] = [];
@@ -964,21 +970,21 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async findOrCreateBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindBy(attributes, block);
   }
 
   async findOrCreateByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindByBang(attributes, block);
   }
 
   async createOrFindBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return this.withConnection(async (connection) => {
       try {
@@ -1003,7 +1009,7 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async createOrFindByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T | undefined> {
     return this.withConnection(async (connection) => {
       try {
@@ -1036,13 +1042,16 @@ export class Relation<T extends Base, G extends boolean = false> {
     );
   }
 
-  async firstOrCreate(attributes?: Record<string, unknown>, block?: (r: T) => void): Promise<T> {
+  async firstOrCreate(
+    attributes?: Record<string, unknown>,
+    block?: (r: T) => void | Promise<void>,
+  ): Promise<T> {
     return (await this.first()) || this.create(attributes, block);
   }
 
   async firstOrCreateBang(
     attributes?: Record<string, unknown>,
-    block?: (r: T) => void,
+    block?: (r: T) => void | Promise<void>,
   ): Promise<T> {
     return (await this.first()) || this.createBang(attributes, block);
   }
@@ -1819,10 +1828,12 @@ export class Relation<T extends Base, G extends boolean = false> {
     return !!registry?.globalCurrentScope?.(this.model, true);
   }
 
-  private currentScopeRestoringBlock(block?: (record: T) => void): (record: T) => void {
+  private currentScopeRestoringBlock<R extends void | Promise<void> = void>(
+    block?: (record: T) => R,
+  ): (record: T) => R | undefined {
     const modelClass = this.model;
     const currentScope = modelClass.currentScope(true);
-    return (record: T) => {
+    return (record: T): R | undefined => {
       modelClass.setCurrentScope(currentScope ?? null);
       if (block) return block(record);
     };
@@ -1837,14 +1848,14 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   protected _create(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void,
+    block?: (record: T) => void | Promise<void>,
   ): Promise<T> {
     return this.model.create(attributes, block);
   }
 
   protected _createBang(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void,
+    block?: (record: T) => void | Promise<void>,
   ): Promise<T> {
     return this.model.createBang(attributes, block);
   }

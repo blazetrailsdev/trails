@@ -518,10 +518,10 @@ describe("ResponseIntegrationTest", () => {
     testCase = new IntegrationTest(task.name);
   });
 
-  function trailsishApp(block: (resp: Response) => void) {
+  function trailsishApp(block: (resp: Response) => Promise<void>) {
     return async () => {
       const resp = await Response.new();
-      block(resp);
+      await block(resp);
       resp.request = Request.empty();
       return resp.toA();
     };

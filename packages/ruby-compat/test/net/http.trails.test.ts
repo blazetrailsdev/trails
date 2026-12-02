@@ -386,11 +386,13 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     let release!: () => void;
     const released = new Promise<void>((r) => (release = r));
     const port = await listen(
-      createServer(async (_req, res) => {
+      createServer((_req, res) => {
         res.writeHead(200, { "Content-Type": "text/plain" });
         res.write("first");
-        await released;
-        res.end("second");
+        released.then(
+          () => res.end("second"),
+          () => res.destroy(),
+        );
       }),
     );
     const http = new Net.HTTP("127.0.0.1", port);
