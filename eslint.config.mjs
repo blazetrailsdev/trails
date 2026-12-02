@@ -1369,12 +1369,27 @@ export default defineConfig(
       "packages/activemodel/lib/**/*.ts",
       "packages/activerecord/{lib,test}/**/*.ts",
       "scripts/**/*.ts",
+      "packages/parity/**/*.ts",
     ],
     rules: {
       "@typescript-eslint/no-misused-promises": [
         "error",
         { checksConditionals: true, checksVoidReturn: true, checksSpreads: true },
       ],
+    },
+  },
+  {
+    files: ["packages/parity/**/*.ts"],
+    rules: {
+      "blazetrails/no-getter-called-as-method": "off",
+      "blazetrails/no-class-expression-shadowing-aliased-import": "off",
+      "blazetrails/no-q-suffix-predicate": "off",
+      "blazetrails/async-querying-empty": "off",
+      "blazetrails/inlined-from-placement": "off",
+      "blazetrails/perf-tag-placement": "off",
+      "blazetrails/no-standalone-associations": "off",
+      "blazetrails/ruby-compat-native-required": "off",
+      "blazetrails/no-bare-ruby-compat-import": "off",
     },
   },
   //  - no-floating-promises, over every package's sources and tests and

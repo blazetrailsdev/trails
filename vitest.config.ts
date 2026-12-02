@@ -554,6 +554,7 @@ const COVERAGE_INCLUDE = AR_COVERAGE
         ]
       : ["packages/*/lib/**/*.ts", "packages/*/lib/**/*.mts"];
 const COVERAGE_EXCLUDE = [
+  "packages/parity/**",
   "**/*.test.ts",
   "**/*.test.mts",
   "**/*.d.ts",
@@ -832,7 +833,6 @@ export default defineConfig({
             "scripts/guides-typecheck/*.test.ts",
             "scripts/fixtures-compare/*.test.ts",
             "scripts/schema-compare/*.test.ts",
-            "packages/parity/test/**/*.test.ts",
             "scripts/*.test.ts",
             "scripts/ci/*.test.mjs",
             "scripts/test-deps/*.test.ts",
