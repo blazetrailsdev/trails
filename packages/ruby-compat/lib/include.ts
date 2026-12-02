@@ -1868,7 +1868,9 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * in ruby 3.3.11); trails skips it, since one slot cannot answer from two
  * ancestry positions. That skip is for a copied method only: a displaced
  * one whose receiver holds a second seat for it runs in an async-context
- * frame naming its position, and is not skipped. A displaced seat is a
+ * frame naming its position, and is not skipped. That two-seat case needs a
+ * real async context (Node `AsyncLocalStorage` or TC39 `AsyncContext`): on
+ * the fallback adapter two overlapping calls through it raise. A displaced seat is a
  * snapshot taken at `include`, as a copied one is: a copy of the same module
  * that an ancestor with no method of that name takes later is not reached
  * from it.
