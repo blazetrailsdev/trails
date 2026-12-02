@@ -1,8 +1,8 @@
-import { virtualizeTseWithDeltas } from "@blazetrails/trails-tsc/plugins/tse";
+import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 import type { Problem } from "./modules.ts";
 
-type Mapping = { genLine: number; genCol?: number; srcLine: number; srcCol?: number };
+export type Mapping = { genLine: number; genCol?: number; srcLine: number; srcCol?: number };
 
 export function viewPosition(
   mappings: readonly Mapping[],
@@ -26,11 +26,15 @@ export function viewPosition(
     : { line: best.srcLine + line - best.genLine, character };
 }
 
-export function templateProblems(source: string, path: string): Problem[] {
+export function templateProblems(
+  source: string,
+  path: string,
+  scope: TseScope = { view: "any" },
+): Problem[] {
   let code: string;
   let mappings: readonly Mapping[];
   try {
-    ({ ts: code, mappings } = virtualizeTseWithDeltas(source, { view: "any" }));
+    ({ ts: code, mappings } = virtualizeTseWithDeltas(source, scope));
   } catch (e) {
     return [{ path, line: 1, column: 1, message: e instanceof Error ? e.message : String(e) }];
   }
@@ -39,6 +43,7 @@ export function templateProblems(source: string, path: string): Problem[] {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   });
   const lines = source.split("\n");
+  if (lines.length > 1 && lines.at(-1) === "") lines.pop();
   return diagnostics.slice(0, 1).map((d) => {
     const generated = d.file!.getLineAndCharacterOfPosition(d.start ?? 0);
     const at = viewPosition(mappings, generated.line, generated.character);

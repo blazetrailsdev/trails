@@ -144,6 +144,7 @@ const { PACKAGES, consoleLine, packageShim, syntaxErrors, transpile } = await lo
 );
 await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"));
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
+const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();
 const { DebugView } = await load(import("@blazetrails/actionpack"));
 const rescues = import.meta.glob(
@@ -351,7 +352,6 @@ try {
     const lines = problems.map((p) => `${p.path}:${p.line}:${p.column} ${p.message}`);
     throw new SyntaxError(`the app has syntax errors\n  ${lines.join("\n  ")}`);
   }
-  const { templateProblems } = await import("./template-problems.ts");
   const viewProblems = Object.entries(vfs.files()).flatMap(([path, source]) =>
     path.endsWith(".tse") && typeof source === "string" ? templateProblems(source, path) : [],
   );

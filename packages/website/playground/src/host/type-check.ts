@@ -2,7 +2,7 @@ import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
-import { viewPosition } from "@blazetrails/browser-runtime/template-problems.ts";
+import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/template-problems.ts";
 
 /**
  * The model virtualizer, loaded once `./model-types/environment.ts` has given
@@ -123,8 +123,6 @@ function languageService(): ts.LanguageService {
   );
   return service;
 }
-
-type Mapping = { genLine: number; genCol?: number; srcLine: number; srcCol?: number };
 
 /** Each `.tse` view, as the `.ts` module `trails-tsc` checks it as, keyed by `<view>.ts`. */
 const views = new Map<string, { source: string; scope: string; mappings: readonly Mapping[] }>();
@@ -250,7 +248,8 @@ function virtualize(files: Record<string, string>): Record<string, string> {
  * The type errors in an app's `.ts` files and `.tse` views, as warnings: the
  * playground runs an app that does not type-check, as `tsx` would, and shows
  * them alongside. Syntax errors are left to the runtime, which stops the boot
- * on a `.ts` file's and reports a view's. A view is checked as the module `trails-tsc` virtualizes it to.
+ * on a syntax error in a `.ts` file and reports one in a view. A view is
+ * checked as the module `trails-tsc` virtualizes it to.
  */
 export async function typeProblems(
   declarationFiles: Record<string, string>,

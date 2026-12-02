@@ -3,6 +3,7 @@ import {
   tseHandlerScope,
   virtualizeHandler,
   virtualizeTseWithDeltas,
+  type TseScope,
 } from "@blazetrails/trails-tsc/plugins/tse";
 import * as ActionView from "@blazetrails/actionview";
 import { setTemplateCompiler } from "@blazetrails/actionview/template.js";
@@ -27,9 +28,12 @@ export function installTemplateCompiler(): void {
     try {
       return compile(template, source);
     } catch (e) {
-      const [problem] = template.handler instanceof TSE ? templateProblems(source, "") : [];
+      const [problem] =
+        template.handler instanceof TSE
+          ? templateProblems(tseSource(template.handler, source), "", tseScope(template))
+          : [];
       const at = problem ? `:${problem.line}:${problem.column}` : "";
-      const reason = problem?.message ?? (e instanceof Error ? e.message : String(e));
+      const reason = e instanceof Error ? e.message : String(e);
       const error = new Error(`${template.identifier}${at} does not compile: ${reason}`);
       console.error(`${error.message}\nCheck the code inside its <% %> tags.`);
       throw error;
@@ -37,14 +41,22 @@ export function installTemplateCompiler(): void {
   });
 }
 
+function tseSource(handler: TSE, source: string): string {
+  return handler.stripTrailingNewlines ? chomp(source) : source;
+}
+
+function tseScope(template: Template): TseScope {
+  return {
+    view: "any",
+    localsSignature: template.strictLocalsBang(),
+    ...tseHandlerScope(template),
+  };
+}
+
 function compile(template: Template, source: string): { default: never } {
   const { ts } =
     template.handler instanceof TSE
-      ? virtualizeTseWithDeltas(template.handler.stripTrailingNewlines ? chomp(source) : source, {
-          view: "any",
-          localsSignature: template.strictLocalsBang(),
-          ...tseHandlerScope(template),
-        })
+      ? virtualizeTseWithDeltas(tseSource(template.handler, source), tseScope(template))
       : virtualizeHandler(template.handler.call(template, source), source);
   const { outputText } = transpileTse(ts);
   const exports: { default?: never } = {};

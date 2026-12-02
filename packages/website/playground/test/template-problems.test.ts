@@ -36,6 +36,13 @@ describe("templateProblems", () => {
     ]);
   });
 
+  it("places an unclosed block on the last line of a view that ends in a newline", () => {
+    const source = "<% if (posts.length === 0) { %>\n<p>None</p>\n";
+    expect(templateProblems(source, PATH)).toEqual([
+      { path: PATH, line: 2, column: 12, message: "'}' expected." },
+    ]);
+  });
+
   it("reports an error the TSE parser raises on the first line", () => {
     const [problem] = templateProblems("<p>ok</p>\n<%= formWith({}, (form) => { %>\n", PATH);
     expect(problem).toMatchObject({ path: PATH, line: 1, column: 1 });
