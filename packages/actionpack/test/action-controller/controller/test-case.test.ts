@@ -34,6 +34,7 @@ import {
   rbObjId,
   rbObjIvarGet,
   rbObjIvarSet,
+  rbObjRemoveInstanceVariable,
 } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { UploadedFile } from "@blazetrails/rack-test";
@@ -980,7 +981,7 @@ describe("TestCaseTest", () => {
   for (const variable of ["controller", "response", "request"] as const) {
     for (const method of ["get", "post", "put", "delete", "head", "process"] as const) {
       it(`${variable} missing for ${method} raises error`, async () => {
-        delete (tc as Partial<TestCaseTest>)[variable];
+        rbObjRemoveInstanceVariable(tc, `@${variable}`);
         try {
           await tc[method]("testRemoteAddr");
           assert(false, "expected RuntimeError, got nothing");
