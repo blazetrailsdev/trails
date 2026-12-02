@@ -2093,6 +2093,10 @@
       "module": "process-adapter.js",
       "scc": 0
     },
+    "setFileEvaluation": {
+      "module": "load.js",
+      "scc": null
+    },
     "setLoadImporter": {
       "module": "load.js",
       "scc": null
