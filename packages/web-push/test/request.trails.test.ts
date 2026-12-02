@@ -69,7 +69,7 @@ describe("WebPush::Request", () => {
         keys: { p256dh: "p256dh", auth: "auth" },
       },
       vapid: {},
-      ttl: null as never,
+      ttl: null,
     });
 
     expect(request.headers()["Ttl"]).toBe("");

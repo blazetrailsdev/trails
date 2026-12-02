@@ -92,11 +92,20 @@ describe("Array#pack", () => {
     expect(pack(["abc"], "m0")).toBe("YWJj");
   });
 
+  it("unpack N reads 32-bit integers in network byte order", () => {
+    expect(unpack(Uint8Array.from([0, 0, 16, 0, 255, 255, 255, 255]), "N*")).toEqual([
+      4096, 4294967295,
+    ]);
+  });
+
   it("pack H packs a hex string, high nibble first", () => {
     expect(Array.from(pack(["04a1ff"], "H*"))).toEqual([4, 161, 255]);
     expect(Array.from(pack(["abc"], "H*"))).toEqual([171, 192]);
     expect(Array.from(pack(["4a"], "H6"))).toEqual([74, 0, 0]);
     expect(Array.from(pack(["4a5b6c"], "H3"))).toEqual([74, 80]);
+    expect(() => pack([1], "a")).toThrow(
+      new TypeError("no implicit conversion of Integer into String"),
+    );
     expect(() => pack([1], "H*")).toThrow(
       new TypeError("no implicit conversion of Integer into String"),
     );

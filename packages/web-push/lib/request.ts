@@ -32,7 +32,7 @@ export interface VapidOptions {
 }
 
 export interface RequestOptions {
-  ttl?: number | string;
+  ttl?: number | string | null;
   urgency?: string;
   sslTimeout?: number | null;
   openTimeout?: number | null;
@@ -51,7 +51,7 @@ export class Request {
   /** @internal */
   _vapidOptions: VapidOptions;
   /** @internal */
-  _options: RequestOptions & { ttl: number | string; urgency: string };
+  _options: RequestOptions & { ttl: number | string | null; urgency: string };
   private _uri?: URIHTTP;
 
   constructor({

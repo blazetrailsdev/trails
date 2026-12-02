@@ -275,26 +275,7 @@ export function pack(
       }
       continue;
     }
-    if (type === "A" || type === "a" || type === "Z") {
-      const from = nextfrom();
-      const ptr =
-        from == null
-          ? ""
-          : from instanceof Uint8Array
-            ? String.fromCharCode(...from)
-            : String.fromCharCode(...b(String(from)));
-      const plen = ptr.length;
-      if (star) len = plen;
-      if (plen >= len) {
-        res.push(ptr.slice(0, len));
-        if (star && type === "Z") res.push("\0");
-      } else {
-        res.push(ptr);
-        res.push((type === "A" ? " " : "\0").repeat(len - plen));
-      }
-      continue;
-    }
-    if (type === "H") {
+    if (type === "A" || type === "a" || type === "Z" || type === "H") {
       const from = nextfrom();
       if (from != null && typeof from !== "string" && !(from instanceof Uint8Array)) {
         throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into String`);
@@ -307,6 +288,16 @@ export function pack(
             ).join("");
       const plen = ptr.length;
       if (star) len = plen;
+      if (type !== "H") {
+        if (plen >= len) {
+          res.push(ptr.slice(0, len));
+          if (star && type === "Z") res.push("\0");
+        } else {
+          res.push(ptr);
+          res.push((type === "A" ? " " : "\0").repeat(len - plen));
+        }
+        continue;
+      }
       let byte = 0;
       let j = 0;
       if (len > plen) {
@@ -315,7 +306,7 @@ export function pack(
       }
       for (let i = 0; i++ < len; ) {
         const c = ptr.charCodeAt(i - 1);
-        if (/[A-Za-z]/.test(ptr[i - 1])) byte |= ((c & 15) + 9) & 15;
+        if ((c | 32) >= 97 && (c | 32) <= 122) byte |= ((c & 15) + 9) & 15;
         else byte |= c & 15;
         if (i & 1) byte <<= 4;
         else {
@@ -695,13 +686,20 @@ function packUnpackInternal(
       type === "q" ||
       type === "Q" ||
       type === "S" ||
+      type === "N" ||
       type === "v"
     ) {
       const signedP = type === "l" || type === "q";
       const integerSize =
         type === "C" ? 1 : type === "v" || type === "S" ? 2 : type === "q" || type === "Q" ? 8 : 4;
       const bigendianP =
-        type === "v" ? false : explicitEndian ? explicitEndian === ">" : BIGENDIAN_P;
+        type === "N"
+          ? true
+          : type === "v"
+            ? false
+            : explicitEndian
+              ? explicitEndian === ">"
+              : BIGENDIAN_P;
       if (len > Math.floor((send - s) / integerSize)) len = Math.floor((send - s) / integerSize);
       while (len-- > 0) {
         let val = 0n;

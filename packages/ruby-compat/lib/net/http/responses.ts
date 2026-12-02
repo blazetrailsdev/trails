@@ -570,7 +570,7 @@ for (const [id, klass] of Object.entries(Net)) {
   if (
     typeof klass === "function" &&
     (klass === HTTPResponse || klass.prototype instanceof HTTPResponse) &&
-    !classpaths.has(klass)
+    klass.name === id
   ) {
     classpaths.set(klass, { path: `Net::${id}`, permanent: true });
   }
