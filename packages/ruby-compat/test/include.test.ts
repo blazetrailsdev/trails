@@ -2930,4 +2930,27 @@ describe("Module#include of a module whose member the class defines itself", () 
       "super: no superclass method 'greet' for an instance of Host",
     );
   });
+
+  it("leaves a module the superclass already includes unseated, so its copy there keeps its super", () => {
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Base extends Root {}
+    class Sub extends Base {
+      greet(): string {
+        return `own+${super.greet()}`;
+      }
+    }
+    const mod = {
+      greet(this: object): string {
+        return `mod+${rbCallSuper(this, mod.greet) as string}`;
+      },
+    };
+    include(Base, mod);
+    include(Sub, mod);
+    expect(new Sub().greet()).toBe("own+mod+root");
+    expect(Object.getOwnPropertySymbols(Sub.prototype.greet)).toEqual([]);
+  });
 });

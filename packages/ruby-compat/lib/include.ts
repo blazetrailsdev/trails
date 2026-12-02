@@ -1625,7 +1625,10 @@ export function rbModAppendFeatures(
     const proto = klass.prototype;
     const own = Object.getOwnPropertyDescriptor(proto, key)!;
     const above = Object.getPrototypeOf(proto) as object;
+    const superclass = Object.getPrototypeOf(klass) as { prototype?: object } | null;
+    const repeated = typeof superclass?.prototype === "object" && isModuleIncluded(superclass, mod);
     const seatBelow = (method: AnyFunction, below: unknown, half: "value" | "get" | "set") => {
+      if (repeated) return;
       if (typeof below !== "function" || below === method) {
         return rbSeatSuper(above, key, method, descriptors, half);
       }
@@ -1650,6 +1653,7 @@ export function rbModAppendFeatures(
         halves.add(half);
         continue;
       }
+      if (repeated) continue;
       const entry = superSlotFor(shadowing as AnyFunction, key);
       const previous = Object.hasOwn(proto, entry.slot)
         ? (Reflect.get(proto, entry.slot) as unknown)
