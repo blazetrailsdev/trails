@@ -20,7 +20,7 @@
  *   include(Relation, QueryMethods);
  */
 
-import { methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import { _displacedSlot, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
 import { ArgumentError } from "./argument-error.js";
 import { abort } from "./process-adapter.js";
 import type { kernelRand, kernelSrand } from "./kernel-rand.js";
@@ -1668,12 +1668,28 @@ export function rbModAppendFeatures(
       }
       if (repeated) continue;
       const entry = superSlotFor(shadowing as AnyFunction, key);
-      const previous = Object.hasOwn(proto, entry.slot)
+      let below = Object.hasOwn(proto, entry.slot)
         ? (Reflect.get(proto, entry.slot) as unknown)
         : undefined;
-      if (previous === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      if (below === undefined) entry.seats = (entry.seats ?? 0) + 1;
       descriptors[entry.slot] = { value: method, configurable: true };
-      seatBelow(method as AnyFunction, previous, half);
+      if (typeof below !== "function" || below === method) {
+        below = undefined;
+        for (let link: object | null = above; link; link = Object.getPrototypeOf(link)) {
+          const desc = Object.getOwnPropertyDescriptor(link, key);
+          if (desc && (half === "value" || desc[half] !== undefined)) {
+            below = desc[half];
+            break;
+          }
+        }
+      }
+      if (typeof below !== "function" || below === method || !Object.isExtensible(method)) continue;
+      let slot = (method as AnyFunction & { [_displacedSlot]?: symbol })[_displacedSlot];
+      if (slot === undefined) {
+        slot = Symbol(`displaced:${key}`);
+        Object.defineProperty(method, _displacedSlot, { value: slot });
+      }
+      descriptors[slot] = { value: below, configurable: true };
     }
   };
 
@@ -1836,7 +1852,11 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * A method the class defines itself is not overwritten by the copy, and JS
  * `super` cannot reach a module, so `include()` seats the module's method
  * under the class's own method: its `super` is `rbCallSuper(this, own, ...)`,
- * and the most recent include wins, as it is the nearest ancestor.
+ * and the most recent include wins, as it is the nearest ancestor. That
+ * module method's own `super` is seated on the class under a second slot and
+ * read while the method runs from there, so an ancestor's copy of the same
+ * module still resumes from beneath the ancestor, and both copies run, as
+ * MRI's `[Sub, M, Super, M]` does.
  *
  * A function seated at two places in one ancestry (a module included into a
  * class and then into its superclass below a prepend, both copies kept by
@@ -1854,24 +1874,31 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   let slot = (method as { [_superSlot]?: symbol })[_superSlot];
   let entry;
   if (slot === undefined) slot = (entry = superSlots.get(method))?.slot;
-  let next = slot === undefined ? undefined : (receiver as Record<symbol, unknown>)[slot];
+  let holder = displacedFrames > 0 ? displacedFrame.get(receiver)?.get(method)?.at(-1) : undefined;
+  let next =
+    holder != null
+      ? Reflect.get(holder, (method as unknown as Record<symbol, symbol>)[_displacedSlot])
+      : slot === undefined
+        ? undefined
+        : (receiver as Record<symbol, unknown>)[slot];
   for (
     let nextEntry;
-    slot !== undefined && typeof next === "function" && _superSlot in (next as object);
+    holder == null &&
+    slot !== undefined &&
+    typeof next === "function" &&
+    _superSlot in (next as object);
   ) {
     nextEntry = superSlots.get(next as AnyFunction);
     if (nextEntry === undefined || (nextEntry.seats ?? 0) < 2) break;
-    let holder: object | null = receiver;
-    while (holder && !Object.hasOwn(holder, slot))
-      holder = Object.getPrototypeOf(holder) as object | null;
+    let seat: object | null = receiver;
+    while (seat && !Object.hasOwn(seat, slot)) seat = Object.getPrototypeOf(seat) as object | null;
     let own: object | null = receiver;
     while (own && !Object.hasOwn(own, nextEntry.slot))
       own = Object.getPrototypeOf(own) as object | null;
-    if (!holder || !own || own === holder || !Object.prototype.isPrototypeOf.call(holder, own))
-      break;
+    if (!seat || !own || own === seat || !Object.prototype.isPrototypeOf.call(seat, own)) break;
     slot = nextEntry.slot;
     entry = nextEntry;
-    next = Reflect.get(holder, slot, receiver) as unknown;
+    next = Reflect.get(seat, slot, receiver) as unknown;
   }
   if (next === undefined) {
     const name = (entry ?? superSlots.get(method))?.key ?? method.name;
@@ -1883,8 +1910,44 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
       method.name,
     );
   }
-  return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  const displacedSlot = (next as { [_displacedSlot]?: symbol })[_displacedSlot];
+  if (displacedSlot === undefined)
+    return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  if (holder == null && slot !== undefined) {
+    holder = receiver;
+    while (holder && !Object.hasOwn(holder, slot))
+      holder = Object.getPrototypeOf(holder) as object | null;
+  }
+  let frames = displacedFrame.get(receiver);
+  if (!frames) displacedFrame.set(receiver, (frames = new Map()));
+  let stack = frames.get(next as AnyFunction);
+  if (!stack) frames.set(next as AnyFunction, (stack = []));
+  stack.push(holder != null && Object.hasOwn(holder, displacedSlot) ? holder : null);
+  displacedFrames++;
+  const leave = (): void => {
+    stack.pop();
+    displacedFrames--;
+  };
+  let result: unknown;
+  try {
+    result = (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  } catch (error) {
+    leave();
+    throw error;
+  }
+  if (result instanceof Promise) return result.finally(leave);
+  leave();
+  return result;
 }
+
+/**
+ * Per receiver, the links a displaced module method is running from, the
+ * frame MRI's `super` reads its position from (`vm_search_super_method`,
+ * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`). `null` is a copy reached
+ * through its own seat.
+ */
+const displacedFrame = new WeakMap<object, Map<AnyFunction, (object | null)[]>>();
+let displacedFrames = 0;
 
 export type Extended<M extends object> = CallableMethods<M>;
 

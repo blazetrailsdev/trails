@@ -5,7 +5,7 @@ import {
   type DateParts,
 } from "@blazetrails/date";
 import { include } from "@blazetrails/activesupport";
-import { rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { toFs } from "@blazetrails/activesupport/core-ext/date/conversions";
@@ -94,10 +94,11 @@ export class DateType extends ValueType<DateCastResult> {
   protected valueFromMultiparameterAssignment(
     values: Record<number, unknown>,
   ): Temporal.PlainDate | null {
-    const time = rbModInstanceMethod(
-      { prototype: acceptsMultiparameterTime },
-      "valueFromMultiparameterAssignment",
-    ).bindCall(this, values) as RubyTime | null;
+    const time = rbCallSuper(
+      this,
+      DateType.prototype.valueFromMultiparameterAssignment,
+      values,
+    ) as RubyTime | null;
     return time && this.newDate(time.year, time.mon, time.mday);
   }
 }
@@ -106,5 +107,4 @@ const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 
 include(DateType, Timezone);
 
-const acceptsMultiparameterTime = new AcceptsMultiparameterTime();
-include(DateType, acceptsMultiparameterTime);
+include(DateType, new AcceptsMultiparameterTime());
