@@ -2730,7 +2730,8 @@ describe("Module#include of a module that is an instance of a plain class", () =
     expect(host._terms).toBe("1");
     expect(rbObjIvarGet(host, "@terms")).toBe("1");
 
-    const object = extend({}, new Readers("terms"));
+    const object: { terms?: unknown; _terms?: unknown } = {};
+    extend(object, new Readers("terms"));
     rbObjIvarSet(object, "@terms", "2");
     expect(object._terms).toBe("2");
     expect(object.terms).toBe("2");
