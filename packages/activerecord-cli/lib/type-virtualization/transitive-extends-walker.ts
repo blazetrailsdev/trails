@@ -48,13 +48,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           const sym = checker.getSymbolAtLocation(node.name);
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
-            const existing = modelRegistry.get(sym.name);
+            const existing = modelRegistry.get(node.name.text);
             if (
               !existing ||
               sf.fileName.length < existing.length ||
               (sf.fileName.length === existing.length && sf.fileName < existing)
             ) {
-              modelRegistry.set(sym.name, sf.fileName);
+              modelRegistry.set(node.name.text, sf.fileName);
             }
           }
         }

@@ -96,8 +96,9 @@ describe("collectBaseDescendants", () => {
       "b.ts",
       `import { Stats } from "./base.js";\nexport class Record extends Stats {}\nexport class B extends Record {}\n`,
     );
-    const { superKeys } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    const { superKeys, modelRegistry } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
     const file = (f: string) => path.join(dir, f);
+    expect(modelRegistry.get("Post")).toBe(file("default.ts"));
     expect(superKeys.get(classKey(file("a.ts"), "Record"))).toBe(classKey(file("base.ts"), "Hub"));
     expect(superKeys.get(classKey(file("default.ts"), "Post"))).toBe(
       classKey(file("base.ts"), "Hub"),
