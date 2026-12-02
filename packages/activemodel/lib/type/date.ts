@@ -95,7 +95,7 @@ export class DateType extends ValueType<DateCastResult> {
     values: Record<number, unknown>,
   ): Temporal.PlainDate | null {
     const time = rbModInstanceMethod(
-      { prototype: Object.getPrototypeOf(DateType.prototype) as object },
+      { prototype: acceptsMultiparameterTime },
       "valueFromMultiparameterAssignment",
     ).bindCall(this, values) as RubyTime | null;
     return time && this.newDate(time.year, time.mon, time.mday);
