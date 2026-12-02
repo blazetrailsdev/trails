@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { base58, minutes } from "@blazetrails/activesupport";
+import { minutes } from "@blazetrails/activesupport";
+import { base58, isRealBackend } from "../support/service-configurations.js";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
@@ -18,7 +19,9 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.azure_public)(
   "ActiveStorage::Service::AzureStoragePublicServiceTest",
   () => {
     // PERMANENT-SKIP: "uploading without integrity" — Azurite answers a Content-MD5 mismatch with code InvalidOperation where Azure answers Md5Mismatch, so handle_errors cannot map it to IntegrityError.
-    const ctx = SharedServiceTests(SERVICE!, { emulatorGaps: ["uploading without integrity"] });
+    const ctx = SharedServiceTests(SERVICE!, {
+      emulatorGaps: isRealBackend("azure_public") ? [] : ["uploading without integrity"],
+    });
 
     it("public URL generation", async () => {
       const offlineUrl = await Service.configure("azure_public", {

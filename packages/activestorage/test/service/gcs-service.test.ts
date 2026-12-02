@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Storage } from "@google-cloud/storage";
-import { base58, minutes } from "@blazetrails/activesupport";
+import { minutes } from "@blazetrails/activesupport";
+import { base58, isRealBackend } from "../support/service-configurations.js";
 import { Utils } from "@blazetrails/rack";
 import { Digest, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
@@ -85,35 +86,38 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
   });
 
   // PERMANENT-SKIP: fake-gcs-server enforces no x-goog-content-length-range, so the oversized v4 PUT is stored rather than refused with 400.
-  it.skip("directly uploading file larger than the provided content-length does not work", async () => {
-    const key = base58(24);
-    const data = "Some text that is longer than the specified content length";
-    const checksum = OpenSSL.Digest.MD5.base64digest(data);
-    try {
-      const url = await ctx.service.urlForDirectUpload(key, {
-        expiresIn: minutes(5),
-        contentType: "text/plain",
-        contentLength: data.length - 1,
-        checksum: checksum,
-      });
-      const uploadResult = await fetch(url, {
-        method: "PUT",
-        body: data,
-        headers: {
-          ...ctx.service.headersForDirectUpload(key, {
-            checksum: checksum,
-            contentLength: data.length - 1,
-          }),
-          "Content-Type": "",
-        },
-      });
+  it.skipIf(!isRealBackend("gcs"))(
+    "directly uploading file larger than the provided content-length does not work",
+    async () => {
+      const key = base58(24);
+      const data = "Some text that is longer than the specified content length";
+      const checksum = OpenSSL.Digest.MD5.base64digest(data);
+      try {
+        const url = await ctx.service.urlForDirectUpload(key, {
+          expiresIn: minutes(5),
+          contentType: "text/plain",
+          contentLength: data.length - 1,
+          checksum: checksum,
+        });
+        const uploadResult = await fetch(url, {
+          method: "PUT",
+          body: data,
+          headers: {
+            ...ctx.service.headersForDirectUpload(key, {
+              checksum: checksum,
+              contentLength: data.length - 1,
+            }),
+            "Content-Type": "",
+          },
+        });
 
-      expect(String(uploadResult.status)).toBe("400");
-      await expect(ctx.service.download(key)).rejects.toThrow(FileNotFoundError);
-    } finally {
-      await ctx.service.delete(key);
-    }
-  });
+        expect(String(uploadResult.status)).toBe("400");
+        await expect(ctx.service.download(key)).rejects.toThrow(FileNotFoundError);
+      } finally {
+        await ctx.service.delete(key);
+      }
+    },
+  );
 
   it("direct upload with content disposition", async () => {
     const key = base58(24);
@@ -193,38 +197,41 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
   });
 
   // PERMANENT-SKIP: fake-gcs-server verifies no signature, so a v4 PUT with an unsigned Content-Type is stored rather than refused with 403; the unsigned Content-Type is asserted offline by "direct upload with cache control authorizes only an empty Content-Type".
-  it.skip("direct upload with cache control rejects a Content-Type the URL does not sign", async () => {
-    const service = Service.configure("gcs", configWithCacheControl()) as GCSService;
-    const key = base58(24);
-    const data = "<html></html>";
-    const checksum = Digest.MD5.base64digest(data);
-    try {
-      const url = await service.urlForDirectUpload(key, {
-        expiresIn: minutes(5),
-        contentType: "image/png",
-        contentLength: data.length,
-        checksum: checksum,
-      });
-      const response = await fetch(url, {
-        method: "PUT",
-        body: data,
-        headers: {
-          ...service.headersForDirectUpload(key, {
-            checksum: checksum,
-            contentLength: data.length,
-            filename: new Filename("test.png"),
-            contentType: "image/png",
-          }),
-          "Content-Type": "text/html",
-        },
-      });
+  it.skipIf(!isRealBackend("gcs"))(
+    "direct upload with cache control rejects a Content-Type the URL does not sign",
+    async () => {
+      const service = Service.configure("gcs", configWithCacheControl()) as GCSService;
+      const key = base58(24);
+      const data = "<html></html>";
+      const checksum = Digest.MD5.base64digest(data);
+      try {
+        const url = await service.urlForDirectUpload(key, {
+          expiresIn: minutes(5),
+          contentType: "image/png",
+          contentLength: data.length,
+          checksum: checksum,
+        });
+        const response = await fetch(url, {
+          method: "PUT",
+          body: data,
+          headers: {
+            ...service.headersForDirectUpload(key, {
+              checksum: checksum,
+              contentLength: data.length,
+              filename: new Filename("test.png"),
+              contentType: "image/png",
+            }),
+            "Content-Type": "text/html",
+          },
+        });
 
-      expect(String(response.status)).toBe("403");
-      expect(await service.isExist(key)).toBeFalsy();
-    } finally {
-      await service.delete(key);
-    }
-  });
+        expect(String(response.status)).toBe("403");
+        expect(await service.isExist(key)).toBeFalsy();
+      } finally {
+        await service.delete(key);
+      }
+    },
+  );
 
   // BLOCKED: gcs-signed-get-content-type-tests-run-against-real-gcs
   it.skip("upload with content_type and content_disposition", async () => {
