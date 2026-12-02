@@ -2,7 +2,11 @@ import { beforeAll, expect } from "vitest";
 
 type Exports = string | { default?: string } | Record<string, unknown> | undefined;
 
-const SOURCES = import.meta.glob(["../../*/{src,lib}/**/*.ts", "!**/*.test.ts"]);
+const SOURCES = import.meta.glob([
+  "../../*/{src,lib}/**/*.ts",
+  "!**/*.test.ts",
+  "!../../parity/**",
+]);
 const TABLES = import.meta.glob("../../*/{src,lib}/constants.generated.ts");
 const MANIFESTS = import.meta.glob<{ exports?: Record<string, Exports> | string; main?: string }>(
   "../../*/package.json",

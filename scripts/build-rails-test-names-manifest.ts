@@ -1,5 +1,5 @@
 /**
- * Builds eslint/rails-test-names.json — the manifest consumed by the
+ * Builds packages/parity/eslint/rails-test-names.json — the manifest consumed by the
  * `blazetrails/rails-test-name-parity` ESLint rule.
  *
  * Maps each repo-relative TS test path to the normalized descriptions of the
@@ -9,8 +9,8 @@
  *
  *   pnpm tsx scripts/build-rails-test-names-manifest.ts
  *
- * Reads scripts/test-compare/output/rails-tests.json, which only exists after
- * the Ruby extraction step (`scripts/test-compare/extract-ruby-tests.rb`).
+ * Reads packages/parity/lib/test-compare/output/rails-tests.json, which only exists after
+ * the Ruby extraction step (`packages/parity/lib/test-compare/extract-ruby-tests.rb`).
  * Without it the manifest is written empty and the rule leaves itself
  * unregistered — the same contract as rails-file-structure-method-order.
  */
@@ -19,8 +19,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 import { isTestFileUnported } from "@blazetrails/parity/unported-files";
-import { rubyToConventionTs } from "./test-compare/compare.js";
-import { normalizeTestName } from "../eslint/rails-test-name-parity.mjs";
+import { rubyToConventionTs } from "../packages/parity/lib/test-compare/compare.js";
+import { normalizeTestName } from "../packages/parity/eslint/rails-test-name-parity.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -36,8 +36,8 @@ const PACKAGE_DIRS: Record<string, string> = {
   i18n: "packages/i18n/test",
 };
 
-const IN = path.join(ROOT, "scripts/test-compare/output/rails-tests.json");
-const OUT = path.join(ROOT, "eslint/rails-test-names.json");
+const IN = path.join(ROOT, "packages/parity/lib/test-compare/output/rails-tests.json");
+const OUT = path.join(ROOT, "packages/parity/eslint/rails-test-names.json");
 
 interface RubyTestCase {
   description: string;
@@ -53,8 +53,8 @@ async function main() {
     raw = await readFile(IN, "utf8");
   } catch {
     console.warn(
-      "[build-rails-test-names-manifest] scripts/test-compare/output/rails-tests.json " +
-        "not found; writing an empty manifest. Run scripts/test-compare/extract-ruby-tests.rb.",
+      "[build-rails-test-names-manifest] packages/parity/lib/test-compare/output/rails-tests.json " +
+        "not found; writing an empty manifest. Run packages/parity/lib/test-compare/extract-ruby-tests.rb.",
     );
     writeJsonManifest(OUT, {});
     return;

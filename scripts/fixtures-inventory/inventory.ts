@@ -239,7 +239,7 @@ function renderDoc(rows: Row[]): string {
   lines.push(
     "This is a **TS-side structural** classification, not the full Phase A " +
       "tiering contract. The Phase A plan envisioned deriving tiers from a " +
-      "Rails-counterpart map (`scripts/api-compare/test-mapping.json`), parsed " +
+      "Rails-counterpart map (`packages/parity/lib/api-compare/test-mapping.json`), parsed " +
       "`fixtures :foo` usage on the Rails side, and `parity:fixtures` " +
       "readiness. Those committed inputs **do not exist in this repo** " +
       "(`test-mapping.json` is absent; there is no Rails-fixture-usage " +

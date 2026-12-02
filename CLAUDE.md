@@ -23,7 +23,7 @@ Mirror, method by method and line by line:
 - **Names.** Method, class, module, constant, and field names come from Rails,
   translated by the rules in
   [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md) — that file is
-  generated from `scripts/parity/conventions.ts` and is what `parity:api`
+  generated from `packages/parity/lib/conventions.ts` and is what `parity:api`
   actually matches on, so read it _before_ you pick a name, not after CI
   disagrees. It also covers file paths (`PATH_SEGMENT_ALIASES`,
   `RUBY_FILE_TS_OVERRIDES`). If your name isn't the one that table produces
@@ -98,7 +98,7 @@ not in the PR body.
 Convergence is the goal. Every deviation register in this repo — the
 `call-mismatches-exclude` baselines, `@noRailsEquivalent`,
 `@missingRailsCall`, `SKIP_GROUPS`, the bump ledger
-(`scripts/parity/bump-ledger/<source>.json`, RFC 0191), and every story in a
+(`packages/parity/lib/bump-ledger/<source>.json`, RFC 0191), and every story in a
 `<package>-surfaced-deviations` bucket — is a **burndown ledger**, not a settled
 decision. A row in one of them says "we know this is wrong and haven't fixed it
 yet." It is never a licence to leave it, to copy the pattern into new code, or
@@ -291,7 +291,7 @@ as convergence classes.
 - A `vendor/<source>/…` citation names the version it was verified against
   (`vendor/rails/v8.0.5.2/…`, not `vendor/rails/…`); `pnpm vendor:recite`
   rewrites unversioned or stale citations to each source's active version, and
-  `scripts/vendor-citations.test.ts` (Preflight, so docs-only PRs too) fails
+  `packages/parity/test/vendor-citations.test.ts` (Preflight, so docs-only PRs too) fails
   CI on any citation it would rewrite
   (`ruby-compat-needs-mri-citation` additionally resolves each
   `vendor/ruby/<version>/<file>:<line>` against the tree).
@@ -299,7 +299,7 @@ as convergence classes.
   are CI-verified current:
   **[docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md)** for the
   Ruby→TS name and file-path translations `parity:api` matches on (generated
-  from `scripts/parity/conventions.ts` — change the rule there, never
+  from `packages/parity/lib/conventions.ts` — change the rule there, never
   hand-edit the doc), and `SKIP_GROUPS` / `SCOPED_SKIP_GROUPS` in that same
   source file for the members deliberately not mirrored, each with its reason.
   If you think a Ruby name has no reasonable TS spelling, check `SKIP_GROUPS`
@@ -533,10 +533,10 @@ neither is an error.
    red until trails#8316.
 8. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
 9. **Touched a unit in a bump ledger?** A pair or test with a row in
-   `scripts/parity/bump-ledger/<source>.json` (or `<source>.tests.json`) is
+   `packages/parity/lib/bump-ledger/<source>.json` (or `<source>.tests.json`) is
    not yet re-verified against the new upstream tree. Re-read the port
    against the new body, converge it, and run
-   `pnpm tsx scripts/api-compare/body-pins.ts --pin <ruby-file>`, which deletes
+   `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which deletes
    its row; from then every ratchet applies to it at full strength. Never add
    a row, and never re-pin a body you did not re-read
    ([vendor/README.md § "Upgrading a source"](vendor/README.md#upgrading-a-source-bumping-ref)).
@@ -607,7 +607,7 @@ When NOT to use these:
 
 - A **string-named** `extended` / `included` / `inherited` method. Those names
   are Ruby lifecycle hooks; a TS method spelled that way is drift, not a
-  mirror, which is why `SKIP_GROUPS` in `scripts/parity/conventions.ts` marks
+  mirror, which is why `SKIP_GROUPS` in `packages/parity/lib/conventions.ts` marks
   them `tsMirrorIsDrift: true` and `parity:api:extra` keeps flagging them. The
   hooks above are symbol-keyed, so they never collide with that entry.
 - `inherited`, unlike the other two, has **no** equivalent: JS has no hook that
@@ -677,10 +677,10 @@ includes `Helpers` when its module is evaluated, before any engine can reopen
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
 It licenses an includer list for no other module.
 
-`pnpm parity:modules` (`scripts/parity/module-count.ts`) counts, per package,
+`pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls, `extends Module` classes
 and `Module` imports from `@blazetrails/ruby-compat` or
-`@blazetrails/activesupport`, against `scripts/parity/module-count-mark.json`.
+`@blazetrails/activesupport`, against `packages/parity/lib/module-count-mark.json`.
 It is **only-shrink** with no reseed: `--tighten` writes each mark DOWN, every
 mark's destination is 0, and the file is deleted with the class
 (`delete-ruby-compat-module-class-final`). Finding a `Module` next to your work
@@ -758,7 +758,7 @@ constructor(attributes = null) { … }
 - **It is not a licence for arel's `inlined-from` bucket.** That bucket is the
   general case, a module member whose body sits on an including class's file,
   and it is pinned at 0. The tag admits a constructor segment from the closed
-  list of hooks in `eslint/inlined-from-placement.mjs` and nothing
+  list of hooks in `packages/parity/eslint/inlined-from-placement.mjs` and nothing
   else.
 
 **A module installed at run time is inlined behind a guard.** Where the
@@ -883,7 +883,7 @@ list names, against the same file at the merge-base, as `parity:api:sends`
 does. Elsewhere the rule is enforced by review.
 
 1. **`foo?`** is `isFoo`, `hasFoo` (`HAS_PREDICATE_ALIASES` /
-   `PLURAL_PREDICATE_ALIASES` in `scripts/parity/conventions.ts`), or bare
+   `PLURAL_PREDICATE_ALIASES` in `packages/parity/lib/conventions.ts`), or bare
    `foo` for a value-returning predicate. A quoted `"foo?"` member is allowed
    only where Ruby also defines the bare `foo` (`Logger#info` / `info?`), or
    where it is a Ruby-visible dispatch key on a ratified Proxy row
@@ -1341,7 +1341,7 @@ interpolation, to buy eight ActiveModel tests. This is the same trade
 A Rails test whose assertions turn on String identity, frozenness or in-place
 mutation is permanently unportable for that arm. Port the assertions that do
 not depend on it; where those leave a running test short of Rails' count, drop
-each missing one with a row in `scripts/test-compare/assertion-receipts/<package>.ts`
+each missing one with a row in `packages/parity/lib/test-compare/assertion-receipts/<package>.ts`
 citing this section. A test with nothing left is parked as `it.skip` under a
 `PERMANENT-SKIP:` line citing this section, its body kept as the Rails body.
 
@@ -1613,7 +1613,7 @@ does not credit `rbFSend(recv, "literalName")` as a call to `literalName`
 `@missingRailsCall`. The ARGUMENT stream records the site under `rbFSend`,
 with the receiver and the name occupying argument slots. A computed name is
 credited as Ruby's own `send` / `publicSend`, and both sit in `SKIP_CALLS`
-(`scripts/api-compare/lint-calls.ts`), so a send converged onto a direct call
+(`packages/parity/lib/api-compare/lint-calls.ts`), so a send converged onto a direct call
 or a registry needs no baseline row and no `@missingRailsCall` receipt.
 
 ## Ruby protocol methods with a different JS mechanism
@@ -1621,7 +1621,7 @@ or a registry needs no baseline row and no `@missingRailsCall` receipt.
 Five Ruby protocol names are neither portable by name nor meaningless: JS has
 the capability, in a different place. Each is decided here, and each but
 `hash` / `eql?` is its own `SKIP_GROUPS` entry in
-`scripts/parity/conventions.ts`:
+`packages/parity/lib/conventions.ts`:
 
 - **`is_a?` / `kind_of?` — `instanceof`.** JS customises it with
   `static [Symbol.hasInstance]` on the class tested _against_, so

@@ -122,7 +122,7 @@ jobs:
           # Additive-registration narrowing: see the gate reference.
           ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
-          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|sync-stats|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|api-compare|test-compare|fixtures-compare|schema-compare|parity)/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|strip-asany|ci-suite-coverage|deprecated-manifest-diff|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
+          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare)/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|strip-asany|ci-suite-coverage|deprecated-manifest-diff|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
           AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
@@ -131,7 +131,7 @@ jobs:
           TRAILS_TSC_PKGS_RE='^packages/(trails-tsc|tsc-core)/'
           TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
           RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|rack-session|rack-cache|rack-test|rackup|activesupport|date|vitest-matchers)/'
-          ACTIONCABLE_PKGS_RE='^(packages/(actioncable|actionpack|actionview|activemodel|activerecord|arel|activesupport|bcrypt|date|did-you-mean|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-session|rack-test|ruby-compat|tse-compiler|vitest-matchers)/|scripts/parity/unported-files/actioncable\.ts$)'
+          ACTIONCABLE_PKGS_RE='^(packages/(actioncable|actionpack|actionview|activemodel|activerecord|arel|activesupport|bcrypt|date|did-you-mean|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-session|rack-test|ruby-compat|tse-compiler|vitest-matchers)/|packages/parity/lib/unported-files/actioncable\.ts$)'
           # `packages/`, `scripts/` and `eslint/` are listed whole rather than
           # enumerated, because several tests in this lane report on the WHOLE
           # tree rather than on their own package: stale-story-references
@@ -157,13 +157,13 @@ jobs:
           #     no-load-schema-with-stubbed-ddl parses out of the source
           #     (eslint/no-load-schema-with-stubbed-ddl.mjs:38).
           #   - vendor/, which expected-fixtures reads the Rails-declared
-          #     fixture sets from (eslint/expected-fixtures.mjs).
+          #     fixture sets from (packages/parity/eslint/expected-fixtures.mjs).
           # tsconfig changes also land here: typed rules resolve their program
           # from it, so a project-shape change can move results in files the
           # diff never touched.
-          LINT_ALL_RE='^(eslint\.config\.mjs$|eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
+          LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
           LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/((api|test|fixtures|schema)-compare/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|deprecated-manifest-diff)\.ts$)|vendor/|docs/ruby-ts-conventions\.md$|eslint/rails-deprecated-methods\.json$)'
+          COMPARISON_RE='^(packages/|scripts/((fixtures|schema)-compare/|(build-rails-privates-manifest|build-rails-file-structure-manifest|rails-file-structure-mixins|rails-file-structure-collisions|deprecated-manifest-diff)\.ts$)|vendor/|docs/ruby-ts-conventions\.md$)'
           is_additive_registration() {
             local f="$1" body
             body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
@@ -515,7 +515,7 @@ jobs:
         run: |
           set -euo pipefail
           read -r flag list <<<"$FILTER"
-          pnpm exec tsx -e "import('./scripts/parity/promise-count.ts').then((m) => m.main(['--changed', 'HEAD^1', '$flag', '$list'])).then(console.log)"
+          pnpm exec tsx -e "import('./packages/parity/lib/promise-count.ts').then((m) => m.main(['--changed', 'HEAD^1', '$flag', '$list'])).then(console.log)"
   # Consolidated sub-minute PR/push preflight checks. Each of prettier,
   # docs-AR-freeze, and pr-attribution does a few seconds of independent shell
   # work; GitHub bills every job rounded UP to a whole minute, so running them
@@ -687,7 +687,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
-          pnpm vitest run scripts/vendor-citations.test.ts
+          pnpm vitest run packages/parity/test/vendor-citations.test.ts
 
       - name: Package layout (no src/)
         id: layout-no-src
@@ -703,7 +703,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
-          pnpm vitest run scripts/vendor-mirrors.test.ts
+          pnpm vitest run packages/parity/test/vendor-mirrors.test.ts
 
       - name: ActiveRecord cast count
         id: ar-cast-count
@@ -712,7 +712,7 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
           pnpm parity:types:casts
-          pnpm vitest run scripts/parity/cast-count.test.ts
+          pnpm vitest run packages/parity/test/cast-count.test.ts
 
       - name: Literal-name send count
         id: send-count
@@ -721,7 +721,7 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
           pnpm parity:api:sends
-          pnpm vitest run scripts/parity/send-count.test.ts
+          pnpm vitest run packages/parity/test/send-count.test.ts
 
       - name: ruby-compat Module count
         id: module-count
@@ -730,7 +730,7 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
           pnpm parity:modules
-          pnpm vitest run scripts/parity/module-count.test.ts
+          pnpm vitest run packages/parity/test/module-count.test.ts
 
       - name: Module-eval import cycles
         id: import-cycles
@@ -739,7 +739,7 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
           pnpm parity:import-cycles
-          pnpm vitest run scripts/parity/import-cycles.test.ts
+          pnpm vitest run packages/parity/test/import-cycles.test.ts
 
       # PR attribution check. Scoped to deanmarano-authored PRs: the project
       # forbids Claude attribution in *his* PR descriptions and commits (see
@@ -976,7 +976,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
-      # scripts/parity/pipeline/query/node spawns the dump runners as real subprocesses;
+      # packages/parity/lib/pipeline/query/node spawns the dump runners as real subprocesses;
       # they resolve @blazetrails/* through package `main` entries, so the
       # dist/ trees have to exist before vitest starts.
       - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
@@ -985,17 +985,16 @@ jobs:
       # parses the REAL vendored test/schema/schema.rb, so it runs as a step of
       # rails-comparison, the job that fetches vendor/.
       - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+        env:
+          OTHER_EXCLUDE: packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
         run: >
           pnpm vitest run
           scripts/guides-typecheck
           scripts/tasks
-          scripts/api-compare
-          scripts/test-compare
+          packages/parity
           scripts/fixtures-compare
           scripts/test-deps
           scripts/rails-find
-          scripts/sync-stats
-          scripts/parity
           scripts/layout
           eslint/
           scripts/strip-asany.test.ts
@@ -1025,7 +1024,6 @@ jobs:
           scripts/generate-canonical-zone-identifiers.test.ts
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
-          scripts/vendor-recite.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
@@ -1033,11 +1031,11 @@ jobs:
           pnpm vitest run
           scripts/stale-story-references.test.ts
           scripts/closing-story-references.test.ts
-          scripts/parity/unported-files.test.ts
-          scripts/parity/unported-live-test.test.ts
-          scripts/parity/unported-overmatch.test.ts
-          scripts/api-compare/lint-call-mismatches.test.ts
-          scripts/api-compare/baseline-json.test.ts
+          packages/parity/test/unported-files.test.ts
+          packages/parity/test/unported-live-test.test.ts
+          packages/parity/test/unported-overmatch.test.ts
+          packages/parity/test/api-compare/lint-call-mismatches.test.ts
+          packages/parity/test/api-compare/baseline-json.test.ts
 
   unit-tests:
     name: Unit Tests
@@ -1489,7 +1487,7 @@ jobs:
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
       # Both suites below import activerecord — scripts/test-deps from src,
-      # scripts/parity/pipeline/query/node through the dump runners it spawns — yet ride
+      # packages/parity/lib/pipeline/query/node through the dump runners it spawns — yet ride
       # the unit_tests_affected gate, which the AR tree is off. This is the only
       # job that runs them on an AR-only PR. Separate invocation from the AR
       # suite on purpose: it keeps them in the `other` vitest project, whose
@@ -1505,7 +1503,7 @@ jobs:
       # Not sharded — run once, on shard 1 only, to avoid a redundant
       # double-run across the two legs.
       - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
-        run: pnpm vitest run scripts/test-deps scripts/parity/pipeline/query/node scripts/mixin-declaration-drift.test.ts
+        run: pnpm vitest run scripts/test-deps packages/parity/test/pipeline/query/node scripts/mixin-declaration-drift.test.ts
       - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.changes.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
@@ -2480,87 +2478,87 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            scripts/api-compare/output/rails-api.json
-            scripts/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'scripts/api-compare/extract-ruby-api.rb', 'scripts/test-compare/extract-ruby-tests.rb') }}
+            packages/parity/lib/api-compare/output/rails-api.json
+            packages/parity/lib/test-compare/output/rails-tests.json
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/ci/bg-gates.mjs start <<'SPEC'
-          ts-api: pnpm exec tsx scripts/api-compare/extract-ts-api.ts
-          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd scripts/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json ruby extract-ruby-api.rb; fi
-          ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else cd scripts/test-compare && TEST_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/test-paths.json) ruby extract-ruby-tests.rb; fi
+          ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts
+          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json ruby extract-ruby-api.rb; fi
+          ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else cd packages/parity/lib/test-compare && TEST_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/test-paths.json) ruby extract-ruby-tests.rb; fi
           deprecated: pnpm exec tsx scripts/build-rails-privates-manifest.ts --check-deprecated
           eslint-excludes: pnpm exec tsx scripts/test-deps/rails-test-deps.ts && pnpm exec tsx scripts/test-deps/build-fixture-baseline.ts
           privates-manifest after ruby-api,deprecated: pnpm exec tsx scripts/build-rails-privates-manifest.ts
           method-order-manifest after ruby-api: RAILS_STRUCTURE_REPORT=1 pnpm exec tsx scripts/build-rails-file-structure-manifest.ts
           test-names-manifest after ruby-tests: pnpm exec tsx scripts/build-rails-test-names-manifest.ts
-          rails-private after privates-manifest: pnpm exec eslint --no-inline-config --config eslint/rails-private-jsdoc.config.mjs packages
+          rails-private after privates-manifest: pnpm exec eslint --no-inline-config --config packages/parity/eslint/rails-private-jsdoc.config.mjs packages
           method-order after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/arel/lib packages/activemodel/lib
           test-names after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/actionview/test packages/arel/test packages/date/test packages/did-you-mean/test packages/globalid/test packages/i18n/test --rule '@typescript-eslint/no-floating-promises: off' --rule 'blazetrails/constructor-creates-no-promise: off' --rule 'blazetrails/no-floating-maybe-promise: off' --max-warnings 0
-          dep-lint after ruby-api: pnpm exec tsx scripts/api-compare/lint-deps.ts
-          detached-jsdoc: pnpm exec tsx scripts/api-compare/lint-detached-jsdoc-tags.ts
-          test-compare after ruby-tests: pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts --gates --check
-          assertions after test-compare: pnpm exec tsx scripts/test-compare/lint-assertion-mismatches.ts --no-regen
-          closure after ruby-tests: pnpm exec tsx scripts/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare scripts/vendor-lock-citations.test.ts
+          dep-lint after ruby-api: pnpm exec tsx packages/parity/lib/api-compare/lint-deps.ts
+          detached-jsdoc: pnpm exec tsx packages/parity/lib/api-compare/lint-detached-jsdoc-tags.ts
+          test-compare after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates --check
+          assertions after test-compare: pnpm exec tsx packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen
+          closure after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/closure-cli.ts --check
+          schema-tests: pnpm vitest run scripts/schema-compare packages/parity/test/vendor-lock-citations.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
-          legacy-names: pnpm exec tsx scripts/parity/lint-legacy-script-names.ts
+          legacy-names: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts
           schema: pnpm exec tsx scripts/schema-compare/compare.ts
-          missing-call-reasons: pnpm exec tsx scripts/api-compare/lint-missing-rails-call-reasons.ts
-          conventions-doc: pnpm exec tsx scripts/parity/conventions-doc.ts --check
+          missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
+          conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
           SPEC
       - name: Extract Ruby API
         id: extract-ruby-api
         run: node scripts/ci/bg-gates.mjs wait ruby-api
       - name: API comparison
-        run: node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx scripts/api-compare/compare.ts
+        run: node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx packages/parity/lib/api-compare/compare.ts
       - name: API comparison (privates)
-        run: pnpm exec tsx scripts/api-compare/compare.ts --privates
+        run: pnpm exec tsx packages/parity/lib/api-compare/compare.ts --privates
       - name: Extra-surface tag gates
         # RFC 0072. Fails on a STALE `@noRailsEquivalent` (tag on a name that no
         # longer flags), a reason stating neither PERMANENT nor CONVERGEABLE, or
         # a refused file-level tag. Rides this job because the gates read the
         # api-compare manifests the step above already wrote. No --exclude-glob:
         # an exclusion disarms the stale gate (see extra-surface.ts `main()`).
-        run: pnpm exec tsx scripts/api-compare/extra-surface.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/extra-surface.ts
       - name: Body-pins gate
         # Source-hash pinning (RFC 0025). Fails when a pinned pair's normalized
         # Rails body digest drifts from the current vendored source
         # (output/body-hashes.json, written by the API comparison step above)
         # or when a pin no longer resolves. Re-pin after re-verifying with
-        # `pnpm tsx scripts/api-compare/body-pins.ts --pin <ruby-file>`.
-        run: pnpm exec tsx scripts/api-compare/lint-body-pins.ts
+        # `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`.
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-body-pins.ts
       - name: Bump-ledger gate
         run: |
           if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
             git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
           fi
-          pnpm exec tsx scripts/api-compare/lint-bump-ledger.ts
+          pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
       - name: API comparison (calls)
         # Writes the call-set artifact (output/call-mismatches.json) over
         # SIGNIFICANT_CALLS (all ported names except `super` and the
         # NO_JS_CALL_FORM names). `--calls` is what computes the call
         # sets at all — the plain runs above write no call artifact.
-        run: pnpm exec tsx scripts/api-compare/compare.ts --calls
+        run: pnpm exec tsx packages/parity/lib/api-compare/compare.ts --calls
       - name: Call-mismatches ratchet
         # Gates the RFC 0047 call-set artifact against the split call-mismatches-exclude/ baseline dir.
         # Fails on a new mismatch, a stale baseline entry, or more
         # still-unreviewed (seeded-default-reason) entries in one source file
         # than that file's committed high-water mark under
         # call-mismatches-unreviewed/; reseed with
-        # `pnpm tsx scripts/api-compare/lint-call-mismatches.ts --write`.
-        run: pnpm exec tsx scripts/api-compare/lint-call-mismatches.ts
+        # `pnpm tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --write`.
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts
       - name: Call-argument ratchet
         # Gates the RFC 0095 call-ARGUMENT artifact (written by the `--calls`
         # step above) against the `kind: "args"` rows of the shared
         # call-mismatches-exclude/ shards, only-shrink. `shape` rows only;
         # `naming` rows are report-only. Reports instead of failing until the
         # seed PR lands — see the UNSEEDED arm in lint-call-args.ts.
-        run: pnpm exec tsx scripts/api-compare/lint-call-args.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-call-args.ts
       - name: Receipt audit gate
         # RFC 0130. Fails on any activerecord or activemodel receipt no other gate judges: a
         # `@noRailsEquivalent` covering nothing, one on a declaration the
@@ -2569,15 +2567,15 @@ jobs:
         # and the call artifacts the `--calls` step above wrote. The fix is to
         # delete the receipt or make its declaration measurable.
         run: |
-          pnpm exec tsx scripts/api-compare/receipt-audit.ts --package activerecord --gate
-          pnpm exec tsx scripts/api-compare/receipt-audit.ts --package activemodel --gate
+          pnpm exec tsx packages/parity/lib/api-compare/receipt-audit.ts --package activerecord --gate
+          pnpm exec tsx packages/parity/lib/api-compare/receipt-audit.ts --package activemodel --gate
       - name: Ruby-compat call ratchet
         # RFC 0129. Gates the `kind: "rubyCompat"` rows of the shared
         # call-mismatches-exclude/ shards — a ported body that hand-rolls a
         # Ruby primitive @blazetrails/ruby-compat already exports — for the
         # packages in ENROLLED_PACKAGES, which is only-grow and joins a package
         # at zero. Same only-shrink contract; there is no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-ruby-compat-calls.ts --no-regen
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-ruby-compat-calls.ts --no-regen
       - name: Arm-parity report
         # RFC 0113 Phase 1. Reports the arm (control-token) mismatches in the
         # RFC 0084 skeleton artifact the `--calls` step above already wrote.
@@ -2585,7 +2583,7 @@ jobs:
         # and `rescue` strata stay advisory, and the merge rule this reads them
         # under is documented at report-arms.ts:ArmVerdict. Only the
         # missing-`throw` stratum gates, in the step below.
-        run: pnpm exec tsx scripts/api-compare/report-arms.ts --report
+        run: pnpm exec tsx packages/parity/lib/api-compare/report-arms.ts --report
       - name: Missing-throw arm ratchet
         # RFC 0113. Gates the one stratum the stratified noise-floor
         # re-measurement cleared: rows whose arm multiset difference drops a
@@ -2593,14 +2591,14 @@ jobs:
         # 95% CI 4.1%-19.1%, entirely under this RFC's pre-committed 1/3
         # tripwire). The whole population cannot gate at 75% non-real, and
         # neither can `if`, which IS the population at 1,891 of 2,141 rows.
-        # Only-shrink over scripts/api-compare/arm-throw-mark.json: the fix is
+        # Only-shrink over packages/parity/lib/api-compare/arm-throw-mark.json: the fix is
         # to raise what Rails raises, never to raise the mark. Converged one?
         # `pnpm parity:api:arms:throws:tighten`; there is no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-arm-throws.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-arm-throws.ts
       - name: Extra-surface ratchet
         # RFC 0117. Gates extra surface — public TS names in a Rails-matched
         # file with no Ruby counterpart — against the committed marks in
-        # scripts/api-compare/extra-surface-mark.json. Only-shrink for every
+        # packages/parity/lib/api-compare/extra-surface-mark.json. Only-shrink for every
         # gated package: fails on any increase in `novel` or `total`, reports a
         # mark left above the current measurement, and never raises one.
         # Converged surface? Narrow the mark with
@@ -2616,40 +2614,40 @@ jobs:
         # to zero too is ROWLESS (activemodel and activerecord today): both
         # dimensions pinned at 0, no row in the mark file, and a re-added row
         # fails the gate. Enrollment is only-grow.
-        run: pnpm exec tsx scripts/api-compare/lint-extra-surface-ratchet.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts
       - name: Parameter-name ratchet
         # RFC 0126. Gates arel's param-name row count (a matched pair whose
         # signatures line up positionally but whose parameters are spelled
         # differently from Rails') against the committed marks in
-        # scripts/api-compare/param-name-mark.json. Only-shrink: fails on any
+        # packages/parity/lib/api-compare/param-name-mark.json. Only-shrink: fails on any
         # increase in the package total or in one Ruby file, reports a mark left
         # above the current measurement, and never raises one. Converged a
         # rename? Narrow the mark with `pnpm parity:api:params:tighten` — there
         # is no reseed. arel is enrolled alone because it is already at zero;
         # every other package is measured, reported, and joins by its own
         # burndown story.
-        run: pnpm exec tsx scripts/api-compare/lint-param-names.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-param-names.ts
       - name: Block-parameter ratchet
         # RFC 0156. A Ruby method taking a block (`&blk`, `yield`,
         # `block_given?`) paired with a TS signature with no function-typed
         # parameter, counted per package and Ruby file against
-        # scripts/api-compare/block-param-mark.json. Only-shrink; narrow with
+        # packages/parity/lib/api-compare/block-param-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:blocks:tighten` — there is no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-block-params.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-block-params.ts
       - name: Predicate-kind ratchet
         # RFC 0156. A Ruby predicate `foo?` credited only through a TS `foo`
         # whose type cannot hold a boolean, counted per package against
-        # scripts/api-compare/predicate-kind-mark.json. Only-shrink; narrow with
+        # packages/parity/lib/api-compare/predicate-kind-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:predicates:tighten` — there is no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-predicate-kinds.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-predicate-kinds.ts
       - name: Returns-block ratchet
-        run: pnpm exec tsx scripts/api-compare/report-void-returns.ts --gate
+        run: pnpm exec tsx packages/parity/lib/api-compare/report-void-returns.ts --gate
       - name: Exports ratchet
         # RFC 0260. A top-level TS name in a Rails-matched file that no
         # package.json `exports` entry reaches, counted per package against
-        # scripts/api-compare/unexported-mark.json. Only-shrink; narrow with
+        # packages/parity/lib/api-compare/unexported-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:exports --tighten` — there is no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-unexported.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-unexported.ts
       - name: Inlined-from staleness gate
         # RFC 0188. An `@inlinedFrom` tag naming a `def` the Rails manifest
         # does not hold, citing it at another path or span, naming a module the
@@ -2657,7 +2655,7 @@ jobs:
         # own mirrored file is red. A stale citation is rewritten by
         # `pnpm parity:api:inlined:fix`. The missing-tag arm gates the packages
         # in MISSING_TAG_PACKAGES (lint-inlined-from.ts), an only-grow set.
-        run: pnpm exec tsx scripts/api-compare/lint-inlined-from.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-inlined-from.ts
       - name: Class-path table gate
         # RFC 0213. Each package's src/constants.generated.ts is written from
         # the walk and constant-residue.json by `pnpm parity:class-paths`; this
@@ -2668,7 +2666,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
-          pnpm exec tsx scripts/api-compare/class-paths.ts --check
+          pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
       - name: Naming-shape gate
         run: |
           set -euo pipefail
@@ -2679,10 +2677,10 @@ jobs:
         # same-named candidates, none sharing a leading path segment with the
         # child, is followed to NOTHING — so a Ruby method trails answers
         # through that parent reads as missing. Only-shrink over
-        # scripts/api-compare/ambiguous-parent-mark.json: the fix is to record
+        # packages/parity/lib/api-compare/ambiguous-parent-mark.json: the fix is to record
         # the edge's declaring file in extract-ts-api.ts, never to raise the
         # mark. Converged one? `pnpm parity:api:parents:tighten`; no reseed.
-        run: pnpm exec tsx scripts/api-compare/lint-ambiguous-parents.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-ambiguous-parents.ts
       - name: Ratchet baseline reseed drift
         # RFC 0083. The ratchet above only READS the committed baseline, so a
         # change that converges or seeds rows passes it and still leaves the
@@ -2698,9 +2696,9 @@ jobs:
         # artifact.
         run: |
           set -euo pipefail
-          pnpm exec tsx scripts/api-compare/lint-call-mismatches.ts --write
-          baseline='scripts/api-compare/call-mismatches-exclude'
-          mark='scripts/api-compare/call-mismatches-unreviewed'
+          pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --write
+          baseline='packages/parity/lib/api-compare/call-mismatches-exclude'
+          mark='packages/parity/lib/api-compare/call-mismatches-unreviewed'
           # A reseed can add a baseline file for a package/file that had none.
           # Untracked paths are invisible to `git diff`, so record them as
           # intent-to-add first or the drift check silently passes.
@@ -2742,7 +2740,7 @@ jobs:
         # go stale. Regenerate with `pnpm parity:api:conventions`.
         run: node scripts/ci/bg-gates.mjs wait conventions-doc
       - name: Deprecation manifest up to date
-        # eslint/rails-deprecated-methods.json is generated from the vendored
+        # packages/parity/eslint/rails-deprecated-methods.json is generated from the vendored
         # Ruby; fail if it drifts — a partial regeneration silently DROPS
         # entries and with them the rails-deprecated-jsdoc coverage for those
         # methods. Regenerate with `pnpm rails-privates:manifest`.
@@ -2754,7 +2752,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/ci/bg-gates.mjs wait eslint-excludes
-          baselines='eslint/expected-fixtures-exclude.json'
+          baselines='packages/parity/eslint/expected-fixtures-exclude.json'
           if git diff --quiet -- $baselines; then
             echo "ESLint exclude baselines are in sync with a fresh regeneration."
             exit 0
@@ -2784,7 +2782,7 @@ jobs:
         # and intentionally no-ops this rule via `--allow-missing`; here the
         # builder runs WITHOUT that flag, so a missing extraction fails the job
         # instead of quietly producing an empty manifest the rule can't match.
-        # Uses the standalone eslint/rails-private-jsdoc.config.mjs so this step
+        # Uses the standalone packages/parity/eslint/rails-private-jsdoc.config.mjs so this step
         # runs that ONE rule over every package the root config enables it for,
         # rather than re-running the whole ruleset (which would duplicate the
         # Lint job). Linting only packages/arel/lib here left activesupport,
@@ -2834,8 +2832,8 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            scripts/api-compare/output/rails-api.json
-            scripts/test-compare/output/rails-tests.json
+            packages/parity/lib/api-compare/output/rails-api.json
+            packages/parity/lib/test-compare/output/rails-tests.json
           key: ${{ steps.ruby-extraction.outputs.cache-primary-key }}
       - name: Rails test-name parity ratchet
         # Only-shrink per-file gate on TS-only tests sitting in Rails-named
@@ -2863,9 +2861,9 @@ jobs:
         run: |
           set -euo pipefail
           dir=$RUNNER_TEMP/parity-outputs
-          mkdir -p "$dir/scripts/test-compare/output" "$dir/scripts/parity/output"
-          cp scripts/test-compare/output/convention-comparison.json "$dir/scripts/test-compare/output/"
-          cp scripts/parity/output/package-summary.json "$dir/scripts/parity/output/"
+          mkdir -p "$dir/packages/parity/lib/test-compare/output" "$dir/packages/parity/lib/output"
+          cp packages/parity/lib/test-compare/output/convention-comparison.json "$dir/packages/parity/lib/test-compare/output/"
+          cp packages/parity/lib/output/package-summary.json "$dir/packages/parity/lib/output/"
       - name: Upload parity outputs
         if: ${{ !cancelled() && github.event_name == 'push' }}
         uses: actions/upload-artifact@v4
@@ -2942,26 +2940,26 @@ jobs:
       - name: Cache bundled gems
         uses: actions/cache@v4
         with:
-          path: scripts/parity/pipeline/schema/ruby/vendor/bundle
-          key: ${{ runner.os }}-parity-gems-${{ hashFiles('scripts/parity/pipeline/schema/ruby/Gemfile', 'scripts/parity/pipeline/schema/ruby/Gemfile.lock') }}
+          path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
+          key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
           restore-keys: ${{ runner.os }}-parity-gems-
       - name: Bundle install
         run: bundle install --jobs 4 --retry 3 --path vendor/bundle
-        working-directory: scripts/parity/pipeline/schema/ruby
+        working-directory: packages/parity/lib/pipeline/schema/ruby
       - name: Upload Gemfile.lock artifact (commit this to the repo for stable caching)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: parity-ruby-gemfile-lock
-          path: scripts/parity/pipeline/schema/ruby/Gemfile.lock
+          path: packages/parity/lib/pipeline/schema/ruby/Gemfile.lock
           retention-days: 7
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Rails-side dump
-        run: pnpm tsx scripts/parity/pipeline/run.ts --side=rails
+        run: pnpm tsx packages/parity/lib/pipeline/run.ts --side=rails
       - uses: actions/upload-artifact@v4
         with:
           name: parity-rails-dumps
-          path: scripts/parity/pipeline/.out/rails/
+          path: packages/parity/lib/pipeline/.out/rails/
           retention-days: 1
 
   schema-parity-trails:
@@ -2979,11 +2977,11 @@ jobs:
       - name: Build dependency packages for trails introspection
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side dump
-        run: pnpm tsx scripts/parity/pipeline/run.ts --side=trails
+        run: pnpm tsx packages/parity/lib/pipeline/run.ts --side=trails
       - uses: actions/upload-artifact@v4
         with:
           name: parity-trails-dumps
-          path: scripts/parity/pipeline/.out/trails/
+          path: packages/parity/lib/pipeline/.out/trails/
           retention-days: 1
 
   schema-parity-diff:
@@ -3006,13 +3004,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: parity-rails-dumps
-          path: scripts/parity/pipeline/.out/rails/
+          path: packages/parity/lib/pipeline/.out/rails/
       - uses: actions/download-artifact@v4
         with:
           name: parity-trails-dumps
-          path: scripts/parity/pipeline/.out/trails/
+          path: packages/parity/lib/pipeline/.out/trails/
       - name: Diff canonical outputs
-        run: pnpm tsx scripts/parity/pipeline/schema/diff.ts --rails-dir scripts/parity/pipeline/.out/rails --trails-dir scripts/parity/pipeline/.out/trails
+        run: pnpm tsx packages/parity/lib/pipeline/schema/diff.ts --rails-dir packages/parity/lib/pipeline/.out/rails --trails-dir packages/parity/lib/pipeline/.out/trails
 
   query-parity-frozen-at:
     name: Query Parity (compute frozen-at)
@@ -3025,7 +3023,7 @@ jobs:
     outputs:
       # Minted once per workflow run and consumed by both dump jobs so they
       # freeze time to the same instant. ISO-8601 UTC with ms precision and
-      # trailing Z — matches scripts/parity/pipeline/canonical/query.schema.json.
+      # trailing Z — matches packages/parity/lib/pipeline/canonical/query.schema.json.
       value: ${{ steps.gen.outputs.value }}
     steps:
       - id: gen
@@ -3055,19 +3053,19 @@ jobs:
       - name: Cache bundled gems
         uses: actions/cache@v4
         with:
-          path: scripts/parity/pipeline/schema/ruby/vendor/bundle
-          key: ${{ runner.os }}-parity-gems-${{ hashFiles('scripts/parity/pipeline/schema/ruby/Gemfile', 'scripts/parity/pipeline/schema/ruby/Gemfile.lock') }}
+          path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
+          key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
           restore-keys: ${{ runner.os }}-parity-gems-
       - name: Bundle install
         run: bundle install --jobs 4 --retry 3 --path vendor/bundle
-        working-directory: scripts/parity/pipeline/schema/ruby
+        working-directory: packages/parity/lib/pipeline/schema/ruby
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Rails-side query dump
-        run: pnpm tsx scripts/parity/pipeline/run.ts --type=query --side=rails
+        run: pnpm tsx packages/parity/lib/pipeline/run.ts --type=query --side=rails
       - uses: actions/upload-artifact@v4
         with:
           name: parity-query-rails-dumps
-          path: scripts/parity/pipeline/.out/query/rails/
+          path: packages/parity/lib/pipeline/.out/query/rails/
           retention-days: 1
 
   query-parity-trails:
@@ -3089,11 +3087,11 @@ jobs:
       - name: Build activerecord and its workspace dependencies
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side query dump
-        run: pnpm tsx scripts/parity/pipeline/run.ts --type=query --side=trails
+        run: pnpm tsx packages/parity/lib/pipeline/run.ts --type=query --side=trails
       - uses: actions/upload-artifact@v4
         with:
           name: parity-query-trails-dumps
-          path: scripts/parity/pipeline/.out/query/trails/
+          path: packages/parity/lib/pipeline/.out/query/trails/
           retention-days: 1
 
   query-parity-diff:
@@ -3116,13 +3114,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: parity-query-rails-dumps
-          path: scripts/parity/pipeline/.out/query/rails/
+          path: packages/parity/lib/pipeline/.out/query/rails/
       - uses: actions/download-artifact@v4
         with:
           name: parity-query-trails-dumps
-          path: scripts/parity/pipeline/.out/query/trails/
+          path: packages/parity/lib/pipeline/.out/query/trails/
       - name: Diff canonical query outputs
-        run: pnpm tsx scripts/parity/pipeline/query/diff.ts --rails-dir scripts/parity/pipeline/.out/query/rails --trails-dir scripts/parity/pipeline/.out/query/trails
+        run: pnpm tsx packages/parity/lib/pipeline/query/diff.ts --rails-dir packages/parity/lib/pipeline/.out/query/rails --trails-dir packages/parity/lib/pipeline/.out/query/trails
 
   ci:
     name: CI

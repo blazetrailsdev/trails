@@ -166,7 +166,7 @@ describe("ReaperTest", () => {
   });
 
   it.skip("connection pool starts reaper in fork", () => {
-    // PERMANENT-SKIP: Ruby-only (see scripts/api-compare/unported-files.ts) — fork
+    // PERMANENT-SKIP: Ruby-only (see packages/parity/lib/api-compare/unported-files.ts) — fork
   });
 
   it("reaper does not reap discarded connection pools", async () => {

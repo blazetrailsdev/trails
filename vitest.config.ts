@@ -554,6 +554,7 @@ const COVERAGE_INCLUDE = AR_COVERAGE
         ]
       : ["packages/*/lib/**/*.ts", "packages/*/lib/**/*.mts"];
 const COVERAGE_EXCLUDE = [
+  "packages/parity/**",
   "**/*.test.ts",
   "**/*.test.mts",
   "**/*.d.ts",
@@ -830,23 +831,21 @@ export default defineConfig({
             "examples/*/test/**/*.test.ts",
             "packages/website/playground/test/**/*.test.ts",
             "scripts/guides-typecheck/*.test.ts",
-            "scripts/api-compare/*.test.ts",
             "scripts/fixtures-compare/*.test.ts",
             "scripts/schema-compare/*.test.ts",
-            "scripts/parity/**/*.test.ts",
             "scripts/*.test.ts",
             "scripts/ci/*.test.mjs",
             "scripts/test-deps/*.test.ts",
             "scripts/tasks/*.test.ts",
-            "scripts/test-compare/*.test.ts",
             "scripts/rails-find/*.test.ts",
-            "scripts/sync-stats/*.test.ts",
             "scripts/layout/*.test.ts",
             "scripts/package-size/*.test.ts",
             "eslint/*.test.mjs",
+            "packages/parity/eslint/*.test.mjs",
             "vendor/*.test.ts",
           ],
           exclude: [
+            ...(process.env.OTHER_EXCLUDE ? process.env.OTHER_EXCLUDE.split(",") : []),
             "packages/activerecord/**",
             "packages/solid-queue/**",
             "packages/solid-cable/**",

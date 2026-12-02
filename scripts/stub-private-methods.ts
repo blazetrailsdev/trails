@@ -31,12 +31,12 @@ type RubyClass = {
 
 const privates = JSON.parse(
   fs.readFileSync(
-    path.join(ROOT, "scripts/api-compare/output/api-comparison-privates-only.json"),
+    path.join(ROOT, "packages/parity/lib/api-compare/output/api-comparison-privates-only.json"),
     "utf8",
   ),
 );
 const railsApi = JSON.parse(
-  fs.readFileSync(path.join(ROOT, "scripts/api-compare/output/rails-api.json"), "utf8"),
+  fs.readFileSync(path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json"), "utf8"),
 );
 
 const ar = privates.results.find((r: { package: string }) => r.package === "activerecord");

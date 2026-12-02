@@ -1,10 +1,10 @@
 /**
  * Builds the manifest(s) consumed by the `rails-file-structure-*`
  * ESLint rule family (the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`) from
- * scripts/api-compare/output/rails-api.json.
+ * packages/parity/lib/api-compare/output/rails-api.json.
  *
  * Currently emits:
- *   eslint/rails-file-structure-method-order.json — maps each TS source
+ *   packages/parity/eslint/rails-file-structure-method-order.json — maps each TS source
  *     path (relative to repo root) to `{ classes, functions }`: per-class
  *     ordered member-name lists plus the file's top-level function order,
  *     derived from the Rails source's method order. Keyed per class so a
@@ -30,31 +30,31 @@ import {
   scopedSkipMirrorName,
 } from "@blazetrails/parity/conventions";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
-import { mergeBySourceLine } from "./api-compare/source-order.js";
+import { mergeBySourceLine } from "../packages/parity/lib/api-compare/source-order.js";
 import {
   operatorSpelling,
   unusedOperatorSpellings,
-} from "./api-compare/operator-order-spelling.js";
+} from "../packages/parity/lib/api-compare/operator-order-spelling.js";
 import { resolveMixinParent } from "./rails-file-structure-mixins.js";
 import {
   lastSegment,
   qualifyByParent,
   resolveLastSegmentCollision,
 } from "./rails-file-structure-collisions.js";
-import { railsApiAvailable } from "./api-compare/require-rails-api.js";
-import { PACKAGE_DIRS } from "./api-compare/config.js";
+import { railsApiAvailable } from "../packages/parity/lib/api-compare/require-rails-api.js";
+import { PACKAGE_DIRS } from "../packages/parity/lib/api-compare/config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-const RAILS_API_PATH = path.join(ROOT, "scripts/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "eslint/rails-file-structure-method-order.json");
+const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
+const OUT = path.join(ROOT, "packages/parity/eslint/rails-file-structure-method-order.json");
 
 if (
   !railsApiAvailable({
     scriptName: "build-rails-file-structure-manifest",
     railsApiPath: RAILS_API_PATH,
-    manifestName: "eslint/rails-file-structure-method-order.json",
+    manifestName: "packages/parity/eslint/rails-file-structure-method-order.json",
     ruleName: "rails-file-structure-method-order",
     argv: process.argv.slice(2),
   })
@@ -477,6 +477,6 @@ if (deadOperatorEntries.length > 0) {
     `[build-rails-file-structure-manifest] ${deadOperatorEntries.length} dead ` +
       `OPERATOR_SPELLING_BY_FQN entr${deadOperatorEntries.length === 1 ? "y" : "ies"} ` +
       `(fqn/operator absent from the Ruby API): ${deadOperatorEntries.join(", ")} — ` +
-      `fix the fqn or drop the entry (scripts/api-compare/operator-order-spelling.ts).`,
+      `fix the fqn or drop the entry (packages/parity/lib/api-compare/operator-order-spelling.ts).`,
   );
 }

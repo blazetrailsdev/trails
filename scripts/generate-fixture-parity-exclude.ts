@@ -13,7 +13,7 @@
  * failures; porters remove their entries once they migrate the tests onto
  * fixture accessors. Mirrors the `expected-fixtures` baseline builder.
  *
- * Output: eslint/test-fixture-parity-exclude.json (committed).
+ * Output: packages/parity/eslint/test-fixture-parity-exclude.json (committed).
  * Run via `pnpm fixture-parity-baseline:refresh`.
  */
 import * as fs from "fs";
@@ -26,7 +26,7 @@ import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 process.env.TEST_FIXTURE_PARITY_EXCLUDE_PATH = path.join(__dirname, "__no-such-exclude__.json");
 
 const ROOT = path.resolve(__dirname, "..");
-const OUT_PATH = path.join(ROOT, "eslint/test-fixture-parity-exclude.json");
+const OUT_PATH = path.join(ROOT, "packages/parity/eslint/test-fixture-parity-exclude.json");
 const RULE_ID = "blazetrails/test-fixture-parity";
 
 async function main(): Promise<void> {

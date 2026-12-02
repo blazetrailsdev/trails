@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-THOR_ONLY_RE='^(packages/thor/|vendor/thor/|scripts/parity/unported-files/thor\.ts$|scripts/api-compare/call-mismatches-(exclude|unreviewed)/thor/)'
-ACTIONCABLE_ONLY_RE='^(packages/actioncable/|scripts/parity/unported-files/actioncable\.ts$)'
+THOR_ONLY_RE='^(packages/thor/|vendor/thor/|packages/parity/lib/unported-files/thor\.ts$|packages/parity/lib/api-compare/call-mismatches-(exclude|unreviewed)/thor/)'
+ACTIONCABLE_ONLY_RE='^(packages/actioncable/|packages/parity/lib/unported-files/actioncable\.ts$)'
 WEBSITE_ONLY_RE='^packages/website/'
 files="${1:-}"
 if [ "$files" = - ]; then files=$(cat); fi
@@ -23,7 +23,7 @@ UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chro
 ar_scope=""
 sqlite_only=false
 unit_packages=""
-if [ -z "$infra" ] && ! grep -qE '^(scripts/ci/(scoped-only\.sh|unit-packages\.mjs)$|eslint/|eslint\.config\.mjs$|vendor/)' <<<"$files"; then
+if [ -z "$infra" ] && ! grep -qE '^(scripts/ci/(scoped-only\.sh|unit-packages\.mjs)$|(packages/parity/)?eslint/|eslint\.config\.mjs$|vendor/)' <<<"$files"; then
   unit_packages=$(node "$(dirname "${BASH_SOURCE[0]}")/unit-packages.mjs" - <<<"$files" | { grep -E "$UNIT_RE" || true; } | tr '\n' ' ' | sed 's/ $//')
   [ -n "$unit_packages" ] || unit_packages=none
   if [ -n "$ar_re" ]; then

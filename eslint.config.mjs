@@ -11,16 +11,16 @@ import unusedImports from "eslint-plugin-unused-imports";
 import vitest from "@vitest/eslint-plugin";
 import noNodeBuiltins from "./eslint/no-node-builtins.mjs";
 import noProcessBypass from "./eslint/no-process-bypass.mjs";
-import railsPrivateJsdoc from "./eslint/rails-private-jsdoc.mjs";
-import unbackedInternalNeedsReceipt from "./eslint/unbacked-internal-needs-receipt.mjs";
-import railsErrorParity from "./eslint/rails-error-parity.mjs";
-import railsCallbackInvocations from "./eslint/rails-callback-invocations.mjs";
-import railsArelTosql from "./eslint/rails-arel-tosql.mjs";
-import railsDeprecatedJsdoc from "./eslint/rails-deprecated-jsdoc.mjs";
+import railsPrivateJsdoc from "./packages/parity/eslint/rails-private-jsdoc.mjs";
+import unbackedInternalNeedsReceipt from "./packages/parity/eslint/unbacked-internal-needs-receipt.mjs";
+import railsErrorParity from "./packages/parity/eslint/rails-error-parity.mjs";
+import railsCallbackInvocations from "./packages/parity/eslint/rails-callback-invocations.mjs";
+import railsArelTosql from "./packages/parity/eslint/rails-arel-tosql.mjs";
+import railsDeprecatedJsdoc from "./packages/parity/eslint/rails-deprecated-jsdoc.mjs";
 import constructorCreatesNoPromise from "./eslint/constructor-creates-no-promise.mjs";
 import noSwallowedRejection from "./eslint/no-swallowed-rejection.mjs";
 import noFloatingMaybePromise from "./eslint/no-floating-maybe-promise.mjs";
-import inlinedFromPlacement from "./eslint/inlined-from-placement.mjs";
+import inlinedFromPlacement from "./packages/parity/eslint/inlined-from-placement.mjs";
 import perfTagPlacement from "./eslint/perf-tag-placement.mjs";
 import nieRequiresAnnotation from "./eslint/nie-requires-annotation.mjs";
 import noNativeDate from "./eslint/no-native-date.mjs";
@@ -28,19 +28,19 @@ import noConditionalInTest from "./eslint/no-conditional-in-test.mjs";
 import noGetterCalledAsMethod from "./eslint/no-getter-called-as-method.mjs";
 import noFunctionNameAsModuleName from "./eslint/no-function-name-as-module-name.mjs";
 import asyncQueryingEmpty from "./eslint/async-querying-empty.mjs";
-import noQSuffixPredicate from "./eslint/no-q-suffix-predicate.mjs";
+import noQSuffixPredicate from "./packages/parity/eslint/no-q-suffix-predicate.mjs";
 import noClassExpressionShadowingAliasedImport from "./eslint/no-class-expression-shadowing-aliased-import.mjs";
 import sqliteDriverAwait from "./eslint/sqlite-driver-await.mjs";
 import preferAwaitRelation from "./eslint/prefer-await-relation.mjs";
 import railsFileStructureMethodOrder, {
   isManifestAvailable as railsFileStructureManifestAvailable,
-} from "./eslint/rails-file-structure-method-order.mjs";
+} from "./packages/parity/eslint/rails-file-structure-method-order.mjs";
 import railsTestNameParity, {
   isManifestAvailable as railsTestNamesManifestAvailable,
-} from "./eslint/rails-test-name-parity.mjs";
-import expectedFixtures from "./eslint/expected-fixtures.mjs";
+} from "./packages/parity/eslint/rails-test-name-parity.mjs";
+import expectedFixtures from "./packages/parity/eslint/expected-fixtures.mjs";
 import manifestComplete from "./eslint/manifest-complete.mjs";
-import testFixtureParity from "./eslint/test-fixture-parity.mjs";
+import testFixtureParity from "./packages/parity/eslint/test-fixture-parity.mjs";
 import requireTableTeardown from "./eslint/require-table-teardown.mjs";
 import requireCanonicalRebuild from "./eslint/require-canonical-rebuild.mjs";
 import noRawSql from "./eslint/no-raw-sql.mjs";
@@ -50,14 +50,14 @@ import {
   testInfraExemptIgnores,
 } from "./eslint/test-infra-scope.mjs";
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
-import noRubyCompatReimplementation from "./eslint/no-ruby-compat-reimplementation.mjs";
+import noRubyCompatReimplementation from "./packages/parity/eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
 import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import {
   noRubyCompatReimplementationFiles,
   noRubyCompatReimplementationIgnores,
-} from "./eslint/no-ruby-compat-reimplementation-scope.mjs";
-import rubyCompatNeedsMriCitation from "./eslint/ruby-compat-needs-mri-citation.mjs";
+} from "./packages/parity/eslint/no-ruby-compat-reimplementation-scope.mjs";
+import rubyCompatNeedsMriCitation from "./packages/parity/eslint/ruby-compat-needs-mri-citation.mjs";
 import noInternalCanonicalLoaders from "./eslint/no-internal-canonical-loaders.mjs";
 import noLoadSchemaWithStubbedDdl from "./eslint/no-load-schema-with-stubbed-ddl.mjs";
 import thorImportBoundary from "./eslint/thor-import-boundary.mjs";
@@ -66,8 +66,8 @@ import noExplicitAnyDisable from "./eslint/no-explicit-any-disable.mjs";
 import noDoubleCast from "./eslint/no-double-cast.mjs";
 import noRawControlBytes from "./eslint/no-raw-control-bytes.mjs";
 import noJsRenderingInRailsMessages from "./eslint/no-js-rendering-in-rails-messages.mjs";
-import noFreeformComments from "./eslint/no-freeform-comments.mjs";
-import { sweptFilesInsideUnsweptTrees } from "./eslint/no-freeform-comments-scope.mjs";
+import noFreeformComments from "./packages/parity/eslint/no-freeform-comments.mjs";
+import { sweptFilesInsideUnsweptTrees } from "./packages/parity/eslint/no-freeform-comments-scope.mjs";
 import { readFileSync } from "node:fs";
 
 // See the rails-file-structure-method-order block below: without real order
@@ -80,8 +80,8 @@ const railsTestNamesManifestReady = railsTestNamesManifestAvailable();
 if (!railsTestNamesManifestReady) {
   console.warn(
     "[eslint.config] rails-test-name-parity NOT registered: " +
-      "eslint/rails-test-names.json has no Rails test names " +
-      "(run scripts/test-compare/extract-ruby-tests.rb, then " +
+      "packages/parity/eslint/rails-test-names.json has no Rails test names " +
+      "(run packages/parity/lib/test-compare/extract-ruby-tests.rb, then " +
       "`pnpm tsx scripts/build-rails-test-names-manifest.ts`). Test-name parity " +
       "is enforced by the Rails API/Test Comparison CI job, not this run.",
   );
@@ -89,7 +89,7 @@ if (!railsTestNamesManifestReady) {
 if (!railsFileStructureManifestReady) {
   console.warn(
     "[eslint.config] rails-file-structure-method-order NOT registered: " +
-      "eslint/rails-file-structure-method-order.json has no order data " +
+      "packages/parity/eslint/rails-file-structure-method-order.json has no order data " +
       "(run `pnpm parity:api` to build it). Method order is enforced by the " +
       "Rails API/Test Comparison CI job, not this run.",
   );
@@ -220,7 +220,7 @@ export default defineConfig(
       // query.rb + query.ts), part machine-generated by parity/translate and
       // part hand-edited, and its whole job is to stay shaped like the Ruby it
       // mirrors. Linting the TS half would pull it away from its twin.
-      "scripts/parity/pipeline/fixtures/**",
+      "packages/parity/lib/pipeline/fixtures/**",
       "packages/activerecord-cli/test/fixtures/**",
     ],
   },
@@ -232,7 +232,7 @@ export default defineConfig(
   {
     // The rule tests run under vitest, where RuleTester picks up the injected
     // describe/it globals; the hooks around them are equally global.
-    files: ["eslint/*.test.mjs"],
+    files: ["eslint/*.test.mjs", "packages/parity/eslint/*.test.mjs"],
     languageOptions: {
       globals: {
         describe: "readonly",
@@ -572,7 +572,7 @@ export default defineConfig(
   //    needs a `@noRailsEquivalent` receipt. Per-package enrollment, ONLY-GROW:
   //    a package joins this list once its tags are burnt down, and a package is
   //    never removed to turn a red run green. Keep in sync with the same block
-  //    in eslint/rails-private-jsdoc.config.mjs.
+  //    in packages/parity/eslint/rails-private-jsdoc.config.mjs.
   {
     files: [
       "packages/trailties/lib/**/*.ts",
@@ -605,10 +605,10 @@ export default defineConfig(
   //    just errors.ts, since ActiveSupport scatters error classes across many
   //    files — and Rails-mirroring source must throw
   //    ported error classes rather than the bare global `Error`. Manifest:
-  //    eslint/rails-error-classes.json (built by
+  //    packages/parity/eslint/rails-error-classes.json (built by
   //    `pnpm tsx scripts/build-rails-error-manifest.ts`). At `warn` here:
   //    pre-existing violations are counted per file against origin/main by
-  //    `pnpm parity:lint:counts` (scripts/parity/eslint-count.ts), which reds
+  //    `pnpm parity:lint:counts` (packages/parity/lib/eslint-count.ts), which reds
   //    any increase. ──
   {
     files: [
@@ -663,7 +663,7 @@ export default defineConfig(
   //    counterpart fires lifecycle callbacks (`_run_<event>_callbacks` /
   //    `run_callbacks(:event)`) must keep firing them via
   //    `runCallbacks("<event>")` / `runAllCallbacks`. Manifest:
-  //    eslint/rails-callback-invocations.json (built by
+  //    packages/parity/eslint/rails-callback-invocations.json (built by
   //    `pnpm tsx scripts/build-rails-privates-manifest.ts`, refreshed on
   //    `pnpm parity:api`). ──
   {
@@ -677,7 +677,7 @@ export default defineConfig(
   // ── rails-arel-tosql: a class may define `toSql`/`toSqlAndBinds` only if
   //    its Rails counterpart defines `to_sql`/`to_sql_and_binds`. Enforces
   //    Arel fidelity — build SQL through real Arel AST nodes + visitors, not
-  //    hand-mashed strings. Allow-set: eslint/rails-tosql-classes.json (built
+  //    hand-mashed strings. Allow-set: packages/parity/eslint/rails-tosql-classes.json (built
   //    by `pnpm tsx scripts/build-rails-tosql-manifest.ts` from the api-compare
   //    manifest). ──
   {
@@ -721,7 +721,7 @@ export default defineConfig(
   // Method-order slice of the rails-file-structure rule family
   // (the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`). Enforces that class
   // members + top-level functions match the Rails source order
-  // documented in `eslint/rails-file-structure-method-order.json` (built
+  // documented in `packages/parity/eslint/rails-file-structure-method-order.json` (built
   // by `pnpm tsx scripts/build-rails-file-structure-manifest.ts`,
   // invoked by `pnpm parity:api`). Autofixable.
   //
@@ -751,7 +751,7 @@ export default defineConfig(
   // ── rails-test-name-parity (per-package rollout, only-shrink) ──
   // Every non-skipped test in a Rails-named test file must carry a Rails test
   // name; TS-only tests belong in the file's `.trails.test.ts` twin. Marks in
-  // `eslint/rails-test-name-parity-mark.json` carry today's extras and only
+  // `packages/parity/eslint/rails-test-name-parity-mark.json` carry today's extras and only
   // shrink (`pnpm parity:test:names:tighten`).
   ...(railsTestNamesManifestReady
     ? [
@@ -791,8 +791,8 @@ export default defineConfig(
 
   // ── expected-fixtures: activerecord test files must load Rails-declared
   //    fixture sets via useFixtures({...}). Files currently lacking it are
-  //    tracked in eslint/expected-fixtures-exclude.json and ratcheted down
-  //    as porters migrate. See eslint/expected-fixtures.mjs. ──
+  //    tracked in packages/parity/eslint/expected-fixtures-exclude.json and ratcheted down
+  //    as porters migrate. See packages/parity/eslint/expected-fixtures.mjs. ──
   {
     files: ["packages/activerecord/test/**/*.test.ts"],
     rules: {
@@ -804,8 +804,8 @@ export default defineConfig(
   //    uses fixtures but which call no fixture accessor in their it() body.
   //    Skipped tests (it.skip/.todo, describe.skip) are exempt — they are the
   //    migration backlog. Files not yet ported off inline models are listed in
-  //    eslint/test-fixture-parity-exclude.json and ratcheted down as porters
-  //    adopt useFixtures. Mapping: eslint/test-fixture-parity.json (committed). ──
+  //    packages/parity/eslint/test-fixture-parity-exclude.json and ratcheted down as porters
+  //    adopt useFixtures. Mapping: packages/parity/eslint/test-fixture-parity.json (committed). ──
   {
     files: ["packages/activerecord/test/**/*.test.ts"],
     rules: {
@@ -910,7 +910,7 @@ export default defineConfig(
   //    the citation half is out of scope for them. `lib/racc/` is exempt
   //    whole: it is the racc gem port, which `parity:api` scores against
   //    `vendor/racc/`, so its exports need neither. This ignores list must stay
-  //    in sync with the same block in eslint/rails-private-jsdoc.config.mjs,
+  //    in sync with the same block in packages/parity/eslint/rails-private-jsdoc.config.mjs,
   //    which is the enforcing run (it is the CI job that fetches vendor/ruby).
   {
     files: ["packages/ruby-compat/{lib,test}/**/*.ts"],
@@ -1085,7 +1085,7 @@ export default defineConfig(
   },
   // no-explicit-any is a burndown (RFC 0037), held at `warn` here and counted
   // per file against origin/main by `pnpm parity:lint:counts`
-  // (scripts/parity/eslint-count.ts): a file above its base count, or a new
+  // (packages/parity/lib/eslint-count.ts): a file above its base count, or a new
   // file with any `any`, is red. Fix the `any`.
   {
     files: ["packages/activerecord/{lib,test}/**/*.ts"],
@@ -1152,11 +1152,11 @@ export default defineConfig(
   {
     files: ["**/*.ts", "**/*.mts", "**/*.mjs", "**/*.js"],
     ignores: [
-      // PERMANENT. scripts/test-compare/output/ is generator output — the
+      // PERMANENT. packages/parity/lib/test-compare/output/ is generator output — the
       // missing-*-stubs.test.ts files hold Rails test names verbatim and are
-      // rewritten by `scripts/test-compare/generate-stubs.ts` on every run.
+      // rewritten by `packages/parity/lib/test-compare/generate-stubs.ts` on every run.
       // This row never shrinks; there is nothing to sweep.
-      "scripts/test-compare/output/**",
+      "packages/parity/lib/test-compare/output/**",
 
       // story sweep-the-tooling-trees-in-no-freeform-comments — the tooling
       // and site trees with no sweep of their own yet. Every `packages/*`
@@ -1166,6 +1166,7 @@ export default defineConfig(
       "examples/**",
       "eslint/**",
       "scripts/**",
+      "packages/parity/**",
       "eslint.config.mjs",
       "vitest.config.ts",
       "vitest.dx-tests.config.ts",
@@ -1194,7 +1195,7 @@ export default defineConfig(
       "packages/*/dx-tests/**/*.test.ts",
       "packages/*/virtualized-dx-tests/**/*.test.ts",
     ],
-    ignores: ["packages/activerecord/**", "packages/sqlite3/**"],
+    ignores: ["packages/activerecord/**", "packages/sqlite3/**", "packages/parity/**"],
     plugins: { vitest },
     rules: {
       "vitest/no-conditional-in-test": "error",
@@ -1368,6 +1369,7 @@ export default defineConfig(
       "packages/activemodel/lib/**/*.ts",
       "packages/activerecord/{lib,test}/**/*.ts",
       "scripts/**/*.ts",
+      "packages/parity/**/*.ts",
     ],
     rules: {
       "@typescript-eslint/no-misused-promises": [
@@ -1376,13 +1378,27 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ["packages/parity/**/*.ts"],
+    rules: {
+      "blazetrails/no-getter-called-as-method": "off",
+      "blazetrails/no-class-expression-shadowing-aliased-import": "off",
+      "blazetrails/no-q-suffix-predicate": "off",
+      "blazetrails/async-querying-empty": "off",
+      "blazetrails/inlined-from-placement": "off",
+      "blazetrails/perf-tag-placement": "off",
+      "blazetrails/no-standalone-associations": "off",
+      "blazetrails/ruby-compat-native-required": "off",
+      "blazetrails/no-bare-ruby-compat-import": "off",
+    },
+  },
   //  - no-floating-promises, over every package's sources and tests and
   //    `scripts/`, with `ignoreVoid: false` so `void <promise>` is a finding
   //    (RFC 0234 § 1); no-floating-maybe-promise, the thenable unions upstream
   //    skips; no-swallowed-rejection (RFC 0234 § 1); and
   //    constructor-creates-no-promise (RFC 0234 § 2). All four, and
   //    no-misused-promises above, are `warn`: `pnpm parity:promises` holds each package to its
-  //    only-shrink mark in `scripts/parity/promise-count-mark.json`, so a new
+  //    only-shrink mark in `packages/parity/lib/promise-count-mark.json`, so a new
   //    finding reds CI there.
   {
     files: ["packages/**/*.ts", "scripts/**/*.ts"],

@@ -1,5 +1,0 @@
-$ pnpm tsx scripts/vendor-recite.ts --check
-would recite packages/rake/CLAUDE.md
-would recite packages/rake/lib/application.ts
-2 file(s) carry a citation to recite
-[ELIFECYCLE] Command failed with exit code 1.

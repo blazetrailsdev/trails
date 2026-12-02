@@ -164,7 +164,8 @@ function validatePackageCoverage(): void {
   };
   const declared = new Set(Object.keys(self.dependencies ?? {}));
   const missing = discovered.filter(
-    (name) => !declared.has(name) && name !== "@blazetrails/website",
+    (name) =>
+      !declared.has(name) && name !== "@blazetrails/website" && name !== "@blazetrails/parity",
   );
   if (missing.length > 0) {
     console.error(`✗ scripts/guides-typecheck/package.json is missing workspace deps for:`);

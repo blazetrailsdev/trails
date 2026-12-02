@@ -116,7 +116,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    `ClassMethods` counts as extended only through an explicit `extend` or a
    module that extends `ActiveSupport::Concern`. The reverse arm, a constructor missing the tag for a cross-file
    body its Rails class reaches, gates the packages in `MISSING_TAG_PACKAGES`
-   of `scripts/api-compare/lint-inlined-from.ts`. That set is **only-grow**: a
+   of `packages/parity/lib/api-compare/lint-inlined-from.ts`. That set is **only-grow**: a
    package joins in the PR that converts its constructors.
 
 3. **Did you touch a signature?** Parameter NAMES are gated too (RFC 0126) —
@@ -128,7 +128,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    ```
 
    fails on any increase over the committed per-package/per-file mark for the
-   packages in `GATED_PACKAGES` of `scripts/api-compare/param-name-mark.ts`;
+   packages in `GATED_PACKAGES` of `packages/parity/lib/api-compare/param-name-mark.ts`;
    other packages are measured and reported and join by their own story. A
    parameter keeps the Rails identifier, camelCased — so the fix is the rename,
    never the mark. Converged one? `pnpm parity:api:params:tighten` writes the
@@ -142,7 +142,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    ```
 
    counts, per package, each `foo?` credited only through a `foo` whose type
-   cannot hold a boolean, against `scripts/api-compare/predicate-kind-mark.json`.
+   cannot hold a boolean, against `packages/parity/lib/api-compare/predicate-kind-mark.json`.
    Only-shrink: the fix is the predicate, never the mark. Converged one?
    `pnpm parity:api:predicates:tighten`; there is no reseed.
 
@@ -155,7 +155,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    counts, per package, each matched pair whose Rails body ends in `yield`, in
    a call whose block ends in `yield`, or in a call forwarding `&block`
    (`returnsBlock` in the Rails manifest), and whose TS signature returns
-   `void` / `Promise<void>`, against `scripts/api-compare/returns-block-mark.json`.
+   `void` / `Promise<void>`, against `packages/parity/lib/api-compare/returns-block-mark.json`.
    `with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
    statement is read, so a `yield` inside a final `if`, `case` or
    `begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
@@ -172,7 +172,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    counts, per package, each top-level class, module, function or constant in
    a Rails-matched file that no `exports` entry of the package's
    `package.json` reaches (a `*` target names every file it matches),
-   against `scripts/api-compare/unexported-mark.json`. A name is reached when
+   against `packages/parity/lib/api-compare/unexported-mark.json`. A name is reached when
    an entry exports it, through `export *` / `export { … } from` /
    `export * as` or a re-exported import, or when a loaded file seats it on a
    namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
@@ -192,8 +192,8 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    it.
 
    The extra-surface ratchet (RFC 0117) gates the packages recorded in
-   `scripts/api-compare/extra-surface-mark.json`, with the pinned/rowless
-   regimes implemented in `scripts/api-compare/extra-surface-mark.ts`:
+   `packages/parity/lib/api-compare/extra-surface-mark.json`, with the pinned/rowless
+   regimes implemented in `packages/parity/lib/api-compare/extra-surface-mark.ts`:
 
    ```bash
    pnpm parity:api:extra:gate
@@ -234,7 +234,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    it holds a member out of the generated API reference — but it also drops the
    member from the measured surface entirely, so an `@internal` with nothing
    behind it hides extra surface for free. Two rules police the pair, both over
-   `eslint/rails-private-methods.json` (built by `pnpm rails-privates:manifest`
+   `packages/parity/eslint/rails-private-methods.json` (built by `pnpm rails-privates:manifest`
    from `rails-api.json`, so both run in the `rails-comparison` CI job):
    - `blazetrails/rails-private-jsdoc` **requires** `@internal` where the Rails
      counterpart is private on every host in that Ruby file. Autofixable.
@@ -249,7 +249,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
      unconditionally; only the JSDoc tag yields.)
 
    The reverse rule ships behind a **per-package enrollment set** — its `files`
-   list in `eslint.config.mjs` and `eslint/rails-private-jsdoc.config.mjs`, which
+   list in `eslint.config.mjs` and `packages/parity/eslint/rails-private-jsdoc.config.mjs`, which
    must stay in sync. That set is **only-grow**: a package joins once its tags
    are burnt down (one story per package under RFC 0121), and no package is ever
    removed to turn a red run green.
@@ -271,7 +271,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    which upstream skips), and the `@typescript-eslint/no-misused-promises`
    findings (RFC 0269: an async function handed to a void-returning slot, a
    promise in a condition, a promise spread into an object), against
-   `scripts/parity/promise-count-mark.json`. All five rules are `warn` in
+   `packages/parity/lib/promise-count-mark.json`. All five rules are `warn` in
    `eslint.config.mjs`; this gate is what reds. It is **only-shrink** with no
    reseed: a package absent from the mark is held at 0, a finding converges by
    awaiting, returning or handing the promise to a `Thread` (async
@@ -291,7 +291,7 @@ reason, are listed in the job's `SKIP` variable.
 
 ## Bump ledger (`parity:api:pins:ledger`)
 
-RFC 0191 § 3. `scripts/parity/bump-ledger/<source>.json` lists the pairs a
+RFC 0191 § 3. `packages/parity/lib/bump-ledger/<source>.json` lists the pairs a
 `ref` bump drifted or removed. `parity:api:pins` passes a ledgered pair;
 `parity:api:pins:ledger` keeps the ledger only-shrink. See CONTRIBUTING.md
 § "Body pins".

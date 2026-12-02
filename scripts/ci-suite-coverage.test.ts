@@ -26,7 +26,7 @@ const CI_YML = path.join(REPO_ROOT, ".github/workflows/ci.yml");
 
 // Roots holding non-package test files. packages/ has its own walk below,
 // which checks a whole package directory rather than each file.
-const TOOLING_ROOTS = ["scripts", "eslint", "vendor"];
+const TOOLING_ROOTS = ["scripts", "eslint", "vendor", "packages/parity"];
 
 // Suites that deliberately do not run in CI yet. Every entry needs a reason
 // and the story that removes it — this list must shrink, never grow.
@@ -46,7 +46,7 @@ const GATE_INPUTS: Record<string, string[]> = {
     "vendor/sources.ts",
     "vendor/fetch.ts",
     "vendor/sources.lock.json",
-    "scripts/api-compare/config.ts",
+    "packages/parity/lib/api-compare/config.ts",
     "scripts/db-init/mysql/01-rails-user.sql",
     "packages/activerecord-cli/test/__e2e__/mysql-happy-path.test.ts",
     "packages/activerecord-cli/test/__e2e__/postgres-happy-path.test.ts",
@@ -172,7 +172,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  cross-cutting file (lockfile, root tsconfig, vitest config,
  *  shared scripts, this workflow). Push to main / schedule /
  *  workflow_dispatch always force true. Pattern mirrors the
- *  AR-touching set in scripts/parity/pipeline/run.ts.
+ *  AR-touching set in packages/parity/lib/pipeline/run.ts.
  *  Cross-cutting paths force every per-package gate true. Anything
  *  here affects all packages: workspace topology, root tooling
  *  config, shared scripts, this workflow, composite actions.
@@ -291,14 +291,14 @@ function gateRegex(yml: string, name: string): RegExp {
  *  packages (ci.yml:604) — and both are carved out of the infra sweep
  *  (INFRA_CARVEOUT_RE), so this clause is what keeps their self-tests
  *  running on a subtree-only change.
- *  scripts/parity/pipeline/ rides on it too: the query-runner integration tests
+ *  packages/parity/lib/pipeline/ rides on it too: the query-runner integration tests
  *  spawn dump.ts/ar_dump.ts against the fixtures, so a change to either
  *  the runners or the fixtures has to re-run them. (Their other input,
  *  packages/activerecord/, is deliberately NOT on this gate — pulling
  *  every AR PR into the leaf-package suites costs more than it catches;
  *  the label-gated query-parity-trails job covers that direction.)
  *  NO packages/activerecord/ path feeds this gate. The two suites here
- *  that import AR — scripts/test-deps/ and scripts/parity/pipeline/query/node/ —
+ *  that import AR — scripts/test-deps/ and packages/parity/lib/pipeline/query/node/ —
  *  are re-run by sqlite-tests (activerecord_affected) instead; see the
  *  comment there.
  *  The compare tooling's suites run in that same invocation and are
@@ -310,8 +310,8 @@ function gateRegex(yml: string, name: string): RegExp {
  *  are in the same invocation: without this clause a PR that only
  *  touches a rule or its test would skip the only job that runs them.
  *  eslint.config.mjs is named separately (it is not under eslint/):
- *  eslint/rails-private-jsdoc.config.test.mjs is a drift guard between
- *  it and eslint/rails-private-jsdoc.config.mjs, so an isolated change
+ *  packages/parity/eslint/rails-private-jsdoc.config.test.mjs is a drift guard between
+ *  it and packages/parity/eslint/rails-private-jsdoc.config.mjs, so an isolated change
  *  to the root config must still run the guard.
  *  scripts/ci/check-control-bytes.sh is named for the same reason:
  *  eslint/no-raw-control-bytes.drift.test.mjs is a drift guard between
@@ -340,9 +340,9 @@ function gateRegex(yml: string, name: string): RegExp {
  *  one of apiComparePackages() (vendor/sources.ts), so the comparison
  *  never scans it — set_gate's exclusion argument drops it before
  *  the COMPARISON_RE `^packages/` clause is applied.
- *  NOTE: scripts/parity/conventions.ts regenerates
+ *  NOTE: packages/parity/lib/conventions.ts regenerates
  *  docs/ruby-ts-conventions.md (checked by parity:api:conventions --check in
- *  the job); the scripts/api-compare/ clause keeps that drift check
+ *  the job); the packages/parity/lib/api-compare/ clause keeps that drift check
  *  gated on. As with the package gates, infra_files (which carves out
  *  the single-consumer scripts/ subtrees) feeds the INFRA_RE half of
  *  the OR.
@@ -353,7 +353,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  PR that edits ONLY that file matches neither INFRA_RE nor the
  *  package/vendor clauses, so without this it would skip the very
  *  check the docs_only exception was built to preserve.
- *  eslint/rails-deprecated-methods.json is matched directly for the
+ *  packages/parity/eslint/rails-deprecated-methods.json is matched directly for the
  *  same reason as ruby-ts-conventions.md: it is the generated artifact
  *  the `--check-deprecated` step guards, and `eslint/` appears in
  *  neither INFRA_RE nor the package/vendor clauses. Without this, the
@@ -435,8 +435,8 @@ function gateRegex(yml: string, name: string): RegExp {
  *  thor_only (scripts/ci/scoped-only.sh)
  *  True only on a pull_request whose EVERY changed path is in the thor-only
  *  set: packages/thor/, vendor/thor/, and thor's parity-register
- *  rows (scripts/parity/unported-files/thor.ts and the thor/ shards of
- *  scripts/api-compare/call-mismatches-{exclude,unreviewed}/). Any other path
+ *  rows (packages/parity/lib/unported-files/thor.ts and the thor/ shards of
+ *  packages/parity/lib/api-compare/call-mismatches-{exclude,unreviewed}/). Any other path
  *  — INFRA_RE included — leaves it false, and the push/schedule/
  *  workflow_dispatch arm never runs the script, so the flag is unset there.
  *  Thor imports nothing outside packages/thor/, but trailties imports Thor
@@ -450,7 +450,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *    thor_only is true.
  *  - unit-tests runs only the guards a thor file can move:
  *    stale-story-references and closing-story-references scan packages/ for
- *    story citations; the three scripts/parity/unported-* guards read
+ *    story citations; the three packages/parity/lib/unported-* guards read
  *    UNPORTED_FILES (thor.ts included) and unported-live-test walks the
  *    package test trees; lint-call-mismatches and baseline-json read the
  *    committed call-mismatch shards. mixin-declaration-drift and
@@ -459,7 +459,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  - rails-comparison skips and rails-comparison-scoped runs in its place:
  *    scripts/ci/scoped-comparison.sh fetches, extracts and compares the
  *    `thor` package alone. Each gate it runs is scoped (`--package thor`,
- *    scripts/api-compare/scope.ts) unless it reads no artifact; each
+ *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact; each
  *    whole-surface script it does not run is in SCOPED_COMPARISON_SKIPS below,
  *    with the reason. The vendor cache is restore-only there, so a thor-only
  *    fetch is never saved under the key rails-comparison shares. The ci
@@ -496,7 +496,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *
  *  actioncable_only (scripts/ci/scoped-only.sh)
  *  The same script answers it, over its own set: packages/actioncable/ and
- *  scripts/parity/unported-files/actioncable.ts. vendor/ is not in it, being
+ *  packages/parity/lib/unported-files/actioncable.ts. vendor/ is not in it, being
  *  shared with every Rails package. The two sets are disjoint, so a diff
  *  touching both is neither and runs the full matrix. When it is true:
  *  - actioncable_affected (ACTIONCABLE_PKGS_RE: actioncable and the packages
@@ -541,23 +541,23 @@ const SCOPED_ONLY_CALL = "bash scripts/ci/scoped-only.sh";
  * The whole-surface comparison scripts scripts/ci/scoped-comparison.sh does not
  * run, each with why a diff confined to a scoped package (thor, actioncable)
  * cannot move its answer. The population
- * premises are asserted by scripts/api-compare/scope.test.ts: param-name-mark's
+ * premises are asserted by packages/parity/test/api-compare/scope.test.ts: param-name-mark's
  * GATED_PACKAGES (which the block-param ratchet gates by too), and the
  * dependency rules. The receipt-audit package and the
  * method-order and test-name lint paths, which ci.yml states, are asserted by
  * the test that reads this table.
  */
 const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
-  "scripts/api-compare/lint-deps.ts": "no dependency rule names a scoped package",
-  "scripts/api-compare/lint-bump-ledger.ts":
+  "packages/parity/lib/api-compare/lint-deps.ts": "no dependency rule names a scoped package",
+  "packages/parity/lib/api-compare/lint-bump-ledger.ts":
     "reads the ledger against the whole surface and the PR's git history",
-  "scripts/api-compare/receipt-audit.ts": "runs for --package activerecord only",
+  "packages/parity/lib/api-compare/receipt-audit.ts": "runs for --package activerecord only",
   "scripts/build-rails-file-structure-manifest.ts": "method order: arel and activemodel only",
   "scripts/build-rails-test-names-manifest.ts": "test names: no scoped package path is enrolled",
-  "scripts/parity/conventions-doc.ts": "generated from conventions.ts",
+  "packages/parity/lib/conventions-doc.ts": "generated from conventions.ts",
   "scripts/test-deps/rails-test-deps.ts": "reads packages/activerecord only",
   "scripts/test-deps/build-fixture-baseline.ts": "reads packages/activerecord only",
-  "scripts/test-compare/closure-cli.ts": "reads vendored activesupport tests only",
+  "packages/parity/lib/test-compare/closure-cli.ts": "reads vendored activesupport tests only",
   "scripts/fixtures-compare/compare.ts": "reads activerecord fixtures and models only",
   "scripts/schema-compare/compare.ts": "reads the activerecord test schema only",
 };
@@ -1100,7 +1100,7 @@ describe("CI runs every tooling test suite", () => {
 
   // These suites import activerecord — scripts/test-deps from src (the
   // adapter-graph TDZ guard enters the graph from outside the AR vitest project
-  // by design), scripts/parity/pipeline/query/node through the dump runners it spawns —
+  // by design), packages/parity/lib/pipeline/query/node through the dump runners it spawns —
   // but they are bundled into unit-tests, gated on unit_tests_affected, and
   // packages/activerecord/ is deliberately off that gate for cost reasons. So
   // each has to ALSO run from a job gated on activerecord_affected, or an
@@ -1114,7 +1114,7 @@ describe("CI runs every tooling test suite", () => {
   // while it lived only in the unit-tests job.
   const AR_IMPORTING_SUITES = [
     "scripts/test-deps",
-    "scripts/parity/pipeline/query/node",
+    "packages/parity/test/pipeline/query/node",
     "scripts/mixin-declaration-drift.test.ts",
   ];
 
@@ -1179,8 +1179,8 @@ describe("CI runs every tooling test suite", () => {
     for (const input of [
       "eslint.config.mjs",
       "eslint/no-raw-sql.mjs",
-      "eslint/rails-error-classes.json",
-      "eslint/rails-deprecated-methods.json",
+      "packages/parity/eslint/rails-error-classes.json",
+      "packages/parity/eslint/rails-deprecated-methods.json",
       "package.json",
       "pnpm-lock.yaml",
       "tsconfig.json",
@@ -1188,7 +1188,7 @@ describe("CI runs every tooling test suite", () => {
       // eslint/no-load-schema-with-stubbed-ddl.mjs:38 parses this array out of
       // the source, so it is rule data that happens to live in a package.
       "packages/activerecord/test/support/stubbed-ddl-methods.ts",
-      // eslint/expected-fixtures.mjs reads the Rails-declared fixture sets.
+      // packages/parity/eslint/expected-fixtures.mjs reads the Rails-declared fixture sets.
       "vendor/rails/v8.0.5.2/activerecord/test/cases/base_test.rb",
     ]) {
       expect(lintAll.test(input), `${input} must force a full lint`).toBe(true);
@@ -1334,9 +1334,9 @@ describe("CI runs every tooling test suite", () => {
         [
           "packages/thor/lib/actions.ts",
           "packages/thor/test/actions.test.ts",
-          "scripts/parity/unported-files/thor.ts",
-          "scripts/api-compare/call-mismatches-exclude/thor/actions.json",
-          "scripts/api-compare/call-mismatches-unreviewed/thor/actions.json",
+          "packages/parity/lib/unported-files/thor.ts",
+          "packages/parity/lib/api-compare/call-mismatches-exclude/thor/actions.json",
+          "packages/parity/lib/api-compare/call-mismatches-unreviewed/thor/actions.json",
         ].join("\n"),
       );
       expect(thorOnly.thor_only).toBe("true");
@@ -1405,14 +1405,14 @@ describe("CI runs every tooling test suite", () => {
         [
           cable,
           "packages/actioncable/test/server/base.test.ts",
-          "scripts/parity/unported-files/actioncable.ts",
+          "packages/parity/lib/unported-files/actioncable.ts",
         ].join("\n"),
       );
       expect(cableOnly.actioncable_only).toBe("true");
       expect(cableOnly.thor_only).toBe("false");
       expect(cableOnly.actioncable_affected).toBe("true");
       expect(
-        (await runGate("scripts/parity/unported-files/actioncable.ts")).actioncable_affected,
+        (await runGate("packages/parity/lib/unported-files/actioncable.ts")).actioncable_affected,
       ).toBe("true");
       expect(cableOnly.unit_tests_affected).toBe("true");
       expect(cableOnly.activerecord_affected).toBe("false");
@@ -1520,7 +1520,7 @@ describe("CI runs every tooling test suite", () => {
       expect(
         (
           await runGate(
-            "packages/activestorage/lib/app/models/active-storage/blob.ts\nscripts/api-compare/config.ts",
+            "packages/activestorage/lib/app/models/active-storage/blob.ts\npackages/parity/lib/api-compare/config.ts",
           )
         ).ar_scope,
       ).toBe("packages/activestorage");
@@ -1683,11 +1683,13 @@ describe("CI runs every tooling test suite", () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const steps = wf.jobs["rails-comparison"].steps as { run?: string }[];
     const scripts = new Set(
-      steps.flatMap((step) => (step.run ?? "").match(/scripts\/[\w/-]+\.ts/g) ?? []),
+      steps.flatMap(
+        (step) => (step.run ?? "").match(/(?:scripts|packages\/parity\/lib)\/[\w/-]+\.ts/g) ?? [],
+      ),
     );
     const driver = (await readFile(path.join(REPO_ROOT, "scripts/ci/scoped-comparison.sh"), "utf8"))
-      .replaceAll("$api/", "scripts/api-compare/")
-      .replaceAll("$tests/", "scripts/test-compare/");
+      .replaceAll("$api/", "packages/parity/lib/api-compare/")
+      .replaceAll("$tests/", "packages/parity/lib/test-compare/");
 
     const run = [...scripts].filter((script) => driver.includes(script));
     const skipped = Object.keys(SCOPED_COMPARISON_SKIPS);

@@ -1,5 +1,5 @@
 /**
- * Builds eslint/rails-error-classes.json by regex-scanning the vendored Rails
+ * Builds packages/parity/eslint/rails-error-classes.json by regex-scanning the vendored Rails
  * source for error declarations (Rails uses single-line `class X < Y`
  * headers). An error class is every `class X < Y` in a package's `errors.rb`
  * plus any under `lib/**` whose parent is a known Ruby error base or an
@@ -20,15 +20,18 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 import { resolveSourcePath } from "../vendor/sources.js";
-import { PACKAGE_DIR_OVERRIDES, PACKAGE_SRC_SUBDIR } from "./api-compare/config.js";
-import { rubyFileToTs } from "./parity/conventions.js";
+import {
+  PACKAGE_DIR_OVERRIDES,
+  PACKAGE_SRC_SUBDIR,
+} from "../packages/parity/lib/api-compare/config.js";
+import { rubyFileToTs } from "../packages/parity/lib/conventions.js";
 import {
   classLevelBareRaises,
   errinfoClasses,
   foldBareRaises,
   scanRaises,
   type OwnedBareRaises,
-} from "./parity/rails-bare-raises.js";
+} from "../packages/parity/lib/rails-bare-raises.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -70,7 +73,7 @@ const ROOT_BASES = new Set(
   ).split(" "),
 );
 
-const OUT = path.join(ROOT, "eslint/rails-error-classes.json");
+const OUT = path.join(ROOT, "packages/parity/eslint/rails-error-classes.json");
 
 // `class Foo < Bar` / `class Foo < ::Bar::Baz`. Captures name and the last
 // segment of the (possibly qualified) parent. Trailing `; end` / comments
@@ -240,7 +243,7 @@ async function main() {
   if (PACKAGES.every((p) => packages[p].length === 0)) {
     console.warn(
       "[build-rails-error-manifest] no vendored Rails source found; " +
-        "preserving committed eslint/rails-error-classes.json. Run `pnpm vendor:fetch` to regenerate.",
+        "preserving committed packages/parity/eslint/rails-error-classes.json. Run `pnpm vendor:fetch` to regenerate.",
     );
     return;
   }
