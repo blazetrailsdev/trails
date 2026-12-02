@@ -1,5 +1,5 @@
 import { DateTime } from "@blazetrails/date";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { EnvelopeFromParser } from "../parsers/envelope-from-parser.js";
 
 export class EnvelopeFromElement {

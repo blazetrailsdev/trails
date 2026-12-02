@@ -1,6 +1,6 @@
 import { runLoadHooks } from "@blazetrails/activesupport";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { ActionMailbox } from "./action-mailbox.js";
 import { TestHelper } from "./test-helper.js";
 

@@ -1,38 +1,31 @@
 import { Mail } from "./mail.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { ConverterNotFoundError } from "@blazetrails/ruby-compat/converter-not-found-error";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjDup, constDefined, classModule, extend } from "@blazetrails/ruby-compat/include";
+import { InvalidByteSequenceError } from "@blazetrails/ruby-compat/invalid-byte-sequence-error";
+import { binaryString } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { Socket } from "@blazetrails/ruby-compat/socket";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { byteslice, rbStrByteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { capitalize, casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
+import { rbStrEnumerateLines } from "@blazetrails/ruby-compat/string/each";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import {
-  binaryString,
-  ArgumentError,
-  b,
-  byteslice,
-  capitalize,
-  casecmp,
-  ConverterNotFoundError,
-  DEFAULT_PARSER,
-  encode,
   forceEncoding,
-  InvalidByteSequenceError,
-  isEmpty,
-  rbInspect,
-  rbObjDup,
-  rbStrByteslice,
-  rbStrEnumerateLines,
-  Socket,
-  UndefinedConversionError,
-  warn,
-  Encoding,
   isAsciiOnly,
   isValidEncoding,
-  pack,
   rbObjEncoding,
-  rbObjRespondTo,
-  unpack,
-  constDefined,
-  constGet,
-  classModule,
-  extend,
-  Range,
-  strSlice,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/string/force-encoding";
+import { strSlice } from "@blazetrails/ruby-compat/string/slice";
+import { UndefinedConversionError } from "@blazetrails/ruby-compat/undefined-conversion-error";
+import { DEFAULT_PARSER } from "@blazetrails/ruby-compat/uri";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Configuration } from "./configuration.js";
 import * as Constants from "./constants.js";
 import { Encodings } from "./encodings.js";

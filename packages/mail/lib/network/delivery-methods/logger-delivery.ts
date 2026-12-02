@@ -1,5 +1,7 @@
 import { Mail } from "../../mail.js";
-import { Logger, STDOUT, constGet } from "@blazetrails/ruby-compat";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { Logger } from "@blazetrails/ruby-compat/logger";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { SmtpEnvelope } from "../../smtp-envelope.js";
 import type { Message } from "../../message.js";
 

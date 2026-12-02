@@ -1,11 +1,8 @@
-import {
-  binaryBytes,
-  binaryString,
-  type Encoding,
-  NoMethodError,
-  rbObjAsString,
-  strip,
-} from "@blazetrails/ruby-compat";
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { ContentTypeElement } from "../elements/content-type-element.js";
 import { Encodings } from "../encodings.js";
 import { Field } from "../field.js";

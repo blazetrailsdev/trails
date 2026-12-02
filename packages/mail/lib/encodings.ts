@@ -1,22 +1,20 @@
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { type Enumerator, toEnum } from "@blazetrails/ruby-compat/enumerator";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import {
-  type Encoding,
-  b,
-  binaryBytes,
-  binaryString,
-  chomp,
-  eachSlice,
-  encode,
   forceEncoding,
-  type Enumerator,
-  Errno,
   isAsciiOnly,
   rbObjEncoding,
   rbStrEachCharBytes,
-  RuntimeError,
-  StandardError,
-  stringSplit,
-  toEnum,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/string/force-encoding";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import * as Constants from "./constants.js";
 import type { SevenBit } from "./encodings/7bit.js";
 import type { EightBit } from "./encodings/8bit.js";

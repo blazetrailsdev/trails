@@ -1,7 +1,9 @@
 import { ActionDispatch } from "@blazetrails/actionpack";
-import { constSet } from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { JSON } from "@blazetrails/ruby-compat/json";
+import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import type { Logger } from "@blazetrails/activesupport";
-import { Encoding, JSON, rbStrPlus } from "@blazetrails/ruby-compat";
 import { ActionMailbox } from "../../../../../action-mailbox.js";
 import { BaseController } from "../../base-controller.js";
 

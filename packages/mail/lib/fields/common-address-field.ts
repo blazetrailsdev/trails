@@ -1,12 +1,12 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import {
-  ArgumentError,
   isValidEncoding,
   forceEncoding,
-  rbObjDup,
   rbObjEncoding,
-  rbObjRespondTo,
-  Encoding,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/string/force-encoding";
 import { Address } from "../elements/address.js";
 import { AddressList } from "../elements/address-list.js";
 import { Encodings } from "../encodings.js";

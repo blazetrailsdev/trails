@@ -1,4 +1,6 @@
-import { rbStrToI, toI, type Encoding } from "@blazetrails/ruby-compat";
+import type { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { MimeVersionElement } from "../elements/mime-version-element.js";
 import { Utilities } from "../utilities.js";
 import { NamedStructuredField } from "./named-structured-field.js";

@@ -1,19 +1,17 @@
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import {
-  binaryBytes,
-  binaryString,
-  eachSlice,
-  encode,
-  isAsciiOnly,
-  matchOperator,
   rbObjAsString,
   rbDeclareIvar,
   rbObjIvarSet,
   rbObjRespondTo,
-  RuntimeError,
-  regexpEscape,
-  strip,
-  stringSplit,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { isAsciiOnly } from "@blazetrails/ruby-compat/string/force-encoding";
+import { matchOperator, strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Encodings, UnknownEncodingType } from "./encodings.js";
 import type { Identity } from "./encodings/identity.js";
 import { TransferEncoding } from "./encodings/transfer-encoding.js";

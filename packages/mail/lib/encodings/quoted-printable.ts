@@ -1,4 +1,7 @@
-import { b, binaryString, pack, strCount, unpack } from "@blazetrails/ruby-compat";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { binaryString } from "@blazetrails/ruby-compat/io";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { strCount } from "@blazetrails/ruby-compat/string/tr";
 import { Encodings } from "../encodings.js";
 import { Utilities } from "../utilities.js";
 import { EightBit } from "./8bit.js";

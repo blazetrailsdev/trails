@@ -1,4 +1,4 @@
-import { rbFArray } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { CommonAddressField } from "./common-address-field.js";
 import { Mail } from "../mail.js";
 

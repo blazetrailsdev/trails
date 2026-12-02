@@ -1,4 +1,4 @@
-import { rbObjAsString } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ContentLocationElement } from "../elements/content-location-element.js";
 import { NamedStructuredField } from "./named-structured-field.js";
 import { Mail } from "../mail.js";

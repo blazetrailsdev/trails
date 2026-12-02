@@ -1,5 +1,7 @@
 import { Message } from "@blazetrails/mail";
-import { rbFArray, rbObjAsString, rbClearMethodCache } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 declare module "@blazetrails/mail/message" {
   interface Message {

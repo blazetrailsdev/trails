@@ -1,5 +1,7 @@
 [
   "actioncable",
+  "actionmailbox",
+  "actionmailer",
   "actionpack",
   "actionview",
   "activejob",
@@ -7,6 +9,10 @@
   "activerecord",
   "activesupport",
   "arel",
+  "mail",
+  "marcel",
+  "mini-mime",
+  "net-smtp",
   "rack",
   "stimulus",
   "trailties",

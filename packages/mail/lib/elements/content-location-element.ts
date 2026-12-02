@@ -1,4 +1,4 @@
-import { rbObjAsString } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ContentLocationParser } from "../parsers/content-location-parser.js";
 
 export class ContentLocationElement {

@@ -1,4 +1,4 @@
-import { StandardError } from "@blazetrails/ruby-compat";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActionMailbox } from "./action-mailbox.js";
 import type { InboundEmail } from "./app/models/action-mailbox/inbound-email.js";
 import { Route, type RouteAddress } from "./router/route.js";
