@@ -120,6 +120,15 @@ describe("nameShape", () => {
     expect(nameShape({ name: "first_name" }, pairing())).toBe("snake");
   });
 
+  it("labels an ivar whose field name is a same-named Rails method's one underscore deeper", () => {
+    const ruby = pairing({ _returning_columns_for_insert: false }, [
+      "_returning_columns_for_insert",
+      "_reflections",
+    ]);
+    expect(nameShape({ name: "__returningColumnsForInsert" }, ruby)).toBe("ivar");
+    expect(nameShape({ name: "__reflections" }, ruby)).toBe("invented");
+  });
+
   it("labels a static mirror of a class-side ivar ivar", () => {
     const ruby = {
       methods: new Map(),

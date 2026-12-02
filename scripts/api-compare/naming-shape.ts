@@ -83,7 +83,9 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
     }
     const ivars = decl.isStatic === true ? [...ruby.ivars, ...(ruby.classIvars ?? [])] : ruby.ivars;
     for (const ivar of ivars) {
-      if (`_${snakeToCamel(ivar.replace(/^_/, ""))}` === name) return "ivar";
+      const field = `_${snakeToCamel(ivar.replace(/^_/, ""))}`;
+      if (field === name) return "ivar";
+      if (ivar.startsWith("_") && ruby.methods.has(ivar) && `_${field}` === name) return "ivar";
     }
     for (const [rubyName, isPrivate] of ruby.methods) {
       if (isPrivate && !rubyName.startsWith("_") && pairsWith(rubyName, name)) {
