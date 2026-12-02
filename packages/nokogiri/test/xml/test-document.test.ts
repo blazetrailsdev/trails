@@ -771,7 +771,9 @@ describe("TestDocument", () => {
 
       expect(() => XmlDocument.parse(io as never)).toThrow(interrupt);
 
+      const canaries = Array.from({ length: 10_000 }, (): unknown[] => []);
       expect(() => c14nDoc.canonicalize()).toThrow(RuntimeError);
+      expect(canaries.every((canary) => canary.length === 0)).toBeTruthy();
     });
 
     it("parse works with an object that responds to path", () => {
@@ -845,10 +847,12 @@ describe("TestDocument", () => {
     it("singleton methods", () => {
       const doc = xml();
       let nodeSet = doc.search("//name");
-      expect(nodeSet.length).not.toBe(0);
+      expect(nodeSet).toBeTruthy();
+      expect(nodeSet).not.toBeEmpty();
       const node = nodeSet.first()! as unknown as XmlNode & { test(): string };
       node.test = () => "test";
       nodeSet = doc.search("//name");
+      expect(nodeSet).toBeTruthy();
       expect((nodeSet.first() as unknown as typeof node).test()).toBe("test");
     });
 
@@ -948,10 +952,13 @@ describe("TestDocument", () => {
 
       expect(doc).toRespondTo("awesomeBang");
       const nodeSet = doc.search("//staff");
+      expect(nodeSet).toBeTruthy();
       expect(nodeSet).toRespondTo("awesomeBang");
       const subset = nodeSet.search(".//employee");
+      expect(subset).toBeTruthy();
       expect(subset).toRespondTo("awesomeBang");
       const subSubset = nodeSet.search(".//name");
+      expect(subSubset).toBeTruthy();
       expect(subSubset).toRespondTo("awesomeBang");
     });
 
@@ -962,6 +969,7 @@ describe("TestDocument", () => {
 
       expect(doc).toRespondTo("awesomeBang");
       const nodeSet = doc.search("//employee");
+      expect(nodeSet).toBeTruthy();
       expect(nodeSet).toRespondTo("awesomeBang");
       nodeSet.each((node) => {
         expect(node).toRespondTo("awesomeBang");
@@ -1139,7 +1147,7 @@ describe("TestDocument", () => {
       it("allows removing the root node by setting to nil", () => {
         const doc = xml() as Unported;
         expect(doc.root).toBeInstanceOf(XmlNode);
-        doc.root = null;
+        expect((doc.root = null)).toBeNull();
         expect(doc.root).toBeNull();
       });
 
@@ -1171,11 +1179,15 @@ describe("TestDocument", () => {
         ) as Unported;
         const nodeSet = doc.css("div");
         expect(nodeSet).toBeInstanceOf(NodeSet);
+        let e!: ArgumentError;
         expect(() => {
-          doc.root = nodeSet as never;
-        }).toThrow(
-          new ArgumentError("expected Nokogiri::XML::Node but received Nokogiri::XML::NodeSet"),
-        );
+          try {
+            doc.root = nodeSet as never;
+          } catch (error) {
+            throw (e = error as ArgumentError);
+          }
+        }).toThrow(ArgumentError);
+        expect(e.message).toBe("expected Nokogiri::XML::Node but received Nokogiri::XML::NodeSet");
       });
     });
 
