@@ -330,6 +330,10 @@ const { expect } = await import("vitest");
 const { isPresent } = await import("@blazetrails/activesupport");
 const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
 const { CookieJar } = await import("@blazetrails/actionpack");
+const { HTML5: NokogiriHTML5 } = await import("@blazetrails/nokogiri");
+const { domId } = await import("@blazetrails/actionview");
+const { tryCall } = await import("@blazetrails/activesupport");
+const { rbBlockGivenP } = await import("@blazetrails/ruby-compat/hash");
 
 const { TestHelper: ActiveJobTestHelper } = await import("@blazetrails/activejob/test-helper");
 const { TestHelper: TurboTestHelper } =
@@ -359,6 +363,35 @@ export class CampfireIntegrationTest extends IntegrationTest {
       params: { email_address: user.email_address, password: "secret123456" },
     });
     expect(isPresent(this.cookies.get("session_token"))).toBe(true);
+  }
+
+  /** Campfire's `TurboTestHelper#assert_rendered_turbo_stream_broadcast`. */
+  assertRenderedTurboStreamBroadcast(...args: unknown[]): void {
+    const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as () => void) : null;
+    const { action, target: targetArgs } = args.pop() as { action: string; target: unknown[] };
+    const streams = this.findBroadcastsFor(...args);
+    const target = domId(...(targetArgs as [unknown, string?]));
+    (this as unknown as { assertSelect(...a: unknown[]): void }).assertSelect(
+      NokogiriHTML5.fragment(streams),
+      `turbo-stream[action="${action}"][target="${target}"]`,
+      ...(block === null ? [] : [block]),
+    );
+  }
+
+  /** @internal */
+  private findBroadcastsFor(...streambles: unknown[]): string {
+    const broadcasting = streambles
+      .map(
+        (streamble) => (tryCall(streamble as object, "toGidParam") as string | null) ?? streamble,
+      )
+      .join(":");
+
+    const broadcasts = (
+      (ActionCable.server() as { pubsub: unknown }).pubsub as {
+        broadcasts(channel: string): string[];
+      }
+    ).broadcasts(broadcasting);
+    return broadcasts.map((b) => JSON.parse(b) as string).join("\n\n");
   }
 
   test(): void {}
