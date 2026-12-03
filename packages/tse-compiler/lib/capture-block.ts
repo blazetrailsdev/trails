@@ -1,4 +1,7 @@
-import { LocalJumpError, rbBlockGivenP, rbObjDup, toS } from "@blazetrails/ruby-compat";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { Engine, h, type EngineProperties } from "./erubi.js";
 
 export class Buffer {

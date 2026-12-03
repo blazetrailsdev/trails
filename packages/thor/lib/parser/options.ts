@@ -1,18 +1,15 @@
+import { aryDelete, each } from "@blazetrails/ruby-compat/array";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  aryDelete,
-  each,
-  matchOperator,
   rbFSend,
   rbInspect,
   rbModName,
   rbObjAsString,
-  rbObjDup,
-  rbObjNotMatch,
   rbObjRespondTo,
   rtest,
-  Hash,
-  rbObjIsKindOf,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { matchOperator, rbObjNotMatch } from "@blazetrails/ruby-compat/string/method-table";
 import {
   HashWithIndifferentAccess,
   type ThorOptions,

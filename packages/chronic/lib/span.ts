@@ -1,5 +1,6 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import { Range, rbPlus } from "@blazetrails/ruby-compat";
+import { rbPlus } from "@blazetrails/ruby-compat/numeric";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Chronic } from "./namespaces.js";
 
 export class Span extends Range<RubyTime> {

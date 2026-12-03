@@ -1,24 +1,24 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { flatten } from "@blazetrails/ruby-compat/array";
+import { fetch, Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
+import {
+  include,
+  rbObjClone,
+  rbObjIsKindOf,
+  isModuleIncluded,
+  rbClearMethodCache,
+} from "@blazetrails/ruby-compat/include";
 import {
   kebabCase,
-  ArgumentError,
-  fetch,
-  flatten,
-  include,
   rbInspect,
   rbObjAsString,
   rbCProc,
-  rbObjClone,
-  rbObjIsKindOf,
   rbObjRespondTo,
-  rbStrSend,
   rtest,
   toS,
-  Hash,
-  hashDelete,
-  isModuleIncluded,
   rbFSend,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { Base, type BaseClass, type BaseConfig, HELP_MAPPINGS, type Relations } from "./base.js";
 import { Actions, type ActionsHost } from "./actions.js";
 import { Arguments } from "./parser/arguments.js";

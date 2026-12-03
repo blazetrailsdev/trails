@@ -1,12 +1,9 @@
 import { Date as RubyDate, type Time as RubyTime } from "@blazetrails/date";
-import {
-  ArgumentError,
-  rbObjClassname,
-  rbObjRespondTo,
-  RuntimeError,
-  sort,
-  STDOUT,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { sort } from "@blazetrails/ruby-compat/array";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Grabber } from "./grabber.js";
 import { Chronic } from "./namespaces.js";
 import { Ordinal, OrdinalDay } from "./ordinal.js";

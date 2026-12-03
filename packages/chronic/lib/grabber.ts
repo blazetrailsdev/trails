@@ -1,4 +1,4 @@
-import { Hash } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Chronic } from "./namespaces.js";
 import { Tag } from "./tag.js";
 import type { Token } from "./token.js";

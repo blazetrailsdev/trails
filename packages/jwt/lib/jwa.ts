@@ -1,12 +1,13 @@
 import { JWA as JWTJWASeat } from "./namespaces.js";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import "./jwa/ecdsa.js";
 import "./jwa/hmac.js";
 import "./jwa/none.js";
 import "./jwa/ps.js";
 import "./jwa/rsa.js";
 import { SignerContext } from "./jwa/signer-context.js";
-import { rbFArray, rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { JWA as SigningAlgorithmJWA, SigningAlgorithm } from "./jwa/signing-algorithm.js";
 import "./jwa/unsupported.js";

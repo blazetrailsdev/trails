@@ -1,23 +1,14 @@
-import {
-  ArgumentError,
-  excBacktraceLocations,
-  NoMethodError,
-  rbCheckArity,
-  rbFCaller,
-  rbFSend,
-  rbObjAsString,
-  rbObjMethod,
-  rbObjMethods,
-  rbObjRespondTo,
-  regexpEscape,
-  rtest,
-  sort,
-  stringSplit,
-  RUBY_ENGINE,
-  RUBY_PLATFORM,
-  strip,
-  Struct,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { sort } from "@blazetrails/ruby-compat/array";
+import { excBacktraceLocations, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbCheckArity, rbObjMethod, rbObjMethods } from "@blazetrails/ruby-compat/method";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbFSend, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { RUBY_ENGINE, RUBY_PLATFORM } from "@blazetrails/ruby-compat/ruby-platform";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import type { Argument } from "./parser/argument.js";
 import type { Option } from "./parser/option.js";
 

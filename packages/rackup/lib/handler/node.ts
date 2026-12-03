@@ -1,24 +1,21 @@
-import {
-  EOFError,
-  IOError,
-  exit,
-  getHttpAsync,
-  stderr,
-  stdout,
-  STDERR,
-  StringIO,
-  TCPSocket,
-  Queue,
-  Thread,
-  Process,
-  rbFSleep,
-  rbForkPayload,
-  rbForkedPipe,
-  rbObjAsString,
-  rbProcCall,
-  trap,
-} from "@blazetrails/ruby-compat";
-import type { HttpRequest, HttpResponse, HttpServer, HttpSocket } from "@blazetrails/ruby-compat";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
+import { STDERR } from "@blazetrails/ruby-compat/io";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-fork";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { exit, stderr, stdout, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { TCPSocket } from "@blazetrails/ruby-compat/socket";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import type {
+  HttpRequest,
+  HttpResponse,
+  HttpServer,
+  HttpSocket,
+} from "@blazetrails/ruby-compat/http-adapter";
 import {
   HTTPS,
   PATH_INFO,

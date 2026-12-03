@@ -1,5 +1,5 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
-import { rbFArray } from "@blazetrails/ruby-compat";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import type { SigningAlgorithm } from "./signing-algorithm.js";
 
 export class VerifierContext {

@@ -1,4 +1,6 @@
-import { Range, RuntimeError, fixDiv, fixMod } from "@blazetrails/ruby-compat";
+import { fixDiv, fixMod } from "@blazetrails/ruby-compat/numeric";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Time as RubyTime } from "@blazetrails/date";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";

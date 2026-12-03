@@ -1,5 +1,10 @@
 import mysql from "mysql2/promise";
-import { BigDecimal, Enumerable, include, Rational, rtest, warn } from "@blazetrails/ruby-compat";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { include } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Date as RubyDate, DateTime, Time } from "@blazetrails/date";
 import {
   MYSQL2_MAX_TIME,

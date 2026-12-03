@@ -1,4 +1,6 @@
-import { Dir, File, getFs } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { compileJs, decodeLineMappings, generateSourceMap } from "@blazetrails/tse-compiler";
 import ts from "typescript-5";
 import { chainLineMappings } from "./build-views.js";

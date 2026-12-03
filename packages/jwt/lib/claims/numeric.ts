@@ -1,5 +1,6 @@
 import { Claims as JWTClaimsSeat } from "../namespaces.js";
-import { Hash, rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { InvalidPayload } from "../error.js";
 
