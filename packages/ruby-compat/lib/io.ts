@@ -1052,11 +1052,11 @@ export class IO {
       [command, args] = ["/bin/sh", ["-c", pname]];
     }
     const { getChildProcess } = await import("./child-process-adapter.js");
-    const { StringIO } = await import("./string-io.js");
     const adapter = getChildProcess();
     if (adapter.popen === undefined) {
       throw new NotImplementedError("fork() function is unimplemented on this machine");
     }
+    const { StringIO } = await import("./string-io.js");
 
     const err = opt.err === "out" ? "out" : (opt.err?.fileno() ?? null);
     let input: StringIO<Uint8Array> | undefined;
