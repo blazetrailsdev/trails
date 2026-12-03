@@ -112,18 +112,14 @@ function load<T>(promise: Promise<T>): Promise<T> {
 status("Loading SQLite…");
 const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
 const image = await load(import("./app-image.ts"));
+const starter = image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href);
 const { sqlite, storage } = await load(
-  openSqlite(
-    files.app,
-    image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href),
-    files.owner ?? true,
-    files.db ?? null,
-  ),
+  openSqlite(files.app, starter, files.owner ?? true, files.db ?? null),
 );
 post({ type: "storage", storage });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
-if (image.starterUrl(files.app, location.href) === null) await load(image.createImage(imageDb));
+if (starter === null) await load(image.createImage(imageDb));
 await load(image.checkImage(imageDb));
 
 const { VirtualFs } = await load(import("./vfs.ts"));
@@ -380,7 +376,7 @@ function inspect(value: unknown): string {
 
 async function evaluate(code: string): Promise<unknown> {
   if (!app) throw new Error("the application is not running");
-  const scope: Record<string, unknown> = { Trails, Base };
+  const scope: Record<string, unknown> = { Trails, Base, DatabaseTasks };
   for (const path of Object.keys(vfs.files()).filter((p) => /^\/app\/models\/.*\.ts$/.test(p))) {
     Object.assign(scope, await import(`${moduleBase}${path.slice(1)}`));
   }
@@ -393,6 +389,7 @@ async function evaluate(code: string): Promise<unknown> {
 
 let Trails: unknown = null;
 let Base: unknown = null;
+let DatabaseTasks: unknown = null;
 
 try {
   const problems = Object.entries(vfs.files()).flatMap(([path, source]) =>
@@ -417,9 +414,10 @@ try {
   await import(`${moduleBase}config/environment.ts`);
   status("Running migrations…");
   const activerecord = await import("@blazetrails/activerecord");
-  const { DatabaseTasks } = await import("@blazetrails/activerecord/tasks/database-tasks.js");
+  const tasks = await import("@blazetrails/activerecord/tasks/database-tasks.js");
+  DatabaseTasks = tasks.DatabaseTasks;
   const { ImageDatabaseTasks } = await import("./image-database-tasks.ts");
-  DatabaseTasks.registerTask(/sqlite/, ImageDatabaseTasks);
+  tasks.DatabaseTasks.registerTask(/sqlite/, ImageDatabaseTasks);
   for (const table of image.IMAGE_TABLES) {
     if (!activerecord.SchemaDumper.ignoreTables.includes(table)) {
       activerecord.SchemaDumper.ignoreTables.push(table);
@@ -440,12 +438,16 @@ try {
   await pool.schemaReflection.loadAllBang(pool);
   if (seedPending) {
     status("Seeding the database…");
-    await DatabaseTasks.loadSeed();
+    await tasks.DatabaseTasks.loadSeed();
     await image.seedDone(imageDb);
   }
   if (storage === "memory") {
-    const bytes = await sqlite.exportDatabase("browser.db");
-    if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+    try {
+      const bytes = await sqlite.exportDatabase("browser.db");
+      if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+    } catch (e) {
+      console.error("Could not keep the in-memory database:", e);
+    }
   }
   app = trailties.Trails.application;
   status("Running");

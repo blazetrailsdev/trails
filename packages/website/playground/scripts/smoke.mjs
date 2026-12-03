@@ -350,6 +350,12 @@ try {
   );
   console.log("the view edit is a changed sqlar row after reload");
 
+  await repl(
+    `await DatabaseTasks.purgeCurrent(); return await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'after purge: ' || (SELECT COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse') || ' ' || (SELECT COUNT(*) FROM sqlite_master WHERE name = 'posts')")`,
+    /"after purge: 1 0"/,
+  );
+  console.log("db:purge from the console drops the app's tables and keeps its files");
+
   page.once("dialog", (d) => d.accept());
   await page.locator("#reset-db").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
