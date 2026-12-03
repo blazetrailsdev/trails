@@ -310,9 +310,33 @@ try {
   await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Tag");
   await dialog.locator("[data-arg=attributes]").fill("name:string");
-  await dialog
-    .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
-    .waitFor();
+  try {
+    await dialog
+      .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
+      .waitFor();
+  } catch (error) {
+    try {
+      const preview = await dialog.locator("#generator-command").textContent({ timeout: 5_000 });
+      const pressed = await dialog
+        .locator('#generator-list button[aria-pressed="true"]')
+        .allTextContents();
+      const fields = await dialog
+        .locator("#generator-form input")
+        .evaluateAll((inputs) =>
+          inputs.map(
+            (i) =>
+              `${i.dataset.arg ?? i.dataset.option}=${i.type === "checkbox" ? i.checked : i.value}`,
+          ),
+        );
+      console.error(
+        `the Generate dialog shows ${JSON.stringify(preview)} for ${JSON.stringify(pressed)} with ${fields.join(" ")}`,
+      );
+      await shot("generate-failed");
+    } catch (diagnostic) {
+      console.error("the Generate dialog diagnostics failed:", diagnostic);
+    }
+    throw error;
+  }
   await shot("generate");
   await dialog.locator("button[value=run]").click();
   await page
