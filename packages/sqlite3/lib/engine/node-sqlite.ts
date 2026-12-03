@@ -14,7 +14,7 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, lockKind, withBusyHandler, type LockKind } from "./busy-handler.js";
-import { bindParameterIndex, bindParameterNames } from "./bind-parameter-index.js";
+import { bindParameterNames, bindParameterTokens } from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { aggregateOptions, databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -114,6 +114,10 @@ function prepareStatement(
     stmt.setReturnArrays(true);
     stmt.setReadBigInts(true);
   }
+  const bindCount = bindParameterNames(sql).length;
+  const bindNames = new Set(
+    bindParameterTokens(sql).map(([, token]) => (token.startsWith("?") ? token : token.slice(1))),
+  );
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
   let rows: Iterator<unknown> | null = null;
@@ -137,7 +141,7 @@ function prepareStatement(
         return;
       }
       const name = key.replace(/^[:@$]/, "");
-      if (bindParameterIndex(sql, name) === 0) {
+      if (!bindNames.has(name)) {
         throw new SQLite3.Exception("no such bind parameter");
       }
       named[name] = bindValue(value);
@@ -178,7 +182,7 @@ function prepareStatement(
         return columnIntegers(r.value as unknown[]);
       }, lock),
     isDone: () => done,
-    bindParameterCount: () => bindParameterNames(sql).length,
+    bindParameterCount: () => bindCount,
     columnCount: () => columns.length,
     columnName: (index) => columns[index]?.name ?? null,
     columnDecltype: (index) => columns[index]?.type ?? null,

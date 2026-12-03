@@ -13,11 +13,7 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
-import {
-  bindParameterIndex,
-  bindParameterNames,
-  bindParameterTokens,
-} from "./bind-parameter-index.js";
+import { bindParameterNames, bindParameterTokens } from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -125,6 +121,9 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
   const reader = columns.length > 0;
   if (reader) stmt.safeIntegers(true);
   const names = bindParameterNames(sql);
+  const bindNames = new Set(
+    bindParameterTokens(sql).map(([, token]) => (token.startsWith("?") ? token : token.slice(1))),
+  );
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
   const reals = new Set<number>();
@@ -179,7 +178,7 @@ function prepareStatement(raw: BunDatabase, sql: string, finalize: () => void): 
         return;
       }
       const name = key.replace(/^[:@$]/, "");
-      if (bindParameterIndex(sql, name) === 0) {
+      if (!bindNames.has(name)) {
         throw new SQLite3.Exception("no such bind parameter");
       }
       const index = names.findIndex((n) => n?.slice(1) === name) + 1;

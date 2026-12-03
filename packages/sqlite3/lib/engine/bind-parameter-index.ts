@@ -1,14 +1,3 @@
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE sqlite3-engine-module-surface-ruling
- */
-export function bindParameterIndex(sql: string, name: string): number {
-  const code = stripLiterals(sql);
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const prefix = name.startsWith("?") ? "" : "[:@$]";
-  return new RegExp(`${prefix}${escaped}(?![\\w$])`).test(code) ? 1 : 0;
-}
-
 /** @internal */
 function stripLiterals(sql: string): string {
   return sql.replace(

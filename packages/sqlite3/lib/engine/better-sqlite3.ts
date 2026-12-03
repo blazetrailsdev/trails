@@ -13,7 +13,7 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, lockKind, withBusyHandler, type LockKind } from "./busy-handler.js";
-import { bindParameterIndex, bindParameterTokens } from "./bind-parameter-index.js";
+import { bindParameterTokens } from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { aggregateOptions, databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -82,10 +82,12 @@ function prepareStatement(
   const reader = stmt.reader;
   const lock = lockKind(sql, reader);
   if (reader) stmt.raw(true).safeIntegers(true);
+  const bindNames = new Set<string>();
   const names: (string | null)[] = [];
   const numbered = new Map<number, string>();
   for (const [, token, index] of bindParameterTokens(sql)) {
     while (names.length < index) names.push(null);
+    bindNames.add(token.startsWith("?") ? token : token.slice(1));
     if (token.startsWith("?")) {
       if (token !== "?") numbered.set(index, token.slice(1));
     } else names[index - 1] = token;
@@ -135,7 +137,7 @@ function prepareStatement(
         return;
       }
       const name = key.replace(/^[:@$]/, "");
-      if (bindParameterIndex(sql, name) === 0) {
+      if (!bindNames.has(name)) {
         throw new SQLite3.Exception("no such bind parameter");
       }
       named[name] = bindValue(value);
