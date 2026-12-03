@@ -255,7 +255,7 @@ describe("ActionText::ContentTest", () => {
 
     const content = await contentFromHtml(html);
     const replacedFragment = await content.fragment.replace("p", (node) => {
-      if (/replace me/.test(node.text)) {
+      if (/replace me/.test(node.text())) {
         return "<p>replaced</p>";
       } else {
         return node;

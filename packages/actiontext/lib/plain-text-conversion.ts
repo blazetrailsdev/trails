@@ -53,7 +53,7 @@ export const PlainTextConversion = {
 
   /** @internal */
   plainTextForTextNode(node: Html5Node, _index: number): string {
-    return this.removeTrailingNewlines(node.text);
+    return this.removeTrailingNewlines(node.text());
   },
 
   /** @internal */

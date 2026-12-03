@@ -12,7 +12,7 @@ describe("Nokogiri::HTML5::Document.parse (trails)", () => {
     const io = { path: "/tmp/page.html", read: () => "<p>hi</p>" };
     const doc = Document.parse(io);
     expect(doc.url).toBe("/tmp/page.html");
-    expect(doc.root?.text).toBe("hi");
+    expect(doc.root?.text()).toBe("hi");
   });
 
   it("parse prefers the url keyword over the positional url", () => {

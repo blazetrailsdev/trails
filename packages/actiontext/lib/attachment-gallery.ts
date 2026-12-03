@@ -44,7 +44,7 @@ export class AttachmentGallery {
       .filter((node) =>
         node.children.toA().every((child) => {
           if (child.isText()) {
-            return /^(\n| )*$/.test(child.text);
+            return /^(\n| )*$/.test(child.text());
           } else {
             return child.isMatches(this.attachmentSelector());
           }
