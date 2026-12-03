@@ -261,8 +261,12 @@ describe("virtualize — deltas", () => {
     const { text } = virtualize(src, "thing.ts", {
       isKnownTarget: (name) => name === "Base" || name === "Owner",
     });
-    expect(text).toMatch(/get otherThing\(\): Base \| null \| Promise<Base \| null>;/);
-    expect(text).toMatch(/declare gadgets: .*AssociationProxy<Base>;/);
+    expect(text).toMatch(
+      /get otherThing\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| Promise<import\("@blazetrails\/activerecord"\)\.Base \| null>;/,
+    );
+    expect(text).toMatch(
+      /declare gadgets: .*AssociationProxy<import\("@blazetrails\/activerecord"\)\.Base>;/,
+    );
     expect(text).toMatch(/get owner\(\): Owner \| null \| Promise<Owner \| null>;/);
     expect(text).not.toMatch(/OtherThing/);
     expect(text).not.toMatch(/Gadget/);
@@ -286,7 +290,9 @@ describe("virtualize — deltas", () => {
     expect(text).toMatch(
       /interface A \{\s*get widget\(\): Widget \| null \| Promise<Widget \| null>;/,
     );
-    expect(text).toMatch(/interface B \{\s*get widget\(\): Base \| null \| Promise<Base \| null>;/);
+    expect(text).toMatch(
+      /interface B \{\s*get widget\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| Promise<import\("@blazetrails\/activerecord"\)\.Base \| null>;/,
+    );
   });
 
   test("integer FK attribute() declare widens to PrimaryKeyValue", () => {
@@ -1486,5 +1492,24 @@ describe("virtualize — a polymorphic belongs_to beside an app model named Base
       'get commentable(): import("@blazetrails/activerecord").Base | null | Promise<import("@blazetrails/activerecord").Base | null>;',
     );
     expect(text).toContain("get base(): Base | null | Promise<Base | null>;");
+  });
+});
+
+describe("virtualize — a column an in-file ancestor declares", () => {
+  test("a child on the same table does not redeclare it as an accessor", () => {
+    const src =
+      "export class Developer extends Base {\n" +
+      "  declare legacy_updated_at: any;\n" +
+      '  static override tableName = "developers";\n' +
+      "}\n" +
+      "export class SubDeveloper extends Developer {\n" +
+      '  static override tableName = "developers";\n' +
+      "}\n";
+    const { text } = virtualize(src, "developer.ts", {
+      baseNames: ["Base", "Developer"],
+      schemaColumnsByTable: { developers: { legacy_updated_at: "datetime", name: "string" } },
+    });
+    expect(text).not.toMatch(/legacy_updated_at\(\)/);
+    expect(text.match(/get name\(\): string;/g)?.length).toBe(2);
   });
 });

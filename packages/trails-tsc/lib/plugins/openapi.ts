@@ -63,6 +63,13 @@ const INVALID = "invalid";
 const QUERY_VERBS = new Set(["GET", "HEAD", "DELETE"]);
 const PARAMS_READS = new Set(["get", "fetch", "has", "hasKey", "isKey", "include", "require"]);
 const LOOKUPS = new Set(["find", "findBy", "findByBang"]);
+const NOT_FOUND_ANCESTORS = new Set([
+  "RecordNotFound",
+  "ActiveRecordError",
+  "StandardError",
+  "Exception",
+  "Error",
+]);
 
 const IMPORT_TYPE =
   /import\("(?![^"]*\.json")((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
@@ -171,10 +178,18 @@ export function openapiDocument(
     const renders = method
       ? findRenders(checker, method, where, warnings, sites, bare)
       : new Map<string, Render[]>();
+    const unrendered = renders.size === 0 && bare.size === 0;
     if (method) {
       const rescues = findRescues(checker, method);
       for (const handler of rescues.handlers) {
-        for (const [status, types] of findRenders(checker, handler, where, warnings, sites, bare)) {
+        const handled: string[] = [];
+        const at =
+          ts.isMethodDeclaration(handler) && ts.isClassLike(handler.parent)
+            ? `${handler.parent.name?.text ?? "(anonymous)"}#${propertyName(handler.name)}`
+            : where;
+        const found = findRenders(checker, handler, at, handled, sites, bare);
+        for (const warning of handled) if (!warnings.includes(warning)) warnings.push(warning);
+        for (const [status, types] of found) {
           const merged = renders.get(status) ?? [];
           for (const render of types) {
             if (!merged.some((known) => known.type === render.type)) merged.push(render);
@@ -182,7 +197,7 @@ export function openapiDocument(
           renders.set(status, merged);
         }
       }
-      if (!rescues.classes.has("RecordNotFound") && raisesNotFound(checker, method)) {
+      if (!rescues.coversNotFound && raisesNotFound(checker, method)) {
         bare.set("404", bare.get("404") === true);
       }
     }
@@ -309,14 +324,13 @@ export function openapiDocument(
         wrap: (schema) => {
           type Node = {
             properties?: Record<string, { type?: string }>;
-            allOf?: Node[];
             anyOf?: Node[];
           };
-          const restore = ({ properties, allOf, anyOf }: Node): void => {
+          const restore = ({ properties, anyOf }: Node): void => {
             for (const key of integers) {
               if (properties?.[key]?.type === "number") properties[key].type = "integer";
             }
-            for (const arm of [...(allOf ?? []), ...(anyOf ?? [])]) restore(arm);
+            for (const arm of anyOf ?? []) restore(arm);
           };
           restore(schema as Node);
           return { [type]: { schema: binaryFormat(schema, binary) } };
@@ -381,8 +395,7 @@ export function openapiDocument(
         | undefined;
       responses[status] = headers ? { description: status, headers } : { description: status };
     }
-    if (renders.size === 0 && bare.size === 0)
-      responses.default = { description: "default", ...headersFor(undefined) };
+    if (unrendered) responses.default = { description: "default", ...headersFor(undefined) };
     for (const verb of route.verb.split("|")) {
       if (verb === "") continue;
       (paths[openapiPath(route.path)] ??= {})[verb.toLowerCase()] = op;
@@ -1191,9 +1204,89 @@ function findRenders(
 function findRescues(
   checker: ts.TypeChecker,
   method: ts.MethodDeclaration,
-): { handlers: ts.FunctionLikeDeclaration[]; classes: Set<string> } {
+): { handlers: ts.FunctionLikeDeclaration[]; coversNotFound: boolean } {
   const handlers: ts.FunctionLikeDeclaration[] = [];
-  const classes = new Set<string>();
+  let coversNotFound = false;
+  const chain = controllerChain(checker, method);
+  const handlerOf = (node: ts.Expression): ts.FunctionLikeDeclaration | undefined => {
+    if (ts.isStringLiteralLike(node)) return chainMethod(chain, node.text.replace(/^:/, ""));
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return node;
+    if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+      if (declaration && ts.isMethodDeclaration(declaration) && declaration.body) {
+        return declaration;
+      }
+      const initializer =
+        declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : undefined;
+      return initializer &&
+        (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
+        ? initializer
+        : undefined;
+    }
+    return undefined;
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) {
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "rescueFrom"
+    ) {
+      for (const arg of node.arguments) {
+        if (ts.isObjectLiteralExpression(arg)) {
+          const option = arg.properties.find(
+            (prop) => ts.isPropertyAssignment(prop) && propertyName(prop.name) === "with",
+          );
+          const handler =
+            option && ts.isPropertyAssignment(option) ? handlerOf(option.initializer) : undefined;
+          if (handler) handlers.push(handler);
+        } else if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
+          handlers.push(arg);
+        } else if (ts.isStringLiteralLike(arg)) {
+          coversNotFound ||= NOT_FOUND_ANCESTORS.has(arg.text.split("::").at(-1)!);
+        } else {
+          coversNotFound ||= coversClass(checker, arg);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const klass of chain) {
+    for (const member of klass.members)
+      if (ts.isClassStaticBlockDeclaration(member)) visit(member.body);
+  }
+  return { handlers, coversNotFound };
+}
+
+function coversClass(checker: ts.TypeChecker, node: ts.Expression): boolean {
+  let symbol = checker.getSymbolAtLocation(node);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  return symbol !== undefined && NOT_FOUND_ANCESTORS.has(symbol.name);
+}
+
+function chainMethod(
+  chain: readonly ts.ClassLikeDeclaration[],
+  name: string,
+): ts.MethodDeclaration | undefined {
+  for (const klass of chain) {
+    const found = klass.members.find(
+      (member): member is ts.MethodDeclaration =>
+        ts.isMethodDeclaration(member) &&
+        !member.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) &&
+        propertyName(member.name) === name &&
+        member.body !== undefined,
+    );
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function controllerChain(
+  checker: ts.TypeChecker,
+  method: ts.MethodDeclaration,
+): ts.ClassLikeDeclaration[] {
   const chain: ts.ClassLikeDeclaration[] = [];
   for (
     let klass: ts.Node | undefined = method.parent;
@@ -1207,64 +1300,25 @@ function findRescues(
     if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
     klass = symbol?.valueDeclaration;
   }
-  const instanceMethod = (name: string): ts.MethodDeclaration | undefined => {
-    for (const klass of chain) {
-      const found = klass.members.find(
-        (member): member is ts.MethodDeclaration =>
-          ts.isMethodDeclaration(member) &&
-          !member.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) &&
-          propertyName(member.name) === name &&
-          member.body !== undefined,
-      );
-      if (found) return found;
-    }
-    return undefined;
-  };
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "rescueFrom"
-    ) {
-      for (const arg of node.arguments) {
-        if (ts.isObjectLiteralExpression(arg)) {
-          const option = arg.properties.find(
-            (prop) => ts.isPropertyAssignment(prop) && propertyName(prop.name) === "with",
-          );
-          const handler = option && ts.isPropertyAssignment(option) ? option.initializer : arg;
-          if (ts.isStringLiteralLike(handler)) {
-            const found = instanceMethod(handler.text.replace(/^:/, ""));
-            if (found) handlers.push(found);
-          } else if (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) {
-            handlers.push(handler);
-          }
-        } else if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
-          handlers.push(arg);
-        } else if (ts.isStringLiteralLike(arg)) {
-          classes.add(arg.text.split("::").at(-1)!);
-        } else if (ts.isIdentifier(arg) || ts.isPropertyAccessExpression(arg)) {
-          classes.add(ts.isIdentifier(arg) ? arg.text : arg.name.text);
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  for (const klass of chain) visit(klass);
-  return { handlers, classes };
+  return chain;
 }
 
 function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): boolean {
   const helpers = new Set<ts.MethodDeclaration>([method]);
+  const chain = controllerChain(checker, method);
+  const action = propertyName(method.name);
   let found = false;
   const visit = (node: ts.Node): void => {
     if (found || (ts.isFunctionLike(node) && !ts.isArrowFunction(node))) return;
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const name = node.expression.name.text;
-      if (name === "find" || name === "findByBang") {
-        const [construct] = checker
-          .getTypeAtLocation(node.expression.expression)
-          .getConstructSignatures();
-        if (construct?.getReturnType().getProperty("isNewRecord") !== undefined) {
+      if (LOOKUPS.has(name) && name !== "findBy") {
+        const receiver = checker.getTypeAtLocation(node.expression.expression);
+        const [construct] = receiver.getConstructSignatures();
+        if (
+          construct?.getReturnType().getProperty("isNewRecord") !== undefined ||
+          receiver.getProperty("toA") !== undefined
+        ) {
           found = true;
           return;
         }
@@ -1279,7 +1333,56 @@ function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): 
     }
     ts.forEachChild(node, visit);
   };
+  for (const callback of beforeActions(chain, action)) {
+    if (callback.body && !helpers.has(callback)) {
+      helpers.add(callback);
+      ts.forEachChild(callback.body, visit);
+    }
+  }
   if (method.body) ts.forEachChild(method.body, visit);
+  return found;
+}
+
+function beforeActions(
+  chain: readonly ts.ClassLikeDeclaration[],
+  action: string | undefined,
+): ts.MethodDeclaration[] {
+  const found: ts.MethodDeclaration[] = [];
+  const listed = (options: ts.ObjectLiteralExpression, key: string): string[] | undefined => {
+    const prop = options.properties.find(
+      (member) => ts.isPropertyAssignment(member) && propertyName(member.name) === key,
+    );
+    if (!prop || !ts.isPropertyAssignment(prop)) return undefined;
+    const value = prop.initializer;
+    const items = ts.isArrayLiteralExpression(value) ? [...value.elements] : [value];
+    return items.filter(ts.isStringLiteralLike).map((item) => item.text.replace(/^:/, ""));
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "beforeAction"
+    ) {
+      const options = node.arguments.find(ts.isObjectLiteralExpression);
+      const only = options && listed(options, "only");
+      const except = options && listed(options, "except");
+      const applies =
+        action !== undefined &&
+        (only === undefined || only.includes(action)) &&
+        !(except ?? []).includes(action);
+      for (const arg of node.arguments) {
+        if (!applies || !ts.isStringLiteralLike(arg)) continue;
+        const callback = chainMethod(chain, arg.text.replace(/^:/, ""));
+        if (callback) found.push(callback);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const klass of chain) {
+    for (const member of klass.members)
+      if (ts.isClassStaticBlockDeclaration(member)) visit(member.body);
+  }
   return found;
 }
 

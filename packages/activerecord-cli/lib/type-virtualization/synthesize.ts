@@ -17,7 +17,7 @@ import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 const INDENT = "  ";
 
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
-const POLYMORPHIC_TARGET = `${AR_IMPORT}.Base`;
+const AR_BASE = `${AR_IMPORT}.Base`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
@@ -346,7 +346,7 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
   const isKnownTarget = boundKnownTarget(info, opts);
   const target = (host: ClassInfo, call: AssociationCall): string =>
     call.options["polymorphic"] === "true"
-      ? POLYMORPHIC_TARGET
+      ? AR_BASE
       : resolveTarget(host, call, aliases, targets, isKnownTarget);
   const inherited = new Map<string, string>();
   for (const anc of [...ancestors].reverse()) {
@@ -364,11 +364,7 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
     const base = inherited.get(call.name);
     if (base === undefined) continue;
     const ownTarget = target(info, call);
-    if (
-      ownTarget === base ||
-      base === POLYMORPHIC_TARGET ||
-      classExtends(ownTarget, base, superNameOf)
-    )
+    if (ownTarget === base || base === AR_BASE || classExtends(ownTarget, base, superNameOf))
       continue;
     out.add(call.name);
   }
@@ -483,7 +479,7 @@ function renderSingularAssoc(
 ): RenderedLine[] {
   const target =
     call.options["polymorphic"] === "true"
-      ? POLYMORPHIC_TARGET
+      ? AR_BASE
       : resolveTarget(info, call, aliases, targets, isKnownTarget);
   const memberName = renderDeclaredMemberName(call.name);
   const readerType = `${target} | null | Promise<${target} | null>`;
@@ -627,7 +623,7 @@ function resolveTarget(
   if (override) return override;
   const target = resolveAssociationTarget(call);
   const resolved = aliases?.get(target) ?? target;
-  if (isKnownTarget && !isKnownTarget(resolved)) return "Base";
+  if (isKnownTarget && !isKnownTarget(resolved)) return AR_BASE;
   return resolved;
 }
 

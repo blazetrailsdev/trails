@@ -1,10 +1,10 @@
-import { RecordNotFound } from "../../../../../../../activerecord/lib/errors.js";
+import { ActiveRecordError } from "../../../../../../../activerecord/lib/errors.js";
 import { Widget } from "../models/widget.js";
 import { ApplicationController } from "./application-controller.js";
 
 export class GadgetsController extends ApplicationController {
   static {
-    this.rescueFrom(RecordNotFound, function (this: GadgetsController) {
+    this.rescueFrom(ActiveRecordError, function (this: GadgetsController) {
       this.head(":gone");
     });
   }

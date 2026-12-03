@@ -10,7 +10,7 @@ const fixture = getPath().resolve(import.meta.dirname, "fixtures/openapi-rescue"
 function paths(): Paths {
   const set = new RouteSet();
   set.draw(function (this: Mapper) {
-    this.resources("widgets", { only: ["show", "create"] });
+    this.resources("widgets", { only: ["show", "create", "update", "destroy"] });
     this.resources("gadgets", { only: ["show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
@@ -27,6 +27,8 @@ describe("openapi rescue_from", { timeout: 60_000 }, () => {
       Object.keys(documented[path][verb].responses).sort();
     expect(statuses("/widgets/{id}", "get")).toEqual(["200", "404", "422"]);
     expect(statuses("/widgets", "post")).toEqual(["201", "422"]);
+    expect(statuses("/widgets/{id}", "patch")).toEqual(["200", "404", "422"]);
+    expect(statuses("/widgets/{id}", "delete")).toEqual(["422", "default"]);
     expect(statuses("/gadgets/{id}", "get")).toEqual(["200", "410", "422"]);
     expect(documented["/widgets/{id}"].get.responses["404"]).toEqual({ description: "404" });
     expect(documented["/widgets"].post.responses["422"]).toMatchObject({
