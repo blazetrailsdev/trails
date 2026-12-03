@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  AR_BASE,
   resolveThroughTarget,
   isEmittableTargetName,
   type ModelAssociationLookup,
@@ -56,7 +57,7 @@ describe("resolveThroughTarget", () => {
       assoc("hasMany", "recentResponses", { through: '"posts"', source: '"origin"' }),
     ];
     const lookup = lookupFrom({ Post: [assoc("belongsTo", "origin", { polymorphic: "true" })] });
-    expect(resolveThroughTarget(author, author[1], lookup)).toBe("Base");
+    expect(resolveThroughTarget(author, author[1], lookup)).toBe(AR_BASE);
   });
 
   test("uses source_type to type a polymorphic-source through (Rails derive_class_name)", () => {

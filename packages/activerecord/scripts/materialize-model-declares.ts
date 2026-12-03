@@ -12,6 +12,7 @@ import {
 } from "../../activerecord-cli/lib/type-virtualization/walker.js";
 import {
   resolveAssociationTarget,
+  AR_BASE,
   resolveThroughTarget,
   isEmittableTargetName,
   stripQuotes,
@@ -283,7 +284,7 @@ function buildAssociationTargets(
     const defining = lookup(info.name) ?? own;
     for (const call of own) {
       if (call.options["through"]) {
-        const resolved = resolveThroughTarget(defining, call, lookup, aliases) ?? "Base";
+        const resolved = resolveThroughTarget(defining, call, lookup, aliases) ?? AR_BASE;
         targets.set(`${info.name}#${call.name}`, resolved);
         continue;
       }
@@ -298,7 +299,7 @@ function buildAssociationTargets(
         )
       )
         continue;
-      targets.set(`${info.name}#${call.name}`, "Base");
+      targets.set(`${info.name}#${call.name}`, AR_BASE);
     }
   }
   return targets;
@@ -474,15 +475,21 @@ function buildClassNameAliases(sf: ts.SourceFile): Map<string, string> {
 }
 
 function collectNamesInScope(sf: ts.SourceFile): Set<string> {
-  const names = new Set<string>();
+  return new Set(collectScopeSources(sf).keys());
+}
+
+function collectScopeSources(sf: ts.SourceFile): Map<string, string | null> {
+  const names = new Map<string, string | null>();
   for (const stmt of sf.statements) {
     if (ts.isImportDeclaration(stmt) && stmt.importClause) {
       const clause = stmt.importClause;
-      if (clause.name) names.add(clause.name.text);
+      const from = ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : null;
+      if (clause.name) names.set(clause.name.text, null);
       const named = clause.namedBindings;
       if (named && ts.isNamedImports(named))
-        for (const el of named.elements) names.add(el.name.text);
-      else if (named && ts.isNamespaceImport(named)) names.add(named.name.text);
+        for (const el of named.elements)
+          names.set(el.name.text, (el.propertyName ?? el.name).text === el.name.text ? from : null);
+      else if (named && ts.isNamespaceImport(named)) names.set(named.name.text, null);
       continue;
     }
     if (
@@ -492,7 +499,7 @@ function collectNamesInScope(sf: ts.SourceFile): Set<string> {
         ts.isEnumDeclaration(stmt)) &&
       stmt.name
     )
-      names.add(stmt.name.text);
+      names.set(stmt.name.text, null);
   }
   return names;
 }
@@ -502,6 +509,7 @@ const BUILTIN_IMPORT_FROM_MODELS_DIR: Record<string, string> = {
   AssociationProxy: "../../lib/associations/collection-proxy.js",
   Relation: "../../lib/relation.js",
   PrimaryKeyValue: "../../lib/base.js",
+  Base: "../../lib/base.js",
 };
 
 function builtinSpecifierFor(sym: string, fileDir: string): string | undefined {
@@ -515,13 +523,16 @@ function builtinSpecifierFor(sym: string, fileDir: string): string | undefined {
 
 export function hoistInlineImports(
   text: string,
-  inScope: ReadonlySet<string>,
+  inScope: ReadonlyMap<string, string | null>,
   fileDir: string,
 ): { text: string; importLines: string[] } {
   const bySpecifier = new Map<string, Set<string>>();
-  const rewritten = text.replace(INLINE_IMPORT_RE, (_match, mod: string, sym: string) => {
-    if (!inScope.has(sym)) {
-      const specifier = builtinSpecifierFor(sym, fileDir) ?? mod;
+  const rewritten = text.replace(INLINE_IMPORT_RE, (match, mod: string, sym: string) => {
+    const specifier = builtinSpecifierFor(sym, fileDir) ?? mod;
+    if (inScope.has(sym)) {
+      const from = inScope.get(sym);
+      if (from !== specifier && from !== mod) return match;
+    } else {
       (bySpecifier.get(specifier) ?? bySpecifier.set(specifier, new Set()).get(specifier)!).add(
         sym,
       );
@@ -534,6 +545,30 @@ export function hoistInlineImports(
       ([specifier, syms]) => `import type { ${[...syms].sort().join(", ")} } from "${specifier}";`,
     );
   return { text: rewritten, importLines };
+}
+
+const MERGE_DISABLE = "eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging";
+
+export function disableDeclarationMerging(text: string): string {
+  const lines = text.split("\n");
+  const interfaces = new Set<string>();
+  const classes = new Set<string>();
+  const DECL_RE =
+    /^\s*(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(class|interface)\s+([A-Za-z_$][\w$]*)/;
+  for (const line of lines) {
+    const m = DECL_RE.exec(line);
+    if (m) (m[1] === "class" ? classes : interfaces).add(m[2]);
+  }
+  const out: string[] = [];
+  for (const line of lines) {
+    const m = DECL_RE.exec(line);
+    const prev = out[out.length - 1] ?? "";
+    if (m && classes.has(m[2]) && interfaces.has(m[2]) && !prev.includes(MERGE_DISABLE)) {
+      out.push(`${/^\s*/.exec(line)![0]}// ${MERGE_DISABLE}`);
+    }
+    out.push(line);
+  }
+  return out.join("\n");
 }
 
 function insertHoistedImports(text: string, importLines: readonly string[]): string {
@@ -621,10 +656,12 @@ async function main(): Promise<void> {
     }
     const { text: hoisted, importLines } = hoistInlineImports(
       virtualized,
-      collectNamesInScope(sf),
+      collectScopeSources(sf),
       path.dirname(file),
     );
-    const text = importLines.length > 0 ? insertHoistedImports(hoisted, importLines) : hoisted;
+    const text = disableDeclarationMerging(
+      importLines.length > 0 ? insertHoistedImports(hoisted, importLines) : hoisted,
+    );
     fs.writeFileSync(file, text);
     const added = text.split("\n").length - source.split("\n").length;
     process.stdout.write(`  materialized ${path.basename(file)} (+${added} lines)\n`);

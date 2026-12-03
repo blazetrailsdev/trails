@@ -1,6 +1,6 @@
 import * as ts from "./ts-ast.js";
 import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
-import { resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
+import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import type {
   ClassInfo,
   RuntimeCall,
@@ -17,7 +17,6 @@ import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 const INDENT = "  ";
 
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
-const AR_BASE = `${AR_IMPORT}.Base`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
