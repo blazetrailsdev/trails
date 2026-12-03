@@ -1,12 +1,10 @@
-import {
-  classModule,
-  env,
-  LoadError,
-  NameError,
-  rbConstGet,
-  rbFRequire,
-  warn,
-} from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { rbConstGet } from "@blazetrails/ruby-compat/variable";
 
 export class Handler {
   /** @noRailsEquivalent PERMANENT */

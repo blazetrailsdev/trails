@@ -1,25 +1,15 @@
 import { Raabro, type Input, type ModuleMethods, type Tree } from "@blazetrails/raabro";
-import {
-  ArgumentError,
-  Hash,
-  RuntimeError,
-  classModule,
-  deleteAt,
-  flatten,
-  include,
-  isSymbol,
-  rbEqual,
-  rbFArray,
-  rbInspect,
-  rbSetClassPathString,
-  strip,
-  sort,
-  sortBy,
-  stringToSym,
-  toI,
-  toS,
-  uniq,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { deleteAt, flatten, rbFArray, sort, uniq } from "@blazetrails/ruby-compat/array";
+import { sortBy } from "@blazetrails/ruby-compat/enumerable";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { classModule, include } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbSetClassPathString, toS } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { isSymbol, stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { Cron, Parser as CronParser } from "./cron.js";
 import { Duration } from "./duration.js";
 import { Fugit } from "./namespaces.js";

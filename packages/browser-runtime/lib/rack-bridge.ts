@@ -1,5 +1,5 @@
 import type { RackBody, RackEnv, RackResponse } from "@blazetrails/rack";
-import { StringIO } from "@blazetrails/ruby-compat";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 export function rackEnv(
   method: string,

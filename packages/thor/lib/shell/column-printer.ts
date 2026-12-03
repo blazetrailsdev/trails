@@ -1,13 +1,8 @@
-import {
-  fixDiv,
-  fixMod,
-  printf,
-  puts,
-  rbObjAsString as toS,
-  strlen,
-  toI,
-  type StdStream,
-} from "@blazetrails/ruby-compat";
+import { printf, puts } from "@blazetrails/ruby-compat/io";
+import { fixDiv, fixMod, toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
+import type { StdStream } from "@blazetrails/ruby-compat/process-adapter";
+import { strlen } from "@blazetrails/ruby-compat/string/support";
 import * as Terminal from "./terminal.js";
 
 export interface ColumnPrinterOptions {

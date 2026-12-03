@@ -1,4 +1,7 @@
-import { ArgumentError, camelized, classModule, rbBlockGivenP } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { camelized } from "@blazetrails/ruby-compat/object";
 import { Key } from "./key.js";
 import { Storage } from "./storage.js";
 

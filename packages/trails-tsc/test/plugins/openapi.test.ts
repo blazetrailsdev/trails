@@ -51,7 +51,138 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
+      "HooksController#profile: params read not documented (other)",
+      "HooksController#untyped: request body is untyped",
+      "HooksController#search: params read not documented (q)",
+      "HooksController#search: params read not documented (avatar)",
     ]);
+  });
+
+  it("emits a request body from a raw body read", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/receive"].post.requestBody).toEqual({
+      required: false,
+      content: { "application/json": { schema: { $ref: "#/components/schemas/WebhookEvent" } } },
+    });
+    expect(paths["/hooks/local"].post.requestBody).toMatchObject({
+      content: { "application/json": { schema: { $ref: "#/components/schemas/WebhookEvent" } } },
+    });
+    expect(paths["/hooks/raw"].post.requestBody).toEqual({
+      required: false,
+      content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+    });
+  });
+
+  it("emits multipart for an uploaded file and requires a body only through require", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/upload"].post.requestBody).toMatchObject({
+      required: false,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            properties: {
+              avatar: { type: "string", format: "binary" },
+              cover: { type: "string", format: "binary" },
+              files: { type: "array", items: { type: "string", format: "binary" } },
+            },
+          },
+        },
+      },
+    });
+    expect(paths["/posts"].post.requestBody).toMatchObject({ required: true });
+  });
+
+  it("joins scalar params reads into the request body", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/signup"].post.requestBody).toEqual({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: { token: { type: "string" }, email: { type: "string" } },
+            required: ["token", "email"],
+          },
+        },
+      },
+    });
+    expect(paths["/hooks/subscribe"].post.requestBody).toMatchObject({
+      content: {
+        "application/json": {
+          schema: {
+            properties: { coupon: { type: "string" } },
+            required: ["subscription", "coupon"],
+          },
+        },
+      },
+    });
+    expect(paths["/hooks/nested"].post.requestBody).toMatchObject({
+      content: {
+        "application/json": {
+          schema: { properties: { user: { properties: { name: { type: "string" } } } } },
+        },
+      },
+    });
+    expect(paths["/hooks/bound"].post.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            properties: {
+              user: { properties: { name: { type: "string" } } },
+              avatar: { type: "string", format: "binary" },
+            },
+            required: ["user", "avatar"],
+          },
+        },
+      },
+    });
+    const bound = paths["/hooks/bound"].post.requestBody as {
+      content: Record<string, { schema: { properties: Record<string, { required?: unknown }> } }>;
+    };
+    const properties = bound.content["multipart/form-data"].schema.properties;
+    expect(properties.name).toBeUndefined();
+    expect(properties.user.required).toEqual(["name"]);
+    for (const action of ["account", "profile"]) {
+      expect(paths[`/hooks/${action}`].post.requestBody).toMatchObject({
+        required: true,
+        content: {
+          "application/json": {
+            schema: { properties: { user: { required: ["name"] } }, required: ["user"] },
+          },
+        },
+      });
+    }
+    expect(paths["/hooks/keyless"].post.requestBody).toMatchObject({
+      required: true,
+      content: { "application/json": { schema: { required: ["title"] } } },
+    });
+    const filters = paths["/hooks/filters"].post.requestBody as {
+      content: Record<string, { schema: { properties: Record<string, unknown> } }>;
+    };
+    const declared = filters.content["application/json"].schema.properties;
+    expect(declared.since).toEqual({ type: "string", format: "date-time" });
+    expect(declared.profile).toMatchObject({
+      properties: { links: { properties: { url: { type: "string" } } } },
+    });
+    expect(JSON.stringify(declared.profile)).not.toContain("required");
+    expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
+  });
+
+  it("emits head and redirectTo statuses as responses", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/{id}"].delete.responses).toEqual({ "204": { description: "204" } });
+    const location = { Location: { schema: { type: "string" } } };
+    expect(paths["/hooks"].post.responses).toEqual({
+      "302": { description: "302", headers: location },
+      "303": { description: "303", headers: location },
+    });
+    expect(paths["/hooks/nested"].post.responses).toEqual({
+      "301": { description: "301", headers: location },
+    });
+    expect(paths["/hooks/local"].post.responses).toEqual({
+      "201": { description: "201", headers: location },
+    });
   });
 
   it("passes an OpenAPI 3.1 validator", async () => {

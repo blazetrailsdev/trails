@@ -1,18 +1,11 @@
-import {
-  ArgumentError,
-  first,
-  last,
-  hasKey,
-  isEmpty,
-  Range,
-  rbModName,
-  rbObjAsString,
-  rbObjRespondTo,
-  rbStrDump,
-  rtest,
-  Hash,
-  rbObjIsKindOf,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { first, last } from "@blazetrails/ruby-compat/array";
+import { hasKey, Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbModName, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { rbStrDump } from "@blazetrails/ruby-compat/string/convert";
 
 export interface ArgumentOptions {
   type?: string | null;

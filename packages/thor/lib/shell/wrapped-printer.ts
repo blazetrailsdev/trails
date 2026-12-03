@@ -1,4 +1,6 @@
-import { puts, stringSplit, strlen } from "@blazetrails/ruby-compat";
+import { puts } from "@blazetrails/ruby-compat/io";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strlen } from "@blazetrails/ruby-compat/string/support";
 import { ColumnPrinter } from "./column-printer.js";
 import * as Terminal from "./terminal.js";
 

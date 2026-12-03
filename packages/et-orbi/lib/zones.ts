@@ -1,6 +1,10 @@
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Time } from "@blazetrails/date";
-import { File, env, format, rbObjRespondTo, strip } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { getTzone, windowsZoneCodeX } from "./zone.js";
 
 export interface ZonedTimeClass {

@@ -3,7 +3,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import ts from "typescript-5";
 import { createVirtualizedProgram, remapProgramDiagnostics } from "@blazetrails/tsc-core";
-import { Encoding, getPath, rbFLoad } from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { modelsPlugins } from "./models-plugins.js";
 import {
   TopLevel,

@@ -6,12 +6,10 @@ import {
   TopLevel,
 } from "@blazetrails/activesupport";
 import { expandCacheKey } from "@blazetrails/activesupport/cache";
-import {
-  constSet,
-  NotImplementedError,
-  rbObjRespondTo,
-  RuntimeError,
-} from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { CollectionRenderer, EnumerableCompat } from "./collection-renderer.js";
 import { Jbuilder, type JbuilderOptions } from "./jbuilder.js";
 
