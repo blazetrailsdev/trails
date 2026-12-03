@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -24,6 +25,7 @@ export class ShowExceptions {
     try {
       return await (rbProcCall(this.app, env) as Promise<RackResponse>);
     } catch (error) {
+      if (throwDataP(error)) throw error;
       const exception = error instanceof Error ? error : new Error(String(error));
       const request = new Request(env);
       const backtraceCleaner =

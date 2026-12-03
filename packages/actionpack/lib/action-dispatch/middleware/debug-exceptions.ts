@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import {
   rbInspect,
@@ -199,6 +200,7 @@ export class DebugExceptions {
 
       return response;
     } catch (error) {
+      if (throwDataP(error)) throw error;
       const request = new Request(env);
       const exception = error instanceof Error ? error : new Error(String(error));
       const backtraceCleaner =
