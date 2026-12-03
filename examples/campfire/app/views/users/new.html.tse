@@ -1,0 +1,75 @@
+<% this.pageTitle = "Sign up"; %>
+<% this.bodyClass = "signup"; %>
+<% const currentAccount = (await Current.account())!; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-end">
+    <%= linkTo(newSessionPath(), { class: "btn flex-item-justify-end" }, null, () => { %>
+      <%= imageTag("login-keys.svg", { aria: { hidden: "true" } }) %>
+      <span class="for-screen-reader">Sign in</span>
+    <% }) %>
+  </div>
+<% }) %>
+
+<%= await formWith({ model: this.user, url: joinPath(params.get("join_code")), class: "center" }, async (form) => { %>
+  <section class="nametag u-relative">
+    <div class="flex justify-center align-center pad-block">
+      <%= imageTag("lanyard.svg", { class: "nametag__lanyard", aria: { hidden: "true" } }) %>
+    </div>
+
+    <div class="nametag__inner flex flex-column gap">
+      <fieldset class="flex flex-column center-block">
+        <legend class="txt-align-center flex gap">
+          <%= accountLogoTag() %>
+          <strong class="txt-large"><%= currentAccount.name %></strong>
+        </legend>
+
+        <label class="align-center center avatar__form gap" data-controller="upload-preview">
+          <div class="btn input--file">
+            <%= imageTag("camera.svg", { aria: { hidden: "true" } }) %>
+            <%= form.fileField("avatar", { class: "input", accept: "image/*",
+                  data: { uploadPreviewTarget: "input", action: "upload-preview#previewImage" } }) %>
+            <span class="for-screen-reader">Upload avatar</span>
+          </div>
+
+          <div class="btn avatar input--file txt-xx-large">
+            <%= imageTag(this.user.avatar.isAttached() ? this.user.avatar : "default-avatar.svg", { aria: { hidden: "true" }, data: { uploadPreviewTarget: "image" } }) %>
+            <span class="for-screen-reader">Avatar</span>
+          </div>
+        </label>
+      </fieldset>
+
+      <div class="flex align-center gap">
+        <%= translationButton("userName") %>
+        <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+          <%= form.textField("name", { class: "input", autocomplete: "name", placeholder: "Name", autofocus: true, required: true,
+                data: { "1p-ignore": true } }) %>
+          <%= imageTag("person.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%= translationButton("emailAddress") %>
+        <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+          <%= form.emailField("email_address", { class: "input", autocomplete: "username", placeholder: "Email address", required: true }) %>
+          <%= imageTag("email.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <div class="flex align-center gap">
+        <%= translationButton("password") %>
+        <label class="flex align-center gap flex-item-grow txt-large input input--actor">
+          <%= form.passwordField("password", { class: "input", autocomplete: "new-password", placeholder: "Password", required: true, maxlength: 72 }) %>
+          <%= imageTag("password.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        </label>
+      </div>
+
+      <%= await form.button({ class: "btn btn--reversed center txt-large", type: "submit" }, () => { %>
+        <%= imageTag("check.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Save</span>
+      <% }) %>
+    </div>
+  </section>
+<% }) %>
+
+<%= await render("accounts/help-contact") %>
