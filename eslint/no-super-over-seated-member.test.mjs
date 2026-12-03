@@ -34,8 +34,18 @@ tester.run("no-super-over-seated-member", rule, {
        static { include(this, Mod); }
        foo() { return super.foo(); }
      }`,
+    `function f() { class User extends Model { set password(v) { super.password = v; } } return User; }
+     class User extends Model {}
+     hasSecurePassword.call(User, "password");`,
   ],
   invalid: [
+    {
+      code: `class User extends Base {
+               static { this.hasSecurePassword(undefined, { resetToken: false }); }
+               set password(v) { super.password = v; }
+             }`,
+      errors: [{ messageId: "seated", data: { name: "password", by: "hasSecurePassword" } }],
+    },
     {
       code: `class User extends Base {
                static { this.hasSecurePassword(); }
