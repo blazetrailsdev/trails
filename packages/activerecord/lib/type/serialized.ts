@@ -116,45 +116,9 @@ const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export function loadSerializedAttributes(
+export async function loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
-  seen?: Set<object>,
-): void | Promise<void> {
-  if (seen === undefined) {
-    const cache = (record as { _associationCache?: Map<string, unknown> })._associationCache;
-    if (cache === undefined || cache.size === 0) {
-      const attributeTypes = (
-        record.constructor as { attributeTypes(): Record<string, unknown> | Hash<string, unknown> }
-      ).attributeTypes();
-      if (_lacksAsyncCoder(attributeTypes)) return;
-    }
-  }
-  return _loadSerializedAttributes(record, seen ?? new Set());
-}
-
-/** @perf 5% — PERMANENT */
-const _noAsyncCoder = new WeakSet<object>();
-
-/** @perf 5% — PERMANENT */
-function _lacksAsyncCoder(
-  attributeTypes: Record<string, unknown> | Hash<string, unknown>,
-): boolean {
-  if (_noAsyncCoder.has(attributeTypes)) return true;
-  for (const name of keys(attributeTypes)) {
-    const type = hashAref(attributeTypes, name);
-    const castType = type instanceof EncryptedAttributeType ? type.castType : type;
-    if (!(castType instanceof Serialized)) continue;
-    if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) continue;
-    return false;
-  }
-  _noAsyncCoder.add(attributeTypes);
-  return true;
-}
-
-/** @perf 5% — PERMANENT */
-async function _loadSerializedAttributes(
-  record: { _attributes: AttributeSet; constructor: unknown },
-  seen: Set<object>,
+  seen: Set<object> = new Set(),
 ): Promise<void> {
   if (seen.has(record)) return;
   seen.add(record);
