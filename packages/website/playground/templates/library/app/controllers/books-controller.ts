@@ -1,18 +1,24 @@
-import { Author } from "../models/author.ts";
+import { Book } from "../models/book.ts";
+import { Review } from "../models/review.ts";
 import { ApplicationController } from "./application-controller.ts";
 
 export class BooksController extends ApplicationController {
+  declare query: string;
+  declare books: Book[];
+  declare topRated: Book[];
+  declare book: Book;
+  declare review: Review;
+
   async index(): Promise<void> {
-    const author = await Author.find(this.params.expect("author_id"));
-    await this.render({ json: await author.books.order("published_year").toArray() });
+    this.query = String(this.params.get("q") ?? "").trim();
+    const books = this.query === "" ? Book.all() : Book.search(this.query);
+    this.books = await books.includes("author", "genre").order("title").toArray();
+    this.topRated =
+      this.query === "" ? await Book.topRated().includes("author").limit(5).toArray() : [];
   }
 
-  async create(): Promise<void> {
-    const author = await Author.find(this.params.expect("author_id"));
-    const book = author.books.build(
-      this.params.expect({ book: ["title", "isbn", "published_year"] }),
-    );
-    if (await book.save()) await this.render({ json: book, status: ":created" });
-    else await this.render({ json: { errors: book.errors }, status: ":unprocessable_content" });
+  async show(): Promise<void> {
+    this.book = await Book.find(this.params.expect("id"));
+    this.review = new Review({ rating: 5 });
   }
 }

@@ -329,7 +329,7 @@ try {
   await page.locator("#example").selectOption("library");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await frame.locator("body", { hasText: "Ursula K. Le Guin" }).waitFor({ timeout: 30_000 });
+  await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
   if (await page.locator("#tree .file", { hasText: "tag.ts" }).count())
     throw new Error("the library example shows the blog's files");
   console.log("the library example runs with its own files and database");

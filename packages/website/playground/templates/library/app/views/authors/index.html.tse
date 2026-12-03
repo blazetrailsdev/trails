@@ -1,0 +1,12 @@
+<% contentFor("title", "Authors") %>
+
+<h1>Authors</h1>
+
+<div class="grid">
+  <% for (const author of authors) { %>
+    <article class="card" id="<%= domId(author) %>">
+      <h3><%= linkTo(author.name, author) %></h3>
+      <div class="meta"><%= author.born %>–<%= author.died %> · <%= pluralize(author.books_count, "book") %></div>
+    </article>
+  <% } %>
+</div>

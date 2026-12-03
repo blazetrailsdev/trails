@@ -13,7 +13,7 @@ describe("starterImages", () => {
     try {
       for (const [name, open] of [
         ["blog", "app/controllers/posts-controller.ts"],
-        ["library", "app/models/author.ts"],
+        ["library", "app/models/book.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);

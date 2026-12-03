@@ -4,11 +4,10 @@ import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/action-view";
 
-export class LibraryApp extends Application {
+export class BookshelfApp extends Application {
   static {
     Application.register(this, import.meta.dirname);
     this.config.loadDefaults("8.0");
-    this.config.apiOnly = true;
     this.config.eagerLoad = false;
     this.config.considerAllRequestsLocal = true;
     this.config.hosts.push(location.hostname);
@@ -17,6 +16,6 @@ export class LibraryApp extends Application {
 
 declare module "@blazetrails/trailties" {
   interface ApplicationRegistry {
-    application: LibraryApp;
+    application: BookshelfApp;
   }
 }

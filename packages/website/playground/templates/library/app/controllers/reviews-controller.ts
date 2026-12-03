@@ -1,0 +1,33 @@
+import { Book } from "../models/book.ts";
+import type { Review } from "../models/review.ts";
+import { ApplicationController } from "./application-controller.ts";
+
+export class ReviewsController extends ApplicationController {
+  static {
+    this.beforeAction(":_setBook");
+  }
+
+  declare book: Book;
+  declare review: Review;
+
+  async create(): Promise<void> {
+    this.review = this.book.reviews.build(
+      this.params.expect({ review: ["rating", "body"] }).merge({ reader: this.currentReader }),
+    );
+    if (await this.review.save()) {
+      await this.redirectTo(this.book, { notice: "Thanks for your review.", status: ":see_other" });
+    } else {
+      await this.render("books/show", { status: ":unprocessable_content" });
+    }
+  }
+
+  async destroy(): Promise<void> {
+    const review = await this.book.reviews.find(this.params.expect("id"));
+    if (review.reader_id === this.currentReader?.id) await review.destroy();
+    await this.redirectTo(this.book, { notice: "Review removed.", status: ":see_other" });
+  }
+
+  private async _setBook(): Promise<void> {
+    this.book = await Book.find(this.params.expect("book_id"));
+  }
+}
