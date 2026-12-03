@@ -1,5 +1,4 @@
-import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV, exit, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Cluster } from "../../cluster.js";
 import { DSL } from "../../dsl.js";
 
