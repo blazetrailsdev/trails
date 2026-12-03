@@ -653,12 +653,13 @@ module's ancestry, so `mod`'s own methods outrank them and the class reports
 form: Ruby's includers share the module's method table (`rb_include_module`,
 `vendor/ruby/v3.3.11/class.c:1179`), and the operator has ruled out both a
 carrier and a list of a module's includers. Each such site is ported so that
-its definitions exist before the include. That is the whole remedy — "leave it
-on a `Module` until its own story settles it" is not a second one, and reaching
+its definitions exist before the include. That is the remedy, except where a
+ruling below says otherwise — "leave it on a `Module` until its own story
+settles it" is not another one, and reaching
 for the carrier because the ordering is awkward is how the 61 remaining
 instances got there.
 
-One exception is ratified: `RoutesHelpers.with`
+One includer-list exception is ratified: `RoutesHelpers.with`
 (`actionpack/lib/abstract_controller/railties/routes_helpers.rb:12-30`).
 A route set draws its routes after controllers include its `url_helpers`, so
 no ordering puts the helpers first. Its `NamedRouteCollection` keeps a weak
@@ -677,11 +678,14 @@ includes `Helpers` when its module is evaluated, before any engine can reopen
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
 It licenses an includer list for no other module.
 
-Two further rulings settle the rest (RFC 0266, operator, 2026-12-03):
+Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
 
-- **One owner: write-through.** A module that one class creates and includes
-  in the same expression (generated attribute methods,
-  `LazilyDefineAttributes`' column-backed accessors) may define a later member
+- **One owner: write-through.** A module with one owner, one that a class
+  creates and includes and no other class includes (generated attribute
+  methods, whether built in one expression as at
+  `activemodel/lib/active_model/attribute_methods.rb:401` or in two as at
+  `activerecord/lib/active_record/attribute_methods.rb:43-47`; `EnumMethods`,
+  `enum.rb:329-330`; `LazilyDefineAttributes`' column-backed accessors), may define a later member
   straight onto that class's prototype, skipping a name the class already
   answers (§ "Generated attribute readers are properties"), with its `super`
   seated by `rbSeatSuper`. The module has one owner, so this is write-through,
