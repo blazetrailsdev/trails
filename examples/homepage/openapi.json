@@ -34,8 +34,15 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "303": {
+            "description": "303",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -64,8 +71,15 @@
       "post": {
         "operationId": "posts#create",
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -104,8 +118,15 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -124,8 +145,15 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

@@ -1,23 +1,17 @@
 import mysqlCore from "mysql2";
 import mysql from "mysql2/promise";
-import {
-  BigDecimal,
-  constDefined,
-  Dir,
-  File,
-  hasKey,
-  kernelInteger,
-  Rational,
-  rbClassNewInstance,
-  rbInspect,
-  rbObjClassname,
-  rbProgname,
-  rtest,
-  toI,
-  toS,
-  TypeError as RbTypeError,
-  warn,
-} from "@blazetrails/ruby-compat";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { hasKey } from "@blazetrails/ruby-compat/hash";
+import { constDefined, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbObjClassname, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbProgname } from "@blazetrails/ruby-compat/process-adapter";
+import { Rational } from "@blazetrails/ruby-compat/rational";
+import { TypeError as RbTypeError } from "@blazetrails/ruby-compat/type-error";
 import { Date as RubyDate, DateTime, Time } from "@blazetrails/date";
 import { Error as Mysql2Error } from "./error.js";
 import { mysql2SetLocalInfile } from "./infile.js";

@@ -1,4 +1,4 @@
-import { partition } from "@blazetrails/ruby-compat";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
 
 interface Template {
   source: string;

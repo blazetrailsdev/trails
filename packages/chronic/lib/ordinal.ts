@@ -1,4 +1,4 @@
-import { toI } from "@blazetrails/ruby-compat";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import { Chronic } from "./namespaces.js";
 import { Date } from "./date.js";
 import { Tag } from "./tag.js";

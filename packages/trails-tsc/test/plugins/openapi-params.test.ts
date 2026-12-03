@@ -85,9 +85,7 @@ describe("openapi params", { timeout: 60_000 }, () => {
     const body = JSON.stringify(requestSchema(paths()["/posts"].post));
     expect(body).toContain('"post"');
     expect(body).toContain('"note"');
-    expect(generate().warnings).toContain(
-      "PostsController#create: params read not documented (stray)",
-    );
+    expect(body).toContain('"stray"');
     const branching = requestSchema(paths()["/posts/{id}"].patch) as { anyOf?: unknown[] };
     expect(branching.anyOf).toHaveLength(2);
   });

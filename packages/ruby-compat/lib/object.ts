@@ -30,6 +30,7 @@ import {
   superSlots,
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
+import { env } from "./process-adapter.js";
 
 type Klass = abstract new (...args: never) => unknown;
 
@@ -196,6 +197,7 @@ export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-e
  * @noRailsEquivalent PERMANENT
  */
 export const TopLevel = Object.create(null) as TopLevelConstants;
+Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
 /**
  * The one class object a core class has once a gem reopens it

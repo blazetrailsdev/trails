@@ -1,15 +1,7 @@
-import {
-  Hash,
-  dup,
-  eachPair,
-  fetch,
-  isSymbol,
-  mergeBang,
-  rbEqual,
-  rtest,
-  slice,
-  symbolToS,
-} from "@blazetrails/ruby-compat";
+import { Hash, dup, eachPair, fetch, mergeBang, slice } from "@blazetrails/ruby-compat/hash";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 type AnyHash<V> = Record<string, V> | Map<string, V>;
 

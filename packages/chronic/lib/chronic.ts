@@ -37,14 +37,10 @@ import "./repeaters/repeater-second.js";
 import "./repeaters/repeater-time.js";
 
 import { Date as RubyDate, Time as RubyTime } from "@blazetrails/date";
-import {
-  fixDiv,
-  fixMod,
-  rbObjRespondTo,
-  RUBY_VERSION,
-  RuntimeError,
-  toF,
-} from "@blazetrails/ruby-compat";
+import { fixDiv, fixMod, toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Date } from "./date.js";
 import { Chronic, type TimeClass } from "./namespaces.js";
 import { Parser } from "./parser.js";

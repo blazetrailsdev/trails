@@ -1,12 +1,8 @@
 import { Rack, Utils, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
-import {
-  Logger,
-  rbBlockGivenP,
-  rbObjRespondTo,
-  rbProcCall,
-  STDOUT,
-  TopLevel,
-} from "@blazetrails/ruby-compat";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { Logger } from "@blazetrails/ruby-compat/logger";
+import { rbObjRespondTo, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { Resource } from "./cors/resource.js";
 import { Resources } from "./cors/resources.js";

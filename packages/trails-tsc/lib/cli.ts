@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { stderr, stdout } from "@blazetrails/ruby-compat";
+import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { buildAutoload } from "./build-autoload.js";
 import { buildTemplates } from "./build-templates.js";
 import { buildViews, type BuildViewsOptions } from "./build-views.js";

@@ -1,12 +1,9 @@
-import {
-  ArgumentError,
-  byteslice,
-  constGet,
-  include,
-  IOError,
-  rbObjRespondTo,
-  type Included,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 
 type Chunk = Uint8Array;
 

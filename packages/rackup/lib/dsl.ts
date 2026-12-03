@@ -1,4 +1,6 @@
-import { File, RuntimeError, kernelInteger } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
