@@ -5,8 +5,16 @@ import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-fork";
 import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { exit, stderr, stdout, trap } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  exec,
+  exit,
+  stderr,
+  stdout,
+  rbExecArgv,
+  trap,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
@@ -150,14 +158,18 @@ export class Node {
         const dsl = new DSL();
         for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
-          const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
           const { config, Port, Host, persistentTimeout } = options;
-          await new Cluster(entry, {
-            ...dsl.options,
-            configFiles,
-            rackup: { config, Port, Host, persistentTimeout },
-          }).run();
-          exit();
+          exec(
+            {
+              RACKUP_CLUSTER: JSON.stringify({
+                configFiles,
+                rackup: { config, Port, Host, persistentTimeout },
+              }),
+            },
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            new URL("./node/cluster-master.js", import.meta.url).pathname,
+          );
         }
       }
     }

@@ -55,10 +55,8 @@ class ViewLoadPathsTest extends TestCase {
     DetailsKey.clear();
 
     this.controller = new TestController();
-    Object.assign(this, {
-      request: ControllerTestRequest.create(this.controller.constructor),
-      response: await ActionDispatch.TestResponse.new(),
-    });
+    rbObjIvarSet(this, "@request", ControllerTestRequest.create(this.controller.constructor));
+    rbObjIvarSet(this, "@response", await ActionDispatch.TestResponse.new());
     this.paths = TestController.viewPaths();
     super.setup();
   }
