@@ -346,7 +346,7 @@ describe("MessagesControllerTest", () => {
 
     const ids = t()
       .cssSelect(".message[data-message-id]")
-      .map((node: { get(name: string): string }) => node.get("id"));
+      .map((node) => node.get("id"));
     expect(ids).toEqual([...new Set(ids)]);
     ensureMessagesPresent([victim, colliding]);
   });

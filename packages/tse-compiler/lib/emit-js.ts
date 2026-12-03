@@ -76,6 +76,20 @@ export const BLOCK_MARK = "_tseBlock";
 /** @noRailsEquivalent PERMANENT */
 export const BLOCK_MARK_SYMBOL = 'Symbol.for("@blazetrails/ruby-compat:block")';
 
+/** @noRailsEquivalent PERMANENT */
+export function unmarkBlocks(snippet: string, column: number): [string, number] {
+  const mark = `${BLOCK_MARK}(`;
+  let unmarked = "";
+  let shifted = column;
+  let from = 0;
+  for (let at = snippet.indexOf(mark); at !== -1; at = snippet.indexOf(mark, from)) {
+    unmarked += snippet.slice(from, at);
+    if (at < column) shifted -= Math.min(mark.length, column - at);
+    from = at + mark.length;
+  }
+  return [unmarked + snippet.slice(from), shifted];
+}
+
 const BLOCK_MARK_DEFINITION = `const ${BLOCK_MARK} = (fn) => Object.assign(fn, { [${BLOCK_MARK_SYMBOL}]: true });`;
 
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;

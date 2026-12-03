@@ -65,7 +65,7 @@ describe("RoomsControllerTest", () => {
   it("shows records the last room visited in a cookie", async () => {
     await t().get(t().roomUrl(await (await users("david")).rooms.last()));
     expect(
-      (t().response.cookies["last_room"] = (await (await users("david")).rooms.last())!.id),
+      (t().response.cookies["last_room"] = String((await (await users("david")).rooms.last())!.id)),
     ).toBeTruthy();
   });
 

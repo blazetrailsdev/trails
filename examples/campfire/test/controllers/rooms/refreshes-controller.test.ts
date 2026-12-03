@@ -1,6 +1,5 @@
 import { beforeEach, describe, it } from "vitest";
 import { Duration } from "@blazetrails/activesupport";
-import { toFs } from "@blazetrails/activesupport/core-ext/time/conversions";
 import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { domId } from "@blazetrails/actionview";
 import { block } from "@blazetrails/ruby-compat/hash";
@@ -44,7 +43,7 @@ describe("Rooms::RefreshesControllerTest", () => {
     });
 
     await t().get(t().roomRefreshUrl(await rooms("hq"), { format: "turbo_stream" }), {
-      params: { since: toFs(Duration.minutes(10).ago(), "epoch") },
+      params: { since: Duration.minutes(10).ago().toFs("epoch") },
     });
 
     t().assertResponse(":success");

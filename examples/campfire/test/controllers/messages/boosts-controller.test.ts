@@ -54,7 +54,7 @@ describe("Messages::BoostsControllerTest", () => {
       { count: 1 },
       async () => {
         await assertDifference(
-          () => message.boosts.count(),
+          async () => (await message.boosts.count()) as number,
           1,
           async () => {
             await t().post(t().messageBoostsUrl(message, { format: "turbo_stream" }), {
@@ -73,7 +73,7 @@ describe("Messages::BoostsControllerTest", () => {
       { count: 1 },
       async () => {
         await assertDifference(
-          () => message.boosts.count(),
+          async () => (await message.boosts.count()) as number,
           -1,
           async () => {
             await t().delete(

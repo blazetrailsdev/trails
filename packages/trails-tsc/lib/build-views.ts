@@ -14,6 +14,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import {
+  BLOCK_MARK,
   decodeLineMappings,
   generateSourceMap,
   parse,
@@ -1160,6 +1161,14 @@ function passesLocals(options: ts.Expression): boolean {
 }
 
 function isFunction(node: ts.Expression): boolean {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === BLOCK_MARK &&
+    node.arguments.length === 1
+  ) {
+    return isFunction(node.arguments[0]);
+  }
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 

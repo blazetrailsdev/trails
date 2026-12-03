@@ -265,7 +265,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     "  const __view = context;",
     '  context = Object.create(__view, { yield: { value: (...name: [] | [string]) => (name.length > 0 ? __block!(...name) : __block !== undefined ? __block() : Reflect.get(__view, "yield")) } });',
     "  const _ob = context.outputBuffer;",
-    `  const ${BLOCK_MARK} = <F extends (...args: never[]) => unknown>(fn: F): F => Object.assign(fn, { [${BLOCK_MARK_SYMBOL}]: true }); void ${BLOCK_MARK};`,
+    `  const ${BLOCK_MARK} = <F extends object>(fn: F): F => Object.assign(fn, { [${BLOCK_MARK_SYMBOL}]: true }); void ${BLOCK_MARK};`,
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
