@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/warden",
-  "version": "0.1.0-alpha0.6",
+  "version": "0.1.0-alpha0.7",
   "description": "Rack middleware for authentication, mirroring Ruby's warden",
   "license": "MIT",
   "repository": {
