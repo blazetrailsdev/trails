@@ -99,7 +99,7 @@ stop_server() {
 k6_run() {
   local status=0
   taskset -c "$K6_CPUS" k6 run "$@" || status=$?
-  [ "$status" = 0 ] || [ "$status" = 99 ]
+  [ "$status" = 0 ] || [ "$status" = 99 ] || return "$status"
 }
 
 any_alive() {
@@ -135,9 +135,11 @@ k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
 before="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 start_ms="$(($(date +%s%N) / 1000000))"
 [ "$PASS" = alloc ] && signal_server SIGUSR2
-k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
+k6_status=0
+taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$DURATION" -e RAMP_UP="$RAMP_UP" \
-  --summary-export "$OUT/k6-summary.json" load.js >"$OUT/k6.log" 2>&1
+  --summary-export "$OUT/k6-summary.json" load.js >"$OUT/k6.log" 2>&1 || k6_status=$?
+[ "$k6_status" = 0 ] || [ "$k6_status" = 99 ] || exit "$k6_status"
 after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat memory.peak)"
@@ -159,9 +161,13 @@ fi
 stop_server
 trap - EXIT
 
-BENCH_APP="$APP_NAME" BENCH_PASS="$PASS" node "$HERE/summarize.mjs" "$OUT" \
+BENCH_APP="$APP_NAME" BENCH_PASS="$PASS" BENCH_THRESHOLDS_OK="$([ "$k6_status" = 0 ] && echo true || echo false)" node "$HERE/summarize.mjs" "$OUT" \
   "${before:-}" "${after:-}" "${peak:-}" "$wall_ms" "$VUS" \
   "$(git -C "$TRAILS" rev-parse HEAD)" "$(git -C "$CHALLENGE_DIR" rev-parse HEAD)" \
   >"$OUT/record.json"
 node "$HERE/report.mjs" "$OUT" >"$OUT/report.md"
 cat "$OUT/record.json"
+if [ "$k6_status" != 0 ]; then
+  echo "the measured run crossed the challenge's k6 thresholds" >&2
+  exit "$k6_status"
+fi

@@ -85,6 +85,10 @@ OUT=/tmp/alloc PASS=alloc bash bench/run.sh         # + bytes per request by pac
 OUT=/tmp/rails APP=rails bash bench/run.sh          # the challenge's Rails submission, plain pass
 ```
 
+A warm-up that crosses the challenge's k6 thresholds is ignored. If the measured run crosses them, the
+record says `"thresholds_ok": false` and the report says so, and `run.sh` still writes both, then exits
+with k6's status (99), so the daily `perf.yml` job goes red on a breach.
+
 `PASS=cpu` profiles with `--cpu-prof`. `PASS=alloc` loads `bench/alloc-hook.mjs`, which samples
 allocations from just before the measured run to just after it (`SIGUSR2` / `SIGWINCH`). The report is
 `$OUT/report.md`. For a closer look at one profile:

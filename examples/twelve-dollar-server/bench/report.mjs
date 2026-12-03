@@ -22,6 +22,9 @@ lines.push(
   `# twelve-dollar-server bench: ${record.app ?? "trails"}, ${record.pass ?? "plain"} pass`,
   "",
 );
+if (record.thresholds_ok === false) {
+  lines.push("**The measured run crossed the challenge's k6 thresholds.**", "");
+}
 lines.push(
   `trails \`${record.trails_sha?.slice(0, 10)}\`, challenge \`${record.challenge_sha?.slice(0, 10)}\`, ${record.cpu_model ?? "unknown CPU"}, ${record.date}`,
   "",

@@ -25,6 +25,7 @@ console.log(
     date: new Date().toISOString(),
     app: process.env.BENCH_APP ?? "trails",
     pass: process.env.BENCH_PASS ?? "plain",
+    thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
     runner: process.env.RUNNER_NAME ?? null,
