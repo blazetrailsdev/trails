@@ -8,7 +8,7 @@ import {
 import { DSL } from "@blazetrails/rake";
 import { extend, include, type Included } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { Initializable, type Collection, type InitializableClass } from "./initializable.js";
@@ -74,7 +74,7 @@ export class Trailtie {
     if (name !== undefined) writeOwnState(this, "_railtieName", name);
     let existing = readOwnState<string>(this, "_railtieName");
     if (!existing) {
-      existing = generateRailtieName(this.name);
+      existing = generateRailtieName(rbModName(this)!);
       writeOwnState(this, "_railtieName", existing);
     }
     return existing;

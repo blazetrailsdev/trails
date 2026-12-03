@@ -1002,9 +1002,13 @@ export class IO {
    * A `"w"` mode's block writes stdin, `err: "out"` is `:err => :out`, and a
    * String `pname` runs under `/bin/sh -c` as `rb_exec_fillarg`
    * (`vendor/ruby/v3.3.11/process.c:2425`) decides.
-   * The child's stdout is read whole before the block runs, so the IO is a
-   * binary `StringIO`, and `$?` is set once that read ends rather than at
-   * `close`.
+   * A block is yielded a {@link PipeIO} over the running child, whose
+   * {@link IO.pid} is the child's, and `$?` is set once the block returns and
+   * the pipe is closed and the child waited (`pipe_close`, `io.c:8020`), so a
+   * block that stops reading early, as a `Timeout` around `copy_stream` does,
+   * can kill the child first. With no block, or a `"w"` mode, the child's
+   * stdout is read whole first, so the IO is a binary `StringIO`. An adapter
+   * with no `popenStream` reads it whole too, and yields a closed pipe over it.
    *
    * A program that cannot be spawned raises `Errno::ENOENT`, as the fork's
    * `execve` failure is raised in the parent (`pipe_open`, `io.c:7660-7668`),
@@ -1021,10 +1025,16 @@ export class IO {
   ): Promise<StringIO<Uint8Array>>;
   static async popen<R>(
     pname: string | readonly unknown[],
-    block: (port: StringIO<Uint8Array>) => R | Promise<R>,
+    block: (port: PipeIO) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
+    opt: { err?: IO | "out" | null },
+    block: (port: PipeIO) => R | Promise<R>,
+  ): Promise<R>;
+  static async popen<R>(
+    pname: string | readonly unknown[],
+    mode: `${string}w${string}`,
     opt: { err?: IO | "out" | null },
     block: (port: StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
@@ -1032,7 +1042,7 @@ export class IO {
     pname: string | readonly unknown[],
     mode: string,
     opt: { err?: IO | "out" | null },
-    block: (port: StringIO<Uint8Array>) => R | Promise<R>,
+    block: (port: PipeIO | StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
@@ -1040,7 +1050,7 @@ export class IO {
   ): Promise<R | StringIO<Uint8Array>> {
     const mode = typeof rest[0] === "string" ? (rest.shift() as string) : "r";
     let opt = (rest[0] ?? {}) as { err?: IO | "out" | null };
-    let block = rest[1] as ((port: StringIO<Uint8Array>) => R | Promise<R>) | undefined;
+    let block = rest[1] as ((port: StringIO<Uint8Array> | PipeIO) => R | Promise<R>) | undefined;
     if (typeof opt === "function") {
       block = opt;
       opt = {};
@@ -1059,6 +1069,21 @@ export class IO {
     const { StringIO } = await import("./string-io.js");
 
     const err = opt.err === "out" ? "out" : (opt.err?.fileno() ?? null);
+    if (block !== undefined && !mode.includes("w") && adapter.popenStream !== undefined) {
+      const [port, outW] = IO.pipe();
+      const { pid, error, wait } = await adapter.popenStream(command, args ?? [], env, err, outW);
+      if (error !== undefined) {
+        rbLastStatusSet(new Process.Status({ pid, status: 127, signal: null }));
+        throw error;
+      }
+      port._pid = pid;
+      try {
+        return await block(port);
+      } finally {
+        port.close();
+        rbLastStatusSet(new Process.Status(await wait));
+      }
+    }
     let input: StringIO<Uint8Array> | undefined;
     let value: R | undefined;
     if (mode.includes("w")) {
@@ -1080,11 +1105,14 @@ export class IO {
       rbLastStatusSet(new Process.Status(status));
       return value as R;
     }
-    const port = new StringIO(out);
     if (block === undefined) {
       rbLastStatusSet(new Process.Status(status));
-      return port;
+      return new StringIO(out);
     }
+    const [port, outW] = IO.pipe();
+    port._pid = status.pid;
+    outW.write(out);
+    outW.close();
     try {
       return await block(port);
     } finally {
@@ -1167,6 +1195,23 @@ export class IO {
    */
   fileno(): number {
     return this.fd;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _pid: number | null = null;
+
+  /**
+   * `vendor/ruby/v3.3.11/io.c:2919` `rb_io_pid`: the process ID of the child
+   * `IO.popen` started for this stream, or `nil` for any other stream.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `IO#pid`
+   * (`vendor/ruby/v3.3.11/io.c:2919`).
+   */
+  pid(): number | null {
+    return this._pid;
   }
 
   /**

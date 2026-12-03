@@ -1,3 +1,4 @@
+import { isPlainObject } from "@blazetrails/activesupport";
 import { Time as RubyTime } from "@blazetrails/date";
 import { type TouchArgs, type TouchOptions } from "./timestamp.js";
 import { eachWithObject, eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
@@ -435,9 +436,10 @@ export function toggle<T extends AttributeIO>(this: T, attribute: string): T {
 export async function incrementBang<T extends CounterBangRecord>(
   this: T & { increment(attribute: string, by?: number): T },
   attribute: string,
-  by: number = 1,
+  by: number | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ) {
+  if (isPlainObject(by)) [options, by] = [by, 1];
   if (attribute === undefined) {
     throw new ArgumentError("wrong number of arguments (given 0, expected 1..3)");
   }
@@ -454,7 +456,13 @@ export async function decrementBang<
   T extends CounterBangRecord & {
     incrementBang(a: string, b?: number, o?: { touch?: TouchOption }): Promise<T>;
   },
->(this: T, attribute: string, by: number = 1, options: { touch?: TouchOption } = {}): Promise<T> {
+>(
+  this: T,
+  attribute: string,
+  by: number | { touch?: TouchOption } = 1,
+  options: { touch?: TouchOption } = {},
+): Promise<T> {
+  if (isPlainObject(by)) [options, by] = [by, 1];
   return this.incrementBang(attribute, -by, options);
 }
 

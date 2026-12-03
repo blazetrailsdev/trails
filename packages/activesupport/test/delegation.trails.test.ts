@@ -422,6 +422,17 @@ describe("Delegation.generate prefix: true", () => {
       Delegation.generate(Host.prototype, ["x"], { to: "Target", prefix: true }),
     ).toThrow("Can only automatically set the delegation prefix when delegating to a method.");
   });
+
+  it("spells a prefixed predicate isClientActive, as client_active? translates", () => {
+    class Host {
+      client = { isActive: () => true, name: "David" };
+    }
+    const names = Delegation.generate(Host.prototype, ["isActive", "name"], {
+      to: "client",
+      prefix: true,
+    });
+    expect(names).toEqual(["isClientActive", "clientName"]);
+  });
 });
 
 describe("Delegation.generateMethodMissing writer", () => {

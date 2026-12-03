@@ -259,7 +259,7 @@ describe("ModuleTest", () => {
   });
 
   it("delegation to assignment method", () => {
-    david.place_name = "Fred";
+    david.placeName = "Fred";
     expect(david.place.name).toEqual("Fred");
   });
 
@@ -285,7 +285,7 @@ describe("ModuleTest", () => {
 
   it("delegation to class method", () => {
     expect(david.tableName()).toEqual("some_table");
-    expect(david.class_tableName()).toEqual("some_table");
+    expect(david.classTableName()).toEqual("some_table");
   });
 
   it("missing delegation target", async () => {
@@ -313,16 +313,16 @@ describe("ModuleTest", () => {
 
   it("delegation prefix", () => {
     const invoice = new Invoice(david) as Invoice & Record<string, any>;
-    expect(invoice.client_name).toEqual("David");
-    expect(invoice.client_street).toEqual("Paulina");
-    expect(invoice.client_city).toEqual("Chicago");
+    expect(invoice.clientName).toEqual("David");
+    expect(invoice.clientStreet).toEqual("Paulina");
+    expect(invoice.clientCity).toEqual("Chicago");
   });
 
   it("delegation custom prefix", () => {
     const invoice = new Invoice(david) as Invoice & Record<string, any>;
-    expect(invoice.customer_name).toEqual("David");
-    expect(invoice.customer_street).toEqual("Paulina");
-    expect(invoice.customer_city).toEqual("Chicago");
+    expect(invoice.customerName).toEqual("David");
+    expect(invoice.customerStreet).toEqual("Paulina");
+    expect(invoice.customerCity).toEqual("Chicago");
   });
 
   it("delegation prefix with nil or false", () => {
@@ -688,7 +688,7 @@ describe("ModuleTest", () => {
 
     expect(
       delegate.call(Location.prototype, "street", "city", { to: "@place", prefix: "the" }),
-    ).toEqual(["the_street", "the_city"]);
+    ).toEqual(["theStreet", "theCity"]);
   });
 
   it("module nesting is empty", () => {

@@ -96,10 +96,10 @@ export class GlobalID {
     return (await this.parse(gid, options)?.find(options)) ?? null;
   }
 
-  static parse(gid: string | GlobalID, options: GlobalIDOptions = {}): GlobalID | null {
+  static parse(gid: string | GlobalID | null, options: GlobalIDOptions = {}): GlobalID | null {
     if (gid instanceof this) return gid;
     try {
-      return new this(gid, options);
+      return new this(gid!, options);
     } catch {
       return this.parseEncodedGid(gid, options);
     }
@@ -109,9 +109,9 @@ export class GlobalID {
     this._app = GID.validateApp(app);
   }
 
-  private static parseEncodedGid(gid: string, options: GlobalIDOptions): GlobalID | null {
+  private static parseEncodedGid(gid: string | null, options: GlobalIDOptions): GlobalID | null {
     try {
-      const b64 = gid.replace(/-/g, "+").replace(/_/g, "/");
+      const b64 = gid!.replace(/-/g, "+").replace(/_/g, "/");
       const urlsafeDecode64 = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
       return new this(urlsafeDecode64, options);
     } catch {

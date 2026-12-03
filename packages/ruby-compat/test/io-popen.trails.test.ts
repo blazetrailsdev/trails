@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  childProcessAdapterConfig,
+  getChildProcess,
+  registerChildProcessAdapter,
+} from "../lib/child-process-adapter.js";
 import { Errno } from "../lib/errno.js";
 import { File } from "../lib/file.js";
 import { IO } from "../lib/io.js";
@@ -8,21 +13,31 @@ import { Thread } from "../lib/thread.js";
 
 describe("IO.popen", () => {
   it("yields the child's stdout and answers the block's value", async () => {
-    const value = await IO.popen(["printf", "%s", "hello"], (out) => out.read());
+    const value = await IO.popen(
+      ["printf", "%s", "hello"],
+      (out) => out.readAsync() as Promise<Uint8Array>,
+    );
     expect(new TextDecoder().decode(value)).toBe("hello");
     expect(Process.lastStatus!.isSuccess()).toBe(true);
     expect(Process.lastStatus!.exitstatus()).toBe(0);
   });
 
   it("runs argv with no shell", async () => {
-    const value = await IO.popen(["echo", "$HOME"], (out) => out.read());
+    const value = await IO.popen(
+      ["echo", "$HOME"],
+      (out) => out.readAsync() as Promise<Uint8Array>,
+    );
     expect(new TextDecoder().decode(value)).toBe("$HOME\n");
   });
 
   it("sets $? to a non-zero exit and redirects err: to an IO", async () => {
     const err = Tempfile.create("popen");
     try {
-      await IO.popen(["sh", "-c", "echo oops >&2; exit 3"], { err }, (out) => out.read());
+      await IO.popen(
+        ["sh", "-c", "echo oops >&2; exit 3"],
+        { err },
+        (out) => out.readAsync() as Promise<Uint8Array>,
+      );
       expect(Process.lastStatus!.isSuccess()).toBe(false);
       expect(Process.lastStatus!.exitstatus()).toBe(3);
       err.rewind();
@@ -34,7 +49,7 @@ describe("IO.popen", () => {
 
   it("raises Errno::ENOENT for a missing executable", async () => {
     await expect(
-      IO.popen(["trails-no-such-binary-xyz"], (out) => out.read()),
+      IO.popen(["trails-no-such-binary-xyz"], (out) => out.readAsync() as Promise<Uint8Array>),
     ).rejects.toBeInstanceOf(Errno.ENOENT);
     expect(Process.lastStatus!.exitstatus()).toBe(127);
   });
@@ -48,7 +63,7 @@ describe("IO.popen", () => {
   it("merges a leading env hash over the parent's env, keeping PATH", async () => {
     const out = await IO.popen(
       [{ POPEN_TEST: "yes" }, "sh", "-c", 'printf %s "$POPEN_TEST"'],
-      (o) => o.read(),
+      (o) => o.readAsync() as Promise<Uint8Array>,
     );
     expect(new TextDecoder().decode(out)).toBe("yes");
   });
@@ -56,7 +71,10 @@ describe("IO.popen", () => {
   it("keeps $? per thread when two children finish concurrently", async () => {
     const run = (code: number) =>
       new Thread(async () => {
-        await IO.popen(["sh", "-c", `sleep 0.0${code}; exit ${code}`], (out) => out.read());
+        await IO.popen(
+          ["sh", "-c", `sleep 0.0${code}; exit ${code}`],
+          (out) => out.readAsync() as Promise<Uint8Array>,
+        );
         await new Promise((resolve) => setTimeout(resolve, 50));
         return Process.lastStatus!.exitstatus();
       });
@@ -72,5 +90,33 @@ describe("IO.popen", () => {
     });
     expect(Process.lastStatus!.exitstatus()).toBe(0);
     expect(await File.readAsync(path)).toBe("hello\n");
+  });
+
+  it("yields a block the running child, which it can kill before the child exits", async () => {
+    const started = performance.now();
+    const pid = await IO.popen(["sleep", "5"], (out) => {
+      Process.kill("KILL", out.pid()!);
+      return out.pid();
+    });
+    expect(typeof pid).toBe("number");
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(Process.lastStatus!.isSuccess()).toBe(null);
+  });
+
+  it("yields a readable pipe when the adapter has no popenStream", async () => {
+    const { popenStream: _popenStream, ...rest } = getChildProcess();
+    registerChildProcessAdapter("no-stream", rest);
+    const previous = childProcessAdapterConfig.adapter;
+    childProcessAdapterConfig.adapter = "no-stream";
+    try {
+      const value = await IO.popen(
+        ["printf", "%s", "hello"],
+        (out) => out.readAsync() as Promise<Uint8Array>,
+      );
+      expect(new TextDecoder().decode(value)).toBe("hello");
+      expect(Process.lastStatus!.isSuccess()).toBe(true);
+    } finally {
+      childProcessAdapterConfig.adapter = previous;
+    }
   });
 });
