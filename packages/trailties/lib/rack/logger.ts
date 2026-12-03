@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { BodyProxy } from "@blazetrails/rack";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -52,6 +53,7 @@ export class Logger {
       (response as unknown as [number, Record<string, string>, unknown])[2] = wrapped;
       return response;
     } catch (err) {
+      if (throwDataP(err)) throw err;
       this.finishRequestInstrumentation(handle, loggerTagPopCount);
       throw err;
     }

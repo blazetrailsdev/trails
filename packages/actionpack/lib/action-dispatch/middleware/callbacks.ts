@@ -1,3 +1,6 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import {
   Callbacks as ASCallbacks,
@@ -34,6 +37,8 @@ export class Callbacks {
       try {
         result = await (rbProcCall(this.app, env) as Promise<RackResponse>);
       } catch (e) {
+        if (throwDataP(e)) throw e;
+        if (e instanceof Exception && !(e instanceof StandardError)) throw e;
         error = e;
       }
     });
