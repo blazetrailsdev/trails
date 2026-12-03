@@ -2253,7 +2253,7 @@ function rbObjAlloc(obj: object, proto: object | null): object {
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
-/** @perf 3x — PERMANENT */
+/** @perf 38% — PERMANENT */
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
@@ -2287,7 +2287,7 @@ function _plainDataClone(obj: object): object | null {
   return alloc;
 }
 
-/** @perf 3x — PERMANENT */
+/** @perf 38% — PERMANENT */
 function _defineDataField(alloc: object, key: string, value: unknown): void {
   Object.defineProperty(alloc, key, {
     value,
