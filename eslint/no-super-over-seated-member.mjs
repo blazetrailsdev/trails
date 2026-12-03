@@ -94,8 +94,14 @@ const rule = {
 
     function hostOf(target, node) {
       if (target?.type === "Identifier") {
-        for (const [klass, entry] of classes) {
-          if (klass.id?.name === target.name) return entry;
+        let scope = context.sourceCode.getScope(node);
+        while (scope) {
+          const v = scope.set.get(target.name);
+          if (v) {
+            const def = v.defs.find((d) => d.type === "ClassName");
+            return def ? (classes.get(def.node) ?? null) : null;
+          }
+          scope = scope.upper;
         }
         return null;
       }
@@ -111,7 +117,7 @@ const rule = {
     }
 
     function attributeOf(arg, present) {
-      if (!present) return "password";
+      if (!present || (arg.type === "Identifier" && arg.name === "undefined")) return "password";
       return arg.type === "Literal" && typeof arg.value === "string" ? arg.value : null;
     }
 
