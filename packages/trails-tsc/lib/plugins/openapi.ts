@@ -457,10 +457,19 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
+      let receiver: ts.Node | undefined = callee.expression;
+      if (ts.isIdentifier(receiver)) {
+        const declaration = checker.getSymbolAtLocation(receiver)?.valueDeclaration;
+        receiver =
+          declaration && ts.isVariableDeclaration(declaration)
+            ? declaration.initializer
+            : undefined;
+      }
       const nested =
-        ts.isCallExpression(callee.expression) &&
-        ts.isPropertyAccessExpression(callee.expression.expression) &&
-        READS.has(callee.expression.expression.name.text);
+        receiver !== undefined &&
+        ts.isCallExpression(receiver) &&
+        ts.isPropertyAccessExpression(receiver.expression) &&
+        READS.has(receiver.expression.name.text);
       if (
         READS.has(callee.name.text) &&
         !nested &&
@@ -476,8 +485,13 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
           reads.keys.add(key);
           if (!permitted) {
             const text =
-              propertyShape(checker, checker.getTypeAtLocation(callee.expression), key, node) ??
-              checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
+              propertyShape(
+                checker,
+                checker.getTypeAtLocation(callee.expression),
+                key,
+                node,
+                reads.binary,
+              ) ?? checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
             const required =
               callee.name.text === "require" ||
               (callee.name.text === "fetch" && node.arguments.length === 1);
@@ -603,13 +617,18 @@ function propertyShape(
   params: ts.Type,
   key: string,
   node: ts.Node,
+  binary: string[][],
 ): string | undefined {
   if (!isParameters(params)) return undefined;
   const [shape] = checker.getTypeArguments(params as ts.TypeReference);
   const prop = shape?.getProperty(key);
   if (!prop) return undefined;
   const type = checker.getTypeOfSymbol(prop);
-  return paramsShape(checker, type, node, [], []) ?? checker.typeToString(type, node, SCOPED);
+  return (
+    paramsShape(checker, type, node, [key], binary) ??
+    uploadShape(checker, type, [key], binary) ??
+    checker.typeToString(type, node, SCOPED)
+  );
 }
 
 function paramsMembers(
@@ -627,8 +646,7 @@ function paramsMembers(
     let text = paramsShape(checker, propType, node, [...path, prop.name], binary);
     if (text === undefined) text = uploadShape(checker, propType, [...path, prop.name], binary);
     text ??= checker.typeToString(propType, node, SCOPED);
-    const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
-    return `${JSON.stringify(prop.name)}${optional}: ${text}`;
+    return `${JSON.stringify(prop.name)}?: ${text}`;
   });
 }
 
@@ -671,6 +689,10 @@ function uploadShape(
   if (arm.symbol?.name !== "UploadedFile") return undefined;
   binary.push(path);
   return "string";
+}
+
+function propertyName(name: ts.PropertyName | undefined): string | undefined {
+  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) ? name.text : undefined;
 }
 
 function binaryFormat(schema: unknown, paths: readonly string[][]): unknown {
@@ -795,7 +817,7 @@ function findRenders(
       const location =
         options !== undefined &&
         ts.isObjectLiteralExpression(options) &&
-        options.properties.some((prop) => prop.name?.getText() === "location");
+        options.properties.some((prop) => propertyName(prop.name) === "location");
       for (const status of statuses(node.arguments[0])) bare.set(status, location);
     }
     if (
@@ -807,7 +829,7 @@ function findRenders(
       const status = (options: ts.Expression | undefined): ts.Expression | undefined => {
         if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
         const prop = options.properties.find(
-          (member) => ts.isPropertyAssignment(member) && member.name.getText() === "status",
+          (member) => ts.isPropertyAssignment(member) && propertyName(member.name) === "status",
         );
         return prop && ts.isPropertyAssignment(prop) ? prop.initializer : undefined;
       };

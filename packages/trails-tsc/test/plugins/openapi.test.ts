@@ -121,6 +121,20 @@ describe("openapi", { timeout: 60_000 }, () => {
         },
       },
     });
+    expect(paths["/hooks/bound"].post.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            properties: {
+              user: { properties: { name: { type: "string" } } },
+              avatar: { type: "string", format: "binary" },
+            },
+            required: ["user", "avatar"],
+          },
+        },
+      },
+    });
     expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
   });
 

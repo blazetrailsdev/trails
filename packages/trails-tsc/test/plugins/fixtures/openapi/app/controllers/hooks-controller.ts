@@ -50,6 +50,13 @@ export class HooksController {
     this.redirectTo({ action: "index", status: 301 });
   }
 
+  bound(): void {
+    const user = params.require("user");
+    user.fetch("name");
+    params.fetch("avatar");
+    this.redirectTo({ status: 307 });
+  }
+
   untyped(): void {
     JSON.parse(this.request.rawPost as string);
     this.head(":ok");

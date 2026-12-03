@@ -493,6 +493,54 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/bound": {
+      "post": {
+        "operationId": "hooks#bound",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "avatar": {
+                    "format": "binary",
+                    "type": "string",
+                  },
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                  "avatar",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "307": {
+            "description": "307",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/hooks/local": {
       "post": {
         "operationId": "hooks#local",
@@ -678,9 +726,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "plan",
-                    ],
                     "type": "object",
                   },
                 },
@@ -744,12 +789,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "type": "string",
                   },
                 },
-                "required": [
-                  "title",
-                  "avatar",
-                  "cover",
-                  "files",
-                ],
                 "type": "object",
               },
             },
@@ -824,11 +863,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },
@@ -1103,11 +1137,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },
@@ -1205,11 +1234,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },
