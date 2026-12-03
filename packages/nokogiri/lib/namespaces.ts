@@ -48,7 +48,7 @@ HTML5.readAndEncode = function readAndEncode(string: unknown, encoding: string |
   } else {
     str = rbObjAsString(string);
     /** @inventedArm instanceof — PERMANENT */
-    if (encoding && string instanceof Uint8Array) {
+    if (encoding != null && string instanceof Uint8Array) {
       str = string.slice();
       str = forceEncoding(str, encoding);
     }
@@ -56,6 +56,10 @@ HTML5.readAndEncode = function readAndEncode(string: unknown, encoding: string |
 
   if (rbObjEncoding(str) !== Encoding.UTF_8) {
     str = reencode(str);
+  }
+  /** @inventedArm instanceof — PERMANENT */
+  if (str instanceof Uint8Array) {
+    str = encode(str, Encoding.UTF_8, { invalid: ":replace" });
   }
   return str as string;
 };
@@ -76,13 +80,16 @@ function reencode(body: string | Uint8Array, contentType: string | null = null):
     }
 
     if (contentType) {
-      encoding ??= /charset=["']?(.*?)($|["';\s])/i.exec(contentType)?.[1] ?? null;
+      encoding ??= /charset=["']?(.*?)($|["';\s])/im.exec(contentType)?.[1] ?? null;
     }
 
     if (encoding == null) {
-      const data = String.fromCharCode(...bytes.subarray(0, 1024)).replace(/<!--.*?(-->|$)/gs, "");
+      const data = String.fromCharCode(...bytes.subarray(0, 1024)).replace(
+        /<!--.*?(-->|(?=\n?$))/gs,
+        "",
+      );
       for (const meta of data.match(/<meta.*?>/gis) ?? []) {
-        encoding ??= /charset=["']?([^>]*?)($|["'\s>])/is.exec(meta)?.[1] ?? null;
+        encoding ??= /charset=["']?([^>]*?)($|["'\s>])/ims.exec(meta)?.[1] ?? null;
       }
     }
 
