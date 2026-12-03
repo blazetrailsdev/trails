@@ -183,18 +183,22 @@ export function openapiDocument(
     const method = findAction(program, controller, action);
     const sites = new Map<string, ts.Node[]>();
     const bare = new Map<string, boolean>();
-    const views: { view: string; status: string }[] = [];
+    const views: { view: string; status: string; at?: ts.Node }[] = [];
     const renders = method
       ? findRenders(checker, method, where, warnings, sites, bare, views, action)
       : new Map<string, Render[]>();
     if (renders.size === 0 && bare.size === 0 && views.length === 0)
       views.push({ view: action, status: "200" });
     const jbuilder = views
-      .map(({ view, status }) => ({
+      .map(({ view, status, at }) => ({
         view: `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`,
         status,
+        at,
       }))
       .filter(({ view }) => templates.has(view));
+    for (const { status, at } of jbuilder) {
+      if (at) sites.set(status, [...(sites.get(status) ?? []), at]);
+    }
     const unrendered = renders.size === 0 && bare.size === 0 && jbuilder.length === 0;
     if (method) {
       const rescues = findRescues(checker, method);
@@ -1140,7 +1144,7 @@ function findRenders(
   warnings: string[],
   sites: Map<string, ts.Node[]> = new Map(),
   bare: Map<string, boolean> = new Map(),
-  views: { view: string; status: string }[] = [],
+  views: { view: string; status: string; at?: ts.Node }[] = [],
   action?: string,
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
@@ -1150,8 +1154,9 @@ function findRenders(
   let format: string | undefined;
   const statuses = (node: ts.Expression): string[] => {
     const codes = statusCodes(checker, node);
-    if (codes.includes(INVALID)) {
-      warnings.push(`${where}: status ${node.getText()} is not a known status code`);
+    const warning = `${where}: status ${node.getText()} is not a known status code`;
+    if (codes.includes(INVALID) && !warnings.includes(warning)) {
+      warnings.push(warning);
     }
     return [...new Set(codes.map((code) => (code === INVALID ? "default" : code)))];
   };
@@ -1216,8 +1221,7 @@ function findRenders(
         : option(first, "status");
       if (view && ts.isStringLiteralLike(view)) {
         for (const status of given === undefined ? ["200"] : statuses(given)) {
-          sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
-          views.push({ view: view.text.replace(/^:/, ""), status });
+          views.push({ view: view.text.replace(/^:/, ""), status, at: site ?? node });
         }
       }
     }
