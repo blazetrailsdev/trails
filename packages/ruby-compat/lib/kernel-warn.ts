@@ -1,5 +1,8 @@
 import { ArgumentError } from "./argument-error.js";
 import { stderr } from "./process-adapter.js";
+import { rbBuiltinClassName } from "./object.js";
+import { isSymbol, symbolToS } from "./symbol.js";
+import { TypeError } from "./type-error.js";
 import { verbose } from "./verbose.js";
 
 const WARNING_CATEGORIES: Record<string, boolean> = {
@@ -38,9 +41,7 @@ export function warn(
     location = /(?:\(|at )(?:file:\/\/)?([^()\s]+):(\d+):\d+\)?$/.exec(frame.trim());
   }
   if (category != null) {
-    if (!Object.hasOwn(WARNING_CATEGORIES, category))
-      throw new ArgumentError(`unknown category: ${category}`);
-    if (!WARNING_CATEGORIES[category]) return;
+    if (!WARNING_CATEGORIES[rbWarningCategoryFromName(category)]) return;
   }
   const str =
     uplevel == null
@@ -54,15 +55,29 @@ export function warn(
 }
 
 /**
+ * `rb_warning_category_from_name` (`vendor/ruby/v3.3.11/error.c:168-178`): the
+ * category a Symbol names, raising with the Symbol's name for an unknown one.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbWarningCategoryFromName(category: string): string {
+  if (!isSymbol(category)) {
+    throw new TypeError(`wrong argument type ${rbBuiltinClassName(category)} (expected Symbol)`);
+  }
+  if (!Object.hasOwn(WARNING_CATEGORIES, category)) {
+    throw new ArgumentError(`unknown category: ${symbolToS(category)}`);
+  }
+  return category;
+}
+
+/**
  * `Warning.[]` (`vendor/ruby/v3.3.11/error.c:226-230` `rb_warning_s_aref`): whether
  * `category` is enabled.
  *
  * @noRailsEquivalent PERMANENT
  */
 export function rbWarningSAref(category: string): boolean {
-  if (!Object.hasOwn(WARNING_CATEGORIES, category))
-    throw new ArgumentError(`unknown category: ${category}`);
-  return WARNING_CATEGORIES[category];
+  return WARNING_CATEGORIES[rbWarningCategoryFromName(category)];
 }
 
 /**
@@ -72,8 +87,6 @@ export function rbWarningSAref(category: string): boolean {
  * @noRailsEquivalent PERMANENT
  */
 export function rbWarningSAset<T>(category: string, flag: T): T {
-  if (!Object.hasOwn(WARNING_CATEGORIES, category))
-    throw new ArgumentError(`unknown category: ${category}`);
-  WARNING_CATEGORIES[category] = flag != null && flag !== false;
+  WARNING_CATEGORIES[rbWarningCategoryFromName(category)] = flag != null && flag !== false;
   return flag;
 }

@@ -1880,6 +1880,10 @@ importers:
         version: link:../vitest-matchers
 
   packages/ruby-compat:
+    devDependencies:
+      '@types/node':
+        specifier: 25.3.5
+        version: 25.3.5
     optionalDependencies:
       yaml:
         specifier: ^2.8.3
