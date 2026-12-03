@@ -36,7 +36,7 @@ addEventListener("message", (event: MessageEvent) => {
         {
           type: "host:image",
           app: "browser-sqlite",
-          starters: { "browser-sqlite": "Browser SQLite" },
+          starters: {},
           legacy: { files, meta: { name: "browser-sqlite" } },
           db,
           cookies,

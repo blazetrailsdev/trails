@@ -284,10 +284,10 @@ async function open(
   starters = names;
   await withApps((apps) => {
     if (apps.selectValue("SELECT 1 FROM apps WHERE id = ?", [app])) return;
-    if (!(app in starters)) throw new Error(`there is no app named ${app}`);
+    if (!(app in starters) && !legacy) throw new Error(`there is no app named ${app}`);
     apps.exec({
       sql: "INSERT INTO apps VALUES (?, ?, ?, NULL, ?)",
-      bind: [app, starters[app], app, Date.now()],
+      bind: [app, starters[app] ?? legacy?.meta.name ?? app, app, Date.now()],
     });
   });
   current = app;

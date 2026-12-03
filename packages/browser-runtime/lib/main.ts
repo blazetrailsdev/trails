@@ -114,7 +114,11 @@ function load<T>(promise: Promise<T>): Promise<T> {
 status("Loading SQLite…");
 const { appsClient, openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
 const image = await load(import("./app-image.ts"));
-const starter = image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href);
+const starter = image.starterUrl(
+  files.app,
+  new URL(import.meta.env.BASE_URL, location.href).href,
+  files.starters,
+);
 const { sqlite, storage } = await load(
   openSqlite(
     files.app,

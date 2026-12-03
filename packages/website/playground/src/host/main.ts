@@ -14,7 +14,7 @@ const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem
 const example =
   requested && /^[\w-]+$/.test(requested)
     ? requested
-    : savedExample && savedExample in EXAMPLES
+    : savedExample && /^[\w-]+$/.test(savedExample)
       ? savedExample
       : "blog";
 const FILES_KEY = `trails-browser:${example}:files`;
@@ -101,6 +101,7 @@ const tabId = crypto.randomUUID().slice(0, 8);
 let files: Record<string, string> = {};
 let pending: Record<string, string | null> = {};
 let inflight: Record<string, string | null> = {};
+let mirrored = false;
 const waitingForRuntime: (() => void)[] = [];
 let listening = false;
 let writes: Promise<unknown> = Promise.resolve();
@@ -804,7 +805,8 @@ addEventListener("message", (event: MessageEvent) => {
           type: "host:image",
           app: example,
           tmp,
-          legacy: document.body.dataset.storage === "memory" ? { meta: {}, files } : legacy,
+          legacy:
+            document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
           starters: Object.fromEntries(Object.entries(EXAMPLES).map(([id, e]) => [id, e.title])),
           db: memoryDb,
           reset: resetDb,
@@ -849,6 +851,7 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "files":
       listening = true;
+      mirrored = true;
       mirror(data.files!);
       if (checker) checkTypes();
       {
@@ -885,6 +888,10 @@ addEventListener("message", (event: MessageEvent) => {
       answers.delete(data.id!);
       break;
     case "boot-failed":
+      if (waitingForRuntime.length && !listening) {
+        waitingForRuntime.length = 0;
+        log("warn", "The app did not start, so Fork or Export was not run. Fix it and try again.");
+      }
       if (data.text?.includes("there is no app named")) return switchTo("blog");
       $("overlay-text").textContent = data.text ?? "";
       overlay.hidden = false;
