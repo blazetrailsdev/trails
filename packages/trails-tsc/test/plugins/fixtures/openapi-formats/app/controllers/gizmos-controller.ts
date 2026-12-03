@@ -5,13 +5,14 @@ interface Gizmo {
 
 interface Collector {
   html(block: () => void): void;
-  json(block: () => void): void;
+  json(block?: () => void): void;
 }
 
 export class GizmosController {
   declare render: {
     <J>(options: { json?: J; html?: string; status?: string | number }): void;
     (template: string): void;
+    (options: { action: string }): void;
   };
   declare redirectTo: (url: string, options?: { status?: string | number }) => void;
   declare respondTo: (block: (format: Collector) => void) => void;
@@ -27,11 +28,16 @@ export class GizmosController {
   update(): void {
     this.respondTo((format) => {
       format.html(() => this.render({ html: "<p>bad</p>", status: ":unprocessable_content" }));
-      format.json(() => this.render("show"));
+      format.json(() => this.render({ action: ":show" }));
     });
   }
 
   show(): void {}
 
-  index(): void {}
+  destroy(): void {
+    this.respondTo((format) => {
+      format.html(() => this.redirectTo("/gizmos"));
+      format.json();
+    });
+  }
 }

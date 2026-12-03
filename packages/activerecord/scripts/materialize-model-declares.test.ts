@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { virtualize } from "../../activerecord-cli/lib/type-virtualization/virtualize.js";
+import { tsApi } from "../../activerecord-cli/lib/type-virtualization/ts-api.js";
 import {
   INLINE_IMPORT_RE,
+  collectScopeSources,
   disableDeclarationMerging,
   hoistInlineImports,
 } from "./materialize-model-declares.js";
@@ -50,5 +53,25 @@ describe("disableDeclarationMerging", () => {
       "// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging\nexport class Dev",
     );
     expect(disableDeclarationMerging(once)).toBe(once);
+  });
+});
+
+describe("materialized polymorphic reader", () => {
+  it("names activerecord's Base when the file imports an app Base", () => {
+    const source = [
+      `import { Base } from "./app-base.js";`,
+      ``,
+      `export class Picture extends Base {`,
+      `  static {`,
+      `    this.belongsTo("imageable", { polymorphic: true });`,
+      `  }`,
+      `}`,
+      ``,
+    ].join("\n");
+    const file = "/x/picture.ts";
+    const { text: virtualized } = virtualize(source, file, { isModelClass: () => true });
+    const sf = tsApi().createSourceFile(file, source);
+    const { text } = hoistInlineImports(virtualized, collectScopeSources(sf), "/x");
+    expect(text).toContain(`get imageable(): import("@blazetrails/activerecord").Base | null`);
   });
 });

@@ -185,9 +185,9 @@ export function openapiDocument(
     const bare = new Map<string, boolean>();
     const views: string[] = [];
     const renders = method
-      ? findRenders(checker, method, where, warnings, sites, bare, views)
+      ? findRenders(checker, method, where, warnings, sites, bare, views, action)
       : new Map<string, Render[]>();
-    if (method && renders.size === 0 && bare.size === 0 && views.length === 0) views.push(action);
+    if (renders.size === 0 && bare.size === 0 && views.length === 0) views.push(action);
     const jbuilder = views
       .map((view) => `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`)
       .filter((view) => templates.has(view));
@@ -1137,6 +1137,7 @@ function findRenders(
   sites: Map<string, ts.Node[]> = new Map(),
   bare: Map<string, boolean> = new Map(),
   views: string[] = [],
+  action?: string,
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
   const helpers = new Set<ts.FunctionLikeDeclaration>([method]);
@@ -1168,8 +1169,11 @@ function findRenders(
       for (const block of node.arguments) {
         if (!ts.isArrowFunction(block) && !ts.isFunctionExpression(block)) continue;
         const [collector] = block.parameters;
-        if (collector && ts.isIdentifier(collector.name)) formats.add(collector.name.text);
+        const name = collector && ts.isIdentifier(collector.name) ? collector.name.text : undefined;
+        const scoped = name !== undefined && !formats.has(name);
+        if (scoped) formats.add(name);
         if (block.body) visit(block.body);
+        if (scoped) formats.delete(name);
       }
       return;
     }
@@ -1181,6 +1185,12 @@ function findRenders(
     ) {
       const outer = format;
       format = node.expression.name.text;
+      if (
+        node.arguments.length === 0 &&
+        action !== undefined &&
+        (format === "json" || format === "any")
+      )
+        views.push(action);
       ts.forEachChild(node, visit);
       format = outer;
       return;
@@ -1191,10 +1201,13 @@ function findRenders(
       node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
       node.expression.name.text === "render" &&
       node.arguments.length > 0 &&
-      ts.isStringLiteralLike(node.arguments[0]) &&
       (format === undefined || format === "json" || format === "any")
     ) {
-      views.push(node.arguments[0].text);
+      const [first] = node.arguments;
+      const view = ts.isStringLiteralLike(first)
+        ? first
+        : (option(first, "template") ?? option(first, "action"));
+      if (view && ts.isStringLiteralLike(view)) views.push(view.text.replace(/^:/, ""));
     }
     if (
       ts.isCallExpression(node) &&

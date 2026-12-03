@@ -478,7 +478,7 @@ function collectNamesInScope(sf: ts.SourceFile): Set<string> {
   return new Set(collectScopeSources(sf).keys());
 }
 
-function collectScopeSources(sf: ts.SourceFile): Map<string, string | null> {
+export function collectScopeSources(sf: ts.SourceFile): Map<string, string | null> {
   const names = new Map<string, string | null>();
   for (const stmt of sf.statements) {
     if (ts.isImportDeclaration(stmt) && stmt.importClause) {
@@ -487,8 +487,11 @@ function collectScopeSources(sf: ts.SourceFile): Map<string, string | null> {
       if (clause.name) names.set(clause.name.text, null);
       const named = clause.namedBindings;
       if (named && ts.isNamedImports(named))
-        for (const el of named.elements)
-          names.set(el.name.text, (el.propertyName ?? el.name).text === el.name.text ? from : null);
+        for (const el of named.elements) {
+          const imported = (el.propertyName ?? el.name).text;
+          names.set(el.name.text, imported === el.name.text ? from : null);
+          if (from !== null) names.set(`${from}\0${imported}`, el.name.text);
+        }
       else if (named && ts.isNamespaceImport(named)) names.set(named.name.text, null);
       continue;
     }
@@ -529,6 +532,8 @@ export function hoistInlineImports(
   const bySpecifier = new Map<string, Set<string>>();
   const rewritten = text.replace(INLINE_IMPORT_RE, (match, mod: string, sym: string) => {
     const specifier = builtinSpecifierFor(sym, fileDir) ?? mod;
+    const local = inScope.get(`${specifier}\0${sym}`) ?? inScope.get(`${mod}\0${sym}`);
+    if (local) return local;
     if (inScope.has(sym)) {
       const from = inScope.get(sym);
       if (from !== specifier && from !== mod) return match;
@@ -539,12 +544,31 @@ export function hoistInlineImports(
     }
     return sym;
   });
-  const importLines = [...bySpecifier]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(
-      ([specifier, syms]) => `import type { ${[...syms].sort().join(", ")} } from "${specifier}";`,
-    );
-  return { text: rewritten, importLines };
+  let merged = rewritten;
+  const importLines: string[] = [];
+  for (const [specifier, syms] of [...bySpecifier].sort(([a], [b]) => a.localeCompare(b))) {
+    const sorted = [...syms].sort();
+    const existing = new RegExp(
+      `^import (type )?\\{([^}]*)\\} from "${specifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}";$`,
+      "m",
+    ).exec(merged);
+    if (existing) {
+      const added = sorted.map((sym) => (existing[1] ? sym : `type ${sym}`));
+      const members = [
+        ...existing[2]
+          .split(",")
+          .map((m) => m.trim())
+          .filter(Boolean),
+        ...added,
+      ];
+      const line = `import ${existing[1] ?? ""}{ ${members.join(", ")} } from "${specifier}";`;
+      merged =
+        merged.slice(0, existing.index) + line + merged.slice(existing.index + existing[0].length);
+    } else {
+      importLines.push(`import type { ${sorted.join(", ")} } from "${specifier}";`);
+    }
+  }
+  return { text: merged, importLines };
 }
 
 const MERGE_DISABLE = "eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging";
@@ -557,13 +581,14 @@ export function disableDeclarationMerging(text: string): string {
     /^\s*(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(class|interface)\s+([A-Za-z_$][\w$]*)/;
   for (const line of lines) {
     const m = DECL_RE.exec(line);
-    if (m) (m[1] === "class" ? classes : interfaces).add(m[2]);
+    if (m) (m[1] === "class" ? classes : interfaces).add(`${/^\s*/.exec(line)![0]}${m[2]}`);
   }
   const out: string[] = [];
   for (const line of lines) {
     const m = DECL_RE.exec(line);
     const prev = out[out.length - 1] ?? "";
-    if (m && classes.has(m[2]) && interfaces.has(m[2]) && !prev.includes(MERGE_DISABLE)) {
+    const key = m ? `${/^\s*/.exec(line)![0]}${m[2]}` : "";
+    if (m && classes.has(key) && interfaces.has(key) && !prev.includes(MERGE_DISABLE)) {
       out.push(`${/^\s*/.exec(line)![0]}// ${MERGE_DISABLE}`);
     }
     out.push(line);
