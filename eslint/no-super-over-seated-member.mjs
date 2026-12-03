@@ -18,8 +18,9 @@
  * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
  * or `include(K, X)` with `X` an object literal, inline or a `const` in
  * scope. An imported module, a class module or a module instance is not
- * resolved. A superclass in the same file that defines or seats the name
- * answers `super` itself and is not reported.
+ * resolved. A superclass in the same file whose method or accessor defines
+ * the name, or that seats it, answers `super` and is not reported; one in
+ * another file is not read, so a `super` it would answer is still reported.
  */
 
 function camelize(attr) {
@@ -183,7 +184,7 @@ const rule = {
         const own = parent.body.body.some(
           (el) =>
             !el.static &&
-            (el.type === "MethodDefinition" || el.type === "PropertyDefinition") &&
+            el.type === "MethodDefinition" &&
             !el.computed &&
             el.key.type === "Identifier" &&
             el.key.name === name,

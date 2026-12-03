@@ -50,6 +50,14 @@ tester.run("no-super-over-seated-member", rule, {
   ],
   invalid: [
     {
+      code: `class Base extends Model { declare password: string; }
+             class User extends Base {
+               static { hasSecurePassword.call(this, "password"); }
+               set password(v) { super.password = v; }
+             }`,
+      errors: [{ messageId: "seated", data: { name: "password", by: "hasSecurePassword" } }],
+    },
+    {
       code: `class User extends Base {
                static { this.hasSecurePassword(undefined, { resetToken: false }); }
                set password(v) { super.password = v; }
