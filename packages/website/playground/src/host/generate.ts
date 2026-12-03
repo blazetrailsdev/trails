@@ -135,7 +135,7 @@ export function installGenerate(
       }),
     );
     if (focused == null) return;
-    for (const b of list.querySelectorAll("button")) if (b.textContent === focused) b.focus();
+    ([...list.querySelectorAll("button")].find((b) => b.textContent === focused) ?? search).focus();
   };
 
   search.addEventListener("input", render);
