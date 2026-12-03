@@ -1799,6 +1799,24 @@
       "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod"
     }
   },
+  "useragent": {
+    "rows": 11,
+    "excluded": ["user-agent.ts::UserAgent"],
+    "unwalked": [],
+    "residue": {
+      "browsers.ts::Browsers": "UserAgent::Browsers",
+      "browsers/base.ts::Base": "UserAgent::Browsers::Base",
+      "browsers/chrome.ts::Chrome": "UserAgent::Browsers::Chrome",
+      "browsers/edge.ts::Edge": "UserAgent::Browsers::Edge",
+      "browsers/gecko.ts::Gecko": "UserAgent::Browsers::Gecko",
+      "browsers/internet-explorer.ts::InternetExplorer": "UserAgent::Browsers::InternetExplorer",
+      "browsers/opera.ts::Opera": "UserAgent::Browsers::Opera",
+      "browsers/webkit.ts::Webkit": "UserAgent::Browsers::Webkit",
+      "comparable.ts::Comparable": "UserAgent::Comparable",
+      "operating-systems.ts::OperatingSystems": "UserAgent::OperatingSystems",
+      "version.ts::Version": "UserAgent::Version"
+    }
+  },
   "vite-assets": {
     "rows": 12,
     "excluded": ["vite-assets.ts::ViteAssets"],

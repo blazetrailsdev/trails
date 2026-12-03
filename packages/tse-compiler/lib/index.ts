@@ -5,6 +5,8 @@ export {
   emitSteps,
   ARROW_BLOCK_RE,
   BLOCK_CLOSE_RE,
+  BLOCK_MARK,
+  BLOCK_MARK_SYMBOL,
   awaitFlowReads,
   FUNCTION_BLOCK_RE,
   netBraceDepth,

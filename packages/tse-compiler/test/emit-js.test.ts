@@ -57,9 +57,9 @@ describe("compileJs", () => {
         "<% items.forEach((i) => { %><%= cache(i, () => { %>baz<% }) %><% }) %>",
       { async: true },
     );
-    expect(code).toContain("_ob.append(await ( cache((a), { b: (1) }, async () => {");
-    expect(code).toContain("}) ));");
-    expect(code).toContain("_ob.append( cache(i, () => {");
+    expect(code).toContain("_ob.append(await ( cache((a), { b: (1) }, _tseBlock(async () => {");
+    expect(code).toContain("}) )));");
+    expect(code).toContain("_ob.append( cache(i, _tseBlock(() => {");
     expect(
       () =>
         new Function(`return async function () { ${code.replace(/^export default /, "return ")} }`),
@@ -72,7 +72,7 @@ describe("compileJs", () => {
         "<% items.forEach((i) => { %><%= i %><% }) %><% }) %>",
       { async: true },
     );
-    expect(code).toContain("_ob.append(await ( formWith({}, async (f) => {");
+    expect(code).toContain("_ob.append(await ( formWith({}, _tseBlock(async (f) => {");
     expect(code).toContain('context.outputBuffer.append(await ( render("p") ));');
     expect(code).toContain("context.outputBuffer.append(await ( (await yield) ));");
     expect(code).toContain("context.outputBuffer.append( i );");
@@ -80,14 +80,14 @@ describe("compileJs", () => {
 
   it("makes an awaited block-expr arrow async once, whatever its parameter list", () => {
     const code = (src: string) => compileJs(src, { async: true }).code;
-    expect(code("<%= f(async abc => { %>x<% }) %>")).toContain("f(async abc => {");
-    expect(code("<%= f(async (a) => { %>x<% }) %>")).toContain("f(async (a) => {");
-    expect(code("<%= f(abc => { %>x<% }) %>")).toContain("f(async abc => {");
+    expect(code("<%= f(async abc => { %>x<% }) %>")).toContain("f(_tseBlock(async abc => {");
+    expect(code("<%= f(async (a) => { %>x<% }) %>")).toContain("f(_tseBlock(async (a) => {");
+    expect(code("<%= f(abc => { %>x<% }) %>")).toContain("f(_tseBlock(async abc => {");
     const defaults = code(
       "<%= f((a = g()) => { %><%= a %><% }) %><%= f(({ x } = h()) => { %>y<% }) %>",
     );
-    expect(defaults).toContain("f(async (a = g()) => {");
-    expect(defaults).toContain("f(async ({ x } = h()) => {");
+    expect(defaults).toContain("f(_tseBlock(async (a = g()) => {");
+    expect(defaults).toContain("f(_tseBlock(async ({ x } = h()) => {");
     expect(
       () =>
         new Function(
@@ -176,9 +176,10 @@ describe("compileJs", () => {
     expect(code).toBe(
       [
         "export default function render(context, locals) { const _ob = context.outputBuffer;" +
-          " _ob.append( forEach(items, (item) => { " +
+          ' const _tseBlock = (fn) => Object.assign(fn, { [Symbol.for("@blazetrails/ruby-compat:block")]: true });' +
+          " _ob.append( forEach(items, _tseBlock((item) => { " +
           ' context.outputBuffer.safeAppend("<li>"); context.outputBuffer.append( item );' +
-          ' context.outputBuffer.safeAppend("</li>");  }) );',
+          ' context.outputBuffer.safeAppend("</li>");  }) ));',
         "return _ob;",
         "}",
         "",
@@ -189,33 +190,33 @@ describe("compileJs", () => {
   it("handles nested block expressions", () => {
     const src = "<%= outer((x) => { %><%= inner((y) => { %><% }) %><% }) %>";
     const { code } = compileJs(src);
-    expect(code).toContain("_ob.append( outer((x) =>");
-    expect(code).toContain("context.outputBuffer.append( inner((y) =>");
-    expect(code.split("}) );")).toHaveLength(3);
+    expect(code).toContain("_ob.append( outer(_tseBlock((x) =>");
+    expect(code).toContain("context.outputBuffer.append( inner(_tseBlock((y) =>");
+    expect(code.split("}) ));")).toHaveLength(3);
   });
 
   it("does not close blockExpr on inner code braces", () => {
     const src = "<%= forEach(items, (item) => { %><% if (x) { %><%= item %><% } %><% }) %>";
     const { code } = compileJs(src);
-    expect(code).toContain("_ob.append( forEach(items, (item) =>");
+    expect(code).toContain("_ob.append( forEach(items, _tseBlock((item) =>");
     expect(code).toContain("if (x) {");
-    expect(code.split("}) );")).toHaveLength(2);
+    expect(code.split("}) ));")).toHaveLength(2);
   });
 
   it("tracks } else { as net-zero brace delta so the blockExpr closer is recognised", () => {
     const src =
       "<%= forEach(items, (item) => { %><% if (x) { %><%= item %><% } else { %><%= other %><% } %><% }) %>";
     const { code } = compileJs(src);
-    expect(code).toContain("_ob.append( forEach(items, (item) =>");
-    expect(code.split("}) );")).toHaveLength(2);
+    expect(code).toContain("_ob.append( forEach(items, _tseBlock((item) =>");
+    expect(code.split("}) ));")).toHaveLength(2);
   });
 
   it("closes correctly when the blockExpr has no wrapping helper call (zero callExpr parens)", () => {
     const src = "<%= (x) => { %><span><%= x %></span><% } %>";
     const { code } = compileJs(src);
-    expect(code).toContain("_ob.append( (x) =>");
+    expect(code).toContain("_ob.append( _tseBlock((x) =>");
     expect(code).not.toContain("context.capture");
-    expect(code).toContain("} );");
+    expect(code).toContain("} ));");
   });
 
   it("throws a clear error for function-form blockExpr (arrow syntax required)", () => {
@@ -233,8 +234,8 @@ describe("compileJs", () => {
   it("respects escapeIgnore for block-expr", () => {
     const src = "<%= fn((x) => { %><% }) %>";
     const { code } = compileJs(src, { escapeIgnore: true });
-    expect(code).toContain("_ob.safeExprAppend( fn((x) =>");
-    expect(code).toContain("}) );");
+    expect(code).toContain("_ob.safeExprAppend( fn(_tseBlock((x) =>");
+    expect(code).toContain("}) ));");
   });
 
   describe("strict locals", () => {

@@ -112,8 +112,8 @@ describe("Delegation.generate", () => {
       greeter = new Greeter();
     }
     Delegation.generate(Person.prototype, ["greet"], { to: "greeter", prefix: true });
-    const p = new Person() as Person & { greeter_greet: () => string };
-    expect(p.greeter_greet()).toBe("hello");
+    const p = new Person() as Person & { greeterGreet: () => string };
+    expect(p.greeterGreet()).toBe("hello");
   });
 
   it("supports custom prefix", () => {
@@ -126,8 +126,8 @@ describe("Delegation.generate", () => {
       greeter = new Greeter();
     }
     Delegation.generate(Person.prototype, ["greet"], { to: "greeter", prefix: "my" });
-    const p = new Person() as Person & { my_greet: () => string };
-    expect(p.my_greet()).toBe("hello");
+    const p = new Person() as Person & { myGreet: () => string };
+    expect(p.myGreet()).toBe("hello");
   });
 
   it("raises NoMethodError when the target does not answer the method", () => {
