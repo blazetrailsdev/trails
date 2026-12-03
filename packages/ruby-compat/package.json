@@ -155,7 +155,6 @@
     "./dist/standard-error.js",
     "./dist/stop-iteration.js",
     "./dist/string-io.js",
-    "./dist/string/case-mapping.js",
     "./dist/string/method-table.js",
     "./dist/struct.js",
     "./dist/symbol.js",
