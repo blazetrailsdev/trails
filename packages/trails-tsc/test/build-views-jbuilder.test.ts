@@ -251,4 +251,21 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  it("binds a turbo_stream render site's locals into an html partial", async () => {
+    const cwd = scratch();
+    try {
+      write(
+        cwd,
+        "app/views/posts/create.turbo_stream.tse",
+        '<%= render({ partial: "posts/item", locals: { count: 1 } }) %>',
+      );
+      write(cwd, "app/views/posts/_item.html.tse", "<%= count %>");
+      await buildViews({ cwd });
+      const shim = fs.readFileSync(path.join(cwd, ".trails/views/posts/_item.html.tse.ts"), "utf8");
+      expect(shim).toMatch(/type ObjectLocals = \{ count: number \};/u);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

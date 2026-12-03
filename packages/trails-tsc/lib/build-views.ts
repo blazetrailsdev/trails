@@ -701,7 +701,8 @@ function bindCheckedTypes(
         if (
           format !== undefined &&
           templateFormat(target.rel) !== undefined &&
-          templateFormat(target.rel) !== format
+          templateFormat(target.rel) !== format &&
+          !(format === "turbo_stream" && templateFormat(target.rel) === "html")
         ) {
           continue;
         }
