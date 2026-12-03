@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 import "@blazetrails/activesupport/node";
-import { Handler } from "@blazetrails/rackup";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { SystemExit, rbArgv, setExitCode, trap } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { AppLoader } from "./app-loader.js";
-import { HELP_MAPPINGS, invoke } from "./command.js";
 
 AppLoader.execApp();
 
@@ -13,6 +11,8 @@ trap("INT", () => {
   STDOUT.puts();
   exit(1);
 });
+
+const { HELP_MAPPINGS, invoke } = await import("./command.js");
 
 try {
   const first = rbArgv()[0];
@@ -29,6 +29,8 @@ try {
   if (!(error instanceof SystemExit)) throw error;
   setExitCode(error.status);
 }
+
+const { Handler } = await import("@blazetrails/rackup");
 
 /** @inventedArm if — CONVERGEABLE node-handler-run-blocks-while-serving */
 if (Handler.Node?.server == null) exit();

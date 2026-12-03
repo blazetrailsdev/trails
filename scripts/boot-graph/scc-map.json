@@ -1537,6 +1537,10 @@
       "module": "rb-equal.js",
       "scc": 0
     },
+    "rbExecArgv": {
+      "module": "process-adapter.js",
+      "scc": 0
+    },
     "rbFArray": {
       "module": "array.js",
       "scc": 0
