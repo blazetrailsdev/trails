@@ -2249,7 +2249,10 @@ function rbObjAlloc(obj: object, proto: object | null): object {
   return Object.create(proto);
 }
 
-/** @perf 3x — PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
