@@ -2738,6 +2738,48 @@ describe("Module#include of a module that is an instance of a plain class", () =
     expect(rbObjInstanceVariables(object)).toEqual(["@terms"]);
   });
 
+  it("an includer's instances carry the ivars of the members it copies from a module's ancestors", () => {
+    const parent = {};
+    rbModAttrReader({ prototype: parent }, "terms");
+    class Host extends Base {}
+    include(Host, Object.create(parent) as object);
+    const host = new Host() as Host & { terms: unknown; _terms?: unknown };
+    rbObjIvarSet(host, "@terms", "1");
+    expect(host._terms).toBe("1");
+    expect(host.terms).toBe("1");
+
+    const object: { terms?: unknown; _terms?: unknown } = {};
+    extend(object, Object.create(parent) as object);
+    rbObjIvarSet(object, "@terms", "2");
+    expect(object._terms).toBe("2");
+    expect(object.terms).toBe("2");
+  });
+
+  it("an includer does not carry the ivars of a module's class, whose accessors it does not copy", () => {
+    class Readers {}
+    rbModAttrReader(Readers, "terms");
+    class Host extends Base {}
+    include(Host, new Readers());
+    const host = new Host() as Host & { terms?: unknown; _terms?: unknown };
+    rbObjIvarSet(host, "@terms", "1");
+    expect(host._terms).toBeUndefined();
+    expect(host.terms).toBe("1");
+  });
+
+  it("an object extended with a plain class does not carry its prototype's ivars", () => {
+    class Statics {
+      static greet(): string {
+        return "hi";
+      }
+    }
+    rbModAttrReader(Statics, "terms");
+    const object: { terms?: unknown; _terms?: unknown } = {};
+    extend(object, Statics);
+    rbObjIvarSet(object, "@terms", "3");
+    expect(object._terms).toBeUndefined();
+    expect(object.terms).toBe("3");
+  });
+
   it("an extended object carries the ivars of a class module its module included", () => {
     class Nested {
       static readonly [classModule] = true;

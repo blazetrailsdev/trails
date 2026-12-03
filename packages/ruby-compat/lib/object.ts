@@ -2184,12 +2184,23 @@ export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: s
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export function rbIvarDeclarationsCopy(dest: object, mod: object): void {
-  const declared = ivarFields.get(mod);
-  if (declared === undefined) return;
-  let table = ivarFields.get(dest);
-  if (!table) ivarFields.set(dest, (table = new Map()));
-  for (const [iv, field] of declared) if (!table.has(iv)) table.set(iv, field);
+export function rbIvarDeclarationsCopy(dest: object, mod: object, ancestors = false): void {
+  for (
+    let ancestor: object | null = mod;
+    ancestor && ancestor !== Object.prototype;
+    ancestor = ancestors ? (Object.getPrototypeOf(ancestor) as object | null) : null
+  ) {
+    const declared = ivarFields.get(ancestor);
+    if (declared === undefined) continue;
+    let table = ivarFields.get(dest);
+    if (!table) ivarFields.set(dest, (table = new Map()));
+    for (const [iv, field] of declared) {
+      if (table.has(iv)) continue;
+      if (ancestors && !Object.getOwnPropertyDescriptor(ancestor, iv.slice(1))?.enumerable)
+        continue;
+      table.set(iv, field);
+    }
+  }
 }
 
 function ivarField(obj: object, id: string): string {

@@ -1633,7 +1633,8 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
-  rbIvarDeclarationsCopy(klass.prototype, typeof mod === "function" ? mod.prototype : mod);
+  if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
+  else rbIvarDeclarationsCopy(klass.prototype, mod, true);
   const descriptors: PropertyDescriptorMap = {};
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
@@ -2460,7 +2461,11 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
   const isClassModule = typeof mod === "function" && (mod as AnyClass).prototype;
-  rbIvarDeclarationsCopy(klass, isClassModule ? ((mod as AnyClass).prototype as object) : mod);
+  if (isClassModule && Object.hasOwn(mod, classModule)) {
+    rbIvarDeclarationsCopy(klass, (mod as AnyClass).prototype as object);
+  } else {
+    rbIvarDeclarationsCopy(klass, mod, !isClassModule);
+  }
   const owners = new Map<string, object>();
   if (isClassModule && Object.hasOwn(mod, classModule)) {
     const proto = (mod as AnyClass).prototype as object;
