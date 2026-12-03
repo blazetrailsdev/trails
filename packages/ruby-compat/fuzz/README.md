@@ -44,7 +44,9 @@ export default defineSpec({
 `rbSetup` runs Ruby code before the lambda is built, for example
 `require "bigdecimal"`. `count` sets the spec's default number of cases.
 
-Generators: `gen.string({ charset, maxLen })`, `int({ min, max })`, `float()`,
+Generators: `gen.string({ charset, maxLen })` (`charset` is `ascii`, `alpha`,
+`digits`, `unicode`, a short list of known-tricky characters, or `any`, random
+code points across every plane), `int({ min, max })`, `float()`,
 `bool()`, `nil()`, `sym()`, `constant(...)`, `oneOf(...)`, `array(g)`,
 `hash(k, v)`, `any()`. Each generator has a list of edge cases (blank and
 Unicode-whitespace strings, case-mapping oddities like `ǅ` and `ß`, ints at the
