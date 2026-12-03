@@ -35,6 +35,7 @@ export const ENROLLED: readonly string[] = [
   "activesupport",
   "trailties",
   "ruby-compat",
+  "warden",
 ];
 
 export const DIMENSIONS = [

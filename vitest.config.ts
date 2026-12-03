@@ -352,6 +352,8 @@ const alias = {
   "@blazetrails/rack-session": path.resolve(__dirname, "packages/rack-session/lib/index.ts"),
   "@blazetrails/rack-test/": path.resolve(__dirname, "packages/rack-test/lib") + "/",
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
+  "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
+  "@blazetrails/warden": path.resolve(__dirname, "packages/warden/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
   "@blazetrails/rackup": path.resolve(__dirname, "packages/rackup/lib/index.ts"),
   "@blazetrails/rack": path.resolve(__dirname, "packages/rack/lib/index.ts"),

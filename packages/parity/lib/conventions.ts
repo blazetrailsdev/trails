@@ -668,6 +668,7 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Se
   "sqlite3",
   "thor",
   "trailties",
+  "warden",
 ]);
 
 /**
@@ -701,6 +702,7 @@ export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set<stri
   "sqlite3",
   "thor",
   "trailties",
+  "warden",
 ]);
 
 export const SKIP_GROUPS: SkipGroup[] = [

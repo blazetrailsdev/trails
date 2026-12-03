@@ -93,5 +93,9 @@
   "trailties": {
     "total": 0,
     "byFile": {}
+  },
+  "warden": {
+    "total": 0,
+    "byFile": {}
   }
 }
