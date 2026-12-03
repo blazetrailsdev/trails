@@ -1,0 +1,14 @@
+<%= formWith({ model: [book, review] }, (form) => { %>
+  <% if (review.errors.isAny()) { %>
+    <div class="errors"><%= review.errors.fullMessages.join(", ") %></div>
+  <% } %>
+  <div class="field">
+    <%= form.label("rating") %>
+    <%= form.select("rating", [["★★★★★ It was amazing", 5], ["★★★★ Really liked it", 4], ["★★★ Liked it", 3], ["★★ It was ok", 2], ["★ Did not like it", 1]]) %>
+  </div>
+  <div class="field">
+    <%= form.label("body", "Review") %>
+    <%= form.textArea("body", { rows: 4 }) %>
+  </div>
+  <%= form.submit("Post review") %>
+<% }) %>

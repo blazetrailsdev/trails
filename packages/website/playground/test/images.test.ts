@@ -7,13 +7,13 @@ import { starterImages } from "../scripts/images.ts";
 describe("starterImages", () => {
   it("bakes each starter into an app image whose schema names neither image table", async () => {
     const images = await starterImages();
-    expect(Object.keys(images)).toEqual(["images/blog.sqlite", "images/library.sqlite"]);
+    expect(Object.keys(images)).toEqual(["images/blog.sqlite", "images/bookshelf.sqlite"]);
     const fs = getFs();
     const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-test-`);
     try {
       for (const [name, open] of [
         ["blog", "app/controllers/posts-controller.ts"],
-        ["library", "app/models/author.ts"],
+        ["bookshelf", "app/models/book.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);

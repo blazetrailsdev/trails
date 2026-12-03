@@ -1,0 +1,37 @@
+<% contentFor("title", book.title) %>
+<% const author = await book.author; %>
+<% const genre = await book.genre; %>
+<% const shelving = currentReader == null ? null : await currentReader.shelvings.findBy({ book_id: book.id }); %>
+
+<h1><%= book.title %></h1>
+<p class="meta">
+  by <%= linkTo(author.name, author) %> · <%= book.published_year %> · <%= linkTo(genre.name, genre) %>
+  <% if (book.reviews_count > 0) { %>
+    · <span class="stars"><%= (book.average_rating ?? 0).toFixed(1) %> ★</span> from <%= pluralize(book.reviews_count, "review") %>
+  <% } %>
+</p>
+
+<%= simpleFormat(book.description ?? "") %>
+
+<ul class="chips">
+  <% for (const tag of await book.tags.order("name").toArray()) { %>
+    <li><%= linkTo(`#${tag.name}`, tag) %></li>
+  <% } %>
+</ul>
+
+<div class="actions">
+  <%= linkTo("Read it free on Project Gutenberg", book.gutenbergUrl(), { target: "_blank", rel: "noopener" }) %>
+</div>
+
+<h2>Your shelves</h2>
+<%= render("shelvings/buttons", { book, shelving }) %>
+
+<h2><%= pluralize(book.reviews_count, "review") %></h2>
+<%= render({ partial: "reviews/review", collection: await book.reviews.includes("reader").order({ created_at: "desc" }).toArray() }) %>
+
+<h2>Write a review</h2>
+<% if (currentReader == null) { %>
+  <p class="empty">Choose who you are reading as in the menu above, or <%= linkTo("join as a new reader", newReaderPath()) %>.</p>
+<% } else { %>
+  <%= render("reviews/form", { book, review }) %>
+<% } %>

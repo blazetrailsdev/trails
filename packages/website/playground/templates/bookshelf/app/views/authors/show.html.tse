@@ -1,0 +1,8 @@
+<% contentFor("title", author.name) %>
+
+<h1><%= author.name %></h1>
+<p class="meta"><%= author.born %>–<%= author.died %> · <%= pluralize(author.books_count, "book") %></p>
+
+<div class="grid">
+  <%= render({ partial: "books/book", collection: await author.books.includes("author").order("published_year").toArray() }) %>
+</div>

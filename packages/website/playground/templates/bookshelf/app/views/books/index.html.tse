@@ -1,0 +1,25 @@
+<% contentFor("title", query === "" ? "Public domain books" : `Search: ${query}`) %>
+
+<h1><%= query === "" ? "Public domain books" : `Results for “${query}”` %></h1>
+
+<%= formWith({ url: booksPath(), method: "get", class: "search" }, (form) => { %>
+  <%= form.searchField("q", { value: query, placeholder: "Search titles and authors" }) %>
+  <%= form.submit("Search", { name: null }) %>
+<% }) %>
+
+<% if (topRated.length > 0) { %>
+  <h2>Top rated</h2>
+  <ol>
+    <% for (const book of topRated) { %>
+      <li><%= linkTo(book.title, book) %> by <%= book.author.name %> <span class="stars"><%= (book.average_rating ?? 0).toFixed(1) %> ★</span></li>
+    <% } %>
+  </ol>
+  <h2>All books</h2>
+<% } %>
+
+<% if (books.length === 0) { %>
+  <p class="empty">No books match. <%= linkTo("See them all", booksPath()) %>.</p>
+<% } %>
+<div class="grid">
+  <%= render({ partial: "books/book", collection: books }) %>
+</div>

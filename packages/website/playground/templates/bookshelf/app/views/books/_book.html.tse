@@ -1,0 +1,9 @@
+<article class="card" id="<%= domId(book) %>">
+  <h3><%= linkTo(book.title, book) %></h3>
+  <div class="meta">
+    <%= linkTo(book.author.name, book.author) %> · <%= book.published_year %>
+    <% if (book.reviews_count > 0) { %>
+      · <span class="stars"><%= "★".repeat(Math.round(book.average_rating ?? 0)) %></span> <%= pluralize(book.reviews_count, "review") %>
+    <% } %>
+  </div>
+</article>

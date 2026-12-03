@@ -1,0 +1,10 @@
+<article class="card" id="<%= domId(review) %>">
+  <h3><span class="stars"><%= review.stars() %></span> <%= linkTo(review.reader.name, review.reader) %></h3>
+  <%= simpleFormat(review.body ?? "") %>
+  <div class="meta">
+    <%= timeAgoInWords(review.created_at) %> ago
+    <% if (review.reader_id === currentReader?.id) { %>
+      · <%= buttonTo("Delete", bookReviewPath(review.book_id, review), { method: "delete" }) %>
+    <% } %>
+  </div>
+</article>

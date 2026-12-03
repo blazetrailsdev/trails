@@ -20,7 +20,7 @@
     "playground:templates": "pnpm --filter @blazetrails/trailties run build:templates",
     "playground:dev": "pnpm run playground:templates && cd playground && vite",
     "playground:smoke": "pnpm run playground:templates && cd playground && node scripts/smoke.mjs",
-    "playground:typecheck": "trails-tsc --schema playground/templates/library/db/schema.ts --noEmit -p playground/tsconfig.json"
+    "playground:typecheck": "trails-tsc --schema playground/templates/bookshelf/db/schema.ts --noEmit -p playground/tsconfig.json"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
