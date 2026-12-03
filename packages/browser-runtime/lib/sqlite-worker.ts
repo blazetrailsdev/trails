@@ -97,7 +97,11 @@ let asked = false;
 function answer(): void {
   if (!asked || !sqlite3.capi.sqlite3_get_autocommit(db!)) return;
   asked = false;
-  channel!.postMessage({ type: "bytes", bytes: pool!.exportFile(FILE) });
+  try {
+    channel!.postMessage({ type: "bytes", bytes: pool!.exportFile(FILE) });
+  } catch (e) {
+    console.error("The SQLite worker could not answer another tab:", e);
+  }
 }
 
 async function perform(request: Request): Promise<unknown> {
