@@ -27,6 +27,7 @@ const COMPLETE_TRANS = [
  * @noRailsEquivalent PERMANENT
  */
 export function statementTail(sql: string): [tail: number, empty: boolean] {
+  if (!sql.includes(";") && /^[ \r\t\n\f]*[A-Za-z_]/.test(sql)) return [sql.length, false];
   let state = 1;
   let empty = true;
   let i = 0;
