@@ -129,6 +129,7 @@ export const NAMING_ENROLLED_PACKAGES: readonly string[] = [
   "rack-session",
   "rack-test",
   "rails-dom-testing",
+  "warden",
 ];
 
 /**

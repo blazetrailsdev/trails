@@ -29,5 +29,6 @@
   "rails-dom-testing": 5,
   "ruby-compat": 795,
   "thor": 42,
+  "warden": 0,
   "zeitwerk": 0
 }

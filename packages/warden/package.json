@@ -1,0 +1,38 @@
+{
+  "name": "@blazetrails/warden",
+  "version": "0.1.0-alpha0.6",
+  "description": "Rack middleware for authentication, mirroring Ruby's warden",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/warden"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/warden#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "dependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "warden",
+      "ref": "v1.2.9",
+      "sha": "3f197cee0511c9b3c940204bab706407170d9611"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

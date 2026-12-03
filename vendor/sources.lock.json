@@ -240,6 +240,10 @@
       "ref": "vite_ruby@3.11.1",
       "sha": "77de9ea2b94044d72622f72d44d392953843a1d7"
     },
+    "warden": {
+      "ref": "v1.2.9",
+      "sha": "3f197cee0511c9b3c940204bab706407170d9611"
+    },
     "web-push": {
       "ref": "v3.1.0",
       "sha": "36cac0ebda049b4179a198aa0e97a1d4615ba2f1"
