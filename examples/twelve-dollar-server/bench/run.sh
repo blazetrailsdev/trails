@@ -11,6 +11,7 @@
 # Needs: a built trails checkout, the challenge repo with seed/make-seed.sh
 # run, k6, jq, curl, and sudo + systemd-run (falls back to taskset).
 set -euo pipefail
+APP_NAME="${APP:-trails}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$(dirname "$HERE")"
 TRAILS="$(cd "$APP/../.." && pwd)"
@@ -22,7 +23,6 @@ DURATION="${DURATION:-2m}"
 RAMP_UP="${RAMP_UP:-10s}"
 PORT="${PORT:-3000}"
 PASS="${PASS:-plain}"
-APP_NAME="${APP:-trails}"
 BASE_URL="http://127.0.0.1:$PORT"
 NCPU="$(nproc)"
 K6_CPUS="1-$((NCPU - 1))"
