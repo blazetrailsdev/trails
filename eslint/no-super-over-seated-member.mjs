@@ -16,12 +16,22 @@
  * `hasSecurePassword.call(K, "<attr>")` or `K.hasSecurePassword("<attr>")` (every member
  * `InstanceMethodsOnActivation` defines,
  * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
- * or `include(K, X)` with `X` an object literal, inline or a `const` in
- * scope. An imported module, a class module or a module instance is not
- * resolved. A superclass in the same file whose method or accessor defines
- * the name, or that seats it, answers `super` and is not reported; one in
- * another file is not read, so a `super` it would answer is still reported.
+ * or `include(K, X)`. With type information, `X`'s members are read from
+ * its type: a plain-object module's own members, a class module's prototype
+ * members, a module instance's members. Without it, only an object literal,
+ * inline or a `const` in scope, is read. A superclass whose method or accessor
+ * defines the name, or that seats it, answers `super` and is not reported;
+ * with type information one declared in another file is read too.
  */
+
+import ts from "typescript-6";
+
+const ANSWERING_KINDS = new Set([
+  ts.SyntaxKind.MethodDeclaration,
+  ts.SyntaxKind.MethodSignature,
+  ts.SyntaxKind.GetAccessor,
+  ts.SyntaxKind.SetAccessor,
+]);
 
 function camelize(attr) {
   return attr
@@ -72,11 +82,27 @@ const rule = {
     schema: [],
   },
   create(context) {
+    const services = context.sourceCode.parserServices;
+    const checker = services?.program?.getTypeChecker() ?? null;
     const classes = new Map();
     const calls = [];
     const supers = [];
 
+    function typedKeys(mod) {
+      let type = services.getTypeAtLocation(mod);
+      if (type.getConstructSignatures().length > 0) {
+        const proto = type.getProperty("prototype");
+        if (!proto) return [];
+        type = checker.getTypeOfSymbol(proto);
+      }
+      return checker
+        .getPropertiesOfType(type)
+        .map((p) => p.getName())
+        .filter((n) => !n.startsWith("__@"));
+    }
+
     function moduleKeys(mod, node) {
+      if (checker && mod) return typedKeys(mod);
       if (mod?.type === "ObjectExpression") return objectKeys(mod);
       if (mod?.type !== "Identifier") return [];
       let scope = context.sourceCode.getScope(node);
@@ -178,7 +204,15 @@ const rule = {
       return null;
     }
 
+    function typedSuperclassAnswers(superClass, name) {
+      const proto = services.getTypeAtLocation(superClass).getProperty("prototype");
+      const member = proto && checker.getTypeOfSymbol(proto).getProperty(name);
+      return (member?.declarations ?? []).some((d) => ANSWERING_KINDS.has(d.kind));
+    }
+
     function superclassAnswers(klass, name) {
+      if (checker && klass.superClass && typedSuperclassAnswers(klass.superClass, name))
+        return true;
       for (let parent = classOf(klass.superClass); parent; parent = classOf(parent.superClass)) {
         if (classes.get(parent)?.has(name)) return true;
         const own = parent.body.body.some(
