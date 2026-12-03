@@ -74,7 +74,7 @@ export class Trailtie {
     if (name !== undefined) writeOwnState(this, "_railtieName", name);
     let existing = readOwnState<string>(this, "_railtieName");
     if (!existing) {
-      existing = generateRailtieName(rbModName(this)!);
+      existing = generateRailtieName(rbModName(this) ?? this.name);
       writeOwnState(this, "_railtieName", existing);
     }
     return existing;
