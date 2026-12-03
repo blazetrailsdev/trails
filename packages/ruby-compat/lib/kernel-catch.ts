@@ -64,7 +64,10 @@ interface RbVmTag {
 }
 
 class VmThrowData {
-  constructor(readonly tag: unknown) {}
+  constructor(
+    readonly tag: unknown,
+    readonly value: unknown = null,
+  ) {}
 }
 
 /**
@@ -120,7 +123,7 @@ function rbThrowObj(tag: unknown, value: unknown): never {
     throw new UncaughtThrowError(tag, value, "uncaught throw %p");
   }
 
-  throw new VmThrowData(tag);
+  throw new VmThrowData(tag, value);
 }
 
 /**
@@ -213,4 +216,49 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
     tt.popped = true;
     _syncTag = outer;
   }
+}
+
+/**
+ * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`) for a
+ * block that usually returns synchronously and may return a thenable. The tag
+ * is pushed as {@link kernelCatchSync} pushes it, with no async-context
+ * frame. A block that returns a thenable keeps its tag findable until the
+ * thenable settles. The thenable's continuations run with no tag on the
+ * stack, so a `throw` from one raises `UncaughtThrowError` as any uncaught
+ * throw does, and a rejection carrying that error with an equal tag resolves
+ * to its value.
+ *
+ * @noRailsEquivalent PERMANENT
+ * @perf 4% — PERMANENT
+ */
+export function kernelCatchSettling<T>(
+  tag: unknown,
+  block: (tag: unknown) => T,
+): T | unknown | Promise<unknown> {
+  const outer = _syncTag;
+  const tt: RbVmTag = { tag, retval: null, prev: outer ?? ecTagSlot().getStore(), popped: false };
+  let val: unknown;
+  _syncTag = tt;
+  try {
+    val = block(tag);
+  } catch (errinfo) {
+    tt.popped = true;
+    if (errinfo instanceof VmThrowData && errinfo.tag === tag) return errinfo.value;
+    throw errinfo;
+  } finally {
+    _syncTag = outer;
+  }
+  if (val !== null && typeof (val as PromiseLike<unknown>)?.then === "function") {
+    return Promise.resolve(val as PromiseLike<unknown>)
+      .finally(() => {
+        tt.popped = true;
+      })
+      .then(undefined, (errinfo: unknown) => {
+        if (errinfo instanceof VmThrowData && errinfo.tag === tag) return errinfo.value;
+        if (errinfo instanceof UncaughtThrowError && errinfo.tag === tag) return errinfo.value;
+        throw errinfo;
+      });
+  }
+  tt.popped = true;
+  return val;
 }
