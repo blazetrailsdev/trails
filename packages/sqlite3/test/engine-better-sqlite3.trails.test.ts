@@ -240,6 +240,11 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     expect(await db.execute("SELECT ?, ?1", ["a"])).toEqual([["a", "a"]]);
   });
 
+  it("binds a zero-padded ?NNN placeholder by its index", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    expect(await db.execute("SELECT ?01", ["a"])).toEqual([["a"]]);
+  });
+
   it("rejects a double-quoted string under strict, as the gem's disable_quirk_mode does", async () => {
     const db = new SQLite3.Database(":memory:", { engine, strict: true });
     await expect(db.execute('SELECT "nope"')).rejects.toThrow(SQLite3.SQLException);

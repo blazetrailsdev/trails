@@ -116,20 +116,53 @@ const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export async function loadSerializedAttributes(
+export function loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
-  seen: Set<object> = new Set(),
-): Promise<void> {
-  if (seen.has(record)) return;
-  seen.add(record);
+  seen?: Set<object>,
+): Promise<void> | void {
   const attributeTypes = (
     record.constructor as { attributeTypes(): Record<string, unknown> | Hash<string, unknown> }
   ).attributeTypes();
-  for (const name of keys(attributeTypes)) {
-    const type = hashAref(attributeTypes, name);
-    const castType = type instanceof EncryptedAttributeType ? type.castType : type;
-    if (!(castType instanceof Serialized)) continue;
-    if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) continue;
+  const associationCache = (record as { _associationCache?: Map<string, { target: unknown }> })
+    ._associationCache;
+  if (!_hasAsyncCapableTypes(attributeTypes) && !associationCache?.size) return;
+  return _loadSerializedAttributes(record, attributeTypes, seen ?? new Set());
+}
+
+/** @perf 20x — PERMANENT */
+export const _asyncCapableTypes = new WeakMap<object, boolean>();
+
+/** @perf 20x — PERMANENT */
+function _asyncCapableType(type: unknown): Serialized | null {
+  const castType = type instanceof EncryptedAttributeType ? type.castType : type;
+  if (!(castType instanceof Serialized)) return null;
+  if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) return null;
+  return castType;
+}
+
+/** @perf 20x — PERMANENT */
+function _hasAsyncCapableTypes(attributeTypes: Record<string, unknown> | Hash<string, unknown>) {
+  let found = _asyncCapableTypes.get(attributeTypes);
+  if (found === undefined) {
+    found = keys(attributeTypes).some(
+      (name) => _asyncCapableType(hashAref(attributeTypes, name)) !== null,
+    );
+    _asyncCapableTypes.set(attributeTypes, found);
+  }
+  return found;
+}
+
+/** @perf 20x — PERMANENT */
+async function _loadSerializedAttributes(
+  record: { _attributes: AttributeSet; constructor: unknown },
+  attributeTypes: Record<string, unknown> | Hash<string, unknown>,
+  seen: Set<object>,
+): Promise<void> {
+  if (seen.has(record)) return;
+  seen.add(record);
+  for (const name of _hasAsyncCapableTypes(attributeTypes) ? keys(attributeTypes) : []) {
+    const castType = _asyncCapableType(hashAref(attributeTypes, name));
+    if (castType === null) continue;
     if (_coderLoadsAsync.get(castType) === false) continue;
     if (!record._attributes.isKey(name)) continue;
 

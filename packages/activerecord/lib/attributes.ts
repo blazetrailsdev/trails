@@ -8,6 +8,7 @@ import {
 import { registerSubclass } from "@blazetrails/activesupport";
 import { block, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { Column } from "./connection-adapters/column.js";
+import { _asyncCapableTypes } from "./type/serialized.js";
 import { lookup as typeLookup, adapterNameFrom } from "./type.js";
 import {
   isSchemaLoaded,
@@ -31,6 +32,7 @@ export interface Attributes {
   _defaultAttributes(): AttributeSet;
 }
 
+/** @inventedArm delete — PERMANENT */
 export function defineAttribute(
   this: AnyClass,
   name: string,
@@ -40,6 +42,7 @@ export function defineAttribute(
   const { default: default_ = NO_DEFAULT_PROVIDED, userProvidedDefault = true } = options;
 
   hashAset(this.attributeTypes(), name, castType);
+  _asyncCapableTypes.delete(this.attributeTypes());
   defineDefaultAttribute.call(this, name, default_, castType, {
     fromUser: userProvidedDefault,
   });

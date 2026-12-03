@@ -13,7 +13,7 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, lockKind, withBusyHandler, type LockKind } from "./busy-handler.js";
-import { bindParameterIndex, bindParameterNames } from "./bind-parameter-index.js";
+import { bindParameterIndex, bindParameterTokens } from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { aggregateOptions, databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -82,7 +82,14 @@ function prepareStatement(
   const reader = stmt.reader;
   const lock = lockKind(sql, reader);
   if (reader) stmt.raw(true).safeIntegers(true);
-  const names = bindParameterNames(sql);
+  const names: (string | null)[] = [];
+  const numbered = new Map<number, string>();
+  for (const [, token, index] of bindParameterTokens(sql)) {
+    while (names.length < index) names.push(null);
+    if (token.startsWith("?")) {
+      if (token !== "?") numbered.set(index, token.slice(1));
+    } else names[index - 1] = token;
+  }
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
   let rows: Iterator<unknown[]> | null = null;
@@ -98,7 +105,7 @@ function prepareStatement(
     Object.assign(params, named);
     Array.from(positional, (v, i) => {
       if (names[i] != null) params[names[i].slice(1)] = v ?? null;
-      else if (bindParameterIndex(sql, `?${i + 1}`) !== 0) params[i + 1] = v ?? null;
+      else if (numbered.has(i + 1)) params[numbered.get(i + 1)!] = v ?? null;
       else args.push(v ?? null);
     });
     for (;;) {
@@ -167,7 +174,7 @@ function prepareStatement(
         return columnIntegers(r.value);
       }, lock),
     isDone: () => done,
-    bindParameterCount: () => bindParameterNames(sql).length,
+    bindParameterCount: () => names.length,
     columnCount: () => (reader ? columns().length : 0),
     columnName: (index) => (reader ? (columns()[index]?.name ?? null) : null),
     columnDecltype: (index) => (reader ? (columns()[index]?.type ?? null) : null),

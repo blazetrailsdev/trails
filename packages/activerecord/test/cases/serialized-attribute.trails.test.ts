@@ -184,4 +184,21 @@ describe("SerializedAttributeTest with an async coder", () => {
     expect(found.content).toBe("once");
     expect(CountingCoder.loads).toBe(1);
   });
+
+  it("loads an async coder's value on a model whose attribute types changed after a load", async () => {
+    class LateAsyncTopic extends Base {
+      declare content: unknown;
+      static {
+        this.tableName = "topics";
+      }
+    }
+    const created = await AsyncCoderTopic.create({ content: new Loaded("late") });
+    await LateAsyncTopic.find(created.id);
+    LateAsyncTopic.defineAttribute("content", AsyncCoderTopic.typeForAttribute("content"));
+
+    const topic = new LateAsyncTopic();
+    topic.content = new Loaded("late");
+    await loadSerializedAttributes(topic);
+    expect(topic.content).toEqual(new Loaded("late"));
+  });
 });
