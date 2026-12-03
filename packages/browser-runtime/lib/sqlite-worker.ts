@@ -4,15 +4,36 @@ import sqlite3InitModule, {
   type SAHPoolUtil,
   type SqlValue,
 } from "@sqlite.org/sqlite-wasm";
-import { fetchImage } from "./app-image.ts";
+import { APPLICATION_ID, fetchImage, inflate, STARTERS, USER_VERSION } from "./app-image.ts";
 import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
 const FILE = "/browser.db";
+const APPS_FILE = "/apps.db";
+const SQLAR =
+  "CREATE TABLE IF NOT EXISTS sqlar(name TEXT PRIMARY KEY, mode INT, mtime INT, sz INT, data BLOB)";
+const META = "CREATE TABLE IF NOT EXISTS trails_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)";
 
 export type Params = unknown[] | Record<string, unknown>;
 export type Shape = "raw" | "object";
+export type Legacy = {
+  db?: Uint8Array;
+  files?: Record<string, string>;
+  meta: Record<string, string>;
+};
+export type App = {
+  id: string;
+  name: string;
+  starter: string;
+  forked_from: string | null;
+  created_at: number;
+};
 export type Request =
-  | { op: "open"; app: string; starter: string | null }
+  | { op: "open"; app: string; starter: string | null; legacy?: Legacy }
+  | { op: "apps" }
+  | { op: "create"; id: string; name: string; starter: string; url: string }
+  | { op: "rename"; id: string; name: string }
+  | { op: "remove"; id: string }
+  | { op: "fork"; id: string; name: string; codeOnly: boolean }
   | { op: "exec"; sql: string }
   | { op: "run"; sql: string; params?: Params; shape: Shape }
   | { op: "prepare"; sql: string }
@@ -33,6 +54,8 @@ let queue: Promise<unknown> = (
 let sqlite3!: Awaited<ReturnType<typeof sqlite3InitModule>>;
 let pool: SAHPoolUtil | null = null;
 let db: Database | null = null;
+let current = "";
+let appsPool: SAHPoolUtil | null = null;
 const statements = new Map<number, PreparedStatement>();
 let nextStatement = 0;
 
@@ -68,13 +91,10 @@ function execute(stmt: PreparedStatement, params: Params | undefined, shape: Sha
   return { rows, changes, lastInsertRowId };
 }
 
-async function installPool(app: string): Promise<SAHPoolUtil> {
+async function retried<T>(fn: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await sqlite3.installOpfsSAHPoolVfs({
-        name: `trails-app-${app}`,
-        directory: `.trails-app-${app}`,
-      });
+      return await fn();
     } catch (e) {
       if (attempt >= 11) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -82,12 +102,175 @@ async function installPool(app: string): Promise<SAHPoolUtil> {
   }
 }
 
-async function open(app: string, starter: string | null): Promise<void> {
+function installPool(app: string): Promise<SAHPoolUtil> {
+  return retried(() =>
+    sqlite3.installOpfsSAHPoolVfs({ name: `trails-app-${app}`, directory: `.trails-app-${app}` }),
+  );
+}
+
+async function withApps<T>(fn: (apps: Database) => T): Promise<T> {
+  const held = appsPool;
+  appsPool = await retried(() =>
+    held
+      ? held.unpauseVfs()
+      : sqlite3.installOpfsSAHPoolVfs({ name: "trails-apps", directory: ".trails-apps" }),
+  );
+  const apps = new appsPool.OpfsSAHPoolDb(APPS_FILE);
+  try {
+    if (!apps.selectValue("SELECT 1 FROM sqlite_master WHERE name = 'apps'")) {
+      apps.exec(
+        "CREATE TABLE apps(id TEXT PRIMARY KEY, name TEXT NOT NULL, starter TEXT NOT NULL, forked_from TEXT, created_at INTEGER NOT NULL)",
+      );
+      for (const [id, name] of Object.entries(STARTERS)) {
+        apps.exec({
+          sql: "INSERT INTO apps VALUES (?, ?, ?, NULL, ?)",
+          bind: [id, name, id, Date.now()],
+        });
+      }
+    }
+    return fn(apps);
+  } finally {
+    apps.close();
+    appsPool.pauseVfs();
+  }
+}
+
+function setMeta(image: Database, meta: Record<string, string>): void {
+  for (const [key, value] of Object.entries(meta)) {
+    image.exec({ sql: "INSERT OR REPLACE INTO trails_meta VALUES (?, ?)", bind: [key, value] });
+  }
+}
+
+const select = (image: Database, sql: string) =>
+  image.exec({ sql, rowMode: "array", returnValue: "resultRows" });
+
+async function moveLegacy(target: SAHPoolUtil, { db: bytes, files, meta }: Legacy): Promise<void> {
+  let rows: SqlValue[][] = [];
+  let metaRows: SqlValue[][] = [];
+  if (bytes) {
+    if (target.getFileNames().includes(FILE)) {
+      const old = new target.OpfsSAHPoolDb(FILE);
+      try {
+        rows = select(old, "SELECT * FROM sqlar");
+        metaRows = select(old, "SELECT * FROM trails_meta");
+      } catch {
+        rows = [];
+      } finally {
+        old.close();
+      }
+    }
+    await target.importDb(FILE, bytes);
+  }
+  const image = new target.OpfsSAHPoolDb(FILE);
+  try {
+    image.transaction(() => {
+      image.exec(`${SQLAR}; ${META}`);
+      for (const bind of rows)
+        image.exec({ sql: "INSERT OR REPLACE INTO sqlar VALUES (?, ?, ?, ?, ?)", bind });
+      for (const bind of metaRows)
+        image.exec({ sql: "INSERT OR REPLACE INTO trails_meta VALUES (?, ?)", bind });
+      if (files) {
+        image.exec("DELETE FROM sqlar");
+        const mtime = Math.floor(Date.now() / 1000);
+        for (const [path, text] of Object.entries(files)) {
+          const data = new TextEncoder().encode(text);
+          image.exec({
+            sql: "INSERT INTO sqlar VALUES (?, ?, ?, ?, ?)",
+            bind: [path.slice(1), 0o100644, mtime, data.length, data],
+          });
+        }
+      }
+      setMeta(image, meta);
+    });
+    image.exec(`PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = ${USER_VERSION}`);
+  } finally {
+    image.close();
+  }
+}
+
+async function sqlarHash(image: Database): Promise<string> {
+  const parts: BlobPart[] = [];
+  const encoder = new TextEncoder();
+  for (const [name, sz, data] of select(image, "SELECT name, sz, data FROM sqlar ORDER BY name")) {
+    let bytes =
+      typeof data === "string"
+        ? encoder.encode(data)
+        : ((data as Uint8Array | null) ?? new Uint8Array());
+    if (bytes.length !== Number(sz)) bytes = await inflate(bytes);
+    parts.push(encoder.encode(String(name)), new Uint8Array([0]), bytes as BlobPart);
+  }
+  const digest = await crypto.subtle.digest("SHA-256", await new Blob(parts).arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function create(id: string, name: string, starter: string, url: string): Promise<void> {
+  const target = await installPool(id);
+  try {
+    const bytes = await fetchImage(url);
+    if (bytes) await target.importDb(FILE, bytes);
+    const image = new target.OpfsSAHPoolDb(FILE);
+    try {
+      setMeta(image, { name });
+    } finally {
+      image.close();
+    }
+  } finally {
+    target.pauseVfs();
+  }
+  await withApps((apps) =>
+    apps.exec({
+      sql: "INSERT INTO apps VALUES (?, ?, ?, NULL, ?)",
+      bind: [id, name, starter, Date.now()],
+    }),
+  );
+}
+
+async function fork(id: string, name: string, codeOnly: boolean): Promise<void> {
+  const bytes = pool!.exportFile(FILE);
+  const hash = await sqlarHash(db!);
+  const target = await installPool(id);
+  try {
+    await target.importDb(FILE, bytes);
+    const image = new target.OpfsSAHPoolDb(FILE);
+    try {
+      setMeta(image, { name, forked_from: current, forked_hash: hash });
+      if (codeOnly) setMeta(image, { seed_pending: "1" });
+    } finally {
+      image.close();
+    }
+  } finally {
+    target.pauseVfs();
+  }
+  await withApps((apps) => {
+    const starter = apps.selectValue("SELECT starter FROM apps WHERE id = ?", [current]) ?? current;
+    apps.exec({
+      sql: "INSERT INTO apps VALUES (?, ?, ?, ?, ?)",
+      bind: [id, name, starter, current, Date.now()],
+    });
+  });
+}
+
+async function remove(id: string): Promise<void> {
+  if (id === current) {
+    for (const stmt of statements.values()) stmt.finalize();
+    statements.clear();
+    db!.close();
+    db = null;
+    await pool!.removeVfs();
+  } else {
+    await (await installPool(id)).removeVfs();
+  }
+  await withApps((apps) => apps.exec({ sql: "DELETE FROM apps WHERE id = ?", bind: [id] }));
+}
+
+async function open(app: string, starter: string | null, legacy?: Legacy): Promise<void> {
+  current = app;
   pool = await installPool(app);
   if (!pool.getFileNames().includes(FILE)) {
     const image = await fetchImage(starter);
     if (image) await pool.importDb(FILE, image);
   }
+  if (legacy) await moveLegacy(pool, legacy);
   db = new pool.OpfsSAHPoolDb(FILE);
   channel = new BroadcastChannel(channelName(app));
   channel.onmessage = (event: MessageEvent) => {
@@ -113,7 +296,30 @@ function answer(): void {
 async function perform(request: Request): Promise<unknown> {
   switch (request.op) {
     case "open":
-      return open(request.app, request.starter);
+      return open(request.app, request.starter, request.legacy);
+    case "apps":
+      return withApps((apps) =>
+        apps.exec({
+          sql: "SELECT * FROM apps ORDER BY created_at",
+          rowMode: "object",
+          returnValue: "resultRows",
+        }),
+      );
+    case "create":
+      return create(request.id, request.name, request.starter, request.url);
+    case "rename":
+      await withApps((apps) =>
+        apps.exec({
+          sql: "UPDATE apps SET name = ? WHERE id = ?",
+          bind: [request.name, request.id],
+        }),
+      );
+      if (request.id === current) setMeta(db!, { name: request.name });
+      return null;
+    case "remove":
+      return remove(request.id);
+    case "fork":
+      return fork(request.id, request.name, request.codeOnly);
     case "exec":
       db!.exec(request.sql);
       return null;

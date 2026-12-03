@@ -364,6 +364,111 @@ try {
   await repl("await Tag.count()", /FROM "tags"\s*0\b/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
+  const answering = (...values) => {
+    const handler = (d) => {
+      d.accept(values.shift());
+      if (!values.length) page.off("dialog", handler);
+    };
+    page.on("dialog", handler);
+  };
+  const reloading = (action) => Promise.all([page.waitForEvent("load"), action()]);
+  const running = () =>
+    page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await repl(
+    `await Post.create({ title: "Kept by a fork", body: "x" }), await Post.count()`,
+    /\b7\b/,
+  );
+  answering("Full fork");
+  await reloading(() => page.locator("#fork-app").click());
+  await running();
+  await see("h1", "Edited posts");
+  await repl("await Post.count()", /FROM "posts"\s*7\b/);
+  console.log("a fork keeps the edit and the rows");
+  await reloading(() => page.locator("#example").selectOption("blog"));
+  await running();
+  answering("Code fork");
+  await reloading(() => page.locator("#fork-code").click());
+  await running();
+  await see("h1", "Edited posts");
+  await repl("await Post.ids()", /\[1, 2, 3, 4, 5, 6\]/);
+  await repl(
+    `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT value FROM trails_meta WHERE key = 'forked_from'")`,
+    /"blog"/,
+  );
+  console.log("a code-only fork keeps the edit and holds the seed rows, ids included");
+  await page.locator("#example option", { hasText: "Full fork" }).waitFor({ state: "attached" });
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#export-app").click(),
+  ]);
+  if (download.suggestedFilename() !== "Code fork.sqlite")
+    throw new Error(`the export is named ${download.suggestedFilename()}`);
+  const exported = Buffer.concat(await Array.fromAsync(await download.createReadStream()));
+  if (
+    exported.subarray(0, 16).toString("latin1") !== "SQLite format 3\0" ||
+    exported.readUInt32BE(68) !== 0x54524c53
+  )
+    throw new Error("the export is not a trails app image");
+  console.log("Export downloads the app as its SQLite file");
+
+  answering("Library copy", "library");
+  await reloading(() => page.locator("#new-app").click());
+  await running();
+  await frame.locator("body", { hasText: "Ursula K. Le Guin" }).waitFor({ timeout: 30_000 });
+  console.log("New app installs a starter into its own pool");
+  page.once("dialog", (d) => d.accept());
+  await reloading(() => page.locator("#delete-app").click());
+  await running();
+  await page.locator("#example option", { hasText: "Blog" }).waitFor({ state: "attached" });
+  if (await page.locator("#example option", { hasText: "Library copy" }).count())
+    throw new Error("the deleted app is still listed");
+  console.log("Delete removes the app from the list");
+  await reloading(() => page.locator("#example").selectOption("blog"));
+  await running();
+
+  await page.evaluate(async () => {
+    const sqlite = document.querySelector("#runtime-holder iframe").contentWindow.__expoSqlite;
+    const db = await sqlite.openDatabaseAsync("browser.db");
+    const rows = await db.getAllAsync("SELECT name, CAST(data AS TEXT) AS text FROM sqlar");
+    const files = Object.fromEntries(
+      rows.map(({ name, text }) => [
+        `/${name}`,
+        text.replace("Edited posts", "Edited posts, moved"),
+      ]),
+    );
+    localStorage.setItem("trails-browser:blog:files", JSON.stringify(files));
+    const bytes = await sqlite.exportDatabase("browser.db");
+    await new Promise((resolve, reject) => {
+      const request = globalThis.indexedDB.open("trails-browser", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("databases");
+      request.onerror = reject;
+      request.onsuccess = () => {
+        const tx = request.result.transaction("databases", "readwrite");
+        tx.objectStore("databases").put(bytes, "blog");
+        tx.oncomplete = resolve;
+      };
+    });
+  });
+  await repl("await (await Post.last()).destroy(), await Post.count()", /\b6\b/);
+  await reloading(() => page.reload());
+  await running();
+  await see("h1", "Edited posts, moved");
+  await repl("await Post.count()", /FROM "posts"\s*7\b/);
+  const left = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const request = globalThis.indexedDB.open("trails-browser", 1);
+        request.onsuccess = () => {
+          const get = request.result.transaction("databases").objectStore("databases").get("blog");
+          get.onsuccess = () =>
+            resolve([localStorage.getItem("trails-browser:blog:files"), get.result ?? null]);
+        };
+      }),
+  );
+  if (left.some((v) => v !== null)) throw new Error("the legacy files or database were kept");
+  console.log("the old localStorage files and IndexedDB database move into the image once");
+
   if (dist && engine === "chromium") {
     await page.waitForFunction(
       async () => {

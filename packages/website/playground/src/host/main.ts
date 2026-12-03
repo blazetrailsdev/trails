@@ -4,7 +4,7 @@ import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
-import { saveDatabase } from "./storage.ts";
+import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -12,7 +12,7 @@ const EXAMPLE_KEY = "trails-browser:example";
 const requested = new URLSearchParams(location.search).get("example");
 const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
 const example =
-  requested && requested in EXAMPLES
+  requested && /^[\w-]+$/.test(requested)
     ? requested
     : savedExample && savedExample in EXAMPLES
       ? savedExample
@@ -37,9 +37,14 @@ type Problem = {
 };
 type Table = { name: string; count: number };
 type Rows = { columns: string[]; values: unknown[][] };
+type App = { id: string; name: string; starter: string };
+
+let apps: App[] = [];
+const appName = () =>
+  apps.find((a) => a.id === example)?.name ?? EXAMPLES[example]?.title ?? example;
 
 function templateFiles(): Record<string, string> {
-  return exampleFiles(example);
+  return exampleFiles(apps.find((a) => a.id === example)?.starter ?? example);
 }
 
 /**
@@ -91,12 +96,21 @@ function stored<T>(key: string, fallback: T): T {
 }
 
 const tabId = crypto.randomUUID().slice(0, 8);
-let files: Record<string, string> = templateFiles();
+/** A read-only mirror of the app's files: the runtime is the image's only writer. */
+let files: Record<string, string> = {};
+let pending: Record<string, string | null> = {};
+let listening = false;
+let writes: Promise<unknown> = Promise.resolve();
+let legacy: {
+  db?: Uint8Array;
+  files?: Record<string, string>;
+  meta: Record<string, string>;
+} | null = null;
 let resetDb = false;
 let memoryDb: Uint8Array | null = null;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
-let current = EXAMPLES[example].open;
+let current = EXAMPLES[example]?.open ?? "/config/routes.ts";
 let session = 0;
 let runtime: HTMLIFrameElement | null = null;
 let problems: Problem[] = [];
@@ -307,16 +321,44 @@ function open(path: string): void {
   renderProblems();
 }
 
-function saveFiles(): void {
-  store(FILES_KEY, JSON.stringify(files));
+/** Sends edits, creates, renames and deletes to the runtime, which writes them into the image. */
+function write(changes: Record<string, string | null>): void {
+  for (const [path, text] of Object.entries(changes)) {
+    if (text === null) delete files[path];
+    else files[path] = text;
+  }
+  pending = { ...pending, ...changes };
+  flushWrites();
+  if (checker) checkTypes();
+}
+
+function flushWrites(): void {
+  if (!listening || !Object.keys(pending).length) return;
+  const batch = pending;
+  pending = {};
+  writes = ask<{ files: Record<string, string> }>("host:write", { files: batch }).then(
+    ({ files: list }) => mirror(list),
+    (e: unknown) => {
+      pending = { ...batch, ...pending };
+      log("warn", `The edit was not saved yet: ${String(e)}`);
+    },
+  );
+}
+
+function mirror(list: Record<string, string>): void {
+  files = { ...list };
+  for (const [path, text] of Object.entries(pending)) {
+    if (text === null) delete files[path];
+    else files[path] = text;
+  }
+  renderTree();
   if (checker) checkTypes();
 }
 
 const hinted = new Set<string>();
 let restartTimer: ReturnType<typeof setTimeout> | undefined;
 function edited(value: string): void {
-  files[current] = value;
-  saveFiles();
+  write({ [current]: value });
   clearTimeout(restartTimer);
   if (current.startsWith("/db/migrate/")) {
     if (hinted.has(current)) return;
@@ -407,8 +449,7 @@ $("new-file").onclick = () => {
     dir === "/db/migrate/" ? `${dir}${version}_create_things.ts` : dir,
   );
   if (!path) return;
-  files[path] = starter(path);
-  saveFiles();
+  write({ [path]: starter(path) });
   open(path);
   code?.focus();
   if (!path.startsWith("/db/migrate/")) restart();
@@ -423,7 +464,7 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
       if (written[path] === null) delete files[path];
       else files[path] = written[path];
     }
-    saveFiles();
+    if (checker) checkTypes();
     const added = paths.filter((p) => written[p] !== null);
     open(
       added.find((p) => p.startsWith("/app/")) ??
@@ -436,9 +477,7 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
 $("rename-file").onclick = () => {
   const path = askPath(`New path for ${current}`, current);
   if (!path) return;
-  files[path] = files[current];
-  delete files[current];
-  saveFiles();
+  write({ [path]: files[current], [current]: null });
   open(path);
   restart();
 };
@@ -448,8 +487,7 @@ $("delete-file").onclick = () => {
     return;
   }
   if (!confirm(`Delete ${current}?`)) return;
-  delete files[current];
-  saveFiles();
+  write({ [current]: null });
   open(Object.keys(files).sort()[0]);
   restart();
 };
@@ -549,8 +587,11 @@ $("reset-db").onclick = () => {
 };
 $("reset-files").onclick = () => {
   if (!confirm("Replace every file with the example app's original?")) return;
-  files = templateFiles();
-  store(FILES_KEY, null);
+  const original = templateFiles();
+  write({
+    ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
+    ...original,
+  });
   open(current in files ? current : Object.keys(files)[0]);
   restart();
 };
@@ -728,6 +769,7 @@ addEventListener("message", (event: MessageEvent) => {
     path?: string;
     problems?: Problem[];
     storage?: string;
+    files?: Record<string, string>;
   };
   switch (data.type) {
     case "runtime:waiting":
@@ -735,7 +777,8 @@ addEventListener("message", (event: MessageEvent) => {
         {
           type: "host:image",
           app: example,
-          files: { ...tmp, ...files },
+          tmp,
+          legacy,
           db: memoryDb,
           reset: resetDb,
           owner,
@@ -777,10 +820,21 @@ addEventListener("message", (event: MessageEvent) => {
       tmp = { ...tmp, [data.path!]: data.text! };
       store(TMP_KEY, JSON.stringify(tmp));
       break;
+    case "files":
+      listening = true;
+      mirror(data.files!);
+      open(current in files ? current : (EXAMPLES[example]?.open ?? Object.keys(files).sort()[0]));
+      flushWrites();
+      if (!apps.length) loadApps();
+      break;
+    case "legacy-moved":
+      legacy = null;
+      localStorage.removeItem(FILES_KEY);
+      saveDatabase(example, null).catch((e: unknown) => log("warn", String(e)));
+      break;
     case "schema":
       if (files[data.path!] === data.text) break;
       files[data.path!] = data.text!;
-      saveFiles();
       renderTree();
       checkTypes();
       break;
@@ -810,6 +864,11 @@ addEventListener("message", (event: MessageEvent) => {
 });
 
 function restart(): void {
+  listening = false;
+  writes.then(boot, boot);
+}
+
+function boot(): void {
   session += 1;
   log("system", `— starting trails (run ${session}) —`);
   setStatus("Starting…");
@@ -838,12 +897,72 @@ function holdExample(): Promise<boolean> {
 }
 
 const picker = $<HTMLSelectElement>("example");
-for (const [name, { title }] of Object.entries(EXAMPLES)) picker.add(new Option(title, name));
-picker.value = example;
-picker.onchange = () => {
-  sessionStorage.setItem(EXAMPLE_KEY, picker.value);
-  localStorage.setItem(EXAMPLE_KEY, picker.value);
+picker.add(new Option(appName(), example));
+picker.onchange = () => switchTo(picker.value);
+
+function switchTo(id: string): void {
+  sessionStorage.setItem(EXAMPLE_KEY, id);
+  localStorage.setItem(EXAMPLE_KEY, id);
   location.search = "";
+}
+
+/** Fills the app list from the runtime, which reads the `apps` pool. */
+function loadApps(): void {
+  ask<{ value: App[] }>("host:apps").then(
+    ({ value }) => {
+      apps = value;
+      picker.replaceChildren(...apps.map((a) => new Option(a.name, a.id)));
+      if (!apps.some((a) => a.id === example)) picker.add(new Option(appName(), example));
+      picker.value = example;
+    },
+    (e: unknown) => log("warn", `The app list did not load: ${String(e)}`),
+  );
+}
+
+function appRequest(request: Record<string, unknown>, then: () => void): void {
+  ask("host:apps", { request }).then(then, (e: unknown) =>
+    log("error", e instanceof Error ? e.message : String(e)),
+  );
+}
+
+$("new-app").onclick = () => {
+  const name = prompt("Name of the new app")?.trim();
+  if (!name) return;
+  const starter = prompt(`Start from (${Object.keys(EXAMPLES).join(" or ")})`, "blog")?.trim();
+  if (!starter || !(starter in EXAMPLES)) return;
+  const id = crypto.randomUUID().slice(0, 8);
+  const url = new URL(`${import.meta.env.BASE_URL}images/${starter}.sqlite`, location.href).href;
+  appRequest({ op: "create", id, name, starter, url }, () => switchTo(id));
+};
+const fork = (codeOnly: boolean) => {
+  const name = prompt("Name of the fork", `${appName()} fork`)?.trim();
+  if (!name) return;
+  const id = crypto.randomUUID().slice(0, 8);
+  appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id));
+};
+$("fork-app").onclick = () => fork(false);
+$("fork-code").onclick = () => fork(true);
+$("rename-app").onclick = () => {
+  const name = prompt("New name of the app", appName())?.trim();
+  if (name) appRequest({ op: "rename", id: example, name }, loadApps);
+};
+$("delete-app").onclick = () => {
+  const next = apps.find((a) => a.id !== example);
+  if (!next) return alert("This is the only app.");
+  if (!confirm(`Delete ${appName()}, its files and its database?`)) return;
+  appRequest({ op: "remove", id: example }, () => switchTo(next.id));
+};
+$("export-app").onclick = () => {
+  ask<{ bytes: Uint8Array }>("host:export").then(
+    ({ bytes }) => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([bytes as BlobPart]));
+      link.download = `${appName()}.sqlite`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    },
+    (e: unknown) => log("error", `The export failed: ${String(e)}`),
+  );
 };
 
 async function start(): Promise<void> {
@@ -884,18 +1003,27 @@ async function start(): Promise<void> {
   precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
+  if (owner && example in EXAMPLES) {
+    const saved = stored<Record<string, string> | null>(FILES_KEY, null);
+    const db = await loadDatabase(example);
+    if (saved || db) {
+      legacy = {
+        ...(db ? { db } : {}),
+        ...(saved ? { files: saved } : {}),
+        meta: { name: EXAMPLES[example].title, open: EXAMPLES[example].open },
+      };
+    }
+  }
   if (!owner) {
     log(
       "warn",
-      `The ${EXAMPLES[example].title} example is open in another tab. This tab runs its own copy, and nothing you change here is saved.`,
+      `The ${appName()} app is open in another tab. This tab runs its own copy, and nothing you change here is saved.`,
     );
   }
-  files = stored(FILES_KEY, templateFiles());
   tmp = stored(TMP_KEY, {});
   cookies = stored(COOKIES_KEY, {});
   current = localStorage.getItem(CURRENT_KEY) ?? current;
-  if (!localStorage.getItem(FILES_KEY)) urlInput.value = EXAMPLES[example].path;
-  open(current in files ? current : Object.keys(files).sort()[0]);
+  if (!localStorage.getItem(CURRENT_KEY)) urlInput.value = EXAMPLES[example]?.path ?? "/";
   restart();
   onWiden();
 }
