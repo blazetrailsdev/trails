@@ -1,0 +1,141 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import ts from "typescript-5";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { Template } from "@blazetrails/actionview";
+import { decodeLineMappings } from "@blazetrails/tse-compiler";
+import { pathToFileURL } from "node:url";
+import { buildViews } from "../lib/build-views.js";
+
+function write(root: string, rel: string, body: string): void {
+  const abs = path.join(root, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, body);
+}
+
+function scratch(): string {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "trails-tsc-jbuilder-"));
+  write(
+    cwd,
+    "node_modules/@blazetrails/ruby-compat/package.json",
+    '{ "name": "@blazetrails/ruby-compat", "types": "index.d.ts" }',
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/ruby-compat/index.d.ts",
+    "export declare function hashAref(hash: object, key: unknown): unknown;\nexport declare function keys(hash: object): string[];",
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/actionview/package.json",
+    '{ "name": "@blazetrails/actionview", "types": "index.d.ts" }',
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/actionview/index.d.ts",
+    [
+      "export declare class Base { render(...args: unknown[]): string; }",
+      "export declare class OutputBuffer {}",
+      "export interface TopLevelConstants {}",
+      "export declare const TopLevel: TopLevelConstants;",
+      "export interface ConstantTable {}",
+      "export type ControllerDelegate = never;",
+    ].join("\n"),
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/jbuilder/package.json",
+    '{ "name": "@blazetrails/jbuilder", "types": "index.d.ts" }',
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/jbuilder/index.d.ts",
+    [
+      "export declare class JbuilderTemplate {",
+      "  static new(context: unknown): Promise<JbuilderTemplate>;",
+      "  set(key: string, value: unknown): void;",
+      "  targetBang(): string | null;",
+      "}",
+      'declare module "@blazetrails/actionview" {',
+      "  interface TopLevelConstants { JbuilderTemplate: typeof JbuilderTemplate }",
+      "}",
+    ].join("\n"),
+  );
+  write(cwd, "app/controllers/posts-controller.ts", "export class PostsController {}");
+  return cwd;
+}
+
+function shimDiagnostics(cwd: string): ts.Diagnostic[] {
+  const dir = path.join(cwd, ".trails/views");
+  const roots = fs
+    .readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".jbuilder.ts"))
+    .map((f) => path.join(dir, f));
+  const program = ts.createProgram(roots, {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ESNext,
+  });
+  return ts.getPreEmitDiagnostics(program).filter((d) => d.file?.fileName.startsWith(dir));
+}
+
+describe("buildViews jbuilder", { timeout: 30_000 }, () => {
+  beforeAll(async () => {
+    const jbuilder = path.resolve(import.meta.dirname, "../../jbuilder/lib/jbuilder-template.ts");
+    const { JbuilderHandler } = (await import(pathToFileURL(jbuilder).href)) as {
+      JbuilderHandler: object;
+    };
+    Template.registerTemplateHandler("jbuilder", JbuilderHandler as never);
+  });
+  afterAll(() => Template.unregisterTemplateHandler("jbuilder"));
+
+  it("types json as JbuilderTemplate and binds locals in a virtualized template", async () => {
+    const cwd = scratch();
+    try {
+      write(
+        cwd,
+        "app/views/posts/show.json.jbuilder",
+        'json.set("title", title);\njson.set("id", this.render);',
+      );
+      await buildViews({ cwd });
+      const shim = fs.readFileSync(
+        path.join(cwd, ".trails/views/posts/show.json.jbuilder.ts"),
+        "utf8",
+      );
+      expect(shim).toContain('import type {} from "@blazetrails/jbuilder";');
+      expect(shim).toContain('let title = __lookup("title", true) as Scope<"title">;');
+      expect(
+        shimDiagnostics(cwd).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+      ).toEqual([]);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("reports a type error in a jbuilder template at the template's line", async () => {
+    const cwd = scratch();
+    try {
+      write(cwd, "app/views/posts/index.json.jbuilder", 'json.set("a", 1);\njson.missing(2);\n');
+      await buildViews({ cwd });
+      const [diagnostic, ...rest] = shimDiagnostics(cwd);
+      expect(rest).toEqual([]);
+      expect(ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")).toBe(
+        "Property 'missing' does not exist on type 'JbuilderTemplate'.",
+      );
+      const genLine = diagnostic.file!.getLineAndCharacterOfPosition(diagnostic.start!).line;
+      const base = path.join(cwd, ".trails/views/posts/index.json.jbuilder");
+      const map = JSON.parse(fs.readFileSync(base + ".ts.map", "utf8"));
+      const mapping = decodeLineMappings(map.mappings).find((m) => m.genLine === genLine);
+      expect(mapping?.srcLine).toBe(1);
+      expect(path.resolve(path.dirname(base), map.sources[0])).toBe(
+        path.join(cwd, "app/views/posts/index.json.jbuilder"),
+      );
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});

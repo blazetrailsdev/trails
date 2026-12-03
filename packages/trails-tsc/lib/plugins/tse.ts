@@ -324,21 +324,37 @@ function scopeLines(
   ];
 }
 
-export function virtualizeHandler(code: string, source: string): VirtualizeTseResult {
+export function virtualizeHandler(
+  code: string,
+  source: string,
+  scope?: TseScope,
+  typeImports: readonly string[] = [],
+): VirtualizeTseResult {
   const body = code.split("\n").map((line) => `  ${line}`);
   const header = [
     "/* virtualized from a template handler's call output */",
+    ...typeImports.map((specifier) => `import type {} from ${JSON.stringify(specifier)};`),
     'import { OutputBuffer, TopLevel } from "@blazetrails/actionview";',
+  ];
+  if (scope !== undefined) {
+    header.push(
+      'import type { ConstantTable } from "@blazetrails/actionview";',
+      "type RenderContext = { render: (...args: any[]) => unknown };",
+      ...scopeTypes(scope, scope.resolved === true),
+    );
+  }
+  header.push(
     "export default async function render(",
-    "  this: any,",
+    `  this: ${scope === undefined ? "any" : "View"},`,
     "  context: any,",
     "  localAssigns: Record<string, unknown>,",
     "  _?: unknown,",
     "): Promise<any> {",
     "  const outputBuffer = context.outputBuffer; void outputBuffer; void OutputBuffer;",
-  ];
+  );
   const declared = new Set(["outputBuffer", "OutputBuffer", "_"]);
-  header.push(...scopeLines(body, declared, "[localAssigns, this, TopLevel]", () => "any", header));
+  const type = scope === undefined ? () => "any" : (key: string) => `Scope<${key}>`;
+  header.push(...scopeLines(body, declared, "[localAssigns, this, TopLevel]", type, header));
   const ts = [...header, ...body, "}", ""].join("\n");
   const lastLine = Math.max(0, source.split("\n").length - 1);
   const mappings = body.map((_, i) => ({

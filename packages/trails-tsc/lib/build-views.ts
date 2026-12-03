@@ -104,7 +104,13 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     if (!(template.handler instanceof TseHandler)) {
       const code = template.handler.call(template, source);
       if (/\p{Surrogate}/u.test(code)) throw new WrongEncodingError(code, Encoding.defaultInternal);
-      const shim = { rel, src: source, outBase };
+      const shim: HandlerShim = { rel, src: source, outBase };
+      if (rel.endsWith(".jbuilder")) {
+        const shimDir = path.dirname(outBase);
+        const { view } = await templateScope(appDir, rel, shimDir, helpers, controllers, mailers);
+        shim.scope = { view: relocateImports(view.join(" & "), shimDir), locals: "{}" };
+        shim.typeImports = ["@blazetrails/jbuilder"];
+      }
       handled.push(shim);
       await writeHandlerShim(shim, code, viewsDir);
       continue;
@@ -427,6 +433,8 @@ interface HandlerShim {
   rel: string;
   src: string;
   outBase: string;
+  scope?: TseScope;
+  typeImports?: string[];
 }
 
 interface ViewShim extends HandlerShim {
@@ -462,7 +470,7 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
 }
 
 async function writeHandlerShim(shim: HandlerShim, code: string, viewsDir: string): Promise<void> {
-  const { ts: text, mappings } = virtualizeHandler(code, shim.src);
+  const { ts: text, mappings } = virtualizeHandler(code, shim.src, shim.scope, shim.typeImports);
   const base = path.basename(shim.rel);
   await fs.writeFile(shim.outBase + ".ts", text + `//# sourceMappingURL=${base}.ts.map\n`);
   const sourceFileName = path

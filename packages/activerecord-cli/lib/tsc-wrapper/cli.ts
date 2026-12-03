@@ -492,7 +492,9 @@ async function loadTseSourceMaps(
   program: ArTrailsProgram["program"],
 ): Promise<Map<string, TseSourceMap>> {
   const maps = new Map<string, TseSourceMap>();
-  const shims = program.getSourceFileNames().filter((f) => f.endsWith(".tse.ts"));
+  const shims = program
+    .getSourceFileNames()
+    .filter((f) => f.endsWith(".tse.ts") || f.endsWith(".jbuilder.ts"));
   if (shims.length === 0) return maps;
   const trailsTsc = await importTrailsTsc();
   if (trailsTsc === undefined) return maps;
