@@ -90,6 +90,7 @@ export function appModelsPlugin(
   const {
     modelKeys,
     modelRegistry: registry,
+    defaultModels,
     modelFiles: models,
   } = collectImportedBaseDescendants(typescript, files, caches.extends);
   if (
@@ -105,6 +106,7 @@ export function appModelsPlugin(
     modelKeys,
     modelFiles: models,
     modelRegistry: registry,
+    defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
   });
   return {

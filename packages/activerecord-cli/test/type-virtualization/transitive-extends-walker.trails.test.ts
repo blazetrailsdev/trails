@@ -1,3 +1,4 @@
+import { resolveAutoImports } from "../../lib/type-virtualization/auto-import.js";
 import { describe, expect, test } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -96,9 +97,23 @@ describe("collectBaseDescendants", () => {
       "b.ts",
       `import { Stats } from "./base.js";\nexport class Record extends Stats {}\nexport class B extends Record {}\n`,
     );
-    const { superKeys, modelRegistry } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    const { superKeys, modelRegistry, defaultModels } = collectBaseDescendants(
+      path.join(dir, "tsconfig.json"),
+    );
     const file = (f: string) => path.join(dir, f);
     expect(modelRegistry.get("Post")).toBe(file("default.ts"));
+    expect([...defaultModels]).toEqual(["Post"]);
+    const source =
+      'export class C extends Hub {\n  static {\n    this.belongsTo("post");\n  }\n}\n';
+    expect(
+      resolveAutoImports(
+        source,
+        file("c.ts"),
+        modelRegistry,
+        { isModelClass: () => true },
+        defaultModels,
+      ),
+    ).toEqual(['import type Post from "./default.js";']);
     expect(superKeys.get(classKey(file("a.ts"), "Record"))).toBe(classKey(file("base.ts"), "Hub"));
     expect(superKeys.get(classKey(file("default.ts"), "Post"))).toBe(
       classKey(file("base.ts"), "Hub"),
