@@ -748,7 +748,7 @@ describe("PersistenceTest", () => {
     const previouslyUpdatedAt = topic.updated_at;
     travel(1);
     try {
-      await topic.incrementBang("replies_count", 1, { touch: true });
+      await topic.incrementBang("replies_count", { touch: true });
     } finally {
       travelBack();
     }
@@ -950,7 +950,7 @@ describe("PersistenceTest", () => {
     const previouslyWrittenOn = topic.written_on;
     travel(1);
     try {
-      await topic.incrementBang("replies_count", 1, { touch: "written_on" });
+      await topic.incrementBang("replies_count", { touch: "written_on" });
     } finally {
       travelBack();
     }
@@ -966,7 +966,7 @@ describe("PersistenceTest", () => {
     const previouslyUpdatedAt = topic.updated_at;
     travel(1);
     try {
-      await topic.decrementBang("replies_count", 1, { touch: true });
+      await topic.decrementBang("replies_count", { touch: true });
     } finally {
       travelBack();
     }
@@ -1008,7 +1008,7 @@ describe("PersistenceTest", () => {
     const previouslyWrittenOn = topic.written_on;
     travel(1);
     try {
-      await topic.decrementBang("replies_count", 1, { touch: "written_on" });
+      await topic.decrementBang("replies_count", { touch: "written_on" });
     } finally {
       travelBack();
     }

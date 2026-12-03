@@ -1,0 +1,56 @@
+<li class="flex flex-column gap flush fill-shade border-radius pad-block pad-inline-double">
+  <div class="flex align-center gap">
+    <figure class="avatar flex-item--no-shrink" style="--avatar-size: 2.65em;">
+      <%= avatarTag(bot, { loading: "lazy" }) %>
+    </figure>
+
+    <div class="min-width">
+      <div class="overflow-ellipsis txt-large"><strong><%= bot.name %></strong></div>
+    </div>
+
+    <%= linkTo(editAccountBotPath(bot), { class: "btn flex-item-justify-end", style: `view-transition-name: chat-bot-${ bot.id }` }, null, () => { %>
+      <%= imageTag("pencil.svg", { aria: { hidden: "true" }, size: 20 }) %>
+      <span class="for-screen-reader">Edit <%= bot.name %></span>
+    <% }) %>
+  </div>
+
+  <% for (const room of await bot.rooms.withoutDirects().ordered().toArray()) { %>
+    <fieldset class="gap max-width pad border border-radius">
+      <legend class="min-width txt-align-start pad-inline">
+        <strong class="overflow-ellipsis"><%= await roomDisplayName(room) %></strong>
+      </legend>
+
+      <% const curlTextLine = `curl -d 'Hello!' ${roomBotMessagesUrl(room, bot.botKey())}`; %>
+      <div class="flex align-center gap">
+        <%= imageTag("messages-outlined.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+
+        <div class="flex-item-grow">
+          <input type="text" class="input full-width fill-white" value="<%= curlTextLine %>" aria-label="curl command for posting messages" readonly>
+        </div>
+
+        <div class="txt-small">
+          <%= buttonToCopyToClipboard(curlTextLine, () => { %>
+            <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
+            <span class="for-screen-reader">Copy message command</span>
+          <% }) %>
+        </div>
+      </div>
+
+      <% const curlUploadLine = `curl -F "attachment=@/path/to/file" ${roomBotMessagesUrl(room, bot.botKey())}`; %>
+      <div class="flex align-center gap">
+        <%= imageTag("attachment.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+
+        <div class="flex-item-grow">
+          <input type="text" class="input full-width fill-white" value="<%= curlUploadLine %>" aria-label="curl command for posting attachments" readonly>
+        </div>
+
+        <div class="txt-small">
+          <%= buttonToCopyToClipboard(curlUploadLine, () => { %>
+            <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
+            <span class="for-screen-reader">Copy attachment command</span>
+          <% }) %>
+        </div>
+      </div>
+    </fieldset>
+  <% } %>
+</li>

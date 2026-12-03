@@ -115,6 +115,11 @@ describe("fixtureId", () => {
     expect(FixtureSet.identify("david")).toBe(FixtureSet.identify("david"));
     expect(FixtureSet.identify("david")).not.toBe(FixtureSet.identify("mary"));
   });
+
+  it("identifies a YAML Symbol label by its name, as Symbol#to_s answers", () => {
+    expect(FixtureSet.identify(":david")).toBe(FixtureSet.identify("david"));
+    expect(FixtureSet.identify(":david", ":uuid")).toBe(FixtureSet.identify("david", ":uuid"));
+  });
 });
 
 describe("createFixtures", () => {

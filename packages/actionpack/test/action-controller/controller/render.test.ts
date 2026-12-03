@@ -178,7 +178,7 @@ class TestController extends Base {
   }
 
   async conditionalHelloWithRecord(): Promise<void> {
-    const record = new (Struct.new("updatedAt", "cacheKey"))(
+    const record = new (Struct.new("updated_at", "cacheKey"))(
       Time.now().utc().beginningOfDay(),
       "foo/123",
     );
@@ -189,11 +189,11 @@ class TestController extends Base {
   }
 
   async conditionalHelloWithArrayOfRecords(): Promise<void> {
-    const record = new (Struct.new("updatedAt", "cacheKey"))(
+    const record = new (Struct.new("updated_at", "cacheKey"))(
       Time.now().utc().beginningOfDay(),
       "foo/123",
     );
-    const oldRecord = new (Struct.new("updatedAt", "cacheKey"))(
+    const oldRecord = new (Struct.new("updated_at", "cacheKey"))(
       Time.now().utc().beginningOfDay().yesterday(),
       "bar/123",
     );
@@ -234,8 +234,8 @@ class TestController extends Base {
   async conditionalHelloWithCollectionOfRecords(): Promise<void> {
     const ts = Time.now().utc().beginningOfDay();
 
-    const record = new (Struct.new("updatedAt", "cacheKey"))(ts, "foo/123");
-    const oldRecord = new (Struct.new("updatedAt", "cacheKey"))(
+    const record = new (Struct.new("updated_at", "cacheKey"))(ts, "foo/123");
+    const oldRecord = new (Struct.new("updated_at", "cacheKey"))(
       ts.minusWithCoercion(Duration.days(1)),
       "bar/123",
     );

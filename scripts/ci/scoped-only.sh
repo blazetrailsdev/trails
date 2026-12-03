@@ -17,9 +17,9 @@ scoped_only actioncable_only "$ACTIONCABLE_ONLY_RE"
 scoped_only website_only "$WEBSITE_ONLY_RE"
 infra="${2:-}"
 ar_re="${3:-}"
-AR_SCOPE_RE='^packages/(activestorage|solid-queue|solid-cable|solid-cache|geared-pagination|activerecord-cli|trails-tsc|tsc-core)/'
+AR_SCOPE_RE='^packages/(activestorage|solid-queue|solid-cable|solid-cache|geared-pagination|lexxy|activerecord-cli|trails-tsc|tsc-core)/'
 AR_FOUNDATION_RE='^packages/(ruby-compat|i18n|msgpack|tzinfo|nokogiri)/'
-UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|jwt|web-push|addressable|chunky-png|rqrcode-core|rqrcode)$'
+UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|useragent|platform-agent|addressable|surfguard|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$'
 ar_scope=""
 sqlite_only=false
 unit_packages=""

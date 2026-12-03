@@ -973,6 +973,41 @@ describe("runCli", { timeout: 30_000 }, () => {
     ]);
   });
 
+  it("binds a broadcasting record to its partial under its model name, as Turbo's Broadcastable does", async () => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/models/boost.ts",
+      [
+        "export class Boost {",
+        '  content = "";',
+        '  toPartialPath(): string { return "boosts/boost"; }',
+        "  broadcastAppendTo(..._args: unknown[]): void {}",
+        '  announce(): void { this.broadcastAppendTo("room", { partial: "boosts/boost" }); }',
+        "}",
+      ].join("\n"),
+    );
+    write(
+      cwd,
+      "app/controllers/boosts-controller.ts",
+      [
+        'import { Boost } from "../models/boost.js";',
+        "export class BoostsController {",
+        "  boost = new Boost();",
+        "  broadcastReplaceTo(..._args: unknown[]): void {}",
+        '  create(): void { this.boost.broadcastAppendTo("room", { partial: "boosts/boost" }); }',
+        '  update(): void { this.broadcastReplaceTo("room", { partial: "boosts/boost", locals: { boost: this.boost } }); }',
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/boosts/_boost.html.tse", "<%= boost.content %>");
+    await buildViews({ cwd });
+    const shim = fs.readFileSync(path.join(cwd, ".trails/views/boosts/_boost.html.tse.ts"), "utf8");
+    const locals = /type ObjectLocals = \{ boost: ([^;]*) \};/.exec(shim)?.[1];
+    expect(locals).toMatch(/models\/boost\.js"\)\.Boost/);
+    expect(locals).not.toContain("undefined");
+  });
+
   it("types a template's locals from view and controller renders that pass a hash", async () => {
     const cwd = mkScratch();
     write(
