@@ -54,9 +54,10 @@ export class SignedGlobalID extends GlobalID {
   }
 
   static parse(sgid: string | GlobalID, options: ParseOptions = {}): SignedGlobalID | null {
-    const verified = SignedGlobalID.verify(String(sgid), options);
-    if (verified === null) return null;
-    return new this(verified.uri, { ...options, expiresAt: verified.expiresAt ?? null });
+    return super.parse(
+      SignedGlobalID.verify(String(sgid), options) as string,
+      options,
+    ) as SignedGlobalID | null;
   }
 
   static get verifier(): MessageVerifier | undefined {
@@ -88,10 +89,7 @@ export class SignedGlobalID extends GlobalID {
   }
 
   /** @internal */
-  static verify(
-    sgid: string,
-    options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
+  static verify(sgid: string, options: ParseOptions): string | null {
     return (
       SignedGlobalID.verifyWithVerifierValidatedMetadata(sgid, options) ??
       SignedGlobalID.verifyWithLegacySelfValidatedMetadata(sgid, options)
@@ -99,41 +97,36 @@ export class SignedGlobalID extends GlobalID {
   }
 
   /** @internal */
-  static verifyWithVerifierValidatedMetadata(
-    sgid: string,
-    options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
-    const verifier = SignedGlobalID.pickVerifier(options);
-    let raw: SgidPayload | null;
+  static verifyWithVerifierValidatedMetadata(sgid: string, options: ParseOptions): string | null {
     try {
-      raw = verifier.verify(sgid, {
+      return SignedGlobalID.pickVerifier(options).verify(sgid, {
         purpose: SignedGlobalID.pickPurpose(options),
-      }) as SgidPayload | null;
+      }) as string | null;
     } catch (error) {
       if (error instanceof InvalidSignature) return null;
       throw error;
     }
-    if (!raw || typeof raw !== "object" || typeof raw.gid !== "string") return null;
-    if (raw.purpose !== SignedGlobalID.pickPurpose(options)) return null;
-    try {
-      GID.parse(raw.gid);
-    } catch {
-      return null;
-    }
-    let expiresAt: Temporal.Instant | undefined;
-    if (raw.expires_at) {
-      expiresAt = Temporal.Instant.from(raw.expires_at);
-      if (Temporal.Instant.compare(expiresAt, currentTimeInstant()) <= 0) return null;
-    }
-    return { uri: raw.gid, expiresAt };
   }
 
   /** @internal */
-  static verifyWithLegacySelfValidatedMetadata(
-    _sgid: string,
-    _options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
-    return null;
+  static verifyWithLegacySelfValidatedMetadata(sgid: string, options: ParseOptions): string | null {
+    try {
+      const metadata = SignedGlobalID.pickVerifier(options).verify(sgid) as SgidPayload | null;
+
+      SignedGlobalID.raiseIfExpired(metadata?.expires_at);
+
+      const purpose = SignedGlobalID.pickPurpose(options);
+      if (
+        (purpose == null ? null : String(purpose)) ===
+        (metadata?.purpose == null ? null : String(metadata.purpose))
+      ) {
+        return metadata!.gid;
+      }
+      return null;
+    } catch (error) {
+      if (error instanceof InvalidSignature || error instanceof ExpiredMessage) return null;
+      throw error;
+    }
   }
 
   /** @internal */
@@ -146,12 +139,7 @@ export class SignedGlobalID extends GlobalID {
 
   toString(): string {
     if (this._cached) return this._cached;
-    const payload: SgidPayload = {
-      gid: this.uri.toString(),
-      purpose: this.purpose,
-      expires_at: this.expiresAt ? this.expiresAt.toString({ smallestUnit: "millisecond" }) : null,
-    };
-    this._cached = this.verifier.generate(payload, {
+    this._cached = this.verifier.generate(this.uri.toString(), {
       purpose: this.purpose,
       expiresAt: this.expiresAt,
     });

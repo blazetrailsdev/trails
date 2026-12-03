@@ -91,10 +91,7 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
 
   it("parse returns null for a signed-but-malformed URI", () => {
     const verifier = makeVerifier();
-    const malformedToken = verifier.generate(
-      { gid: "gid://app/Person", purpose: "default", expires_at: null },
-      { purpose: "default" },
-    );
+    const malformedToken = verifier.generate("gid://app/Person", { purpose: "default" });
     expect(SignedGlobalID.parse(malformedToken, { verifier })).toBeNull();
   });
 
@@ -174,8 +171,7 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
       const verifier = makeVerifier();
       const sgid = SignedGlobalID.create(person(5), { verifier });
       const result = SignedGlobalID.verify(sgid.toString(), { verifier });
-      expect(result).not.toBeNull();
-      expect(result!.uri).toBe("gid://bcx/Person/5");
+      expect(result).toBe("gid://bcx/Person/5");
     });
 
     it("verifyWithLegacySelfValidatedMetadata always returns null (Trails has no legacy SGIDs)", () => {
@@ -240,10 +236,11 @@ describe("SignedGlobalID.parse verifier resolution", () => {
   });
 
   it("parse raises when a signed payload carries an unparseable expires_at", () => {
-    const sgid = verifier.generate(
-      { gid: "gid://bcx/Person/5", purpose: "default", expires_at: "not-a-time" },
-      { purpose: "default" },
-    );
+    const sgid = verifier.generate({
+      gid: "gid://bcx/Person/5",
+      purpose: "default",
+      expires_at: "not-a-time",
+    });
     expect(() => SignedGlobalID.parse(sgid, { verifier })).toThrow();
   });
 });
