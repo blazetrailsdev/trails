@@ -1,4 +1,4 @@
-import { extend, included } from "@blazetrails/ruby-compat";
+import { extend, included } from "@blazetrails/ruby-compat/include";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { JWA as JWTJWASeat } from "../namespaces.js";
 import { EncodeError, VerificationKeyError } from "../error.js";

@@ -1,4 +1,6 @@
-import { File, classModule, rbModMethodDefined } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { ScaffoldControllerGenerator as TrailtiesScaffoldControllerGenerator } from "@blazetrails/trailties/generators";
 
 const __dir__ = File.dirname(decodeURIComponent(new URL(import.meta.url).pathname));

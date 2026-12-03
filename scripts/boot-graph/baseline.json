@@ -1,10 +1,10 @@
 {
   "app": "examples/serverless-lambda/config/environment.ts",
-  "total": 1762,
+  "total": 1738,
   "packages": {
     "activerecord": 347,
-    "ruby-compat": 211,
     "activesupport": 196,
+    "ruby-compat": 187,
     "actionpack": 140,
     "actionview": 118,
     "arel": 85,

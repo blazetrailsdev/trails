@@ -1,7 +1,7 @@
 import type ts from "typescript-5";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { Thread } from "@blazetrails/ruby-compat";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { loadModelsPlugin, MODELS_PLUGIN } from "./models-plugins.js";
 import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
 

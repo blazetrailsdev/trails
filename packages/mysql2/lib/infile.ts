@@ -1,4 +1,6 @@
-import { Errno, File, Thread } from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 const CR_UNKNOWN_ERROR = 2000;
 const CR_OUT_OF_MEMORY = 2008;

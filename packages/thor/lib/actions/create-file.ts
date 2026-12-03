@@ -1,16 +1,12 @@
-import {
-  bytes,
-  File,
-  FileUtils,
-  forceEncoding,
-  getFs,
-  Hash,
-  merge,
-  rbEqual,
-  rbObjIsKindOf,
-  rtest,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { Hash, merge } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { bytes } from "@blazetrails/ruby-compat/string/bytes";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import type { ActionsHost } from "../actions.js";
 import { EmptyDirectory, type EmptyDirectoryBase } from "./empty-directory.js";
 

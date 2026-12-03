@@ -1,19 +1,16 @@
+import { flatten } from "@blazetrails/ruby-compat/array";
+import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { extend, included, isModuleIncluded, rbObjDup } from "@blazetrails/ruby-compat/include";
 import {
   kebabCase,
-  extend,
-  flatten,
-  Hash,
-  included,
-  isModuleIncluded,
-  rbFCaller,
   rbModToS,
   rbObjAsString,
-  rbObjDup,
   rtest,
-  RuntimeError,
   toS,
   toSym,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Base, type BaseClass, type BaseConfig } from "./base.js";
 import type { Command } from "./command.js";

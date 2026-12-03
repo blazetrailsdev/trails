@@ -1,4 +1,4 @@
-import { rbScanArgs } from "@blazetrails/ruby-compat";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { bind, type Client, type Field, type Mysql2Result, type QueryOptions } from "./client.js";
 import { Error as Mysql2Error } from "./error.js";
 import { Mysql2 } from "./mysql2.js";
