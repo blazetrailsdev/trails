@@ -33,9 +33,9 @@ interface LoofahModule {
   LibxmlWorkarounds: typeof LibxmlWorkarounds;
   MetaHelpers: typeof MetaHelpers;
   ScrubBehavior: typeof ScrubBehavior;
+  TextBehavior: typeof TextBehavior;
   HtmlDocumentBehavior: typeof HtmlDocumentBehavior;
   HtmlFragmentBehavior: typeof HtmlFragmentBehavior;
-  TextBehavior: typeof TextBehavior;
   Scrubbers: typeof Scrubbers;
   html4Fragment(string: string): Html5DocumentFragment;
   html5Document(...args: Parameters<typeof Html5Document.parse>): Html5Document;
@@ -61,9 +61,9 @@ export const Loofah: LoofahModule = {
   LibxmlWorkarounds,
   MetaHelpers,
   ScrubBehavior,
+  TextBehavior,
   HtmlDocumentBehavior,
   HtmlFragmentBehavior,
-  TextBehavior,
   Scrubbers,
   XML: { Document: XmlDocument, DocumentFragment: XmlDocumentFragment },
 
