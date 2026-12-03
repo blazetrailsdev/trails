@@ -172,7 +172,7 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
   it("maps an error on a jbuilder template's first line to its column there", async () => {
     const cwd = scratch();
     try {
-      write(cwd, "app/views/posts/index.json.jbuilder", "json.missing(2);\n");
+      write(cwd, "app/views/posts/index.json.jbuilder", "json.missing(2)");
       await buildViews({ cwd });
       const [diagnostic] = shimDiagnostics(cwd);
       const at = diagnostic.file!.getLineAndCharacterOfPosition(diagnostic.start!);
@@ -183,6 +183,20 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
         .at(-1)!;
       expect(mapping.srcLine).toBe(0);
       expect((mapping.srcCol ?? 0) + at.character - (mapping.genCol ?? 0)).toBe(5);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("types a jbuilder partial's local from the render sites that pass it", async () => {
+    const cwd = scratch();
+    try {
+      write(cwd, "app/views/posts/index.html.tse", '<%= render("posts/item", { count: 1 }) %>');
+      write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count.toFixed(0).nope);\n');
+      await buildViews({ cwd });
+      expect(
+        shimDiagnostics(cwd).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+      ).toEqual(["Property 'nope' does not exist on type 'string'."]);
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });
     }

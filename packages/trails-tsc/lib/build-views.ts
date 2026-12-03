@@ -104,19 +104,28 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     if (!(template.handler instanceof TseHandler)) {
       const code = template.handler.call(template, source);
       if (/\p{Surrogate}/u.test(code)) throw new WrongEncodingError(code, Encoding.defaultInternal);
-      const shim: HandlerShim = { rel, src: source, outBase };
       if (rel.endsWith(".jbuilder")) {
-        const shimDir = path.dirname(outBase);
-        const scope = await templateScope(appDir, rel, shimDir, helpers, controllers, mailers);
-        const locals = [...scope.locals].map(
-          ([name, types]) => `${name}: ${[...types].join(" | ")}`,
-        );
-        shim.scope = {
-          view: relocateImports(scope.view.join(" & "), shimDir),
-          locals: relocateImports(locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`, shimDir),
-        };
-        shim.typeImports = ["@blazetrails/jbuilder/jbuilder-template"];
+        views.push({
+          rel,
+          src: source,
+          outBase,
+          code,
+          handlerScope: {},
+          strictLocals: false,
+          resolved: false,
+          ...(await templateScope(
+            appDir,
+            rel,
+            path.dirname(outBase),
+            helpers,
+            controllers,
+            mailers,
+          )),
+        });
+        await writeShim(views[views.length - 1], viewsDir);
+        continue;
       }
+      const shim = { rel, src: source, outBase };
       handled.push(shim);
       await writeHandlerShim(shim, code, viewsDir);
       continue;
@@ -439,11 +448,10 @@ interface HandlerShim {
   rel: string;
   src: string;
   outBase: string;
-  scope?: TseScope;
-  typeImports?: string[];
 }
 
 interface ViewShim extends HandlerShim {
+  code?: string;
   handlerScope: Partial<TseScope>;
   strictLocals: boolean;
   resolved: boolean;
@@ -464,7 +472,10 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
     resolved: shim.resolved,
     ...shim.handlerScope,
   };
-  const { ts: code, mappings } = virtualizeTseWithDeltas(shim.src, scope);
+  const { ts: code, mappings } =
+    shim.code === undefined
+      ? virtualizeTseWithDeltas(shim.src, scope)
+      : virtualizeHandler(shim.code, shim.src, scope, ["@blazetrails/jbuilder/jbuilder-template"]);
   const base = path.basename(shim.rel);
   await fs.writeFile(shim.outBase + ".ts", code + `//# sourceMappingURL=${base}.ts.map\n`);
   const sourceFileName = path
@@ -476,7 +487,7 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
 }
 
 async function writeHandlerShim(shim: HandlerShim, code: string, viewsDir: string): Promise<void> {
-  const { ts: text, mappings } = virtualizeHandler(code, shim.src, shim.scope, shim.typeImports);
+  const { ts: text, mappings } = virtualizeHandler(code, shim.src);
   const base = path.basename(shim.rel);
   await fs.writeFile(shim.outBase + ".ts", text + `//# sourceMappingURL=${base}.ts.map\n`);
   const sourceFileName = path
@@ -556,7 +567,9 @@ function cachingHost(): ts.CompilerHost {
   const getSourceFile = host.getSourceFile.bind(host);
   const parsed = new Map<string, ts.SourceFile | undefined>();
   host.getSourceFile = (fileName, ...rest) => {
-    if (fileName.endsWith(".tse.ts")) return getSourceFile(fileName, ...rest);
+    if (fileName.endsWith(".tse.ts") || fileName.endsWith(".jbuilder.ts")) {
+      return getSourceFile(fileName, ...rest);
+    }
     if (!parsed.has(fileName)) parsed.set(fileName, getSourceFile(fileName, ...rest));
     return parsed.get(fileName);
   };
@@ -1218,7 +1231,7 @@ async function templateScope(
 }
 
 function partialRegistryKey(rel: string): string | null {
-  const parts = rel.replace(/\.tse$/u, "").split("/");
+  const parts = rel.replace(/\.(?:tse|jbuilder)$/u, "").split("/");
   const filename = parts[parts.length - 1];
   if (!filename.startsWith("_")) return null;
   const nameWithoutUnderscore = filename.slice(1).replace(/\.[^.]+$/u, "");

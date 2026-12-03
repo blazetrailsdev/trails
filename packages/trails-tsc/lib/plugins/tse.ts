@@ -364,7 +364,14 @@ export function virtualizeHandler(
     srcCol: 0,
   }));
   const firstLine = source.split("\n")[0];
-  const firstCol = firstLine === "" ? -1 : body[0].indexOf(firstLine);
+  const firstCol =
+    firstLine === ""
+      ? -1
+      : body[0].endsWith(firstLine)
+        ? body[0].length - firstLine.length
+        : body[0].endsWith(`${firstLine};`)
+          ? body[0].length - firstLine.length - 1
+          : -1;
   if (firstCol > 0)
     mappings.splice(1, 0, { genLine: header.length, srcLine: 0, genCol: firstCol, srcCol: 0 });
   return { ts, deltas: [{ insertedAtLine: -1, lineCount: header.length }], mappings };

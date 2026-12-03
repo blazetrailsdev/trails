@@ -1154,18 +1154,31 @@ function _prefixes(checker: ts.TypeChecker, klass: ts.ClassDeclaration): string[
 }
 
 function isAbstract(klass: ts.ClassDeclaration): boolean {
-  if (!CONTROLLER_FILE.test(klass.getSourceFile().fileName)) return true;
-  return klass.members.some(
+  const frameworkBase = !CONTROLLER_FILE.test(klass.getSourceFile().fileName);
+  if (frameworkBase) return true;
+  const isAbstractBang = (statement: ts.Statement, receiver: (node: ts.Expression) => boolean) =>
+    ts.isExpressionStatement(statement) &&
+    ts.isCallExpression(statement.expression) &&
+    ts.isPropertyAccessExpression(statement.expression.expression) &&
+    statement.expression.expression.name.text === "abstractBang" &&
+    receiver(statement.expression.expression.expression);
+  const inStaticBlock = klass.members.some(
     (member) =>
       ts.isClassStaticBlockDeclaration(member) &&
-      member.body.statements.some(
-        (statement) =>
-          ts.isExpressionStatement(statement) &&
-          ts.isCallExpression(statement.expression) &&
-          ts.isPropertyAccessExpression(statement.expression.expression) &&
-          statement.expression.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
-          statement.expression.expression.name.text === "abstractBang",
+      member.body.statements.some((statement) =>
+        isAbstractBang(statement, (node) => node.kind === ts.SyntaxKind.ThisKeyword),
       ),
+  );
+  return (
+    inStaticBlock ||
+    klass
+      .getSourceFile()
+      .statements.some((statement) =>
+        isAbstractBang(
+          statement,
+          (node) => ts.isIdentifier(node) && node.text === klass.name?.text,
+        ),
+      )
   );
 }
 
