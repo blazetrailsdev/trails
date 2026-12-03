@@ -43,6 +43,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }
@@ -98,6 +101,9 @@
           }
         ],
         "responses": {
+          "404": {
+            "description": "404"
+          },
           "default": {
             "description": "default"
           }
@@ -127,6 +133,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }
@@ -154,6 +163,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }

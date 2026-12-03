@@ -51,6 +51,7 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
+      "HooksController#profile: params read not documented (other)",
       "HooksController#untyped: request body is untyped",
     ]);
   });
@@ -172,6 +173,37 @@ describe("openapi", { timeout: 60_000 }, () => {
     });
     expect(JSON.stringify(declared.profile)).not.toContain("required");
     expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
+    expect(paths["/hooks/deep"].post.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            properties: {
+              a: {
+                required: ["b"],
+                properties: { b: { required: ["c"] } },
+              },
+              b: { properties: { c: { type: "string" } } },
+            },
+            required: ["a"],
+          },
+        },
+      },
+    });
+    const listed = paths["/hooks/listed"].post.requestBody as {
+      content: Record<string, { schema: { anyOf: { properties: Record<string, unknown> }[] } }>;
+    };
+    for (const arm of listed.content["application/json"].schema.anyOf) {
+      expect(arm.properties).toMatchObject({
+        page: { type: "integer" },
+        tags: { type: "array" },
+        meta: { type: "object" },
+      });
+    }
+    const deep = paths["/hooks/deep"].post.requestBody as {
+      content: Record<string, { schema: { properties: Record<string, { required?: unknown }> } }>;
+    };
+    expect(deep.content["application/json"].schema.properties.b.required).toBeUndefined();
   });
 
   it("emits head and redirectTo statuses as responses", () => {
@@ -182,8 +214,20 @@ describe("openapi", { timeout: 60_000 }, () => {
       "302": { description: "302", headers: location },
       "303": { description: "303", headers: location },
     });
-    expect(paths["/hooks/nested"].post.responses).toMatchObject({
-      "301": { description: "301", headers: location },
+    expect(paths["/hooks/nested"].post.responses).toEqual({
+      "301": {
+        description: "301",
+        headers: location,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              properties: { moved: { type: "boolean", const: true } },
+              required: ["moved"],
+            },
+          },
+        },
+      },
     });
     expect(paths["/hooks/local"].post.responses).toEqual({
       "201": { description: "201", headers: location },

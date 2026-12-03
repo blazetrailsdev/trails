@@ -4,8 +4,8 @@ export class Comment extends Base {
   }
 }
 export interface Comment {
-  get commentable(): Base | null | Promise<Base | null>;
-  set commentable(value: Base | null);
+  get commentable(): import("@blazetrails/activerecord").Base | null | Promise<import("@blazetrails/activerecord").Base | null>;
+  set commentable(value: import("@blazetrails/activerecord").Base | null);
   constructor: typeof Comment;
 }
 

@@ -16,6 +16,8 @@ declare const params: Parameters<{
   user: { name: string };
   since: Date;
   profile?: { bio: string; links: { url: string } };
+  a: { b: { c: string } };
+  b: { c: string };
 }>;
 
 interface WebhookEvent {
@@ -52,6 +54,21 @@ export class HooksController {
     params.require("user").fetch("name");
     if (params.get("title") === "") this.render({ json: { moved: true }, status: 301 });
     this.redirectTo({ action: "index", status: 301 });
+  }
+
+  deep(): void {
+    params.require("a").require("b").fetch("c");
+    params.get("b");
+    this.head(":ok");
+  }
+
+  listed(): void {
+    if (params.get("title") === "") params.permit("title");
+    else params.permit("name");
+    params.fetch("page", 1);
+    params.fetch("tags", []);
+    params.fetch("meta", {});
+    this.head(":ok");
   }
 
   bound(): void {

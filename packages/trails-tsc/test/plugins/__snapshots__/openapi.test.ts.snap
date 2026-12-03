@@ -581,6 +581,58 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/deep": {
+      "post": {
+        "operationId": "hooks#deep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "a": {
+                    "properties": {
+                      "b": {
+                        "properties": {
+                          "c": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "c",
+                        ],
+                        "type": "object",
+                      },
+                    },
+                    "required": [
+                      "b",
+                    ],
+                    "type": "object",
+                  },
+                  "b": {
+                    "properties": {
+                      "c": {
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "a",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
     "/hooks/filters": {
       "post": {
         "operationId": "hooks#filters",
@@ -643,6 +695,65 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             },
           },
           "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/listed": {
+      "post": {
+        "operationId": "hooks#listed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "meta": {
+                        "additionalProperties": {},
+                        "type": "object",
+                      },
+                      "page": {
+                        "type": "integer",
+                      },
+                      "tags": {
+                        "items": {},
+                        "type": "array",
+                      },
+                      "title": {
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  {
+                    "properties": {
+                      "meta": {
+                        "additionalProperties": {},
+                        "type": "object",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                      "page": {
+                        "type": "integer",
+                      },
+                      "tags": {
+                        "items": {},
+                        "type": "array",
+                      },
+                    },
+                    "type": "object",
+                  },
+                ],
+              },
+            },
+          },
+          "required": false,
         },
         "responses": {
           "200": {
