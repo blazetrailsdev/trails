@@ -485,5 +485,10 @@ Considered:
   2026-12-02: it is the include-time binding the section already ratifies,
   extended from a copied method to a displaced one.
 
-A plain JS `super.foo()` over such a module still skips it silently; nothing
-makes that spelling loud.
+A plain JS `super.foo()` over such a module still skips it silently at run
+time. The operator chose a lint rule to make it loud (2026-12-03):
+`blazetrails/no-super-over-seated-member` reports `super.<name>` in a class
+whose static block seats `<name>` through `hasSecurePassword.call(this, …)` or
+`include(this, X)` with `X` a same-file object literal, and names
+`rbCallSuper`. A runtime trap on the superclass and a type-level error were the
+alternatives.
