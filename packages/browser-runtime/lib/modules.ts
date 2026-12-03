@@ -30,9 +30,12 @@ export function transpile(
   for (const { fileName: spec, pos } of importedFiles.toSorted((a, b) => b.pos - a.pos)) {
     const start = pos + 1;
     if (spec.startsWith(".") || spec.startsWith("/")) {
-      const generation = generationOf?.(path.resolve(path.dirname(fileName), spec.split("?")[0]));
-      if (generation === undefined || spec.includes("?")) continue;
-      out = `${out.slice(0, start + spec.length)}?zeitwerk=${generation}${out.slice(start + spec.length)}`;
+      const [bare, query = ""] = spec.split("?", 2);
+      const generation = generationOf?.(path.resolve(path.dirname(fileName), bare));
+      if (generation === undefined) continue;
+      const params = new URLSearchParams(query);
+      params.set("zeitwerk", String(generation));
+      out = `${out.slice(0, start)}${bare}?${params}${out.slice(start + spec.length)}`;
       continue;
     }
     out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;

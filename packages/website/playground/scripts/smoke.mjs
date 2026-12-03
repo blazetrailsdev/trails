@@ -1,6 +1,6 @@
 import * as playwright from "playwright";
 import { execFile } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -237,15 +237,22 @@ try {
       'this.order({ created_at: "desc" }).limit(1);',
     ),
   );
-  await page.waitForTimeout(1500);
-  await page.locator("#clear").click();
-  await page.locator("#reload").click();
-  await see("h1", "Edited posts");
-  await consoleHas(/_post\.html\.tse \[1 times\]/);
+  const reloadsTo = async (rendered) => {
+    for (let attempt = 0; ; attempt++) {
+      await page.locator("#clear").click();
+      await page.locator("#reload").click();
+      await see("h1", "Edited posts");
+      try {
+        await page.locator("#console", { hasText: rendered }).waitFor({ timeout: 2_000 });
+        return;
+      } catch (e) {
+        if (attempt === 15) throw e;
+      }
+    }
+  };
+  await reloadsTo(/_post\.html\.tse \[1 times\]/);
   await type(model);
-  await page.waitForTimeout(1500);
-  await page.locator("#reload").click();
-  await see("h1", "Edited posts");
+  await reloadsTo(/_post\.html\.tse \[(?:[2-9]|\d{2,}) times\]/);
   await page.locator("#autorun").check();
   console.log("editing a watched file without a restart reloads it on the next request");
 
@@ -474,13 +481,18 @@ try {
       () => false,
     );
     if (cli) {
-      const file = join(await mkdtemp(join(tmpdir(), "smoke-export-")), "app.sqlite");
-      await writeFile(file, exported);
-      const integrity = await sqlite3(file, "PRAGMA integrity_check");
-      if (integrity !== "ok") throw new Error(`the export's integrity_check says ${integrity}`);
-      const listed = (await sqlite3(file, "-A", "--list")).split("\n");
-      if (!listed.some((name) => name.startsWith("app/")))
-        throw new Error(`sqlite3 -A --list shows no app/ files: ${listed.join(", ")}`);
+      const dir = await mkdtemp(join(tmpdir(), "smoke-export-"));
+      try {
+        const file = join(dir, "app.sqlite");
+        await writeFile(file, exported);
+        const integrity = await sqlite3(file, "PRAGMA integrity_check");
+        if (integrity !== "ok") throw new Error(`the export's integrity_check says ${integrity}`);
+        const listed = (await sqlite3(file, "-A", "--list")).split("\n");
+        if (!listed.some((name) => name.startsWith("app/")))
+          throw new Error(`sqlite3 -A --list shows no app/ files: ${listed.join(", ")}`);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
       console.log("the sqlite3 CLI checks the export and lists its app/ files");
     }
 
