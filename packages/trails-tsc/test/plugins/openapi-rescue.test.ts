@@ -1,0 +1,40 @@
+import ts from "typescript-5";
+import { describe, expect, it } from "vitest";
+import { Mapper, RouteSet, RoutesInspector } from "@blazetrails/actionpack";
+import { getPath } from "@blazetrails/ruby-compat";
+import { OpenapiFormatter, openapiDocument } from "../../lib/plugins/openapi.js";
+import type { Paths } from "./openapi-fixture.js";
+
+const fixture = getPath().resolve(import.meta.dirname, "fixtures/openapi-rescue");
+
+function paths(): Paths {
+  const set = new RouteSet();
+  set.draw(function (this: Mapper) {
+    this.resources("widgets", { only: ["show", "create"] });
+    this.resources("gadgets", { only: ["show"] });
+  });
+  const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
+  const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
+  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  return openapiDocument(program, routes).document.paths as Paths;
+}
+
+describe("openapi rescue_from", { timeout: 60_000 }, () => {
+  it("adds an inherited handler's response to every action and 404 for a raising lookup", () => {
+    const documented = paths();
+    const statuses = (path: string, verb: string): string[] =>
+      Object.keys(documented[path][verb].responses).sort();
+    expect(statuses("/widgets/{id}", "get")).toEqual(["200", "404", "422"]);
+    expect(statuses("/widgets", "post")).toEqual(["201", "422"]);
+    expect(statuses("/gadgets/{id}", "get")).toEqual(["200", "410", "422"]);
+    expect(documented["/widgets/{id}"].get.responses["404"]).toEqual({ description: "404" });
+    expect(documented["/widgets"].post.responses["422"]).toMatchObject({
+      content: {
+        "application/json": {
+          schema: { $ref: "#/components/schemas/Problem" },
+        },
+      },
+    });
+  });
+});
