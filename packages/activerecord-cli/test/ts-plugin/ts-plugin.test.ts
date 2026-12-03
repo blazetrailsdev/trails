@@ -109,6 +109,25 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect([...plugin.models]).toEqual(["/app/app/models/post.ts"]);
   });
 
+  it("writes a default import for a default-exported association target", () => {
+    const files = new Map([
+      [
+        "/app/app/models/post.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport default class Post extends Base {}\n',
+      ],
+      [
+        "/app/app/models/comment.ts",
+        'import { Base } from "@blazetrails/activerecord";\nexport class Comment extends Base {\n  static {\n    this.belongsTo("post");\n  }\n}\n',
+      ],
+    ]);
+    const plugin = appModelsPlugin(ts, files);
+    const text = plugin.virtualize(
+      "/app/app/models/comment.ts",
+      files.get("/app/app/models/comment.ts")!,
+    )?.ts;
+    expect(text).toContain('import type Post from "./post.js";');
+  });
+
   it("virtualizes every electron-writebook model the same under TypeScript 5 and 7", () => {
     const app = new URL("../../../../examples/electron-writebook/", import.meta.url).pathname;
     const files = new Map(

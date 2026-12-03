@@ -816,6 +816,24 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
     "/hooks/search": {
       "get": {
         "operationId": "hooks#search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "avatar",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
         "responses": {
           "200": {
             "description": "200",

@@ -8,6 +8,7 @@ export function resolveAutoImports(
   fileName: string,
   modelRegistry: ReadonlyMap<string, string>,
   options: WalkOptions,
+  defaultModels: ReadonlySet<string> = new Set(),
 ): string[] {
   const sf = ts.tsParser().createSourceFile(fileName, originalText);
   const classes = walk(sf, options);
@@ -33,7 +34,8 @@ export function resolveAutoImports(
     const targetPath = modelRegistry.get(name);
     if (!targetPath) continue;
     const relativePath = computeRelativeImport(fileName, targetPath);
-    imports.push(`import type { ${name} } from "${relativePath}";`);
+    const binding = defaultModels.has(name) ? name : `{ ${name} }`;
+    imports.push(`import type ${binding} from "${relativePath}";`);
   }
 
   imports.sort((a, b) => a.localeCompare(b));

@@ -51,10 +51,7 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
-      "HooksController#profile: params read not documented (other)",
       "HooksController#untyped: request body is untyped",
-      "HooksController#search: params read not documented (q)",
-      "HooksController#search: params read not documented (avatar)",
     ]);
   });
 
