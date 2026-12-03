@@ -407,6 +407,10 @@ try {
     if (!keys) throw new Error("a phone did not precache the app within 120s");
     const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
     if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+    const checkerFiles = keys.filter((k) => k.includes("declarations"));
+    if (checkerFiles.length) {
+      throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
+    }
   }
   await phone.close();
   if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
