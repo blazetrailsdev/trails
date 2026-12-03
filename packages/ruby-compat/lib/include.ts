@@ -1889,7 +1889,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   const ownDisplacedSlot = displacedSlotFor(method);
   let holder: object | null | undefined;
   let seatSlot = slot;
-  if (ownDisplacedSlot !== undefined) {
+  if (ownDisplacedSlot !== undefined && _isTwoSeated(receiver, method, ownDisplacedSlot)) {
     if (displacedFramesAdapter !== getAsyncContext()) {
       displacedFramesAdapter = getAsyncContext();
       displacedFramesContext = displacedFramesAdapter.create<DisplacedFrame>();
@@ -1900,13 +1900,14 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
         break;
       }
     }
-    if (
-      holder != null ||
+  }
+  if (
+    ownDisplacedSlot !== undefined &&
+    (holder != null ||
       (holder === undefined &&
-        (slot === undefined || (receiver as Record<symbol, unknown>)[slot] === undefined))
-    ) {
-      seatSlot = ownDisplacedSlot;
-    }
+        (slot === undefined || (receiver as Record<symbol, unknown>)[slot] === undefined)))
+  ) {
+    seatSlot = ownDisplacedSlot;
   }
   let next =
     seatSlot === undefined
@@ -1946,13 +1947,8 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   const displacedSlot = displacedSlotFor(next as AnyFunction);
   if (displacedSlot === undefined)
     return (next as (...a: unknown[]) => unknown).apply(receiver, args);
-  const copied = superSlots.get(next as AnyFunction);
-  let ambiguous = copied !== undefined && copied.slot in receiver;
-  for (let link: object | null = receiver, seats = 0; link && !ambiguous; ) {
-    if (Object.hasOwn(link, displacedSlot) && ++seats > 1) ambiguous = true;
-    link = Object.getPrototypeOf(link) as object | null;
-  }
-  if (!ambiguous) return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  if (!_isTwoSeated(receiver, next as AnyFunction, displacedSlot))
+    return (next as (...a: unknown[]) => unknown).apply(receiver, args);
   if (holder == null && seatSlot !== undefined) {
     holder = receiver;
     while (holder && !Object.hasOwn(holder, seatSlot))
@@ -1973,6 +1969,46 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     () => (next as (...a: unknown[]) => unknown).apply(receiver, args),
   );
 }
+
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 3x — PERMANENT
+ */
+function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symbol): boolean {
+  const copied = superSlots.get(method);
+  const own =
+    Object.hasOwn(receiver, displacedSlot) ||
+    (copied !== undefined && Object.hasOwn(receiver, copied.slot));
+  const proto = Object.getPrototypeOf(receiver) as object | null;
+  if (!own && proto !== null) {
+    let memo = _twoSeatMemo.get(proto);
+    if (memo === undefined || memo.serial !== methodCacheSerial) {
+      _twoSeatMemo.set(proto, (memo = { serial: methodCacheSerial, answers: new Map() }));
+    }
+    let answer = memo.answers.get(method);
+    if (answer === undefined)
+      memo.answers.set(method, (answer = _countTwoSeats(receiver, copied, displacedSlot)));
+    return answer;
+  }
+  return _countTwoSeats(receiver, copied, displacedSlot);
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _countTwoSeats(
+  receiver: object,
+  copied: { slot: symbol } | undefined,
+  displacedSlot: symbol,
+): boolean {
+  if (copied !== undefined && copied.slot in receiver) return true;
+  for (let link: object | null = receiver, seats = 0; link; ) {
+    if (Object.hasOwn(link, displacedSlot) && ++seats > 1) return true;
+    link = Object.getPrototypeOf(link) as object | null;
+  }
+  return false;
+}
+
+/** @perf 3x — PERMANENT */
+const _twoSeatMemo = new WeakMap<object, { serial: number; answers: Map<AnyFunction, boolean> }>();
 
 interface DisplacedFrame {
   receiver: object;
