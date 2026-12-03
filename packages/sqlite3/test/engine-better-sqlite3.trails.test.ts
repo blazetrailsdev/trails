@@ -21,10 +21,10 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
   });
 
   it("reads the driver's column list once for a statement's metadata", async () => {
-    const proto = Object.getPrototypeOf(new BetterSqlite3(":memory:").prepare("SELECT 1"));
-    const columns = vi.spyOn(proto, "columns");
+    const raw = new BetterSqlite3(":memory:");
+    const columns = vi.spyOn(Object.getPrototypeOf(raw.prepare("SELECT 1")), "columns");
+    const db = new SQLite3.Database(":memory:", { engine });
     try {
-      const db = new SQLite3.Database(":memory:", { engine });
       await db.executeBatch2("CREATE TABLE t (a INTEGER, b TEXT, c REAL)");
       const stmt = await db.prepare("SELECT a, b, c FROM t");
       columns.mockClear();
@@ -34,6 +34,8 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
       await stmt.close();
     } finally {
       columns.mockRestore();
+      await db.close();
+      raw.close();
     }
   });
 
