@@ -52,6 +52,7 @@ defineConstants([
   [() => m14, "TargetBlank", "Loofah::Scrubbers::TargetBlank"],
   [() => m14, "Unprintable", "Loofah::Scrubbers::Unprintable"],
   [() => m14, "Whitewash", "Loofah::Scrubbers::Whitewash"],
+  [() => m4, "TextBehavior", "Loofah::TextBehavior"],
   [() => m16, "Document", "Loofah::XML::Document"],
   [() => m15, "DocumentFragment", "Loofah::XML::DocumentFragment"],
   [() => m18, "PermitScrubber", "Trails::HTML::PermitScrubber"],

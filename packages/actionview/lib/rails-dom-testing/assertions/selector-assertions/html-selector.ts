@@ -76,7 +76,7 @@ export class HTMLSelector {
     const regexMatching = matchWith instanceof RegExp;
 
     const remaining = [...matches].filter((match: Html5Node) => {
-      let content = textMatches ? match.text : match.innerHtml();
+      let content = textMatches ? match.text() : match.innerHtml();
 
       if (!NO_STRIP.includes(match.name)) content = strip(content);
       if (textMatches && match.name === "textarea" && content.startsWith("\n")) {

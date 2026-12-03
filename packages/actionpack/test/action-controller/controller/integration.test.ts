@@ -1442,7 +1442,7 @@ describe("IntegrationRequestEncodersTest", () => {
       expect(t.request.format().ref()).toBe(":html");
       expect(t.request.requestParameters).toEqual({ foo: "fighters" });
       const parsedBody: unknown = t.response.parsedBody;
-      expect((parsedBody as Html5Document).at("code")!.text).toBe(rbInspect({ foo: "fighters" }));
+      expect((parsedBody as Html5Document).at("code")!.text()).toBe(rbInspect({ foo: "fighters" }));
     });
   });
 

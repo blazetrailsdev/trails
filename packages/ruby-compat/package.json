@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/ruby-compat",
-  "version": "0.1.0-alpha0.6",
+  "version": "0.1.0-alpha0.7",
   "description": "Ruby core/stdlib primitives that trails calls but Rails does not define: a leaf package with no workspace dependencies",
   "license": "MIT",
   "repository": {
@@ -155,7 +155,6 @@
     "./dist/standard-error.js",
     "./dist/stop-iteration.js",
     "./dist/string-io.js",
-    "./dist/string/case-mapping.js",
     "./dist/string/method-table.js",
     "./dist/struct.js",
     "./dist/symbol.js",
@@ -196,5 +195,8 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "25.3.5"
   }
 }

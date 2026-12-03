@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/jbuilder",
-  "version": "0.1.0-alpha0.6",
+  "version": "0.1.0-alpha0.7",
   "description": "JSON builder DSL for Trails, mirroring the jbuilder gem",
   "license": "MIT",
   "repository": {

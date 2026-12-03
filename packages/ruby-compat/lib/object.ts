@@ -1,4 +1,5 @@
 import { classModule } from "./class-module.js";
+import { CR_PRINT, onigIsInCodeRange } from "./onigmo-ctype.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { classpaths, rbClassPath, isModuleObject } from "./classpath.js";
 import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
@@ -1943,19 +1944,32 @@ function excInspect(exc: Error): string {
   return `#<${klass}: ${str}>`;
 }
 
+/**
+ * `sym_inspect` (`vendor/ruby/v3.3.11/string.c:11692`). An ASCII-only name is
+ * interned US-ASCII (`vendor/ruby/v3.3.11/symbol.c:787`), whose `inspect` escapes a
+ * control character as `\xHH`, not `\u00HH`.
+ */
 function symInspect(sym: string): string {
   const name = sym.slice(1);
-  return strSymnameP(name) ? sym : `:${stringInspect(name)}`;
+  if (strSymnameP(name)) return sym;
+  return `:${ASCII_ONLY.test(name) ? inspectValue(new TextEncoder().encode(name), new Set()) : stringInspect(name)}`;
 }
+
+// eslint-disable-next-line no-control-regex
+const ASCII_ONLY = /^[\x00-\x7f]*$/;
 
 const SYM_OPERATOR = /^(?:\[\]=?|<=>|<<|<=|<|>>|>=|>|=~|===?|\*\*?|[+-]@?|[|^&/%~`]|!=|!~|!)$/;
 const SYM_SPECIAL_GLOBAL = /^\$(?:[~*$?!@/\\;,.=:<>"&`'+0]|\d+|-[\p{L}\p{N}_])$/u;
 const SYM_PREFIXED_IDENT = /^(?:@@?|\$)[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*$/u;
 const SYM_IDENT = /^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*[?!=]?$/u;
-const SYM_UNPRINTABLE = /[\p{Cc}\p{Cn}\p{Cs}\p{Zl}\p{Zp}]/u;
+/** `sym_printable` (`vendor/ruby/v3.3.11/string.c:11614`). */
+function symPrintable(name: string): boolean {
+  for (const ch of name) if (!onigIsInCodeRange(CR_PRINT, ch.codePointAt(0)!)) return false;
+  return true;
+}
 
 function strSymnameP(name: string): boolean {
-  if (SYM_UNPRINTABLE.test(name)) return false;
+  if (!symPrintable(name)) return false;
   return (
     SYM_OPERATOR.test(name) ||
     SYM_SPECIAL_GLOBAL.test(name) ||

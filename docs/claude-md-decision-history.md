@@ -492,3 +492,21 @@ that seats `<name>` through `hasSecurePassword` (either spelling, in the
 static block or on the class by name) or `include(K, X)` with `X` an object
 literal in scope, and names `rbCallSuper`. An imported module is not resolved. A runtime trap on the superclass and a type-level error were the
 alternatives.
+
+## Methods defined on a module after the include (RFC 0266)
+
+RFC 0266 found sites where a member is defined on a module after a class
+includes it, beyond the route set and ActionText ones already ratified. The
+operator ruled on 2026-12-03:
+
+- **One owner** (question 1): option A, one rule for every site, over ruling
+  each site separately. A module with one owner, created and included by one class and
+  included by no other, writes later members through to that class's prototype, with
+  `super` seated by `rbSeatSuper`.
+- **Many includers** (question 2): option B, fix the set before the include
+  and record a later `Renderers.add` / `register_detail` / Mime registration /
+  `format_version=` as a permanent limit, over widening the includer list
+  (option A). For `GeneratedRelationMethods`, option C: stop generating and
+  answer through the Relation Proxy's miss path, measured by
+  `scripts/bench/activerecord-relation-delegation.mts` (trails#11000) at about
+  1.7 µs per delegated call, about 0.12% of a `/feed` request.

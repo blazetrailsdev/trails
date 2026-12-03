@@ -23,6 +23,9 @@ const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p
 console.log(
   JSON.stringify({
     date: new Date().toISOString(),
+    app: process.env.BENCH_APP ?? "trails",
+    pass: process.env.BENCH_PASS ?? "plain",
+    thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
     runner: process.env.RUNNER_NAME ?? null,
@@ -39,8 +42,8 @@ console.log(
     error_rate: round(m.http_req_failed?.value ?? m.http_req_failed?.rate, 5),
     peak_rss_bytes: num(peak),
     wall_ms: Number(wallMs),
-    gc_count: gc.length,
-    gc_busy_pct: usage ? round((gcMs * 1000 * 100) / usage) : null,
+    gc_count: gcFiles.length ? gc.length : null,
+    gc_busy_pct: usage && gcFiles.length ? round((gcMs * 1000 * 100) / usage) : null,
     major_gc_max_ms: major.length ? major.at(-1) : null,
     major_gc_p50_ms: major.length ? major[Math.floor(major.length / 2)] : null,
   }),

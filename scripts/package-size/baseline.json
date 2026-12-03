@@ -106,15 +106,15 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 968000,
-      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 988536,
+      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4730000,
-      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888), on top of setFileEvaluation (trails#11012)"
+      "value": 4855426,
+      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
-      "value": 636
+      "value": 639
     }
   },
   "bundle:Base": {

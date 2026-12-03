@@ -118,6 +118,9 @@ export function installGenerate(
   };
 
   const render = () => {
+    const focused = list.contains(document.activeElement)
+      ? document.activeElement?.textContent
+      : null;
     list.replaceChildren(
       ...shown().map((generator) => {
         const item = document.createElement("li");
@@ -131,6 +134,8 @@ export function installGenerate(
         return item;
       }),
     );
+    if (focused == null) return;
+    ([...list.querySelectorAll("button")].find((b) => b.textContent === focused) ?? search).focus();
   };
 
   search.addEventListener("input", render);
@@ -168,7 +173,8 @@ export function installGenerate(
     search.value = "";
     chosen = null;
     fields.replaceChildren();
-    if (!all.length) {
+    const waiting = !all.length;
+    if (waiting) {
       const status = document.createElement("li");
       status.className = "loading";
       status.setAttribute("role", "status");
@@ -178,6 +184,7 @@ export function installGenerate(
     } else render();
     update();
     dialog.showModal();
+    if (!waiting) search.focus();
     loading ??= hooks
       .ask<{ generators: GeneratorInfo[] }>("host:generators")
       .then(({ generators }) => {
@@ -191,7 +198,7 @@ export function installGenerate(
         if (open !== opens || !dialog.open) return;
         search.disabled = false;
         render();
-        search.focus();
+        if (waiting) search.focus();
       },
       (error: unknown) => {
         if (!all.length) dialog.close();
