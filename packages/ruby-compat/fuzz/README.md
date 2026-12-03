@@ -6,7 +6,10 @@ ports. Both sides get the same seeded inputs. Outputs are compared as Ruby
 message. Each side is also timed in ns/op. Every run is logged to SQLite, so
 match rate and speed can be compared over time.
 
-Not published (outside `lib/`), not run in CI. Needs `ruby` on `PATH`.
+Not published (outside `lib/`), not run in CI. Needs `ruby` on `PATH`. Ruby runs with
+`--disable-gems`, so `require` loads the default gems that ship with Ruby
+(uri 0.13.3, bigdecimal 3.1.5 on 3.3.11), the versions trails mirrors, and not
+newer ones installed alongside them.
 
 ```sh
 pnpm compat:fuzz list                         # specs in fuzz/specs/

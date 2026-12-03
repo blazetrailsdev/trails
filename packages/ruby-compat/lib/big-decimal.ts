@@ -386,11 +386,21 @@ export class BigDecimal extends rbCNumeric {
     return new BigDecimal(`${negative ? "-" : ""}${intPart}.${fracPart}`).vpAsgn(mx);
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /**
+   * `BigDecimal.interpret_loosely` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:3762`)
+   * over `VpAlloc(..., strict_p = 0)` (`bigdecimal.c:5220`): a value that does not
+   * parse is a zero carrying the sign already scanned, unless `_` comes before any
+   * digit, which takes `invalid_value`'s unsigned zero.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static interpretLoosely(value: string): BigDecimal {
+    if (value.includes("\0")) throw new ArgumentError("string contains null byte");
     if (NON_FINITE_REGEX.test(value)) return new BigDecimal(value);
     const match = INTERPRET_LOOSELY_REGEX.exec(value);
-    return new BigDecimal(match === null ? "0" : match[0].replace(/_/g, "").trim());
+    if (match !== null) return new BigDecimal(match[0].replace(/_/g, "").trim());
+    const szVal = value.replace(/^[ \t\n\v\f\r]+/, "").replace(/^#/, "");
+    return new BigDecimal(szVal.startsWith("-") && szVal[1] !== "_" ? "-0" : "0");
   }
 
   private toScientific(group: number): string {
@@ -608,7 +618,7 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
 }
 
 const INTERPRET_LOOSELY_REGEX =
-  /^\s*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/;
+  /^[ \t\n\v\f\r]*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/;
 
 /**
  * Ruby's `String#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:72`).

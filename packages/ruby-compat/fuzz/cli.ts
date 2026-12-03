@@ -126,7 +126,7 @@ function perfTs(spec: Spec, cases: Wire[][], iterations: number): number | null 
 }
 
 function runRuby(spec: Spec, cases: Wire[][], iterations: number) {
-  const out = execFileSync("ruby", [join(HERE, "runner.rb")], {
+  const out = execFileSync("ruby", ["--disable-gems", join(HERE, "runner.rb")], {
     input: JSON.stringify({ rb: spec.rb, setup: spec.rbSetup, cases, iterations }),
     maxBuffer: 1 << 30,
     stdio: ["pipe", "pipe", "inherit"],

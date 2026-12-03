@@ -1,5 +1,5 @@
 import { ArgumentError } from "./argument-error.js";
-import { rbBuiltinClassName } from "./object.js";
+import { rbBuiltinClassName, rbInspect } from "./object.js";
 
 const DECIMAL_REGEX =
   /^[+-]?(?:\d(?:_?\d)*(?:\.\d(?:_?\d)*)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
@@ -31,11 +31,14 @@ export function kernelFloat(val: unknown): number {
   if (val instanceof Number) return val.valueOf();
   if (typeof val === "bigint") return Number(val);
   if (typeof val === "string") {
+    if (val.includes("\0")) throw new ArgumentError("string for Float contains null byte");
     const str = val.trim();
     if (DECIMAL_REGEX.test(str)) return Number(str.replace(DIGIT_SEPARATOR_REGEX, ""));
     const hex = HEXADECIMAL_REGEX.exec(str);
     if (hex !== null) return hexFloat(hex);
-    throw new ArgumentError(`invalid value for Float(): ${JSON.stringify(val)}`);
+    throw new ArgumentError(
+      `invalid value for Float(): ${rbInspect(new TextEncoder().encode(val))}`,
+    );
   }
   if (val !== null && val !== undefined && typeof val === "object") {
     const toF = (val as { toF?: unknown }).toF;

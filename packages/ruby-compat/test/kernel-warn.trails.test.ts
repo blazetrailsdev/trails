@@ -11,7 +11,7 @@ describe("Kernel#warn", () => {
     expect(write).not.toHaveBeenCalled();
     warn("new", { category: ":experimental" });
     expect(write).toHaveBeenCalledWith("new\n");
-    expect(() => warn("x", { category: ":nope" })).toThrow("unknown category: :nope");
+    expect(() => warn("x", { category: ":nope" })).toThrow("unknown category: nope");
   });
 
   it("prefixes the caller's location for uplevel and raises for a negative level", () => {
@@ -44,7 +44,7 @@ describe("Warning.[]=", () => {
     expect(rbWarningSAref(":deprecated")).toBe(true);
     warn("old", { category: ":deprecated" });
     expect(write).toHaveBeenCalledWith("old\n");
-    expect(() => rbWarningSAset(":nope", true)).toThrow("unknown category: :nope");
-    expect(() => rbWarningSAref("toString")).toThrow("unknown category: toString");
+    expect(() => rbWarningSAset(":nope", true)).toThrow("unknown category: nope");
+    expect(() => rbWarningSAref(":toString")).toThrow("unknown category: toString");
   });
 });
