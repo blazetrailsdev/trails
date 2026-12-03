@@ -1,0 +1,98 @@
+# Builds the site for a PR that touches it and deploys it to Cloudflare Pages
+# under the branch alias `pr-<number>`, then posts (and keeps updating) one PR
+# comment with the preview URL. Production stays on GitHub Pages (pages.yml).
+#
+# Setup: repo secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit)
+# and CLOUDFLARE_ACCOUNT_ID; optional repo variable CLOUDFLARE_PAGES_PROJECT
+# (default `blazetrails`). The project must already exist (create it once as a
+# Direct Upload project). Without the token the job is skipped. Fork PRs are
+# skipped because they get no secrets.
+name: Website preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - "packages/website/**"
+      - "packages/*/lib/**"
+      - "packages/*/package.json"
+      - "!packages/parity/**"
+      - "examples/homepage/**"
+      - "README.md"
+      - "scripts/quickstart/**"
+      - ".github/workflows/website-preview.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+  deployments: write
+
+concurrency:
+  group: website-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy website preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}
+    steps:
+      - name: Skip without Cloudflare credentials
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::notice::CLOUDFLARE_API_TOKEN is not set; no preview deployed."
+      - uses: actions/checkout@v5
+        if: env.HAS_TOKEN == 'true'
+      - uses: ./.github/actions/setup-pnpm
+        if: env.HAS_TOKEN == 'true'
+      - if: env.HAS_TOKEN == 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website exec svelte-kit sync
+      - name: Build playground
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website run playground:build
+      - name: Build SvelteKit
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website exec vite build
+      - name: Build docs (typedoc + VitePress)
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website run docs:build
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: env.HAS_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy packages/website/build
+            --project-name=${{ env.PROJECT }}
+            --branch=pr-${{ github.event.pull_request.number }}
+            --commit-hash=${{ github.event.pull_request.head.sha }}
+            --commit-dirty=true
+      - name: Comment the preview URL
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          set -euo pipefail
+          url="${ALIAS_URL:-https://pr-$PR.$PROJECT.pages.dev}"
+          marker="<!-- website-preview -->"
+          body="$marker
+          **Website preview:** $url
+          (this commit: ${DEPLOY_URL:-$url}, built from \`${SHA:0:10}\`)"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
+          fi
