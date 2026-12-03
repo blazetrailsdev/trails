@@ -139,8 +139,8 @@ function runRuby(spec: Spec, cases: Wire[][], iterations: number) {
 }
 
 function isLossy(w: Wire): boolean {
-  if (w.t === "sym") return true;
-  if (w.t === "float") return Number.isInteger(Number(w.v)) && !Object.is(Number(w.v), -0);
+  if (w.t === "sym" || (w.t === "str" && w.v.startsWith(":"))) return true;
+  if (w.t === "float") return Number.isInteger(Number(w.v));
   if (w.t === "arr") return w.v.some(isLossy);
   if (w.t === "hash") return w.v.some(([k, v]) => isLossy(k) || isLossy(v));
   return false;

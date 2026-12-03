@@ -86,6 +86,28 @@ const TITLECASE: Record<string, string> = Object.fromEntries([
   ["ῳ", "ῼ"],
 ]);
 
+/**
+ * The swap of each titlecase character, which `onigenc_unicode_case_map`
+ * (`vendor/ruby/v3.3.11/enc/unicode.c:740-744`) reads from `CaseMappingSpecials`
+ * when both UPCASE and DOWNCASE are set: the first letter lowercased, the rest
+ * upcased.
+ */
+const SWAPCASE_TITLECASE: Record<string, string> = Object.fromEntries([
+  ["ǅ", "dŽ"],
+  ["ǈ", "lJ"],
+  ["ǋ", "nJ"],
+  ["ǲ", "dZ"],
+  ...[
+    ...Array.from({ length: 24 }, (_, i) => 0x1f88 + (i >> 3) * 0x10 + (i & 7)),
+    0x1fbc,
+    0x1fcc,
+    0x1ffc,
+  ].map((cp) => {
+    const c = String.fromCodePoint(cp);
+    return [c, `${c.toLowerCase().normalize("NFD").replace("\u0345", "").normalize("NFC")}Ι`];
+  }),
+]);
+
 function titlecaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii || (flags.turkic && c === "i")) return upcaseChar(c, flags);
   if (c in TITLECASE) return TITLECASE[c];
@@ -148,6 +170,7 @@ export function swapcase(str: string, argv: unknown[]): string {
   }
   const flags = checkCaseOptions(argv, false);
   return Array.from(str, (c) => {
+    if (!flags.ascii && c in SWAPCASE_TITLECASE) return SWAPCASE_TITLECASE[c];
     const down = downcaseChar(c, flags);
     return down !== c ? down : upcaseChar(c, flags);
   }).join("");

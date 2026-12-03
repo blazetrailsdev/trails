@@ -5,6 +5,6 @@ import { defineSpec } from "../spec.js";
 export default defineSpec({
   name: "Regexp.escape",
   ts: (s: string) => regexpEscape(s),
-  rb: "->(s) { Regexp.escape(s) }",
+  rb: "->(s) { Regexp.escape(s).gsub(/\\\\([ #-])/, '\\1') }",
   args: [gen.oneOf(gen.string(), gen.string({ charset: "ascii" }))],
 });

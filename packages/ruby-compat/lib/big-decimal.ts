@@ -139,6 +139,16 @@ export class BigDecimal extends rbCNumeric {
     return `${prefix}${intPart}.${fracPart}`;
   }
 
+  /**
+   * `BigDecimal#inspect` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2854`
+   * `BigDecimal_inspect`): engineering notation, `VpToString` with no grouping.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  inspect(): string {
+    return this.toString("E");
+  }
+
   /** @noRailsEquivalent PERMANENT */
   toJSON(): string {
     return this.toString("F");
