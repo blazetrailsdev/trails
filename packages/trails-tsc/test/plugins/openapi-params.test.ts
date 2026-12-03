@@ -15,8 +15,11 @@ function generate(): ReturnType<typeof openapiDocument> {
   set.draw(function (this: Mapper) {
     this.get("posts/probe", { to: "posts#probe" });
     this.get("posts/checks", { to: "posts#checks" });
-    this.get("posts/shaped", { to: "posts#shaped" });
     this.get("posts/slug/:slug", { to: "posts#by_slug" });
+    this.get("posts/author/:author_id", { to: "posts#by_author" });
+    this.get("posts/feed", { to: "posts#feed" });
+    this.get("posts/partial", { to: "posts#partial" });
+    this.get("posts/tally", { to: "posts#tally" });
     this.put("posts/:id/replace", { to: "posts#replace" });
     this.resources("posts", { only: ["index", "show", "create", "update", "destroy"] });
   });
@@ -36,16 +39,14 @@ function schemas(): Record<string, unknown> {
     .schemas;
 }
 
+type Content = { content: { "application/json": { schema: unknown } } };
+
 function schema(op: { responses: Record<string, unknown> }, status = "200"): unknown {
-  return (op.responses[status] as { content: { "application/json": { schema: unknown } } }).content[
-    "application/json"
-  ].schema;
+  return (op.responses[status] as Content).content["application/json"].schema;
 }
 
 function requestSchema(op: { requestBody?: unknown }): unknown {
-  return (op.requestBody as { content: { "application/json": { schema: unknown } } }).content[
-    "application/json"
-  ].schema;
+  return (op.requestBody as Content).content["application/json"].schema;
 }
 
 describe("openapi params", { timeout: 60_000 }, () => {
@@ -61,32 +62,33 @@ describe("openapi params", { timeout: 60_000 }, () => {
   });
 
   it("lists a response header set by the action", () => {
-    expect((paths()["/posts"].get.responses["200"] as { headers: unknown }).headers).toEqual({
+    const { responses, parameters } = paths()["/posts/feed"].get;
+    expect((responses["200"] as { headers: unknown }).headers).toEqual({
       Link: { schema: { type: "string" } },
     });
+    expect((responses["401"] as { headers?: unknown }).headers).toBeUndefined();
+    expect(parameters).toEqual([
+      { name: "Authorization", in: "header", required: true, schema: { type: "string" } },
+    ]);
   });
 
   it("types a path parameter by the lookup it feeds", () => {
-    expect(paths()["/posts/{id}"].get.parameters).toEqual([
-      { name: "id", in: "path", required: true, schema: { type: "integer" } },
-    ]);
-    expect(paths()["/posts/slug/{slug}"].get.parameters).toEqual([
-      { name: "slug", in: "path", required: true, schema: { type: "string" } },
-    ]);
+    const typed = (path: string): unknown =>
+      (paths()[path].get.parameters as { schema: unknown }[])[0].schema;
+    expect(typed("/posts/{id}")).toEqual({ type: "integer" });
+    expect(typed("/posts/slug/{slug}")).toEqual({ type: "string" });
+    expect(typed("/posts/author/{author_id}")).toEqual({ type: "integer" });
   });
 
-  it("merges sequential permits and warns on an undocumented read", () => {
+  it("merges sequential permits, unions branching ones and warns on an undocumented read", () => {
     const body = JSON.stringify(requestSchema(paths()["/posts"].post));
     expect(body).toContain('"post"');
     expect(body).toContain('"note"');
     expect(generate().warnings).toContain(
       "PostsController#create: params read not documented (stray)",
     );
-  });
-
-  it("emits each permit of a branching helper", () => {
-    const body = requestSchema(paths()["/posts/{id}"].patch) as { anyOf?: unknown[] };
-    expect(body.anyOf).toHaveLength(2);
+    const branching = requestSchema(paths()["/posts/{id}"].patch) as { anyOf?: unknown[] };
+    expect(branching.anyOf).toHaveLength(2);
   });
 
   it("warns on permitBang and emits an untyped body", () => {
@@ -104,18 +106,15 @@ describe("openapi params", { timeout: 60_000 }, () => {
   });
 
   it("refs a model from a Record container instead of naming the container after it", () => {
-    expect(schema(paths()["/posts/checks"].get)).toEqual({
-      type: "object",
-      additionalProperties: { $ref: "#/components/schemas/Check" },
-    });
+    const map = { type: "object", additionalProperties: { $ref: "#/components/schemas/Check" } };
+    expect(schema(paths()["/posts/checks"].get)).toEqual(map);
     const probe = schema(paths()["/posts/probe"].get) as { properties: Record<string, unknown> };
-    expect(probe.properties.checks).toEqual({
-      type: "object",
+    expect(probe.properties.checks).toEqual(map);
+    expect(Object.keys(schemas()).filter((name) => name.startsWith("Check_"))).toEqual([]);
+    expect(JSON.stringify(schema(paths()["/posts/partial"].get))).not.toContain("$ref");
+    expect(schemas().Tally).toMatchObject({
+      properties: { summary: { $ref: "#/components/schemas/Check" } },
       additionalProperties: { $ref: "#/components/schemas/Check" },
     });
-    expect(Object.keys(schemas()).filter((name) => name.startsWith("Check_"))).toHaveLength(1);
-    expect((schema(paths()["/posts/shaped"].get) as { $ref: string }).$ref).toMatch(
-      /^#\/components\/schemas\/Check_[0-9a-f]{8}$/,
-    );
   });
 });

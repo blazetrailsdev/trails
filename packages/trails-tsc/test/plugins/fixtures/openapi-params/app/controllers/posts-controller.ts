@@ -5,7 +5,10 @@ interface Check {
   ok: boolean;
 }
 
-type Shaped<M, K extends string> = Pick<M & { kind: K }, "kind">;
+interface Tally {
+  summary: Check;
+  [name: string]: Check;
+}
 
 declare const admin: boolean;
 declare const upstream: { status: number };
@@ -13,17 +16,12 @@ declare const code: number;
 
 export class PostsController {
   declare render: <J>(options: { json?: J; status?: string | number }) => void;
-  declare params: Parameters<{
-    post: { title: string; body: string; tags: string[] };
-    note: { text: string };
-    page: number;
-    sort: string;
-    q: string;
-    limit: string;
-    id: string;
-    slug: string;
-    stray: string;
-  }>;
+  declare params: Parameters<
+    { post: { title: string; body: string; tags: string[] }; note: { text: string } } & Record<
+      "page" | "sort" | "q" | "limit" | "id" | "slug" | "stray" | "author_id",
+      string
+    >
+  >;
   declare request: { headers: { get(name: string): string | undefined } };
   declare response: { headers: { set(name: string, value: string): void } };
 
@@ -37,17 +35,40 @@ export class PostsController {
     this.render({ json: { page, sort, signature: this.request.headers.get("X-Signature") } });
   }
 
-  show(): void {
-    this.render({ json: Post.find(Number(this.params.get("id"))) });
+  async show(): Promise<void> {
+    this.render({ json: await Post.find(Number(this.params.get("id"))) });
   }
 
-  bySlug(): void {
-    this.render({ json: Post.findBy({ slug: String(this.params.get("slug")) }) });
+  async byAuthor(): Promise<void> {
+    this.render({ json: await Post.findBy({ authorId: Number(this.params.get("author_id")) }) });
+  }
+
+  feed(): void {
+    if (!this.request.headers.get("Authorization")) {
+      this.render({ json: null, status: 401 });
+      return;
+    }
+    this.response.headers.set("Link", "<next>");
+    this.render({ json: { ok: true } });
+  }
+
+  partial(): void {
+    const partial: Partial<Check> = {};
+    this.render({ json: partial });
+  }
+
+  tally(): void {
+    const tally: Tally = { summary: { ok: true } };
+    this.render({ json: tally });
+  }
+
+  async bySlug(): Promise<void> {
+    this.render({ json: await Post.findBy({ slug: String(this.params.get("slug")) }) });
   }
 
   create(): void {
     this.postParams();
-    this.noteParams();
+    this.attrs();
     this.params.get("stray");
     this.render({ json: null, status: admin ? 404 : code });
   }
@@ -71,11 +92,6 @@ export class PostsController {
     this.render({ json: checks });
   }
 
-  shaped(): void {
-    const shaped: Shaped<Check, "a"> = { kind: "a" };
-    this.render({ json: shaped });
-  }
-
   replace(): void {
     this.anyParams();
     this.render({ json: null });
@@ -94,7 +110,7 @@ export class PostsController {
     return this.params.require("post").permit("title", "body", { tags: [] });
   }
 
-  private noteParams(): unknown {
+  private attrs(): unknown {
     return this.params.require("note").permit("text");
   }
 

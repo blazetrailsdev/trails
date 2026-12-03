@@ -1,10 +1,7 @@
-export class Post {
+import { Base } from "../../../../../../../activerecord/lib/base.js";
+
+export class Post extends Base {
   declare id: number;
   declare slug: string;
-  static find(_id: number): Post {
-    return new Post();
-  }
-  static findBy(attributes: { id?: number; slug?: string }): Post | null {
-    return attributes.slug === undefined ? null : new Post();
-  }
+  declare authorId: number;
 }

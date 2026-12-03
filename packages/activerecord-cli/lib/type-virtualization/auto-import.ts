@@ -34,11 +34,8 @@ export function resolveAutoImports(
     const targetPath = modelRegistry.get(name);
     if (!targetPath) continue;
     const relativePath = computeRelativeImport(fileName, targetPath);
-    imports.push(
-      defaultModels.has(name)
-        ? `import type ${name} from "${relativePath}";`
-        : `import type { ${name} } from "${relativePath}";`,
-    );
+    const binding = defaultModels.has(name) ? name : `{ ${name} }`;
+    imports.push(`import type ${binding} from "${relativePath}";`);
   }
 
   imports.sort((a, b) => a.localeCompare(b));

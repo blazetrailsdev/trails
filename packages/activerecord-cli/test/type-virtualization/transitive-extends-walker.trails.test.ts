@@ -94,6 +94,10 @@ describe("collectBaseDescendants", () => {
       `import { Hub } from "./base.js";\nexport default class Post extends Hub {}\n`,
     );
     write(
+      "separate.ts",
+      `import { Hub } from "./base.js";\nclass Tag extends Hub {}\nexport default Tag;\n`,
+    );
+    write(
       "b.ts",
       `import { Stats } from "./base.js";\nexport class Record extends Stats {}\nexport class B extends Record {}\n`,
     );
@@ -102,9 +106,9 @@ describe("collectBaseDescendants", () => {
     );
     const file = (f: string) => path.join(dir, f);
     expect(modelRegistry.get("Post")).toBe(file("default.ts"));
-    expect([...defaultModels]).toEqual(["Post"]);
+    expect([...defaultModels].sort()).toEqual(["Post", "Tag"]);
     const source =
-      'export class C extends Hub {\n  static {\n    this.belongsTo("post");\n  }\n}\n';
+      'export class C extends Hub {\n  static {\n    this.belongsTo("post");\n    this.hasMany("tags");\n  }\n}\n';
     expect(
       resolveAutoImports(
         source,
@@ -113,7 +117,7 @@ describe("collectBaseDescendants", () => {
         { isModelClass: () => true },
         defaultModels,
       ),
-    ).toEqual(['import type Post from "./default.js";']);
+    ).toEqual(['import type Post from "./default.js";', 'import type Tag from "./separate.js";']);
     expect(superKeys.get(classKey(file("a.ts"), "Record"))).toBe(classKey(file("base.ts"), "Hub"));
     expect(superKeys.get(classKey(file("default.ts"), "Post"))).toBe(
       classKey(file("base.ts"), "Hub"),

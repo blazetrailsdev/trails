@@ -36,7 +36,10 @@ export class OpenapiDriftCheck {
   }
 
   async call(env: RackEnv): Promise<RackResponse> {
-    if (await File.isExistAsync(this.path)) await this.checkRequest(env);
+    const document = (await File.isExistAsync(this.path))
+      ? (JSON.parse(await File.readAsync(this.path)) as Document)
+      : undefined;
+    if (document !== undefined) await this.checkRequest(document, env);
     const response = await (rbProcCall(this.app, env) as Promise<RackResponse>);
     const [status, headers] = response;
     const contentType = String(headers["content-type"] ?? "");
@@ -44,9 +47,8 @@ export class OpenapiDriftCheck {
     const body = rbCheckArrayType(response[2]) as Array<string | Uint8Array> | null;
     if (body == null) return response;
     response[2] = body;
-    if (!(await File.isExistAsync(this.path))) return response;
+    if (document === undefined) return response;
 
-    const document = JSON.parse(await File.readAsync(this.path)) as Document;
     const route = `${String(env.REQUEST_METHOD)} ${String(env.PATH_INFO)}`;
     const schema = responseSchema(document, env, status);
     if (schema === undefined) return response;
@@ -69,8 +71,7 @@ export class OpenapiDriftCheck {
     return response;
   }
 
-  private async checkRequest(env: RackEnv): Promise<void> {
-    const document = JSON.parse(await File.readAsync(this.path)) as Document;
+  private async checkRequest(document: Document, env: RackEnv): Promise<void> {
     const found = operation(document, env);
     if (found === undefined) return;
     const route = `${String(env.REQUEST_METHOD)} ${String(env.PATH_INFO)}`;
@@ -84,9 +85,9 @@ export class OpenapiDriftCheck {
     }
     if (!/^application\/(?:[\w.+-]+\+)?json\b/.test(String(env.CONTENT_TYPE ?? ""))) return;
     const input = env["rack.input"] as { read(): unknown; rewind?(): unknown } | undefined;
-    if (input == null) return;
+    if (input?.rewind === undefined) return;
     const text = await input.read();
-    await input.rewind?.();
+    await input.rewind();
     let json: unknown;
     try {
       json = JSON.parse(
@@ -116,7 +117,14 @@ function queryKeys(query: string): string[] {
   return query
     .split(/[&;]/)
     .filter((pair) => pair !== "")
-    .map((pair) => decodeURIComponent(pair.split("=")[0].replace(/\+/g, " ")).split("[")[0]);
+    .map((pair) => {
+      const name = pair.split("=")[0].replace(/\+/g, " ");
+      try {
+        return decodeURIComponent(name).split("[")[0];
+      } catch {
+        return name.split("[")[0];
+      }
+    });
 }
 
 function bodyKeys(document: Document, schema: Schema, depth = 0): Set<string> | null {
