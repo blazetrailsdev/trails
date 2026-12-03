@@ -31,9 +31,7 @@ export const Numeric: Numeric & ThisType<ValueType & Numeric> = {
     return value;
   },
 
-  /** @inventedArm if — PERMANENT */
   cast(value: unknown): unknown {
-    if (typeof value === "number") return rbCallSuper(this, Numeric.cast, value);
     value =
       cmp(value, 0) != null ? value : value === true ? 1 : value === false ? 0 : presence(value);
 
