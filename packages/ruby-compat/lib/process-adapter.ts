@@ -75,7 +75,8 @@ export interface ProcessAdapter {
    * `proc_exec_cmd` (`vendor/ruby/v3.3.11/process.c:1729`): replaces this
    * process with `argv[0]` through `execve(2)` where the host has one, a bare
    * name resolved through `PATH` as `dln_find_exe_r` does for
-   * `rb_exec_fillarg`. Otherwise runs it on the parent's stdio and exits with
+   * `rb_exec_fillarg`, and a file `execve` rejects with `ENOEXEC` run by
+   * `/bin/sh`, as `try_with_sh` does (`process.c:1711`). Otherwise runs it on the parent's stdio and exits with
    * its status, which is as near as a host with no `execve(2)` comes. A
    * command that could not be run raises its `SystemCallError`.
    */
@@ -1025,19 +1026,28 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         const candidates = argv[0].includes("/")
           ? [argv[0]]
           : (vars.PATH ?? "").split(":").map((dir) => `${dir === "" ? "." : dir}/${argv[0]}`);
+        const envp = Object.fromEntries(
+          Object.entries(vars).filter((e): e is [string, string] => e[1] != null),
+        );
         let failure: { code?: string; errno?: number } = { code: "ENOENT" };
         for (const file of candidates) {
           try {
-            proc.execve(
-              file,
-              [...argv],
-              Object.fromEntries(
-                Object.entries(vars).filter((e): e is [string, string] => e[1] != null),
-              ),
-            );
+            proc.execve(file, [...argv], envp);
           } catch (error) {
-            if (!argv[0].includes("/")) continue;
+            const { code } = error as { code?: string };
+            if (code === "ENOEXEC") {
+              try {
+                proc.execve("/bin/sh", ["/bin/sh", file, ...argv.slice(1)], envp);
+              } catch (shError) {
+                failure = shError as { code?: string; errno?: number };
+                break;
+              }
+            }
+            const unusable =
+              code === "ENOENT" || code === "EACCES" || code === "ENOTDIR" || code === "ELOOP";
+            if (unusable && !argv[0].includes("/")) continue;
             failure = error as { code?: string; errno?: number };
+            break;
           }
         }
         const klass = Errno[failure.code as keyof typeof Errno];
