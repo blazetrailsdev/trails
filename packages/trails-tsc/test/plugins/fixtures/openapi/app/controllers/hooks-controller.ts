@@ -4,6 +4,7 @@ import type { UploadedFile } from "../../../../../../../actionpack/lib/action-di
 
 declare const params: Parameters<{
   token: string;
+  name: string;
   email: string;
   coupon: string;
   q: string;

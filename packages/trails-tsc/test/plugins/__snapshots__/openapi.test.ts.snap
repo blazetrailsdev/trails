@@ -501,7 +501,9 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             "application/json": {
               "schema": {
                 "properties": {
-                  "name": {},
+                  "name": {
+                    "type": "string",
+                  },
                   "user": {
                     "properties": {
                       "name": {
