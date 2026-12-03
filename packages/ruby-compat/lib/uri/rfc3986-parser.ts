@@ -1,5 +1,6 @@
 import { ArgumentError } from "../argument-error.js";
 import { rbInspect, TopLevel } from "../object.js";
+import { rbStrDump } from "../string/convert.js";
 import { stringValue } from "../string/support.js";
 import type { Generic } from "./generic.js";
 
@@ -134,7 +135,7 @@ export class RFC3986Parser {
     uri = stringValue(uri);
     // eslint-disable-next-line no-control-regex
     if (!/^[\x00-\x7f]*$/.test(uri)) {
-      throw new TopLevel.URI!.InvalidURIError(`URI must be ascii only ${rbInspect(uri)}`);
+      throw new TopLevel.URI!.InvalidURIError(`URI must be ascii only ${rbStrDump(uri)}`);
     }
     let m = RFC3986_URI.exec(uri);
     if (m) {

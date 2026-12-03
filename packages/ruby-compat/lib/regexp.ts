@@ -8,15 +8,23 @@ import { stringValue } from "./string/support.js";
  * C, and JS has no `RegExp.escape`, so the ports that need it cannot call it.
  *
  * Escapes what a JS `RegExp` gives meaning to, which is a SUBSET of what MRI
- * escapes: MRI also escapes `-`, `#` and whitespace, and `\-` / `\#` / `\ `
+ * escapes: MRI also escapes `-`, `#` and space, and `\-` / `\#` / `\ `
  * are invalid identity escapes under a `u`-flagged JS pattern
  * (`new RegExp("a\\-b", "u")` throws), which `ParameterFilter#precompileFilters`
  * builds. All three are literal outside a character class in JS, so the subset
  * matches the same strings MRI's output does.
  */
 export function regexpEscape(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return string.replace(/[.*+?^${}()|[\]\\\t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
 }
+
+const CONTROL_ESCAPES: Record<string, string> = {
+  "\t": "t",
+  "\n": "n",
+  "\r": "r",
+  "\f": "f",
+  "\v": "v",
+};
 
 /**
  * `Regexp.union` (`rb_reg_s_union_m` / `rb_reg_s_union`,

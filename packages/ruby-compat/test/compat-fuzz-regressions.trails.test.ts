@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+import { stderr } from "../lib/process-adapter.js";
+import { capitalize, swapcase } from "../lib/string/case-mapping.js";
+import { succ } from "../lib/string/succ.js";
+import { trTrans } from "../lib/string/tr.js";
+import { regexpEscape } from "../lib/regexp.js";
+import { rbCheckToInt } from "../lib/kernel-integer.js";
+import { numericMul, numericPow } from "../lib/numeric.js";
+import { Complex } from "../lib/complex.js";
+import { BigDecimal, toD } from "../lib/big-decimal.js";
+import { kernelFloat } from "../lib/kernel-float.js";
+import { kernelHash } from "../lib/kernel-hash.js";
+import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
+import { rbInspect, toSym } from "../lib/object.js";
+import { Rational } from "../lib/rational.js";
+import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
+
+describe("compat-fuzz regressions against MRI 3.3.11", () => {
+  it("String#succ increments within Onigmo's alnum classes", () => {
+    expect(succ("Az")).toBe("Ba");
+    expect(succ("ÉZ")).toBe("ÊA");
+    expect(succ("zz99")).toBe("aaa00");
+  });
+
+  it("swapcase swaps a titlecase digraph", () => {
+    expect(swapcase("ǅa", [])).toBe("dŽA");
+  });
+
+  it("capitalize keeps a Mkhedruli letter and leaves an unmapped Unicode 16 letter", () => {
+    expect(capitalize("ა", [])).toBe("ა");
+    expect(capitalize("ƛ", [])).toBe("ƛ");
+    expect(capitalize("ı", [])).toBe("I");
+  });
+
+  it("CR_Print is Unicode 15.0", () => {
+    expect(onigIsInCodeRange(CR_PRINT, 0x41)).toBe(true);
+    expect(onigIsInCodeRange(CR_PRINT, 0x85)).toBe(false);
+    expect(onigIsInCodeRange(CR_PRINT, 0x1c8a)).toBe(false);
+  });
+
+  it("tr on an empty receiver", () => {
+    expect(trTrans("", "a", "b", false)).toBe("");
+  });
+
+  it("Regexp.escape escapes control whitespace", () => {
+    expect(regexpEscape("a\tb\n")).toBe("a\\tb\\n");
+  });
+
+  it("rb_check_to_int truncates a Float", () => {
+    expect(rbCheckToInt(new Number(2.7))).toBe(2);
+    expect(rbCheckToInt(5)).toBe(5);
+  });
+
+  it("Integer#** past BIGLEN_LIMIT is a Float, and a negative exponent a Rational", () => {
+    expect(rbInspect(numericPow(2n ** 70n, 2n ** 40n))).toBe("Infinity");
+    expect(numericPow(2, -2)).toEqual(new Rational(1n, 4n));
+    expect(numericPow(2n ** 64n, 0)).toBe(1);
+  });
+
+  it("Integer 0 * -5 is 0, not -0", () => {
+    expect(Object.is(numericMul(0, -5), 0)).toBe(true);
+  });
+
+  it("Complex#inspect and #to_s", () => {
+    expect(new Complex(new Number(-0.0), NaN).inspect()).toBe("(-0.0+NaN*i)");
+    expect(new Complex(1, new Number(-0.0)).toS()).toBe("1-0.0i");
+    expect(new Complex(Infinity, -Infinity).inspect()).toBe("(Infinity-Infinity*i)");
+  });
+
+  it("BigDecimal#inspect", () => {
+    expect(new BigDecimal("1.5").inspect()).toBe("0.15e1");
+    expect(new BigDecimal("-0").inspect()).toBe("-0.0");
+  });
+
+  it("String#to_d keeps the sign of an unparsed value and raises on a null byte", () => {
+    expect(toD("-").inspect()).toBe("-0.0");
+    expect(toD("-_1").inspect()).toBe("0.0");
+    expect(toD("\u00a01").inspect()).toBe("0.0");
+    expect(() => toD("1\0")).toThrow("string contains null byte");
+  });
+
+  it("Float() skips ASCII whitespace only, and its messages", () => {
+    expect(kernelFloat(" 1 \n")).toBe(1);
+    expect(() => kernelFloat("\u00a01")).toThrow('invalid value for Float(): "\\xC2\\xA01"');
+    expect(() => kernelFloat("1\0")).toThrow("string for Float contains null byte");
+  });
+
+  it("Hash() and URI messages", () => {
+    expect(() => kernelHash(1)).toThrow("can't convert Integer into Hash");
+    expect(() => new RFC3986Parser().parse("http://é")).toThrow(
+      'URI must be ascii only "http://\\u00E9"',
+    );
+  });
+
+  it("tr_s with a negated set leaves a character above 255", () => {
+    expect(trTrans("\u0100ab", "^a", "x", true)).toBe("Āax");
+  });
+
+  it("Symbol#inspect escapes a control character", () => {
+    expect(rbInspect(toSym("\x01"))).toBe(':"\\x01"');
+  });
+
+  it("Regexp.escape escapes \\v, \\f and \\r", () => {
+    expect(regexpEscape("\v\f\r")).toBe("\\v\\f\\r");
+  });
+
+  it("titlecase reads the generated Onigmo specials", () => {
+    expect(capitalize("ᾳx", [])).toBe("ᾼx");
+    expect(capitalize("ᾲ", [])).toBe("Ὰͅ");
+    expect(capitalize("Ა", [])).toBe("ა");
+    expect(capitalize("ŉx", [])).toBe("ʼNx");
+    expect(capitalize("ß", [])).toBe("Ss");
+    expect(swapcase("ᾈ", [])).toBe("ἀΙ");
+  });
+
+  it("Integer#** with a bignum exponent warns and answers a Float", () => {
+    const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
+    try {
+      expect(rbInspect(numericPow(2, 2n ** 64n))).toBe("Infinity");
+      expect(write).toHaveBeenCalledWith("warning: in a**b, b may be too big\n");
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
