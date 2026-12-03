@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Errno, SystemCallError } from "../lib/errno.js";
 import { ArgumentError } from "../lib/argument-error.js";
 import { StandardError } from "../lib/standard-error.js";
+import { rbModName } from "../lib/object.js";
 
 describe("SystemCallError", () => {
   it("is the class of an fs error carrying a code", () => {
@@ -90,5 +91,13 @@ describe("StandardError", () => {
   it("keeps a subclass check exact", () => {
     const fs = Object.assign(new Error("EACCES"), { code: "EACCES" });
     expect(fs instanceof ArgumentError).toBe(false);
+  });
+});
+
+describe("Errno", () => {
+  it("names each errno class under Errno", () => {
+    expect(rbModName(Errno)).toBe("Errno");
+    expect(rbModName(Errno.ENOENT)).toBe("Errno::ENOENT");
+    expect(rbModName(SystemCallError)).toBe("SystemCallError");
   });
 });

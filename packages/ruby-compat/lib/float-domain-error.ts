@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { RangeError } from "./range-error.js";
 
 /**
@@ -14,3 +15,5 @@ import { RangeError } from "./range-error.js";
  * inherits rather than defines.
  */
 export class FloatDomainError extends RangeError {}
+
+classpaths.set(FloatDomainError, { path: "FloatDomainError", permanent: true });

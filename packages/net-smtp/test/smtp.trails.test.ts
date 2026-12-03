@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import SMTPConnection from "nodemailer/lib/smtp-connection/index.js";
 import { createServer } from "node:net";
 import { SMTPServer, type SMTPServerOptions } from "smtp-server";
+import "@blazetrails/ruby-compat/net/http";
 import { constGet, Net } from "@blazetrails/ruby-compat";
 import { ReadTimeout } from "../lib/protocol.js";
 import { SMTP, SMTPAuthenticationError, SMTPFatalError } from "../lib/smtp.js";
