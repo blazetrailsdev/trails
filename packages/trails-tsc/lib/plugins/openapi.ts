@@ -51,6 +51,10 @@ interface Pending {
 const PRINT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
 const SCOPED = ts.TypeFormatFlags.NoTruncation;
 const ALIAS = "TrailsOpenapi";
+const INVALID = "invalid";
+const QUERY_VERBS = new Set(["GET", "HEAD", "DELETE"]);
+const PARAMS_READS = new Set(["get", "fetch", "has", "hasKey", "isKey", "include", "require"]);
+const LOOKUPS = new Set(["find", "findBy", "findByBang"]);
 
 const IMPORT_TYPE =
   /import\("(?![^"]*\.json")((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
@@ -154,14 +158,63 @@ export function openapiDocument(
     const action = endpoint.slice(hash + 1);
     const where = `${camelize(controller)}Controller#${camelize(action, false)}`;
     const method = findAction(program, controller, action);
+    const sites = new Map<string, ts.Node[]>();
     const renders = method
-      ? findRenders(checker, method, where, warnings)
+      ? findRenders(checker, method, where, warnings, sites)
       : new Map<string, Render[]>();
-    const permitted = method ? findPermit(checker, method) : undefined;
+    const { shape: permitted, keys: bodyKeys } = method
+      ? findPermit(checker, method, where, warnings)
+      : { shape: undefined, keys: new Set<string>() };
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
     const parameters = pathParameters(route.path);
+    const reads = method
+      ? findReads(checker, method)
+      : { params: [], requestHeaders: new Map<string, boolean>(), responseHeaders: [] };
+    const query = new Map<string, { name: string } & Record<string, unknown>>();
+    const queried = route.verb.split("|").every((verb) => verb === "" || QUERY_VERBS.has(verb));
+    for (const read of reads.params) {
+      if (read.key === undefined) {
+        warnings.push(`${where}: params key ${read.node.arguments[0]?.getText()} is not a literal`);
+        continue;
+      }
+      const inPath = parameters.find((parameter) => parameter.name === read.key);
+      if (inPath) {
+        const type = lookupType(checker, read.node);
+        if (type !== undefined) inPath.schema = { type };
+      } else if (bodyKeys.has(read.key)) {
+        continue;
+      } else if (queried) {
+        const entry = query.get(read.key) ?? {
+          name: read.key,
+          in: "query",
+          required: false,
+          schema: { type: "string" },
+        };
+        const type = readType(checker, read.node);
+        if (type !== "string") entry.schema = { type };
+        if (read.read === "require") entry.required = true;
+        query.set(read.key, entry);
+      } else {
+        warnings.push(`${where}: params read not documented (${read.key})`);
+      }
+    }
+    parameters.push(...query.values());
+    for (const [name, required] of reads.requestHeaders) {
+      parameters.push({ name, in: "header", required, schema: { type: "string" } });
+    }
     if (parameters.length > 0) op.parameters = parameters;
+    const headersFor = (at: readonly ts.Node[] | undefined): Record<string, unknown> => {
+      const names = reads.responseHeaders
+        .filter((header) => at === undefined || at.some((render) => precedes(header.at, render)))
+        .map((header) => header.name);
+      if (names.length === 0) return {};
+      return {
+        headers: Object.fromEntries(
+          [...new Set(names)].map((name) => [name, { schema: { type: "string" } }]),
+        ),
+      };
+    };
     if (permitted) {
       const requestBody = { required: true, content: { "application/json": {} } };
       op.requestBody = requestBody;
@@ -185,18 +238,27 @@ export function openapiDocument(
         }
         aliases.push(body(render, text));
       }
-      responses[status] = { description: status, content: { "application/json": {} } };
+      responses[status] = {
+        description: status,
+        ...headersFor(sites.get(status)),
+        content: { "application/json": {} },
+      };
       if (aliases.length > 0) {
         pending.push({
           target: responses,
           key: status,
-          wrap: (schema) => ({ description: status, content: { "application/json": { schema } } }),
+          wrap: (schema) => ({
+            description: status,
+            ...headersFor(sites.get(status)),
+            content: { "application/json": { schema } },
+          }),
           aliases,
           where,
         });
       }
     }
-    if (renders.size === 0) responses.default = { description: "default" };
+    if (renders.size === 0)
+      responses.default = { description: "default", ...headersFor(undefined) };
     for (const verb of route.verb.split("|")) {
       if (verb === "") continue;
       (paths[openapiPath(route.path)] ??= {})[verb.toLowerCase()] = op;
@@ -233,7 +295,13 @@ export function openapiDocument(
         const [element] = checker.getTypeArguments(type as ts.TypeReference);
         return { ...node, items: hoist(element, node.items, depth + 1) };
       }
-      if (!(type.flags & ts.TypeFlags.Object) || node.properties === undefined) return schema;
+      if (!(type.flags & ts.TypeFlags.Object)) return schema;
+      const [info] = checker.getIndexInfosOfType(type);
+      const indexed =
+        info && node.additionalProperties !== null && typeof node.additionalProperties === "object"
+          ? { additionalProperties: hoist(info.type, node.additionalProperties, depth + 1) }
+          : {};
+      if (node.properties === undefined) return { ...node, ...indexed };
       const properties = { ...(node.properties as Record<string, unknown>) };
       for (const prop of checker.getPropertiesOfType(type)) {
         if (!(prop.name in properties)) continue;
@@ -243,7 +311,7 @@ export function openapiDocument(
           depth + 1,
         );
       }
-      return { ...node, properties };
+      return { ...node, ...indexed, properties };
     };
     const use = (name: string): void => {
       if (name in used) return;
@@ -299,7 +367,10 @@ function componentFor(
   }
   type = settled(checker, type);
   const args = type.aliasTypeArguments ?? [];
-  if (type.aliasSymbol && args.length > 0) {
+  const library = type.aliasSymbol?.declarations?.some(
+    (declaration) => declaration.getSourceFile().hasNoDefaultLib,
+  );
+  if (type.aliasSymbol && args.length > 0 && !library) {
     const model = isModel(args[0]) ? args[0] : args.find(isModel);
     if (!model) return undefined;
     const options = args
@@ -337,10 +408,12 @@ function nestedModels(
       for (const prop of checker.getPropertiesOfType(inner)) {
         visit(checker.getTypeOfSymbol(prop), depth + 1);
       }
+      for (const info of checker.getIndexInfosOfType(inner)) visit(info.type, depth + 1);
     }
   };
-  for (const prop of root.flags & ts.TypeFlags.Object ? checker.getPropertiesOfType(root) : []) {
-    visit(checker.getTypeOfSymbol(prop), 1);
+  if (root.flags & ts.TypeFlags.Object) {
+    for (const prop of checker.getPropertiesOfType(root)) visit(checker.getTypeOfSymbol(prop), 1);
+    for (const info of checker.getIndexInfosOfType(root)) visit(info.type, 1);
   }
   if (checker.isArrayType(root) || root.isUnion()) visit(root, 0);
   return found;
@@ -378,54 +451,169 @@ function canonical(value: unknown): unknown {
   return sorted;
 }
 
-function findPermit(checker: ts.TypeChecker, method: ts.MethodDeclaration): string | undefined {
-  const klass = method.parent;
-  const seen = new Set<ts.Node>();
-  let found: string | undefined;
-  const visit = (node: ts.Node): void => {
-    if (found !== undefined) return;
-    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+function findPermit(
+  checker: ts.TypeChecker,
+  method: ts.MethodDeclaration,
+  where: string,
+  warnings: string[],
+): { shape: string | undefined; keys: Set<string> } {
+  const keys = new Set<string>();
+  const active = new Set<ts.Node>([method]);
+  type Alternative = Map<string, string[]>;
+  type Part = Alternative[] | undefined;
+  const leaf = (key: string | undefined, shape: string): Part => [new Map([[key ?? "", [shape]]])];
+  const all = (parts: Part[]): Part =>
+    parts.reduce<Part>((left, right) => {
+      if (right === undefined) return left;
+      if (left === undefined) return right;
+      return left.flatMap((one) =>
+        right.map((other) => {
+          const merged = new Map(one);
+          for (const [key, shapes] of other) {
+            merged.set(key, [...new Set([...(merged.get(key) ?? []), ...shapes])]);
+          }
+          return merged;
+        }),
+      );
+    }, undefined);
+  const any = (parts: Part[]): Part => {
+    const found = parts.filter((part) => part !== undefined).flat();
+    return found.length === 0 ? undefined : found;
+  };
+  const joined = (shapes: string[]): string => {
+    if (shapes.length === 1) return shapes[0];
+    const members = new Map<string, string>();
+    for (const shape of [...shapes].sort((a, b) => b.length - a.length)) {
+      const split = topLevelMembers(shape);
+      if (split === undefined) return shapes.map((one) => `(${one})`).join(" & ");
+      for (const member of split) {
+        const name = /^"(?:[^"\\]|\\.)*"/.exec(member)![0];
+        if (!members.has(name)) members.set(name, member);
+      }
+    }
+    return `{ ${[...members.values()].join("; ")} }`;
+  };
+  const render = (alternative: Alternative): string => {
+    const keyed = [...alternative]
+      .filter(([key]) => key !== "")
+      .map(([key, shapes]) => `${JSON.stringify(key)}: ${joined(shapes)}`);
+    const parts = [
+      ...(keyed.length > 0 ? [`{ ${keyed.join("; ")} }`] : []),
+      ...(alternative.get("") ?? []),
+    ];
+    return joined(parts);
+  };
+  const returns = (node: ts.Statement): boolean =>
+    ts.isReturnStatement(node) ||
+    ts.isThrowStatement(node) ||
+    (ts.isBlock(node) && node.statements.length > 0 && returns(node.statements.at(-1)!));
+  const sequence = (statements: readonly ts.Statement[]): Part => {
+    const parts: Part[] = [];
+    for (const [index, statement] of statements.entries()) {
+      if (
+        ts.isIfStatement(statement) &&
+        !statement.elseStatement &&
+        returns(statement.thenStatement)
+      ) {
+        const rest = sequence(statements.slice(index + 1));
+        parts.push(visit(statement.expression), any([visit(statement.thenStatement), rest]));
+        return all(parts);
+      }
+      parts.push(visit(statement));
+    }
+    return all(parts);
+  };
+  const visit = (node: ts.Node): Part => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return undefined;
+    if (ts.isBlock(node)) return sequence(node.statements);
+    if (ts.isIfStatement(node)) {
+      return all([
+        visit(node.expression),
+        any([visit(node.thenStatement), node.elseStatement && visit(node.elseStatement)]),
+      ]);
+    }
+    if (ts.isConditionalExpression(node)) {
+      return all([visit(node.condition), any([visit(node.whenTrue), visit(node.whenFalse)])]);
+    }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
+      const receiver = callee.expression;
+      const key =
+        ts.isCallExpression(receiver) &&
+        ts.isPropertyAccessExpression(receiver.expression) &&
+        receiver.expression.name.text === "require" &&
+        receiver.arguments.length === 1 &&
+        ts.isStringLiteralLike(receiver.arguments[0])
+          ? receiver.arguments[0].text
+          : undefined;
+      if (callee.name.text === "permitBang") {
+        warnings.push(`${where}: permitBang permits every key; the request body is untyped`);
+        if (key !== undefined) keys.add(key);
+        return leaf(key, "Record<string, unknown>");
+      }
       if (callee.name.text === "permit") {
         const shape = paramsShape(checker, checker.getTypeAtLocation(node), node);
         if (shape !== undefined) {
-          const receiver = callee.expression;
-          const key =
-            ts.isCallExpression(receiver) &&
-            ts.isPropertyAccessExpression(receiver.expression) &&
-            receiver.expression.name.text === "require" &&
-            receiver.arguments.length === 1 &&
-            ts.isStringLiteralLike(receiver.arguments[0])
-              ? receiver.arguments[0].text
-              : undefined;
-          found = key === undefined ? shape : `{ ${JSON.stringify(key)}: ${shape} }`;
-          return;
+          if (key !== undefined) keys.add(key);
+          for (const arg of key === undefined ? node.arguments : []) {
+            if (ts.isStringLiteralLike(arg)) keys.add(arg.text);
+            if (!ts.isObjectLiteralExpression(arg)) continue;
+            for (const prop of arg.properties) {
+              if (prop.name !== undefined)
+                keys.add(prop.name.getText().replace(/^["']|["']$/g, ""));
+            }
+          }
+          return leaf(key, shape);
         }
       }
-      if (
-        callee.expression.kind === ts.SyntaxKind.ThisKeyword &&
-        callee.name.text.endsWith("Params") &&
-        ts.isClassLike(klass)
-      ) {
-        for (const member of klass.members) {
-          if (
-            ts.isMethodDeclaration(member) &&
-            member.body &&
-            !seen.has(member) &&
-            member.name.getText() === callee.name.text
-          ) {
-            seen.add(member);
-            ts.forEachChild(member.body, visit);
-          }
-        }
+      const helper =
+        receiver.kind === ts.SyntaxKind.ThisKeyword
+          ? checker.getSymbolAtLocation(callee)?.valueDeclaration
+          : undefined;
+      if (helper && ts.isMethodDeclaration(helper) && helper.body && !active.has(helper)) {
+        active.add(helper);
+        const part = visit(helper.body);
+        active.delete(helper);
+        return part;
       }
     }
-    ts.forEachChild(node, visit);
+    const parts: Part[] = [];
+    ts.forEachChild(node, (child) => {
+      parts.push(visit(child));
+    });
+    return all(parts);
   };
-  seen.add(method);
-  if (method.body) ts.forEachChild(method.body, visit);
-  return found;
+  const found = method.body ? visit(method.body) : undefined;
+  const shapes = [...new Set((found ?? []).map(render))];
+  return {
+    shape: shapes.length <= 1 ? shapes[0] : shapes.map((shape) => `(${shape})`).join(" | "),
+    keys,
+  };
+}
+
+function topLevelMembers(shape: string): string[] | undefined {
+  if (!shape.startsWith("{ ") || !shape.endsWith(" }")) return undefined;
+  const body = shape.slice(2, -2);
+  const members: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (quoted) {
+      if (char === "\\") i++;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if ("{([<".includes(char)) depth++;
+    else if ("})]>".includes(char)) depth--;
+    else if (depth === 0 && body.startsWith("; ", i)) {
+      members.push(body.slice(start, i));
+      start = i + 2;
+    }
+    if (depth < 0) return undefined;
+  }
+  members.push(body.slice(start));
+  return members.every((member) => member.startsWith('"')) ? members : undefined;
 }
 
 function paramsShape(checker: ts.TypeChecker, type: ts.Type, node: ts.Node): string | undefined {
@@ -512,9 +700,11 @@ function findRenders(
   method: ts.MethodDeclaration,
   where: string,
   warnings: string[],
+  sites: Map<string, ts.Node[]> = new Map(),
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
   const helpers = new Set<ts.MethodDeclaration>([method]);
+  let site: ts.Node | undefined;
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -531,17 +721,19 @@ function findRenders(
         if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
         if (prop.name.text === "json") json = prop.initializer;
         if (prop.name.text === "status") {
-          statuses = statusCodes(checker, prop.initializer);
-          if (statuses.includes("default")) {
+          const codes = statusCodes(checker, prop.initializer);
+          if (codes.includes(INVALID)) {
             warnings.push(
               `${where}: status ${prop.initializer.getText()} is not a known status code`,
             );
           }
+          statuses = [...new Set(codes.map((code) => (code === INVALID ? "default" : code)))];
         }
       }
       if (json) {
         const instances = instantiated(checker, checker.getTypeAtLocation(json), json, helpers);
         for (const status of statuses) {
+          sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
           const types = renders.get(status) ?? [];
           for (const type of instances) {
             if (!types.some((render) => render.type === type)) types.push({ type, node: json });
@@ -558,7 +750,10 @@ function findRenders(
       const helper = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
       if (helper && ts.isMethodDeclaration(helper) && helper.body && !helpers.has(helper)) {
         helpers.add(helper);
+        const outer = site;
+        site ??= node;
         ts.forEachChild(helper.body, visit);
+        site = outer;
       }
     }
     ts.forEachChild(node, visit);
@@ -631,20 +826,23 @@ function statusCodes(checker: ts.TypeChecker, node: ts.Expression): string[] {
     return [statusCode(ts.isNumericLiteral(node) ? Number(node.text) : node.text)];
   const type = checker.getTypeAtLocation(node);
   const members = type.isUnion() ? type.types : [type];
-  if (!members.every((member) => member.isNumberLiteral() || member.isStringLiteral())) {
-    return ["default"];
-  }
-  return [...new Set(members.map((member) => statusCode(member.value)))];
+  return [
+    ...new Set(
+      members.map((member) =>
+        member.isNumberLiteral() || member.isStringLiteral() ? statusCode(member.value) : "default",
+      ),
+    ),
+  ];
 }
 
 function statusCode(value: string | number): string {
   if (typeof value === "number") {
-    return Number.isInteger(value) && value >= 100 && value <= 599 ? String(value) : "default";
+    return Number.isInteger(value) && value >= 100 && value <= 599 ? String(value) : INVALID;
   }
   try {
     return String(rackStatusCode(value));
   } catch {
-    return "default";
+    return INVALID;
   }
 }
 
@@ -654,7 +852,180 @@ function openapiPath(path: string): string {
   return required.replace(/[:*](\w+)/g, "{$1}");
 }
 
-function pathParameters(path: string): Record<string, unknown>[] {
+function findReads(
+  checker: ts.TypeChecker,
+  method: ts.MethodDeclaration,
+): {
+  params: { key: string | undefined; node: ts.CallExpression; read: string }[];
+  requestHeaders: Map<string, boolean>;
+  responseHeaders: { name: string; at: ts.Node }[];
+} {
+  const params: { key: string | undefined; node: ts.CallExpression; read: string }[] = [];
+  const requestHeaders = new Map<string, boolean>();
+  const responseHeaders: { name: string; at: ts.Node }[] = [];
+  const helpers = new Set<ts.MethodDeclaration>([method]);
+  let site: ts.Node | undefined;
+  const named = (node: ts.Node, name: string): boolean =>
+    (ts.isIdentifier(node) && node.text === name) ||
+    (ts.isPropertyAccessExpression(node) && node.name.text === name);
+  const headersOf = (node: ts.Expression): string | undefined => {
+    if (!ts.isPropertyAccessExpression(node) || node.name.text !== "headers") return undefined;
+    if (named(node.expression, "request")) return "request";
+    if (named(node.expression, "response")) return "response";
+    return undefined;
+  };
+  const request = (name: string, node: ts.Node): void => {
+    requestHeaders.set(name, requestHeaders.get(name) === true || rejectsAbsence(node));
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const callee = node.expression;
+      const literal =
+        node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0])
+          ? node.arguments[0].text
+          : undefined;
+      const permitted =
+        ts.isPropertyAccessExpression(node.parent) &&
+        node.parent.expression === node &&
+        (node.parent.name.text === "permit" || node.parent.name.text === "permitBang");
+      if (named(callee.expression, "params") && PARAMS_READS.has(callee.name.text) && !permitted) {
+        params.push({ key: literal, node, read: callee.name.text });
+      }
+      const owner = headersOf(callee.expression);
+      if (owner === "request" && literal !== undefined && callee.name.text !== "set") {
+        request(literal, node);
+      }
+      if (owner === "response" && literal !== undefined && callee.name.text === "set") {
+        responseHeaders.push({ name: literal, at: site ?? node });
+      }
+      if (callee.expression.kind === ts.SyntaxKind.ThisKeyword) {
+        const helper = checker.getSymbolAtLocation(callee)?.valueDeclaration;
+        if (helper && ts.isMethodDeclaration(helper) && helper.body && !helpers.has(helper)) {
+          helpers.add(helper);
+          const outer = site;
+          site ??= node;
+          ts.forEachChild(helper.body, visit);
+          site = outer;
+        }
+      }
+    }
+    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+      const owner = headersOf(node.expression);
+      const assigned =
+        ts.isBinaryExpression(node.parent) &&
+        node.parent.left === node &&
+        node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+      if (owner === "request" && !assigned) request(node.argumentExpression.text, node);
+      if (owner === "response" && assigned) {
+        responseHeaders.push({ name: node.argumentExpression.text, at: site ?? node });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (method.body) ts.forEachChild(method.body, visit);
+  return { params, requestHeaders, responseHeaders };
+}
+
+function rejectsAbsence(node: ts.Node): boolean {
+  let test = node;
+  let negated = false;
+  while (ts.isParenthesizedExpression(test.parent) || ts.isPrefixUnaryExpression(test.parent)) {
+    if (ts.isPrefixUnaryExpression(test.parent)) {
+      if (test.parent.operator !== ts.SyntaxKind.ExclamationToken) return false;
+      negated = !negated;
+    }
+    test = test.parent;
+  }
+  const guard = test.parent;
+  if (!negated || !ts.isIfStatement(guard) || guard.expression !== test) return false;
+  let rejects = false;
+  const visit = (inner: ts.Node): void => {
+    if (ts.isReturnStatement(inner) || ts.isThrowStatement(inner)) rejects = true;
+    if (!rejects) ts.forEachChild(inner, visit);
+  };
+  visit(guard.thenStatement);
+  return rejects;
+}
+
+function precedes(header: ts.Node, render: ts.Node): boolean {
+  if (header === render) return true;
+  for (let at: ts.Node = header; at.parent; at = at.parent) {
+    for (let inner: ts.Node | undefined = render; inner; inner = inner.parent) {
+      if (inner === at.parent) return at.end <= render.getStart();
+    }
+  }
+  return false;
+}
+
+function converted(node: ts.Expression): { outer: ts.Expression; conversion?: string } {
+  let outer = node;
+  let conversion: string | undefined;
+  for (;;) {
+    const parent = outer.parent;
+    if (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent)) {
+      outer = parent;
+    } else if (
+      ts.isCallExpression(parent) &&
+      parent.arguments[0] === outer &&
+      /^(?:Number\.)?(?:Number|parseInt|parseFloat|String)$/.test(parent.expression.getText())
+    ) {
+      const name = parent.expression.getText().replace("Number.", "");
+      if (name !== "String") conversion = name;
+      outer = parent;
+    } else {
+      return { outer, conversion };
+    }
+  }
+}
+
+function readType(checker: ts.TypeChecker, node: ts.CallExpression): string {
+  if (node.expression.getText().endsWith(".fetch") && node.arguments[1] !== undefined) {
+    const fallback = node.arguments[1];
+    const type = checker.getBaseTypeOfLiteralType(checker.getTypeAtLocation(fallback));
+    if (type.flags & ts.TypeFlags.NumberLike) {
+      return ts.isNumericLiteral(fallback) && Number.isInteger(Number(fallback.text))
+        ? "integer"
+        : "number";
+    }
+    if (type.flags & ts.TypeFlags.BooleanLike) return "boolean";
+    return "string";
+  }
+  const { conversion } = converted(node);
+  if (conversion === "parseInt") return "integer";
+  if (conversion === "Number" || conversion === "parseFloat") return "number";
+  return "string";
+}
+
+function lookupType(checker: ts.TypeChecker, node: ts.CallExpression): string | undefined {
+  const { outer } = converted(node);
+  let call: ts.Node = outer.parent;
+  let column = "id";
+  if (ts.isPropertyAssignment(outer.parent) && ts.isObjectLiteralExpression(outer.parent.parent)) {
+    column = outer.parent.name.getText().replace(/^["']|["']$/g, "");
+    call = outer.parent.parent.parent;
+  }
+  if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
+    return undefined;
+  }
+  const callee = call.expression.name.text;
+  if (!LOOKUPS.has(callee) || (callee === "find") !== (column === "id" && outer.parent === call)) {
+    return undefined;
+  }
+  const [construct] = checker
+    .getTypeAtLocation(call.expression.expression)
+    .getConstructSignatures();
+  const property = construct?.getReturnType().getProperty(column);
+  if (property === undefined) return undefined;
+  const type = checker.getNonNullableType(checker.getTypeOfSymbol(property));
+  if (type.flags & ts.TypeFlags.NumberLike) {
+    return column === "id" || /(?:_id|Id)$/.test(column) ? "integer" : "number";
+  }
+  if (type.flags & ts.TypeFlags.BooleanLike) return "boolean";
+  return undefined;
+}
+
+function pathParameters(path: string): ({ name: string } & Record<string, unknown>)[] {
   return [...openapiPath(path).matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
     name,
     in: "path",
