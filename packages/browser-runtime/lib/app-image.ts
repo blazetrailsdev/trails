@@ -24,7 +24,7 @@ export function starterUrl(
   base: string,
   starters: Record<string, string>,
 ): string | null {
-  return app in starters ? new URL(`images/${app}.sqlite`, base).href : null;
+  return Object.hasOwn(starters, app) ? new URL(`images/${app}.sqlite`, base).href : null;
 }
 
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {

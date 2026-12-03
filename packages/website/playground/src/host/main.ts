@@ -41,11 +41,12 @@ type App = { id: string; name: string; starter: string };
 
 let apps: App[] = [];
 const appName = () =>
-  apps.find((a) => a.id === example)?.name ?? EXAMPLES[example]?.title ?? example;
+  apps.find((a) => a.id === example)?.name ??
+  (Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].title : example);
 
 function templateFiles(): Record<string, string> {
   const starter = apps.find((a) => a.id === example)?.starter ?? example;
-  return exampleFiles(starter in EXAMPLES ? starter : "blog");
+  return exampleFiles(Object.hasOwn(EXAMPLES, starter) ? starter : "blog");
 }
 
 /**
@@ -970,7 +971,7 @@ $("new-app").onclick = () => {
   const name = prompt("Name of the new app")?.trim();
   if (!name) return;
   const starter = prompt(`Start from (${Object.keys(EXAMPLES).join(" or ")})`, "blog")?.trim();
-  if (!starter || !(starter in EXAMPLES)) return;
+  if (!starter || !Object.hasOwn(EXAMPLES, starter)) return;
   const id = crypto.randomUUID().slice(0, 8);
   const url = new URL(`${import.meta.env.BASE_URL}images/${starter}.sqlite`, location.href).href;
   appRequest({ op: "create", id, name, starter, url }, () => switchTo(id));
@@ -1045,7 +1046,7 @@ async function start(): Promise<void> {
   precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
-  if (owner && example in EXAMPLES) {
+  if (owner && Object.hasOwn(EXAMPLES, example)) {
     const saved = stored<Record<string, string> | null>(FILES_KEY, null);
     const db = await loadDatabase(example);
     if (saved || db) {
@@ -1065,7 +1066,8 @@ async function start(): Promise<void> {
   tmp = stored(TMP_KEY, {});
   cookies = stored(COOKIES_KEY, {});
   current = localStorage.getItem(CURRENT_KEY) ?? "";
-  if (!localStorage.getItem(CURRENT_KEY)) urlInput.value = EXAMPLES[example]?.path ?? "/";
+  if (!localStorage.getItem(CURRENT_KEY))
+    urlInput.value = Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].path : "/";
   restart();
   onWiden();
 }

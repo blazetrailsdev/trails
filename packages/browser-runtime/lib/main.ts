@@ -133,6 +133,9 @@ post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
+if (starter === null && !files.legacy && storage !== "opfs" && storage !== "holder") {
+  await load(Promise.reject(new Error(`there is no app named ${files.app}`)));
+}
 if (starter === null) await load(image.createImage(imageDb));
 await load(image.checkImage(imageDb));
 
@@ -291,7 +294,13 @@ addEventListener("message", (event: MessageEvent) => {
     if (ask) settled(() => ask(list)).then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);
-      reply({ value: [...ids].map((id) => ({ id, name: files.starters[id] ?? id, starter: id })) });
+      reply({
+        value: [...ids].map((id) => ({
+          id,
+          name: Object.hasOwn(files.starters, id) ? files.starters[id] : id,
+          starter: id,
+        })),
+      });
     } else fail(new Error("this browser cannot save apps; export to keep your work"));
   } else if (request.type === "host:export") {
     settled(async () => sqlite.exportDatabase("browser.db")).then(
