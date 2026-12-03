@@ -102,6 +102,7 @@ export function openapiDocument(
   routes: readonly OpenapiRoute[],
   info: { title: string; version: string } = { title: "API", version: "1.0.0" },
   plugins: readonly TscPlugin[] = [],
+  templates: ReadonlySet<string> = new Set(),
 ): OpenapiResult {
   const checker = program.getTypeChecker();
   const warnings: string[] = [];
@@ -182,10 +183,15 @@ export function openapiDocument(
     const method = findAction(program, controller, action);
     const sites = new Map<string, ts.Node[]>();
     const bare = new Map<string, boolean>();
+    const views: string[] = [];
     const renders = method
-      ? findRenders(checker, method, where, warnings, sites, bare)
+      ? findRenders(checker, method, where, warnings, sites, bare, views)
       : new Map<string, Render[]>();
-    const unrendered = renders.size === 0 && bare.size === 0;
+    if (method && renders.size === 0 && bare.size === 0 && views.length === 0) views.push(action);
+    const jbuilder = views
+      .map((view) => `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`)
+      .filter((view) => templates.has(view));
+    const unrendered = renders.size === 0 && bare.size === 0 && jbuilder.length === 0;
     if (method) {
       const rescues = findRescues(checker, method);
       for (const handler of rescues.handlers) {
@@ -394,6 +400,14 @@ export function openapiDocument(
           where,
         });
       }
+    }
+    for (const view of jbuilder) {
+      warnings.push(`${where}: json body is untyped (app/views/${view})`);
+      responses["200"] ??= {
+        description: "200",
+        ...located("200", headersFor(sites.get("200"))),
+        content: { "application/json": {} },
+      };
     }
     for (const status of bare.keys()) {
       if (status in responses) continue;
@@ -1122,10 +1136,13 @@ function findRenders(
   warnings: string[],
   sites: Map<string, ts.Node[]> = new Map(),
   bare: Map<string, boolean> = new Map(),
+  views: string[] = [],
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
   const helpers = new Set<ts.FunctionLikeDeclaration>([method]);
+  const formats = new Set<string>();
   let site: ts.Node | undefined;
+  let format: string | undefined;
   const statuses = (node: ts.Expression): string[] => {
     const codes = statusCodes(checker, node);
     if (codes.includes(INVALID)) {
@@ -1142,6 +1159,43 @@ function findRenders(
   };
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      node.expression.name.text === "respondTo"
+    ) {
+      for (const block of node.arguments) {
+        if (!ts.isArrowFunction(block) && !ts.isFunctionExpression(block)) continue;
+        const [collector] = block.parameters;
+        if (collector && ts.isIdentifier(collector.name)) formats.add(collector.name.text);
+        if (block.body) visit(block.body);
+      }
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      formats.has(node.expression.expression.text)
+    ) {
+      const outer = format;
+      format = node.expression.name.text;
+      ts.forEachChild(node, visit);
+      format = outer;
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      node.expression.name.text === "render" &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteralLike(node.arguments[0]) &&
+      (format === undefined || format === "json" || format === "any")
+    ) {
+      views.push(node.arguments[0].text);
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -1173,7 +1227,12 @@ function findRenders(
         if (prop.name.text === "json") json = prop.initializer;
         if (prop.name.text === "status") codes = statuses(prop.initializer);
       }
-      if (json) {
+      if (format !== undefined && format !== "json" && format !== "any") {
+        for (const status of codes) {
+          sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
+          bare.set(status, bare.get(status) === true);
+        }
+      } else if (json) {
         const instances = instantiated(checker, checker.getTypeAtLocation(json), json, helpers);
         for (const status of codes) {
           sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
@@ -1884,7 +1943,15 @@ export async function buildOpenapi(
     options: parsed.options,
     plugins,
   });
-  const result = openapiDocument(program, routes, undefined, plugins);
+  const templates = new Set<string>();
+  for (const controller of new Set(routes.map((route) => route.reqs.split("#")[0]))) {
+    const dir = path.join(cwd, "app/views", controller);
+    if (!(await fs.exists(dir))) continue;
+    for (const name of await fs.readdir!(dir)) {
+      if (name.endsWith(".json.jbuilder")) templates.add(`${controller}/${name}`);
+    }
+  }
+  const result = openapiDocument(program, routes, undefined, plugins, templates);
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   const text = JSON.stringify(result.document, null, 2) + "\n";
   const client = path.join(cwd, "app/javascript/api.generated.ts");

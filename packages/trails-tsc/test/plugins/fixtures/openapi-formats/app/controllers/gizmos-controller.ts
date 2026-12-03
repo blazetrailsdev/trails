@@ -1,0 +1,37 @@
+interface Gizmo {
+  id: number;
+  name: string;
+}
+
+interface Collector {
+  html(block: () => void): void;
+  json(block: () => void): void;
+}
+
+export class GizmosController {
+  declare render: {
+    <J>(options: { json?: J; html?: string; status?: string | number }): void;
+    (template: string): void;
+  };
+  declare redirectTo: (url: string, options?: { status?: string | number }) => void;
+  declare respondTo: (block: (format: Collector) => void) => void;
+
+  create(): void {
+    const gizmo: Gizmo = { id: 1, name: "gizmo" };
+    this.respondTo((format) => {
+      format.html(() => this.redirectTo("/gizmos/1"));
+      format.json(() => this.render({ json: gizmo, status: ":created" }));
+    });
+  }
+
+  update(): void {
+    this.respondTo((format) => {
+      format.html(() => this.render({ html: "<p>bad</p>", status: ":unprocessable_content" }));
+      format.json(() => this.render("show"));
+    });
+  }
+
+  show(): void {}
+
+  index(): void {}
+}
