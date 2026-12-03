@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { aryDelete } from "./array.js";
 import { Enumerator } from "./enumerator.js";
@@ -2067,3 +2068,5 @@ export class Hash<K, V> extends Map<K, V> {
 function isObjectKey(key: unknown): key is object {
   return typeof key === "object" && key !== null;
 }
+
+classpaths.set(Hash, { path: "Hash", permanent: true });

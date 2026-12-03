@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 /**
  * Ruby's core `Range` class (`vendor/ruby/v3.3.11/range.c:31`), which Rails'
  * `core_ext/range/*` files reopen. Those Rails files are ported one-for-one
@@ -425,3 +426,5 @@ export function rangeLoader(range: Range, obj: RObject): Range {
   }
   return range;
 }
+
+classpaths.set(Range, { path: "Range", permanent: true });

@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { ArgumentError } from "./argument-error.js";
 import { StandardError } from "./standard-error.js";
@@ -59,3 +60,5 @@ export class NameError extends StandardError {
     throw new ArgumentError("no receiver is available");
   }
 }
+
+classpaths.set(NameError, { path: "NameError", permanent: true });

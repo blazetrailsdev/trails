@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { IndexError } from "./index-error.js";
 
@@ -58,3 +59,5 @@ export class KeyError extends IndexError {
     throw new ArgumentError("no key is available");
   }
 }
+
+classpaths.set(KeyError, { path: "KeyError", permanent: true });

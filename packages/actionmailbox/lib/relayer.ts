@@ -1,6 +1,7 @@
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { SystemCallError } from "@blazetrails/ruby-compat/errno";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
+import "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SocketError } from "@blazetrails/ruby-compat/socket";

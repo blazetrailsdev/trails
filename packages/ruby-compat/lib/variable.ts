@@ -8,7 +8,7 @@ import { IOError } from "./io-error.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { StopIteration } from "./stop-iteration.js";
 import { ThreadError } from "./thread-error.js";
-import { SystemCallError } from "./errno.js";
+import { Errno, SystemCallError } from "./errno.js";
 import { FrozenError } from "./frozen-error.js";
 import { IndexError } from "./index-error.js";
 import { KeyError } from "./key-error.js";
@@ -389,6 +389,7 @@ const _coreConstants: Record<string, unknown> = {
   FrozenError,
   EncodingError,
   SystemCallError,
+  Errno,
   ZeroDivisionError,
   FloatDomainError,
   IOError,

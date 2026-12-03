@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -12,3 +13,5 @@ import { StandardError } from "./standard-error.js";
  * inherits rather than defines.
  */
 export class RuntimeError extends StandardError {}
+
+classpaths.set(RuntimeError, { path: "RuntimeError", permanent: true });

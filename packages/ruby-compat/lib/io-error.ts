@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -15,3 +16,5 @@ export class IOError extends StandardError {
     this.name = new.target.name;
   }
 }
+
+classpaths.set(IOError, { path: "IOError", permanent: true });

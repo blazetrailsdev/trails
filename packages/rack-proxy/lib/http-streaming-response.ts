@@ -2,6 +2,7 @@ import { Rack, type Headers } from "@blazetrails/rack";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
+import "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import {
   rbObjIvarDefined,

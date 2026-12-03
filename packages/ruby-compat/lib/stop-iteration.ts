@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { IndexError } from "./index-error.js";
 
 /**
@@ -7,3 +8,5 @@ import { IndexError } from "./index-error.js";
  * @noRailsEquivalent PERMANENT
  */
 export class StopIteration extends IndexError {}
+
+classpaths.set(StopIteration, { path: "StopIteration", permanent: true });
