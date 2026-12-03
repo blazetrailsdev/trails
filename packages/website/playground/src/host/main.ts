@@ -44,7 +44,8 @@ const appName = () =>
   apps.find((a) => a.id === example)?.name ?? EXAMPLES[example]?.title ?? example;
 
 function templateFiles(): Record<string, string> {
-  return exampleFiles(apps.find((a) => a.id === example)?.starter ?? example);
+  const starter = apps.find((a) => a.id === example)?.starter ?? example;
+  return exampleFiles(starter in EXAMPLES ? starter : "blog");
 }
 
 /**
@@ -99,6 +100,7 @@ const tabId = crypto.randomUUID().slice(0, 8);
 /** A read-only mirror of the app's files: the runtime is the image's only writer. */
 let files: Record<string, string> = {};
 let pending: Record<string, string | null> = {};
+let inflight: Record<string, string | null> = {};
 let listening = false;
 let writes: Promise<unknown> = Promise.resolve();
 let legacy: {
@@ -110,7 +112,7 @@ let resetDb = false;
 let memoryDb: Uint8Array | null = null;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
-let current = EXAMPLES[example]?.open ?? "/config/routes.ts";
+let current = "";
 let session = 0;
 let runtime: HTMLIFrameElement | null = null;
 let problems: Problem[] = [];
@@ -336,9 +338,15 @@ function flushWrites(): void {
   if (!listening || !Object.keys(pending).length) return;
   const batch = pending;
   pending = {};
+  inflight = { ...inflight, ...batch };
   writes = ask<{ files: Record<string, string> }>("host:write", { files: batch }).then(
-    ({ files: list }) => mirror(list),
+    ({ files: list }) => {
+      for (const path of Object.keys(batch))
+        if (inflight[path] === batch[path]) delete inflight[path];
+      mirror(list);
+    },
     (e: unknown) => {
+      for (const path of Object.keys(batch)) delete inflight[path];
       pending = { ...batch, ...pending };
       log("warn", `The edit was not saved yet: ${String(e)}`);
     },
@@ -347,12 +355,23 @@ function flushWrites(): void {
 
 function mirror(list: Record<string, string>): void {
   files = { ...list };
-  for (const [path, text] of Object.entries(pending)) {
+  for (const [path, text] of Object.entries({ ...inflight, ...pending })) {
     if (text === null) delete files[path];
     else files[path] = text;
   }
+  keepFiles();
   renderTree();
-  if (checker) checkTypes();
+}
+
+/** Without OPFS nothing outlives the page, so the files are also kept in `localStorage`. */
+function keepFiles(): void {
+  if (document.body.dataset.storage === "memory") store(FILES_KEY, JSON.stringify(files));
+}
+
+/** Runs `fn` once every edit made so far is in the image. */
+function afterWrites(fn: () => void): void {
+  flushWrites();
+  writes.then(fn, fn);
 }
 
 const hinted = new Set<string>();
@@ -388,7 +407,7 @@ async function loadEditor(): Promise<void> {
     () => $("back").focus(),
   );
   Object.assign(globalThis, { playgroundEditor: code });
-  open(current);
+  if (current) open(current);
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
@@ -770,6 +789,7 @@ addEventListener("message", (event: MessageEvent) => {
     problems?: Problem[];
     storage?: string;
     files?: Record<string, string>;
+    open?: string | null;
   };
   switch (data.type) {
     case "runtime:waiting":
@@ -779,6 +799,7 @@ addEventListener("message", (event: MessageEvent) => {
           app: example,
           tmp,
           legacy,
+          starters: Object.fromEntries(Object.entries(EXAMPLES).map(([id, e]) => [id, e.title])),
           db: memoryDb,
           reset: resetDb,
           owner,
@@ -823,7 +844,11 @@ addEventListener("message", (event: MessageEvent) => {
     case "files":
       listening = true;
       mirror(data.files!);
-      open(current in files ? current : (EXAMPLES[example]?.open ?? Object.keys(files).sort()[0]));
+      if (checker) checkTypes();
+      {
+        const wanted = current || data.open || "";
+        open(wanted in files ? wanted : Object.keys(files).sort()[0]);
+      }
       flushWrites();
       if (!apps.length) loadApps();
       break;
@@ -835,6 +860,7 @@ addEventListener("message", (event: MessageEvent) => {
     case "schema":
       if (files[data.path!] === data.text) break;
       files[data.path!] = data.text!;
+      keepFiles();
       renderTree();
       checkTypes();
       break;
@@ -852,6 +878,7 @@ addEventListener("message", (event: MessageEvent) => {
       answers.delete(data.id!);
       break;
     case "boot-failed":
+      if (data.text?.includes("there is no app named")) return switchTo("blog");
       $("overlay-text").textContent = data.text ?? "";
       overlay.hidden = false;
       break;
@@ -938,7 +965,7 @@ const fork = (codeOnly: boolean) => {
   const name = prompt("Name of the fork", `${appName()} fork`)?.trim();
   if (!name) return;
   const id = crypto.randomUUID().slice(0, 8);
-  appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id));
+  afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
 };
 $("fork-app").onclick = () => fork(false);
 $("fork-code").onclick = () => fork(true);
@@ -952,18 +979,19 @@ $("delete-app").onclick = () => {
   if (!confirm(`Delete ${appName()}, its files and its database?`)) return;
   appRequest({ op: "remove", id: example }, () => switchTo(next.id));
 };
-$("export-app").onclick = () => {
+$("export-app").onclick = () => afterWrites(exportApp);
+function exportApp(): void {
   ask<{ bytes: Uint8Array }>("host:export").then(
     ({ bytes }) => {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([bytes as BlobPart]));
       link.download = `${appName()}.sqlite`;
       link.click();
-      URL.revokeObjectURL(link.href);
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     },
     (e: unknown) => log("error", `The export failed: ${String(e)}`),
   );
-};
+}
 
 async function start(): Promise<void> {
   if (!("serviceWorker" in navigator)) {
@@ -1022,7 +1050,7 @@ async function start(): Promise<void> {
   }
   tmp = stored(TMP_KEY, {});
   cookies = stored(COOKIES_KEY, {});
-  current = localStorage.getItem(CURRENT_KEY) ?? current;
+  current = localStorage.getItem(CURRENT_KEY) ?? "";
   if (!localStorage.getItem(CURRENT_KEY)) urlInput.value = EXAMPLES[example]?.path ?? "/";
   restart();
   onWiden();

@@ -3,7 +3,7 @@ import type { VirtualFs } from "./vfs.ts";
 export const APPLICATION_ID = 0x54524c53;
 export const USER_VERSION = 1;
 export const IMAGE_TABLES = ["sqlar", "trails_meta"];
-export const STARTERS: Record<string, string> = { blog: "Blog", library: "Library API" };
+export const STARTERS = ["blog", "library"];
 
 const KEPT_BY_SEED = [...IMAGE_TABLES, "schema_migrations", "ar_internal_metadata"];
 const S_IFMT = 0o170000;
@@ -21,7 +21,7 @@ const encoder = new TextEncoder();
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
 export function starterUrl(app: string, base: string): string | null {
-  return app in STARTERS ? new URL(`images/${app}.sqlite`, base).href : null;
+  return STARTERS.includes(app) ? new URL(`images/${app}.sqlite`, base).href : null;
 }
 
 export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {

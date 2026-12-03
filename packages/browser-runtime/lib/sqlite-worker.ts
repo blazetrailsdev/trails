@@ -4,7 +4,7 @@ import sqlite3InitModule, {
   type SAHPoolUtil,
   type SqlValue,
 } from "@sqlite.org/sqlite-wasm";
-import { APPLICATION_ID, fetchImage, inflate, STARTERS, USER_VERSION } from "./app-image.ts";
+import { APPLICATION_ID, fetchImage, inflate, USER_VERSION } from "./app-image.ts";
 import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
 const FILE = "/browser.db";
@@ -28,8 +28,14 @@ export type App = {
   created_at: number;
 };
 export type Request =
-  | { op: "open"; app: string; starter: string | null; legacy?: Legacy }
-  | { op: "apps" }
+  | {
+      op: "open";
+      app: string;
+      starter: string | null;
+      starters: Record<string, string>;
+      legacy?: Legacy;
+    }
+  | { op: "apps"; starters?: Record<string, string> }
   | { op: "create"; id: string; name: string; starter: string; url: string }
   | { op: "rename"; id: string; name: string }
   | { op: "remove"; id: string }
@@ -55,6 +61,7 @@ let sqlite3!: Awaited<ReturnType<typeof sqlite3InitModule>>;
 let pool: SAHPoolUtil | null = null;
 let db: Database | null = null;
 let current = "";
+let starters: Record<string, string> = {};
 let appsPool: SAHPoolUtil | null = null;
 const statements = new Map<number, PreparedStatement>();
 let nextStatement = 0;
@@ -121,7 +128,7 @@ async function withApps<T>(fn: (apps: Database) => T): Promise<T> {
       apps.exec(
         "CREATE TABLE apps(id TEXT PRIMARY KEY, name TEXT NOT NULL, starter TEXT NOT NULL, forked_from TEXT, created_at INTEGER NOT NULL)",
       );
-      for (const [id, name] of Object.entries(STARTERS)) {
+      for (const [id, name] of Object.entries(starters)) {
         apps.exec({
           sql: "INSERT INTO apps VALUES (?, ?, ?, NULL, ?)",
           bind: [id, name, id, Date.now()],
@@ -226,8 +233,9 @@ async function create(id: string, name: string, starter: string, url: string): P
 }
 
 async function fork(id: string, name: string, codeOnly: boolean): Promise<void> {
+  if (!db) throw new Error("another tab holds this app; fork it from that tab");
   const bytes = pool!.exportFile(FILE);
-  const hash = await sqlarHash(db!);
+  const hash = await sqlarHash(db);
   const target = await installPool(id);
   try {
     await target.importDb(FILE, bytes);
@@ -251,10 +259,12 @@ async function fork(id: string, name: string, codeOnly: boolean): Promise<void> 
 }
 
 async function remove(id: string): Promise<void> {
-  if (id === current) {
+  if (id === current && db) {
+    channel?.close();
+    channel = null;
     for (const stmt of statements.values()) stmt.finalize();
     statements.clear();
-    db!.close();
+    db.close();
     db = null;
     await pool!.removeVfs();
   } else {
@@ -263,7 +273,21 @@ async function remove(id: string): Promise<void> {
   await withApps((apps) => apps.exec({ sql: "DELETE FROM apps WHERE id = ?", bind: [id] }));
 }
 
-async function open(app: string, starter: string | null, legacy?: Legacy): Promise<void> {
+async function open(
+  app: string,
+  starter: string | null,
+  names: Record<string, string>,
+  legacy?: Legacy,
+): Promise<void> {
+  starters = names;
+  await withApps((apps) => {
+    if (apps.selectValue("SELECT 1 FROM apps WHERE id = ?", [app])) return;
+    if (!(app in starters)) throw new Error(`there is no app named ${app}`);
+    apps.exec({
+      sql: "INSERT INTO apps VALUES (?, ?, ?, NULL, ?)",
+      bind: [app, starters[app], app, Date.now()],
+    });
+  });
   current = app;
   pool = await installPool(app);
   if (!pool.getFileNames().includes(FILE)) {
@@ -296,8 +320,9 @@ function answer(): void {
 async function perform(request: Request): Promise<unknown> {
   switch (request.op) {
     case "open":
-      return open(request.app, request.starter, request.legacy);
+      return open(request.app, request.starter, request.starters, request.legacy);
     case "apps":
+      if (request.starters) starters = request.starters;
       return withApps((apps) =>
         apps.exec({
           sql: "SELECT * FROM apps ORDER BY created_at",

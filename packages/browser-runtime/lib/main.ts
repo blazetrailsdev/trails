@@ -34,6 +34,7 @@ type HostMessage = {
   type: "host:image";
   app: string;
   tmp?: Record<string, string>;
+  starters: Record<string, string>;
   legacy?: import("./sqlite-worker.ts").Legacy;
   db?: Uint8Array | null;
   reset?: boolean;
@@ -111,11 +112,18 @@ function load<T>(promise: Promise<T>): Promise<T> {
 }
 
 status("Loading SQLite…");
-const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
+const { appsClient, openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
 const image = await load(import("./app-image.ts"));
 const starter = image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href);
 const { sqlite, storage } = await load(
-  openSqlite(files.app, starter, files.owner ?? true, files.db ?? null, files.legacy),
+  openSqlite(
+    files.app,
+    starter,
+    files.owner ?? true,
+    files.db ?? null,
+    files.starters,
+    files.legacy,
+  ),
 );
 post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
@@ -155,6 +163,14 @@ vfs.onWrite = (path) => {
   if (added) post({ type: "console", level: "log", text: added });
 };
 for (const [path, text] of Object.entries(files.tmp ?? {})) vfs.write(path, text, false);
+if (storage === "memory") {
+  for (const [path, text] of Object.entries(files.legacy?.files ?? {})) {
+    if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
+  }
+}
+const opened = (await load(
+  imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),
+)) as { value: string } | null;
 
 function appFiles(): Record<string, string> {
   const mirror: Record<string, string> = {};
@@ -231,6 +247,8 @@ function serially<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+let appsOnly: ((request: import("./sqlite-worker.ts").Request) => Promise<unknown>) | null = null;
+
 type HostRequest =
   | { type: "host:eval"; id: number; code: string }
   | { type: "host:tables"; id: number }
@@ -247,21 +265,31 @@ addEventListener("message", (event: MessageEvent) => {
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   const fail = (e: unknown) =>
     reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+  const settled = <T>(fn: () => Promise<T>) =>
+    serially(async () => {
+      await writing;
+      return fn();
+    });
   if (request.type === "host:write") {
-    for (const [path, text] of Object.entries(request.files)) {
-      if (text !== null) vfs.write(path, text);
-      else if (vfs.get(path)) vfs.remove(path, true);
-    }
-    writing.then(() => reply({ files: appFiles() }), fail);
+    serially(async () => {
+      for (const [path, text] of Object.entries(request.files)) {
+        if (text !== null) vfs.write(path, text);
+        else if (vfs.get(path)) vfs.remove(path, true);
+      }
+      await writing;
+      return appFiles();
+    }).then((list) => reply({ files: list }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
-    if ("apps" in sqlite) sqlite.apps(list).then((value) => reply({ value }), fail);
+    if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
+    const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
+    if (ask) settled(() => ask(list)).then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
-      const ids = new Set([...Object.keys(image.STARTERS), files.app]);
-      reply({ value: [...ids].map((id) => ({ id, name: image.STARTERS[id] ?? id, starter: id })) });
+      const ids = new Set([...Object.keys(files.starters), files.app]);
+      reply({ value: [...ids].map((id) => ({ id, name: files.starters[id] ?? id, starter: id })) });
     } else fail(new Error("this browser cannot save apps; export to keep your work"));
   } else if (request.type === "host:export") {
-    serially(async () => sqlite.exportDatabase("browser.db")).then(
+    settled(async () => sqlite.exportDatabase("browser.db")).then(
       (bytes) => reply({ bytes }),
       fail,
     );
@@ -296,7 +324,7 @@ addEventListener("message", (event: MessageEvent) => {
 let Trails: unknown = null;
 let Base: unknown = null;
 let DatabaseTasks: unknown = null;
-post({ type: "files", files: appFiles() });
+post({ type: "files", files: appFiles(), open: opened?.value ?? null });
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
