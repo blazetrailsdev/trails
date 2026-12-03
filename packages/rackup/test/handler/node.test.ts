@@ -421,6 +421,39 @@ describe("Rack::Handler::Node", () => {
     return { lines, restore: () => spy.mockRestore() };
   }
 
+  it("keeps an idle connection for Puma's default persistent_timeout, with headersTimeout above it", async () => {
+    const server = await Node.run(async () => [200, {}, ["ok"]], { Port: 0, Host: "127.0.0.1" });
+    try {
+      expect(server.keepAliveTimeout).toBe(65_000);
+      expect(server.headersTimeout).toBe(66_000);
+    } finally {
+      await Node.shutdown();
+    }
+  });
+
+  it("reads persistentTimeout from the config file, and the rackup option overrides it", async () => {
+    const configFiles = `${import.meta.dirname}/../fixtures/persistent-timeout.mjs`;
+    const app = async (): Promise<[number, object, string[]]> => [200, {}, ["ok"]];
+    let server = await Node.run(app, { Port: 0, Host: "127.0.0.1", configFiles });
+    try {
+      expect(server.keepAliveTimeout).toBe(30_000);
+      expect(server.headersTimeout).toBe(31_000);
+    } finally {
+      await Node.shutdown();
+    }
+    server = await Node.run(app, {
+      Port: 0,
+      Host: "127.0.0.1",
+      configFiles,
+      persistentTimeout: 75,
+    });
+    try {
+      expect(server.keepAliveTimeout).toBe(75_000);
+    } finally {
+      await Node.shutdown();
+    }
+  });
+
   it("keeps an idle connection open past 5 s when persistentTimeout is set", async () => {
     const server = await Node.run(async () => [200, { "content-length": "2" }, ["ok"]], {
       Port: 0,
