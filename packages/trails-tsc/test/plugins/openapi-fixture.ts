@@ -31,7 +31,16 @@ export function routeSet(): RouteSet {
     this.get("articles/helper", { to: "articles#helper" });
     this.get("articles/anonymous", { to: "articles#anonymous" });
     this.resources("articles", { only: ["index", "show", "update"] });
-    for (const action of ["receive", "raw", "untyped", "signup", "subscribe", "upload"]) {
+    for (const action of [
+      "receive",
+      "raw",
+      "local",
+      "nested",
+      "untyped",
+      "signup",
+      "subscribe",
+      "upload",
+    ]) {
       this.post(`hooks/${action}`, { to: `hooks#${action}` });
     }
     this.get("hooks/search", { to: "hooks#search" });

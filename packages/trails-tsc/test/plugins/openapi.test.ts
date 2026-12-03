@@ -62,6 +62,9 @@ describe("openapi", { timeout: 60_000 }, () => {
       required: false,
       content: { "application/json": { schema: { $ref: "#/components/schemas/WebhookEvent" } } },
     });
+    expect(paths["/hooks/local"].post.requestBody).toMatchObject({
+      content: { "application/json": { schema: { $ref: "#/components/schemas/WebhookEvent" } } },
+    });
     expect(paths["/hooks/raw"].post.requestBody).toEqual({
       required: false,
       content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
@@ -74,7 +77,13 @@ describe("openapi", { timeout: 60_000 }, () => {
       required: false,
       content: {
         "multipart/form-data": {
-          schema: { properties: { avatar: { type: "string", format: "binary" } } },
+          schema: {
+            properties: {
+              avatar: { type: "string", format: "binary" },
+              cover: { type: "string", format: "binary" },
+              files: { type: "array", items: { type: "string", format: "binary" } },
+            },
+          },
         },
       },
     });
@@ -90,7 +99,7 @@ describe("openapi", { timeout: 60_000 }, () => {
           schema: {
             type: "object",
             properties: { token: { type: "string" }, email: { type: "string" } },
-            required: ["token"],
+            required: ["token", "email"],
           },
         },
       },
@@ -98,7 +107,17 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(paths["/hooks/subscribe"].post.requestBody).toMatchObject({
       content: {
         "application/json": {
-          schema: { properties: { coupon: { type: "string" } }, required: ["subscription"] },
+          schema: {
+            properties: { coupon: { type: "string" } },
+            required: ["subscription", "coupon"],
+          },
+        },
+      },
+    });
+    expect(paths["/hooks/nested"].post.requestBody).toMatchObject({
+      content: {
+        "application/json": {
+          schema: { properties: { user: { properties: { name: { type: "string" } } } } },
         },
       },
     });
@@ -112,6 +131,12 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(paths["/hooks"].post.responses).toEqual({
       "302": { description: "302", headers: location },
       "303": { description: "303", headers: location },
+    });
+    expect(paths["/hooks/nested"].post.responses).toEqual({
+      "301": { description: "301", headers: location },
+    });
+    expect(paths["/hooks/local"].post.responses).toEqual({
+      "201": { description: "201", headers: location },
     });
   });
 

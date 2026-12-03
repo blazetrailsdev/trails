@@ -457,8 +457,13 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
+      const nested =
+        ts.isCallExpression(callee.expression) &&
+        ts.isPropertyAccessExpression(callee.expression.expression) &&
+        READS.has(callee.expression.expression.name.text);
       if (
         READS.has(callee.name.text) &&
+        !nested &&
         isParameters(checker.getTypeAtLocation(callee.expression))
       ) {
         const key = literalKey(node);
@@ -473,7 +478,9 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
             const text =
               propertyShape(checker, checker.getTypeAtLocation(callee.expression), key, node) ??
               checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
-            const required = callee.name.text === "require";
+            const required =
+              callee.name.text === "require" ||
+              (callee.name.text === "fetch" && node.arguments.length === 1);
             const prior = reads.scalars.get(key);
             reads.scalars.set(key, { text, required: required || prior?.required === true });
           }
@@ -534,13 +541,15 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
   return reads;
 }
 
-function rawRead(checker: ts.TypeChecker, read: ts.Node): ParamsReads["raw"] {
+function rawRead(checker: ts.TypeChecker, read: ts.Node, depth = 0): ParamsReads["raw"] {
   let node: ts.Node = read;
   while (node.parent && !ts.isStatement(node.parent)) {
     node = node.parent;
     if (
       ts.isCallExpression(node) &&
-      node.expression.getText() === "JSON.parse" &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "parse" &&
+      checker.getSymbolAtLocation(node.expression.expression)?.name === "JSON" &&
       node.arguments[0] !== undefined &&
       node.arguments[0].pos <= read.pos &&
       read.end <= node.arguments[0].end
@@ -559,6 +568,27 @@ function rawRead(checker: ts.TypeChecker, read: ts.Node): ParamsReads["raw"] {
       return type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)
         ? { json: true, node }
         : { json: true, type, node: declared };
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && depth < 4) {
+      const name = node.name;
+      const binding = checker.getSymbolAtLocation(name);
+      let scope: ts.Node = node;
+      while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
+      let found: ParamsReads["raw"];
+      const visit = (inner: ts.Node): void => {
+        if (found?.json) return;
+        if (
+          ts.isIdentifier(inner) &&
+          inner !== name &&
+          checker.getSymbolAtLocation(inner) === binding
+        ) {
+          const use = rawRead(checker, inner, depth + 1);
+          if (use?.json) found = use;
+        }
+        ts.forEachChild(inner, visit);
+      };
+      visit(scope);
+      if (found) return found;
     }
   }
   return { json: false, node: read };
@@ -595,10 +625,7 @@ function paramsMembers(
   return shape.getProperties().map((prop) => {
     const propType = checker.getTypeOfSymbol(prop);
     let text = paramsShape(checker, propType, node, [...path, prop.name], binary);
-    if (text === undefined && propType.symbol?.name === "UploadedFile") {
-      binary.push([...path, prop.name]);
-      text = "string";
-    }
+    if (text === undefined) text = uploadShape(checker, propType, [...path, prop.name], binary);
     text ??= checker.typeToString(propType, node, SCOPED);
     const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
     return `${JSON.stringify(prop.name)}${optional}: ${text}`;
@@ -614,7 +641,7 @@ function paramsShape(
 ): string | undefined {
   if (checker.isArrayType(type)) {
     const element = checker.getTypeArguments(type as ts.TypeReference)[0];
-    const inner = paramsShape(checker, element, node, path, binary);
+    const inner = paramsShape(checker, element, node, [...path, "[]"], binary);
     return inner === undefined ? undefined : `(${inner})[]`;
   }
   if (type.isUnion()) {
@@ -625,11 +652,32 @@ function paramsShape(
   return members === undefined ? undefined : `{ ${members.join("; ")} }`;
 }
 
+function uploadShape(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  path: string[],
+  binary: string[][],
+): string | undefined {
+  const arms = type.isUnion()
+    ? type.types.filter((arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+    : [type];
+  if (arms.length !== 1) return undefined;
+  const [arm] = arms;
+  if (checker.isArrayType(arm)) {
+    const element = checker.getTypeArguments(arm as ts.TypeReference)[0];
+    const inner = uploadShape(checker, element, [...path, "[]"], binary);
+    return inner === undefined ? undefined : `${inner}[]`;
+  }
+  if (arm.symbol?.name !== "UploadedFile") return undefined;
+  binary.push(path);
+  return "string";
+}
+
 function binaryFormat(schema: unknown, paths: readonly string[][]): unknown {
   for (const path of paths) {
-    let node = schema as { properties?: Record<string, unknown> } | undefined;
+    let node = schema as { properties?: Record<string, unknown>; items?: unknown } | undefined;
     for (const key of path) {
-      node = node?.properties?.[key] as typeof node;
+      node = (key === "[]" ? node?.items : node?.properties?.[key]) as typeof node;
     }
     if (node !== undefined) Object.assign(node, { format: "binary" });
   }
@@ -743,7 +791,12 @@ function findRenders(
       node.expression.name.text === "head" &&
       node.arguments.length > 0
     ) {
-      for (const status of statuses(node.arguments[0])) bare.set(status, false);
+      const options = node.arguments[1];
+      const location =
+        options !== undefined &&
+        ts.isObjectLiteralExpression(options) &&
+        options.properties.some((prop) => prop.name?.getText() === "location");
+      for (const status of statuses(node.arguments[0])) bare.set(status, location);
     }
     if (
       ts.isCallExpression(node) &&
@@ -751,15 +804,15 @@ function findRenders(
       node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
       node.expression.name.text === "redirectTo"
     ) {
-      let codes = ["302"];
-      const options = node.arguments[1];
-      if (options && ts.isObjectLiteralExpression(options)) {
-        for (const prop of options.properties) {
-          if (ts.isPropertyAssignment(prop) && prop.name.getText() === "status") {
-            codes = statuses(prop.initializer);
-          }
-        }
-      }
+      const status = (options: ts.Expression | undefined): ts.Expression | undefined => {
+        if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
+        const prop = options.properties.find(
+          (member) => ts.isPropertyAssignment(member) && member.name.getText() === "status",
+        );
+        return prop && ts.isPropertyAssignment(prop) ? prop.initializer : undefined;
+      };
+      const given = status(node.arguments[0]) ?? status(node.arguments[1]);
+      const codes = given === undefined ? ["302"] : statuses(given);
       for (const status of codes) bare.set(status, true);
     }
     if (

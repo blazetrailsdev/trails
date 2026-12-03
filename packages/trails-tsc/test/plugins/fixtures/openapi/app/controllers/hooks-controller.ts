@@ -1,4 +1,5 @@
 import type { Parameters } from "../../../../../../../actionpack/lib/action-controller/metal/strong-parameters.js";
+import type { Request } from "../../../../../../../actionpack/lib/action-dispatch/http/request.js";
 import type { UploadedFile } from "../../../../../../../actionpack/lib/action-dispatch/http/upload.js";
 
 declare const params: Parameters<{
@@ -9,6 +10,9 @@ declare const params: Parameters<{
   subscription: { plan: string };
   title: string;
   avatar: UploadedFile;
+  cover?: UploadedFile;
+  files: UploadedFile[];
+  user: { name: string };
 }>;
 
 interface WebhookEvent {
@@ -17,13 +21,16 @@ interface WebhookEvent {
 }
 
 export class HooksController {
-  declare request: { body: { read(): Promise<string> }; rawPost: string };
+  declare request: Request;
   declare render: <J>(options: { json?: J; status?: string | number }) => void;
-  declare head: (status: string | number) => void;
-  declare redirectTo: (location: string, options?: { status?: string | number }) => void;
+  declare head: (status: string | number, options?: { location?: string }) => void;
+  declare redirectTo: (
+    options: string | { action?: string; status?: string | number },
+    responseOptions?: { status?: string | number },
+  ) => void;
 
-  async receive(): Promise<void> {
-    const event = JSON.parse(await this.request.body.read()) as WebhookEvent;
+  receive(): void {
+    const event = JSON.parse(this.request.body.read()) as WebhookEvent;
     this.render({ json: { id: event.id } });
   }
 
@@ -32,8 +39,19 @@ export class HooksController {
     this.head(":ok");
   }
 
+  local(): void {
+    const payload = this.request.rawPost as string;
+    const event = JSON.parse(payload) as WebhookEvent;
+    this.head(":created", { location: `/hooks/${event.id}` });
+  }
+
+  nested(): void {
+    params.require("user").fetch("name");
+    this.redirectTo({ action: "index", status: 301 });
+  }
+
   untyped(): void {
-    JSON.parse(this.request.rawPost);
+    JSON.parse(this.request.rawPost as string);
     this.head(":ok");
   }
 
@@ -50,7 +68,7 @@ export class HooksController {
   }
 
   upload(): void {
-    params.permit("title", "avatar");
+    params.permit("title", "avatar", "cover", { files: [] });
     this.head(204);
   }
 

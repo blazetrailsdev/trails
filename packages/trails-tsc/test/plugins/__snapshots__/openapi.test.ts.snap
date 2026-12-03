@@ -493,6 +493,76 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/local": {
+      "post": {
+        "operationId": "hooks#local",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/hooks/nested": {
+      "post": {
+        "operationId": "hooks#nested",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "301": {
+            "description": "301",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/hooks/raw": {
       "post": {
         "operationId": "hooks#raw",
@@ -576,6 +646,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                 },
                 "required": [
                   "token",
+                  "email",
                 ],
                 "type": "object",
               },
@@ -615,6 +686,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                 },
                 "required": [
                   "subscription",
+                  "coupon",
                 ],
                 "type": "object",
               },
@@ -657,6 +729,17 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "format": "binary",
                     "type": "string",
                   },
+                  "cover": {
+                    "format": "binary",
+                    "type": "string",
+                  },
+                  "files": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
                   "title": {
                     "type": "string",
                   },
@@ -664,6 +747,8 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                 "required": [
                   "title",
                   "avatar",
+                  "cover",
+                  "files",
                 ],
                 "type": "object",
               },

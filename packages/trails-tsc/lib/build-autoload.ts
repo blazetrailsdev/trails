@@ -343,7 +343,7 @@ async function writeLoadFunction(trailsDir: string, root: string, file: string):
   const original = path.relative!(outDir, file);
   if (meta) {
     top.push(
-      'import { getPath as __getPath } from "@blazetrails/ruby-compat/fs-adapter";',
+      'import { getPath as __getPath } from "@blazetrails/ruby-compat";',
       `const __importUrl = new URL(${JSON.stringify(original)}, import.meta.url).href;`,
       "const __importFilename = __getPath().fileURLToPath(__importUrl);",
       `const __importMeta = { ...import.meta, url: __importUrl, filename: __importFilename, dirname: __importFilename.slice(0, __importFilename.lastIndexOf("/")), resolve: (specifier${typed ? ": string" : ""}) => (/^\\.{0,2}\\//.test(specifier) ? new URL(specifier, __importUrl).href : import.meta.resolve(specifier)) };`,
@@ -498,7 +498,7 @@ async function writeEntry(
     "",
   ].join("\n");
   const entry = [
-    'import { loadedFileExports, rbFRequireFile } from "@blazetrails/ruby-compat/load";',
+    'import { loadedFileExports, rbFRequireFile } from "@blazetrails/ruby-compat";',
     'import { Application } from "@blazetrails/trailties";',
     'import "./autoload/install.generated.js";',
     "",
