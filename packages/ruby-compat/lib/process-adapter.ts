@@ -1037,9 +1037,9 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
             const { code } = error as { code?: string };
             if (code === "ENOEXEC") {
               try {
-                proc.execve("/bin/sh", ["/bin/sh", file, ...argv.slice(1)], envp);
-              } catch (shError) {
-                failure = shError as { code?: string; errno?: number };
+                proc.execve("/bin/sh", ["sh", file, ...argv.slice(1)], envp);
+              } catch {
+                failure = error as { code?: string; errno?: number };
                 break;
               }
             }
