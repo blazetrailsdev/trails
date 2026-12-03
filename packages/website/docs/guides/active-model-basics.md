@@ -280,6 +280,8 @@ write a plain property and leave the digest unset (the
 `blazetrails/no-super-over-seated-member` lint rule reports it):
 
 ```ts
+import { include } from "@blazetrails/activesupport";
+import { Attributes, Model, hasSecurePassword } from "@blazetrails/activemodel";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 class User extends Model {

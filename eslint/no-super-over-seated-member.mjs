@@ -11,12 +11,14 @@
  * finds no setter and writes an own data property, silently; a
  * `super.authenticate(v)` is a `TypeError` far from the cause.
  *
- * Flags `super.<name>` inside a class whose static block seats `<name>`
- * through `hasSecurePassword.call(this, "<attr>")` (every member
+ * Flags `super.<name>` in an instance member of a class that seats `<name>`,
+ * from its static block or from a same-file call naming the class, through
+ * `hasSecurePassword.call(K, "<attr>")` or `K.hasSecurePassword("<attr>")` (every member
  * `InstanceMethodsOnActivation` defines,
  * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
- * or `include(this, X)` with `X` an object literal, inline or a `const` in
- * the same file.
+ * or `include(K, X)` with `X` an object literal, inline or a `const` in
+ * scope. An imported module, a class module or a module instance is not
+ * resolved.
  */
 
 function camelize(attr) {
@@ -68,82 +70,122 @@ const rule = {
     schema: [],
   },
   create(context) {
-    const objectConsts = new Map();
-    const classes = [];
+    const classes = new Map();
+    const calls = [];
+    const supers = [];
 
-    function seatedBy(call) {
+    function moduleKeys(mod, node) {
+      if (mod?.type === "ObjectExpression") return objectKeys(mod);
+      if (mod?.type !== "Identifier") return [];
+      let scope = context.sourceCode.getScope(node);
+      while (scope) {
+        const v = scope.set.get(mod.name);
+        if (v) {
+          const def = v.defs[0];
+          return def?.node.type === "VariableDeclarator" &&
+            def.node.init?.type === "ObjectExpression"
+            ? objectKeys(def.node.init)
+            : [];
+        }
+        scope = scope.upper;
+      }
+      return [];
+    }
+
+    function hostOf(target, node) {
+      if (target?.type === "Identifier") {
+        for (const [klass, entry] of classes) {
+          if (klass.id?.name === target.name) return entry;
+        }
+        return null;
+      }
+      if (!isThis(target)) return null;
+      const ancestors = context.sourceCode.getAncestors(node);
+      for (let i = ancestors.length - 1; i > 0; i--) {
+        if (ancestors[i].type === "StaticBlock")
+          return classes.get(ancestors[i - 1].parent) ?? null;
+        if (ancestors[i].type.startsWith("Function") || ancestors[i].type === "ClassBody")
+          return null;
+      }
+      return null;
+    }
+
+    function attributeOf(arg, present) {
+      if (!present) return "password";
+      return arg.type === "Literal" && typeof arg.value === "string" ? arg.value : null;
+    }
+
+    function seat(call) {
       const { callee, arguments: args } = call;
       if (
         callee.type === "MemberExpression" &&
         !callee.computed &&
-        callee.object.type === "Identifier" &&
-        callee.object.name === "hasSecurePassword" &&
-        callee.property.type === "Identifier" &&
-        callee.property.name === "call" &&
-        isThis(args[0])
+        callee.property.type === "Identifier"
       ) {
-        const attr =
-          args.length < 2
-            ? "password"
-            : args[1].type === "Literal" && typeof args[1].value === "string"
-              ? args[1].value
-              : null;
-        if (attr != null) return { by: "hasSecurePassword", names: securePasswordNames(attr) };
+        if (
+          callee.object.type === "Identifier" &&
+          callee.object.name === "hasSecurePassword" &&
+          callee.property.name === "call"
+        ) {
+          const attr = attributeOf(args[1], args.length >= 2);
+          if (attr != null)
+            return { target: args[0], by: "hasSecurePassword", names: securePasswordNames(attr) };
+        }
+        if (callee.property.name === "hasSecurePassword") {
+          const attr = attributeOf(args[0], args.length >= 1);
+          if (attr != null)
+            return {
+              target: callee.object,
+              by: "hasSecurePassword",
+              names: securePasswordNames(attr),
+            };
+        }
       }
-      if (callee.type === "Identifier" && callee.name === "include" && isThis(args[0])) {
-        const mod = args[1];
-        if (mod?.type === "ObjectExpression") return { by: "include()", names: objectKeys(mod) };
-        if (mod?.type === "Identifier") return { by: "include()", ident: mod.name };
+      if (callee.type === "Identifier" && callee.name === "include" && args.length >= 2) {
+        return { target: args[0], by: "include()", names: moduleKeys(args[1], call) };
+      }
+      return null;
+    }
+
+    function enclosingInstanceClass(node) {
+      const ancestors = context.sourceCode.getAncestors(node);
+      for (let i = ancestors.length - 1; i >= 0; i--) {
+        const a = ancestors[i];
+        if (a.type === "StaticBlock") return null;
+        if ((a.type === "MethodDefinition" || a.type === "PropertyDefinition") && a.static)
+          return null;
+        if (a.type === "ClassDeclaration" || a.type === "ClassExpression") return a;
       }
       return null;
     }
 
     return {
-      VariableDeclarator(node) {
-        if (node.id.type === "Identifier" && node.init?.type === "ObjectExpression") {
-          objectConsts.set(node.id.name, objectKeys(node.init));
-        }
-      },
       "ClassDeclaration, ClassExpression"(node) {
-        const seats = [];
-        for (const el of node.body.body) {
-          if (el.type !== "StaticBlock") continue;
-          for (const stmt of el.body) {
-            if (stmt.type === "ExpressionStatement" && stmt.expression.type === "CallExpression") {
-              const s = seatedBy(stmt.expression);
-              if (s) seats.push(s);
-            }
-          }
-        }
-        classes.push({ node, seats, supers: [] });
+        classes.set(node, new Map());
+      },
+      CallExpression(node) {
+        calls.push(node);
       },
       "MemberExpression[object.type='Super']"(node) {
-        if (node.computed || node.property.type !== "Identifier") return;
-        const ancestors = context.sourceCode.getAncestors(node);
-        for (let i = ancestors.length - 1; i >= 0; i--) {
-          const a = ancestors[i];
-          if (a.type === "ClassDeclaration" || a.type === "ClassExpression") {
-            classes.find((c) => c.node === a)?.supers.push(node);
-            return;
-          }
-        }
+        if (!node.computed && node.property.type === "Identifier") supers.push(node);
       },
       "Program:exit"() {
-        for (const { seats, supers } of classes) {
-          if (seats.length === 0) continue;
-          const seated = new Map();
-          for (const s of seats) {
-            for (const n of s.names ?? objectConsts.get(s.ident) ?? []) seated.set(n, s.by);
-          }
-          for (const sup of supers) {
-            const name = sup.property.name;
-            if (seated.has(name)) {
-              context.report({
-                node: sup,
-                messageId: "seated",
-                data: { name, by: seated.get(name) },
-              });
-            }
+        for (const call of calls) {
+          const s = seat(call);
+          if (!s) continue;
+          const host = hostOf(s.target, call);
+          if (host) for (const n of s.names) host.set(n, s.by);
+        }
+        for (const sup of supers) {
+          const klass = enclosingInstanceClass(sup);
+          const seated = klass && classes.get(klass);
+          const name = sup.property.name;
+          if (seated?.has(name)) {
+            context.report({
+              node: sup,
+              messageId: "seated",
+              data: { name, by: seated.get(name) },
+            });
           }
         }
       },
