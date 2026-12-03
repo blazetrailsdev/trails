@@ -2,7 +2,9 @@
  * The framework constant table (RFC 0213 § "Framework constants"): one
  * checked-in module per package, `src/constants.generated.ts`, mapping each
  * exported TS class or module that `parity:api` pairs with a Ruby class or
- * module to its Ruby path. ruby-compat's `rbModName`
+ * module to its Ruby path. ruby-compat has none: each core class seats its
+ * own path in its module (`CORE_CLASSES`, checked by `coreClassSeats`).
+ * ruby-compat's `rbModName`
  * reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
  * and before `klass.name`.
  *
