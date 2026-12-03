@@ -6,6 +6,7 @@ import { Dir, getFs } from "@blazetrails/ruby-compat";
 import {
   checkImage,
   clearForSeed,
+  createImage,
   dropAppTables,
   persisted,
   isSeedPending,
@@ -123,6 +124,20 @@ describe("app image", () => {
     expect(
       await db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"),
     ).toEqual([{ name: "sqlar" }, { name: "sqlite_sequence" }, { name: "trails_meta" }]);
+  });
+
+  it("makes an empty database an image whose seed is pending, and leaves others alone", async () => {
+    const empty = new SQLite3.Database(`${dir}/empty.sqlite`, { engine, resultsAsHash: true });
+    try {
+      await createImage(expoShim(empty));
+      await expect(checkImage(expoShim(empty))).resolves.toBeUndefined();
+      expect(await isSeedPending(expoShim(empty))).toBe(true);
+    } finally {
+      empty.close();
+    }
+    await db.execute("PRAGMA application_id = 0");
+    await createImage(expoShim(db));
+    await expect(checkImage(expoShim(db))).rejects.toThrow(/not a trails app image/);
   });
 
   it("drops the app's tables and keeps the image's", async () => {

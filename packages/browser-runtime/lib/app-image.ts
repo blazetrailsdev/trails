@@ -38,15 +38,20 @@ async function pragma(db: Database, name: string): Promise<number> {
 
 export async function createImage(db: Database): Promise<void> {
   if (await db.getFirstAsync("SELECT 1 FROM sqlite_master")) return;
-  await db.execAsync(`
-    BEGIN;
-    CREATE TABLE sqlar(name TEXT PRIMARY KEY, mode INT, mtime INT, sz INT, data BLOB);
-    CREATE TABLE trails_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    INSERT INTO trails_meta VALUES ('seed_pending', '1');
-    COMMIT;
-    PRAGMA application_id = ${APPLICATION_ID};
-    PRAGMA user_version = ${USER_VERSION};
-  `);
+  await db.execAsync("BEGIN");
+  try {
+    await db.execAsync(`
+      CREATE TABLE sqlar(name TEXT PRIMARY KEY, mode INT, mtime INT, sz INT, data BLOB);
+      CREATE TABLE trails_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      INSERT INTO trails_meta VALUES ('seed_pending', '1');
+      PRAGMA application_id = ${APPLICATION_ID};
+      PRAGMA user_version = ${USER_VERSION};
+    `);
+    await db.execAsync("COMMIT");
+  } catch (e) {
+    await db.execAsync("ROLLBACK");
+    throw e;
+  }
 }
 
 export async function checkImage(db: Database): Promise<void> {
