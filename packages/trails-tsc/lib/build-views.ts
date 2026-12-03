@@ -1241,7 +1241,7 @@ async function templateScope(
 }
 
 function templateFormat(rel: string): string | undefined {
-  return /\.([^./]+)\.[^./]+$/u.exec(path.posix.basename(rel))?.[1];
+  return /\.([^./+]+)(?:\+[^./]*)?\.[^./]+$/u.exec(path.posix.basename(rel))?.[1];
 }
 
 function partialRegistryKey(rel: string): string | null {

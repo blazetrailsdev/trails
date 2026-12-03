@@ -206,4 +206,49 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  it("binds a variant render site's locals into the html partial and a formatless partial", async () => {
+    const cwd = scratch();
+    try {
+      write(
+        cwd,
+        "app/views/posts/index.html+phone.tse",
+        '<%= render("posts/item", { count: 1 }) %><%= render("posts/note", { size: 2 }) %>',
+      );
+      write(cwd, "app/views/posts/_item.html.tse", "<%= count %>");
+      write(cwd, "app/views/posts/_note.tse", "<%= size %>");
+      await buildViews({ cwd });
+      const shim = (rel: string) =>
+        fs.readFileSync(path.join(cwd, ".trails/views/posts", `${rel}.ts`), "utf8");
+      expect(shim("_item.html.tse")).toMatch(/type ObjectLocals = \{ count: number \};/u);
+      expect(shim("_note.tse")).toMatch(/type ObjectLocals = \{ size: number \};/u);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("binds a controller render site's locals into every format twin", async () => {
+    const cwd = scratch();
+    try {
+      write(
+        cwd,
+        "app/controllers/posts-controller.ts",
+        [
+          "export class PostsController {",
+          "  declare render: (options: object) => void;",
+          '  index(): void { this.render({ partial: "posts/item", locals: { count: 1 } }); }',
+          "}",
+        ].join("\n"),
+      );
+      write(cwd, "app/views/posts/_item.html.tse", "<%= count %>");
+      write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count);\n');
+      await buildViews({ cwd });
+      const shim = (rel: string) =>
+        fs.readFileSync(path.join(cwd, ".trails/views/posts", `${rel}.ts`), "utf8");
+      expect(shim("_item.html.tse")).toMatch(/type ObjectLocals = \{ count: number \};/u);
+      expect(shim("_item.json.jbuilder")).toMatch(/type ObjectLocals = \{ count: number \};/u);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });
