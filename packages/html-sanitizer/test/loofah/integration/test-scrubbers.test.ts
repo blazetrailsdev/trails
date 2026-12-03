@@ -148,11 +148,30 @@ const BREAKPOINT_CASES: [string, string, string][] = [
   ],
 ];
 
+const ENTITY_HACK_ATTACK =
+  "<div><div>Hack attack!</div><div>&lt;script&gt;alert('evil')&lt;/script&gt;</div></div>";
+const ENTITY_HACK_ATTACK_TEXT_SCRUB = "Hack attack!&lt;script&gt;alert('evil')&lt;/script&gt;";
+const ENTITY_HACK_ATTACK_TEXT_SCRUB_UNESC = "Hack attack!<script>alert('evil')</script>";
+
 const ENTITY_FRAGMENT =
   "<p>this is &lt; that &quot;&amp;&quot; the other &gt; boo&apos;ya</p><div>w00t</div>";
 
 describe("IntegrationTestScrubbers", () => {
   describe("scrubbing shortcuts", () => {
+    describe("#scrub_html5_document", () => {
+      it("is a shortcut for parse-and-scrub", () => {
+        const mockDoc = Loofah.HTML5.Document.parse("");
+        const scrubBang = vi.spyOn(mockDoc, "scrubBang").mockReturnValue(mockDoc);
+        const parse = vi.spyOn(Loofah.HTML5.Document, "parse").mockReturnValue(mockDoc);
+        try {
+          Loofah.scrubHtml5Document("string", "method");
+          expect(scrubBang).toHaveBeenCalledWith("method");
+        } finally {
+          parse.mockRestore();
+        }
+      });
+    });
+
     describe("#scrub_html5_fragment", () => {
       it("is a shortcut for parse-and-scrub", () => {
         const mockDoc = Loofah.HTML5.DocumentFragment.parse("");
@@ -217,9 +236,9 @@ describe("IntegrationTestScrubbers", () => {
       );
       const string = doc.toString();
 
-      expect(doc.xpath("/html").first()).not.toBeUndefined();
-      expect(doc.xpath("/html/head").first()).not.toBeUndefined();
-      expect(doc.xpath("/html/body").first()).not.toBeUndefined();
+      expect(doc.xpath("/html").first()).not.toBeNull();
+      expect(doc.xpath("/html/head").first()).not.toBeNull();
+      expect(doc.xpath("/html/body").first()).not.toBeNull();
 
       expect(string).not.toMatch(/<!DOCTYPE/);
 
@@ -235,9 +254,9 @@ describe("IntegrationTestScrubbers", () => {
       );
       const string = doc.serialize();
 
-      expect(doc.xpath("/html").first()).not.toBeUndefined();
-      expect(doc.xpath("/html/head").first()).not.toBeUndefined();
-      expect(doc.xpath("/html/body").first()).not.toBeUndefined();
+      expect(doc.xpath("/html").first()).not.toBeNull();
+      expect(doc.xpath("/html/head").first()).not.toBeNull();
+      expect(doc.xpath("/html/body").first()).not.toBeNull();
 
       expect(string).not.toMatch(/<!DOCTYPE/);
 
@@ -261,6 +280,37 @@ describe("IntegrationTestScrubbers", () => {
       expect(result).toBe(doc);
       return doc.xpath("/html/body").innerHtml();
     };
+
+    describe("#text", () => {
+      it("leave behind only inner text with html entities still escaped", () => {
+        const doc = Loofah.HTML5.Document.parse(`<html><body>${ENTITY_HACK_ATTACK}</body></html>`);
+        const result = doc.text();
+
+        expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB);
+      });
+
+      describe("with encode_special_chars => false", () => {
+        it("leave behind only inner text with html entities unescaped", () => {
+          const doc = Loofah.HTML5.Document.parse(
+            `<html><body>${ENTITY_HACK_ATTACK}</body></html>`,
+          );
+          const result = doc.text({ encodeSpecialChars: false });
+
+          expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB_UNESC);
+        });
+      });
+
+      describe("with encode_special_chars => true", () => {
+        it("leave behind only inner text with html entities still escaped", () => {
+          const doc = Loofah.HTML5.Document.parse(
+            `<html><body>${ENTITY_HACK_ATTACK}</body></html>`,
+          );
+          const result = doc.text({ encodeSpecialChars: true });
+
+          expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB);
+        });
+      });
+    });
 
     describe("#scrub!", () => {
       describe(":escape", () => {
@@ -370,6 +420,33 @@ describe("IntegrationTestScrubbers", () => {
       expect(result).toBe(doc);
       return doc.xpath("./div").innerHtml();
     };
+
+    describe("#text", () => {
+      it("leave behind only inner text with html entities still escaped", () => {
+        const doc = Loofah.HTML5.DocumentFragment.parse(`<div>${ENTITY_HACK_ATTACK}</div>`);
+        const result = doc.text();
+
+        expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB);
+      });
+
+      describe("with encode_special_chars => false", () => {
+        it("leave behind only inner text with html entities unescaped", () => {
+          const doc = Loofah.HTML5.DocumentFragment.parse(`<div>${ENTITY_HACK_ATTACK}</div>`);
+          const result = doc.text({ encodeSpecialChars: false });
+
+          expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB_UNESC);
+        });
+      });
+
+      describe("with encode_special_chars => true", () => {
+        it("leave behind only inner text with html entities still escaped", () => {
+          const doc = Loofah.HTML5.DocumentFragment.parse(`<div>${ENTITY_HACK_ATTACK}</div>`);
+          const result = doc.text({ encodeSpecialChars: true });
+
+          expect(result).toBe(ENTITY_HACK_ATTACK_TEXT_SCRUB);
+        });
+      });
+    });
 
     describe("#scrub!", () => {
       describe(":escape", () => {

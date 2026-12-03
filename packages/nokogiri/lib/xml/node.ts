@@ -32,11 +32,11 @@ export interface AttrNode {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- TS2425: a `declare css` property here conflicts with HTML5::DocumentFragment#css (html5/document_fragment.rb), a method; a class cannot declare a bodiless method.
 export interface XmlNode {
   css(...args: unknown[]): NodeSet;
-  atCss(...args: unknown[]): XmlNode | undefined;
-  at(...args: unknown[]): XmlNode | undefined;
+  atCss(...args: unknown[]): XmlNode | null;
+  at(...args: unknown[]): XmlNode | null;
   search(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;
-  atXpath(...args: unknown[]): XmlNode | undefined;
+  atXpath(...args: unknown[]): XmlNode | null;
   relatedClass(className: string): unknown;
 }
 
@@ -131,7 +131,7 @@ export class XmlNode {
   }
 
   wrap(nodeOrTags: unknown): this {
-    let newParent: XmlNode | undefined;
+    let newParent: XmlNode | null;
     if (typeof nodeOrTags === "string") {
       const contextNode = (this.parent ?? this.document) as XmlNode;
       newParent = (contextNode.coerce(nodeOrTags) as NodeSet).first();
@@ -236,7 +236,7 @@ export class XmlNode {
     return this.unlink();
   }
 
-  get innerText(): string {
+  innerText(): string {
     return this.content;
   }
 
@@ -485,7 +485,7 @@ export class XmlNode {
       .replace(/\r/g, "&#13;");
   }
 
-  get text(): string {
+  text(): string {
     return this.content;
   }
 

@@ -11,7 +11,7 @@ import * as Searchable from "./searchable.js";
 import type { SearchableHost } from "./searchable.js";
 
 export class NodeSet implements Iterable<Node> {
-  declare atCss: (...args: unknown[]) => Node | undefined;
+  declare atCss: (...args: unknown[]) => Node | null;
   declare findAll: (block?: (node: Node) => unknown) => Node[];
   declare isInclude: (obj: unknown) => boolean;
   declare search: (...args: unknown[]) => NodeSet;
@@ -32,12 +32,18 @@ export class NodeSet implements Iterable<Node> {
     for (const x of list) this._list.push(x);
   }
 
-  first(): Node | undefined {
-    return this._list[0];
+  first(): Node | null;
+  first(n: number): Node[];
+  first(n: number | null = null): Node | null | Node[] {
+    if (n == null) return this._list[0] ?? null;
+
+    const list: Node[] = [];
+    for (let i = 0; i < Math.min(n, this.length); i++) list.push(this._list[i]);
+    return list;
   }
 
-  last(): Node | undefined {
-    return this._list.at(-1);
+  last(): Node | null {
+    return this._list.at(-1) ?? null;
   }
 
   isEmpty(): boolean {
@@ -90,9 +96,9 @@ export class NodeSet implements Iterable<Node> {
     );
   }
 
-  at(...args: unknown[]): Node | undefined {
+  at(...args: unknown[]): Node | null {
     if (args.length === 1 && typeof args[0] === "number") {
-      return this._list.at(args[0]);
+      return this._list.at(args[0]) ?? null;
     }
 
     return this.search(...args).first();
@@ -109,7 +115,7 @@ export class NodeSet implements Iterable<Node> {
   ): unknown {
     const isHash = typeof key === "object" && key !== null;
     if (!(isHash || (key != null && ((value != null && value !== false) || block !== undefined)))) {
-      return this.first()?.attribute(key);
+      return this.first()?.attribute(key) ?? null;
     }
 
     const hash: Record<string, unknown> = isHash ? key : { [key]: value };
@@ -138,12 +144,12 @@ export class NodeSet implements Iterable<Node> {
     return this;
   }
 
-  get innerText(): string {
-    return this.map((node) => node.innerText).join("");
+  innerText(): string {
+    return this.map((node) => node.innerText()).join("");
   }
 
-  get text(): string {
-    return this.innerText;
+  text(): string {
+    return this.innerText();
   }
 
   innerHtml(...args: unknown[]): string {
