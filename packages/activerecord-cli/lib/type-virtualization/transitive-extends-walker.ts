@@ -5,6 +5,7 @@ import { isActiveRecordBaseFile } from "./walker.js";
 
 export interface WalkerResult {
   modelRegistry: Map<string, string>;
+  defaultModels: Set<string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
 }
@@ -36,6 +37,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const project = snapshot.getConfiguredProject(configPath)!;
     const { program, checker } = project;
     const modelRegistry = new Map<string, string>();
+    const defaultModels = new Set<string>();
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
     const memo = new Map<Symbol, boolean>();
@@ -43,6 +45,28 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     for (const fileName of program.getSourceFileNames()) {
       const sf = program.getSourceFile(fileName);
       if (!sf || sf.isDeclarationFile) continue;
+      const defaults = new Set<string>();
+      sf.forEachChild((node) => {
+        if (
+          ts.isExportAssignment(node) &&
+          !node.isExportEquals &&
+          ts.isIdentifier(node.expression)
+        ) {
+          defaults.add(node.expression.text);
+        }
+        if (
+          ts.isExportDeclaration(node) &&
+          !node.moduleSpecifier &&
+          node.exportClause &&
+          ts.isNamedExports(node.exportClause)
+        ) {
+          for (const element of node.exportClause.elements) {
+            if (element.name.text === "default") {
+              defaults.add((element.propertyName ?? element.name).text);
+            }
+          }
+        }
+      });
       sf.forEachChild((node) => {
         if (ts.isClassDeclaration(node) && node.name) {
           const sym = checker.getSymbolAtLocation(node.name);
@@ -55,6 +79,11 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
               (sf.fileName.length === existing.length && sf.fileName < existing)
             ) {
               modelRegistry.set(node.name.text, sf.fileName);
+              const isDefault =
+                defaults.has(node.name.text) ||
+                node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+              if (isDefault) defaultModels.add(node.name.text);
+              else defaultModels.delete(node.name.text);
             }
           }
         }
@@ -70,7 +99,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    return { modelRegistry, modelFiles, superKeys };
+    return { modelRegistry, defaultModels, modelFiles, superKeys };
   } finally {
     snapshot.dispose();
   }

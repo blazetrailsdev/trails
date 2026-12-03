@@ -160,6 +160,7 @@ export type ModuleCache = Map<string, { text: string; module: Module }>;
 export interface ImportWalkerResult {
   modelKeys: Set<string>;
   modelRegistry: Map<string, string>;
+  defaultModels: Set<string>;
   modelFiles: Set<string>;
 }
 
@@ -192,6 +193,7 @@ export function collectImportedBaseDescendants(
   const names = new Set([ACTIVE_RECORD_BASE]);
   const modelKeys = new Set<string>();
   const modelRegistry = new Map<string, string>();
+  const defaultModels = new Set<string>();
   const modelFiles = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
@@ -203,10 +205,13 @@ export function collectImportedBaseDescendants(
       modelKeys.add(`${p}#${name}`);
       if (top) {
         modelFiles.add(p);
-        if (!modelRegistry.has(name)) modelRegistry.set(name, p);
+        if (!modelRegistry.has(name)) {
+          modelRegistry.set(name, p);
+          if (modules.get(p)!.exports.get("default") === name) defaultModels.add(name);
+        }
       }
       grew = true;
     }
   }
-  return { modelKeys, modelRegistry, modelFiles };
+  return { modelKeys, modelRegistry, defaultModels, modelFiles };
 }

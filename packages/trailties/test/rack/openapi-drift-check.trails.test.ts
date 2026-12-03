@@ -111,3 +111,65 @@ describe("OpenapiDriftCheck", () => {
     expect(await check({ nope: true }, "/comments")).toEqual([]);
   });
 });
+
+describe("OpenapiDriftCheck requests", () => {
+  const requests = {
+    openapi: "3.1.0",
+    paths: {
+      "/posts/{id}": {
+        patch: {
+          parameters: [
+            { name: "id", in: "path" },
+            { name: "page", in: "query" },
+          ],
+          requestBody: {
+            content: {
+              "application/json": {
+                schema: { type: "object", properties: { post: { type: "object" } } },
+              },
+            },
+          },
+          responses: { "204": {} },
+        },
+      },
+    },
+  };
+
+  async function request(query: string, body: unknown, rewind = true): Promise<string[]> {
+    const file = `${Dir.tmpdir()}/openapi-drift-${Math.random()}.json`;
+    await File.writeAsync(file, JSON.stringify(requests));
+    const messages: string[] = [];
+    const logger = { warn: (m: string) => messages.push(m) } as never;
+    const app = async () => [204, {}, []];
+    const text = JSON.stringify(body);
+    const input = rewind ? { read: () => text, rewind: () => 0 } : { read: () => text };
+    await new OpenapiDriftCheck(app as never, file, logger).call({
+      REQUEST_METHOD: "PATCH",
+      PATH_INFO: "/posts/1",
+      QUERY_STRING: query,
+      CONTENT_TYPE: "application/json",
+      "rack.input": input,
+    });
+    return messages;
+  }
+
+  it("reports an undeclared query key", async () => {
+    expect(await request("page=2&sort=title&format=json", { post: {} })).toEqual([
+      "OpenAPI drift: PATCH /posts/1 request query sort",
+    ]);
+  });
+
+  it("reports an undeclared body key", async () => {
+    expect(await request("", { post: {}, extra: 1, _method: "patch" })).toEqual([
+      "OpenAPI drift: PATCH /posts/1 request body extra",
+    ]);
+  });
+
+  it("reads a malformed query escape and leaves a body it cannot rewind unread", async () => {
+    expect(await request("", { extra: 1 }, false)).toEqual([]);
+    expect(await request("q=%E0%A4%A&%E0%A4%A=1", { post: {} })).toEqual([
+      "OpenAPI drift: PATCH /posts/1 request query q",
+      "OpenAPI drift: PATCH /posts/1 request query %E0%A4%A",
+    ]);
+  });
+});
