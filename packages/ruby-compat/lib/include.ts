@@ -2099,7 +2099,7 @@ export function rbObjClone<T>(obj: T): T {
  *
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
- * @perf 3.6x — PERMANENT
+ * @perf 3.1x — PERMANENT
  */
 export function rbObjDup<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
@@ -2336,15 +2336,21 @@ function copiedDescriptors(
   return descriptors;
 }
 
-/** @perf 1.4x — PERMANENT */
+/** @perf 1.3x — PERMANENT */
 function initCopyHook(
   copy: object,
   hook: "initializeClone" | "initializeDup",
   orig: unknown,
 ): void {
-  let me = (copy as Record<string, unknown>)[hook];
-  if (typeof me !== "function") me = (copy as Record<string, unknown>).initializeCopy;
-  if (typeof me === "function") (me as (orig: unknown) => unknown).call(copy, orig);
+  for (const mid of [hook, "initializeCopy"]) {
+    for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
+      if (!Object.hasOwn(o, mid)) continue;
+      const me = Object.getOwnPropertyDescriptor(o, mid)!;
+      if (typeof me.value !== "function") break;
+      (me.value as (orig: unknown) => unknown).call(copy, orig);
+      return;
+    }
+  }
 }
 
 /**

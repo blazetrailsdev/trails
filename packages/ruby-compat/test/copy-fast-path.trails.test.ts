@@ -44,3 +44,27 @@ describe("copy protocol fast paths", () => {
     expect(seen).toEqual(["copy"]);
   });
 });
+
+describe("copy protocol over a method_missing Proxy", () => {
+  it("does not reach the Proxy's get trap when the hook is undefined", () => {
+    const trapped: PropertyKey[] = [];
+    class Forwarder {
+      x = 1;
+    }
+    Object.setPrototypeOf(
+      Forwarder.prototype,
+      new Proxy(Object.create(Object.prototype), {
+        get(target, prop, receiver) {
+          if (prop in target) return Reflect.get(target, prop, receiver);
+          if (typeof prop === "string") trapped.push(prop);
+          return () => {
+            throw new Error(`method_missing ${String(prop)}`);
+          };
+        },
+      }),
+    );
+    expect(() => rbObjDup(new Forwarder())).not.toThrow();
+    expect(() => rbObjClone(new Forwarder())).not.toThrow();
+    expect(trapped).toEqual([]);
+  });
+});

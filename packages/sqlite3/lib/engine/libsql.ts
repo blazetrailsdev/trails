@@ -9,7 +9,7 @@ import type { EngineStatement } from "../statement.js";
 import type { SqliteBindValue } from "../driver.js";
 import { closedStatement, statementTail } from "./statement-tail.js";
 import { drive, withBusyHandler } from "./busy-handler.js";
-import { bindParameterNames, bindParameterTokens } from "./bind-parameter-index.js";
+import { bindParameterTokens } from "./bind-parameter-index.js";
 import { columnIntegers, columnText } from "./column-text.js";
 import { databaseListFilename, libversionNumber } from "./aggregator.js";
 
@@ -87,10 +87,13 @@ function prepareStatement(
   let rows: Iterator<unknown[]> | null = null;
   let done = false;
   let closed = false;
-  const names = bindParameterNames(sql);
-  const bindNames = new Set(
-    bindParameterTokens(sql).map(([, token]) => (token.startsWith("?") ? token : token.slice(1))),
-  );
+  const names: (string | null)[] = [];
+  const bindNames = new Set<string>();
+  for (const [, token, index] of bindParameterTokens(sql)) {
+    while (names.length < index) names.push(null);
+    bindNames.add(token.startsWith("?") ? token : token.slice(1));
+    if (!token.startsWith("?")) names[index - 1] = token;
+  }
   const args = (): unknown[] => {
     const values: unknown[] = Array.from(
       { length: Math.max(names.length, positional.length) },
