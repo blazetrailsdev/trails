@@ -15,7 +15,7 @@ import {
 import { ImageDatabaseTasks } from "@blazetrails/browser-runtime/image-database-tasks.ts";
 import { VirtualFs } from "@blazetrails/browser-runtime/vfs.ts";
 
-function expoShim(db: SQLite3.Database) {
+function expoShim(db: InstanceType<typeof SQLite3.Database>) {
   const all = async (sql: string, params: unknown[] = []) =>
     (await db.execute(sql, params)) as Record<string, unknown>[];
   return {
@@ -36,7 +36,7 @@ async function deflate(text: string): Promise<Uint8Array> {
 describe("app image", () => {
   let dir: string;
   let path: string;
-  let db: SQLite3.Database;
+  let db: InstanceType<typeof SQLite3.Database>;
 
   beforeEach(async () => {
     dir = await getFs().mkdtemp!(`${Dir.tmpdir()}/trails-app-image-`);
