@@ -343,6 +343,25 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "warden",
+    origin: {
+      type: "git",
+      url: "https://github.com/wardencommunity/warden.git",
+      // warden is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's
+      // authority is tasks RFC 0220-warden-gem-port (Open question 1).
+      ref: "v1.2.9",
+    },
+    packages: [
+      {
+        name: "warden",
+        libPath: "lib/warden",
+        libEntryFile: "lib/warden.rb",
+        // warden's suite is `spec/`, not `test/`.
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-cache",
     origin: {
       type: "git",

@@ -3008,6 +3008,10 @@ def select_package_test_files!(pkg_name, pkg_dir, test_files)
     test_files.concat(behaviors.select { |f| File.read(f).scan(/^\s*module\s+(\w+Behavior)\b/).flatten.intersect?(included) })
   end
 
+  # rspec's default pattern skips this file (no `_spec` suffix, and `.rspec`
+  # sets none), but it holds 9 examples of warden's suite.
+  test_files.concat(Dir.glob(File.join(pkg_dir, "warden", "scoped_session_serializer.rb"))) if pkg_name == "warden"
+
   if pkg_name == "tzinfo"
     test_files.reject! { |f| File.basename(f) == "test_utils.rb" }
     test_files.concat(Dir.glob(File.join(pkg_dir, "**", "tc_*.rb")))
