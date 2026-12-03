@@ -49,7 +49,7 @@ export async function createImage(db: Database): Promise<void> {
     `);
     await db.execAsync("COMMIT");
   } catch (e) {
-    await db.execAsync("ROLLBACK");
+    await db.execAsync("ROLLBACK").catch(() => null);
     throw e;
   }
 }
