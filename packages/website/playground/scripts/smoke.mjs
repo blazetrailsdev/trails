@@ -415,6 +415,34 @@ try {
   }
   console.log("a phone boots the app without loading Monaco or the type checker");
 
+  const second = await context.newPage();
+  await second.goto(url);
+  await second
+    .locator("#status", { hasText: /^Running$/ })
+    .waitFor({ state: "attached", timeout: 120_000 });
+  const opfs = !/has no OPFS/.test(await page.locator("#console").innerText());
+  if (opfs && !/holds this app's database/.test(await second.locator("#console").innerText())) {
+    throw new Error("a second page on the app did not report running on the holder's copy");
+  }
+  await second.close();
+  console.log("a second page on the same app boots on the holder's copy");
+
+  const noOpfs = await browser.newContext();
+  await noOpfs.addInitScript(() => {
+    delete globalThis.StorageManager.prototype.getDirectory;
+  });
+  const bare = await noOpfs.newPage();
+  await bare.goto(url);
+  await bare
+    .locator("#status", { hasText: /^Running$/ })
+    .waitFor({ state: "attached", timeout: 120_000 });
+  await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
+  if (!/has no OPFS/.test(await bare.locator("#console").innerText())) {
+    throw new Error("a browser without OPFS did not report the in-memory fallback");
+  }
+  await noOpfs.close();
+  console.log("a browser without OPFS runs on sql.js in memory and says so");
+
   for (const [stub, expected] of [
     [
       () => {

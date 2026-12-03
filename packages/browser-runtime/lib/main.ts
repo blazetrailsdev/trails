@@ -34,6 +34,7 @@ type HostMessage = {
   type: "host:files";
   files: Record<string, string>;
   db: Uint8Array | null;
+  app?: string;
   cookies?: Record<string, string>;
 };
 
@@ -106,9 +107,10 @@ function load<T>(promise: Promise<T>): Promise<T> {
   });
 }
 
-status("Loading SQLite (sql.js)…");
-const sqlite = await load(import("./expo-sqlite-sqljs.ts"));
-sqlite.seedDatabase("browser.db", files.db);
+status("Loading SQLite…");
+const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
+const { sqlite, storage } = await load(openSqlite(files.app ?? "default", files.db));
+post({ type: "storage", storage });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 
 const { VirtualFs } = await load(import("./vfs.ts"));
@@ -253,7 +255,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       );
       logRequest(500);
     }
-    const bytes = sqlite.exportDatabase("browser.db");
+    const bytes = await sqlite.exportDatabase("browser.db");
     if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
   });
 }
@@ -282,10 +284,12 @@ addEventListener("message", (event: MessageEvent) => {
   const request = event.data as HostRequest;
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   if (request.type === "host:eval") {
-    serially(() => evaluate(request.code)).then(
-      (value) => {
+    serially(async () => {
+      const value = await evaluate(request.code);
+      return { value, bytes: await sqlite.exportDatabase("browser.db") };
+    }).then(
+      ({ value, bytes }) => {
         reply({ text: inspect(value) });
-        const bytes = sqlite.exportDatabase("browser.db");
         if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
       },
       (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
@@ -301,9 +305,15 @@ addEventListener("message", (event: MessageEvent) => {
       (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
     );
   } else if (request.type === "host:tables") {
-    reply({ tables: sqlite.tables("browser.db") });
+    serially(async () => sqlite.tables("browser.db")).then(
+      (tables) => reply({ tables }),
+      (e: unknown) => reply({ error: String(e) }),
+    );
   } else if (request.type === "host:rows") {
-    reply({ rows: sqlite.rows("browser.db", request.table, 100) });
+    serially(async () => sqlite.rows("browser.db", request.table, 100)).then(
+      (rows) => reply({ rows }),
+      (e: unknown) => reply({ error: String(e) }),
+    );
   }
 });
 
@@ -380,7 +390,7 @@ try {
   if (files.db === null) {
     status("Seeding the database…");
     await DatabaseTasks.loadSeed();
-    const bytes = sqlite.exportDatabase("browser.db");
+    const bytes = await sqlite.exportDatabase("browser.db");
     if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
   }
   app = trailties.Trails.application;

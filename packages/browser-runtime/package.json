@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Boots a trails application in a browser tab on SQLite (sql.js): a virtual filesystem, a service worker that serves the app, and the Vite config that bundles it",
+  "description": "Boots a trails application in a browser tab on SQLite (sqlite-wasm on OPFS, sql.js in memory): a virtual filesystem, a service worker that serves the app, and the Vite config that bundles it",
   "exports": {
     "./vite": "./vite.ts",
     "./*.ts": "./lib/*.ts",
@@ -26,6 +26,7 @@
     "@js-temporal/polyfill": "^0.5.1",
     "@noble/ciphers": "^2.0.0",
     "@noble/hashes": "^2.0.0",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "buffer": "^6.0.3",
     "path-browserify": "^1.0.1",
     "sql.js": "^1.13.0",

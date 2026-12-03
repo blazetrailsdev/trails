@@ -174,6 +174,7 @@ export function runtimeConfig(from = ""): UserConfig {
       include: ["sql.js", "path-browserify", "@js-temporal/polyfill", "yaml", "buffer"].map(
         (name) => `${from}${name}`,
       ),
+      exclude: [`${from}@sqlite.org/sqlite-wasm`],
       esbuildOptions: { keepNames: true, target: "esnext" },
     },
   };

@@ -732,11 +732,12 @@ addEventListener("message", (event: MessageEvent) => {
     cookies?: Record<string, string>;
     path?: string;
     problems?: Problem[];
+    storage?: string;
   };
   switch (data.type) {
     case "runtime:waiting":
       runtime.contentWindow!.postMessage(
-        { type: "host:files", files: { ...tmp, ...files }, db, cookies },
+        { type: "host:files", files: { ...tmp, ...files }, db, app: example, cookies },
         location.origin,
       );
       break;
@@ -751,6 +752,19 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "db":
       saveDb(data.bytes!);
+      break;
+    case "storage":
+      if (data.storage === "memory") {
+        log(
+          "warn",
+          "This browser has no OPFS: the database cannot be saved in place, so it runs in memory.",
+        );
+      } else if (data.storage !== "opfs") {
+        log(
+          "warn",
+          "Another tab holds this app's database. This tab runs on a copy in memory, and nothing you change here is saved.",
+        );
+      }
       break;
     case "tmp":
       tmp = { ...tmp, [data.path!]: data.text! };
