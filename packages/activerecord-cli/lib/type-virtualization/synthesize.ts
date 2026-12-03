@@ -17,6 +17,7 @@ import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 const INDENT = "  ";
 
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
+const POLYMORPHIC_TARGET = `${AR_IMPORT}.Base`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
@@ -247,6 +248,7 @@ function renderSchemaColumnDeclares(
   for (const [col, value] of entries) {
     if (synthesizedInstanceNames.has(col)) continue;
     if (info.existingMembers.has(col)) continue;
+    if (opts.ancestors?.some((ancestor) => ancestor.existingMembers.has(col))) continue;
     if (col === "id") continue;
     if (composedCols?.has(col)) continue;
     if (info.skipSchemaColumns.has(col)) continue;
@@ -344,7 +346,7 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
   const isKnownTarget = boundKnownTarget(info, opts);
   const target = (host: ClassInfo, call: AssociationCall): string =>
     call.options["polymorphic"] === "true"
-      ? "Base"
+      ? POLYMORPHIC_TARGET
       : resolveTarget(host, call, aliases, targets, isKnownTarget);
   const inherited = new Map<string, string>();
   for (const anc of [...ancestors].reverse()) {
@@ -362,7 +364,11 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
     const base = inherited.get(call.name);
     if (base === undefined) continue;
     const ownTarget = target(info, call);
-    if (ownTarget === base || base === "Base" || classExtends(ownTarget, base, superNameOf))
+    if (
+      ownTarget === base ||
+      base === POLYMORPHIC_TARGET ||
+      classExtends(ownTarget, base, superNameOf)
+    )
       continue;
     out.add(call.name);
   }
@@ -477,7 +483,7 @@ function renderSingularAssoc(
 ): RenderedLine[] {
   const target =
     call.options["polymorphic"] === "true"
-      ? "Base"
+      ? POLYMORPHIC_TARGET
       : resolveTarget(info, call, aliases, targets, isKnownTarget);
   const memberName = renderDeclaredMemberName(call.name);
   const readerType = `${target} | null | Promise<${target} | null>`;

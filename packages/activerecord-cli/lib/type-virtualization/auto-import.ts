@@ -14,20 +14,12 @@ export function resolveAutoImports(
   const classes = walk(sf, options);
 
   const neededNames = new Set<string>();
-  let polymorphic = false;
-  for (const info of classes) {
-    if (collectTargetNames(info, neededNames)) polymorphic = true;
-  }
+  for (const info of classes) collectTargetNames(info, neededNames);
 
-  if (neededNames.size === 0 && !polymorphic) return [];
+  if (neededNames.size === 0) return [];
 
   const inScope = collectNamesInScope(sf);
   const imports: string[] = [];
-
-  if (polymorphic && !inScope.has("Base")) {
-    imports.push('import type { Base } from "@blazetrails/activerecord";');
-    neededNames.delete("Base");
-  }
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
@@ -43,8 +35,7 @@ export function resolveAutoImports(
   return imports;
 }
 
-function collectTargetNames(info: ClassInfo, out: Set<string>): boolean {
-  let polymorphic = false;
+function collectTargetNames(info: ClassInfo, out: Set<string>): void {
   for (const call of info.calls) {
     if (
       call.kind === "hasMany" ||
@@ -53,12 +44,10 @@ function collectTargetNames(info: ClassInfo, out: Set<string>): boolean {
       call.kind === "hasOne"
     ) {
       const assocCall = call;
-      if (call.kind === "belongsTo" && assocCall.options["polymorphic"] === "true")
-        polymorphic = true;
-      else out.add(resolveAssociationTarget(assocCall));
+      if (call.kind !== "belongsTo" || assocCall.options["polymorphic"] !== "true")
+        out.add(resolveAssociationTarget(assocCall));
     }
   }
-  return polymorphic;
 }
 
 function collectNamesInScope(sf: ts.SourceFile): Set<string> {

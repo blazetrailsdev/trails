@@ -1468,3 +1468,23 @@ describe("virtualize — constructor", () => {
     expect(messages.filter((m) => /includeRootInJson|assignable/.test(m))).toEqual([]);
   });
 });
+
+describe("virtualize — a polymorphic belongs_to beside an app model named Base", () => {
+  test("each reader gets its own type", () => {
+    const source =
+      'import { Base } from "./admin/base.js";\n' +
+      "export class Comment extends ApplicationRecord {\n" +
+      "  static {\n" +
+      '    this.belongsTo("commentable", { polymorphic: true });\n' +
+      '    this.belongsTo("base");\n' +
+      "  }\n" +
+      "}\n";
+    const { text } = virtualize(source, "/app/models/comment.ts", {
+      baseNames: ["ApplicationRecord"],
+    });
+    expect(text).toContain(
+      'get commentable(): import("@blazetrails/activerecord").Base | null | Promise<import("@blazetrails/activerecord").Base | null>;',
+    );
+    expect(text).toContain("get base(): Base | null | Promise<Base | null>;");
+  });
+});
