@@ -95,5 +95,6 @@ describe("rescue layers let a Kernel#throw pass", () => {
     );
     expect(result).toEqual({ scope: "admin" });
     expect(rescued).toBe(false);
+    expect(request.env["action_dispatch.show_detailed_exceptions"]).toBeUndefined();
   });
 });
