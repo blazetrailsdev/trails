@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { Exception } from "./exception.js";
 
 /**
@@ -17,3 +18,5 @@ export class LoadError extends Exception {
    */
   path: string | null = null;
 }
+
+classpaths.set(LoadError, { path: "LoadError", permanent: true });

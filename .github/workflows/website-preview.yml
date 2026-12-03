@@ -1,0 +1,123 @@
+name: Website preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "packages/website/**"
+      - "packages/*/lib/**"
+      - "packages/*/package.json"
+      - "!packages/parity/**"
+      - "examples/homepage/**"
+      - "README.md"
+      - "scripts/quickstart/**"
+      - ".github/workflows/website-preview.yml"
+      - ".github/website-preview/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: website-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy website preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}
+    steps:
+      - name: Skip without Cloudflare credentials
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::notice::CLOUDFLARE_API_TOKEN is not set; no preview deployed."
+      - uses: actions/checkout@v5
+        if: env.HAS_TOKEN == 'true'
+      - uses: ./.github/actions/setup-pnpm
+        if: env.HAS_TOKEN == 'true'
+      - if: env.HAS_TOKEN == 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Download parity summary
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          mkdir -p packages/parity/lib/output
+          echo "$HEAD_SHA" > packages/parity/lib/output/build.sha
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+            --event push --status completed --limit 50 --json databaseId,headSha \
+            --jq '.[] | "\(.databaseId) \(.headSha)"' |
+          while read -r id sha; do
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" \
+                --name "parity-outputs-$sha" --dir "$RUNNER_TEMP/parity" 2>/dev/null &&
+              cp "$RUNNER_TEMP/parity/packages/parity/lib/output/package-summary.json" packages/parity/lib/output/; then
+              echo "$sha" > packages/parity/lib/output/package-summary.sha
+              echo "parity summary from run $id at $sha"
+              break
+            fi
+            rm -rf "$RUNNER_TEMP/parity"
+          done
+          true
+      - if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website exec svelte-kit sync
+      - name: Build playground
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website run playground:build
+      - name: Boot the built playground before it deploys
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          pnpm --filter @blazetrails/website exec playwright install chromium
+          DIST="$PWD/packages/website/static/playground" BASE="/playground/" \
+            pnpm --filter @blazetrails/website run playground:smoke
+      - name: Build SvelteKit
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website exec vite build
+      - name: Build docs (typedoc + VitePress)
+        if: env.HAS_TOKEN == 'true'
+        run: pnpm --filter @blazetrails/website run docs:build
+      - name: Serve .html paths without Cloudflare's extensionless redirect
+        if: env.HAS_TOKEN == 'true'
+        run: cp .github/website-preview/_worker.js packages/website/build/_worker.js
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: env.HAS_TOKEN == 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 pages deploy "$GITHUB_WORKSPACE/packages/website/build" \
+            --project-name="$PROJECT" --branch="pr-$PR" \
+            --commit-hash="$HEAD_SHA" --commit-dirty=true | tee deploy.log
+          echo "deployment-url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | head -n1)" >> "$GITHUB_OUTPUT"
+      - name: Comment the preview URL
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          set -euo pipefail
+          url="https://pr-$PR.$PROJECT.pages.dev"
+          marker="<!-- website-preview -->"
+          body="$marker
+          **Website preview:** $url
+          (this commit: ${DEPLOY_URL:-$url}, built from \`${SHA:0:10}\`)"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
+          fi

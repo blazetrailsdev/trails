@@ -24,7 +24,15 @@
         <span>playground</span>
       </h1>
       <span id="status" role="status" aria-live="polite" data-state="busy">Starting…</span>
-      <select id="example" aria-label="Example app" title="Switch example app"></select>
+      <select id="example" aria-label="App" title="Switch app"></select>
+      <button id="fork-app" title="Copy this app, with its data, to a new app">Fork</button>
+      <button id="fork-code" title="Copy this app's code to a new app with fresh seed data">
+        Fork code only
+      </button>
+      <button id="new-app" title="Make a new app from a starter">New app</button>
+      <button id="rename-app" title="Rename this app">Rename</button>
+      <button id="delete-app" title="Delete this app and its database">Delete</button>
+      <button id="export-app" title="Download this app as one SQLite file">Export</button>
       <span class="spacer"></span>
       <label><input type="checkbox" id="autorun" checked /> Restart on edit</label>
       <button id="run" title="Restart the app (Ctrl+S)">▶ Restart</button>

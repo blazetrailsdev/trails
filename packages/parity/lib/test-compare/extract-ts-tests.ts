@@ -34,6 +34,7 @@ export function getPackageTestFiles(): Record<string, string[]> {
     "rack-session",
     "rack-cache",
     "rack-test",
+    "warden",
     "rackup",
     "bcrypt",
     "msgpack",

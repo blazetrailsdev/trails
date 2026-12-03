@@ -70,6 +70,8 @@
     { "path": "packages/rack-cache/tsconfig.test.json" },
     { "path": "packages/rack-test" },
     { "path": "packages/rack-test/tsconfig.test.json" },
+    { "path": "packages/warden" },
+    { "path": "packages/warden/tsconfig.test.json" },
     { "path": "packages/rackup" },
     { "path": "packages/rackup/tsconfig.test.json" },
     { "path": "packages/actionview" },

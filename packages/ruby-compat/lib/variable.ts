@@ -8,7 +8,7 @@ import { IOError } from "./io-error.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { StopIteration } from "./stop-iteration.js";
 import { ThreadError } from "./thread-error.js";
-import { SystemCallError } from "./errno.js";
+import { Errno, SystemCallError } from "./errno.js";
 import { FrozenError } from "./frozen-error.js";
 import { IndexError } from "./index-error.js";
 import { KeyError } from "./key-error.js";
@@ -326,6 +326,9 @@ export function rbModConstants(mod: object, inherit: unknown = true): string[] {
   return [...tbl];
 }
 
+/** @perf 0.35% — PERMANENT */
+const _constPaths = new Map<string, readonly string[]>();
+
 /**
  * `rb_mod_const_get` (`vendor/ruby/v3.3.11/object.c:2423`), `Module#const_get`
  * of a name that may be a `::` path, walking the namespaces by segment. A
@@ -340,9 +343,13 @@ export function rbModConstants(mod: object, inherit: unknown = true): string[] {
 export function constGet(mod: object, name: string): unknown {
   const qualified = name.startsWith("::");
   const cpath = qualified ? name.slice(2) : name;
-  const parts = cpath.split("::");
-  if (!parts.every((part) => /^[\p{Lu}\p{Lt}](?:\w|\P{ASCII})*$/u.test(part))) {
-    throw new NameError(`wrong constant name ${name}`, name);
+  let parts = _constPaths.get(cpath);
+  if (parts === undefined) {
+    parts = cpath.split("::");
+    if (!parts.every((part) => /^[\p{Lu}\p{Lt}](?:\w|\P{ASCII})*$/u.test(part))) {
+      throw new NameError(`wrong constant name ${name}`, name);
+    }
+    if (_constPaths.size < 4096) _constPaths.set(cpath, parts);
   }
   if (qualified) mod = Object;
   let path = "";
@@ -389,6 +396,7 @@ const _coreConstants: Record<string, unknown> = {
   FrozenError,
   EncodingError,
   SystemCallError,
+  Errno,
   ZeroDivisionError,
   FloatDomainError,
   IOError,

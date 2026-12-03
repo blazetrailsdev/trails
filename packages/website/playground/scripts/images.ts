@@ -12,8 +12,8 @@ const STARTERS: Record<string, [string, string[]]> = {
     new URL("../../../../examples/browser-sqlite/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
   ],
-  library: [
-    new URL("../templates/library/", import.meta.url).pathname,
+  bookshelf: [
+    new URL("../templates/bookshelf/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
   ],
 };

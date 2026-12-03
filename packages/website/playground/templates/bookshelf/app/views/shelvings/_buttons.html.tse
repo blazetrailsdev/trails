@@ -1,0 +1,17 @@
+<% if (currentReader == null) { %>
+  <p class="empty">Pick a reader to keep track of what you read.</p>
+<% } else { %>
+  <% if (shelving != null) { %>
+    <p>On <%= currentReader.name %>'s “<%= shelving.shelfName() %>” shelf.</p>
+  <% } %>
+  <div class="shelf-buttons">
+    <% for (const [shelf, name] of Object.entries(shelves)) { %>
+      <% if (shelving?.shelf !== shelf) { %>
+        <%= buttonTo(name, bookShelvingsPath(book), { params: { shelf } }) %>
+      <% } %>
+    <% } %>
+    <% if (shelving != null) { %>
+      <%= buttonTo("Remove", bookShelvingPath(book, shelving), { method: "delete" }) %>
+    <% } %>
+  </div>
+<% } %>

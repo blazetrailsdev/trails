@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import BetterSqlite3 from "better-sqlite3";
 import { File, getOs } from "@blazetrails/ruby-compat";
 import { SQLite3 } from "../lib/index.js";
 import { engine } from "../lib/engine/better-sqlite3.js";
@@ -17,6 +18,25 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     const stmt = await db.prepare("SELECT 1; SELECT 2");
     expect(stmt.remainder).toBe(" SELECT 2");
     await stmt.close();
+  });
+
+  it("reads the driver's column list once for a statement's metadata", async () => {
+    const raw = new BetterSqlite3(":memory:");
+    const columns = vi.spyOn(Object.getPrototypeOf(raw.prepare("SELECT 1")), "columns");
+    const db = new SQLite3.Database(":memory:", { engine });
+    try {
+      await db.executeBatch2("CREATE TABLE t (a INTEGER, b TEXT, c REAL)");
+      const stmt = await db.prepare("SELECT a, b, c FROM t");
+      columns.mockClear();
+      expect(stmt.columns()).toEqual(["a", "b", "c"]);
+      expect(stmt.types()).toEqual(["integer", "text", "real"]);
+      expect(columns).toHaveBeenCalledTimes(1);
+      await stmt.close();
+    } finally {
+      columns.mockRestore();
+      await db.close();
+      raw.close();
+    }
   });
 
   it("awaits a busy handler that answers a promise, so the lock holder can commit", async () => {
@@ -218,6 +238,11 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     const db = new SQLite3.Database(":memory:", { engine });
     expect(await db.execute("SELECT ?2, ?", ["a", "b", "c"])).toEqual([["b", "c"]]);
     expect(await db.execute("SELECT ?, ?1", ["a"])).toEqual([["a", "a"]]);
+  });
+
+  it("binds a zero-padded ?NNN placeholder by its index", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    expect(await db.execute("SELECT ?01", ["a"])).toEqual([["a"]]);
   });
 
   it("rejects a double-quoted string under strict, as the gem's disable_quirk_mode does", async () => {

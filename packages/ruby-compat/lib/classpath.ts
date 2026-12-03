@@ -2,9 +2,10 @@
  * The `classpath` seat `RCLASS_SET_CLASSPATH`
  * (`vendor/ruby/v3.3.11/internal/class.h:258`) writes: the path `const_set`
  * gave a class or module, and whether it is permanent. Only ruby-compat writes
- * it, for a `const_set` a Rails body makes and for a module-eval namespace
- * seat; every other class's path comes from its package's generated table
- * ({@link defineConstants}). `rb_class_path`
+ * it, for a `const_set` a Rails body makes, for a module-eval namespace
+ * seat, and for a core class, which its own module seats as its `Init_*`
+ * `rb_define_class` names it; every other class's path comes from its
+ * package's generated table ({@link defineConstants}). `rb_class_path`
  * (`vendor/ruby/v3.3.11/variable.c:364`) reads it.
  *
  * @noRailsEquivalent PERMANENT
@@ -220,3 +221,7 @@ export function isModuleObject(obj: object): boolean {
     Object.hasOwn(obj, moduleIncludes)
   );
 }
+
+classpaths.set(Array, { path: "Array", permanent: true });
+classpaths.set(Object, { path: "Object", permanent: true });
+classpaths.set(RegExp, { path: "Regexp", permanent: true });

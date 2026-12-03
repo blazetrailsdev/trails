@@ -65,11 +65,33 @@ function trailsDeclarations(): Plugin {
 function trailsStarterImages(): Plugin {
   return {
     name: "trails-starter-images",
-    apply: "build",
     async generateBundle() {
       for (const [fileName, source] of Object.entries(await starterImages())) {
         this.emitFile({ type: "asset", fileName, source });
       }
+    },
+    configureServer(server) {
+      let images: Promise<Record<string, Uint8Array>> | null = null;
+      server.watcher.on("change", () => {
+        images = null;
+      });
+      server.middlewares.use((request, response, next) => {
+        const path = new URL(request.url ?? "/", "http://localhost").pathname;
+        const fileName = path.slice(server.config.base.length);
+        if (!/^images\/\w+\.sqlite$/.test(fileName)) return next();
+        (images ??= starterImages()).then(
+          (built) => {
+            const bytes = built[fileName];
+            if (!bytes) return next();
+            response.setHeader("content-type", "application/vnd.sqlite3");
+            response.end(bytes);
+          },
+          (e: unknown) => {
+            images = null;
+            next(e);
+          },
+        );
+      });
     },
   };
 }

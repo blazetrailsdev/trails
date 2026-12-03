@@ -36,8 +36,8 @@ BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop ste
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
 The picker in the header switches between two example apps, each with its own saved files and
-database: `templates/library/` is an API-only app (`config.apiOnly`, `ActionController.API`, JSON
-responses) centred on associations and validations, and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
+database: `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
+books (each linking to its Project Gutenberg page), and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
 and styled with the trails website's brand (orange and mango, Bricolage Grotesque, Instrument
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same
 under Node, and the editor's bundled fonts are not assets the app serves. Offline, the preview falls
@@ -69,6 +69,22 @@ true })`, presence and length validations, a `beforeValidation` callback that sq
 - **Seeds**: `db/seeds.ts`, a trip-report blog with drafts and comment threads, loaded when the
   database is first created, as `db:prepare` does. **Reset database** reseeds it
 - **Migrations**: two, with a foreign key, a boolean default and a counter-cache column
+
+Bookshelf exercises:
+
+- **Routing**: `books` with `reviews` and `shelvings` nested under them, read-only `authors`,
+  `genres` and `tags`, and a singular `resource("session")` for choosing who you are reading as
+- **Controllers**: an `ApplicationController` `beforeAction` that reads the current reader from
+  the session, a search form over `params.get("q")`, `findOrInitializeBy` to move a book between
+  shelves, and `redirectBackOrTo`
+- **Models**: `hasMany … through` (tags through taggings, a reader's books through shelvings),
+  two counter caches on one model, scoped uniqueness ("one review per reader per book"), a
+  `search` scope joining authors with `sanitizeSqlLike`, a `topRated` scope, and an `afterSave` /
+  `afterDestroy` callback that keeps a book's average rating current
+- **Views**: `formWith` without a model for search and the reader switcher, `collectionSelect`,
+  `select`, `searchField`, `buttonTo` with `params`, and partials shared across pages
+- **Seeds**: 29 public domain books by 19 authors, with genres, tags, four readers, their
+  shelves and reviews
 
 It boots through `Trails.initialize()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under

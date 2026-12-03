@@ -157,26 +157,24 @@ export class Node {
     let persistentTimeout = options.persistentTimeout;
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
-      if (configFiles.length > 0) {
-        const dsl = new DSL();
-        for (const f of configFiles) await dsl.loadFrom(f);
-        if ((dsl.options.workers ?? 0) > 0) {
-          const { config, Port, Host, pid } = options;
-          exec(
-            {
-              RACKUP_CLUSTER: JSON.stringify({
-                configFiles,
-                pid,
-                rackup: { config, Port, Host, persistentTimeout },
-              }),
-            },
-            RbConfig.ruby(),
-            ...rbExecArgv(),
-            new URL("./node/cluster-master.js", import.meta.url).pathname,
-          );
-        }
-        persistentTimeout ??= dsl.options.persistentTimeout;
+      const dsl = new DSL();
+      for (const f of configFiles) await dsl.loadFrom(f);
+      if ((dsl.options.workers ?? 0) > 0) {
+        const { config, Port, Host, pid } = options;
+        exec(
+          {
+            RACKUP_CLUSTER: JSON.stringify({
+              configFiles,
+              pid,
+              rackup: { config, Port, Host, persistentTimeout },
+            }),
+          },
+          RbConfig.ruby(),
+          ...rbExecArgv(),
+          new URL("./node/cluster-master.js", import.meta.url).pathname,
+        );
       }
+      persistentTimeout ??= dsl.options.persistentTimeout;
     }
     const handler = new Node(app);
     const http = await getHttpAsync();

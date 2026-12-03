@@ -590,7 +590,6 @@ export {
   OpenTimeout,
   ReadTimeout,
 } from "./net/protocol.js";
-import "./net/http.js";
 export { ImmediateExecutor } from "./immediate-executor.js";
 export { CancelledOperationError, ScheduledTask } from "./scheduled-task.js";
 export { Concurrent } from "./concurrent/map.js";
@@ -626,5 +625,3 @@ export {
   URI,
   Util,
 } from "./uri.js";
-
-import "./constants.generated.js";

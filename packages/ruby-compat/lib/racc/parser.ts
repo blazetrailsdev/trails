@@ -1,3 +1,4 @@
+import { classpaths } from "../classpath.js";
 import { constSet } from "../include.js";
 import { kernelCatch, kernelThrow } from "../kernel-catch.js";
 import { NotImplementedError } from "../not-implemented-error.js";
@@ -257,3 +258,6 @@ export abstract class Parser {
  */
 export const Racc = { name: "Racc", ParseError, Parser };
 constSet(TopLevel, "Racc", Racc);
+
+classpaths.set(ParseError, { path: "Racc::ParseError", permanent: true });
+classpaths.set(Parser, { path: "Racc::Parser", permanent: true });

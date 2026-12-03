@@ -186,6 +186,7 @@ export const ROWLESS_PACKAGES = [
   "rackup",
   "rails-dom-testing",
   "thor",
+  "warden",
 ] as const;
 
 /**

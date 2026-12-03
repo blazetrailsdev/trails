@@ -2,7 +2,9 @@
  * The framework constant table (RFC 0213 § "Framework constants"): one
  * checked-in module per package, `src/constants.generated.ts`, mapping each
  * exported TS class or module that `parity:api` pairs with a Ruby class or
- * module to its Ruby path. ruby-compat's `rbModName`
+ * module to its Ruby path. ruby-compat has none: each core class seats its
+ * own path in its module (`CORE_CLASSES`, checked by `coreClassSeats`).
+ * ruby-compat's `rbModName`
  * reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
  * and before `klass.name`.
  *
@@ -625,10 +627,15 @@ async function entryFile(cwd: string): Promise<string> {
   return `./${entry.replace(/^\.\//, "")}`;
 }
 
-async function checkSeatedPaths(dir: string, paths: readonly string[]): Promise<void> {
+async function checkSeatedPaths(
+  dir: string,
+  paths: readonly string[],
+  requires: readonly string[] = [],
+): Promise<void> {
   const cwd = path.join(ROOT_DIR, "packages", dir);
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,
+    ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
     `for (const p of ${JSON.stringify(paths)}) {`,
     "  try { constGet(Object, p); } catch (e) { console.error(`${p}: constGet raised ${e}`); process.exitCode = 1; }",
@@ -671,6 +678,7 @@ export const CORE_CLASSES: readonly [string, string | null, string, string][] = 
   ["Array", null, "Array", "array.c:8605"],
   ["EOFError", "eof-error.ts", "EOFError", "io.c:15343"],
   ["EncodingError", "encoding-error.ts", "EncodingError", "error.c:3371"],
+  ["Errno", "errno.ts", "Errno", "error.c:3385"],
   ["Exception", "exception.ts", "Exception", "error.c:3294"],
   ["FiberError", "fiber-error.ts", "FiberError", "cont.c:3532"],
   ["FloatDomainError", "float-domain-error.ts", "FloatDomainError", "numeric.c:6155"],
@@ -806,21 +814,56 @@ async function checkCoreSites(): Promise<string[]> {
   return bad;
 }
 
-export function renderCoreClassPaths(): string {
-  const files = [...new Set(CORE_CLASSES.flatMap(([, file]) => (file ? [file] : [])))].sort();
-  const alias = new Map(files.map((file, i) => [file, `m${i}`]));
-  return [
-    'import { classpaths } from "./classpath.js";',
-    ...files.map(
-      (file) => `import * as ${alias.get(file)} from "./${file.replace(/\.ts$/, ".js")}";`,
-    ),
-    "",
-    ...CORE_CLASSES.map(
-      ([fqn, file, binding]) =>
-        `classpaths.set(${file ? `${alias.get(file)}.` : ""}${binding}, { path: ${JSON.stringify(fqn)}, permanent: true });`,
-    ),
-    "",
-  ].join("\n");
+/**
+ * Each `CORE_CLASSES` row's seat, `classpaths.set(binding, { path, permanent })`,
+ * the `Init_*` `rb_define_class` the module mirrors: written in the class's own
+ * module, or `classpath.ts` for a JS global, so any entry point that loads the
+ * class seats its path.
+ */
+export function coreClassSeats(): Map<string, string[]> {
+  const seats = new Map<string, string[]>();
+  for (const [fqn, file, binding] of CORE_CLASSES) {
+    const target = file ?? "classpath.ts";
+    seats.set(target, [
+      ...(seats.get(target) ?? []),
+      `classpaths.set(${binding}, { path: ${JSON.stringify(fqn)}, permanent: true });`,
+    ]);
+  }
+  return seats;
+}
+
+/**
+ * `set_syserr` (`vendor/ruby/v3.3.11/error.c:2706-2711`) classes, which
+ * `errno.ts` seats in one loop, so no `CORE_CLASSES` seat line names them:
+ * `[path, file, binding]`, checked by {@link checkCoreSeatsAlone}.
+ */
+const SYSERR_SAMPLES: readonly [string, string, string][] = [
+  ["Errno::ENOENT", "errno.ts", "Errno.ENOENT"],
+];
+
+/**
+ * Imports each core class's module alone, in a fresh `node` with no barrel,
+ * and reds a class whose `rbModName` is not its path: a seat reachable only
+ * through the package entry.
+ */
+async function checkCoreSeatsAlone(): Promise<string[]> {
+  const cwd = path.join(ROOT_DIR, "packages/ruby-compat");
+  const rows = [...CORE_CLASSES, ...SYSERR_SAMPLES].flatMap(([fqn, file, binding]) =>
+    file ? [[fqn, file, binding] as const] : [],
+  );
+  const bad: string[] = [];
+  for (const [fqn, file, binding] of rows) {
+    const script = [
+      `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
+      'const { rbModName } = await import("./dist/object.js");',
+      `console.log(rbModName(m.${binding}));`,
+    ].join("\n");
+    const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+      (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
+    );
+    if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
+  }
+  return bad;
 }
 
 /** The per-file tables on disk, so one left with no paired classes is still visited. */
@@ -1160,14 +1203,21 @@ async function main(): Promise<void> {
     )
   ).flat();
   if (only === undefined || only === "ruby-compat") {
-    const target = path.join(ROOT_DIR, "packages/ruby-compat/lib", GENERATED);
-    const next = await prettier.format(renderCoreClassPaths(), {
-      ...(await prettier.resolveConfig(target)),
-      filepath: target,
-    });
-    if ((await fs.readFile(target, "utf8").catch(() => null)) !== next) {
-      if (check) stale.push(path.relative(ROOT_DIR, target));
-      else await fs.writeFile(target, next);
+    for (const [file, seats] of coreClassSeats()) {
+      const source = await fs.readFile(
+        path.join(ROOT_DIR, "packages/ruby-compat/lib", file),
+        "utf8",
+      );
+      for (const seat of seats.filter((line) => !source.includes(line))) {
+        console.error(`packages/ruby-compat/lib/${file} does not seat its core class: ${seat}`);
+        process.exitCode = 1;
+      }
+    }
+    if (check) {
+      for (const row of await checkCoreSeatsAlone()) {
+        console.error(`core class not seated by its own module: ${row}`);
+        process.exitCode = 1;
+      }
     }
     for (const row of await checkCoreSites()) {
       console.error(`CORE_CLASSES row's MRI site does not define the class: ${row}`);
@@ -1241,6 +1291,7 @@ async function main(): Promise<void> {
       await checkSeatedPaths(
         "ruby-compat",
         CORE_CLASSES.map(([p]) => p),
+        ["./dist/racc/parser.js"],
       );
     }
   }

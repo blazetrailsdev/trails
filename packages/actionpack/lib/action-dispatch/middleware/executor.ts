@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { BodyProxy } from "@blazetrails/rack";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
@@ -46,6 +47,7 @@ export class Executor {
       returned = response;
       return returned;
     } catch (error) {
+      if (throwDataP(error)) throw error;
       const request = new Request(env);
       const backtraceCleaner = request.getHeader("action_dispatch.backtrace_cleaner") as
         | BacktraceCleaner

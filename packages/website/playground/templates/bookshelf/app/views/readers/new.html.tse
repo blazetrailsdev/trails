@@ -1,0 +1,18 @@
+<% contentFor("title", "Join") %>
+
+<h1>Join as a reader</h1>
+
+<%= formWith({ model: reader }, (form) => { %>
+  <% if (reader.errors.isAny()) { %>
+    <div class="errors"><%= reader.errors.fullMessages.join(", ") %></div>
+  <% } %>
+  <div class="field">
+    <%= form.label("name") %>
+    <%= form.textField("name") %>
+  </div>
+  <div class="field">
+    <%= form.label("bio", "A line about what you like to read") %>
+    <%= form.textArea("bio", { rows: 3 }) %>
+  </div>
+  <%= form.submit("Join") %>
+<% }) %>

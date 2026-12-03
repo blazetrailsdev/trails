@@ -310,9 +310,33 @@ try {
   await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Tag");
   await dialog.locator("[data-arg=attributes]").fill("name:string");
-  await dialog
-    .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
-    .waitFor();
+  try {
+    await dialog
+      .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
+      .waitFor();
+  } catch (error) {
+    try {
+      const preview = await dialog.locator("#generator-command").textContent({ timeout: 5_000 });
+      const pressed = await dialog
+        .locator('#generator-list button[aria-pressed="true"]')
+        .allTextContents();
+      const fields = await dialog
+        .locator("#generator-form input")
+        .evaluateAll((inputs) =>
+          inputs.map(
+            (i) =>
+              `${i.dataset.arg ?? i.dataset.option}=${i.type === "checkbox" ? i.checked : i.value}`,
+          ),
+        );
+      console.error(
+        `the Generate dialog shows ${JSON.stringify(preview)} for ${JSON.stringify(pressed)} with ${fields.join(" ")}`,
+      );
+      await shot("generate-failed");
+    } catch (diagnostic) {
+      console.error("the Generate dialog diagnostics failed:", diagnostic);
+    }
+    throw error;
+  }
   await shot("generate");
   await dialog.locator("button[value=run]").click();
   await page
@@ -326,17 +350,178 @@ try {
   await consoleHas(/› await Tag\.count\(\)\s[\s\S]*\b0\b/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
-  await page.locator("#example").selectOption("library");
+  await page.locator("#example").selectOption("bookshelf");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await frame.locator("body", { hasText: "Ursula K. Le Guin" }).waitFor({ timeout: 30_000 });
-  if (await page.locator("#tree .file", { hasText: "tag.ts" }).count())
-    throw new Error("the library example shows the blog's files");
-  console.log("the library example runs with its own files and database");
+  await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
+  if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
+    throw new Error("the bookshelf example shows the blog's files");
+  console.log("the bookshelf example runs with its own files and database");
   await page.locator("#example").selectOption("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
   console.log("switching back to the blog keeps its edits");
+
+  const repl = async (code, answer) => {
+    await page.locator("#clear").click();
+    await page.locator("#repl-input").fill(code);
+    await page.locator("#repl-input").press("Enter");
+    await consoleHas(answer);
+  };
+  await repl(
+    `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'sqlar row: ' || COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse' AND CAST(data AS TEXT) LIKE '%Edited posts%'")`,
+    /"sqlar row: 1"/,
+  );
+  console.log("the view edit is a changed sqlar row after reload");
+
+  await repl(
+    `await DatabaseTasks.purgeCurrent(); return await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'after purge: ' || (SELECT COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse') || ' ' || (SELECT COUNT(*) FROM sqlite_master WHERE name = 'posts')")`,
+    /"after purge: 1 0"/,
+  );
+  console.log("db:purge from the console drops the app's tables and keeps its files");
+
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#reset-db").click();
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await see("h1", "Edited posts");
+  await repl("await Post.count()", /FROM "posts"\s*6\b/);
+  await repl("await Tag.count()", /FROM "tags"\s*0\b/);
+  console.log("resetting the database reseeds it and keeps the app's files");
+
+  const answering = (...values) => {
+    const handler = (d) => {
+      d.accept(values.shift());
+      if (!values.length) page.off("dialog", handler);
+    };
+    page.on("dialog", handler);
+  };
+  const reloading = (action) => Promise.all([page.waitForEvent("load"), action()]);
+  const running = () =>
+    page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  const opfs = (await page.evaluate(() => document.body.dataset.storage)) === "opfs";
+  if (opfs) {
+    answering("Smoke app", "blog");
+    await reloading(() => page.locator("#new-app").click());
+    await running();
+    await see("h1", "Posts");
+    const parent = await page.locator("#example").inputValue();
+    await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+    await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));
+    await see("h1", "Forked posts");
+    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /›/);
+    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    answering("Full fork");
+    await reloading(() => page.locator("#fork-app").click());
+    await running();
+    await see("h1", "Forked posts");
+    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    console.log("a fork of a new app keeps its edit and its rows");
+    await reloading(() => page.locator("#example").selectOption(parent));
+    await running();
+    answering("Code fork");
+    await reloading(() => page.locator("#fork-code").click());
+    await running();
+    await see("h1", "Forked posts");
+    await repl("await Post.ids()", /\[1, 2, 3, 4, 5, 6\]/);
+    await repl(
+      `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT value FROM trails_meta WHERE key = 'forked_from'")`,
+      new RegExp(`"${parent}"`),
+    );
+    console.log("a code-only fork keeps the edit and holds a new app's seed rows, ids included");
+    await page.locator("#example option", { hasText: "Full fork" }).waitFor({ state: "attached" });
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#export-app").click(),
+    ]);
+    if (download.suggestedFilename() !== "Code fork.sqlite")
+      throw new Error(`the export is named ${download.suggestedFilename()}`);
+    const exported = Buffer.concat(await Array.fromAsync(await download.createReadStream()));
+    if (
+      exported.subarray(0, 16).toString("latin1") !== "SQLite format 3\0" ||
+      exported.readUInt32BE(68) !== 0x54524c53
+    )
+      throw new Error("the export is not a trails app image");
+    console.log("Export downloads the app as its SQLite file");
+
+    page.once("dialog", (d) => d.accept());
+    await reloading(() => page.locator("#delete-app").click());
+    await running();
+    await page.locator("#example option", { hasText: "Blog" }).waitFor({ state: "attached" });
+    if (await page.locator("#example option", { hasText: "Code fork" }).count())
+      throw new Error("the deleted app is still listed");
+    console.log("Delete removes the app from the list");
+    await reloading(() => page.locator("#example").selectOption("blog"));
+    await running();
+
+    const runtimeSqlite = `document.querySelector("#runtime-holder iframe").contentWindow.__expoSqlite`;
+    const legacyFiles = (marker) =>
+      page.evaluate(
+        `(async () => {
+          const db = await ${runtimeSqlite}.openDatabaseAsync("browser.db");
+          const rows = await db.getAllAsync("SELECT name, CAST(data AS TEXT) AS text FROM sqlar");
+          localStorage.setItem("trails-browser:blog:files", JSON.stringify(Object.fromEntries(
+            rows.map(({ name, text }) => ["/" + name, text.replace(/Edited posts[^<]*/, ${JSON.stringify(marker)})]),
+          )));
+        })()`,
+      );
+    const legacyDb = (bytes) =>
+      page.evaluate(
+        (bytes) =>
+          new Promise((resolve, reject) => {
+            const request = globalThis.indexedDB.open("trails-browser", 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("databases");
+            request.onerror = reject;
+            request.onsuccess = () => {
+              const tx = request.result.transaction("databases", "readwrite");
+              tx.objectStore("databases").put(Uint8Array.from(bytes), "blog");
+              tx.oncomplete = resolve;
+            };
+          }),
+        bytes,
+      );
+    const legacyLeft = () =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const request = globalThis.indexedDB.open("trails-browser", 1);
+            request.onsuccess = () => {
+              const get = request.result
+                .transaction("databases")
+                .objectStore("databases")
+                .get("blog");
+              get.onsuccess = () =>
+                resolve([localStorage.getItem("trails-browser:blog:files"), get.result ?? null]);
+            };
+          }),
+      );
+    const moved = async (heading, posts) => {
+      await reloading(() => page.reload());
+      await running();
+      await see("h1", heading);
+      await repl("await Post.count()", new RegExp(`FROM "posts"\\s*${posts}\\b`));
+      if ((await legacyLeft()).some((v) => v !== null))
+        throw new Error("the legacy files or database were kept");
+    };
+
+    await legacyFiles("Edited posts, moved");
+    const sqljsDb = await page.evaluate(`(async () => {
+      const db = await ${runtimeSqlite}.openDatabaseAsync("browser.db");
+      await db.execAsync("DROP TABLE sqlar; DROP TABLE trails_meta; PRAGMA application_id = 0; PRAGMA user_version = 0");
+      return Array.from(await ${runtimeSqlite}.exportDatabase("browser.db"));
+    })()`);
+    await legacyDb(sqljsDb);
+    await moved("Edited posts, moved", 6);
+    console.log("old localStorage files and an old sql.js database move into the image once");
+    await legacyFiles("Edited posts, files only");
+    await repl("await (await Post.find(6)).destroy()", /›/);
+    await repl("await Post.count()", /FROM "posts"\s*5\b/);
+    await moved("Edited posts, files only", 5);
+    console.log("old files alone replace the image's files and keep its rows");
+    await legacyDb(sqljsDb);
+    await moved("Edited posts, files only", 6);
+    console.log("an old database alone keeps the image's files");
+  }
 
   if (dist && engine === "chromium") {
     await page.waitForFunction(

@@ -1,0 +1,12 @@
+<% contentFor("title", "Readers") %>
+
+<h1>Readers</h1>
+
+<% for (const reader of readers) { %>
+  <article class="card" id="<%= domId(reader) %>">
+    <h3><%= linkTo(reader.name, reader) %></h3>
+    <p><%= reader.bio %></p>
+  </article>
+<% } %>
+
+<div class="actions"><%= linkTo("Join as a new reader", newReaderPath()) %></div>

@@ -56,6 +56,7 @@
     "@blazetrails/rack-proxy": "workspace:*",
     "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/warden": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",
     "@blazetrails/rqrcode": "workspace:*",

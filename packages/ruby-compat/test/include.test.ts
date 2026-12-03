@@ -1793,6 +1793,74 @@ describe("rbObjClone", () => {
     expect(clone).toEqual([1, 2]);
     expect(Object.isFrozen(clone)).toBe(true);
   });
+
+  it("copies an own accessor, a symbol key and a non-enumerable property as they are", () => {
+    const sym = Symbol("s");
+    const obj = Object.defineProperty(new (class Host {})(), "acc", {
+      get: () => 1,
+      enumerable: true,
+      configurable: true,
+    }) as Record<string | symbol, unknown>;
+    obj[sym] = 2;
+    Object.defineProperty(obj, "hidden", { value: 3, writable: true, configurable: true });
+    const clone = rbObjClone(obj);
+    expect(Object.getOwnPropertyDescriptor(clone, "acc")?.get).toBeTypeOf("function");
+    expect(clone[sym]).toBe(2);
+    expect(Object.getOwnPropertyDescriptor(clone, "hidden")?.enumerable).toBe(false);
+  });
+
+  it("carries an extend() registry onto the copy", () => {
+    const a = () => "a";
+    const obj = Object.assign(new (class Host {})(), { ivar: 1 });
+    extend(obj, { a });
+    const clone = rbObjClone(obj);
+    expect(clone).toMatchObject({ ivar: 1, a });
+  });
+
+  it("copies a non-writable own field as a plain data field", () => {
+    const obj = Object.defineProperty(new (class Host {})(), "ivar", {
+      value: 1,
+      enumerable: true,
+      configurable: false,
+    }) as { ivar: number };
+    const clone = rbObjClone(obj);
+    expect(clone.ivar).toBe(1);
+    clone.ivar = 2;
+    expect(clone.ivar).toBe(2);
+  });
+
+  it("reads an own field of a misses-only Proxy receiver as its stored value", () => {
+    class Host {
+      ivar = 1;
+    }
+    const proxy = new Proxy(new Host(), {
+      get(target, name, receiver) {
+        if (typeof name === "symbol" || name in target) return Reflect.get(target, name, receiver);
+        return `missing ${name}`;
+      },
+    });
+    const clone = rbObjClone(proxy);
+    expect(Object.getOwnPropertyDescriptor(clone, "ivar")?.value).toBe(1);
+    expect(clone).toBeInstanceOf(Host);
+  });
+
+  it("does not invoke a prototype setter for a copied key", () => {
+    let calls = 0;
+    class Host {
+      set ivar(_v: unknown) {
+        calls++;
+      }
+    }
+    const obj: { ivar: unknown } = Object.defineProperty(new Host(), "ivar", {
+      value: 1,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    const clone = rbObjClone(obj);
+    expect(calls).toBe(0);
+    expect(Object.getOwnPropertyDescriptor(clone, "ivar")?.value).toBe(1);
+  });
 });
 
 describe("rbObjDup", () => {

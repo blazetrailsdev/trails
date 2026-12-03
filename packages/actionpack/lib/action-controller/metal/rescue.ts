@@ -1,3 +1,4 @@
+import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { ActionController } from "../../namespaces.js";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
@@ -22,6 +23,7 @@ export async function processAction(this: RescueHost, ...args: unknown[]): Promi
   try {
     return await rbCallSuper(this, processAction, ...args);
   } catch (exception) {
+    if (throwDataP(exception)) throw exception;
     this.request.env["action_dispatch.show_detailed_exceptions"] ||=
       this.isShowDetailedExceptions();
     const handled = await this.rescueWithHandler(exception);

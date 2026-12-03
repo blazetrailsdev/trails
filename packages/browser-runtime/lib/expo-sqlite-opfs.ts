@@ -1,4 +1,5 @@
-import type { Params, Request, Shape } from "./sqlite-worker.ts";
+import { fetchImage } from "./app-image.ts";
+import type { Legacy, Params, Request, Shape } from "./sqlite-worker.ts";
 
 export type Storage = "opfs" | "holder" | "starter" | "memory";
 
@@ -86,6 +87,7 @@ function workerShim(ask: ReturnType<typeof connect>) {
     rows: (_name: string, table: string, limit: number) =>
       ask<{ columns: string[]; values: unknown[][] }>({ op: "rows", table, limit }),
     exportDatabase: (_name: string) => ask<Uint8Array>({ op: "export" }),
+    apps: (request: Request) => ask<unknown>(request),
   };
 }
 
@@ -102,26 +104,44 @@ function askHolder(app: string): Promise<Uint8Array | null> {
   }).finally(() => channel.close());
 }
 
-export async function openSqlite(app: string, starter: Uint8Array | null, owner: boolean) {
+export async function openSqlite(
+  app: string,
+  starter: string | null,
+  owner: boolean,
+  kept: Uint8Array | null,
+  starters: Record<string, string>,
+  legacy?: Legacy,
+) {
   const memory = async (bytes: Uint8Array | null, storage: Storage) => {
     const sqljs = await import("./expo-sqlite-sqljs.ts");
     sqljs.seedDatabase("browser.db", bytes);
-    return { sqlite: sqljs, storage, seeded: bytes !== null };
+    return { sqlite: sqljs, storage };
   };
   const fallback = async () => {
     const held = await askHolder(app);
-    return held ? memory(held, "holder") : memory(starter, "starter");
+    return held ? memory(held, "holder") : memory(await fetchImage(starter), "starter");
   };
-  if (typeof navigator.storage?.getDirectory !== "function") return memory(starter, "memory");
+  if (typeof navigator.storage?.getDirectory !== "function") {
+    return memory(kept ?? (await fetchImage(starter)), "memory");
+  }
   if (!owner) return fallback();
   const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
   const ask = connect(worker);
   try {
-    await ask({ op: "open", app, bytes: starter });
-  } catch {
+    await ask({ op: "open", app, starter, starters, legacy });
+  } catch (e) {
     worker.terminate();
+    if (e instanceof Error && e.message.startsWith("there is no app named")) throw e;
     return fallback();
   }
   addEventListener("pagehide", () => worker.terminate());
-  return { sqlite: workerShim(ask), storage: "opfs" as Storage, seeded: starter !== null };
+  return { sqlite: workerShim(ask), storage: "opfs" as Storage };
+}
+
+export function appsClient(starters: Record<string, string>) {
+  const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
+  addEventListener("pagehide", () => worker.terminate());
+  const ask = connect(worker);
+  return (request: Request) =>
+    ask<unknown>(request.op === "apps" ? { ...request, starters } : request);
 }

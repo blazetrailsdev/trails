@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { Exception } from "./exception.js";
 
 /**
@@ -10,3 +11,5 @@ import { Exception } from "./exception.js";
  * inherits rather than defines.
  */
 export class NotImplementedError extends Exception {}
+
+classpaths.set(NotImplementedError, { path: "NotImplementedError", permanent: true });

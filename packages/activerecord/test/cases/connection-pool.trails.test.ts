@@ -7,6 +7,7 @@ import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executo
 import { tmpdir } from "os";
 import { join } from "path";
 import { describe, it, expect, vi } from "vitest";
+import { LoadInterlockAwareMonitor } from "@blazetrails/activesupport";
 import { parse as yamlParse } from "@blazetrails/ruby-compat/psych-adapter";
 import { Result } from "../../lib/result.js";
 import { NoMethodError } from "@blazetrails/activemodel";
@@ -585,6 +586,19 @@ it("pin connection reuses leased connection and checks in on unpin", async () =>
     expect(leased.transactionManager.openTransactions).toBe(0);
 
     expect(pool.stat().idle).toBe(1);
+  } finally {
+    await closePoolConnections(pool);
+  }
+});
+
+it("unpin connection leaves the checked-in connection under a monitor", async () => {
+  const pool = makeAmbientPool({ pool: 5 });
+  try {
+    const leased = (await pool.leaseConnection()) as LeasedTestAdapter;
+    await pool.pinConnectionBang(true);
+    await pool.unpinConnectionBang();
+
+    expect(leased.lock).toBeInstanceOf(LoadInterlockAwareMonitor);
   } finally {
     await closePoolConnections(pool);
   }

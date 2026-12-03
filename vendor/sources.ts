@@ -263,8 +263,8 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/rack/rack-session.git",
       // vendor/rails/v8.0.5.2/Gemfile.lock:450 resolves rack-session (2.1.1), inside
       // both declared ranges (actionpack `>= 1.0.1`,
-      // vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40; sinatra
-      // `>= 2.0.0, < 3`, vendor/rails/v8.0.5.2/Gemfile.lock:590).
+      // vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40; sinatra's
+      // vendor/rails/v8.0.5.2/Gemfile.lock:590 requires rack-session (>= 2.0.0, < 3)).
       ref: "v2.1.1",
     },
     // libPath points at `lib/rack/session/` (the Rack::Session module root)
@@ -343,6 +343,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "warden",
+    origin: {
+      type: "git",
+      url: "https://github.com/wardencommunity/warden.git",
+      // warden is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's
+      // authority is tasks RFC 0220-warden-gem-port (Open question 1).
+      ref: "v1.2.9",
+    },
+    packages: [
+      {
+        name: "warden",
+        libPath: "lib/warden",
+        libEntryFile: "lib/warden.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-cache",
     origin: {
       type: "git",
@@ -364,7 +382,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/rack/rackup.git",
       // vendor/rails/v8.0.5.2/Gemfile.lock:455 resolves rackup (2.2.1), required by
-      // railties `rackup (>= 1.0.0)` (vendor/rails/v8.0.5.2/Gemfile.lock:93).
+      // railties: vendor/rails/v8.0.5.2/Gemfile.lock:93 requires rackup (>= 1.0.0).
       ref: "v2.2.1",
     },
     // `lib/rackup/` (the Rackup module root), the same shape as `rack`.

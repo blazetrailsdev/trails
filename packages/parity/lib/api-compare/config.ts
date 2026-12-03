@@ -244,6 +244,7 @@ export const MANIFEST_PACKAGES = [
   "rack-session",
   "rack-cache",
   "rack-test",
+  "warden",
   "rackup",
   "globalid",
   "i18n",

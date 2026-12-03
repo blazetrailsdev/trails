@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { RuntimeError } from "./runtime-error.js";
 
@@ -40,3 +41,5 @@ export class FrozenError extends RuntimeError {
     throw new ArgumentError("no receiver is available");
   }
 }
+
+classpaths.set(FrozenError, { path: "FrozenError", permanent: true });

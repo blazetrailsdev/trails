@@ -1,0 +1,9 @@
+<% contentFor("title", "Genres") %>
+
+<h1>Genres</h1>
+
+<ul class="chips">
+  <% for (const genre of genres) { %>
+    <li><%= linkTo(`${genre.name} (${genre.books_count})`, genre) %></li>
+  <% } %>
+</ul>
