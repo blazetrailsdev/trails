@@ -117,16 +117,21 @@ export function rbArgv(): string[] {
 }
 
 /** @noRailsEquivalent PERMANENT */
+const _SCRIPT_FLAGS = new Set(["-e", "--eval", "-p", "--print", "-pe", "--input-type"]);
+/** @noRailsEquivalent PERMANENT */
+const _SCRIPT_FLAG_PREFIXES = ["--eval=", "--print=", "--input-type="];
+
+/** @noRailsEquivalent PERMANENT */
 export function rbExecArgv(): string[] {
   const flags: string[] = [];
   const argv = requireAdapter().execArgvSnapshot?.() ?? [];
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
-    if (["-e", "--eval", "-p", "--print", "--input-type"].includes(flag)) {
+    if (_SCRIPT_FLAGS.has(flag)) {
       i++;
       continue;
     }
-    if (/^(--eval|--print|--input-type)=/.test(flag)) continue;
+    if (_SCRIPT_FLAG_PREFIXES.some((prefix) => flag.startsWith(prefix))) continue;
     flags.push(flag);
   }
   return flags;

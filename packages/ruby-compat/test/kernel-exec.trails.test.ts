@@ -73,4 +73,17 @@ describe("Kernel#exec", () => {
     await new Promise((resolve) => child.on("exit", resolve));
     expect(JSON.parse(out)).toEqual(["--import", "tsx", "--no-warnings"]);
   });
+
+  it("rbExecArgv drops a combined -pe and its script", async () => {
+    const script = `import(${JSON.stringify(adapter)}).then((m) => console.log("argv=" + JSON.stringify(m.rbExecArgv())))`;
+    const child = spawn(process.execPath, ["--import", "tsx", "--no-warnings", "-pe", script]);
+    let out = "";
+    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    await new Promise((resolve) => child.on("exit", resolve));
+    expect(JSON.parse(out.split("argv=")[1].split("\n")[0])).toEqual([
+      "--import",
+      "tsx",
+      "--no-warnings",
+    ]);
+  });
 });
