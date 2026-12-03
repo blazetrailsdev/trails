@@ -357,12 +357,16 @@ export function virtualizeHandler(
   header.push(...scopeLines(body, declared, "[localAssigns, this, TopLevel]", type, header));
   const ts = [...header, ...body, "}", ""].join("\n");
   const lastLine = Math.max(0, source.split("\n").length - 1);
-  const mappings = body.map((_, i) => ({
+  const mappings: LineMapping[] = body.map((_, i) => ({
     genLine: header.length + i,
     srcLine: Math.min(i, lastLine),
-    genCol: 0,
+    genCol: 2,
     srcCol: 0,
   }));
+  const firstLine = source.split("\n")[0];
+  const firstCol = firstLine === "" ? -1 : body[0].indexOf(firstLine);
+  if (firstCol > 0)
+    mappings.splice(1, 0, { genLine: header.length, srcLine: 0, genCol: firstCol, srcCol: 0 });
   return { ts, deltas: [{ insertedAtLine: -1, lineCount: header.length }], mappings };
 }
 

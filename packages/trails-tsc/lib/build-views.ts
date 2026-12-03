@@ -107,9 +107,15 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
       const shim: HandlerShim = { rel, src: source, outBase };
       if (rel.endsWith(".jbuilder")) {
         const shimDir = path.dirname(outBase);
-        const { view } = await templateScope(appDir, rel, shimDir, helpers, controllers, mailers);
-        shim.scope = { view: relocateImports(view.join(" & "), shimDir), locals: "{}" };
-        shim.typeImports = ["@blazetrails/jbuilder"];
+        const scope = await templateScope(appDir, rel, shimDir, helpers, controllers, mailers);
+        const locals = [...scope.locals].map(
+          ([name, types]) => `${name}: ${[...types].join(" | ")}`,
+        );
+        shim.scope = {
+          view: relocateImports(scope.view.join(" & "), shimDir),
+          locals: relocateImports(locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`, shimDir),
+        };
+        shim.typeImports = ["@blazetrails/jbuilder/jbuilder-template"];
       }
       handled.push(shim);
       await writeHandlerShim(shim, code, viewsDir);

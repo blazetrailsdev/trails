@@ -14,6 +14,7 @@ async function generate(): Promise<ReturnType<typeof openapiDocument>> {
     this.get("gizmos/edit", { to: "gizmos#edit" });
     this.get("gizmos/new", { to: "gizmos#new" });
     this.resources("widgets", { only: ["show"] });
+    this.resources("gadgets", { only: ["show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -67,7 +68,9 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       content: { "application/json": {} },
     });
     expect(warnings).toContain(
-      "WidgetsController#show: json body is untyped (app/views/application/show.json.jbuilder)",
+      "WidgetsController#show: json body is untyped (app/views/shared-base/show.json.jbuilder)",
     );
+    expect(paths["/gadgets/{id}"].get.responses).not.toHaveProperty("200.content");
+    expect(warnings.some((w) => w.startsWith("GadgetsController#show: json body"))).toBe(false);
   });
 });

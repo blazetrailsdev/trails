@@ -1,5 +1,5 @@
-import { ApplicationController } from "./application-controller.js";
+import { SharedBaseController } from "./shared-base-controller.js";
 
-export class WidgetsController extends ApplicationController {
+export class WidgetsController extends SharedBaseController {
   show(): void {}
 }

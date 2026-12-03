@@ -9,7 +9,7 @@ import {
   type CompletedConfig,
   type Schema,
 } from "ts-json-schema-generator";
-import { camelize, underscore } from "@blazetrails/activesupport";
+import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
@@ -192,7 +192,7 @@ export function openapiDocument(
     const prefixes =
       method && ts.isClassDeclaration(method.parent)
         ? _prefixes(checker, method.parent)
-        : [controller];
+        : [dasherize(controller)];
     const jbuilder = views.flatMap(({ view, status, at }) => {
       const found = (view.includes("/") ? [view] : prefixes.map((prefix) => `${prefix}/${view}`))
         .map((name) => `${name}.json.jbuilder`)
@@ -1149,13 +1149,29 @@ function _prefixes(checker: ts.TypeChecker, klass: ts.ClassDeclaration): string[
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
   const superclass = symbol?.valueDeclaration;
   if (superclass === undefined || !ts.isClassDeclaration(superclass)) return localPrefixes;
-  if (!CONTROLLER_FILE.test(superclass.getSourceFile().fileName)) return localPrefixes;
+  if (isAbstract(superclass)) return localPrefixes;
   return [...localPrefixes, ..._prefixes(checker, superclass)];
+}
+
+function isAbstract(klass: ts.ClassDeclaration): boolean {
+  if (!CONTROLLER_FILE.test(klass.getSourceFile().fileName)) return true;
+  return klass.members.some(
+    (member) =>
+      ts.isClassStaticBlockDeclaration(member) &&
+      member.body.statements.some(
+        (statement) =>
+          ts.isExpressionStatement(statement) &&
+          ts.isCallExpression(statement.expression) &&
+          ts.isPropertyAccessExpression(statement.expression.expression) &&
+          statement.expression.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+          statement.expression.expression.name.text === "abstractBang",
+      ),
+  );
 }
 
 function controllerPath(klass: ts.ClassDeclaration): string {
   const file = CONTROLLER_FILE.exec(klass.getSourceFile().fileName)?.[1];
-  return file?.replace(/-/gu, "_") ?? underscore(klass.name!.text.replace(/Controller$/u, ""));
+  return file ?? dasherize(underscore(klass.name!.text.replace(/Controller$/u, "")));
 }
 
 function findRenders(
@@ -2028,7 +2044,10 @@ export async function buildOpenapi(
   return { ...result, output };
 }
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export async function jbuilderTemplates(viewsDir: string, prefix = ""): Promise<Set<string>> {
   const fs = getFs();
   const templates = new Set<string>();

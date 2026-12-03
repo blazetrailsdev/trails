@@ -19,12 +19,20 @@ function scratch(): string {
   write(
     cwd,
     "node_modules/@blazetrails/ruby-compat/package.json",
-    '{ "name": "@blazetrails/ruby-compat", "types": "index.d.ts" }',
+    JSON.stringify({
+      name: "@blazetrails/ruby-compat",
+      exports: { ".": { types: "./index.d.ts" }, "./object": { types: "./object.d.ts" } },
+    }),
   );
   write(
     cwd,
     "node_modules/@blazetrails/ruby-compat/index.d.ts",
     "export declare function hashAref(hash: object, key: unknown): unknown;\nexport declare function keys(hash: object): string[];",
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/ruby-compat/object.d.ts",
+    "export interface TopLevelConstants {}\nexport declare const TopLevel: TopLevelConstants;",
   );
   write(
     cwd,
@@ -35,10 +43,9 @@ function scratch(): string {
     cwd,
     "node_modules/@blazetrails/actionview/index.d.ts",
     [
+      'export { TopLevel } from "@blazetrails/ruby-compat/object";',
       "export declare class Base { render(...args: unknown[]): string; }",
       "export declare class OutputBuffer {}",
-      "export interface TopLevelConstants {}",
-      "export declare const TopLevel: TopLevelConstants;",
       "export interface ConstantTable {}",
       "export type ControllerDelegate = never;",
     ].join("\n"),
@@ -46,23 +53,33 @@ function scratch(): string {
   write(
     cwd,
     "node_modules/@blazetrails/jbuilder/package.json",
-    '{ "name": "@blazetrails/jbuilder", "types": "index.d.ts" }',
+    JSON.stringify({
+      name: "@blazetrails/jbuilder",
+      exports: { ".": { types: "./jbuilder.d.ts" }, "./*": { types: "./*.d.ts" } },
+    }),
   );
   write(
     cwd,
-    "node_modules/@blazetrails/jbuilder/index.d.ts",
+    "node_modules/@blazetrails/jbuilder/jbuilder.d.ts",
+    "export declare class Jbuilder {}",
+  );
+  write(
+    cwd,
+    "node_modules/@blazetrails/jbuilder/jbuilder-template.d.ts",
     [
-      "export declare class JbuilderTemplate {",
+      'import { Jbuilder } from "./jbuilder.js";',
+      "export declare class JbuilderTemplate extends Jbuilder {",
       "  static new(context: unknown): Promise<JbuilderTemplate>;",
       "  set(key: string, value: unknown): void;",
       "  targetBang(): string | null;",
       "}",
-      'declare module "@blazetrails/actionview" {',
+      'declare module "@blazetrails/ruby-compat/object" {',
       "  interface TopLevelConstants { JbuilderTemplate: typeof JbuilderTemplate }",
       "}",
     ].join("\n"),
   );
   write(cwd, "app/controllers/posts-controller.ts", "export class PostsController {}");
+  write(cwd, "app/models/post.ts", "export class Post { title: string | null = null; }");
   return cwd;
 }
 
@@ -106,7 +123,7 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
         path.join(cwd, ".trails/views/posts/show.json.jbuilder.ts"),
         "utf8",
       );
-      expect(shim).toContain('import type {} from "@blazetrails/jbuilder";');
+      expect(shim).toContain('import type {} from "@blazetrails/jbuilder/jbuilder-template";');
       expect(shim).toContain('let title = __lookup("title", true) as Scope<"title">;');
       expect(
         shimDiagnostics(cwd).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
@@ -134,6 +151,38 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
       expect(path.resolve(path.dirname(base), map.sources[0])).toBe(
         path.join(cwd, "app/views/posts/index.json.jbuilder"),
       );
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("binds a partial's object local to its model class as a .tse partial does", async () => {
+    const cwd = scratch();
+    try {
+      write(cwd, "app/views/posts/_post.json.jbuilder", 'json.set("title", post.titel);\n');
+      await buildViews({ cwd });
+      expect(
+        shimDiagnostics(cwd).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+      ).toEqual(["Property 'titel' does not exist on type 'Post'. Did you mean 'title'?"]);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("maps an error on a jbuilder template's first line to its column there", async () => {
+    const cwd = scratch();
+    try {
+      write(cwd, "app/views/posts/index.json.jbuilder", "json.missing(2);\n");
+      await buildViews({ cwd });
+      const [diagnostic] = shimDiagnostics(cwd);
+      const at = diagnostic.file!.getLineAndCharacterOfPosition(diagnostic.start!);
+      const base = path.join(cwd, ".trails/views/posts/index.json.jbuilder");
+      const map = JSON.parse(fs.readFileSync(base + ".ts.map", "utf8"));
+      const mapping = decodeLineMappings(map.mappings)
+        .filter((m) => m.genLine === at.line && (m.genCol ?? 0) <= at.character)
+        .at(-1)!;
+      expect(mapping.srcLine).toBe(0);
+      expect((mapping.srcCol ?? 0) + at.character - (mapping.genCol ?? 0)).toBe(5);
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
