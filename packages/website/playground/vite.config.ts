@@ -36,7 +36,10 @@ function trailsTypeCheckUrl(): Plugin {
  * shows no editor, neither loads nor precaches them: Monaco, and the type
  * checker with the model virtualizer it runs.
  */
+const DECLARATIONS = "\0trails-declarations";
+
 const EDITOR_ONLY = [
+  DECLARATIONS,
   "/monaco-editor/",
   "/src/host/type-check.ts",
   "/src/host/type-check.worker.ts",
@@ -48,8 +51,6 @@ function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
     ? "assets/editor-[name]-[hash].js"
     : "assets/[name]-[hash].js";
 }
-
-const DECLARATIONS = "\0trails-declarations";
 
 function trailsDeclarations(): Plugin {
   return {
