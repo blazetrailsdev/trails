@@ -18,7 +18,8 @@
  * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
  * or `include(K, X)` with `X` an object literal, inline or a `const` in
  * scope. An imported module, a class module or a module instance is not
- * resolved.
+ * resolved. A superclass in the same file that defines or seats the name
+ * answers `super` itself and is not reported.
  */
 
 function camelize(attr) {
@@ -165,6 +166,33 @@ const rule = {
       return null;
     }
 
+    function classOf(ident) {
+      if (ident?.type !== "Identifier") return null;
+      let scope = context.sourceCode.getScope(ident);
+      while (scope) {
+        const v = scope.set.get(ident.name);
+        if (v) return v.defs.find((d) => d.type === "ClassName")?.node ?? null;
+        scope = scope.upper;
+      }
+      return null;
+    }
+
+    function superclassAnswers(klass, name) {
+      for (let parent = classOf(klass.superClass); parent; parent = classOf(parent.superClass)) {
+        if (classes.get(parent)?.has(name)) return true;
+        const own = parent.body.body.some(
+          (el) =>
+            !el.static &&
+            (el.type === "MethodDefinition" || el.type === "PropertyDefinition") &&
+            !el.computed &&
+            el.key.type === "Identifier" &&
+            el.key.name === name,
+        );
+        if (own) return true;
+      }
+      return false;
+    }
+
     return {
       "ClassDeclaration, ClassExpression"(node) {
         classes.set(node, new Map());
@@ -186,7 +214,7 @@ const rule = {
           const klass = enclosingInstanceClass(sup);
           const seated = klass && classes.get(klass);
           const name = sup.property.name;
-          if (seated?.has(name)) {
+          if (seated?.has(name) && !superclassAnswers(klass, name)) {
             context.report({
               node: sup,
               messageId: "seated",

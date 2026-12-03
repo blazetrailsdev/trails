@@ -37,6 +37,16 @@ tester.run("no-super-over-seated-member", rule, {
     `function f() { class User extends Model { set password(v) { super.password = v; } } return User; }
      class User extends Model {}
      hasSecurePassword.call(User, "password");`,
+    `class Root { greet() { return "root"; } }
+     class Base extends Root {}
+     class Sub extends Base { greet() { return super.greet(); } }
+     const mod = { greet() {} };
+     include(Sub, mod);`,
+    `class Base {}
+     class Sub extends Base { greet() { return super.greet(); } }
+     const mod = { greet() {} };
+     include(Base, mod);
+     include(Sub, mod);`,
   ],
   invalid: [
     {

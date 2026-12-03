@@ -281,10 +281,17 @@ write a plain property and leave the digest unset (the
 
 ```ts
 import { include } from "@blazetrails/activesupport";
-import { Attributes, Model, hasSecurePassword } from "@blazetrails/activemodel";
+import {
+  Attributes,
+  Model,
+  hasSecurePassword,
+  type AttributesClassHalf,
+} from "@blazetrails/activemodel";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 class User extends Model {
+  declare static attribute: AttributesClassHalf["attribute"];
+
   static {
     include(this, Attributes);
     this.attribute("password_digest");
