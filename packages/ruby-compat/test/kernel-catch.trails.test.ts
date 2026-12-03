@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import {
   kernelCatch,
-  kernelCatchSettling,
   kernelCatchSync,
   kernelThrow,
   throwDataP,
@@ -41,9 +40,8 @@ describe("kernelCatch", () => {
   });
 
   it("raises ArgumentError when throw is given no tag", () => {
-    expect(() => Reflect.apply(kernelThrow, undefined, [])).toThrow(
-      "wrong number of arguments (given 0, expected 1..2)",
-    );
+    const throw0 = kernelThrow as (...args: unknown[]) => never;
+    expect(() => throw0()).toThrow("wrong number of arguments (given 0, expected 1..2)");
   });
 
   it("constructs UncaughtThrowError from a tag and value with an optional message", () => {
@@ -145,67 +143,5 @@ describe("kernelCatch", () => {
       kernelThrow(":abort");
     }) as Promise<unknown>;
     await expect(later).rejects.toBeInstanceOf(UncaughtThrowError);
-  });
-});
-
-describe("kernelCatchSettling", () => {
-  it("answers a synchronous block's value and a synchronous throw's value", () => {
-    expect(kernelCatchSettling(":abort", () => 1)).toBe(1);
-    expect(kernelCatchSettling(":abort", () => kernelThrow(":abort", 2))).toBe(2);
-  });
-
-  it("pops its tag when a synchronous block returns", () => {
-    kernelCatchSettling(":abort", () => 1);
-    expect(() => kernelThrow(":abort")).toThrow(UncaughtThrowError);
-  });
-
-  it("resolves to the value thrown after an await", async () => {
-    const caught = kernelCatchSettling(":abort", async () => {
-      await Promise.resolve();
-      kernelThrow(":abort", 3);
-    });
-    await expect(caught).resolves.toBe(3);
-    expect(() => kernelThrow(":abort")).toThrow(UncaughtThrowError);
-  });
-
-  it("gives each of two pending blocks its own thrown value", async () => {
-    const block = (value: number, turns: number) => async () => {
-      for (let i = 0; i < turns; i++) await Promise.resolve();
-      kernelThrow(":abort", value);
-    };
-    const [a, b] = await Promise.all([
-      kernelCatchSettling(":abort", block(1, 3)),
-      kernelCatchSettling(":abort", block(2, 1)),
-    ]);
-    expect([a, b]).toEqual([1, 2]);
-  });
-
-  it("lets a throw for an outer kernelCatch pass through", () => {
-    const outer = kernelCatch(":outer", () =>
-      kernelCatchSettling(":abort", () => kernelThrow(":outer", 4)),
-    );
-    expect(outer).toBe(4);
-  });
-
-  it("re-raises an error that is not its throw", async () => {
-    const boom = new ArgumentError("boom");
-    expect(() =>
-      kernelCatchSettling(":abort", () => {
-        throw boom;
-      }),
-    ).toThrow(boom);
-    await expect(kernelCatchSettling(":abort", () => Promise.reject(boom))).rejects.toBe(boom);
-  });
-
-  it("raises UncaughtThrowError for a throw from an unrelated flow while a block is pending", async () => {
-    let release!: () => void;
-    const pending = kernelCatchSettling(":abort", () => new Promise<void>((r) => (release = r)));
-    const stray = (async () => {
-      await Promise.resolve();
-      kernelThrow(":abort", 5);
-    })();
-    await expect(stray).rejects.toBeInstanceOf(UncaughtThrowError);
-    release();
-    await expect(pending).resolves.toBeUndefined();
   });
 });

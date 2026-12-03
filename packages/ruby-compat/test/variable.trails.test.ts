@@ -166,6 +166,24 @@ describe("rb_const_get", () => {
       expect(constGet(Sub, "IncludedCheck")).toBe(IncludedCheck);
     });
 
+    it("resolves a repeated path the same way, qualified from Object", () => {
+      expect(constGet(Sub, "IncludedCheck")).toBe(IncludedCheck);
+      expect(constGet(Sub, "IncludedCheck")).toBe(IncludedCheck);
+      expect(() => constGet(Sub, "::IncludedCheck")).toThrow(NameError);
+      constSet(TopLevel, "ConstGetOuter", Outer);
+      expect(constGet(Sub, "::ConstGetOuter::Inner")).toBe(Outer.Inner);
+      expect(constGet(Sub, "ConstGetOuter::Inner")).toBe(Outer.Inner);
+    });
+
+    it("raises for an invalid name on every read", () => {
+      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow(
+        "wrong constant name ConstGetOuter::inner",
+      );
+      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow(
+        "wrong constant name ConstGetOuter::inner",
+      );
+    });
+
     it("names the missing segment, not the path", () => {
       constSet(TopLevel, "ConstGetOuter", Outer);
       let error: unknown;
