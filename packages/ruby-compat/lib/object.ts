@@ -173,30 +173,9 @@ export function rbSetClassPathString(
   classpaths.set(klass, { path: `${str}::${name}`, permanent });
 }
 
-/** @noRailsEquivalent PERMANENT */
-export interface TopLevelConstants {
-  ENV?: typeof import("./process-adapter.js").env;
-  Net?: import("./net/protocol.js").NetModule;
-  Object?: ObjectConstructor;
-  Psych?: typeof import("./psych.js").Psych;
-  URI?: typeof import("./uri/common.js").URI;
-  TSREPL?: typeof import("./repl-adapter.js").TSREPL;
-}
+export { TopLevel, type TopLevelConstants, type ConstantTable } from "./top-level.js";
+import { TopLevel } from "./top-level.js";
 
-/** @noRailsEquivalent PERMANENT */
-export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-empty-object-type
-
-/**
- * Ruby's top-level `Object`, whose constant table is
- * `RCLASS_CONST_TBL(rb_cObject)` (`vendor/ruby/v3.3.11/internal/class.h:95`). It
- * lives with `rb_cObject` so `object.ts` reads it without importing
- * `variable.ts`, whose load-time core-class seats need this module
- * evaluated first. It has no prototype, so a name such as `constructor` is
- * not a constant.
- *
- * @noRailsEquivalent PERMANENT
- */
-export const TopLevel = Object.create(null) as TopLevelConstants;
 Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
 /**
