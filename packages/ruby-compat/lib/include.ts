@@ -2280,7 +2280,7 @@ function _plainDataClone(obj: object): object | null {
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (proto !== null && _lookupSetter.call(proto, key) !== undefined) {
+    if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
         value: values[i],
         writable: true,
