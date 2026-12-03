@@ -1,12 +1,3 @@
-# Builds the site for a PR that touches it and deploys it to Cloudflare Pages
-# under the branch alias `pr-<number>`, then posts (and keeps updating) one PR
-# comment with the preview URL. Production stays on GitHub Pages (pages.yml).
-#
-# Setup: repo secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit)
-# and CLOUDFLARE_ACCOUNT_ID; optional repo variable CLOUDFLARE_PAGES_PROJECT
-# (default `blazetrails`). The project must already exist (create it once as a
-# Direct Upload project). Without the token the job is skipped. Fork PRs are
-# skipped because they get no secrets.
 name: Website preview
 
 on:
