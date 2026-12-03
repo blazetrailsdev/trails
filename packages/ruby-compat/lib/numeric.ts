@@ -1,3 +1,4 @@
+import { warn } from "./kernel-warn.js";
 import { ArgumentError } from "./argument-error.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
@@ -556,14 +557,15 @@ function intPowBignum(x: bigint, y: bigint, z: bigint, neg: boolean): unknown {
 
 /**
  * `rb_big_pow` (`vendor/ruby/v3.3.11/bignum.c:6266`), for an Integer exponent: a
- * Float once the result's estimated size passes `BIGLEN_LIMIT`, where MRI warns
- * "in a**b, b may be too big".
+ * Float once the result's estimated size passes `BIGLEN_LIMIT`, warning
+ * "in a**b, b may be too big" as MRI does (`bignum.c:6283`, `:6303`).
  */
 function rbBigPow(x: bigint, y: bigint): unknown {
   let d: number;
   if (y === 0n) return 1;
   if (y === 1n) return rbBigNorm(x);
   if (!fixnumP(y)) {
+    warn("in a**b, b may be too big", { uplevel: 0 });
     d = Number(y);
   } else if (y < 0n) {
     const r = rbBigPow(x, -y);
@@ -572,6 +574,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
   } else {
     const xbits = BigInt(Math.ceil((x < 0n ? -x : x).toString(16).length / 2));
     if (xbits > BIGLEN_LIMIT || xbits * y > BIGLEN_LIMIT) {
+      warn("in a**b, b may be too big", { uplevel: 0 });
       d = Number(y);
     } else {
       return rbBigNorm(x ** y);

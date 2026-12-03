@@ -2,13 +2,19 @@ import { CR_ALPHA, CR_DIGIT, onigIsInCodeRange } from "../onigmo-ctype.js";
 
 type Neighbor = "notChar" | "found" | "wrapped";
 
-const DIGIT = CR_DIGIT;
-const ALPHA = CR_ALPHA;
 const isAsciiAlpha = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 const isAsciiDigit = (c: number): boolean => c >= 48 && c <= 57;
-const isSurrogate = (c: number): boolean => c >= 0xd800 && c <= 0xdfff;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isSurrogate = (c: number): boolean => c >= 0xd800 && c <= 0xdfff;
 
-function utf8WidthBounds(cp: number): [number, number] {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _utf8WidthBounds(cp: number): [number, number] {
   if (cp < 0x80) return [0x00, 0x7f];
   if (cp < 0x800) return [0x80, 0x7ff];
   if (cp < 0x10000) return [0x800, 0xffff];
@@ -21,22 +27,22 @@ function utf8WidthBounds(cp: number): [number, number] {
  * width's first valid character and `wrapped`.
  */
 function encSuccChar(p: { c: number }): Neighbor {
-  const [min, max] = utf8WidthBounds(p.c);
+  const [min, max] = _utf8WidthBounds(p.c);
   if (p.c >= max) {
     p.c = min;
     return "wrapped";
   }
   p.c++;
-  if (isSurrogate(p.c)) p.c = 0xe000;
+  if (_isSurrogate(p.c)) p.c = 0xe000;
   return "found";
 }
 
 /** `enc_pred_char` (`vendor/ruby/v3.3.11/string.c:4680`) for one UTF-8 character. */
 function encPredChar(p: { c: number }): Neighbor {
-  const [min] = utf8WidthBounds(p.c);
+  const [min] = _utf8WidthBounds(p.c);
   if (p.c <= min) return "wrapped";
   p.c--;
-  if (isSurrogate(p.c)) p.c = 0xd7ff;
+  if (_isSurrogate(p.c)) p.c = 0xd7ff;
   return "found";
 }
 
@@ -45,8 +51,8 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
   const maxGaps = 1;
   let ret: Neighbor;
   let ctype: readonly number[];
-  if (onigIsInCodeRange(DIGIT, p.c)) ctype = DIGIT;
-  else if (onigIsInCodeRange(ALPHA, p.c)) ctype = ALPHA;
+  if (onigIsInCodeRange(CR_DIGIT, p.c)) ctype = CR_DIGIT;
+  else if (onigIsInCodeRange(CR_ALPHA, p.c)) ctype = CR_ALPHA;
   else return "notChar";
 
   let save = p.c;
@@ -72,7 +78,7 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
   }
   if (range === 1) return "notChar";
 
-  if (ctype !== DIGIT) {
+  if (ctype !== CR_DIGIT) {
     carry.c = p.c;
     return "wrapped";
   }

@@ -7,7 +7,7 @@ import {
   rbPlus,
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
-import { rbDefineInspectCustom, rbInspect, rbObjClassname, toS } from "./object.js";
+import { rbInspect, rbObjClassname, toS } from "./object.js";
 import { Rational } from "./rational.js";
 import { rbEqual } from "./rb-equal.js";
 import { TypeError } from "./type-error.js";
@@ -161,8 +161,6 @@ export class Complex extends rbCNumeric {
     throw new TypeError(`${rbObjClassname(other)} can't be coerced into Complex`);
   }
 }
-
-rbDefineInspectCustom(Complex);
 
 /** `f_negative_p` (`vendor/ruby/v3.3.11/complex.c:307`). */
 function fNegativeP(x: unknown): boolean {

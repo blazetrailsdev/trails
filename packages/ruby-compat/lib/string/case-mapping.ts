@@ -1,6 +1,11 @@
 import { ArgumentError } from "../argument-error.js";
 import { bytes } from "./bytes.js";
-import { CASE_MAPPED, onigIsInCodeRange } from "../onigmo-ctype.js";
+import {
+  CASE_MAPPED,
+  onigIsInCodeRange,
+  SWAPCASE_SPECIALS,
+  TITLECASE_SPECIALS,
+} from "../onigmo-ctype.js";
 import { rbCheckStringType } from "./support.js";
 
 interface CaseFlags {
@@ -81,71 +86,18 @@ function downcaseChar(c: string, flags: CaseFlags): string {
 }
 
 /**
- * The characters whose titlecase differs from both their upper and lower
- * case: the Latin digraphs and the Greek letters with ypogegrammeni, which
- * `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:684`) titlecases
- * through `CaseMappingSpecials`.
- */
-const TITLECASE: Record<string, string> = Object.fromEntries([
-  ...["Ǆ", "ǅ", "ǆ"].map((c) => [c, "ǅ"]),
-  ...["Ǉ", "ǈ", "ǉ"].map((c) => [c, "ǈ"]),
-  ...["Ǌ", "ǋ", "ǌ"].map((c) => [c, "ǋ"]),
-  ...["Ǳ", "ǲ", "ǳ"].map((c) => [c, "ǲ"]),
-  ...Array.from({ length: 48 }, (_, i) => {
-    const c = 0x1f80 + i;
-    return [String.fromCodePoint(c), String.fromCodePoint(c | 0x08)];
-  }),
-  ...["ᾳ", "ᾼ"].map((c) => [c, "ᾼ"]),
-  ...["ῃ", "ῌ"].map((c) => [c, "ῌ"]),
-  ...["ῳ", "ῼ"].map((c) => [c, "ῼ"]),
-  ["\u1FB2", "\u1FBA\u0345"],
-  ["\u1FB4", "\u0386\u0345"],
-  ["\u1FC2", "\u1FCA\u0345"],
-  ["\u1FC4", "\u0389\u0345"],
-  ["\u1FF2", "\u1FFA\u0345"],
-  ["\u1FF4", "\u038F\u0345"],
-  ["\u1FB7", "\u0391\u0342\u0345"],
-  ["\u1FC7", "\u0397\u0342\u0345"],
-  ["\u1FF7", "\u03A9\u0342\u0345"],
-]);
-
-/**
- * The swap of each titlecase character, which `onigenc_unicode_case_map`
- * (`vendor/ruby/v3.3.11/enc/unicode.c:740-744`) reads from `CaseMappingSpecials`
- * when both UPCASE and DOWNCASE are set: the first letter lowercased, the rest
- * upcased.
- */
-const SWAPCASE_TITLECASE: Record<string, string> = Object.fromEntries([
-  ["ǅ", "dŽ"],
-  ["ǈ", "lJ"],
-  ["ǋ", "nJ"],
-  ["ǲ", "dZ"],
-  ...[
-    ...Array.from({ length: 24 }, (_, i) => 0x1f88 + (i >> 3) * 0x10 + (i & 7)),
-    0x1fbc,
-    0x1fcc,
-    0x1ffc,
-  ].map((cp) => {
-    const c = String.fromCodePoint(cp);
-    return [c, `${c.toLowerCase().normalize("NFD").replace("\u0345", "").normalize("NFC")}Ι`];
-  }),
-]);
-
-/**
- * The titlecase of one character. A Georgian Mtavruli capital titlecases to its
- * Mkhedruli letter (`vendor/ruby/v3.3.11/enc/unicode.c:723-726`), where JS's
- * `toUpperCase` would keep the capital, and a Mkhedruli letter is its own
- * titlecase (UnicodeData's titlecase field), where `toUpperCase` gives Mtavruli.
+ * The titlecase of one character, the `ONIGENC_CASE_TITLECASE` arms of
+ * `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:723-731`,
+ * `:744-748`, `:782-787`): a Georgian Mtavruli capital becomes its Mkhedruli
+ * letter, and a code point in `TITLECASE_SPECIALS` its listed titlecase.
  */
 function titlecaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii || (flags.turkic && c === "i")) return upcaseChar(c, flags);
   if (!isCaseMapped(c)) return c;
   const code = c.codePointAt(0)!;
-  if (code >= 0x1c90 && code <= 0x1cbf && c.toLowerCase() !== c) {
-    return String.fromCodePoint(code + 0x10d0 - 0x1c90);
-  }
-  if (code >= 0x10d0 && code <= 0x10ff) return c;
-  if (c in TITLECASE) return TITLECASE[c];
+  if (code >= 0x1c90 && code <= 0x1cbf) return String.fromCodePoint(code + 0x10d0 - 0x1c90);
+  const special = TITLECASE_SPECIALS.get(code);
+  if (special) return String.fromCodePoint(...special);
   const upper = c.toUpperCase();
   const [first, ...rest] = upper;
   return first + rest.join("").toLowerCase();
@@ -205,7 +157,8 @@ export function swapcase(str: string, argv: unknown[]): string {
   }
   const flags = checkCaseOptions(argv, false);
   return Array.from(str, (c) => {
-    if (!flags.ascii && c in SWAPCASE_TITLECASE) return SWAPCASE_TITLECASE[c];
+    const swap = flags.ascii ? undefined : SWAPCASE_SPECIALS.get(c.codePointAt(0)!);
+    if (swap) return String.fromCodePoint(...swap);
     const down = downcaseChar(c, flags);
     return down !== c ? down : upcaseChar(c, flags);
   }).join("");

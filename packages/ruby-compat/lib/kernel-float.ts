@@ -32,7 +32,7 @@ export function kernelFloat(val: unknown): number {
   if (typeof val === "bigint") return Number(val);
   if (typeof val === "string") {
     if (val.includes("\0")) throw new ArgumentError("string for Float contains null byte");
-    const str = val.trim();
+    const str = val.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "");
     if (DECIMAL_REGEX.test(str)) return Number(str.replace(DIGIT_SEPARATOR_REGEX, ""));
     const hex = HEXADECIMAL_REGEX.exec(str);
     if (hex !== null) return hexFloat(hex);
