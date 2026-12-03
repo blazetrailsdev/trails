@@ -13,6 +13,7 @@ import {
   Thread,
   Process,
   RbConfig,
+  rbExecArgv,
   rbFSleep,
   rbForkPayload,
   rbForkedPipe,
@@ -164,6 +165,7 @@ export class Node {
               }),
             },
             RbConfig.ruby(),
+            ...rbExecArgv(),
             new URL("./node/cluster-master.js", import.meta.url).pathname,
           );
         }

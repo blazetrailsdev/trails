@@ -251,8 +251,6 @@ function spawnChild(
 }
 
 type NodeCluster = {
-  schedulingPolicy: number;
-  SCHED_NONE: number;
   setupPrimary(settings: { exec: string; args: string[] }): void;
   fork(env: Record<string, string | undefined>): {
     process: { pid?: number };
@@ -265,7 +263,6 @@ type NodeCluster = {
 function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter {
   return {
     clusterFork(entry, env, listening, exit, message) {
-      cluster!.schedulingPolicy = cluster!.SCHED_NONE;
       cluster!.setupPrimary({ exec: entry, args: [] });
       const worker = cluster!.fork(env);
       const pid = worker.process.pid!;

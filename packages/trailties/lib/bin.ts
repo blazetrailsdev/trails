@@ -30,6 +30,7 @@ try {
   setExitCode(error.status);
 }
 
-/** @inventedArm if — CONVERGEABLE node-handler-run-blocks-while-serving */
 const { Handler } = await import("@blazetrails/rackup");
+
+/** @inventedArm if — CONVERGEABLE node-handler-run-blocks-while-serving */
 if (Handler.Node?.server == null) exit();

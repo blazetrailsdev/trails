@@ -57,6 +57,7 @@ export interface ProcessAdapter {
   registerGenerationalLoader?(generationOf: (path: string) => number | undefined): void;
   envSnapshot(): Record<string, string | undefined>;
   argvSnapshot(): readonly string[];
+  execArgvSnapshot?(): readonly string[];
   cwd(): string;
   chdir(dir: string): void;
   platform(): string;
@@ -72,9 +73,10 @@ export interface ProcessAdapter {
   exit(code?: number): never;
   /**
    * `proc_exec_cmd` (`vendor/ruby/v3.3.11/process.c:1729`): replaces this
-   * process with `argv[0]` through `execve(2)` where the host has one and
-   * `argv[0]` is a path. Otherwise runs it on the parent's stdio and exits
-   * with its status, which is as near as a host with no `execve(2)` comes. A
+   * process with `argv[0]` through `execve(2)` where the host has one, a bare
+   * name resolved through `PATH` as `dln_find_exe_r` does for
+   * `rb_exec_fillarg`. Otherwise runs it on the parent's stdio and exits with
+   * its status, which is as near as a host with no `execve(2)` comes. A
    * command that could not be run raises its `SystemCallError`.
    */
   exec?(argv: readonly string[], env?: Record<string, string | undefined>): never;
@@ -111,6 +113,11 @@ let prognameInternal = "";
  */
 export function rbArgv(): string[] {
   return rbArgvInternal;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function rbExecArgv(): string[] {
+  return [...(requireAdapter().execArgvSnapshot?.() ?? [])];
 }
 
 /**
@@ -755,6 +762,7 @@ interface NodeProcessLike {
   versions?: { node?: string; bun?: string };
   env: Record<string, string | undefined>;
   argv: string[];
+  execArgv: string[];
   cwd(): string;
   chdir(dir: string): void;
   platform: string;
@@ -978,6 +986,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
   return {
     envSnapshot: () => ({ ...proc.env }),
     argvSnapshot: () => [...proc.argv],
+    execArgvSnapshot: () => [...proc.execArgv],
     cwd: () => proc.cwd(),
     chdir: (dir) => proc.chdir(dir),
     platform: () => proc.platform,
@@ -1011,19 +1020,29 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       if (childProcess == null) {
         throw new NotImplementedError("exec() function is unimplemented on this machine");
       }
-      if (proc.execve !== undefined && argv[0].includes("/")) {
-        try {
-          proc.execve(
-            argv[0],
-            [...argv],
-            Object.fromEntries(
-              Object.entries(env ?? proc.env).filter((e): e is [string, string] => e[1] != null),
-            ),
-          );
-        } catch (error) {
-          if ((error as { code?: string }).code === "ENOENT") throw new Errno.ENOENT(argv[0]);
-          throw new SystemCallError(`${(error as Error).message} - ${argv[0]}`);
+      if (proc.execve !== undefined) {
+        const vars = env ?? proc.env;
+        const candidates = argv[0].includes("/")
+          ? [argv[0]]
+          : (vars.PATH ?? "").split(":").map((dir) => `${dir === "" ? "." : dir}/${argv[0]}`);
+        let failure: { code?: string; errno?: number } = { code: "ENOENT" };
+        for (const file of candidates) {
+          try {
+            proc.execve(
+              file,
+              [...argv],
+              Object.fromEntries(
+                Object.entries(vars).filter((e): e is [string, string] => e[1] != null),
+              ),
+            );
+          } catch (error) {
+            failure = error as { code?: string; errno?: number };
+            if (failure.code !== "ENOENT" && failure.code !== "EACCES") break;
+          }
         }
+        const klass = Errno[failure.code as keyof typeof Errno];
+        if (klass !== undefined) throw new klass(argv[0]);
+        throw new SystemCallError(`Unknown error ${Math.abs(failure.errno ?? 0)} - ${argv[0]}`);
       }
       const result = childProcess.spawnSync(argv[0], argv.slice(1), {
         stdio: "inherit",
