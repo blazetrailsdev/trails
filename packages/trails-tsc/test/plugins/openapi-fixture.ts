@@ -39,6 +39,7 @@ export function routeSet(): RouteSet {
       "filters",
       "account",
       "profile",
+      "keyless",
       "nested",
       "untyped",
       "signup",

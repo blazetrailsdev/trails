@@ -73,6 +73,12 @@ export class HooksController {
 
   profile(): void {
     this.userParams().fetch("name");
+    this.userParams().fetch("other");
+    this.head(":ok");
+  }
+
+  keyless(): void {
+    params.permit("title").fetch("title");
     this.head(":ok");
   }
 

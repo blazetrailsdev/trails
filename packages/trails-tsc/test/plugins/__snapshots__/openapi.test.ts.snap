@@ -619,6 +619,34 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/keyless": {
+      "post": {
+        "operationId": "hooks#keyless",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "title",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
     "/hooks/local": {
       "post": {
         "operationId": "hooks#local",

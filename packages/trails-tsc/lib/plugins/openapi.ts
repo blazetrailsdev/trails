@@ -184,7 +184,9 @@ export function openapiDocument(
         if (key === undefined) members.push(...inner);
         else members.push(`${JSON.stringify(key)}: { ${inner.join("; ")} }`);
         for (const name of names) documented.add(name);
-        required = key !== undefined;
+        required =
+          key !== undefined || [...reads.permit.members.keys()].some((name) => fetched.has(name));
+        if (key !== undefined) for (const name of reads.permit.members.keys()) documented.add(name);
       }
       if (verbs.some((verb) => verb === "POST" || verb === "PUT" || verb === "PATCH")) {
         for (const [key, scalar] of reads.scalars) {
@@ -511,12 +513,14 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
             receiver.expression.name.text.endsWith("Params")));
       if (onPermit && READS.has(callee.name.text)) {
         const inner = literalKey(node);
-        if (
-          inner !== undefined &&
-          (callee.name.text === "require" ||
-            (callee.name.text === "fetch" && node.arguments.length === 1))
-        ) {
-          reads.permitInner.add(inner);
+        if (inner !== undefined) {
+          reads.keys.add(inner);
+          if (
+            callee.name.text === "require" ||
+            (callee.name.text === "fetch" && node.arguments.length === 1)
+          ) {
+            reads.permitInner.add(inner);
+          }
         }
       }
       if (nested && READS.has(callee.name.text)) {
