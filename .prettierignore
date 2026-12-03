@@ -47,6 +47,12 @@ packages/activerecord/test/cases/fixture-set/test-data/
 # Copies of vendor/writebook/v1.2.9/test/fixtures; users.yml is a TSE template.
 examples/electron-writebook/test/fixtures/
 
+# Copies of vendor/campfire/v1.5.13's app/javascript, app/assets, vendor/javascript and public.
+examples/campfire/app/javascript/
+examples/campfire/app/assets/
+examples/campfire/vendor/javascript/
+examples/campfire/public/
+
 # Copies of vendor/rails/v8.0.5.2/actionpack/test/fixtures, read through
 # FIXTURE_LOAD_PATH. Templates like localized/*.html carry no trailing newline,
 # and localized_templates_test.rb asserts the rendered body exactly.

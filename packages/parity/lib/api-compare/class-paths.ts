@@ -32,7 +32,7 @@ import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
-import { PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
+import { APP_PACKAGE_ROOTS, PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 
 const run = promisify(execFile);
@@ -42,7 +42,7 @@ const GENERATED = "constants.generated.ts";
 const EXCLUDED_GENERATED = "constants.excluded.generated.ts";
 
 /** The api-compare packages with no constant table: `activerecord-test-support`, whose classes are not loaded from the package entry. */
-const SKIPPED = new Set(["activerecord-test-support"]);
+const SKIPPED = new Set(["activerecord-test-support", ...Object.keys(APP_PACKAGE_ROOTS)]);
 
 /** A subpath entry that must stay out of the package entry's graph, so its table is its own. */
 const SUBPATH_ENTRIES: Record<string, string | string[]> = {

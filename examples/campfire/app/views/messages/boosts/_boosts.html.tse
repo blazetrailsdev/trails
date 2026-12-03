@@ -1,0 +1,17 @@
+<%= await turboFrameTag(message, "boosting", async () => { %>
+  <div class="boosts flex flex-wrap align-center gap full-width" style="--column-gap: 0.4ch; --row-gap: 0"
+      data-controller="turbo-streaming" data-action="turbo:submit-start->turbo-streaming#unsubscribe">
+    <div class="flex-inline flex-wrap gap" id="<%= domId(message, "boosts") %>" data-turbo-streaming-target="container">
+      <%= await render({ partial: "messages/boosts/boost", collection: message.boosts.isLoaded ? (await message.boosts.toArray()).toSorted((a, b) => Number(a.created_at) - Number(b.created_at)) : await message.boosts.ordered().includes("booster").toArray() }) %>
+    </div>
+
+    <%= await turboFrameTag(message, "new_boost", () => { %>
+      <div class="flex-inline message__boost-inline" data-controller="soft-keyboard">
+        <%= linkTo(newMessageBoostPath(message), { class: "boost__action txt-small btn", data: { action: "soft-keyboard#open" } }, null, () => { %>
+          <%= imageTag("boost.svg", { size: 20, aria: { hidden: "true" } }) %>
+          <span class="for-screen-reader">Add a boost</span>
+        <% }) %>
+      </div>
+    <% }) %>
+  </div>
+<% }) %>
