@@ -63,6 +63,8 @@ export interface Options {
   configFiles?: string | string[];
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
+  /** @noRailsEquivalent PERMANENT */
+  pid?: string | null;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -158,11 +160,12 @@ export class Node {
         const dsl = new DSL();
         for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
-          const { config, Port, Host, persistentTimeout } = options;
+          const { config, Port, Host, persistentTimeout, pid } = options;
           exec(
             {
               RACKUP_CLUSTER: JSON.stringify({
                 configFiles,
+                pid,
                 rackup: { config, Port, Host, persistentTimeout },
               }),
             },
