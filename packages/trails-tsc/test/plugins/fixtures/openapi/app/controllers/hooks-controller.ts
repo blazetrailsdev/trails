@@ -66,6 +66,16 @@ export class HooksController {
     this.head(":ok");
   }
 
+  account(): void {
+    params.require("user").permit("name").fetch("name");
+    this.head(":ok");
+  }
+
+  profile(): void {
+    this.userParams().fetch("name");
+    this.head(":ok");
+  }
+
   untyped(): void {
     JSON.parse(this.request.rawPost as string);
     this.head(":ok");
@@ -104,5 +114,9 @@ export class HooksController {
 
   destroy(): void {
     this.head(":no_content");
+  }
+
+  private userParams() {
+    return params.require("user").permit("name");
   }
 }

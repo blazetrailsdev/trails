@@ -172,7 +172,10 @@ export function openapiDocument(
       let required = false;
       if (reads.permit) {
         const { key, names } = reads.permit;
-        const fetched = key === undefined ? new Set<string>() : (reads.inner.get(key) ?? new Set());
+        const fetched = new Set([
+          ...reads.permitInner,
+          ...(key === undefined ? [] : (reads.inner.get(key) ?? [])),
+        ]);
         const inner = [...reads.permit.members].map(([name, member]) =>
           fetched.has(name)
             ? member.replace(`${JSON.stringify(name)}?:`, `${JSON.stringify(name)}:`)
@@ -452,6 +455,7 @@ interface ParamsReads {
   permit?: { key?: string; members: Map<string, string>; names: string[] };
   scalars: Map<string, { params: ts.Type; node: ts.Node; fallback: string; required: boolean }>;
   inner: Map<string, Set<string>>;
+  permitInner: Set<string>;
   keys: Set<string>;
   binary: string[][];
   raw?: { json: boolean; type?: ts.Type; node: ts.Node };
@@ -462,7 +466,13 @@ const READS = new Set(["get", "fetch", "require"]);
 function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): ParamsReads {
   const klass = method.parent;
   const seen = new Set<ts.Node>();
-  const reads: ParamsReads = { scalars: new Map(), inner: new Map(), keys: new Set(), binary: [] };
+  const reads: ParamsReads = {
+    scalars: new Map(),
+    inner: new Map(),
+    permitInner: new Set(),
+    keys: new Set(),
+    binary: [],
+  };
   const literalKey = (node: ts.CallExpression): string | undefined =>
     node.arguments.length >= 1 && ts.isStringLiteralLike(node.arguments[0])
       ? node.arguments[0].text
@@ -492,6 +502,23 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
         ts.isCallExpression(receiver) &&
         ts.isPropertyAccessExpression(receiver.expression) &&
         READS.has(receiver.expression.name.text);
+      const onPermit =
+        receiver !== undefined &&
+        ts.isCallExpression(receiver) &&
+        ts.isPropertyAccessExpression(receiver.expression) &&
+        (receiver.expression.name.text === "permit" ||
+          (receiver.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+            receiver.expression.name.text.endsWith("Params")));
+      if (onPermit && READS.has(callee.name.text)) {
+        const inner = literalKey(node);
+        if (
+          inner !== undefined &&
+          (callee.name.text === "require" ||
+            (callee.name.text === "fetch" && node.arguments.length === 1))
+        ) {
+          reads.permitInner.add(inner);
+        }
+      }
       if (nested && READS.has(callee.name.text)) {
         const outer = literalKey(receiver);
         const inner = literalKey(node);
@@ -507,6 +534,7 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
       if (
         READS.has(callee.name.text) &&
         !nested &&
+        !onPermit &&
         isParameters(checker.getTypeAtLocation(callee.expression))
       ) {
         const key = literalKey(node);

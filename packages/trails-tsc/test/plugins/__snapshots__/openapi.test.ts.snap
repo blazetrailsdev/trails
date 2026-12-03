@@ -493,6 +493,42 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/account": {
+      "post": {
+        "operationId": "hooks#account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
     "/hooks/bound": {
       "post": {
         "operationId": "hooks#bound",
@@ -649,6 +685,42 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                 },
               },
             },
+          },
+        },
+      },
+    },
+    "/hooks/profile": {
+      "post": {
+        "operationId": "hooks#profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
           },
         },
       },

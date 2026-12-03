@@ -142,6 +142,16 @@ describe("openapi", { timeout: 60_000 }, () => {
     const properties = bound.content["multipart/form-data"].schema.properties;
     expect(properties.name).toBeUndefined();
     expect(properties.user.required).toEqual(["name"]);
+    for (const action of ["account", "profile"]) {
+      expect(paths[`/hooks/${action}`].post.requestBody).toMatchObject({
+        required: true,
+        content: {
+          "application/json": {
+            schema: { properties: { user: { required: ["name"] } }, required: ["user"] },
+          },
+        },
+      });
+    }
     const filters = paths["/hooks/filters"].post.requestBody as {
       content: Record<string, { schema: { properties: Record<string, unknown> } }>;
     };
