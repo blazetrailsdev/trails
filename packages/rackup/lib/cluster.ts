@@ -186,7 +186,11 @@ export class Cluster {
       this.entry,
       {
         rackupClusterWorker: index,
-        rackup: this.options.rackup ?? null,
+        rackup: {
+          ...this.options.rackup,
+          persistentTimeout:
+            this.options.rackup?.persistentTimeout ?? this.options.persistentTimeout,
+        },
         workerCheckInterval: this.options.workerCheckInterval ?? DEFAULTS.workerCheckInterval,
       },
       () => {

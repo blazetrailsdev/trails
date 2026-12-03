@@ -14,10 +14,13 @@ export interface DSLOptions extends ClusterOptions {
   binds?: string[];
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
+  /** @noRailsEquivalent PERMANENT */
+  persistentTimeout?: number;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export const DEFAULTS = Object.freeze({
+  persistentTimeout: 65,
   workerBootTimeout: 60,
   workerCheckInterval: 5,
   workerTimeout: 60,
@@ -97,6 +100,11 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   environment(environment: string): void {
     this.options.environment = environment;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  persistentTimeout(seconds: number | string): void {
+    this.options.persistentTimeout = Number(kernelInteger(seconds));
   }
 
   /** @noRailsEquivalent PERMANENT */

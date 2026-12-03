@@ -47,7 +47,7 @@ import {
 import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrails/rack";
 import { Handler } from "../handler.js";
 import { Cluster } from "../cluster.js";
-import { DSL } from "../dsl.js";
+import { DEFAULTS, DSL } from "../dsl.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -154,13 +154,14 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
+    let persistentTimeout = options.persistentTimeout;
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       if (configFiles.length > 0) {
         const dsl = new DSL();
         for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
-          const { config, Port, Host, persistentTimeout, pid } = options;
+          const { config, Port, Host, pid } = options;
           exec(
             {
               RACKUP_CLUSTER: JSON.stringify({
@@ -174,6 +175,7 @@ export class Node {
             new URL("./node/cluster-master.js", import.meta.url).pathname,
           );
         }
+        persistentTimeout ??= dsl.options.persistentTimeout;
       }
     }
     const handler = new Node(app);
@@ -192,10 +194,8 @@ export class Node {
         res.end();
       });
     });
-    if (options.persistentTimeout != null) {
-      server.keepAliveTimeout = options.persistentTimeout * 1000;
-      server.headersTimeout = server.keepAliveTimeout + 1000;
-    }
+    server.keepAliveTimeout = (persistentTimeout ?? DEFAULTS.persistentTimeout) * 1000;
+    server.headersTimeout = server.keepAliveTimeout + 1000;
     server.on("upgrade", (req, socket, head) => {
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(

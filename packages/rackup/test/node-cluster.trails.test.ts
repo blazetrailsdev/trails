@@ -44,6 +44,7 @@ describe("Node.run with workers", () => {
 
     expect(output()).toContain(`* Cluster master PID: ${child.pid}\n`);
     const res = await fetch(`http://127.0.0.1:${port}/`);
+    expect(res.headers.get("keep-alive")).toEqual("timeout=30");
     expect(await res.text()).toEqual("ts");
 
     child.kill("SIGTERM");
