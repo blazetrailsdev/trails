@@ -929,11 +929,16 @@ function findReads(
 
 function rejectsAbsence(node: ts.Node): boolean {
   let test = node;
+  let negated = false;
   while (ts.isParenthesizedExpression(test.parent) || ts.isPrefixUnaryExpression(test.parent)) {
+    if (ts.isPrefixUnaryExpression(test.parent)) {
+      if (test.parent.operator !== ts.SyntaxKind.ExclamationToken) return false;
+      negated = !negated;
+    }
     test = test.parent;
   }
   const guard = test.parent;
-  if (!ts.isIfStatement(guard) || guard.expression !== test) return false;
+  if (!negated || !ts.isIfStatement(guard) || guard.expression !== test) return false;
   let rejects = false;
   const visit = (inner: ts.Node): void => {
     if (ts.isReturnStatement(inner) || ts.isThrowStatement(inner)) rejects = true;
@@ -945,14 +950,10 @@ function rejectsAbsence(node: ts.Node): boolean {
 
 function precedes(header: ts.Node, render: ts.Node): boolean {
   if (header === render) return true;
-  let statement = header;
-  while (!ts.isBlock(statement.parent) && !ts.isSourceFile(statement.parent)) {
-    if (ts.isFunctionLike(statement.parent)) return false;
-    statement = statement.parent;
-  }
-  const block = statement.parent;
-  for (let at: ts.Node | undefined = render; at; at = at.parent) {
-    if (at === block) return statement.end <= render.getStart();
+  for (let at: ts.Node = header; at.parent; at = at.parent) {
+    for (let inner: ts.Node | undefined = render; inner; inner = inner.parent) {
+      if (inner === at.parent) return at.end <= render.getStart();
+    }
   }
   return false;
 }

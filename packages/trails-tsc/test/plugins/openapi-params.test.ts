@@ -69,6 +69,7 @@ describe("openapi params", { timeout: 60_000 }, () => {
     expect((responses["401"] as { headers?: unknown }).headers).toBeUndefined();
     expect(parameters).toEqual([
       { name: "Authorization", in: "header", required: true, schema: { type: "string" } },
+      { name: "X-Debug", in: "header", required: false, schema: { type: "string" } },
     ]);
   });
 

@@ -48,7 +48,8 @@ export class PostsController {
       this.render({ json: null, status: 401 });
       return;
     }
-    this.response.headers.set("Link", "<next>");
+    if (this.request.headers.get("X-Debug")) return;
+    if (admin) this.response.headers.set("Link", "<next>");
     this.render({ json: { ok: true } });
   }
 

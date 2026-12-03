@@ -47,23 +47,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (!sf || sf.isDeclarationFile) continue;
       const defaults = new Set<string>();
       sf.forEachChild((node) => {
-        if (
-          ts.isExportAssignment(node) &&
-          !node.isExportEquals &&
-          ts.isIdentifier(node.expression)
-        ) {
-          defaults.add(node.expression.text);
+        if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
+          if (!node.isExportEquals) defaults.add(node.expression.text);
         }
-        if (
-          ts.isExportDeclaration(node) &&
-          !node.moduleSpecifier &&
-          node.exportClause &&
-          ts.isNamedExports(node.exportClause)
-        ) {
-          for (const element of node.exportClause.elements) {
-            if (element.name.text === "default") {
-              defaults.add((element.propertyName ?? element.name).text);
-            }
+        const clause = ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause;
+        for (const element of clause && ts.isNamedExports(clause) ? clause.elements : []) {
+          if (element.name.text === "default") {
+            defaults.add((element.propertyName ?? element.name).text);
           }
         }
       });

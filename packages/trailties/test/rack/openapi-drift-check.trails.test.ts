@@ -160,7 +160,7 @@ describe("OpenapiDriftCheck requests", () => {
   });
 
   it("reports an undeclared body key", async () => {
-    expect(await request("", { post: {}, extra: 1, _method: "patch" })).toEqual([
+    expect(await request("", { post: {}, id: 1, extra: 1, _method: "patch" })).toEqual([
       "OpenAPI drift: PATCH /posts/1 request body extra",
     ]);
   });

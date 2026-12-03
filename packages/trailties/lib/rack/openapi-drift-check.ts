@@ -100,7 +100,8 @@ export class OpenapiDriftCheck {
     const schema = found.requestBody?.content?.["application/json"]?.schema;
     const keys = schema === undefined ? new Set<string>() : bodyKeys(document, schema);
     for (const key of Object.keys(json)) {
-      if (FRAMEWORK_KEYS.has(key) || keys === null || keys.has(key)) continue;
+      if (FRAMEWORK_KEYS.has(key) || declared.has(`path ${key}`) || keys?.has(key) !== false)
+        continue;
       this.drift(`OpenAPI drift: ${route} request body ${key}`);
     }
   }
