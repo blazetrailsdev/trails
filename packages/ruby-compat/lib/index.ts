@@ -627,8 +627,4 @@ export {
   Util,
 } from "./uri.js";
 
-import { Kernel } from "./include.js";
-import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./constants.generated.js";
-Kernel.rand = kernelRand;
-Kernel.srand = kernelSrand;
