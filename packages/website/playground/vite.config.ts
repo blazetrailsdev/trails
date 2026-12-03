@@ -31,13 +31,13 @@ function trailsTypeCheckUrl(): Plugin {
   };
 }
 
+const DECLARATIONS = "\0trails-declarations";
+
 /**
  * Modules only the editor loads, emitted as `assets/editor-*` so a phone, which
  * shows no editor, neither loads nor precaches them: Monaco, and the type
  * checker with the model virtualizer it runs.
  */
-const DECLARATIONS = "\0trails-declarations";
-
 const EDITOR_ONLY = [
   DECLARATIONS,
   "/monaco-editor/",
