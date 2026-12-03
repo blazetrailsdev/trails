@@ -45,7 +45,8 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
 
 /**
  * `Kernel#fork` (`rb_f_fork`, `vendor/ruby/v3.3.11/process.c:4375`) as a
- * `node:cluster` worker, which shares this process's listening socket. Each of
+ * `node:cluster` worker that accepts on this process's listening socket itself
+ * (`SCHED_NONE`), as each Puma worker accepts on the listener it inherits. Each of
  * `pipes` is a writer the worker holds a copy of, reached there as
  * {@link rbForkedPipe}, as {@link rbFFork} hands them.
  *
