@@ -83,11 +83,11 @@ function prepareStatement(
   const lock = lockKind(sql, reader);
   if (reader) stmt.raw(true).safeIntegers(true);
   const names: (string | null)[] = [];
-  const numbered = new Set<number>();
+  const numbered = new Map<number, string>();
   for (const [, token, index] of bindParameterTokens(sql)) {
     while (names.length < index) names.push(null);
     if (token.startsWith("?")) {
-      if (token !== "?") numbered.add(index);
+      if (token !== "?") numbered.set(index, token.slice(1));
     } else names[index - 1] = token;
   }
   const positional: SqliteBindValue[] = [];
@@ -102,7 +102,7 @@ function prepareStatement(
     Object.assign(params, named);
     Array.from(positional, (v, i) => {
       if (names[i] != null) params[names[i].slice(1)] = v ?? null;
-      else if (numbered.has(i + 1)) params[i + 1] = v ?? null;
+      else if (numbered.has(i + 1)) params[numbered.get(i + 1)!] = v ?? null;
       else args.push(v ?? null);
     });
     for (;;) {

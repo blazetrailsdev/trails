@@ -129,10 +129,14 @@ export function loadSerializedAttributes(
   return _loadSerializedAttributes(record, attributeTypes, seen ?? new Set());
 }
 
-/** @perf 0.8% — PERMANENT */
-const _asyncCapableTypes = new WeakMap<object, boolean>();
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ * @perf 20x — PERMANENT
+ */
+export const _asyncCapableTypes = new WeakMap<object, boolean>();
 
-/** @perf 0.8% — PERMANENT */
+/** @perf 20x — PERMANENT */
 function _asyncCapableType(type: unknown): Serialized | null {
   const castType = type instanceof EncryptedAttributeType ? type.castType : type;
   if (!(castType instanceof Serialized)) return null;
@@ -140,7 +144,7 @@ function _asyncCapableType(type: unknown): Serialized | null {
   return castType;
 }
 
-/** @perf 0.8% — PERMANENT */
+/** @perf 20x — PERMANENT */
 function _hasAsyncCapableTypes(attributeTypes: Record<string, unknown> | Hash<string, unknown>) {
   let found = _asyncCapableTypes.get(attributeTypes);
   if (found === undefined) {
@@ -152,7 +156,7 @@ function _hasAsyncCapableTypes(attributeTypes: Record<string, unknown> | Hash<st
   return found;
 }
 
-/** @perf 0.8% — PERMANENT */
+/** @perf 20x — PERMANENT */
 async function _loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
   attributeTypes: Record<string, unknown> | Hash<string, unknown>,
