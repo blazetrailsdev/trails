@@ -33,7 +33,9 @@ navigator.serviceWorker.startMessages();
 type HostMessage = {
   type: "host:image";
   app: string;
-  files?: Record<string, string>;
+  tmp?: Record<string, string>;
+  starters: Record<string, string>;
+  legacy?: import("./sqlite-worker.ts").Legacy;
   db?: Uint8Array | null;
   reset?: boolean;
   owner?: boolean;
@@ -110,21 +112,37 @@ function load<T>(promise: Promise<T>): Promise<T> {
 }
 
 status("Loading SQLite…");
-const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
+const { appsClient, openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
 const image = await load(import("./app-image.ts"));
-const starter = image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href);
+const starter = image.starterUrl(
+  files.app,
+  new URL(import.meta.env.BASE_URL, location.href).href,
+  files.starters,
+);
 const { sqlite, storage } = await load(
-  openSqlite(files.app, starter, files.owner ?? true, files.db ?? null),
+  openSqlite(
+    files.app,
+    starter,
+    files.owner ?? true,
+    files.db ?? null,
+    files.starters,
+    files.legacy,
+  ),
 );
 post({ type: "storage", storage });
+if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
+if (starter === null && !files.legacy && storage === "memory") {
+  await load(Promise.reject(new Error(`there is no app named ${files.app}`)));
+}
 if (starter === null) await load(image.createImage(imageDb));
 await load(image.checkImage(imageDb));
 
 const { VirtualFs } = await load(import("./vfs.ts"));
 const vfs = new VirtualFs();
 await load(image.readImage(imageDb, vfs));
+const appPaths = new Set(Object.keys(vfs.files()));
 if (files.reset) {
   await load(image.dropAppTables(imageDb));
   await load(image.setSeedPending(imageDb));
@@ -135,6 +153,8 @@ let writing: Promise<void> = Promise.resolve();
 const logOffsets = new Map<string, number>();
 vfs.onWrite = (path) => {
   if (image.persisted(path)) {
+    if (vfs.get(path)?.kind === "file") appPaths.add(path);
+    else for (const p of appPaths) if (p === path || p.startsWith(`${path}/`)) appPaths.delete(p);
     writing = writing
       .then(() => image.writeBack(imageDb, vfs, path))
       .catch((e: unknown) => console.error(`Could not save ${path} to the app image:`, e));
@@ -149,13 +169,24 @@ vfs.onWrite = (path) => {
   const added = text.slice(from).replace(/\n$/, "");
   if (added) post({ type: "console", level: "log", text: added });
 };
-if (files.files) {
-  for (const path of Object.keys(vfs.files())) {
-    if (image.persisted(path) && !(path in files.files)) vfs.remove(path);
-  }
-  for (const [path, text] of Object.entries(files.files)) {
+for (const [path, text] of Object.entries(files.tmp ?? {})) vfs.write(path, text, false);
+if (storage === "memory" && files.legacy?.files) {
+  for (const path of [...appPaths]) if (!(path in files.legacy.files)) vfs.remove(path);
+  for (const [path, text] of Object.entries(files.legacy.files)) {
     if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
   }
+}
+const opened = (await load(
+  imageDb.getFirstAsync("SELECT value FROM trails_meta WHERE key = 'open'"),
+)) as { value: string } | null;
+
+function appFiles(): Record<string, string> {
+  const mirror: Record<string, string> = {};
+  for (const path of [...appPaths].sort()) {
+    const entry = vfs.get(path);
+    if (entry?.kind === "file" && typeof entry.data === "string") mirror[path] = entry.data;
+  }
+  return mirror;
 }
 const { FRAMEWORK_ROOT, SEAT_FRAMEWORK_DIR } = await load(import("./package-names.ts"));
 Object.assign(globalThis, {
@@ -203,13 +234,13 @@ const { CookieJar } = await load(import("./cookie-jar.ts"));
 const cookies = new CookieJar(files.cookies ?? {});
 
 let serialize: Promise<unknown> = Promise.resolve();
-function serially<T>(fn: () => Promise<T>): Promise<T> {
+function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   const task = async () => {
     try {
       return await fn();
     } finally {
       await writing;
-      if (storage === "memory") {
+      if (storage === "memory" && keep) {
         try {
           const bytes = await sqlite.exportDatabase("browser.db");
           if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
@@ -223,6 +254,91 @@ function serially<T>(fn: () => Promise<T>): Promise<T> {
   serialize = run;
   return run;
 }
+
+let appsOnly: ((request: import("./sqlite-worker.ts").Request) => Promise<unknown>) | null = null;
+
+type HostRequest =
+  | { type: "host:eval"; id: number; code: string }
+  | { type: "host:tables"; id: number }
+  | { type: "host:rows"; id: number; table: string }
+  | { type: "host:generate"; id: number; args: string[] }
+  | { type: "host:generators"; id: number }
+  | { type: "host:write"; id: number; files: Record<string, string | null> }
+  | { type: "host:apps"; id: number; request?: import("./sqlite-worker.ts").Request }
+  | { type: "host:export"; id: number };
+
+addEventListener("message", (event: MessageEvent) => {
+  if (event.origin !== location.origin || event.source !== parent) return;
+  const request = event.data as HostRequest;
+  const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
+  const fail = (e: unknown) =>
+    reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+  const settled = <T>(fn: () => Promise<T>) =>
+    serially(async () => {
+      await writing;
+      return fn();
+    });
+  if (request.type === "host:write") {
+    serially(async () => {
+      for (const [path, text] of Object.entries(request.files)) {
+        if (text !== null) vfs.write(path, text);
+        else if (vfs.get(path)) vfs.remove(path, true);
+      }
+      await writing;
+      return appFiles();
+    }, false).then((list) => reply({ files: list }), fail);
+  } else if (request.type === "host:apps") {
+    const list = request.request ?? { op: "apps" };
+    if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
+    const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
+    if (ask) settled(() => ask(list)).then((value) => reply({ value }), fail);
+    else if (list.op === "apps") {
+      const ids = new Set([...Object.keys(files.starters), files.app]);
+      reply({
+        value: [...ids].map((id) => ({
+          id,
+          name: Object.hasOwn(files.starters, id) ? files.starters[id] : id,
+          starter: id,
+        })),
+      });
+    } else fail(new Error("this browser cannot save apps; export to keep your work"));
+  } else if (request.type === "host:export") {
+    settled(async () => sqlite.exportDatabase("browser.db")).then(
+      (bytes) => reply({ bytes }),
+      fail,
+    );
+  } else if (request.type === "host:eval") {
+    serially(() => evaluate(request.code)).then(
+      (value) => reply({ text: inspect(value) }),
+      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
+    );
+  } else if (request.type === "host:generate") {
+    serially(() => generate(vfs, Trails as Parameters<typeof generate>[1], request.args)).then(
+      (written) => reply({ files: written }),
+      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
+    );
+  } else if (request.type === "host:generators") {
+    serially(() => generators(vfs, Trails as Parameters<typeof generators>[1])).then(
+      (list) => reply({ generators: list }),
+      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
+    );
+  } else if (request.type === "host:tables") {
+    serially(async () => sqlite.tables("browser.db")).then(
+      (tables) => reply({ tables }),
+      (e: unknown) => reply({ error: String(e) }),
+    );
+  } else if (request.type === "host:rows") {
+    serially(async () => sqlite.rows("browser.db", request.table, 100)).then(
+      (rows) => reply({ rows }),
+      (e: unknown) => reply({ error: String(e) }),
+    );
+  }
+});
+
+let Trails: unknown = null;
+let Base: unknown = null;
+let DatabaseTasks: unknown = null;
+post({ type: "files", files: appFiles(), open: opened?.value ?? null });
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
@@ -315,45 +431,6 @@ answer = (request, port) => {
 };
 for (const [request, port] of waiting.splice(0)) answer(request, port);
 
-type HostRequest =
-  | { type: "host:eval"; id: number; code: string }
-  | { type: "host:tables"; id: number }
-  | { type: "host:rows"; id: number; table: string }
-  | { type: "host:generate"; id: number; args: string[] }
-  | { type: "host:generators"; id: number };
-
-addEventListener("message", (event: MessageEvent) => {
-  if (event.origin !== location.origin || event.source !== parent) return;
-  const request = event.data as HostRequest;
-  const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
-  if (request.type === "host:eval") {
-    serially(() => evaluate(request.code)).then(
-      (value) => reply({ text: inspect(value) }),
-      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
-    );
-  } else if (request.type === "host:generate") {
-    serially(() => generate(vfs, Trails as Parameters<typeof generate>[1], request.args)).then(
-      (written) => reply({ files: written }),
-      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
-    );
-  } else if (request.type === "host:generators") {
-    serially(() => generators(vfs, Trails as Parameters<typeof generators>[1])).then(
-      (list) => reply({ generators: list }),
-      (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
-    );
-  } else if (request.type === "host:tables") {
-    serially(async () => sqlite.tables("browser.db")).then(
-      (tables) => reply({ tables }),
-      (e: unknown) => reply({ error: String(e) }),
-    );
-  } else if (request.type === "host:rows") {
-    serially(async () => sqlite.rows("browser.db", request.table, 100)).then(
-      (rows) => reply({ rows }),
-      (e: unknown) => reply({ error: String(e) }),
-    );
-  }
-});
-
 function inspect(value: unknown): string {
   if (value === undefined) return "undefined";
   if (typeof value === "string") return JSON.stringify(value);
@@ -386,10 +463,6 @@ async function evaluate(code: string): Promise<unknown> {
   ) => Promise<unknown>;
   return run(...names.map((n) => scope[n]));
 }
-
-let Trails: unknown = null;
-let Base: unknown = null;
-let DatabaseTasks: unknown = null;
 
 try {
   const problems = Object.entries(vfs.files()).flatMap(([path, source]) =>

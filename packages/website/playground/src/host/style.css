@@ -494,6 +494,11 @@ body.resizing {
   header label,
   #reset-db,
   #reset-files,
+  #fork-code,
+  #new-app,
+  #rename-app,
+  #delete-app,
+  #export-app,
   header a:not(#home) {
     display: none;
   }
@@ -503,7 +508,7 @@ body.resizing {
   }
   header {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0.4rem 0.5rem;
   }
   header h1,
