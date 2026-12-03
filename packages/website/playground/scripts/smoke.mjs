@@ -182,7 +182,9 @@ try {
     page.locator("#console", { hasText: text }).waitFor({ timeout: 30_000 });
   const answered = (input, result) =>
     page
-      .locator("#console .input", { hasText: `› ${input}` })
+      .locator("#console .input", {
+        hasText: new RegExp(`^› ${input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+      })
       .last()
       .locator("xpath=following-sibling::div[contains(@class, 'result')]")
       .first()
@@ -423,8 +425,14 @@ try {
   await page.locator("#reset-db").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
-  await repl("await Post.count()", /FROM "posts"\s*6\b/);
-  await repl("await Tag.count()", /FROM "tags"\s*0\b/);
+  await page.locator("#clear").click();
+  await page.locator("#repl-input").fill("await Post.count()");
+  await page.locator("#repl-input").press("Enter");
+  await answered("await Post.count()", /^6$/);
+  await page.locator("#clear").click();
+  await page.locator("#repl-input").fill("await Tag.count()");
+  await page.locator("#repl-input").press("Enter");
+  await answered("await Tag.count()", /^0$/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
   const answering = (...values) => {
