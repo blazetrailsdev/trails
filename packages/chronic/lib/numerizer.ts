@@ -1,4 +1,6 @@
-import { StringScanner, toI, toF, rbObjDup } from "@blazetrails/ruby-compat";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { toI, toF } from "@blazetrails/ruby-compat/numeric";
+import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 import { Chronic } from "./namespaces.js";
 
 export class Numerizer {

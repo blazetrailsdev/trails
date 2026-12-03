@@ -1,16 +1,16 @@
 import { Rack, type Headers } from "@blazetrails/rack";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import {
-  EOFError,
-  Fiber,
-  IOError,
-  Net,
   rbObjIvarDefined,
   rbObjIvarSet,
   rbModName,
   rbObjRespondTo,
-  StandardError,
-  StringIO,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 import { Proxy } from "./proxy.js";
 

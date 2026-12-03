@@ -11,7 +11,9 @@ import {
 } from "ts-json-schema-generator";
 import { camelize } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
-import { getFs, getPath, rbFLoad, TopLevel } from "@blazetrails/ruby-compat";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { openapiClient } from "./openapi-client.js";
 
 export interface OpenapiRoute {

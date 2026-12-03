@@ -1,14 +1,10 @@
-import {
-  Encoding,
-  RuntimeError,
-  encode as strEncode,
-  isSymbol,
-  rbModMethodDefined,
-  rbModToS,
-  rbObjEncoding,
-  symbolToS,
-  trTrans,
-} from "@blazetrails/ruby-compat";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbModMethodDefined, rbModToS } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { encode as strEncode } from "@blazetrails/ruby-compat/string/encode";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { trTrans } from "@blazetrails/ruby-compat/string/tr";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export function checkForNameCollision(
   klass: abstract new (...args: never) => unknown,

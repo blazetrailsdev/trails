@@ -1,4 +1,7 @@
-import { env, isSymbol, constGet, rtest, symbolToS } from "@blazetrails/ruby-compat";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Basic } from "./basic.js";
 
 export class Color extends Basic {

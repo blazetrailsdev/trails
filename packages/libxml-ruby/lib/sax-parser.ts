@@ -1,5 +1,5 @@
 import { Nokogiri } from "@blazetrails/nokogiri";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { XmlDocument, XmlTreeNode } from "libxml2-wasm";
 import { Context, type IO } from "./parser/context.js";
 import { Error } from "./error.js";

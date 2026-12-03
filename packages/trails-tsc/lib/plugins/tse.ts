@@ -1,5 +1,5 @@
 import ts from "typescript-5";
-import { rbEqual } from "@blazetrails/ruby-compat";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
   awaitFlowReads,
   emitSteps,
@@ -310,7 +310,7 @@ function scopeLines(
   }
   if (free.length === 0) return [];
   imports.unshift(
-    'import { hashAref as __hashAref, keys as __keys } from "@blazetrails/ruby-compat";',
+    'import { hashAref as __hashAref, keys as __keys } from "@blazetrails/ruby-compat/hash";',
   );
   return [
     "  const __own: Record<string, unknown> = Object.create(null);",
@@ -390,7 +390,7 @@ export function shimScope(shim: string): TseScope | undefined {
 const INJECTED: Record<string, string> = {
   htmlSafe: 'import { htmlSafe } from "@blazetrails/activesupport";',
   RubyCompat: 'import * as RubyCompat from "@blazetrails/ruby-compat";',
-  ArgumentError: 'import { ArgumentError } from "@blazetrails/ruby-compat";',
+  ArgumentError: 'import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";',
 };
 
 const UNDECLARABLE = new Set([

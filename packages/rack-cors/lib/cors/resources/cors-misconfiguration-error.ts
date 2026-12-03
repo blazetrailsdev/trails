@@ -1,4 +1,4 @@
-import { StandardError } from "@blazetrails/ruby-compat";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export class CorsMisconfigurationError extends StandardError {
   override get message(): string {

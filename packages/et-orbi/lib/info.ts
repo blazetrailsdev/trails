@@ -1,16 +1,11 @@
 import { createRequire } from "node:module";
 import { Time } from "@blazetrails/date";
-import {
-  Gem,
-  RUBY_PLATFORM,
-  RUBY_VERSION,
-  env,
-  numericModulo,
-  constGet,
-  rbInspect,
-  rbObjClass,
-  toF,
-} from "@blazetrails/ruby-compat";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { numericModulo, toF } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { RUBY_PLATFORM, RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { VERSION } from "./et-orbi.js";
 import { EoTime } from "./time.js";
 import { determineLocalTzone, gatherTzs, type ZonedTimeClass } from "./zones.js";
