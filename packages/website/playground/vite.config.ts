@@ -36,7 +36,18 @@ function trailsTypeCheckUrl(): Plugin {
  * shows no editor, neither loads nor precaches them: Monaco, and the type
  * checker with the model virtualizer it runs.
  */
-const EDITOR_ONLY = ["/monaco-editor/", "/src/host/type-check.ts", "/activerecord-cli/"];
+const EDITOR_ONLY = [
+  "/monaco-editor/",
+  "/src/host/type-check.ts",
+  "/src/host/type-check.worker.ts",
+  "/activerecord-cli/",
+];
+
+function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
+  return chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
+    ? "assets/editor-[name]-[hash].js"
+    : "assets/[name]-[hash].js";
+}
 
 const DECLARATIONS = "\0trails-declarations";
 
@@ -75,8 +86,8 @@ export default defineConfig(
       plugins: () => [trailsDeclarations()],
       rollupOptions: {
         output: {
-          entryFileNames: "assets/editor-[name]-[hash].js",
-          chunkFileNames: "assets/editor-[name]-[hash].js",
+          entryFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
+          chunkFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
         },
       },
     },
@@ -88,10 +99,7 @@ export default defineConfig(
       rollupOptions: {
         input: { index: resolve("index.html"), runtime: resolve("runtime.html") },
         output: {
-          chunkFileNames: (chunk: { moduleIds: string[] }) =>
-            chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
-              ? "assets/editor-[name]-[hash].js"
-              : "assets/[name]-[hash].js",
+          chunkFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
         },
       },
     },
