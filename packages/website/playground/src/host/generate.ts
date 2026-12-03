@@ -168,7 +168,8 @@ export function installGenerate(
     search.value = "";
     chosen = null;
     fields.replaceChildren();
-    if (!all.length) {
+    const waiting = !all.length;
+    if (waiting) {
       const status = document.createElement("li");
       status.className = "loading";
       status.setAttribute("role", "status");
@@ -178,6 +179,7 @@ export function installGenerate(
     } else render();
     update();
     dialog.showModal();
+    if (!waiting) search.focus();
     loading ??= hooks
       .ask<{ generators: GeneratorInfo[] }>("host:generators")
       .then(({ generators }) => {
@@ -191,7 +193,7 @@ export function installGenerate(
         if (open !== opens || !dialog.open) return;
         search.disabled = false;
         render();
-        search.focus();
+        if (waiting) search.focus();
       },
       (error: unknown) => {
         if (!all.length) dialog.close();
