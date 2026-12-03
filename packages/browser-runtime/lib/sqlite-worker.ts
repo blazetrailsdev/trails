@@ -4,6 +4,7 @@ import sqlite3InitModule, {
   type SAHPoolUtil,
   type SqlValue,
 } from "@sqlite.org/sqlite-wasm";
+import { fetchImage } from "./app-image.ts";
 import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
 const FILE = "/browser.db";
@@ -84,10 +85,7 @@ async function installPool(app: string): Promise<SAHPoolUtil> {
 async function open(app: string, starter: string | null): Promise<void> {
   pool = await installPool(app);
   if (!pool.getFileNames().includes(FILE)) {
-    if (starter === null) throw new Error(`the app ${app} has no image`);
-    const response = await fetch(starter);
-    if (!response.ok) throw new Error(`could not fetch ${starter}: ${response.status}`);
-    await pool.importDb(FILE, new Uint8Array(await response.arrayBuffer()));
+    await pool.importDb(FILE, await fetchImage(starter));
   }
   db = new pool.OpfsSAHPoolDb(FILE);
   channel = new BroadcastChannel(channelName(app));

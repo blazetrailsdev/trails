@@ -16,12 +16,19 @@ type Database = {
   execAsync(sql: string): Promise<void>;
 };
 
-const decoder = new TextDecoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
 const encoder = new TextEncoder();
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
 export function starterUrl(app: string, base: string): string | null {
   return STARTERS.includes(app) ? new URL(`images/${app}.sqlite`, base).href : null;
+}
+
+export async function fetchImage(starter: string | null): Promise<Uint8Array> {
+  if (starter === null) throw new Error("this app has no image to start from");
+  const response = await fetch(starter);
+  if (!response.ok) throw new Error(`could not fetch ${starter}: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function pragma(db: Database, name: string): Promise<number> {
@@ -64,12 +71,20 @@ export async function readImage(db: Database, vfs: VirtualFs): Promise<void> {
     }
     let bytes = typeof data === "string" ? encoder.encode(data) : (data ?? new Uint8Array());
     if (bytes.length !== Number(sz)) bytes = await inflate(bytes);
-    vfs.write(p, decoder.decode(bytes), false);
+    vfs.write(p, text(bytes), false);
+  }
+}
+
+function text(bytes: Uint8Array): string | Uint8Array {
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    return bytes;
   }
 }
 
 export function persisted(p: string): boolean {
-  return !p.startsWith("/tmp/") && p !== "/tmp";
+  return !/^\/(tmp|log)(\/|$)/.test(p);
 }
 
 export async function writeBack(db: Database, vfs: VirtualFs, p: string): Promise<void> {
@@ -94,6 +109,21 @@ export async function writeBack(db: Database, vfs: VirtualFs, p: string): Promis
 
 export async function isSeedPending(db: Database): Promise<boolean> {
   return (await db.getFirstAsync("SELECT 1 FROM trails_meta WHERE key = 'seed_pending'")) != null;
+}
+
+export async function dropAppTables(db: Database): Promise<void> {
+  const objects = (await db.getAllAsync(
+    "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+  )) as { type: string; name: string }[];
+  await db.execAsync("PRAGMA foreign_keys = OFF");
+  try {
+    for (const { type, name } of objects) {
+      if (!IMAGE_TABLES.includes(name))
+        await db.execAsync(`DROP ${type.toUpperCase()} ${quoted(name)}`);
+    }
+  } finally {
+    await db.execAsync("PRAGMA foreign_keys = ON");
+  }
 }
 
 export async function setSeedPending(db: Database): Promise<void> {

@@ -34,6 +34,7 @@ type HostMessage = {
   type: "host:image";
   app: string;
   files?: Record<string, string>;
+  db?: Uint8Array | null;
   reset?: boolean;
   owner?: boolean;
   cookies?: Record<string, string>;
@@ -116,6 +117,7 @@ const { sqlite, storage } = await load(
     files.app,
     image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href),
     files.owner ?? true,
+    files.db ?? null,
   ),
 );
 post({ type: "storage", storage });
@@ -126,7 +128,10 @@ await load(image.checkImage(imageDb));
 const { VirtualFs } = await load(import("./vfs.ts"));
 const vfs = new VirtualFs();
 await load(image.readImage(imageDb, vfs));
-if (files.reset) await load(image.setSeedPending(imageDb));
+if (files.reset) {
+  await load(image.dropAppTables(imageDb));
+  await load(image.setSeedPending(imageDb));
+}
 const seedPending = await load(image.isSeedPending(imageDb));
 if (seedPending) await load(image.clearForSeed(imageDb));
 let writing: Promise<void> = Promise.resolve();
@@ -202,7 +207,18 @@ const cookies = new CookieJar(files.cookies ?? {});
 
 let serialize: Promise<unknown> = Promise.resolve();
 function serially<T>(fn: () => Promise<T>): Promise<T> {
-  const run = serialize.then(fn, fn);
+  const task = async () => {
+    try {
+      return await fn();
+    } finally {
+      await writing;
+      if (storage !== "opfs") {
+        const bytes = await sqlite.exportDatabase("browser.db");
+        if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+      }
+    }
+  };
+  const run = serialize.then(task, task);
   serialize = run;
   return run;
 }
@@ -421,6 +437,10 @@ try {
     status("Seeding the database…");
     await DatabaseTasks.loadSeed();
     await image.seedDone(imageDb);
+  }
+  if (storage !== "opfs") {
+    const bytes = await sqlite.exportDatabase("browser.db");
+    if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
   }
   app = trailties.Trails.application;
   status("Running");

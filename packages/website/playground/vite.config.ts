@@ -72,6 +72,9 @@ function trailsStarterImages(): Plugin {
     },
     configureServer(server) {
       let images: Promise<Record<string, Uint8Array>> | null = null;
+      server.watcher.on("change", () => {
+        images = null;
+      });
       server.middlewares.use((request, response, next) => {
         const path = new URL(request.url ?? "/", "http://localhost").pathname;
         const fileName = path.slice(server.config.base.length);
@@ -83,7 +86,10 @@ function trailsStarterImages(): Plugin {
             response.setHeader("content-type", "application/vnd.sqlite3");
             response.end(bytes);
           },
-          (e: unknown) => next(e),
+          (e: unknown) => {
+            images = null;
+            next(e);
+          },
         );
       });
     },

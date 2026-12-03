@@ -6,6 +6,8 @@ import { Dir, getFs } from "@blazetrails/ruby-compat";
 import {
   checkImage,
   clearForSeed,
+  dropAppTables,
+  persisted,
   isSeedPending,
   readImage,
   seedDone,
@@ -78,9 +80,15 @@ describe("app image", () => {
       await deflate(text),
     ]);
     await db.execute("INSERT INTO sqlar VALUES ('app', ?, 0, 0, NULL)", [0o040755]);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe]);
+    await db.execute("INSERT INTO sqlar VALUES ('app/assets/a.png', 33188, 0, 6, ?)", [png]);
     const vfs = new VirtualFs();
     await readImage(image, vfs);
     expect(vfs.readText("/config/routes.ts")).toBe(text);
+    expect([...(vfs.read("/app/assets/a.png") as Uint8Array)]).toEqual([...png]);
+    expect(persisted("/log/development.log")).toBe(false);
+    expect(persisted("/tmp/cache")).toBe(false);
+    expect(persisted("/app/models/post.ts")).toBe(true);
     expect(vfs.get("/app")?.kind).toBe("dir");
 
     vfs.write("/app/models/post.ts", "export class Post {}");
@@ -111,16 +119,23 @@ describe("app image", () => {
     expect(await db.execute("SELECT COUNT(*) AS n FROM schema_migrations")).toEqual([{ n: 1 }]);
     await seedDone(image);
     expect(await isSeedPending(image)).toBe(false);
+    await dropAppTables(image);
+    expect(
+      await db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"),
+    ).toEqual([{ name: "sqlar" }, { name: "sqlite_sequence" }, { name: "trails_meta" }]);
   });
 
   it("drops the app's tables and keeps the image's", async () => {
+    await db.execute("CREATE VIEW titles AS SELECT title FROM posts");
     db.close();
     await Base.establishConnection({ adapter: "sqlite3", database: path });
     try {
+      await (await Base.connectionPool().leaseConnection()).disconnectBang();
       const tasks = new ImageDatabaseTasks(Base.connectionDbConfig(), dir);
       await tasks.drop();
       const connection = await Base.connectionPool().leaseConnection();
       expect((await connection.tables()).sort()).toEqual(["sqlar", "trails_meta"]);
+      expect(await connection.views()).toEqual([]);
       expect(await getFs().stat!(path)).toBeTruthy();
     } finally {
       await Base.removeConnection();

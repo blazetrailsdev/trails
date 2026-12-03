@@ -5,13 +5,12 @@ import { IMAGE_TABLES } from "./app-image.ts";
 export class ImageDatabaseTasks extends SQLiteDatabaseTasks {
   override async drop(): Promise<void> {
     const connection = await Base.connectionPool().leaseConnection();
-    const tables = (await connection.selectValues(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
-    )) as string[];
+    const views = (await connection.views()).filter((view) => !IMAGE_TABLES.includes(view));
+    const tables = (await connection.tables()).filter((table) => !IMAGE_TABLES.includes(table));
     await connection.disableReferentialIntegrity(async () => {
-      for (const table of tables) {
-        if (!IMAGE_TABLES.includes(table)) await connection.dropTable(table);
-      }
+      for (const view of views)
+        await connection.execute(`DROP VIEW ${connection.quoteTableName(view)}`);
+      for (const table of tables) await connection.dropTable(table);
     });
   }
 }

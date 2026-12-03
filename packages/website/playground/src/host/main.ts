@@ -1,10 +1,10 @@
 import "@fontsource-variable/bricolage-grotesque";
-import { saveDatabase } from "./storage.ts";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
+import { saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -90,6 +90,7 @@ function stored<T>(key: string, fallback: T): T {
 const tabId = crypto.randomUUID().slice(0, 8);
 let files: Record<string, string> = templateFiles();
 let resetDb = false;
+let memoryDb: Uint8Array | null = null;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
 let current = EXAMPLES[example].open;
@@ -720,6 +721,7 @@ addEventListener("message", (event: MessageEvent) => {
     level?: string;
     text?: string;
     cookies?: Record<string, string>;
+    bytes?: Uint8Array;
     path?: string;
     problems?: Problem[];
     storage?: string;
@@ -731,6 +733,7 @@ addEventListener("message", (event: MessageEvent) => {
           type: "host:image",
           app: example,
           files: { ...tmp, ...files },
+          db: memoryDb,
           reset: resetDb,
           owner,
           cookies,
@@ -747,6 +750,9 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "status":
       setStatus(data.text!);
+      break;
+    case "db":
+      memoryDb = data.bytes!;
       break;
     case "storage":
       document.body.dataset.storage = data.storage;

@@ -1,3 +1,4 @@
+import { fetchImage } from "./app-image.ts";
 import type { Params, Request, Shape } from "./sqlite-worker.ts";
 
 export type Storage = "opfs" | "holder" | "starter" | "memory";
@@ -102,25 +103,23 @@ function askHolder(app: string): Promise<Uint8Array | null> {
   }).finally(() => channel.close());
 }
 
-async function fetchImage(starter: string | null): Promise<Uint8Array> {
-  if (starter === null) throw new Error("this app has no image to start from");
-  const response = await fetch(starter);
-  if (!response.ok) throw new Error(`could not fetch ${starter}: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
-export async function openSqlite(app: string, starter: string | null, owner: boolean) {
+export async function openSqlite(
+  app: string,
+  starter: string | null,
+  owner: boolean,
+  kept: Uint8Array | null,
+) {
   const memory = async (bytes: Uint8Array, storage: Storage) => {
     const sqljs = await import("./expo-sqlite-sqljs.ts");
     sqljs.seedDatabase("browser.db", bytes);
     return { sqlite: sqljs, storage };
   };
   const fallback = async () => {
-    const held = await askHolder(app);
+    const held = kept ?? (await askHolder(app));
     return held ? memory(held, "holder") : memory(await fetchImage(starter), "starter");
   };
   if (typeof navigator.storage?.getDirectory !== "function") {
-    return memory(await fetchImage(starter), "memory");
+    return memory(kept ?? (await fetchImage(starter)), "memory");
   }
   if (!owner) return fallback();
   const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
