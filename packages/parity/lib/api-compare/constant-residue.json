@@ -965,13 +965,14 @@
     }
   },
   "html-sanitizer": {
-    "rows": 46,
+    "rows": 47,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "loofah/concerns.ts::HtmlDocumentBehavior": "Loofah::HtmlDocumentBehavior",
       "loofah/concerns.ts::HtmlFragmentBehavior": "Loofah::HtmlFragmentBehavior",
       "loofah/concerns.ts::ScrubBehavior": "Loofah::ScrubBehavior",
+      "loofah/concerns.ts::TextBehavior": "Loofah::TextBehavior",
       "loofah/helpers.ts::ClassMethods": "Loofah::Helpers::ActionView::ClassMethods",
       "loofah/helpers.ts::FullSanitizer": "Loofah::Helpers::ActionView::FullSanitizer",
       "loofah/helpers.ts::SafeListSanitizer": "Loofah::Helpers::ActionView::SafeListSanitizer",

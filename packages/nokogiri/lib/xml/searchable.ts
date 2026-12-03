@@ -45,7 +45,7 @@ export function search(this: SearchableHost, ...args: unknown[]): NodeSet {
 export function at(
   this: SearchableHost & { search(...args: unknown[]): NodeSet },
   ...args: unknown[]
-): Node | undefined {
+): Node | null {
   return this.search(...args).first();
 }
 
@@ -55,7 +55,7 @@ export function css(this: SearchableHost, ...args: unknown[]): NodeSet {
   return this.cssInternal(this, rules, handler, ns);
 }
 
-export function atCss(this: SearchableHost, ...args: unknown[]): Node | undefined {
+export function atCss(this: SearchableHost, ...args: unknown[]): Node | null {
   return this.css(...args).first();
 }
 
@@ -65,7 +65,7 @@ export function xpath(this: SearchableHost, ...args: unknown[]): NodeSet {
   return this.xpathInternal(this, paths, handler, ns, binds ?? null);
 }
 
-export function atXpath(this: SearchableHost, ...args: unknown[]): Node | undefined {
+export function atXpath(this: SearchableHost, ...args: unknown[]): Node | null {
   return this.xpath(...args).first();
 }
 

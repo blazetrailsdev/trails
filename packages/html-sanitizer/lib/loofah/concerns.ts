@@ -52,6 +52,45 @@ export const ScrubBehavior = {
 type ScrubNode = Html5Node & Included<typeof ScrubBehavior.Node>;
 type ScrubNodeSet = NodeSet & Included<typeof ScrubBehavior.NodeSet>;
 
+interface TextBehaviorHost {
+  serializeRoot(): XmlNode | null;
+  encodeSpecialChars(string: string): string;
+  dup(): TextBehaviorHost & { scrubBang(scrubber: unknown): TextBehaviorHost };
+  text(options?: TextBehaviorOptions): string;
+}
+
+export interface TextBehaviorOptions {
+  encodeSpecialChars?: boolean;
+}
+
+function text(this: TextBehaviorHost, options: TextBehaviorOptions = {}): string {
+  const result =
+    this.serializeRoot() != null
+      ? this.serializeRoot()!
+          .children.toA()
+          .filter((child) => !child.isComment())
+          .map((child) => child.innerText())
+          .join("")
+      : "";
+  if (options.encodeSpecialChars === false) {
+    return result;
+  } else {
+    return this.encodeSpecialChars(result);
+  }
+}
+
+export const TextBehavior = {
+  text,
+  innerText: text,
+  toStr: text,
+
+  toText(this: TextBehaviorHost, options: TextBehaviorOptions = {}): string {
+    return TopLevel.Loofah!.removeExtraneousWhitespace(
+      this.dup().scrubBang("newline-block-elements").text(options),
+    );
+  },
+};
+
 interface HtmlDocumentHost {
   children: NodeSet;
 }
@@ -81,7 +120,7 @@ export const HtmlDocumentBehavior = {
     extend(base, HtmlDocumentBehavior.ClassMethods);
   },
 
-  serializeRoot(this: Html5Document): Html5Node | undefined {
+  serializeRoot(this: Html5Document): Html5Node | null {
     return this.atXpath("/html/body");
   },
 };

@@ -66,7 +66,7 @@ describe("TestHtml5Nokogumbo", () => {
   it("fragment body", () => {
     const doc = HTML5.fragment(/<body>([\s\S]*?)<\/body>/.exec(buffer())![1]);
     expect(doc.xpath("main/span").toXml()).toBe("<span>content</span>");
-    expect(doc.xpath("comment()").text).toBe(" test comment ");
+    expect(doc.xpath("comment()").text()).toBe(" test comment ");
   });
 
   it("template", () => {

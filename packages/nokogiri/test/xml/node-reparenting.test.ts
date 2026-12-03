@@ -30,13 +30,13 @@ describe("Nokogiri::XML::TestNodeReparenting", () => {
             it("unlinks the Node from its previous position", () => {
               doc.atXpath("/root/a1")!.children = otherNode;
               const result = otherDoc.atXpath("/root/a2");
-              expect(result).toBeUndefined();
+              expect(result).toBeNull();
             });
 
             it("inserts the Node in the proper position", () => {
               doc.atXpath("/root/a1")!.children = otherNode;
               const result = doc.atXpath("/root/a1/a2");
-              expect(result).not.toBeUndefined();
+              expect(result).not.toBeNull();
             });
           });
         }

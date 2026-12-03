@@ -100,7 +100,7 @@ describe("ContentSecurityPolicyTest", () => {
     // (CLAUDE.md, "importmap-rails and propshaft are out of scope").
     for (const script of inline) {
       expect(sources, `inline ${script.get("type")} script not allowed by hash`).toContain(
-        `'sha256-${sha256(script.text)}'`,
+        `'sha256-${sha256(script.text())}'`,
       );
     }
   });
