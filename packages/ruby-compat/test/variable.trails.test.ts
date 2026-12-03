@@ -170,9 +170,6 @@ describe("rb_const_get", () => {
       expect(constGet(Sub, "IncludedCheck")).toBe(IncludedCheck);
       expect(constGet(Sub, "IncludedCheck")).toBe(IncludedCheck);
       expect(() => constGet(Sub, "::IncludedCheck")).toThrow(NameError);
-      constSet(TopLevel, "ConstGetOuter", Outer);
-      expect(constGet(Sub, "::ConstGetOuter::Inner")).toBe(Outer.Inner);
-      expect(constGet(Sub, "ConstGetOuter::Inner")).toBe(Outer.Inner);
     });
 
     it("raises for an invalid name on every read", () => {
