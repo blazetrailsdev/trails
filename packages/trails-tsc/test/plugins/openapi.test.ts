@@ -51,7 +51,68 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(generate().warnings).toEqual([
       'PostsController#destroy: status ":bogus" is not a known status code',
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
+      "HooksController#untyped: request body is untyped",
+      "HooksController#search: params read not documented (q)",
     ]);
+  });
+
+  it("emits a request body from a raw body read", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/receive"].post.requestBody).toEqual({
+      required: false,
+      content: { "application/json": { schema: { $ref: "#/components/schemas/WebhookEvent" } } },
+    });
+    expect(paths["/hooks/raw"].post.requestBody).toEqual({
+      required: false,
+      content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+    });
+  });
+
+  it("emits multipart for an uploaded file and requires a body only through require", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/upload"].post.requestBody).toMatchObject({
+      required: false,
+      content: {
+        "multipart/form-data": {
+          schema: { properties: { avatar: { type: "string", format: "binary" } } },
+        },
+      },
+    });
+    expect(paths["/posts"].post.requestBody).toMatchObject({ required: true });
+  });
+
+  it("joins scalar params reads into the request body", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/signup"].post.requestBody).toEqual({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: { token: { type: "string" }, email: { type: "string" } },
+            required: ["token"],
+          },
+        },
+      },
+    });
+    expect(paths["/hooks/subscribe"].post.requestBody).toMatchObject({
+      content: {
+        "application/json": {
+          schema: { properties: { coupon: { type: "string" } }, required: ["subscription"] },
+        },
+      },
+    });
+    expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
+  });
+
+  it("emits head and redirectTo statuses as responses", () => {
+    const paths = generate().document.paths as Paths;
+    expect(paths["/hooks/{id}"].delete.responses).toEqual({ "204": { description: "204" } });
+    const location = { Location: { schema: { type: "string" } } };
+    expect(paths["/hooks"].post.responses).toEqual({
+      "302": { description: "302", headers: location },
+      "303": { description: "303", headers: location },
+    });
   });
 
   it("passes an OpenAPI 3.1 validator", async () => {

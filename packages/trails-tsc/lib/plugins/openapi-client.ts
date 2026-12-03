@@ -5,7 +5,7 @@ type Schema = Record<string, unknown>;
 interface Operation {
   operationId: string;
   parameters?: { name: string }[];
-  requestBody?: { content: { "application/json": { schema?: Schema } } };
+  requestBody?: { content: { "application/json"?: { schema?: Schema } } };
   responses: Record<string, { content?: { "application/json": { schema?: Schema } } }>;
 }
 
@@ -81,7 +81,7 @@ function operationFunction(method: string, path: string, op: Operation): string 
   if (names.length > 0) {
     args.push(`params: { ${names.map((name) => `${name}: string | number`).join("; ")} }`);
   }
-  const requestSchema = op.requestBody?.content["application/json"].schema;
+  const requestSchema = op.requestBody?.content["application/json"]?.schema;
   if (requestSchema) args.push(`body: ${tsType(requestSchema)}`);
   const statuses = Object.keys(op.responses).filter((status) => /^\d+$/.test(status));
   const result =
