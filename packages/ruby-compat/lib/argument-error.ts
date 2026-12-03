@@ -1,5 +1,6 @@
 import { classpaths } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
+import { TopLevel } from "./top-level.js";
 
 /**
  * Ruby's core `ArgumentError` (`vendor/ruby/v3.3.11/error.c:3323` `rb_eArgError`) —
@@ -15,3 +16,4 @@ import { StandardError } from "./standard-error.js";
 export class ArgumentError extends StandardError {}
 
 classpaths.set(ArgumentError, { path: "ArgumentError", permanent: true });
+TopLevel.ArgumentError = ArgumentError;

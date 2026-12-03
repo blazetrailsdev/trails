@@ -174,30 +174,9 @@ export function rbSetClassPathString(
   classpaths.set(klass, { path: `${str}::${name}`, permanent });
 }
 
-/** @noRailsEquivalent PERMANENT */
-export interface TopLevelConstants {
-  ENV?: typeof import("./process-adapter.js").env;
-  Net?: import("./net/protocol.js").NetModule;
-  Object?: ObjectConstructor;
-  Psych?: typeof import("./psych.js").Psych;
-  URI?: typeof import("./uri/common.js").URI;
-  TSREPL?: typeof import("./repl-adapter.js").TSREPL;
-}
+export { TopLevel, type TopLevelConstants, type ConstantTable } from "./top-level.js";
+import { TopLevel } from "./top-level.js";
 
-/** @noRailsEquivalent PERMANENT */
-export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-empty-object-type
-
-/**
- * Ruby's top-level `Object`, whose constant table is
- * `RCLASS_CONST_TBL(rb_cObject)` (`vendor/ruby/v3.3.11/internal/class.h:95`). It
- * lives with `rb_cObject` so `object.ts` reads it without importing
- * `variable.ts`, whose load-time core-class seats need this module
- * evaluated first. It has no prototype, so a name such as `constructor` is
- * not a constant.
- *
- * @noRailsEquivalent PERMANENT
- */
-export const TopLevel = Object.create(null) as TopLevelConstants;
 Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
 /**
@@ -640,7 +619,7 @@ export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
   if (rbObjIsProc(callable)) return callable(...args);
   const call = (callable as { call?: unknown } | null | undefined)?.call;
   if (typeof call === "function") return (call as AnyFunction).apply(callable, args);
-  return sendInternal(args.length + 1, "call", args, callable);
+  return sendInternal(args.length + 1, ["call", ...args], callable);
 }
 
 /**
@@ -1316,14 +1295,14 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
     if (write !== null) return write.call(recv, args[0]);
   }
   if (typeof mid === "string" && typeof recv === "object" && recv !== null) {
-    const method = _methodFor(recv, mid);
-    if (method !== null) return method.apply(recv, args);
     if (args.length === 0) {
       const reader = _readerFor(recv, mid);
       if (reader !== null) return reader.call(recv);
     }
+    const method = _methodFor(recv, mid);
+    if (method !== null) return method.apply(recv, args);
   }
-  return sendInternal(args.length, mid, args, recv);
+  return sendInternal(args.length, [mid, ...args], recv);
 }
 
 /**
@@ -1373,7 +1352,8 @@ function isComparable(recv: unknown): boolean {
  */
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
-function sendInternal(argc: number, vid: unknown, args: unknown[], recv: unknown): unknown {
+function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
+  const [vid, ...args] = argv;
   const name = rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
   const mid = isSymbol(name) ? symbolToS(name) : name;
@@ -1664,7 +1644,7 @@ const _writerEntries = new Map<
  */
 export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): unknown {
   if (!rbObjRespondTo(recv, mid)) return undefined;
-  return sendInternal(args.length, mid, args, recv);
+  return sendInternal(args.length, [mid, ...args], recv);
 }
 
 /**
