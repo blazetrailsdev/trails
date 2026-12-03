@@ -1,5 +1,5 @@
 import { Date as RubyDate, type Time as RubyTime } from "@blazetrails/date";
-import { fixDiv, fixMod } from "@blazetrails/ruby-compat";
+import { fixDiv, fixMod } from "@blazetrails/ruby-compat/numeric";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";

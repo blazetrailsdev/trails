@@ -1,4 +1,7 @@
-import { fetch, print, rtest, stdin as $stdin, stdout as $stdout } from "@blazetrails/ruby-compat";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { print } from "@blazetrails/ruby-compat/io";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { stdin as $stdin, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 export class Basic {
   readonly prompt: string;

@@ -1,11 +1,8 @@
-import {
-  STDOUT,
-  rbEqual,
-  rbFSend,
-  constGet,
-  rbObjClassname,
-  RuntimeError,
-} from "@blazetrails/ruby-compat";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Chronic } from "./namespaces.js";
 import type { Parser } from "./parser.js";
 import type { Tag } from "./tag.js";

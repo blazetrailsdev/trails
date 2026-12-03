@@ -1,17 +1,13 @@
 import type { Timezone } from "@blazetrails/tzinfo";
 import { Date, Time, dtNewByFrags } from "@blazetrails/date";
-import {
-  ArgumentError,
-  fetch,
-  block,
-  constDefined,
-  Rational,
-  rbEqual,
-  rbInspect,
-  rbObjRespondTo,
-  constGet,
-  toF,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { fetch, block } from "@blazetrails/ruby-compat/hash";
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Rational } from "@blazetrails/ruby-compat/rational";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { EoTime } from "./time.js";
 import { getAsTzone, getLocalTzone, getTzone } from "./zone.js";
 import { determineLocalTzone, extractZone } from "./zones.js";

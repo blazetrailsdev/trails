@@ -28,7 +28,6 @@ import {
 } from "./async-context-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { abort } from "./process-adapter.js";
-import type { kernelRand, kernelSrand } from "./kernel-rand.js";
 import type { rbFRequireFile } from "./load.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
@@ -77,6 +76,7 @@ import {
 } from "./object.js";
 import { isSymbol } from "./symbol.js";
 import { hiddenIvarsCopy } from "./ivar-table.js";
+import { kernelRand, kernelSrand } from "./kernel-rand.js";
 
 type AnyClass = new (...args: never[]) => unknown;
 type ModuleObject = object;
@@ -2560,8 +2560,8 @@ export interface KernelModule {
  * `Object` defines its method here, as ActiveSupport does for `as_json`.
  * `abort` is the module function `Kernel.abort` (`rb_f_abort`,
  * vendor/ruby/v3.3.11/process.c:4536), and `rand` the module function `Kernel.rand`
- * (`rb_f_rand`, vendor/ruby/v3.3.11/random.c:1684, defined at :1840), each seated by
- * `index.ts`, which loads every module involved, and `require`
+ * (`rb_f_rand`, vendor/ruby/v3.3.11/random.c:1684, defined at :1840), each seated here,
+ * and `require`
  * `Kernel#require` (`rb_f_require`, vendor/ruby/v3.3.11/load.c:1022), seated by `load.ts`. A gem that decorates `require`
  * (Zeitwerk's `core_ext/kernel.rb`) reassigns that seat.
  *
@@ -2605,6 +2605,8 @@ export const Kernel = {
 
 classpaths.set(Kernel, { path: "Kernel", permanent: true });
 Kernel.abort = abort;
+Kernel.rand = kernelRand;
+Kernel.srand = kernelSrand;
 
 // `rb_mComparable` (`vendor/ruby/v3.3.11/compar.c:315`).
 const rbMComparable = {};

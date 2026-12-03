@@ -1,5 +1,5 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */

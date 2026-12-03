@@ -1,6 +1,6 @@
 import ts from "typescript-5";
 import type { TscPlugin } from "@blazetrails/tsc-core";
-import { getFs, getPath } from "@blazetrails/ruby-compat";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 
 interface ModelsPluginModule {
   init(modules: { typescript: typeof ts }): { create(info: unknown): ts.LanguageService };

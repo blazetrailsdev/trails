@@ -1,13 +1,8 @@
-import {
-  Errno,
-  FileUtils,
-  File,
-  rbFSend,
-  rbObjRespondTo,
-  rtest,
-  strip,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFSend, rbObjRespondTo, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
 
 export type EmptyDirectoryBase = Pick<

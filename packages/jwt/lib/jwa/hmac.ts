@@ -1,5 +1,5 @@
 import { JWA as JWTJWASeat, JWT as JWTSeat } from "../namespaces.js";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import type { DigestClass } from "@blazetrails/ruby-compat/digest";

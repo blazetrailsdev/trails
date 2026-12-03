@@ -1,13 +1,7 @@
-import {
-  excBacktrace,
-  include,
-  rbModName,
-  rbObjClone,
-  rbObjDup,
-  rbObjRespondTo,
-  rbProcCall,
-  stringSplit,
-} from "@blazetrails/ruby-compat";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { include, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import type { MetaStore } from "./meta-store.js";
 import { Options } from "./options.js";
 import { Request } from "./request.js";

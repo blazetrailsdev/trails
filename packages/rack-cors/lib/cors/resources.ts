@@ -1,5 +1,6 @@
 import type { RackEnv } from "@blazetrails/rack";
-import { rbBlockGivenP, regexpEscape } from "@blazetrails/ruby-compat";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 import { Resource, type ResourceOptions } from "./resource.js";
 

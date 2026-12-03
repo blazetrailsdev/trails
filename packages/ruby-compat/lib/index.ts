@@ -488,7 +488,6 @@ export type { PrettyPrintOutput } from "./pretty-print.js";
 export { PP } from "./pp.js";
 export { b } from "./string/b.js";
 export { bytes, strNew } from "./string/bytes.js";
-import "./exc-detailed-message.js";
 export { byteslice, rbStrByteslice, rbStrGetbyte } from "./string/byte-methods.js";
 export { scrub } from "./string/scrub.js";
 export { capitalize, casecmp, isCasecmp, upcase } from "./string/case-mapping.js";
@@ -627,11 +626,4 @@ export {
   Util,
 } from "./uri.js";
 
-import { Kernel } from "./include.js";
-import { TopLevel } from "./object.js";
-import { env } from "./process-adapter.js";
-import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./constants.generated.js";
-Kernel.rand = kernelRand;
-Kernel.srand = kernelSrand;
-TopLevel.ENV = env;

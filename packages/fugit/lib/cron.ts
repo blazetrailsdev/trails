@@ -1,38 +1,25 @@
 import type { Time } from "@blazetrails/date";
 import { EtOrbi, EoTime } from "@blazetrails/et-orbi";
 import { Raabro, type Input, type ModuleMethods, type Tree } from "@blazetrails/raabro";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { flatten, product, rbFArray, sort, uniq } from "@blazetrails/ruby-compat/array";
+import { max, min, rbCmpint } from "@blazetrails/ruby-compat/comparable";
+import { Enumerable, eachCons, isAny } from "@blazetrails/ruby-compat/enumerable";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { classModule, include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { fixMod, numericModulo, toF, toI } from "@blazetrails/ruby-compat/numeric";
 import {
-  ArgumentError,
-  Enumerable,
-  Range,
-  RuntimeError,
-  classModule,
-  eachCons,
-  fixMod,
-  flatten,
-  hashAref,
-  include,
-  isAny,
-  isSymbol,
-  max,
-  min,
-  numericModulo,
-  product,
-  rbCmpint,
-  rbEqual,
-  rbFArray,
-  rbHash,
   rbInspect,
   rbModDefineMethod,
-  rbObjDup,
   rbSetClassPathString,
-  sort,
-  strip,
-  toF,
-  toI,
   toS,
-  uniq,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Duration } from "./duration.js";
 import { DAY_S, YEAR_S } from "./misc.js";
