@@ -1,6 +1,5 @@
 import type { Page } from "@blazetrails/geared-pagination";
 import { presence, isPresent, stripThenable } from "@blazetrails/activesupport";
-import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
 import { User, type UserRelation } from "../../models/user.ts";
@@ -11,8 +10,7 @@ export class UsersController extends ApplicationController {
   declare page: Page;
 
   async index(): Promise<void> {
-    GearedPagination.setPageAndExtractPortionFrom.call(
-      this,
+    this.setPageAndExtractPortionFrom(
       ((await this.findAutocompletableUsers()) as Scope & { withAttachedAvatar(): UserRelation })
         .withAttachedAvatar()
         .ordered(),

@@ -1,5 +1,5 @@
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { describe, expect, it } from "vitest";
 import { Order } from "../lib/order.js";
 

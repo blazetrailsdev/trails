@@ -1,6 +1,8 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
-import { ArgumentError } from "@blazetrails/ruby-compat";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { presenceIn, wrap as arrayWrap } from "@blazetrails/activesupport";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
 
 type Direction = "asc" | "desc";
 
@@ -12,19 +14,18 @@ export class Order {
   readonly direction: Direction;
 
   static wrapMany(objects: unknown): Order[] {
-    const array = objects == null ? [] : Array.isArray(objects) ? objects : [objects];
-    return array.flatMap((object) => Order.wrap(object));
+    return arrayWrap(objects).flatMap((object) => this.wrap(object));
   }
 
   static wrap(object: unknown): Order | Order[] {
     if (typeof object === "string") {
       return new this({ attribute: object });
-    } else if (object instanceof this) {
-      return object;
-    } else if (object != null && typeof object === "object" && !Array.isArray(object)) {
+    } else if (isPlainHash(object)) {
       return Object.entries(object).map(
         ([key, value]) => new this({ attribute: key, direction: value as Direction }),
       );
+    } else if (object instanceof this) {
+      return object;
     } else {
       throw new ArgumentError(
         `Invalid orders: expected Symbol, Hash, or GearedPagination::Order, got ${rbInspect(object)}`,
@@ -34,15 +35,17 @@ export class Order {
 
   constructor({ attribute, direction = "asc" }: { attribute: string; direction?: Direction }) {
     this.attribute = String(attribute);
-    if (direction !== "asc" && direction !== "desc") {
+    const presence = presenceIn<Direction>(direction, ["asc", "desc"]);
+    if (presence == null) {
       throw new ArgumentError(
-        Order.INVALID_DIRECTION.replace("%p", `:${attribute}`).replace(
-          "%p",
-          direction == null ? "nil" : `:${String(direction)}`,
+        format(
+          Order.INVALID_DIRECTION,
+          `:${attribute}`,
+          direction == null ? null : `:${String(direction)}`,
         ),
       );
     }
-    this.direction = direction;
+    this.direction = presence;
   }
 
   isAsc(): boolean {

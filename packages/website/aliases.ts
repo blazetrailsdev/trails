@@ -54,7 +54,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/web-push", "../web-push/lib/web-push.ts"],
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
   ["@blazetrails/surfguard", "../surfguard/lib/surfguard.ts"],
-  ["@blazetrails/geared-pagination", "../geared-pagination/lib/geared-pagination.ts"],
+  ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/autolink", "../autolink/lib/helpers.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],

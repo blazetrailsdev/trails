@@ -828,14 +828,16 @@
     }
   },
   "addressable": {
-    "rows": 4,
+    "rows": 6,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "unicode-normalization.ts::UnicodeNormalization": "Addressable::UnicodeNormalization",
       "uri.ts::URI": "Addressable::URI",
       "uri.ts::URI.CharacterClasses": "Addressable::URI::CharacterClasses",
       "uri.ts::URI.CharacterClassesRegexps": "Addressable::URI::CharacterClassesRegexps",
-      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError"
+      "uri.ts::URI.InvalidURIError": "Addressable::URI::InvalidURIError",
+      "uri.ts::URI.NormalizeCharacterClasses": "Addressable::URI::NormalizeCharacterClasses"
     }
   },
   "arel": {
@@ -931,7 +933,7 @@
   },
   "fugit": { "rows": 13, "excluded": [], "unwalked": [], "residue": {} },
   "geared-pagination": {
-    "rows": 9,
+    "rows": 14,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -940,7 +942,12 @@
       "headers.ts::Headers": "GearedPagination::Headers",
       "order.ts::Order": "GearedPagination::Order",
       "page.ts::Page": "GearedPagination::Page",
+      "portions/portion-at-cursor.ts::Equal": "GearedPagination::PortionAtCursor::Equal",
+      "portions/portion-at-cursor.ts::Inequal": "GearedPagination::PortionAtCursor::Inequal",
+      "portions/portion-at-cursor.ts::Match": "GearedPagination::PortionAtCursor::Match",
       "portions/portion-at-cursor.ts::PortionAtCursor": "GearedPagination::PortionAtCursor",
+      "portions/portion-at-cursor.ts::Predicate": "GearedPagination::PortionAtCursor::Predicate",
+      "portions/portion-at-cursor.ts::Selection": "GearedPagination::PortionAtCursor::Selection",
       "portions/portion-at-offset.ts::PortionAtOffset": "GearedPagination::PortionAtOffset",
       "ratios.ts::Ratios": "GearedPagination::Ratios",
       "recordset.ts::Recordset": "GearedPagination::Recordset"

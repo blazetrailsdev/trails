@@ -1,7 +1,6 @@
 import type { Page } from "@blazetrails/geared-pagination";
 import { presenceIn } from "@blazetrails/activesupport";
 import type { Parameters } from "@blazetrails/actionpack";
-import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
 import { User } from "../../models/user.ts";
@@ -15,11 +14,9 @@ export class UsersController extends ApplicationController {
   }
 
   async index(): Promise<void> {
-    GearedPagination.setPageAndExtractPortionFrom.call(
-      this,
-      User.visibleTo(Current.user!).ordered().member(),
-      { perPage: 500 },
-    );
+    this.setPageAndExtractPortionFrom(User.visibleTo(Current.user!).ordered().member(), {
+      perPage: 500,
+    });
   }
 
   async update(): Promise<void> {

@@ -246,6 +246,7 @@ describe("vendor/sources.ts", () => {
       "jwt",
       "web-push",
       "jbuilder",
+      "geared-pagination",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

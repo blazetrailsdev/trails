@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -16,37 +17,7 @@ describe("when given a UTF-8 query", () => {
   });
 });
 
-describe("when encoding a component", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.encodeComponent("günther", URI.CharacterClassesRegexps.UNRESERVED)).toBe(
-      "g%C3%BCnther",
-    );
-  });
-
-  it("should leave an unreserved character alone", () => {
-    expect(URI.encodeComponent("simple-ascii_.~", URI.CharacterClassesRegexps.UNRESERVED)).toBe(
-      "simple-ascii_.~",
-    );
-  });
-
-  it("should accept a character class string", () => {
-    expect(URI.encodeComponent("abc", "b-zB-Z0-9")).toBe("%61bc");
-  });
-
-  it("should return nil for nil", () => {
-    expect(URI.encodeComponent(null)).toBeNull();
-  });
-});
-
 describe("when unencoding a component", () => {
-  it("should result in correct percent encoded sequence", () => {
-    expect(URI.unencodeComponent("g%C3%BCnther")).toBe("günther");
-  });
-
-  it("should leave the given characters encoded", () => {
-    expect(URI.unencodeComponent("%2F%2F", String, "/")).toBe("%2F%2F");
-  });
-
   it("should return a URI when asked", () => {
     expect(String(URI.unencodeComponent("http%3A%2F%2Fexample.com%2F", URI))).toBe(
       "http://example.com/",
@@ -64,5 +35,19 @@ describe("when converting to a string", () => {
     uri = new URI();
     uri.path = "acct:bob@sporkmonger.com";
     expect(() => uri.toString()).toThrow(URI.InvalidURIError);
+  });
+});
+
+describe("when encoding a bogus object", () => {
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.encodeComponent("günther", {} as never);
+    }).toThrow(TypeError);
+  });
+
+  it("should raise a TypeError", () => {
+    expect(() => {
+      URI.encodeComponent({});
+    }).toThrow(TypeError);
   });
 });

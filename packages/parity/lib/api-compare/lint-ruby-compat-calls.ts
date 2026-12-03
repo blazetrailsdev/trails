@@ -124,6 +124,8 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "campfire",
   "platform-agent",
   "web-push",
+  "geared-pagination",
+  "addressable",
   "chunky-png",
   "rqrcode-core",
   "jbuilder",

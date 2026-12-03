@@ -1,5 +1,6 @@
 import { include, type Extended, type Included } from "@blazetrails/activesupport";
 import { ActionController } from "@blazetrails/actionpack";
+import type { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { Broadcasts } from "@blazetrails/turbo/app/channels/turbo/streams/broadcasts.js";
 import { StreamName } from "@blazetrails/turbo/app/channels/turbo/streams/stream-name.js";
 import { AllowBrowser } from "./concerns/allow-browser.ts";
@@ -38,6 +39,10 @@ export class ApplicationController extends ActionController.Base {
   declare static requireUnauthenticatedAccess: Extended<
     typeof AuthenticationClassMethods
   >["requireUnauthenticatedAccess"];
+  declare setPageAndExtractPortionFrom: (typeof GearedPagination)["setPageAndExtractPortionFrom"];
+  declare currentPageFrom: (typeof GearedPagination)["currentPageFrom"];
+  declare isGearedPage: (typeof GearedPagination)["isGearedPage"];
+  declare currentPageParam: (typeof GearedPagination)["currentPageParam"];
 
   static {
     include(this, AllowBrowser);

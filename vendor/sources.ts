@@ -923,38 +923,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [],
   },
   {
-    name: "addressable",
-    origin: {
-      type: "git",
-      url: "https://github.com/sporkmonger/addressable.git",
-      // geared_pagination's Headers#uri parses with Addressable::URI (RFC 0262).
-      ref: "addressable-2.10.0",
-    },
-    packages: [
-      {
-        name: "addressable",
-        libPath: "lib/addressable",
-        testPath: "spec/addressable",
-      },
-    ],
-  },
-  {
-    name: "geared_pagination",
-    origin: {
-      type: "git",
-      url: "https://github.com/basecamp/geared_pagination.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:185 resolves geared_pagination (1.2.0).
-      ref: "v1.2.0",
-    },
-    packages: [
-      {
-        name: "geared-pagination",
-        libPath: "lib/geared_pagination",
-        testPath: "test",
-      },
-    ],
-  },
-  {
     name: "rails_autolink",
     origin: {
       type: "git",
@@ -1566,6 +1534,39 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/jbuilder",
         libEntryFile: "lib/jbuilder.rb",
         extraLibPaths: ["lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "addressable",
+    origin: {
+      type: "git",
+      url: "https://github.com/sporkmonger/addressable.git",
+      // geared_pagination's Headers#uri parses with Addressable::URI (RFC 0262).
+      ref: "addressable-2.10.0",
+    },
+    packages: [
+      {
+        name: "addressable",
+        libPath: "lib/addressable",
+        testPath: "spec/addressable",
+      },
+    ],
+  },
+  {
+    name: "geared_pagination",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/geared_pagination.git",
+      // Campfire's Gemfile.lock resolves geared_pagination (1.2.0).
+      ref: "v1.2.0",
+    },
+    packages: [
+      {
+        name: "geared-pagination",
+        libPath: "lib/geared_pagination",
+        libEntryFile: "lib/geared_pagination.rb",
         testPath: "test",
       },
     ],

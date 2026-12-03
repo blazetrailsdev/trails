@@ -486,14 +486,14 @@ const alias = {
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
+  "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
+  "@blazetrails/geared-pagination/":
+    path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/platform-agent/": path.resolve(__dirname, "packages/platform-agent/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
-  "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
-  "@blazetrails/geared-pagination/":
-    path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/surfguard/": path.resolve(__dirname, "packages/surfguard/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
@@ -617,6 +617,14 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
   },
   {
+    find: /^@blazetrails\/addressable$/,
+    replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  },
+  {
+    find: /^@blazetrails\/geared-pagination$/,
+    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/index.ts"),
+  },
+  {
     find: /^@blazetrails\/jwt$/,
     replacement: path.resolve(__dirname, "packages/jwt/lib/jwt.ts"),
   },
@@ -643,14 +651,6 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/autolink$/,
     replacement: path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
-  },
-  {
-    find: /^@blazetrails\/addressable$/,
-    replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
-  },
-  {
-    find: /^@blazetrails\/geared-pagination$/,
-    replacement: path.resolve(__dirname, "packages/geared-pagination/lib/geared-pagination.ts"),
   },
   {
     find: /^@blazetrails\/surfguard$/,

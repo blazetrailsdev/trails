@@ -1,6 +1,5 @@
 import type { Page } from "@blazetrails/geared-pagination";
 import type { Parameters } from "@blazetrails/actionpack";
-import { Controller as GearedPagination } from "@blazetrails/geared-pagination";
 import { ApplicationController } from "./application-controller.ts";
 import { Current } from "../models/current.ts";
 import type { Account } from "../models/account.ts";
@@ -19,7 +18,7 @@ export class AccountsController extends ApplicationController {
   async edit(): Promise<void> {
     const users = User.visibleTo(Current.user!).ordered();
     this.administrators = users.administrator();
-    GearedPagination.setPageAndExtractPortionFrom.call(this, users.member(), { perPage: 500 });
+    this.setPageAndExtractPortionFrom(users.member(), { perPage: 500 });
   }
 
   async update(): Promise<void> {
