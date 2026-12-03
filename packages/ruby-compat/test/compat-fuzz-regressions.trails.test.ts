@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { stderr } from "../lib/process-adapter.js";
 import { capitalize, swapcase } from "../lib/string/case-mapping.js";
 import { succ } from "../lib/string/succ.js";
 import { trTrans } from "../lib/string/tr.js";
@@ -101,5 +102,24 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
 
   it("Regexp.escape escapes \\v, \\f and \\r", () => {
     expect(regexpEscape("\v\f\r")).toBe("\\v\\f\\r");
+  });
+
+  it("titlecase reads the generated Onigmo specials", () => {
+    expect(capitalize("ᾳx", [])).toBe("ᾼx");
+    expect(capitalize("ᾲ", [])).toBe("Ὰͅ");
+    expect(capitalize("Ა", [])).toBe("ა");
+    expect(capitalize("ŉx", [])).toBe("ʼNx");
+    expect(capitalize("ß", [])).toBe("Ss");
+    expect(swapcase("ᾈ", [])).toBe("ἀΙ");
+  });
+
+  it("Integer#** with a bignum exponent warns and answers a Float", () => {
+    const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
+    try {
+      expect(rbInspect(numericPow(2, 2n ** 64n))).toBe("Infinity");
+      expect(write).toHaveBeenCalledWith("warning: in a**b, b may be too big\n");
+    } finally {
+      write.mockRestore();
+    }
   });
 });

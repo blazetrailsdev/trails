@@ -565,7 +565,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
   if (y === 0n) return 1;
   if (y === 1n) return rbBigNorm(x);
   if (!fixnumP(y)) {
-    warn("in a**b, b may be too big", { uplevel: 0 });
+    warn("warning: in a**b, b may be too big");
     d = Number(y);
   } else if (y < 0n) {
     const r = rbBigPow(x, -y);
@@ -574,7 +574,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
   } else {
     const xbits = BigInt(Math.ceil((x < 0n ? -x : x).toString(16).length / 2));
     if (xbits > BIGLEN_LIMIT || xbits * y > BIGLEN_LIMIT) {
-      warn("in a**b, b may be too big", { uplevel: 0 });
+      warn("warning: in a**b, b may be too big");
       d = Number(y);
     } else {
       return rbBigNorm(x ** y);

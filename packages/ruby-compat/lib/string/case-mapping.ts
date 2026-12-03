@@ -98,9 +98,7 @@ function titlecaseChar(c: string, flags: CaseFlags): string {
   if (code >= 0x1c90 && code <= 0x1cbf) return String.fromCodePoint(code + 0x10d0 - 0x1c90);
   const special = TITLECASE_SPECIALS.get(code);
   if (special) return String.fromCodePoint(...special);
-  const upper = c.toUpperCase();
-  const [first, ...rest] = upper;
-  return first + rest.join("").toLowerCase();
+  return c.toUpperCase();
 }
 
 /**
