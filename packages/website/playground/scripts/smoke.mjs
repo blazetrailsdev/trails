@@ -180,9 +180,17 @@ try {
 
   const consoleHas = (text) =>
     page.locator("#console", { hasText: text }).waitFor({ timeout: 30_000 });
+  const answered = (input, result) =>
+    page
+      .locator(`#console .input[data-text=${JSON.stringify(`› ${input}`)}]`)
+      .last()
+      .locator("xpath=following-sibling::div[contains(@class, 'result')]")
+      .first()
+      .filter({ hasText: result })
+      .waitFor({ timeout: 30_000 });
   await page.locator("#repl-input").fill("await Post.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Post\.count\(\)\s[\s\S]*\b7\b/);
+  await answered("await Post.count()", /^7$/);
   console.log("the console ran a query against the app's models");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
@@ -378,7 +386,7 @@ try {
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
   await page.locator("#repl-input").fill("await Tag.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Tag\.count\(\)\s[\s\S]*\b0\b/);
+  await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
   await page.locator("#example").selectOption("bookshelf");
@@ -397,7 +405,7 @@ try {
     await page.locator("#clear").click();
     await page.locator("#repl-input").fill(code);
     await page.locator("#repl-input").press("Enter");
-    await consoleHas(answer);
+    await answered(code, answer);
   };
   await repl(
     `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'sqlar row: ' || COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse' AND CAST(data AS TEXT) LIKE '%Edited posts%'")`,
@@ -415,8 +423,8 @@ try {
   await page.locator("#reset-db").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
-  await repl("await Post.count()", /FROM "posts"\s*6\b/);
-  await repl("await Tag.count()", /FROM "tags"\s*0\b/);
+  await repl("await Post.count()", /^6$/);
+  await repl("await Tag.count()", /^0$/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
   const answering = (...values) => {
@@ -439,13 +447,13 @@ try {
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));
     await see("h1", "Forked posts");
-    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /›/);
-    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /./);
+    await repl("await Post.count()", /^7$/);
     answering("Full fork");
     await reloading(() => page.locator("#fork-app").click());
     await running();
     await see("h1", "Forked posts");
-    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    await repl("await Post.count()", /^7$/);
     console.log("a fork of a new app keeps its edit and its rows");
     await reloading(() => page.locator("#example").selectOption(parent));
     await running();
@@ -551,7 +559,7 @@ try {
       await reloading(() => page.reload());
       await running();
       await see("h1", heading);
-      await repl("await Post.count()", new RegExp(`FROM "posts"\\s*${posts}\\b`));
+      await repl("await Post.count()", new RegExp(`^${posts}$`));
       if ((await legacyLeft()).some((v) => v !== null))
         throw new Error("the legacy files or database were kept");
     };
@@ -566,8 +574,8 @@ try {
     await moved("Edited posts, moved", 6);
     console.log("old localStorage files and an old sql.js database move into the image once");
     await legacyFiles("Edited posts, files only");
-    await repl("await (await Post.find(6)).destroy()", /›/);
-    await repl("await Post.count()", /FROM "posts"\s*5\b/);
+    await repl("await (await Post.find(6)).destroy()", /./);
+    await repl("await Post.count()", /^5$/);
     await moved("Edited posts, files only", 5);
     console.log("old files alone replace the image's files and keep its rows");
     await legacyDb(sqljsDb);
