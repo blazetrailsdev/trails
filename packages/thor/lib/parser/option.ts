@@ -1,19 +1,17 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { hasKey, Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  ArgumentError,
-  capitalize,
-  hasKey,
-  isEmpty,
-  isSymbol,
   rbCNumeric,
-  rbFArray,
   rbInspect,
   rbObjAsString,
   rbObjClassname,
-  rbObjIsKindOf,
   rtest,
-  symbolToS,
-  Hash,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { deprecationWarning } from "../base.js";
 import { Argument, type ArgumentOptions } from "./argument.js";
 

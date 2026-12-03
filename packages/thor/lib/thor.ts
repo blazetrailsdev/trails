@@ -1,37 +1,29 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { aryDelete, arySlice, each, rbFArray, sort } from "@blazetrails/ruby-compat/array";
+import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
+import { eachPair, mergeBang, Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
+import {
+  include,
+  constSet,
+  isModuleIncluded,
+  rbClearMethodCache,
+} from "@blazetrails/ruby-compat/include";
+import { puts, STDOUT } from "@blazetrails/ruby-compat/io";
 import {
   kebabCase,
-  ArgumentError,
-  aryDelete,
-  arySlice,
-  cmp,
-  eachPair,
-  each,
-  include,
-  mergeBang,
-  puts,
-  Range,
-  rbCmpint,
-  rbFArray,
-  rbFCaller,
   rbFSend,
   rbInspect,
   rbObjAsString,
   rbObjRespondTo,
-  constSet,
   rbSetClassPathString,
   rtest,
-  sort,
-  stringSplit,
   toS,
-  STDOUT,
-  rbGvGet,
-  rbGvSet,
-  Hash,
-  hashDelete,
-  isModuleIncluded,
   TopLevel,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { rbGvGet, rbGvSet } from "@blazetrails/ruby-compat/variable";
 import { Base, type BaseClass, type BaseConfig, HELP_MAPPINGS, type Relations } from "./base.js";
 import type { Invocation } from "./invocation.js";
 import type { Shell } from "./shell.js";

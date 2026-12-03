@@ -1,13 +1,9 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import {
-  ArgumentError,
-  RuntimeError,
-  kernelCatch,
-  kernelThrow,
-  stringSplit,
-  toI,
-  toF,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { toI, toF } from "@blazetrails/ruby-compat/numeric";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";

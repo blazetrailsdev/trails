@@ -2,13 +2,14 @@ import path from "path-browserify";
 import * as yaml from "yaml";
 import {
   fsAdapterConfig,
-  osAdapterConfig,
-  registerOsAdapter,
   registerFsAdapter,
-  registerProcessAdapter,
   type PathAdapter,
+} from "@blazetrails/ruby-compat/fs-adapter";
+import { osAdapterConfig, registerOsAdapter } from "@blazetrails/ruby-compat/os-adapter";
+import {
+  registerProcessAdapter,
   type ProcessAdapter,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/process-adapter";
 import { registerPsychAdapter } from "@blazetrails/ruby-compat/psych-adapter";
 import type { VirtualFs } from "./vfs.ts";
 

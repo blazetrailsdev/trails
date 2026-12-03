@@ -1,4 +1,4 @@
-import { fixMod } from "@blazetrails/ruby-compat";
+import { fixMod } from "@blazetrails/ruby-compat/numeric";
 import { Chronic } from "./namespaces.js";
 import type { MiniDate } from "./mini-date.js";
 

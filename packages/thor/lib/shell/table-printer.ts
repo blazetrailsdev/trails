@@ -1,17 +1,12 @@
-import {
-  arySlice,
-  cmp,
-  format,
-  max,
-  puts,
-  rbCNumeric,
-  rbEqual,
-  rbObjAsString as toS,
-  rbObjIsKindOf,
-  rtest,
-  strlen,
-  type StdStream,
-} from "@blazetrails/ruby-compat";
+import { arySlice } from "@blazetrails/ruby-compat/array";
+import { cmp, max } from "@blazetrails/ruby-compat/comparable";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { puts } from "@blazetrails/ruby-compat/io";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { rbCNumeric, rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
+import type { StdStream } from "@blazetrails/ruby-compat/process-adapter";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { strlen } from "@blazetrails/ruby-compat/string/support";
 import { ColumnPrinter, type ColumnPrinterOptions } from "./column-printer.js";
 import * as Terminal from "./terminal.js";
 

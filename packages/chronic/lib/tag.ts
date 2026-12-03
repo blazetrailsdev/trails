@@ -1,5 +1,5 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import { Hash } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Chronic } from "./namespaces.js";
 import type { Token } from "./token.js";
 

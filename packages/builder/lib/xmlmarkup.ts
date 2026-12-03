@@ -1,4 +1,5 @@
-import { isSymbol, rbObjAsString, symbolToS } from "@blazetrails/ruby-compat";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { IllegalBlockError, type Target, XmlBase } from "./xmlbase.js";
 
 function lshift(target: Target, text: string): Target {

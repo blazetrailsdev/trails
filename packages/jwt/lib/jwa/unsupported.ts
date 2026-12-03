@@ -1,4 +1,4 @@
-import { extend } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
 import { JWA as JWTJWASeat } from "../namespaces.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 

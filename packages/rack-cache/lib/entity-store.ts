@@ -1,20 +1,14 @@
-import {
-  Digest,
-  Errno,
-  File,
-  FileUtils,
-  Process,
-  StringIO,
-  Thread,
-  type Generic,
-  camelized,
-  each,
-  extend,
-  rbClassNewInstance,
-  rbDeclareIvar,
-  rbObjId,
-  rbObjRespondTo,
-} from "@blazetrails/ruby-compat";
+import { each } from "@blazetrails/ruby-compat/array";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { extend, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { camelized, rbDeclareIvar, rbObjId, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import type { Generic } from "@blazetrails/ruby-compat/uri";
 import { Utils } from "@blazetrails/rack";
 import type { Client as DalliClient } from "memjs";
 
