@@ -173,8 +173,8 @@ export function apiComparePackageRoots(): PackageRoots[] {
     return {
       dir,
       srcDir: packageSrcDir(pkg),
-      distDir: path.join(ROOT_DIR, "packages", dir, "dist"),
-      configPath: path.join(ROOT_DIR, "packages", dir, "tsconfig.json"),
+      distDir: path.join(packageRootDir(pkg), "dist"),
+      configPath: path.join(packageRootDir(pkg), "tsconfig.json"),
     };
   });
 }
@@ -184,7 +184,22 @@ export const PACKAGE_SRC_ROOT_OVERRIDES: Record<string, string> = {
   "activerecord-test-support": "test/support",
 };
 
+/**
+ * A Rails application ported as an example app: its TS tree sits under
+ * `examples/<app>`, mirroring the vendored app's `app/` directory.
+ */
+export const APP_PACKAGE_ROOTS: Record<string, string> = {
+  campfire: "examples/campfire",
+};
+
+export function packageRootDir(pkg: string): string {
+  const app = APP_PACKAGE_ROOTS[pkg];
+  if (app) return path.join(ROOT_DIR, app);
+  return path.join(ROOT_DIR, "packages", PACKAGE_DIR_OVERRIDES[pkg] ?? pkg);
+}
+
 export function packageSrcDir(pkg: string): string {
+  if (APP_PACKAGE_ROOTS[pkg]) return path.join(packageRootDir(pkg), "app");
   const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
   const root = PACKAGE_SRC_ROOT_OVERRIDES[pkg];
   if (root) return path.join(ROOT_DIR, "packages", dirName, root);

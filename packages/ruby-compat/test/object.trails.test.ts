@@ -945,6 +945,28 @@ describe("rbModDefineMethod", () => {
     expect(new Child().greet()).toBe("child:parent");
   });
 
+  it("replaces an included module's method, whose super reaches that module", () => {
+    class Parent {
+      greet(): string {
+        return "parent";
+      }
+    }
+    class Child extends Parent {}
+    const Greeting = {
+      greet(this: object): string {
+        return `module:${rbCallSuper(this, Greeting.greet) as string}`;
+      },
+    };
+    include(Child, Greeting);
+    const define = () =>
+      rbModDefineMethod(Child, "greet", function greet(this: object): unknown {
+        return `child:${rbCallSuper(this, greet) as string}`;
+      });
+    define();
+    define();
+    expect(new Child().greet()).toBe("child:module:parent");
+  });
+
   it("defines an instance method on the class, which method_defined? sees without its ancestors", () => {
     class Parent {}
     class Child extends Parent {}
