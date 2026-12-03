@@ -2253,11 +2253,14 @@ function rbObjAlloc(obj: object, proto: object | null): object {
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
-/** @perf 38% — PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 3x — PERMANENT */
+/** @perf 1.9x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.keys(obj);
   if (keys.length !== Reflect.ownKeys(obj).length) return null;
@@ -2275,26 +2278,26 @@ function _plainDataClone(obj: object): object | null {
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && _lookupSetter.call(proto, key) !== undefined) {
-      _defineDataField(alloc, key, values[i]);
+      Object.defineProperty(alloc, key, {
+        value: values[i],
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
     } else {
       try {
         alloc[key] = values[i];
       } catch {
-        _defineDataField(alloc, key, values[i]);
+        Object.defineProperty(alloc, key, {
+          value: values[i],
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       }
     }
   }
   return alloc;
-}
-
-/** @perf 38% — PERMANENT */
-function _defineDataField(alloc: object, key: string, value: unknown): void {
-  Object.defineProperty(alloc, key, {
-    value,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
 }
 
 function copiedDescriptors(

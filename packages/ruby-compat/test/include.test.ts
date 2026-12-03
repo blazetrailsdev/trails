@@ -1829,6 +1829,21 @@ describe("rbObjClone", () => {
     expect(clone.ivar).toBe(2);
   });
 
+  it("reads an own field of a misses-only Proxy receiver as its stored value", () => {
+    class Host {
+      ivar = 1;
+    }
+    const proxy = new Proxy(new Host(), {
+      get(target, name, receiver) {
+        if (typeof name === "symbol" || name in target) return Reflect.get(target, name, receiver);
+        return `missing ${name}`;
+      },
+    });
+    const clone = rbObjClone(proxy);
+    expect(Object.getOwnPropertyDescriptor(clone, "ivar")?.value).toBe(1);
+    expect(clone).toBeInstanceOf(Host);
+  });
+
   it("does not invoke a prototype setter for a copied key", () => {
     let calls = 0;
     class Host {
