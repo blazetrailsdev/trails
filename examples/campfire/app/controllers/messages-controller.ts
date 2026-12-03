@@ -1,6 +1,6 @@
-import { include, isPresent, excluding } from "@blazetrails/activesupport";
+import { include, isPresent, stripThenable } from "@blazetrails/activesupport";
 import type { Parameters } from "@blazetrails/actionpack";
-import { RecordNotFound } from "@blazetrails/activerecord";
+import { RecordNotFound, type Relation } from "@blazetrails/activerecord";
 import { SetCurrent } from "@blazetrails/activestorage";
 import { ApplicationController } from "./application-controller.ts";
 import { RoomScoped } from "./concerns/room-scoped.ts";
@@ -124,23 +124,22 @@ export class MessagesController extends ApplicationController {
   }
 
   private async deliverWebhooksToBots(): Promise<void> {
-    for (const bot of excluding(
-      await (await this.botsEligibleForWebhook()).toArray(),
-      await this.message.creator,
-    )) {
+    for (const bot of await (await this.botsEligibleForWebhook())
+      .excluding(await this.message.creator)
+      .toArray()) {
       await bot.deliverWebhookLater(this.message);
     }
   }
 
-  private async botsEligibleForWebhook(): Promise<{ toArray(): Promise<User[]> }> {
-    return this.room.isDirect()
-      ? (
-          this.room.users as unknown as { activeBots(): { toArray(): Promise<User[]> } }
-        ).activeBots()
-      : (
-          (await this.message.mentionees()) as unknown as {
-            activeBots(): { toArray(): Promise<User[]> };
-          }
-        ).activeBots();
+  private async botsEligibleForWebhook(): Promise<Omit<Relation<User, boolean>, "then">> {
+    return stripThenable(
+      this.room.isDirect()
+        ? (this.room.users as unknown as { activeBots(): Relation<User, boolean> }).activeBots()
+        : (
+            (await this.message.mentionees()) as unknown as {
+              activeBots(): Relation<User, boolean>;
+            }
+          ).activeBots(),
+    );
   }
 }

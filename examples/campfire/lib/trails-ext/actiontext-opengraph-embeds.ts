@@ -119,7 +119,7 @@ export class OpengraphEmbed {
   }
 
   toPartialPath(): string {
-    return "action_text/attachables/opengraph_embed";
+    return "action-text/attachables/opengraph-embed";
   }
 }
 
