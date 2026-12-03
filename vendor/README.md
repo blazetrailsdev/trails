@@ -301,8 +301,9 @@ bump inside a line moves only `TINY` / `PRE`.
      `Gemfile.lock:<line> requires <gem> (<requirement>)` for a requirement
      line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
      (rails-comparison, since it needs the fetched tree) fails on one whose
-     line is not that entry, naming the line that is. Only the reason a
-     version was chosen is still re-read by hand. The
+     line is not that entry, naming the line that is. Still re-read by hand:
+     the reason a version was chosen, and which gem a requirement line sits
+     under. The
      `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,

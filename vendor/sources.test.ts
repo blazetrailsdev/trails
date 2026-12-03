@@ -90,7 +90,7 @@ describe("vendor/sources.ts", () => {
 
   it("declares the rack-test source, enrolled in both api-compare and test-compare", () => {
     // actionpack declares `add_dependency "rack-test", ">= 0.6.3"`
-    // (vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41); and
+    // (vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41).
     // vendor/rails/v8.0.5.2/Gemfile.lock:453 resolves rack-test (2.2.0).
     const rackTest = SOURCES.find((s) => s.name === "rack-test");
     expect(rackTest).toBeDefined();

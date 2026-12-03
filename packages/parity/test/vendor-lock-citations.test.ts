@@ -17,7 +17,7 @@ const LOCK = [
 ].join("\n");
 
 describe("Gemfile.lock citations", () => {
-  it("every citation in vendor/ names the line that carries its entry", async () => {
+  it("every citation in vendor/sources.ts names the line that resolves its gem", async () => {
     const lock = await readFile(join(vendoredRoot("rails"), "Gemfile.lock"), "utf8");
     let count = 0;
     const found: string[] = [];
@@ -67,7 +67,7 @@ describe("Gemfile.lock citations", () => {
   });
 
   it("flags a stale requirement line", () => {
-    const text = `// ${RAILS_LOCK}:5 requires rack (>= 3)\n// ${RAILS_LOCK}:4 requires\n// rack (>= 3)\n`;
+    const text = `// ${RAILS_LOCK}:5 requires rack (>= 3)\n// ${RAILS_LOCK}:4 requires\n// rack (>=\n// 3)\n`;
     expect(lockCitationCount(text)).toBe(2);
     expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
       'vendor/sources.ts:2 cites Gemfile.lock:4 for rack (>= 3); Gemfile.lock:5 is "rack (>= 3)"',

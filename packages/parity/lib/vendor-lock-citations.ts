@@ -23,7 +23,7 @@ export function unresolvedLockCitations(path: string, text: string, lock: string
   const found: string[] = [];
   for (const match of text.matchAll(CITATION)) {
     const [, cited, verb, gem, rawVersion] = match;
-    const version = rawVersion.replace(/\s+/g, " ");
+    const version = rawVersion.replace(/(?:\s|\/\/)+/g, " ");
     const indent = INDENT[verb as keyof typeof INDENT];
     const entry = `${indent}${gem} (${version})`;
     if (lockLines[Number(cited) - 1] === entry) continue;
