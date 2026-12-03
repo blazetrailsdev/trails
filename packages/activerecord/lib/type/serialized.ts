@@ -129,11 +129,7 @@ export function loadSerializedAttributes(
   return _loadSerializedAttributes(record, attributeTypes, seen ?? new Set());
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- * @perf 20x — PERMANENT
- */
+/** @perf 20x — PERMANENT */
 export const _asyncCapableTypes = new WeakMap<object, boolean>();
 
 /** @perf 20x — PERMANENT */
