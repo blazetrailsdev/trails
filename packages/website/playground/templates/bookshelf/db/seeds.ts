@@ -443,10 +443,10 @@ const shelves: [reader: string, book: string, shelf: string][] = [
 const genres = new Map<string, Genre>();
 const tags = new Map<string, Tag>();
 for (const [name, born, died, books] of catalog) {
-  const author = await Author.create({ name, born, died });
+  const author = await Author.createBang({ name, born, died });
   for (const [title, published_year, gutenberg_id, genreName, tagNames, description] of books) {
-    if (!genres.has(genreName)) genres.set(genreName, await Genre.create({ name: genreName }));
-    const book = await author.books.create({
+    if (!genres.has(genreName)) genres.set(genreName, await Genre.createBang({ name: genreName }));
+    const book = await author.books.createBang({
       title,
       published_year,
       gutenberg_id,
@@ -454,20 +454,20 @@ for (const [name, born, died, books] of catalog) {
       genre: genres.get(genreName),
     });
     for (const tagName of tagNames) {
-      if (!tags.has(tagName)) tags.set(tagName, await Tag.create({ name: tagName }));
-      await book.taggings.create({ tag: tags.get(tagName) });
+      if (!tags.has(tagName)) tags.set(tagName, await Tag.createBang({ name: tagName }));
+      await book.taggings.createBang({ tag: tags.get(tagName) });
     }
   }
 }
 
 const byTitle = async (title: string) => Book.findByBang({ title });
 const byName = new Map<string, Reader>();
-for (const [name, bio] of readers) byName.set(name, await Reader.create({ name, bio }));
+for (const [name, bio] of readers) byName.set(name, await Reader.createBang({ name, bio }));
 for (const [reader, title, rating, body] of reviews) {
-  await (await byTitle(title)).reviews.create({ reader: byName.get(reader), rating, body });
+  await (await byTitle(title)).reviews.createBang({ reader: byName.get(reader), rating, body });
 }
 for (const [reader, title, shelf] of reviews.map(([r, t]) => [r, t, "read"]).concat(shelves)) {
-  await byName.get(reader)!.shelvings.create({ book: await byTitle(title), shelf });
+  await byName.get(reader)!.shelvings.createBang({ book: await byTitle(title), shelf });
 }
 
 console.log(`Seeded ${await Book.count()} public domain books by ${catalog.length} authors.`);

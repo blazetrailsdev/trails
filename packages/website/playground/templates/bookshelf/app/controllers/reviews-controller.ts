@@ -4,6 +4,7 @@ import { ApplicationController } from "./application-controller.ts";
 
 export class ReviewsController extends ApplicationController {
   static {
+    this.beforeAction(":_requireReader");
     this.beforeAction(":_setBook");
   }
 
@@ -22,9 +23,7 @@ export class ReviewsController extends ApplicationController {
   }
 
   async destroy(): Promise<void> {
-    const review = await this.book.reviews
-      .where({ reader_id: this.currentReader?.id })
-      .find(this.params.expect("id"));
+    const review = await this.currentReader!.reviews.find(this.params.expect("id"));
     await review.destroy();
     await this.redirectTo(this.book, { notice: "Review removed.", status: ":see_other" });
   }

@@ -326,13 +326,13 @@ try {
   await consoleHas(/› await Tag\.count\(\)\s[\s\S]*\b0\b/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
-  await page.locator("#example").selectOption("library");
+  await page.locator("#example").selectOption("bookshelf");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
-  if (await page.locator("#tree .file", { hasText: "tag.ts" }).count())
-    throw new Error("the library example shows the blog's files");
-  console.log("the library example runs with its own files and database");
+  if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
+    throw new Error("the bookshelf example shows the blog's files");
+  console.log("the bookshelf example runs with its own files and database");
   await page.locator("#example").selectOption("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");

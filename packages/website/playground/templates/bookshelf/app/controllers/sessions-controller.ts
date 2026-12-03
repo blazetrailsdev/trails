@@ -2,8 +2,6 @@ import { Reader } from "../models/reader.ts";
 import { ApplicationController } from "./application-controller.ts";
 
 export class SessionsController extends ApplicationController {
-  declare rootPath: () => string;
-
   async create(): Promise<void> {
     const reader = await Reader.findBy({ id: this.params.get("reader_id") });
     await this.session.set("reader_id", reader?.id ?? null);

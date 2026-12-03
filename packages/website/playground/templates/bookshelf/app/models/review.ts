@@ -1,5 +1,4 @@
 import { ApplicationRecord } from "./application-record.ts";
-import type { Book } from "./book.ts";
 
 export class Review extends ApplicationRecord {
   static {
@@ -16,8 +15,12 @@ export class Review extends ApplicationRecord {
     this.validates("reader_id", {
       uniqueness: { scope: "book_id", message: "has already reviewed this book" },
     });
-    this.afterSave(async (review: Review) => ((await review.book) as Book).refreshRating());
-    this.afterDestroy(async (review: Review) => ((await review.book) as Book).refreshRating());
+    this.afterSave(":_refreshBookRating");
+    this.afterDestroy(":_refreshBookRating");
+  }
+
+  private async _refreshBookRating(): Promise<void> {
+    await (await this.book)!.refreshRating();
   }
 
   stars(): string {

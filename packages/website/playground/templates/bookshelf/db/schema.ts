@@ -63,10 +63,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_03_000006 }, async
     t.text("body");
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
-    t.index(["book_id", "reader_id"], {
-      name: "index_reviews_on_book_id_and_reader_id",
-      unique: true,
-    });
+    t.index(["book_id", "reader_id"], { name: "index_reviews_on_book_id_and_reader_id", unique: true });
     t.index(["book_id"], { name: "index_reviews_on_book_id" });
     t.index(["reader_id"], { name: "index_reviews_on_reader_id" });
   });
@@ -78,10 +75,7 @@ await Schema.get(8).define<SQLite3Adapter>({ version: 2026_12_03_000006 }, async
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
     t.index(["book_id"], { name: "index_shelvings_on_book_id" });
-    t.index(["reader_id", "book_id"], {
-      name: "index_shelvings_on_reader_id_and_book_id",
-      unique: true,
-    });
+    t.index(["reader_id", "book_id"], { name: "index_shelvings_on_reader_id_and_book_id", unique: true });
     t.index(["reader_id"], { name: "index_shelvings_on_reader_id" });
   });
 

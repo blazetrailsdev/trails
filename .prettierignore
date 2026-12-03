@@ -91,3 +91,5 @@ scripts/ci/ar-shard-durations.json
 # `check:openapi`.
 examples/homepage/openapi.json
 examples/homepage/app/javascript/api.generated.ts
+
+packages/website/playground/templates/*/db/schema.ts

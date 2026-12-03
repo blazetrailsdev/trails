@@ -10,10 +10,13 @@ import typeCheckUrl from "virtual:trails-type-check-url";
 
 const EXAMPLE_KEY = "trails-browser:example";
 const requested = new URLSearchParams(location.search).get("example");
+const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
 const example =
   requested && requested in EXAMPLES
     ? requested
-    : (sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY) ?? "blog");
+    : savedExample && savedExample in EXAMPLES
+      ? savedExample
+      : "blog";
 const FILES_KEY = `trails-browser:${example}:files`;
 const COOKIES_KEY = `trails-browser:${example}:cookies`;
 const TMP_KEY = `trails-browser:${example}:tmp`;
