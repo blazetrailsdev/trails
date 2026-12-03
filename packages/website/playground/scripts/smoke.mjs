@@ -420,9 +420,11 @@ try {
   await second
     .locator("#status", { hasText: /^Running$/ })
     .waitFor({ state: "attached", timeout: 120_000 });
-  const opfs = !/has no OPFS/.test(await page.locator("#console").innerText());
-  if (opfs && !/holds this app's database/.test(await second.locator("#console").innerText())) {
-    throw new Error("a second page on the app did not report running on the holder's copy");
+  const storage = (p) => p.evaluate(() => document.body.dataset.storage);
+  if ((await storage(page)) === "opfs" && (await storage(second)) !== "holder") {
+    throw new Error(
+      `a second page on the app ran on ${await storage(second)}, not the holder's copy`,
+    );
   }
   await second.close();
   console.log("a second page on the same app boots on the holder's copy");
@@ -437,7 +439,7 @@ try {
     .locator("#status", { hasText: /^Running$/ })
     .waitFor({ state: "attached", timeout: 120_000 });
   await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
-  if (!/has no OPFS/.test(await bare.locator("#console").innerText())) {
+  if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
     throw new Error("a browser without OPFS did not report the in-memory fallback");
   }
   await noOpfs.close();

@@ -737,7 +737,7 @@ addEventListener("message", (event: MessageEvent) => {
   switch (data.type) {
     case "runtime:waiting":
       runtime.contentWindow!.postMessage(
-        { type: "host:files", files: { ...tmp, ...files }, db, app: example, cookies },
+        { type: "host:files", files: { ...tmp, ...files }, db, app: example, owner, cookies },
         location.origin,
       );
       break;
@@ -754,15 +754,18 @@ addEventListener("message", (event: MessageEvent) => {
       saveDb(data.bytes!);
       break;
     case "storage":
+      document.body.dataset.storage = data.storage;
       if (data.storage === "memory") {
         log(
           "warn",
           "This browser has no OPFS: the database cannot be saved in place, so it runs in memory.",
         );
-      } else if (data.storage !== "opfs") {
+      } else if (data.storage === "holder" && owner) {
+        log("warn", "Another tab holds this app's database. This tab runs on its copy in memory.");
+      } else if (data.storage === "starter" && owner) {
         log(
           "warn",
-          "Another tab holds this app's database. This tab runs on a copy in memory, and nothing you change here is saved.",
+          "Another tab holds this app's database and did not answer. This tab runs on the starter database in memory.",
         );
       }
       break;

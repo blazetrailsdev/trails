@@ -4,6 +4,7 @@ import sqlite3InitModule, {
   type SAHPoolUtil,
   type SqlValue,
 } from "@sqlite.org/sqlite-wasm";
+import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
 const FILE = "/browser.db";
 
@@ -21,7 +22,14 @@ export type Request =
   | { op: "rows"; table: string; limit: number }
   | { op: "export" };
 
-const sqlite3 = await sqlite3InitModule();
+let queue: Promise<unknown> = (
+  sqlite3InitModule as (options: {
+    locateFile: () => string;
+  }) => ReturnType<typeof sqlite3InitModule>
+)({ locateFile: () => wasmUrl }).then((module) => {
+  sqlite3 = module;
+});
+let sqlite3!: Awaited<ReturnType<typeof sqlite3InitModule>>;
 let pool: SAHPoolUtil | null = null;
 let db: Database | null = null;
 const statements = new Map<number, PreparedStatement>();
@@ -73,12 +81,23 @@ async function installPool(app: string): Promise<SAHPoolUtil> {
 async function open(app: string, bytes: Uint8Array | null): Promise<void> {
   pool = await installPool(app);
   if (bytes) await pool.importDb(FILE, bytes);
+  else pool.unlink(FILE);
   db = new pool.OpfsSAHPoolDb(FILE);
-  const channel = new BroadcastChannel(channelName(app));
+  channel = new BroadcastChannel(channelName(app));
   channel.onmessage = (event: MessageEvent) => {
-    if (event.data?.type === "ask")
-      channel.postMessage({ type: "bytes", bytes: pool!.exportFile(FILE) });
+    if (event.data?.type !== "ask") return;
+    asked = true;
+    answer();
   };
+}
+
+let channel: BroadcastChannel | null = null;
+let asked = false;
+
+function answer(): void {
+  if (!asked || !sqlite3.capi.sqlite3_get_autocommit(db!)) return;
+  asked = false;
+  channel!.postMessage({ type: "bytes", bytes: pool!.exportFile(FILE) });
 }
 
 async function perform(request: Request): Promise<unknown> {
@@ -101,8 +120,10 @@ async function perform(request: Request): Promise<unknown> {
       return nextStatement;
     case "execute":
       return execute(statements.get(request.stmt)!, request.params, request.shape);
-    case "columns":
-      return statements.get(request.stmt)!.getColumnNames();
+    case "columns": {
+      const stmt = statements.get(request.stmt)!;
+      return stmt.columnCount ? stmt.getColumnNames() : [];
+    }
     case "finalize":
       statements.get(request.stmt)?.finalize();
       statements.delete(request.stmt);
@@ -133,8 +154,15 @@ async function perform(request: Request): Promise<unknown> {
 
 addEventListener("message", (event: MessageEvent<{ id: number; request: Request }>) => {
   const { id, request } = event.data;
-  perform(request).then(
+  const run = queue.then(() => perform(request));
+  queue = run.then(answer, () => answer());
+  run.then(
     (value) => postMessage({ id, value }),
-    (e: unknown) => postMessage({ id, error: e instanceof Error ? e.message : String(e) }),
+    (e: unknown) =>
+      postMessage({
+        id,
+        error: e instanceof Error ? e.message : String(e),
+        code: (e as { resultCode?: number } | null)?.resultCode,
+      }),
   );
 });

@@ -9,12 +9,18 @@ const ASK_TIMEOUT = 2000;
 function connect(worker: Worker) {
   let asked = 0;
   const answers = new Map<number, [(value: unknown) => void, (e: Error) => void]>();
-  worker.onmessage = (event: MessageEvent<{ id: number; value?: unknown; error?: string }>) => {
-    const { id, value, error } = event.data;
+  worker.onmessage = (
+    event: MessageEvent<{ id: number; value?: unknown; error?: string; code?: number }>,
+  ) => {
+    const { id, value, error, code } = event.data;
     const [resolve, reject] = answers.get(id)!;
     answers.delete(id);
     if (error === undefined) resolve(value);
-    else reject(new Error(error));
+    else if (code === undefined) reject(new Error(error));
+    else {
+      const message = `Error code ${code}: ${error.replace(/^SQLITE_\w+: (?:sqlite3 result code \d+: )?/, "")}`;
+      reject(Object.assign(new Error(message), { code: "ERR_INTERNAL_SQLITE_ERROR" }));
+    }
   };
   worker.onerror = (event) => {
     event.preventDefault();
@@ -96,22 +102,26 @@ function askHolder(app: string): Promise<Uint8Array | null> {
   }).finally(() => channel.close());
 }
 
-export async function openSqlite(app: string, starter: Uint8Array | null) {
+export async function openSqlite(app: string, starter: Uint8Array | null, owner: boolean) {
   const memory = async (bytes: Uint8Array | null, storage: Storage) => {
     const sqljs = await import("./expo-sqlite-sqljs.ts");
     sqljs.seedDatabase("browser.db", bytes);
-    return { sqlite: sqljs, storage };
+    return { sqlite: sqljs, storage, seeded: bytes !== null };
+  };
+  const fallback = async () => {
+    const held = await askHolder(app);
+    return held ? memory(held, "holder") : memory(starter, "starter");
   };
   if (typeof navigator.storage?.getDirectory !== "function") return memory(starter, "memory");
+  if (!owner) return fallback();
   const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });
   const ask = connect(worker);
   try {
     await ask({ op: "open", app, bytes: starter });
   } catch {
     worker.terminate();
-    const held = await askHolder(app);
-    return held ? memory(held, "holder") : memory(starter, "starter");
+    return fallback();
   }
   addEventListener("pagehide", () => worker.terminate());
-  return { sqlite: workerShim(ask), storage: "opfs" as Storage };
+  return { sqlite: workerShim(ask), storage: "opfs" as Storage, seeded: starter !== null };
 }

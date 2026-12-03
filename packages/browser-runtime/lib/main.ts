@@ -35,6 +35,7 @@ type HostMessage = {
   files: Record<string, string>;
   db: Uint8Array | null;
   app?: string;
+  owner?: boolean;
   cookies?: Record<string, string>;
 };
 
@@ -109,7 +110,9 @@ function load<T>(promise: Promise<T>): Promise<T> {
 
 status("Loading SQLite…");
 const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
-const { sqlite, storage } = await load(openSqlite(files.app ?? "default", files.db));
+const { sqlite, storage, seeded } = await load(
+  openSqlite(files.app ?? "default", files.db, files.owner ?? true),
+);
 post({ type: "storage", storage });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 
@@ -387,7 +390,7 @@ try {
   }
   pool.schemaReflection.clearBang();
   await pool.schemaReflection.loadAllBang(pool);
-  if (files.db === null) {
+  if (!seeded) {
     status("Seeding the database…");
     await DatabaseTasks.loadSeed();
     const bytes = await sqlite.exportDatabase("browser.db");
