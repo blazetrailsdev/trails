@@ -11,7 +11,9 @@ import {
 } from "ts-json-schema-generator";
 import { camelize } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
-import { getFs, getPath, rbFLoad, TopLevel } from "@blazetrails/ruby-compat";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { openapiClient } from "./openapi-client.js";
 
 export interface OpenapiRoute {
@@ -37,6 +39,12 @@ interface Body {
 
 interface Render {
   type: ts.Type;
+  node: ts.Node;
+}
+
+interface RawRead {
+  json: boolean;
+  type?: ts.Type;
   node: ts.Node;
 }
 
@@ -159,12 +167,20 @@ export function openapiDocument(
     const where = `${camelize(controller)}Controller#${camelize(action, false)}`;
     const method = findAction(program, controller, action);
     const sites = new Map<string, ts.Node[]>();
+    const bare = new Map<string, boolean>();
     const renders = method
-      ? findRenders(checker, method, where, warnings, sites)
+      ? findRenders(checker, method, where, warnings, sites, bare)
       : new Map<string, Render[]>();
-    const { shape: permitted, keys: bodyKeys } = method
+    const {
+      shape: permitted,
+      keys: bodyKeys,
+      required: permitRequired,
+      binary,
+    } = method
       ? findPermit(checker, method, where, warnings)
-      : { shape: undefined, keys: new Set<string>() };
+      : { shape: undefined, keys: new Set<string>(), required: false, binary: [] };
+    const scalars = new Map<string, { type: string; required: boolean }>();
+    const integers = new Set<string>();
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
     const parameters = pathParameters(route.path);
@@ -193,8 +209,27 @@ export function openapiDocument(
         };
         const type = readType(checker, read.node);
         if (type !== "string") entry.schema = { type };
-        if (read.read === "require") entry.required = true;
+        if (
+          read.read === "require" ||
+          (read.read === "fetch" && read.node.arguments.length === 1)
+        ) {
+          entry.required = true;
+        }
         query.set(read.key, entry);
+      } else if (
+        route.verb.split("|").some((verb) => verb === "POST" || verb === "PUT" || verb === "PATCH")
+      ) {
+        const prior = scalars.get(read.key);
+        const required =
+          read.read === "require" ||
+          (read.read === "fetch" && read.node.arguments.length === 1) ||
+          prior?.required === true;
+        const readAs = readType(checker, read.node);
+        if (readAs === "integer") integers.add(read.key);
+        const type = readAs === "integer" ? "number" : readAs;
+        const upload = uploadMember(checker, read.node, read.key, binary);
+        const hash = hashMember(checker, read.node, read.key, nestedRequired(checker, read.node));
+        scalars.set(read.key, { type: upload ?? hash ?? prior?.type ?? type, required });
       } else {
         warnings.push(`${where}: params read not documented (${read.key})`);
       }
@@ -204,6 +239,15 @@ export function openapiDocument(
       parameters.push({ name, in: "header", required, schema: { type: "string" } });
     }
     if (parameters.length > 0) op.parameters = parameters;
+    const located = (status: string, headers: Record<string, unknown>): Record<string, unknown> =>
+      bare.get(status) === true
+        ? {
+            headers: {
+              ...(headers.headers as Record<string, unknown> | undefined),
+              Location: { schema: { type: "string" } },
+            },
+          }
+        : headers;
     const headersFor = (at: readonly ts.Node[] | undefined): Record<string, unknown> => {
       const names = reads.responseHeaders
         .filter((header) => at === undefined || at.some((render) => precedes(header.at, render)))
@@ -215,16 +259,52 @@ export function openapiDocument(
         ),
       };
     };
-    if (permitted) {
-      const requestBody = { required: true, content: { "application/json": {} } };
+    const raw = method && !permitted && scalars.size === 0 ? findRaw(checker, method) : undefined;
+    if (permitted || scalars.size > 0) {
+      const members = [...scalars].map(
+        ([key, { type, required }]) => `${JSON.stringify(key)}${required ? "" : "?"}: ${type}`,
+      );
+      const split = permitted === undefined ? [] : topLevelMembers(permitted);
+      const text =
+        split === undefined
+          ? `(${permitted}) & { ${members.join("; ")} }`
+          : `{ ${[...split, ...members].join("; ")} }`;
+      const required = permitRequired || [...scalars.values()].some((scalar) => scalar.required);
+      const type = binary.length > 0 ? "multipart/form-data" : "application/json";
+      const requestBody = { required, content: { [type]: {} } };
       op.requestBody = requestBody;
       pending.push({
         target: requestBody,
         key: "content",
-        wrap: (schema) => ({ "application/json": { schema } }),
-        aliases: [{ alias: source(permitted, method!), text: permitted }],
+        wrap: (schema) => {
+          const properties = (schema as { properties?: Record<string, { type?: string }> })
+            .properties;
+          for (const key of integers) {
+            if (properties?.[key]?.type === "number") properties[key].type = "integer";
+          }
+          return { [type]: { schema: binaryFormat(schema, binary) } };
+        },
+        aliases: [{ alias: source(text, method!), text }],
         where,
       });
+    } else if (raw) {
+      const { json, type, node } = raw;
+      const content = json ? "application/json" : "application/octet-stream";
+      const requestBody: Record<string, unknown> = { required: false, content: { [content]: {} } };
+      op.requestBody = requestBody;
+      if (!json) {
+        requestBody.content = { [content]: { schema: { type: "string", format: "binary" } } };
+      } else if (type === undefined || UNTYPED.has(print(type, node))) {
+        warnings.push(`${where}: request body is untyped`);
+      } else {
+        pending.push({
+          target: requestBody,
+          key: "content",
+          wrap: (schema) => ({ [content]: { schema } }),
+          aliases: [body({ type, node }, print(type, node))],
+          where,
+        });
+      }
     }
     for (const [status, types] of renders) {
       const aliases: Pending["aliases"] = [];
@@ -240,7 +320,7 @@ export function openapiDocument(
       }
       responses[status] = {
         description: status,
-        ...headersFor(sites.get(status)),
+        ...located(status, headersFor(sites.get(status))),
         content: { "application/json": {} },
       };
       if (aliases.length > 0) {
@@ -249,7 +329,7 @@ export function openapiDocument(
           key: status,
           wrap: (schema) => ({
             description: status,
-            ...headersFor(sites.get(status)),
+            ...located(status, headersFor(sites.get(status))),
             content: { "application/json": { schema } },
           }),
           aliases,
@@ -257,7 +337,14 @@ export function openapiDocument(
         });
       }
     }
-    if (renders.size === 0)
+    for (const [status, location] of bare) {
+      if (status in responses) continue;
+      const headers = (
+        location ? located(status, headersFor(sites.get(status))) : headersFor(sites.get(status))
+      ).headers as Record<string, unknown> | undefined;
+      responses[status] = headers ? { description: status, headers } : { description: status };
+    }
+    if (renders.size === 0 && bare.size === 0)
       responses.default = { description: "default", ...headersFor(undefined) };
     for (const verb of route.verb.split("|")) {
       if (verb === "") continue;
@@ -456,8 +543,11 @@ function findPermit(
   method: ts.MethodDeclaration,
   where: string,
   warnings: string[],
-): { shape: string | undefined; keys: Set<string> } {
+): { shape: string | undefined; keys: Set<string>; required: boolean; binary: string[][] } {
   const keys = new Set<string>();
+  const binary: string[][] = [];
+  let required = false;
+  let reached = new Set<string>();
   const active = new Set<ts.Node>([method]);
   type Alternative = Map<string, string[]>;
   type Part = Alternative[] | undefined;
@@ -488,7 +578,11 @@ function findPermit(
       if (split === undefined) return shapes.map((one) => `(${one})`).join(" & ");
       for (const member of split) {
         const name = /^"(?:[^"\\]|\\.)*"/.exec(member)![0];
-        if (!members.has(name)) members.set(name, member);
+        if (!members.has(name) || !member.startsWith(`${name}?:`)) {
+          if (!members.has(name) || members.get(name)!.startsWith(`${name}?:`)) {
+            members.set(name, member);
+          }
+        }
       }
     }
     return `{ ${[...members.values()].join("; ")} }`;
@@ -537,7 +631,13 @@ function findPermit(
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
-      const receiver = callee.expression;
+      let receiver: ts.Expression = callee.expression;
+      if (ts.isIdentifier(receiver)) {
+        const declaration = checker.getSymbolAtLocation(receiver)?.valueDeclaration;
+        if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
+          receiver = declaration.initializer;
+        }
+      }
       const key =
         ts.isCallExpression(receiver) &&
         ts.isPropertyAccessExpression(receiver.expression) &&
@@ -552,9 +652,30 @@ function findPermit(
         return leaf(key, "Record<string, unknown>");
       }
       if (callee.name.text === "permit") {
-        const shape = paramsShape(checker, checker.getTypeAtLocation(node), node);
+        const shape = paramsShape(
+          checker,
+          checker.getTypeAtLocation(node),
+          node,
+          key === undefined ? [] : [key],
+          binary,
+        );
         if (shape !== undefined) {
           if (key !== undefined) keys.add(key);
+          required ||= key !== undefined;
+          const fetched = new Set([
+            ...reached,
+            ...nestedRequired(checker, node),
+            ...(key !== undefined && ts.isCallExpression(receiver)
+              ? nestedRequired(checker, receiver)
+              : []),
+          ]);
+          let marked = shape;
+          for (const name of fetched) {
+            const optional = `${JSON.stringify(name)}?:`;
+            if (!marked.includes(optional)) continue;
+            marked = marked.replace(optional, `${JSON.stringify(name)}:`);
+            required = true;
+          }
           for (const arg of key === undefined ? node.arguments : []) {
             if (ts.isStringLiteralLike(arg)) keys.add(arg.text);
             if (!ts.isObjectLiteralExpression(arg)) continue;
@@ -563,7 +684,7 @@ function findPermit(
                 keys.add(prop.name.getText().replace(/^["']|["']$/g, ""));
             }
           }
-          return leaf(key, shape);
+          return leaf(key, marked);
         }
       }
       const helper =
@@ -572,7 +693,10 @@ function findPermit(
           : undefined;
       if (helper && ts.isMethodDeclaration(helper) && helper.body && !active.has(helper)) {
         active.add(helper);
+        const outer = reached;
+        reached = new Set([...outer, ...nestedRequired(checker, node)]);
         const part = visit(helper.body);
+        reached = outer;
         active.delete(helper);
         return part;
       }
@@ -588,6 +712,8 @@ function findPermit(
   return {
     shape: shapes.length <= 1 ? shapes[0] : shapes.map((shape) => `(${shape})`).join(" | "),
     keys,
+    required,
+    binary,
   };
 }
 
@@ -616,14 +742,20 @@ function topLevelMembers(shape: string): string[] | undefined {
   return members.every((member) => member.startsWith('"')) ? members : undefined;
 }
 
-function paramsShape(checker: ts.TypeChecker, type: ts.Type, node: ts.Node): string | undefined {
+function paramsShape(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Node,
+  path: string[] = [],
+  binary: string[][] = [],
+): string | undefined {
   if (checker.isArrayType(type)) {
     const element = checker.getTypeArguments(type as ts.TypeReference)[0];
-    const inner = paramsShape(checker, element, node);
+    const inner = paramsShape(checker, element, node, [...path, "[]"], binary);
     return inner === undefined ? undefined : `(${inner})[]`;
   }
   if (type.isUnion()) {
-    const arms = type.types.map((arm) => paramsShape(checker, arm, node));
+    const arms = type.types.map((arm) => paramsShape(checker, arm, node, path, binary));
     return arms.some((arm) => arm === undefined) ? undefined : arms.join(" | ");
   }
   if (type.symbol?.name !== "Parameters" || !(type.flags & ts.TypeFlags.Object)) return undefined;
@@ -631,12 +763,236 @@ function paramsShape(checker: ts.TypeChecker, type: ts.Type, node: ts.Node): str
   if (!shape) return undefined;
   const members = shape.getProperties().map((prop) => {
     const propType = checker.getTypeOfSymbol(prop);
+    const at = [...path, prop.name];
     const text =
-      paramsShape(checker, propType, node) ?? checker.typeToString(propType, node, SCOPED);
-    const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
-    return `${JSON.stringify(prop.name)}${optional}: ${text}`;
+      paramsShape(checker, propType, node, at, binary) ??
+      uploadShape(checker, propType, at, binary) ??
+      checker.typeToString(propType, node, SCOPED);
+    return `${JSON.stringify(prop.name)}?: ${text}`;
   });
   return `{ ${members.join("; ")} }`;
+}
+
+function uploadMember(
+  checker: ts.TypeChecker,
+  read: ts.CallExpression,
+  key: string,
+  binary: string[][],
+): string | undefined {
+  if (!ts.isPropertyAccessExpression(read.expression)) return undefined;
+  const params = checker.getTypeAtLocation(read.expression.expression);
+  if (params.symbol?.name !== "Parameters" || !(params.flags & ts.TypeFlags.Object)) {
+    return undefined;
+  }
+  const [shape] = checker.getTypeArguments(params as ts.TypeReference);
+  const prop = shape?.getProperty(key);
+  return prop ? uploadShape(checker, checker.getTypeOfSymbol(prop), [key], binary) : undefined;
+}
+
+function hashMember(
+  checker: ts.TypeChecker,
+  read: ts.CallExpression,
+  key: string,
+  required: ReadonlySet<string>,
+): string | undefined {
+  if (!ts.isPropertyAccessExpression(read.expression)) return undefined;
+  const params = checker.getTypeAtLocation(read.expression.expression);
+  if (params.symbol?.name !== "Parameters" || !(params.flags & ts.TypeFlags.Object)) {
+    return undefined;
+  }
+  const [shape] = checker.getTypeArguments(params as ts.TypeReference);
+  const prop = shape?.getProperty(key);
+  if (!prop) return undefined;
+  const type = checker.getTypeOfSymbol(prop);
+  return optionalMembers(checker, type, read, required) ?? checker.typeToString(type, read, SCOPED);
+}
+
+function nestedRequired(checker: ts.TypeChecker, read: ts.CallExpression): Set<string> {
+  const required = new Set<string>();
+  const inner = (receiver: ts.Node): void => {
+    const access = receiver.parent;
+    if (!ts.isPropertyAccessExpression(access) || access.expression !== receiver) return;
+    const call = access.parent;
+    if (!ts.isCallExpression(call) || call.expression !== access) return;
+    const [key] = call.arguments;
+    if (key === undefined || !ts.isStringLiteralLike(key)) return;
+    const name = access.name.text;
+    if (name === "require" || (name === "fetch" && call.arguments.length === 1)) {
+      required.add(key.text);
+    }
+  };
+  inner(read);
+  const declaration = read.parent;
+  if (ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name)) {
+    const binding = checker.getSymbolAtLocation(declaration.name);
+    let scope: ts.Node = declaration;
+    while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isIdentifier(node) &&
+        node !== declaration.name &&
+        checker.getSymbolAtLocation(node) === binding
+      ) {
+        inner(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(scope);
+  }
+  return required;
+}
+
+function findRaw(checker: ts.TypeChecker, method: ts.MethodDeclaration): RawRead | undefined {
+  const helpers = new Set<ts.MethodDeclaration>([method]);
+  let found: RawRead | undefined;
+  const visit = (node: ts.Node): void => {
+    if (found !== undefined || (ts.isFunctionLike(node) && !ts.isArrowFunction(node))) return;
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      (node.name.text === "body" || node.name.text === "rawPost") &&
+      (ts.isIdentifier(node.expression)
+        ? node.expression
+        : ts.isPropertyAccessExpression(node.expression)
+          ? node.expression.name
+          : undefined
+      )?.text === "request"
+    ) {
+      found = rawRead(checker, node);
+      return;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      const helper = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
+      if (helper && ts.isMethodDeclaration(helper) && helper.body && !helpers.has(helper)) {
+        helpers.add(helper);
+        ts.forEachChild(helper.body, visit);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (method.body) ts.forEachChild(method.body, visit);
+  return found;
+}
+
+function rawRead(checker: ts.TypeChecker, read: ts.Node, depth = 0): RawRead {
+  let node: ts.Node = read;
+  while (node.parent && !ts.isStatement(node.parent)) {
+    node = node.parent;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "parse" &&
+      checker.getSymbolAtLocation(node.expression.expression)?.name === "JSON" &&
+      node.arguments[0] !== undefined &&
+      node.arguments[0].pos <= read.pos &&
+      read.end <= node.arguments[0].end
+    ) {
+      let parsed: ts.Node = node;
+      while (ts.isParenthesizedExpression(parsed.parent)) parsed = parsed.parent;
+      const outer = parsed.parent;
+      const declared =
+        ts.isAsExpression(outer) || ts.isSatisfiesExpression(outer)
+          ? outer.type
+          : ts.isVariableDeclaration(outer)
+            ? outer.type
+            : undefined;
+      if (declared === undefined) return { json: true, node };
+      const type = checker.getTypeFromTypeNode(declared);
+      return type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)
+        ? { json: true, node }
+        : { json: true, type, node: declared };
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && depth < 4) {
+      const name = node.name;
+      const binding = checker.getSymbolAtLocation(name);
+      let scope: ts.Node = node;
+      while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
+      let found: RawRead | undefined = undefined;
+      const visit = (inner: ts.Node): void => {
+        if (found?.json) return;
+        if (
+          ts.isIdentifier(inner) &&
+          inner !== name &&
+          checker.getSymbolAtLocation(inner) === binding
+        ) {
+          const use = rawRead(checker, inner, depth + 1);
+          if (use?.json) found = use;
+        }
+        ts.forEachChild(inner, visit);
+      };
+      visit(scope);
+      if (found) return found;
+    }
+  }
+  return { json: false, node: read };
+}
+
+function uploadShape(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  path: string[],
+  binary: string[][],
+): string | undefined {
+  const arms = type.isUnion()
+    ? type.types.filter((arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+    : [type];
+  if (arms.length !== 1) return undefined;
+  const [arm] = arms;
+  if (checker.isArrayType(arm)) {
+    const element = checker.getTypeArguments(arm as ts.TypeReference)[0];
+    const inner = uploadShape(checker, element, [...path, "[]"], binary);
+    return inner === undefined ? undefined : `${inner}[]`;
+  }
+  if (arm.symbol?.name !== "UploadedFile") return undefined;
+  binary.push(path);
+  return "string";
+}
+
+function optionalMembers(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Node,
+  required: ReadonlySet<string> = new Set(),
+): string | undefined {
+  const arms = type.isUnion()
+    ? type.types.filter((arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+    : [type];
+  if (arms.length !== 1) return undefined;
+  const [arm] = arms;
+  if (
+    !(arm.flags & ts.TypeFlags.Object) ||
+    !((arm as ts.ObjectType).objectFlags & ts.ObjectFlags.Anonymous) ||
+    arm.getCallSignatures().length > 0
+  ) {
+    return undefined;
+  }
+  const props = checker.getPropertiesOfType(arm);
+  if (props.length === 0) return undefined;
+  const members = props.map((prop) => {
+    const propType = checker.getTypeOfSymbol(prop);
+    const text =
+      optionalMembers(checker, propType, node) ?? checker.typeToString(propType, node, SCOPED);
+    return `${JSON.stringify(prop.name)}${required.has(prop.name) ? "" : "?"}: ${text}`;
+  });
+  return `{ ${members.join("; ")} }`;
+}
+
+function propertyName(name: ts.PropertyName | undefined): string | undefined {
+  return name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) ? name.text : undefined;
+}
+
+function binaryFormat(schema: unknown, paths: readonly string[][]): unknown {
+  for (const path of paths) {
+    let node = schema as { properties?: Record<string, unknown>; items?: unknown } | undefined;
+    for (const key of path) {
+      node = (key === "[]" ? node?.items : node?.properties?.[key]) as typeof node;
+    }
+    if (node !== undefined) Object.assign(node, { format: "binary" });
+  }
+  return schema;
 }
 
 export function openapiChanges(
@@ -701,12 +1057,43 @@ function findRenders(
   where: string,
   warnings: string[],
   sites: Map<string, ts.Node[]> = new Map(),
+  bare: Map<string, boolean> = new Map(),
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
   const helpers = new Set<ts.MethodDeclaration>([method]);
   let site: ts.Node | undefined;
+  const statuses = (node: ts.Expression): string[] => {
+    const codes = statusCodes(checker, node);
+    if (codes.includes(INVALID)) {
+      warnings.push(`${where}: status ${node.getText()} is not a known status code`);
+    }
+    return [...new Set(codes.map((code) => (code === INVALID ? "default" : code)))];
+  };
+  const option = (options: ts.Expression | undefined, name: string): ts.Expression | undefined => {
+    if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
+    const prop = options.properties.find(
+      (member) => ts.isPropertyAssignment(member) && propertyName(member.name) === name,
+    );
+    return prop && ts.isPropertyAssignment(prop) ? prop.initializer : undefined;
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      (node.expression.name.text === "head" || node.expression.name.text === "redirectTo")
+    ) {
+      const [first, second] = node.arguments;
+      const head = node.expression.name.text === "head";
+      const given = head ? first : (option(first, "status") ?? option(second, "status"));
+      const codes = given === undefined ? [head ? "200" : "302"] : statuses(given);
+      const location = !head || option(second, "location") !== undefined;
+      for (const status of codes) {
+        sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
+        bare.set(status, bare.get(status) === true || location);
+      }
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -716,23 +1103,15 @@ function findRenders(
       ts.isObjectLiteralExpression(node.arguments[0])
     ) {
       let json: ts.Expression | undefined;
-      let statuses = ["200"];
+      let codes = ["200"];
       for (const prop of node.arguments[0].properties) {
         if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
         if (prop.name.text === "json") json = prop.initializer;
-        if (prop.name.text === "status") {
-          const codes = statusCodes(checker, prop.initializer);
-          if (codes.includes(INVALID)) {
-            warnings.push(
-              `${where}: status ${prop.initializer.getText()} is not a known status code`,
-            );
-          }
-          statuses = [...new Set(codes.map((code) => (code === INVALID ? "default" : code)))];
-        }
+        if (prop.name.text === "status") codes = statuses(prop.initializer);
       }
       if (json) {
         const instances = instantiated(checker, checker.getTypeAtLocation(json), json, helpers);
-        for (const status of statuses) {
+        for (const status of codes) {
           sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
           const types = renders.get(status) ?? [];
           for (const type of instances) {

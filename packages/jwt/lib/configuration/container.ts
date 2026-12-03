@@ -1,4 +1,4 @@
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DecodeConfiguration } from "./decode-configuration.js";
 
 const DEPRECATION_WARNINGS_VALUES = Object.freeze(["once", "warn", "silent"]);

@@ -1,5 +1,6 @@
 import { escape, unescape } from "@blazetrails/rack";
-import { sort, stringSplit } from "@blazetrails/ruby-compat";
+import { sort } from "@blazetrails/ruby-compat/array";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { reject } from "@blazetrails/ruby-compat/enumerable";
 import type { Request } from "./request.js";
 

@@ -1,4 +1,4 @@
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { _makeInfo, platformInfo, renderNozoneTime } from "./info.js";
 import { isChronicEnabled, make, makeTime, now, parse, setChronicEnabled } from "./make.js";
 import { getTzone } from "./zone.js";

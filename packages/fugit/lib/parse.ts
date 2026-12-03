@@ -1,6 +1,8 @@
 import { Time } from "@blazetrails/date";
 import { EoTime } from "@blazetrails/et-orbi";
-import { ArgumentError, StandardError, rbInspect, rbObjClass } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { At } from "./at.js";
 import { Cron } from "./cron.js";
 import { Duration } from "./duration.js";

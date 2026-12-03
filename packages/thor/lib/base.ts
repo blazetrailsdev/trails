@@ -1,17 +1,20 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
 import {
-  kebabCase,
-  ArgumentError,
-  aryDeleteIf,
-  env,
-  Errno,
   extend,
-  File,
-  Hash,
-  hashDelete,
   include,
   included,
-  NotImplementedError,
-  rbArgv,
+  rbObjClone,
+  rbObjDup,
+  rbObjIsKindOf,
+  rbClearMethodCache,
+} from "@blazetrails/ruby-compat/include";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import {
+  kebabCase,
   rbFSend,
   rbInspect,
   rbModAttrReader,
@@ -20,19 +23,15 @@ import {
   rbModName,
   rbModMethodDefined,
   rbObjAsString,
-  rbObjClone,
-  rbObjDup,
-  rbObjIsKindOf,
   rbObjIvarGet,
   rbObjRespondTo,
-  rbProgname,
   rtest,
-  RuntimeError,
-  stringSplit,
-  TypeError,
-  rbGvGet,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { env, rbArgv, rbProgname } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { rbGvGet } from "@blazetrails/ruby-compat/variable";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import type { Command } from "./command.js";

@@ -1,29 +1,22 @@
+import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { fetch, Hash, hashDelete, mergeBang, block } from "@blazetrails/ruby-compat/hash";
+import { extend, included, rbCallSuper, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  abort,
-  aryDelete,
-  extend,
-  fetch,
-  File,
-  FileUtils,
-  getPath,
-  Hash,
-  hashDelete,
-  included,
-  mergeBang,
-  Open3,
-  rbCallSuper,
   rbModAttrReader,
   rbModAttrWriter,
-  type Process,
   rbInspect,
-  rbObjIsKindOf,
   rbObjIvarGet,
   rtest,
-  strip,
   toS,
-  URI,
-  block,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Open3 } from "@blazetrails/ruby-compat/open3";
+import type { Process } from "@blazetrails/ruby-compat/process";
+import { abort } from "@blazetrails/ruby-compat/process-adapter";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { URI } from "@blazetrails/ruby-compat/uri";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { addFile, createFile } from "./actions/create-file.js";
 import { addLink, createLink } from "./actions/create-link.js";

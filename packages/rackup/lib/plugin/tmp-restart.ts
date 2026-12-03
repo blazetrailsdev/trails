@@ -1,4 +1,6 @@
-import { File, SystemCallError, rbFSleep } from "@blazetrails/ruby-compat";
+import { SystemCallError } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { type Launcher, type LogWriter, Plugin } from "../plugin.js";
 
 /** @noRailsEquivalent PERMANENT */

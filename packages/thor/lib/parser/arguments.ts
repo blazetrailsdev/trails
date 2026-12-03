@@ -1,27 +1,26 @@
+import { aryDelete, arySlice } from "@blazetrails/ruby-compat/array";
+import { Hash, isInclude } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
-  aryDelete,
-  arySlice,
   camelized,
-  format,
-  Hash,
-  isInclude,
-  lastMatchGetter,
-  matchOperator,
-  Range,
   rbCNumeric,
   rbFSend,
   rbInspect,
   rbModName,
   rbObjAsString,
-  rbObjDup,
-  rbObjIsKindOf,
-  rbObjNotMatch,
   rbObjRespondTo,
-  rbStrToF,
   rtest,
-  stringSplit,
-  toI,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { rbStrToF } from "@blazetrails/ruby-compat/string/convert";
+import {
+  lastMatchGetter,
+  matchOperator,
+  rbObjNotMatch,
+} from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import type { Option } from "./option.js";
 import { MalformattedArgumentError, RequiredArgumentMissingError } from "../error.js";
 import type { Argument } from "./argument.js";

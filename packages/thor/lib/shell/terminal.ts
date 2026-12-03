@@ -1,4 +1,7 @@
-import { env, getChildProcess, RUBY_PLATFORM, toI } from "@blazetrails/ruby-compat";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { RUBY_PLATFORM } from "@blazetrails/ruby-compat/ruby-platform";
 import * as Terminal from "./terminal.js";
 
 export const DEFAULT_TERMINAL_WIDTH = 80;

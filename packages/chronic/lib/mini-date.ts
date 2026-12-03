@@ -1,5 +1,7 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import { ArgumentError, fixMod, Range } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { fixMod } from "@blazetrails/ruby-compat/numeric";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Chronic } from "./namespaces.js";
 
 export class MiniDate {

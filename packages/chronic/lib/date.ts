@@ -1,4 +1,4 @@
-import { fixDiv } from "@blazetrails/ruby-compat";
+import { fixDiv } from "@blazetrails/ruby-compat/numeric";
 import { Chronic } from "./namespaces.js";
 import { Date as RubyDate } from "@blazetrails/date";
 

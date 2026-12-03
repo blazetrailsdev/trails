@@ -1,6 +1,8 @@
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Time } from "@blazetrails/date";
-import { format, rbEqual, rbObjRespondTo } from "@blazetrails/ruby-compat";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ZONES_OLSON, customTzs, determineLocalTzone, tweakZoneName } from "./zones.js";
 
 export function getTzone(o: unknown): Timezone | null {

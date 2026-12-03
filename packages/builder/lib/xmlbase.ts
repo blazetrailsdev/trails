@@ -1,19 +1,13 @@
-import {
-  ArgumentError,
-  Encoding,
-  NameError,
-  PROTOCOL_PROBES,
-  RuntimeError,
-  StandardError,
-  encode,
-  isPlainHash,
-  isSymbol,
-  rbObjAsString,
-  rbObjSingletonClass,
-  stringToSym,
-  symbolToS,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { isPlainHash, rbObjAsString, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { XChar } from "./xchar.js";
 
 export class IllegalBlockError extends RuntimeError {}
