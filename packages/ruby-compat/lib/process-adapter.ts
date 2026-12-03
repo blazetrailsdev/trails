@@ -118,7 +118,18 @@ export function rbArgv(): string[] {
 
 /** @noRailsEquivalent PERMANENT */
 export function rbExecArgv(): string[] {
-  return [...(requireAdapter().execArgvSnapshot?.() ?? [])];
+  const flags: string[] = [];
+  const argv = requireAdapter().execArgvSnapshot?.() ?? [];
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (["-e", "--eval", "-p", "--print", "--input-type"].includes(flag)) {
+      i++;
+      continue;
+    }
+    if (/^(--eval|--print|--input-type)=/.test(flag)) continue;
+    flags.push(flag);
+  }
+  return flags;
 }
 
 /**
