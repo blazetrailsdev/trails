@@ -137,6 +137,10 @@ export function rbSeatSuper(
   entry.seats = (entry.seats ?? 0) + 1;
 }
 
+const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
+
+const displacedIncluded = new WeakMap<object, object>();
+
 /**
  * `Module#define_method` on a class receiver (`rb_mod_define_method`,
  * `vendor/ruby/v3.3.11/proc.c:2325`): binds `body` as `mod`'s instance method
@@ -148,7 +152,10 @@ export function rbSeatSuper(
  * class's `singleton_class.define_method` passes `{ prototype: klass }`.
  *
  * It replaces `mod`'s own `mid`, and its `super` reaches the next `mid` in
- * the ancestry ({@link rbCallSuper}).
+ * the ancestry ({@link rbCallSuper}). A module `mod` includes sits above
+ * `mod` in that ancestry, so where `include()` copied the module's `mid`
+ * onto `mod.prototype`, that copy is what `super` reaches, and `mid` becomes
+ * `mod`'s own.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -163,8 +170,19 @@ export function rbModDefineMethod(
         ? { value: body, writable: true, configurable: true }
         : { configurable: true, ...body },
   };
+  const included = (mod.prototype as Record<symbol, Set<string | symbol> | undefined>)[
+    INCLUDED_KEYS
+  ];
+  let displaced = displacedIncluded.get(mod.prototype);
+  if (Object.hasOwn(mod.prototype, INCLUDED_KEYS) && included!.has(mid)) {
+    if (displaced === undefined)
+      displacedIncluded.set(mod.prototype, (displaced = Object.create(null) as object));
+    Object.defineProperty(displaced, mid, Object.getOwnPropertyDescriptor(mod.prototype, mid)!);
+    included!.delete(mid);
+  }
+  const above = displaced !== undefined && Object.hasOwn(displaced, mid) ? displaced : null;
   rbSeatSuper(
-    Object.getPrototypeOf(mod.prototype) as object,
+    above ?? (Object.getPrototypeOf(mod.prototype) as object),
     mid,
     typeof body === "function" ? body : body.value,
     descriptors,
