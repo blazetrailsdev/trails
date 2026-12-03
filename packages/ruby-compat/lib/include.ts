@@ -77,6 +77,7 @@ import {
 import { isSymbol } from "./symbol.js";
 import { hiddenIvarsCopy } from "./ivar-table.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
+import "./exc-detailed-message.js";
 
 type AnyClass = new (...args: never[]) => unknown;
 type ModuleObject = object;
