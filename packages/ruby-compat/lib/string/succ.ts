@@ -1,9 +1,20 @@
-const isAsciiAlnum = (c: number): boolean =>
-  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+import { CR_ALPHA, CR_DIGIT, onigIsInCodeRange } from "../onigmo-ctype.js";
 
-/** Inclusive [min, max] code-point bounds of the UTF-8 width encoding `cp`,
- *  the widths `vendor/ruby/v3.3.11/string.c:4631` `enc_succ_char` steps between. */
-function utf8WidthBounds(cp: number): [number, number] {
+type Neighbor = "notChar" | "found" | "wrapped";
+
+const isAsciiAlpha = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+const isAsciiDigit = (c: number): boolean => c >= 48 && c <= 57;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isSurrogate = (c: number): boolean => c >= 0xd800 && c <= 0xdfff;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _utf8WidthBounds(cp: number): [number, number] {
   if (cp < 0x80) return [0x00, 0x7f];
   if (cp < 0x800) return [0x80, 0x7ff];
   if (cp < 0x10000) return [0x800, 0xffff];
@@ -11,101 +22,125 @@ function utf8WidthBounds(cp: number): [number, number] {
 }
 
 /**
- * `String#succ` (`vendor/ruby/v3.3.11/string.c:4868`) — Ruby's successor. Increments the rightmost alphanumeric,
- * carrying within its character class (`9→0`, `z→a`, `Z→A`) and skipping
- * non-alphanumerics during the carry; an overflow past the leftmost member of
- * a class inserts a new leading digit/letter (`"Zz".succ == "AAa"`,
- * `"99".succ == "100"`). Strings with no alphanumeric increment by raw code
- * unit instead (`"<<".succ == "<="`).
+ * `enc_succ_char` (`vendor/ruby/v3.3.11/string.c:4631`) for one UTF-8 character: the
+ * next valid character of the same encoded length, or, past the last one, the
+ * width's first valid character and `wrapped`.
+ */
+function encSuccChar(p: { c: number }): Neighbor {
+  const [min, max] = _utf8WidthBounds(p.c);
+  if (p.c >= max) {
+    p.c = min;
+    return "wrapped";
+  }
+  p.c++;
+  if (_isSurrogate(p.c)) p.c = 0xe000;
+  return "found";
+}
+
+/** `enc_pred_char` (`vendor/ruby/v3.3.11/string.c:4680`) for one UTF-8 character. */
+function encPredChar(p: { c: number }): Neighbor {
+  const [min] = _utf8WidthBounds(p.c);
+  if (p.c <= min) return "wrapped";
+  p.c--;
+  if (_isSurrogate(p.c)) p.c = 0xd7ff;
+  return "found";
+}
+
+/** `enc_succ_alnum_char` (`vendor/ruby/v3.3.11/string.c:4737`). */
+function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
+  const maxGaps = 1;
+  let ret: Neighbor;
+  let ctype: readonly number[];
+  if (onigIsInCodeRange(CR_DIGIT, p.c)) ctype = CR_DIGIT;
+  else if (onigIsInCodeRange(CR_ALPHA, p.c)) ctype = CR_ALPHA;
+  else return "notChar";
+
+  let save = p.c;
+  for (let attempt = 0; attempt <= maxGaps; ++attempt) {
+    ret = encSuccChar(p);
+    if (ret === "found" && onigIsInCodeRange(ctype, p.c)) return "found";
+  }
+  p.c = save;
+  let range = 1;
+  while (true) {
+    save = p.c;
+    ret = encPredChar(p);
+    if (ret === "found") {
+      if (!onigIsInCodeRange(ctype, p.c)) {
+        p.c = save;
+        break;
+      }
+    } else {
+      p.c = save;
+      break;
+    }
+    range++;
+  }
+  if (range === 1) return "notChar";
+
+  if (ctype !== CR_DIGIT) {
+    carry.c = p.c;
+    return "wrapped";
+  }
+
+  carry.c = p.c;
+  encSuccChar(carry);
+  return "wrapped";
+}
+
+/**
+ * `String#succ` (`vendor/ruby/v3.3.11/string.c:4868` `rb_str_succ`, `str_succ`): the
+ * rightmost alphanumeric is incremented within its Onigmo DIGIT or ALPHA class
+ * (Unicode 15.0), carrying leftward; a
+ * string with no alphanumeric increments its rightmost character.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#succ`
  * (`vendor/ruby/v3.3.11/string.c:4868` `rb_str_succ`), which Rails inherits rather
  * than defines.
  */
 export function succ(s: string): string {
-  if (s.length === 0) return "";
-  const codes = Array.from(s, (ch) => ch.codePointAt(0) as number);
-
+  const str = Array.from(s, (ch) => ch.codePointAt(0)!);
   let lastAlnum = -1;
-  for (let i = codes.length - 1; i >= 0; i--) {
-    if (isAsciiAlnum(codes[i])) {
-      lastAlnum = i;
-      break;
-    }
-  }
+  let foundAlnum = false;
+  const carry = { c: 1 };
+  let carryPos = 0;
+  let neighbor: Neighbor = "found";
 
-  if (lastAlnum === -1) {
-    /* No alphanumeric: whole-code-point increment with carry, matching Ruby's
-       `enc_succ_char` (`vendor/ruby/v3.3.11/string.c:4631`), which advances by encoded
-       character — not by UTF-16 code unit, which would truncate an astral char
-       to its high surrogate. */
-    let i = codes.length - 1;
-    let carry = true;
-    while (i >= 0 && carry) {
-      const [min, max] = utf8WidthBounds(codes[i]);
-      if (codes[i] >= max) {
-        /* `enc_succ_char` (`vendor/ruby/v3.3.11/string.c:4631`) reports
-           NEIGHBOR_WRAPPED whenever the successor's encoded length would
-           differ, so a character at the top of its UTF-8 width wraps to that
-           width's *minimum* and carries —
-           `"\u{FFFF}".succ.codepoints == [0x1, 0x800]`, not [0x10000]. The
-           carry then prepends U+0001 below. */
-        codes[i] = min;
-      } else {
-        codes[i]++;
-        /* Surrogates are not valid characters; `enc_succ_char`
-           (`vendor/ruby/v3.3.11/string.c:4631`) skips past them to the next valid one
-           rather than emitting an unpaired half. */
-        if (codes[i] >= 0xd800 && codes[i] <= 0xdfff) codes[i] = 0xe000;
-        carry = false;
+  if (str.length === 0) return s;
+
+  for (let i = str.length - 1; i >= 0; i--) {
+    if (neighbor === "notChar" && lastAlnum !== -1) {
+      const last = str[lastAlnum];
+      if (
+        isAsciiAlpha(last)
+          ? isAsciiDigit(str[i])
+          : isAsciiDigit(last)
+            ? isAsciiAlpha(str[i])
+            : false
+      ) {
+        break;
       }
-      i--;
     }
-    if (carry) codes.unshift(1);
-    return String.fromCodePoint(...codes);
+    const p = { c: str[i] };
+    neighbor = encSuccAlnumChar(p, carry);
+    str[i] = p.c;
+    if (neighbor === "notChar") continue;
+    if (neighbor === "found") return String.fromCodePoint(...str);
+    lastAlnum = i;
+    foundAlnum = true;
+    carryPos = i;
   }
-
-  /* Carry leftward from the rightmost alphanumeric, wrapping within a class.
-     `vendor/ruby/v3.3.11/string.c:4868` stops the carry rather than crossing a
-     non-alphanumeric gap into a *different* class (digit vs letter):
-     `"z.9".succ == "z.10"`, not `"aa.0"`. */
-  const DIGIT = 1;
-  const ALPHA = 2;
-  let i = lastAlnum;
-  let carry = true;
-  let overflowPos = lastAlnum;
-  let overflowChar = 0;
-  let lastWrapClass = 0;
-  let crossedGap = false;
-  while (i >= 0 && carry) {
-    const c = codes[i];
-    if (!isAsciiAlnum(c)) {
-      crossedGap = true;
-      i--;
-      continue;
+  if (!foundAlnum) {
+    for (let i = str.length - 1; i >= 0; i--) {
+      const tmp = { c: str[i] };
+      if (encSuccChar(tmp) === "found") {
+        str[i] = tmp.c;
+        return String.fromCodePoint(...str);
+      }
+      str[i] = tmp.c;
+      carryPos = i;
     }
-    const thisClass = c >= 48 && c <= 57 ? DIGIT : ALPHA;
-    if (crossedGap && lastWrapClass !== 0 && thisClass !== lastWrapClass) break;
-    crossedGap = false;
-    overflowPos = i;
-    if (c === 57) {
-      codes[i] = 48;
-      overflowChar = 49;
-      lastWrapClass = DIGIT;
-    } else if (c === 122) {
-      codes[i] = 97;
-      overflowChar = 97;
-      lastWrapClass = ALPHA;
-    } else if (c === 90) {
-      codes[i] = 65;
-      overflowChar = 65;
-      lastWrapClass = ALPHA;
-    } else {
-      codes[i] = c + 1;
-      carry = false;
-    }
-    i--;
   }
-  if (carry) codes.splice(overflowPos, 0, overflowChar);
-  return String.fromCodePoint(...codes);
+  str.splice(carryPos, 0, carry.c);
+  return String.fromCodePoint(...str);
 }

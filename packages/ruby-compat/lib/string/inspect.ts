@@ -1,3 +1,4 @@
+import { CR_PRINT, onigIsInCodeRange } from "../onigmo-ctype.js";
 /**
  * Ruby `String#inspect` (`vendor/ruby/v3.3.11/string.c:6825` `rb_str_inspect`), the
  * receiver-qualified spelling `Symbol#to_s`'s `symbolToS` already establishes:
@@ -65,16 +66,13 @@ const ESCAPE_ALIASES: Record<number, string> = {
 };
 
 /**
- * `rb_enc_isprint(c, enc) && c != 0x85` (`vendor/ruby/v3.3.11/string.c:6866-6867`)
- * for UTF-8: Onigmo's `print` excludes the controls, the unassigned code
- * points and the line / paragraph separators, so `"\u0378".inspect` and
- * `"\u2028".inspect` escape, while U+200B and U+00AD stay literal.
+ * `rb_enc_isprint(c, enc)` (`vendor/ruby/v3.3.11/string.c:6866-6867`) for UTF-8:
+ * Onigmo's Unicode 15.0 `print` class, so a character assigned after 15.0 is
+ * escaped as MRI escapes it. The class already excludes U+0085.
  */
 function isPrint(c: number): boolean {
-  return !NONPRINTABLE.test(String.fromCodePoint(c));
+  return onigIsInCodeRange(CR_PRINT, c);
 }
-
-const NONPRINTABLE = /^[\p{Cc}\p{Cn}\p{Zl}\p{Zp}]$/u;
 
 /**
  * `rb_str_buf_cat_escaped_char` (`vendor/ruby/v3.3.11/string.c:6671`), the

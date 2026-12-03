@@ -373,7 +373,7 @@ describe("BigDecimalTrails", () => {
     expect(toD("NaN").isNan()).toBe(true);
     expect(toD("Infinity").isInfinite()).toBe(1);
     expect(toD("nan")).toEqual(new BigDecimal("0"));
-    expect(toD("-NaN")).toEqual(new BigDecimal("0"));
+    expect(toD("-NaN")).toEqual(new BigDecimal("-0"));
     expect(toD("Infinity degrees")).toEqual(new BigDecimal("0"));
   });
 
