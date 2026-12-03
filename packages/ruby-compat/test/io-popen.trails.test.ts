@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  childProcessAdapterConfig,
+  getChildProcess,
+  registerChildProcessAdapter,
+} from "../lib/child-process-adapter.js";
 import { Errno } from "../lib/errno.js";
 import { File } from "../lib/file.js";
 import { IO } from "../lib/io.js";
@@ -96,5 +101,22 @@ describe("IO.popen", () => {
     expect(typeof pid).toBe("number");
     expect(performance.now() - started).toBeLessThan(2000);
     expect(Process.lastStatus!.isSuccess()).toBe(null);
+  });
+
+  it("yields a readable pipe when the adapter has no popenStream", async () => {
+    const { popenStream: _popenStream, ...rest } = getChildProcess();
+    registerChildProcessAdapter("no-stream", rest);
+    const previous = childProcessAdapterConfig.adapter;
+    childProcessAdapterConfig.adapter = "no-stream";
+    try {
+      const value = await IO.popen(
+        ["printf", "%s", "hello"],
+        (out) => out.readAsync() as Promise<Uint8Array>,
+      );
+      expect(new TextDecoder().decode(value)).toBe("hello");
+      expect(Process.lastStatus!.isSuccess()).toBe(true);
+    } finally {
+      childProcessAdapterConfig.adapter = previous;
+    }
   });
 });

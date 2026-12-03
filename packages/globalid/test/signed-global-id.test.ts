@@ -120,6 +120,16 @@ describe("SignedGlobalIDPurposeTest", () => {
     assertNil(SignedGlobalID.parse(loginSgid.toString(), { verifier, for: "like_button" }));
   });
 
+  it("parse is backwards compatible with the self validated metadata", () => {
+    const verifier = new MessageVerifier("muchSECRETsoHIDDEN", { serializer: "json" });
+    const loginSgid = SignedGlobalID.create(person(5), { verifier, for: "login" });
+    const legacySgid =
+      "eyJnaWQiOiJnaWQ6Ly9iY3gvUGVyc29uLzUiLCJwdXJwb3NlIjoibG9naW4iLCJleHBpcmVzX2F0IjpudWxsfQ==--4b9630f3a1fb3d7d6584d95d4fac96433ec2deef";
+    const parsedSgid = SignedGlobalID.parse(legacySgid, { verifier, for: "login" })!;
+    assertEqual(loginSgid.uri, parsedSgid.uri);
+    assertEqual(loginSgid.purpose, String(parsedSgid.purpose));
+  });
+
   it("equal only with same purpose", () => {
     const verifier = makeVerifier();
     const loginSgid = SignedGlobalID.create(person(5), { verifier, for: "login" });
