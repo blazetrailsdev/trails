@@ -65,8 +65,8 @@ export class OpengraphEmbed {
     return {
       href: this.webUrl(link?.get("href") ?? null),
       url: this.webUrl(fragment.atCss(".og-embed__image img")?.get("src") ?? null),
-      filename: (link ?? title)?.text.trim() ?? null,
-      description: fragment.atCss(".og-embed__description")?.text.trim() ?? null,
+      filename: (link ?? title)?.text().trim() ?? null,
+      description: fragment.atCss(".og-embed__description")?.text().trim() ?? null,
     };
   }
 

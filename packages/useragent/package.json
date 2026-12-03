@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/useragent",
-  "version": "0.1.0-alpha0.6",
+  "version": "0.1.0-alpha0.7",
   "description": "User-agent string parsing for Trails, mirroring the useragent gem",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/surfguard",
-  "version": "0.1.0-alpha0.6",
+  "version": "0.1.0-alpha0.7",
   "description": "SSRF address policy for Trails, mirroring the surfguard gem",
   "license": "MIT",
   "repository": {

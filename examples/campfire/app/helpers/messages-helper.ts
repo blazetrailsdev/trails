@@ -173,7 +173,7 @@ export const MessagesHelper = {
     );
 
     for (const node of fragment.xpath(".//text()[not(ancestor::a)]")) {
-      if (LINKABLE_TEXT.test(node.text)) {
+      if (LINKABLE_TEXT.test(node.text())) {
         const text = node.toHtml();
         const linked = this.autoLink(text, { html: { target: "_blank" } });
         if (linked !== text) node.replace(Nokogiri.HTML5.fragment(linked));
