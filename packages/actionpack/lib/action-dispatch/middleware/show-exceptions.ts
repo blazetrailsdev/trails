@@ -58,6 +58,7 @@ export class ShowExceptions {
       const response = await (rbProcCall(this.exceptionsApp, request.env) as Promise<RackResponse>);
       return response[1][X_CASCADE] === "pass" ? this.passResponse(status) : response;
     } catch (failsafeError) {
+      if (throwDataP(failsafeError)) throw failsafeError;
       stderr.write(
         `Error during failsafe response: ${(failsafeError as Error).message}\n  ${excBacktrace(failsafeError as Error)!.join("\n  ")}\n`,
       );

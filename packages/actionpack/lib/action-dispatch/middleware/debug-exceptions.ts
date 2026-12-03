@@ -62,7 +62,8 @@ export class DebugExceptions {
     for (const interceptor of this.interceptors) {
       try {
         interceptor(request, exception);
-      } catch {
+      } catch (e) {
+        if (throwDataP(e)) throw e;
         this.logError(request, wrapper);
       }
     }
