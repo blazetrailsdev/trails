@@ -511,6 +511,9 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
+                    "required": [
+                      "name",
+                    ],
                     "type": "object",
                   },
                 },
@@ -534,6 +537,48 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                 },
               },
             },
+          },
+        },
+      },
+    },
+    "/hooks/filters": {
+      "post": {
+        "operationId": "hooks#filters",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "profile": {
+                    "properties": {
+                      "bio": {
+                        "type": "string",
+                      },
+                      "links": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "type": "object",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  "since": {
+                    "format": "date-time",
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
           },
         },
       },
@@ -579,6 +624,9 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
+                    "required": [
+                      "name",
+                    ],
                     "type": "object",
                   },
                 },

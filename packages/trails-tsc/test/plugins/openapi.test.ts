@@ -141,7 +141,16 @@ describe("openapi", { timeout: 60_000 }, () => {
     };
     const properties = bound.content["multipart/form-data"].schema.properties;
     expect(properties.name).toBeUndefined();
-    expect(properties.user.required).toBeUndefined();
+    expect(properties.user.required).toEqual(["name"]);
+    const filters = paths["/hooks/filters"].post.requestBody as {
+      content: Record<string, { schema: { properties: Record<string, unknown> } }>;
+    };
+    const declared = filters.content["application/json"].schema.properties;
+    expect(declared.since).toEqual({ type: "string", format: "date-time" });
+    expect(declared.profile).toMatchObject({
+      properties: { links: { properties: { url: { type: "string" } } } },
+    });
+    expect(JSON.stringify(declared.profile)).not.toContain("required");
     expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
   });
 

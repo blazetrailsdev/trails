@@ -168,16 +168,36 @@ export function openapiDocument(
     if (reads) {
       const documented = new Set(parameters.map(({ name }) => name as string));
       const verbs = route.verb.split("|");
-      const members = [...(reads.permit?.members ?? [])];
-      for (const name of reads.permit?.names ?? []) documented.add(name);
-      let required = reads.permit?.required ?? false;
+      const members: string[] = [];
+      let required = false;
+      if (reads.permit) {
+        const { key, names } = reads.permit;
+        const fetched = key === undefined ? new Set<string>() : (reads.inner.get(key) ?? new Set());
+        const inner = [...reads.permit.members].map(([name, member]) =>
+          fetched.has(name)
+            ? member.replace(`${JSON.stringify(name)}?:`, `${JSON.stringify(name)}:`)
+            : member,
+        );
+        if (key === undefined) members.push(...inner);
+        else members.push(`${JSON.stringify(key)}: { ${inner.join("; ")} }`);
+        for (const name of names) documented.add(name);
+        required = key !== undefined;
+      }
       if (verbs.some((verb) => verb === "POST" || verb === "PUT" || verb === "PATCH")) {
         for (const [key, scalar] of reads.scalars) {
           if (documented.has(key)) continue;
           documented.add(key);
           required ||= scalar.required;
-          reads.binary.push(...scalar.binary);
-          members.push(`${JSON.stringify(key)}${scalar.required ? "" : "?"}: ${scalar.text}`);
+          const text =
+            propertyShape(
+              checker,
+              scalar.params,
+              key,
+              scalar.node,
+              reads.binary,
+              reads.inner.get(key) ?? new Set(),
+            ) ?? scalar.fallback;
+          members.push(`${JSON.stringify(key)}${scalar.required ? "" : "?"}: ${text}`);
         }
       }
       for (const key of reads.keys) {
@@ -429,8 +449,9 @@ function canonical(value: unknown): unknown {
 }
 
 interface ParamsReads {
-  permit?: { members: string[]; names: string[]; required: boolean };
-  scalars: Map<string, { text: string; required: boolean; binary: string[][] }>;
+  permit?: { key?: string; members: Map<string, string>; names: string[] };
+  scalars: Map<string, { params: ts.Type; node: ts.Node; fallback: string; required: boolean }>;
+  inner: Map<string, Set<string>>;
   keys: Set<string>;
   binary: string[][];
   raw?: { json: boolean; type?: ts.Type; node: ts.Node };
@@ -441,7 +462,7 @@ const READS = new Set(["get", "fetch", "require"]);
 function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): ParamsReads {
   const klass = method.parent;
   const seen = new Set<ts.Node>();
-  const reads: ParamsReads = { scalars: new Map(), keys: new Set(), binary: [] };
+  const reads: ParamsReads = { scalars: new Map(), inner: new Map(), keys: new Set(), binary: [] };
   const literalKey = (node: ts.CallExpression): string | undefined =>
     node.arguments.length >= 1 && ts.isStringLiteralLike(node.arguments[0])
       ? node.arguments[0].text
@@ -471,6 +492,18 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
         ts.isCallExpression(receiver) &&
         ts.isPropertyAccessExpression(receiver.expression) &&
         READS.has(receiver.expression.name.text);
+      if (nested && READS.has(callee.name.text)) {
+        const outer = literalKey(receiver);
+        const inner = literalKey(node);
+        if (
+          outer !== undefined &&
+          inner !== undefined &&
+          (callee.name.text === "require" ||
+            (callee.name.text === "fetch" && node.arguments.length === 1))
+        ) {
+          reads.inner.set(outer, (reads.inner.get(outer) ?? new Set()).add(inner));
+        }
+      }
       if (
         READS.has(callee.name.text) &&
         !nested &&
@@ -485,23 +518,17 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
         if (key !== undefined) {
           reads.keys.add(key);
           if (!permitted) {
-            const binary: string[][] = [];
-            const text =
-              propertyShape(
-                checker,
-                checker.getTypeAtLocation(callee.expression),
-                key,
-                node,
-                binary,
-              ) ?? checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
+            const params = checker.getTypeAtLocation(callee.expression);
+            const fallback = checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
             const required =
               callee.name.text === "require" ||
               (callee.name.text === "fetch" && node.arguments.length === 1);
             const prior = reads.scalars.get(key);
             reads.scalars.set(key, {
-              text,
+              params,
+              node,
+              fallback,
               required: required || prior?.required === true,
-              binary: [...(prior?.binary ?? []), ...binary],
             });
           }
         }
@@ -520,21 +547,15 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
         const path = key === undefined ? [] : [key];
         const members = paramsMembers(checker, type, node, path, reads.binary);
         if (members !== undefined) {
-          reads.permit =
-            key === undefined
-              ? {
-                  members,
-                  names: checker
-                    .getTypeArguments(type as ts.TypeReference)[0]
-                    .getProperties()
-                    .map((prop) => prop.name),
-                  required: false,
-                }
-              : {
-                  members: [`${JSON.stringify(key)}: { ${members.join("; ")} }`],
-                  names: [key],
-                  required: true,
-                };
+          const names = checker
+            .getTypeArguments(type as ts.TypeReference)[0]
+            .getProperties()
+            .map((prop) => prop.name);
+          reads.permit = {
+            key,
+            members: new Map(names.map((name, i) => [name, members[i]])),
+            names: key === undefined ? names : [key],
+          };
         }
       }
       if (
@@ -625,6 +646,7 @@ function propertyShape(
   key: string,
   node: ts.Node,
   binary: string[][],
+  required: ReadonlySet<string>,
 ): string | undefined {
   if (!isParameters(params)) return undefined;
   const [shape] = checker.getTypeArguments(params as ts.TypeReference);
@@ -634,7 +656,7 @@ function propertyShape(
   return (
     paramsShape(checker, type, node, [key], binary) ??
     uploadShape(checker, type, [key], binary) ??
-    optionalMembers(checker, type, node) ??
+    optionalMembers(checker, type, node, required) ??
     checker.typeToString(type, node, SCOPED)
   );
 }
@@ -703,14 +725,28 @@ function optionalMembers(
   checker: ts.TypeChecker,
   type: ts.Type,
   node: ts.Node,
+  required: ReadonlySet<string> = new Set(),
 ): string | undefined {
-  if (!(type.flags & ts.TypeFlags.Object) || checker.isArrayType(type)) return undefined;
-  const props = checker.getPropertiesOfType(type);
+  const arms = type.isUnion()
+    ? type.types.filter((arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+    : [type];
+  if (arms.length !== 1) return undefined;
+  const [arm] = arms;
+  if (
+    !(arm.flags & ts.TypeFlags.Object) ||
+    !((arm as ts.ObjectType).objectFlags & ts.ObjectFlags.Anonymous) ||
+    arm.getCallSignatures().length > 0
+  ) {
+    return undefined;
+  }
+  const props = checker.getPropertiesOfType(arm);
   if (props.length === 0) return undefined;
-  const members = props.map(
-    (prop) =>
-      `${JSON.stringify(prop.name)}?: ${checker.typeToString(checker.getTypeOfSymbol(prop), node, SCOPED)}`,
-  );
+  const members = props.map((prop) => {
+    const propType = checker.getTypeOfSymbol(prop);
+    const text =
+      optionalMembers(checker, propType, node) ?? checker.typeToString(propType, node, SCOPED);
+    return `${JSON.stringify(prop.name)}${required.has(prop.name) ? "" : "?"}: ${text}`;
+  });
   return `{ ${members.join("; ")} }`;
 }
 

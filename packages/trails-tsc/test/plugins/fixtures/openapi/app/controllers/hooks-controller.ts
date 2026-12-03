@@ -13,6 +13,8 @@ declare const params: Parameters<{
   cover?: UploadedFile;
   files: UploadedFile[];
   user: { name: string };
+  since: Date;
+  profile?: { bio: string; links: { url: string } };
 }>;
 
 interface WebhookEvent {
@@ -56,6 +58,12 @@ export class HooksController {
     params.fetch("avatar");
     user.permit("name");
     this.redirectTo({ status: 307 });
+  }
+
+  filters(): void {
+    params.get("since");
+    params.get("profile");
+    this.head(":ok");
   }
 
   untyped(): void {

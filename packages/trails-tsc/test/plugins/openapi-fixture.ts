@@ -36,6 +36,7 @@ export function routeSet(): RouteSet {
       "raw",
       "local",
       "bound",
+      "filters",
       "nested",
       "untyped",
       "signup",
