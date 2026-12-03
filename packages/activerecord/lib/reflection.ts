@@ -839,7 +839,9 @@ export class AssociationReflection extends MacroReflection {
     return [this];
   }
 
-  clearAssociationScopeCache(): void {}
+  clearAssociationScopeCache(): void {
+    this.klass.initializeFindByCache();
+  }
 
   isNested(): boolean {
     return false;

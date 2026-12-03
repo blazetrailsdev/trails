@@ -16,7 +16,11 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { include, prepend } from "@blazetrails/ruby-compat/include";
-import { ActiveSupport, IsolatedExecutionState } from "@blazetrails/activesupport";
+import {
+  ActiveSupport,
+  IsolatedExecutionState,
+  LoadInterlockAwareMonitor,
+} from "@blazetrails/activesupport";
 import { NoMethodError } from "@blazetrails/activemodel";
 import {
   asyncQueryExecutor,
@@ -413,7 +417,7 @@ export class ConnectionPool implements ReapablePool {
       if (this._pinnedConnection == null) {
         connection.pinned = false;
         connection.stealBang();
-        connection.setLockThread(null);
+        connection.lock = new LoadInterlockAwareMonitor();
         this.checkin(connection);
       }
     });
