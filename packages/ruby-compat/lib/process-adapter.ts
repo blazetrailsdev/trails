@@ -1036,8 +1036,8 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
               ),
             );
           } catch (error) {
+            if (!argv[0].includes("/")) continue;
             failure = error as { code?: string; errno?: number };
-            if (failure.code !== "ENOENT" && failure.code !== "EACCES") break;
           }
         }
         const klass = Errno[failure.code as keyof typeof Errno];
