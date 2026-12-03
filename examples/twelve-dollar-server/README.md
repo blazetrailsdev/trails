@@ -22,6 +22,9 @@ bash build.sh          # pnpm install + build of the trails packages this app us
 SQLITE_PATH=... JWT_SECRET=... HOST=127.0.0.1 PORT=3000 bash start.sh
 ```
 
+The app ships no `config/puma.ts`. Set `WEB_CONCURRENCY=<n>` to run `n`
+workers under a cluster master, as Puma reads it into `workers`.
+
 ## How it's built
 
 The same as the Rails app:

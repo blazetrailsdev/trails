@@ -61,4 +61,26 @@ describe("Node.run with workers", () => {
     await exited;
     expect(existsSync(pidfile)).toBe(false);
   }, 30_000);
+
+  it("starts a cluster of WEB_CONCURRENCY workers without a config file", async () => {
+    const { child, port, exited, output } = await boot({
+      NO_CONFIG_FILE: "1",
+      WEB_CONCURRENCY: "2",
+    });
+
+    expect(output()).toContain(`* Cluster master PID: ${child.pid}\n* Workers: 2\n`);
+    expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toEqual("ts");
+
+    child.kill("SIGTERM");
+    await exited;
+  }, 30_000);
+
+  it("keeps the config file's workers over WEB_CONCURRENCY", async () => {
+    const { child, exited, output } = await boot({ WEB_CONCURRENCY: "3" });
+
+    expect(output()).toContain("* Workers: 1\n");
+
+    child.kill("SIGTERM");
+    await exited;
+  }, 30_000);
 });
