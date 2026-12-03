@@ -186,7 +186,6 @@ export function openapiDocument(
         for (const name of names) documented.add(name);
         required =
           key !== undefined || [...reads.permit.members.keys()].some((name) => fetched.has(name));
-        if (key !== undefined) for (const name of reads.permit.members.keys()) documented.add(name);
       }
       if (verbs.some((verb) => verb === "POST" || verb === "PUT" || verb === "PATCH")) {
         for (const [key, scalar] of reads.scalars) {
@@ -203,6 +202,11 @@ export function openapiDocument(
               reads.inner.get(key) ?? new Set(),
             ) ?? scalar.fallback;
           members.push(`${JSON.stringify(key)}${scalar.required ? "" : "?"}: ${text}`);
+        }
+      }
+      for (const key of reads.permitKeys) {
+        if (!reads.permit?.members.has(key)) {
+          warnings.push(`${where}: params read not documented (${key})`);
         }
       }
       for (const key of reads.keys) {
@@ -458,6 +462,7 @@ interface ParamsReads {
   scalars: Map<string, { params: ts.Type; node: ts.Node; fallback: string; required: boolean }>;
   inner: Map<string, Set<string>>;
   permitInner: Set<string>;
+  permitKeys: Set<string>;
   keys: Set<string>;
   binary: string[][];
   raw?: { json: boolean; type?: ts.Type; node: ts.Node };
@@ -472,6 +477,7 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
     scalars: new Map(),
     inner: new Map(),
     permitInner: new Set(),
+    permitKeys: new Set(),
     keys: new Set(),
     binary: [],
   };
@@ -514,7 +520,7 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
       if (onPermit && READS.has(callee.name.text)) {
         const inner = literalKey(node);
         if (inner !== undefined) {
-          reads.keys.add(inner);
+          reads.permitKeys.add(inner);
           if (
             callee.name.text === "require" ||
             (callee.name.text === "fetch" && node.arguments.length === 1)

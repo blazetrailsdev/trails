@@ -68,6 +68,7 @@ export class HooksController {
 
   account(): void {
     params.require("user").permit("name").fetch("name");
+    params.fetch("title");
     this.head(":ok");
   }
 

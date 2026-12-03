@@ -148,11 +148,14 @@ describe("openapi", { timeout: 60_000 }, () => {
         required: true,
         content: {
           "application/json": {
-            schema: { properties: { user: { required: ["name"] } }, required: ["user"] },
+            schema: { properties: { user: { required: ["name"] } } },
           },
         },
       });
     }
+    expect(paths["/hooks/account"].post.requestBody).toMatchObject({
+      content: { "application/json": { schema: { required: ["user", "title"] } } },
+    });
     expect(paths["/hooks/keyless"].post.requestBody).toMatchObject({
       required: true,
       content: { "application/json": { schema: { required: ["title"] } } },
