@@ -137,6 +137,22 @@ export interface ChildProcessAdapter {
     err: number | "out" | null,
     stdinData?: string | Uint8Array,
   ): Promise<[stdout: Uint8Array, status: WaitStatus]>;
+  /**
+   * Spawns `command` as {@link popen} does, with stdout written to `outW` as it
+   * arrives (and stderr too when `err` is `"out"`), `outW` closed when the
+   * child exits. Resolves once the child is spawned, with its `pid`, `error`
+   * what the spawn failed with, and `wait` its status once it exits: the live
+   * pipe `rb_io_popen` yields to a block (`vendor/ruby/v3.3.11/io.c:8006-8023`).
+   * A child still writing after `outW`'s reader closes has its stdout closed,
+   * as a write to a pipe with no reader raises `SIGPIPE`.
+   */
+  popenStream?(
+    command: string,
+    args: string[],
+    env: Record<string, string | undefined>,
+    err: number | "out" | null,
+    outW: PipeIO,
+  ): Promise<{ pid: number | null; error?: Error; wait: Promise<WaitStatus> }>;
 }
 
 const registry = new Map<string, ChildProcessAdapter>();
@@ -185,6 +201,7 @@ type NodeSpawnSyncResult = {
 
 type NodeReadable = {
   setEncoding(encoding: string): void;
+  destroy(): void;
   on(event: "data", listener: ((chunk: string) => void) | ((chunk: Uint8Array) => void)): void;
 };
 
@@ -436,6 +453,41 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       return new Promise((resolve) => {
         child.on("spawn", () => resolve({ wait }));
         child.on("error", (error) => resolve({ error, wait }));
+      });
+    },
+    popenStream(command, args, env, err, outW) {
+      const child = cp.spawn(command, args, {
+        env,
+        stdio: [
+          "inherit",
+          "pipe",
+          err === "out" ? "pipe" : (err ?? (STDERR.isClosed() ? "inherit" : STDERR.fileno())),
+        ],
+      });
+      const pump = (chunk: Uint8Array) => {
+        try {
+          outW.write(chunk);
+        } catch (error) {
+          if (!(error instanceof Errno.EPIPE)) throw error;
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+        }
+      };
+      child.stdout?.on("data", pump);
+      if (err === "out") child.stderr?.on("data", pump);
+      const wait = new Promise<WaitStatus>((resolve) => {
+        child.on("error", (error) => {
+          outW.close();
+          resolve({ pid: child.pid ?? null, status: null, signal: null, error });
+        });
+        child.on("close", (status, signal) => {
+          outW.close();
+          resolve({ pid: child.pid ?? null, status, signal });
+        });
+      });
+      return new Promise((resolve) => {
+        child.on("spawn", () => resolve({ pid: child.pid ?? null, wait }));
+        child.on("error", (error) => resolve({ pid: child.pid ?? null, error, wait }));
       });
     },
     async popen(command, args, env, err, stdinData) {
