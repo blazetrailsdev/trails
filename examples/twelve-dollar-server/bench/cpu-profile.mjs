@@ -106,6 +106,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [path, mode = "self", rows = "40", filter] = process.argv.slice(2);
   const { file, profile } = loadProfile(path, ".cpuprofile", serverScore);
   const cpu = analyzeCpu(profile);
+  if ((mode === "under" || mode === "callers") && filter === undefined) {
+    throw new Error(`${mode} needs a function to match`);
+  }
   const table = {
     self: () => cpu.self(),
     pkg: () => cpu.packages(),

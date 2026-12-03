@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyzeCpu, serverScore } from "./cpu-profile.mjs";
-import { analyzeHeap } from "./heap-profile.mjs";
+import { analyzeHeap, heapServerScore } from "./heap-profile.mjs";
 import { loadProfile, top } from "./profile-common.mjs";
 
 const [out, rowsArg = "25"] = process.argv.slice(2);
@@ -75,8 +75,8 @@ if (has(".cpuprofile")) {
   );
 }
 
-if (has(".heapprofile")) {
-  const { profile } = loadProfile(profDir, ".heapprofile", (p) => JSON.stringify(p).length);
+if (has(".heapprofile") && record.http_reqs > 0) {
+  const { profile } = loadProfile(profDir, ".heapprofile", heapServerScore);
   const heap = analyzeHeap(profile);
   const reqs = record.http_reqs;
   const kb = (b) => `${(b / reqs / 1024).toFixed(2)} KB`;
@@ -93,6 +93,15 @@ if (has(".heapprofile")) {
   table(
     ["Function", "Per request", "Share"],
     top(heap.self(), rows).map(([k, b]) => [code(k), kb(b), pct(b, heap.total)]),
+  );
+}
+
+if (has(".heapprofile") && !(record.http_reqs > 0)) {
+  lines.push(
+    "## Bytes per request",
+    "",
+    "Not reported: the measured run completed no requests.",
+    "",
   );
 }
 

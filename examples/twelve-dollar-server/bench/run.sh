@@ -70,13 +70,34 @@ start_server() {
 stop_server() {
   if [ "$USE_SYSTEMD" = 1 ]; then
     sudo systemctl kill -s SIGINT "$UNIT" || true
-    for _ in $(seq 1 40); do systemctl is-active --quiet "$UNIT" || break; sleep 0.25; done
+    local i
+    for i in $(seq 1 600); do systemctl is-active --quiet "$UNIT" || break; sleep 0.5; done
+    if systemctl is-active --quiet "$UNIT"; then
+      echo "server did not exit within 300 s of SIGINT" >&2
+      return 1
+    fi
     sudo journalctl -u "$UNIT" --no-pager >"$OUT/server.log" 2>&1 || true
     sudo systemctl reset-failed "$UNIT" 2>/dev/null || true
   else
+    local pids i
+    pids="$SERVER_PID $(pgrep -P "$SERVER_PID" | tr '\n' ' ')"
     signal_server SIGINT
+    for i in $(seq 1 600); do
+      any_alive $pids || break
+      sleep 0.5
+    done
+    if any_alive $pids; then
+      echo "server did not exit within 300 s of SIGINT" >&2
+      return 1
+    fi
     wait "$SERVER_PID" 2>/dev/null || true
   fi
+}
+
+any_alive() {
+  local p
+  for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done
+  return 1
 }
 
 signal_server() {
@@ -115,9 +136,19 @@ after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat memory.peak)"
 if [ "$PASS" = alloc ]; then
+  if ! ls "$OUT"/prof/*.sampling >/dev/null 2>&1; then
+    echo "no process started allocation sampling" >&2
+    exit 1
+  fi
   signal_server SIGWINCH
-  for _ in $(seq 1 120); do ls "$OUT"/prof/*.heapprofile >/dev/null 2>&1 && break; sleep 1; done
-  sleep 2
+  for _ in $(seq 1 240); do
+    ls "$OUT"/prof/*.sampling >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  if ls "$OUT"/prof/*.sampling >/dev/null 2>&1; then
+    echo "allocation profiles not written within 120 s" >&2
+    exit 1
+  fi
 fi
 stop_server
 trap - EXIT
