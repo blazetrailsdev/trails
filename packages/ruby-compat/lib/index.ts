@@ -488,7 +488,6 @@ export type { PrettyPrintOutput } from "./pretty-print.js";
 export { PP } from "./pp.js";
 export { b } from "./string/b.js";
 export { bytes, strNew } from "./string/bytes.js";
-import "./exc-detailed-message.js";
 export { byteslice, rbStrByteslice, rbStrGetbyte } from "./string/byte-methods.js";
 export { scrub } from "./string/scrub.js";
 export { capitalize, casecmp, isCasecmp, upcase } from "./string/case-mapping.js";

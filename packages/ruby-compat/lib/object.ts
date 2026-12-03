@@ -31,6 +31,7 @@ import {
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
 import { env } from "./process-adapter.js";
+import "./exc-detailed-message.js";
 
 type Klass = abstract new (...args: never) => unknown;
 
