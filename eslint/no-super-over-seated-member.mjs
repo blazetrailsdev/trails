@@ -18,7 +18,8 @@
  * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
  * or `include(K, X)`. With type information, `X`'s members are read from
  * its type: a plain-object module's own members, a class module's prototype
- * members, a module instance's members. Without it, only an object literal,
+ * own members, a module instance's own enumerable function or accessor
+ * members (a class field, not a prototype method). Without it, only an object literal,
  * inline or a `const` in scope, is read. A superclass whose method or accessor
  * defines the name, or that seats it, answers `super` and is not reported;
  * with type information one declared in another file is read too.
@@ -89,16 +90,31 @@ const rule = {
     const supers = [];
 
     function typedKeys(mod) {
-      let type = services.getTypeAtLocation(mod);
+      const type = services.getTypeAtLocation(mod);
       if (type.getConstructSignatures().length > 0) {
         const proto = type.getProperty("prototype");
-        if (!proto) return [];
-        type = checker.getTypeOfSymbol(proto);
+        const own = type.getSymbol()?.declarations?.[0];
+        if (!proto || !own) return [];
+        return checker
+          .getPropertiesOfType(checker.getTypeOfSymbol(proto))
+          .filter((p) =>
+            (p.declarations ?? []).some((d) => d.parent === own && ANSWERING_KINDS.has(d.kind)),
+          )
+          .map((p) => p.getName());
       }
       return checker
         .getPropertiesOfType(type)
-        .map((p) => p.getName())
-        .filter((n) => !n.startsWith("__@"));
+        .filter((p) => {
+          const name = p.getName();
+          if (name.startsWith("__@") || /^[A-Z]/.test(name)) return false;
+          return (p.declarations ?? []).some((d) =>
+            ts.isClassLike(d.parent) && !ts.isPropertyDeclaration(d)
+              ? false
+              : ANSWERING_KINDS.has(d.kind) ||
+                checker.getTypeOfSymbol(p).getCallSignatures().length > 0,
+          );
+        })
+        .map((p) => p.getName());
     }
 
     function moduleKeys(mod, node) {

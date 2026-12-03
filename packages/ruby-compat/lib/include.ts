@@ -1972,7 +1972,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
 
 /**
  * @noRailsEquivalent PERMANENT
- * @perf 10% — PERMANENT
+ * @perf 7% — PERMANENT
  */
 function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symbol): boolean {
   const copied = superSlots.get(method);
@@ -2007,7 +2007,7 @@ function _countTwoSeats(
   return false;
 }
 
-/** @perf 10% — PERMANENT */
+/** @perf 7% — PERMANENT */
 const _twoSeatMemo = new WeakMap<object, { serial: number; answers: Map<AnyFunction, boolean> }>();
 
 interface DisplacedFrame {
@@ -2249,11 +2249,11 @@ function rbObjAlloc(obj: object, proto: object | null): object {
   return Object.create(proto);
 }
 
-/** @perf 10% — PERMANENT */
+/** @perf 3x — PERMANENT */
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
-/** @perf 10% — PERMANENT */
+/** @perf 3x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Reflect.ownKeys(obj);
   const values: unknown[] = new Array(keys.length);

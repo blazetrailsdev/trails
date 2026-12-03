@@ -27,3 +27,21 @@ export class Root {
 }
 
 export declare function include(klass: object, mod: object): void;
+
+export class Fielded {
+  token = (): string => "mod";
+}
+
+export class Named2 extends Named {
+  title(): string {
+    return "mod";
+  }
+}
+
+export const Mixed = {
+  Constant: () => "constant",
+  data: 1,
+  greet(): string {
+    return "mod";
+  },
+};
