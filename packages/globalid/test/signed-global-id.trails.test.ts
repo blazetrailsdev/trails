@@ -91,10 +91,7 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
 
   it("parse returns null for a signed-but-malformed URI", () => {
     const verifier = makeVerifier();
-    const malformedToken = verifier.generate(
-      { gid: "gid://app/Person", purpose: "default", expires_at: null },
-      { purpose: "default" },
-    );
+    const malformedToken = verifier.generate("gid://app/Person", { purpose: "default" });
     expect(SignedGlobalID.parse(malformedToken, { verifier })).toBeNull();
   });
 
@@ -240,10 +237,11 @@ describe("SignedGlobalID.parse verifier resolution", () => {
   });
 
   it("parse raises when a signed payload carries an unparseable expires_at", () => {
-    const sgid = verifier.generate(
-      { gid: "gid://bcx/Person/5", purpose: "default", expires_at: "not-a-time" },
-      { purpose: "default" },
-    );
+    const sgid = verifier.generate({
+      gid: "gid://bcx/Person/5",
+      purpose: "default",
+      expires_at: "not-a-time",
+    });
     expect(() => SignedGlobalID.parse(sgid, { verifier })).toThrow();
   });
 });

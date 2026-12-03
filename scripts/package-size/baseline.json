@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 967700,
-      "reason": "Array#pack H, Net::HTTPResponse#inspect and Net::HTTPRequestEntityTooLarge for web-push (trails#11021); main sat 57 bytes under the 1% tolerance since trails#10929"
+      "value": 968000,
+      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4677000,
-      "reason": "setFileEvaluation, the import a required file's owner makes (trails#11012), 37 bytes past the 1% tolerance main had already used up since trails#10929"
+      "value": 4730000,
+      "reason": "Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888), on top of setFileEvaluation (trails#11012)"
     },
     "entries": {
       "value": 636
