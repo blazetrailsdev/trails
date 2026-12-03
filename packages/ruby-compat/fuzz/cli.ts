@@ -151,12 +151,17 @@ function classify(input: Wire[], ts: Outcome, rb: Outcome): string {
   return status !== "match" && input.some(isLossy) ? "lossy_input" : status;
 }
 
+function asUnicodeEscapes(inspect: string): string {
+  return inspect.replace(/(?<!\\)((?:\\\\)*)\\x([0-7][0-9A-F])/g, "$1\\u00$2");
+}
+
 function classifyOutcome(ts: Outcome, rb: Outcome): string {
   if (ts.ok && rb.ok) {
     const i = ts.inspect === rb.inspect;
     const w = wireEqual(ts.wire, rb.wire);
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
     if (!w && i && wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))) return "encoding";
+    if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {

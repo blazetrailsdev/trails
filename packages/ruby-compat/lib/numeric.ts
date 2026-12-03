@@ -273,7 +273,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
   } else if (rbIntegerTypeP(x)) {
     if (rbIntegerTypeP(y)) {
       if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
-        return x * y;
+        return x * y + 0;
       }
       return rbBigNorm(BigInt(x) * BigInt(y));
     }
