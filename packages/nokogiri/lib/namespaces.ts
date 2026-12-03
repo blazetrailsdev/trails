@@ -48,8 +48,8 @@ HTML5.readAndEncode = function readAndEncode(string: unknown, encoding: string |
   } else {
     str = rbObjAsString(string);
     /** @inventedArm instanceof — PERMANENT */
-    if (encoding && str instanceof Uint8Array) {
-      str = str.slice();
+    if (encoding && string instanceof Uint8Array) {
+      str = string.slice();
       str = forceEncoding(str, encoding);
     }
   }
