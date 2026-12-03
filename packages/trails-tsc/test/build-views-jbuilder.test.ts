@@ -188,15 +188,20 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
     }
   });
 
-  it("types a jbuilder partial's local from the render sites that pass it", async () => {
+  it("binds an html render site's locals into the .tse twin and not the .json.jbuilder partial", async () => {
     const cwd = scratch();
     try {
       write(cwd, "app/views/posts/index.html.tse", '<%= render("posts/item", { count: 1 }) %>');
-      write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count.toFixed(0).nope);\n');
+      write(cwd, "app/views/posts/_item.html.tse", "<%= count.nope %>");
+      write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count.nope);\n');
       await buildViews({ cwd });
-      expect(
-        shimDiagnostics(cwd).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
-      ).toEqual(["Property 'nope' does not exist on type 'string'."]);
+      const tse = fs.readFileSync(path.join(cwd, ".trails/views/posts/_item.html.tse.ts"), "utf8");
+      const jbuilder = fs.readFileSync(
+        path.join(cwd, ".trails/views/posts/_item.json.jbuilder.ts"),
+        "utf8",
+      );
+      expect(tse).toMatch(/type ObjectLocals = \{ count: number \};/u);
+      expect(jbuilder).toContain("type ObjectLocals = {};");
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
