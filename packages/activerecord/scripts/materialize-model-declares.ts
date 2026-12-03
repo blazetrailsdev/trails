@@ -67,7 +67,7 @@ function buildModelRegistry(): Map<string, string> {
 function buildNamespacedClassRegistry(registry: ReadonlyMap<string, string>): Map<string, string> {
   const out = new Map<string, string>();
   const paths = new Map<string, string>();
-  const files = new Set([path.join(MODELS_DIR, "namespaces.ts"), ...registry.values()]);
+  const files = new Set(registry.values());
   const isCall = (node: ts.Node, callee: string): node is ts.CallExpression =>
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&

@@ -14,7 +14,7 @@ import { Errno } from "./errno.js";
 import { format } from "./kernel-format.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { Process, rbExecargNew, rbLastStatusSet } from "./process.js";
-import { StringIO } from "./string-io.js";
+import type { StringIO } from "./string-io.js";
 
 /** The `rb_exec_recursive` guard `io_puts_ary` (`vendor/ruby/v3.3.11/io.c:8880`) is called through. */
 const putsAryInFlight = new Set<unknown[]>();
@@ -1007,7 +1007,8 @@ export class IO {
    * the pipe is closed and the child waited (`pipe_close`, `io.c:8020`), so a
    * block that stops reading early, as a `Timeout` around `copy_stream` does,
    * can kill the child first. With no block, or a `"w"` mode, the child's
-   * stdout is read whole first, so the IO is a binary `StringIO`.
+   * stdout is read whole first, so the IO is a binary `StringIO`. An adapter
+   * with no `popenStream` reads it whole too, and yields a closed pipe over it.
    *
    * A program that cannot be spawned raises `Errno::ENOENT`, as the fork's
    * `execve` failure is raised in the parent (`pipe_open`, `io.c:7660-7668`),
@@ -1033,9 +1034,15 @@ export class IO {
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
-    mode: string,
+    mode: `${string}w${string}`,
     opt: { err?: IO | "out" | null },
     block: (port: StringIO<Uint8Array>) => R | Promise<R>,
+  ): Promise<R>;
+  static async popen<R>(
+    pname: string | readonly unknown[],
+    mode: string,
+    opt: { err?: IO | "out" | null },
+    block: (port: PipeIO | StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
@@ -1059,6 +1066,7 @@ export class IO {
     if (adapter.popen === undefined) {
       throw new NotImplementedError("fork() function is unimplemented on this machine");
     }
+    const { StringIO } = await import("./string-io.js");
 
     const err = opt.err === "out" ? "out" : (opt.err?.fileno() ?? null);
     if (block !== undefined && !mode.includes("w") && adapter.popenStream !== undefined) {
@@ -1097,11 +1105,14 @@ export class IO {
       rbLastStatusSet(new Process.Status(status));
       return value as R;
     }
-    const port = new StringIO(out);
     if (block === undefined) {
       rbLastStatusSet(new Process.Status(status));
-      return port;
+      return new StringIO(out);
     }
+    const [port, outW] = IO.pipe();
+    port._pid = status.pid;
+    outW.write(out);
+    outW.close();
     try {
       return await block(port);
     } finally {

@@ -1,17 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Jbuilder's `method_missing` (jbuilder.rb's `alias_method :method_missing, :set!`); the interface's index signature is how the prototype-chain Proxy surfaces on the type side. */
 import { deepMerge, isPlainObject } from "@blazetrails/activesupport/hash-utils";
 import { ToJsonWithActiveSupportEncoder } from "@blazetrails/activesupport";
-import {
-  PROTOCOL_PROBES,
-  isEmpty,
-  rbEqual,
-  rbFSend,
-  rbObjRespondTo,
-  toA,
-  TopLevel,
-  constSet,
-  rbClassNewInstance,
-} from "@blazetrails/ruby-compat";
+import { toA } from "@blazetrails/ruby-compat/array";
+import { constSet, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { rbFSend, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { File } from "@blazetrails/ruby-compat/file";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";

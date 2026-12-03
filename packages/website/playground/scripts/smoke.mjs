@@ -407,6 +407,10 @@ try {
     if (!keys) throw new Error("a phone did not precache the app within 120s");
     const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
     if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+    const checkerFiles = keys.filter((k) => k.includes("declarations"));
+    if (checkerFiles.length) {
+      throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
+    }
   }
   await phone.close();
   if (monacoRequests.length) throw new Error(`a phone loaded Monaco: ${monacoRequests[0]}`);
@@ -414,6 +418,36 @@ try {
     throw new Error(`a phone loaded the type checker: ${checkerRequests[0]}`);
   }
   console.log("a phone boots the app without loading Monaco or the type checker");
+
+  const second = await context.newPage();
+  await second.goto(url);
+  await second
+    .locator("#status", { hasText: /^Running$/ })
+    .waitFor({ state: "attached", timeout: 120_000 });
+  const storage = (p) => p.evaluate(() => document.body.dataset.storage);
+  if ((await storage(page)) === "opfs" && (await storage(second)) !== "holder") {
+    throw new Error(
+      `a second page on the app ran on ${await storage(second)}, not the holder's copy`,
+    );
+  }
+  await second.close();
+  console.log("a second page on the same app boots on the holder's copy");
+
+  const noOpfs = await browser.newContext();
+  await noOpfs.addInitScript(() => {
+    delete globalThis.StorageManager.prototype.getDirectory;
+  });
+  const bare = await noOpfs.newPage();
+  await bare.goto(url);
+  await bare
+    .locator("#status", { hasText: /^Running$/ })
+    .waitFor({ state: "attached", timeout: 120_000 });
+  await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
+  if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
+    throw new Error("a browser without OPFS did not report the in-memory fallback");
+  }
+  await noOpfs.close();
+  console.log("a browser without OPFS runs on sql.js in memory and says so");
 
   for (const [stub, expected] of [
     [

@@ -1,5 +1,9 @@
 import ts from "typescript-5";
-import { Dir, File, TopLevel, getFs, getPath, type Pathname } from "@blazetrails/ruby-compat";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Registry, writeArtifacts } from "@blazetrails/zeitwerk";
 import { buildViews } from "./build-views.js";
 

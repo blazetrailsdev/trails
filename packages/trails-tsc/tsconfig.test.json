@@ -8,6 +8,8 @@
   "exclude": [
     "test/plugins/fixtures/declare-free",
     "test/plugins/fixtures/model-outside-app",
+    "test/plugins/fixtures/openapi-params",
+    "test/plugins/fixtures/openapi-rescue",
     "test/plugins/fixtures/record-as-json",
     "test/plugins/fixtures/virtualized-controller"
   ],

@@ -1,24 +1,29 @@
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
+import { STDERR } from "@blazetrails/ruby-compat/io";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-fork";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
 import {
-  EOFError,
-  IOError,
+  exec,
   exit,
-  getHttpAsync,
   stderr,
   stdout,
-  STDERR,
-  StringIO,
-  TCPSocket,
-  Queue,
-  Thread,
-  Process,
-  rbFSleep,
-  rbForkPayload,
-  rbForkedPipe,
-  rbObjAsString,
-  rbProcCall,
+  rbExecArgv,
   trap,
-} from "@blazetrails/ruby-compat";
-import type { HttpRequest, HttpResponse, HttpServer, HttpSocket } from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/process-adapter";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
+import { TCPSocket } from "@blazetrails/ruby-compat/socket";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import type {
+  HttpRequest,
+  HttpResponse,
+  HttpServer,
+  HttpSocket,
+} from "@blazetrails/ruby-compat/http-adapter";
 import {
   HTTPS,
   PATH_INFO,
@@ -42,7 +47,7 @@ import {
 import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrails/rack";
 import { Handler } from "../handler.js";
 import { Cluster } from "../cluster.js";
-import { DSL } from "../dsl.js";
+import { DEFAULTS, DSL } from "../dsl.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -58,6 +63,8 @@ export interface Options {
   configFiles?: string | string[];
   /** @noRailsEquivalent PERMANENT */
   environment?: string;
+  /** @noRailsEquivalent PERMANENT */
+  pid?: string | null;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -147,21 +154,28 @@ export class Node {
 
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
+    let persistentTimeout = options.persistentTimeout;
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       if (configFiles.length > 0) {
         const dsl = new DSL();
         for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
-          const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
-          const { config, Port, Host, persistentTimeout } = options;
-          await new Cluster(entry, {
-            ...dsl.options,
-            configFiles,
-            rackup: { config, Port, Host, persistentTimeout },
-          }).run();
-          exit();
+          const { config, Port, Host, pid } = options;
+          exec(
+            {
+              RACKUP_CLUSTER: JSON.stringify({
+                configFiles,
+                pid,
+                rackup: { config, Port, Host, persistentTimeout },
+              }),
+            },
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            new URL("./node/cluster-master.js", import.meta.url).pathname,
+          );
         }
+        persistentTimeout ??= dsl.options.persistentTimeout;
       }
     }
     const handler = new Node(app);
@@ -180,10 +194,8 @@ export class Node {
         res.end();
       });
     });
-    if (options.persistentTimeout != null) {
-      server.keepAliveTimeout = options.persistentTimeout * 1000;
-      server.headersTimeout = server.keepAliveTimeout + 1000;
-    }
+    server.keepAliveTimeout = (persistentTimeout ?? DEFAULTS.persistentTimeout) * 1000;
+    server.headersTimeout = server.keepAliveTimeout + 1000;
     server.on("upgrade", (req, socket, head) => {
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(

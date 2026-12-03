@@ -17,6 +17,7 @@ const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
 export interface ArModelsPluginOptions {
   modelKeys: ReadonlySet<string>;
   modelRegistry: ReadonlyMap<string, string>;
+  defaultModels?: ReadonlySet<string>;
   modelFiles?: ReadonlySet<string>;
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;
   schemaScopes?: SchemaScopes;
@@ -29,6 +30,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const {
     modelKeys,
     modelRegistry,
+    defaultModels,
     modelFiles,
     schemaColumnsByTable,
     schemaScopes,
@@ -57,7 +59,13 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       if (!shouldVirtualize(filePath, source)) return null;
       const isModelClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
-      const prependImports = resolveAutoImports(source, filePath, modelRegistry, { isModelClass });
+      const prependImports = resolveAutoImports(
+        source,
+        filePath,
+        modelRegistry,
+        { isModelClass },
+        defaultModels,
+      );
       const result = virtualize(source, filePath, {
         isModelClass,
         prependImports,

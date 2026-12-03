@@ -1,4 +1,6 @@
-import { NoMethodError, StandardError, rbInspect } from "@blazetrails/ruby-compat";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export class NullError extends NoMethodError {
   static build(key: unknown): NullError {

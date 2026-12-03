@@ -969,12 +969,12 @@ describe("FormTagHelperTest", () => {
   it("button tag with block", () => {
     assertDomEqual(
       '<button name="button" type="submit">Content</button>',
-      view.buttonTag(null, null, () => "Content"),
+      view.buttonTag(() => "Content"),
     );
   });
 
   it("button tag with block and options", () => {
-    const output = view.buttonTag({ name: "temptation", type: "button" }, null, () =>
+    const output = view.buttonTag({ name: "temptation", type: "button" }, () =>
       view.contentTag("strong", "Do not press me"),
     );
     assertDomEqual(
@@ -984,7 +984,7 @@ describe("FormTagHelperTest", () => {
   });
 
   it("button tag defaults with block and options", () => {
-    const output = view.buttonTag({ name: "temptation", value: "within" }, null, () =>
+    const output = view.buttonTag({ name: "temptation", value: "within" }, () =>
       view.contentTag("strong", "Do not press me"),
     );
     assertDomEqual(

@@ -1,27 +1,23 @@
+import { uniq } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { print, puts } from "@blazetrails/ruby-compat/io";
+import { rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
 import {
-  chomp,
   env,
-  File,
-  Hash,
-  isSymbol,
-  matchOperator,
-  print,
-  puts,
-  constGet,
-  rbEnsure,
-  rbEqual,
-  rbObjAsString as toS,
-  rtest,
   stderr as $stderr,
   stdout as $stdout,
-  strip,
-  symbolToS,
   SystemExit,
-  Tempfile,
   type StdStream,
-  uniq,
-  rbObjIsKindOf,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/process-adapter";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { chomp } from "@blazetrails/ruby-compat/string/chomp";
+import { matchOperator, strip } from "@blazetrails/ruby-compat/string/method-table";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import * as LineEditor from "../line-editor.js";
 import { ColumnPrinter, type ColumnPrinterOptions } from "./column-printer.js";

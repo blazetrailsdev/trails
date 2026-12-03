@@ -7,7 +7,9 @@ import {
   type RackEnv,
   type RackResponse,
 } from "@blazetrails/rack";
-import { RuntimeError, unpack, Zlib } from "@blazetrails/ruby-compat";
+import { unpack } from "@blazetrails/ruby-compat/array";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 
 export class Lobster {
   static LobsterString = String.fromCharCode(

@@ -150,9 +150,11 @@ export namespace Delegation {
     }
 
     for (const method of methods) {
-      const methodName = methodPrefix
-        ? `${methodPrefix}${method[0].toUpperCase()}${method.slice(1)}`
-        : method;
+      const methodName = !methodPrefix
+        ? method
+        : /^is[A-Z]/.test(method)
+          ? `is${methodPrefix[0].toUpperCase()}${methodPrefix.slice(1)}${method.slice(2)}`
+          : `${methodPrefix}${method[0].toUpperCase()}${method.slice(1)}`;
       methodNames.push(methodName);
 
       const resolve = (self: Record<string, unknown>): unknown => {

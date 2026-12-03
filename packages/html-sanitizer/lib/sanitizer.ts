@@ -1,5 +1,5 @@
 import * as Nokogiri from "@blazetrails/nokogiri";
-import { NotImplementedError } from "@blazetrails/ruby-compat";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { HTML, HTML4, HTML5, type VendorMethods as VendorMethodsShape } from "./namespaces.js";
 import { Loofah } from "./loofah.js";

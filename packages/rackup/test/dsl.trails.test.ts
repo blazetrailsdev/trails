@@ -51,6 +51,13 @@ describe("DSL", () => {
     expect(() => new DSL().workerTimeout(5)).toThrow("worker reporting interval (5)");
   });
 
+  it("records persistent_timeout as an integer number of seconds", () => {
+    const dsl = new DSL();
+    expect(dsl.options.persistentTimeout).toBeUndefined();
+    dsl.persistentTimeout("30");
+    expect(dsl.options.persistentTimeout).toBe(30);
+  });
+
   it("finds config/puma/<environment>.ts before config/puma.ts, and an explicit -C overrides both", async () => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "puma-config-")));
     fs.mkdirSync(path.join(root, "config/puma"), { recursive: true });

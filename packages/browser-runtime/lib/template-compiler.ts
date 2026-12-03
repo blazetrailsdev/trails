@@ -10,6 +10,7 @@ import { setTemplateCompiler } from "@blazetrails/actionview/template.js";
 import { TSE } from "@blazetrails/actionview/template/handlers/tse.js";
 import * as ActiveSupport from "@blazetrails/activesupport";
 import { chomp } from "@blazetrails/activesupport";
+// eslint-disable-next-line blazetrails/no-bare-ruby-compat-import
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { templateProblems } from "./template-problems.ts";
 

@@ -1,29 +1,29 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
+import { classModule, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
-  ArgumentError,
-  StringIO,
-  classModule,
-  include,
   numericAbs,
   numericDiv,
   numericModulo,
   numericMul,
   numericPlus,
   numericUminus,
-  partition,
-  rbInspect,
   rbIntegerTypeP,
-  rbEqual,
-  rbHash,
-  rbCNumeric,
-  rbObjClassname,
-  rbObjIsKindOf,
-  rbSetClassPathString,
-  strip,
   round,
   toF,
   toI,
+} from "@blazetrails/ruby-compat/numeric";
+import {
+  rbInspect,
+  rbCNumeric,
+  rbObjClassname,
+  rbSetClassPathString,
   toS,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Time } from "@blazetrails/date";
 import { EtOrbi, EoTime } from "@blazetrails/et-orbi";
 import { Raabro, type ModuleMethods, type Input, type Tree } from "@blazetrails/raabro";

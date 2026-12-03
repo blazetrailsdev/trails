@@ -28,7 +28,6 @@ import {
 } from "./async-context-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { abort } from "./process-adapter.js";
-import type { kernelRand, kernelSrand } from "./kernel-rand.js";
 import type { rbFRequireFile } from "./load.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
@@ -63,6 +62,7 @@ import {
   rbCTime,
   rbModAttrReader,
   rbModAttrWriter,
+  rbIvarDeclarationsCopy,
   isAbsentHalf,
   defineAccessorHalf,
   rbModName,
@@ -77,6 +77,8 @@ import {
 } from "./object.js";
 import { isSymbol } from "./symbol.js";
 import { hiddenIvarsCopy } from "./ivar-table.js";
+import { kernelRand, kernelSrand } from "./kernel-rand.js";
+import "./exc-detailed-message.js";
 
 type AnyClass = new (...args: never[]) => unknown;
 type ModuleObject = object;
@@ -1632,6 +1634,8 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
+  else rbIvarDeclarationsCopy(klass.prototype, mod, true);
   const descriptors: PropertyDescriptorMap = {};
   const installed = trackedKeys(klass.prototype);
   const skipped: (string | symbol)[] = [];
@@ -2351,6 +2355,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   }
   trackIncludedModule(klass.prototype, mod);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
+  rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
@@ -2448,6 +2453,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       extendObject(klass, table);
       (klass as Record<symbol, Set<object>>)[includedModulesKey].delete(table);
       trackIncludedModule(klass, nested);
+      rbIvarDeclarationsCopy(klass, (nested as AnyClass).prototype as object);
       if (typeof klass !== "function") {
         const singleton = rbObjSingletonClass(klass).prototype as Record<symbol, Set<object>>;
         singleton[includedModulesKey].delete(table);
@@ -2456,6 +2462,11 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
   const isClassModule = typeof mod === "function" && (mod as AnyClass).prototype;
+  if (isClassModule && Object.hasOwn(mod, classModule)) {
+    rbIvarDeclarationsCopy(klass, (mod as AnyClass).prototype as object);
+  } else {
+    rbIvarDeclarationsCopy(klass, mod, !isClassModule);
+  }
   const owners = new Map<string, object>();
   if (isClassModule && Object.hasOwn(mod, classModule)) {
     const proto = (mod as AnyClass).prototype as object;
@@ -2560,8 +2571,8 @@ export interface KernelModule {
  * `Object` defines its method here, as ActiveSupport does for `as_json`.
  * `abort` is the module function `Kernel.abort` (`rb_f_abort`,
  * vendor/ruby/v3.3.11/process.c:4536), and `rand` the module function `Kernel.rand`
- * (`rb_f_rand`, vendor/ruby/v3.3.11/random.c:1684, defined at :1840), each seated by
- * `index.ts`, which loads every module involved, and `require`
+ * (`rb_f_rand`, vendor/ruby/v3.3.11/random.c:1684, defined at :1840), each seated here,
+ * and `require`
  * `Kernel#require` (`rb_f_require`, vendor/ruby/v3.3.11/load.c:1022), seated by `load.ts`. A gem that decorates `require`
  * (Zeitwerk's `core_ext/kernel.rb`) reassigns that seat.
  *
@@ -2605,6 +2616,8 @@ export const Kernel = {
 
 classpaths.set(Kernel, { path: "Kernel", permanent: true });
 Kernel.abort = abort;
+Kernel.rand = kernelRand;
+Kernel.srand = kernelSrand;
 
 // `rb_mComparable` (`vendor/ruby/v3.3.11/compar.c:315`).
 const rbMComparable = {};

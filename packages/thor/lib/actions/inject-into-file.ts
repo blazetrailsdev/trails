@@ -1,16 +1,12 @@
-import {
-  bytes,
-  File,
-  getFs,
-  hashDelete,
-  rbEqual,
-  rbPlus,
-  rbStrSend,
-  regexpEscape,
-  rtest,
-  strNew,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { rbPlus } from "@blazetrails/ruby-compat/numeric";
+import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { bytes, strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
 import { Error } from "../error.js";
 import { EmptyDirectory, type EmptyDirectoryBase } from "./empty-directory.js";

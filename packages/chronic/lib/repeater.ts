@@ -1,4 +1,8 @@
-import { capitalize, cmp, Hash, constGet, RuntimeError } from "@blazetrails/ruby-compat";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Chronic } from "./namespaces.js";
 import type { Span } from "./span.js";
 import { Tag } from "./tag.js";

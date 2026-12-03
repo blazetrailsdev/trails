@@ -1,0 +1,64 @@
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
+async function boot(env: Record<string, string>) {
+  const port = await freePort();
+  const child = spawn(
+    process.execPath,
+    ["--no-warnings", `${import.meta.dirname}/fixtures/node-run-cluster.mjs`],
+    { env: { ...process.env, ...env, PORT: String(port) } },
+  );
+  let out = "";
+  let err = "";
+  let dead = false;
+  child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+  child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+  const exited = new Promise((resolve) => child.on("exit", resolve));
+  await Promise.race([
+    exited.then(() => (dead = true)),
+    (async () => {
+      while (!dead && !out.includes("Listening on")) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    })(),
+  ]);
+  if (dead) throw new Error(`cluster exited before listening\n${out}${err}`);
+  return { child, port, exited, output: () => out };
+}
+
+describe("Node.run with workers", () => {
+  it("execs into the cluster master in the same process, whose worker serves the rackup config", async () => {
+    const { child, port, exited, output } = await boot({});
+
+    expect(output()).toContain(`* Cluster master PID: ${child.pid}\n`);
+    const res = await fetch(`http://127.0.0.1:${port}/`);
+    expect(res.headers.get("keep-alive")).toEqual("timeout=30");
+    expect(await res.text()).toEqual("ts");
+
+    child.kill("SIGTERM");
+    await exited;
+  }, 30_000);
+
+  it("removes rackup's pid file when the exec'd master stops", async () => {
+    const pidfile = join(mkdtempSync(join(tmpdir(), "rackup-pid-")), "server.pid");
+    const { child, exited } = await boot({ PIDFILE: pidfile });
+
+    expect(readFileSync(pidfile, "utf8")).toEqual(String(child.pid));
+
+    child.kill("SIGTERM");
+    await exited;
+    expect(existsSync(pidfile)).toBe(false);
+  }, 30_000);
+});

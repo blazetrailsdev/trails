@@ -1,4 +1,8 @@
-import { File, FileUtils, Hash, rbObjIsKindOf, rtest } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import type { ActionsHost } from "../actions.js";
 import { CreateFile } from "./create-file.js";
 

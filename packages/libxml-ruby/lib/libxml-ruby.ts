@@ -1,4 +1,5 @@
-import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Attr } from "./attr.js";
 import { Attributes } from "./attributes.js";
 import { Document } from "./document.js";

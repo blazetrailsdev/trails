@@ -9,9 +9,10 @@ async function request<R extends { status: number; body: unknown }>(
   path: string,
   statuses: readonly number[],
   body?: unknown,
+  json = true,
 ): Promise<R> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined && json) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const token = csrfToken();
     if (token !== undefined) headers["X-CSRF-Token"] = token;
@@ -20,7 +21,7 @@ async function request<R extends { status: number; body: unknown }>(
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : json ? JSON.stringify(body) : (body as BodyInit),
   });
   if (!statuses.includes(response.status)) {
     throw new Error(`${method} ${path} responded ${response.status}`);
@@ -33,11 +34,11 @@ export type Post_d77f17b2 = { "title": string };
 
 export const api = {
   comments: {
-    destroy(params: { id: string | number }): Promise<never> {
-      return request("DELETE", `/comments/${encodeURIComponent(String(params.id))}`, []);
+    destroy(params: { id: string | number }): Promise<{ status: 303; body: unknown } | { status: 404; body: unknown }> {
+      return request("DELETE", `/comments/${encodeURIComponent(String(params.id))}`, [303, 404]);
     },
-    create(params: { post_id: string | number }): Promise<never> {
-      return request("POST", `/posts/${encodeURIComponent(String(params.post_id))}/comments`, []);
+    create(params: { post_id: string | number }): Promise<{ status: 302; body: unknown } | { status: 404; body: unknown }> {
+      return request("POST", `/posts/${encodeURIComponent(String(params.post_id))}/comments`, [302, 404]);
     },
   },
   feeds: {
@@ -46,14 +47,14 @@ export const api = {
     },
   },
   posts: {
-    create(): Promise<never> {
-      return request("POST", `/posts`, []);
+    create(): Promise<{ status: 302; body: unknown }> {
+      return request("POST", `/posts`, [302]);
     },
-    show(params: { id: string | number }): Promise<never> {
-      return request("GET", `/posts/${encodeURIComponent(String(params.id))}`, []);
+    show(params: { id: string | number }): Promise<{ status: 404; body: unknown }> {
+      return request("GET", `/posts/${encodeURIComponent(String(params.id))}`, [404]);
     },
-    publish(params: { id: string | number }): Promise<never> {
-      return request("POST", `/posts/${encodeURIComponent(String(params.id))}/publish`, []);
+    publish(params: { id: string | number }): Promise<{ status: 302; body: unknown } | { status: 404; body: unknown }> {
+      return request("POST", `/posts/${encodeURIComponent(String(params.id))}/publish`, [302, 404]);
     },
   },
   trails: {

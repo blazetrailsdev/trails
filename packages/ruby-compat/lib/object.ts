@@ -30,6 +30,7 @@ import {
   superSlots,
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
+import { env } from "./process-adapter.js";
 
 type Klass = abstract new (...args: never) => unknown;
 
@@ -196,6 +197,7 @@ export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-e
  * @noRailsEquivalent PERMANENT
  */
 export const TopLevel = Object.create(null) as TopLevelConstants;
+Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
 /**
  * The one class object a core class has once a gem reopens it
@@ -2174,6 +2176,31 @@ export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: s
   let table = ivarFields.get(klass.prototype);
   if (!table) ivarFields.set(klass.prototype, (table = new Map()));
   table.set(iv, field);
+}
+
+/**
+ * The ivar-table half of `include_modules_at` (`vendor/ruby/v3.3.11/class.c:1253`):
+ * an includer's instances carry the ivars `mod`'s `attr_*` declared, where a
+ * declaration of the includer's own stands.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbIvarDeclarationsCopy(dest: object, mod: object, ancestors = false): void {
+  for (
+    let ancestor: object | null = mod;
+    ancestor && ancestor !== Object.prototype;
+    ancestor = ancestors ? (Object.getPrototypeOf(ancestor) as object | null) : null
+  ) {
+    const declared = ivarFields.get(ancestor);
+    if (declared === undefined) continue;
+    const owner: { prototype?: unknown } | undefined = (ancestor as { constructor?: object })
+      .constructor;
+    if (ancestors && owner?.prototype === ancestor) continue;
+    let table = ivarFields.get(dest);
+    if (!table) ivarFields.set(dest, (table = new Map()));
+    for (const [iv, field] of declared) if (!table.has(iv)) table.set(iv, field);
+  }
 }
 
 function ivarField(obj: object, id: string): string {

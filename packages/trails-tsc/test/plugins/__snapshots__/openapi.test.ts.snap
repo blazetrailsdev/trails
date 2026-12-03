@@ -155,6 +155,21 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "WebhookEvent": {
+        "properties": {
+          "id": {
+            "type": "number",
+          },
+          "type": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "type",
+          "id",
+        ],
+        "type": "object",
+      },
     },
   },
   "info": {
@@ -436,6 +451,677 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks": {
+      "post": {
+        "operationId": "hooks#create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+          "303": {
+            "description": "303",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/hooks/account": {
+      "post": {
+        "operationId": "hooks#account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                  },
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                  "name",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/bound": {
+      "post": {
+        "operationId": "hooks#bound",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "avatar": {
+                    "format": "binary",
+                    "type": "string",
+                  },
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                  "avatar",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "307": {
+            "description": "307",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/hooks/deep": {
+      "post": {
+        "operationId": "hooks#deep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "a": {
+                    "properties": {
+                      "b": {
+                        "properties": {
+                          "c": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "c",
+                        ],
+                        "type": "object",
+                      },
+                    },
+                    "required": [
+                      "b",
+                    ],
+                    "type": "object",
+                  },
+                  "b": {
+                    "properties": {
+                      "c": {
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "a",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/filters": {
+      "post": {
+        "operationId": "hooks#filters",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "profile": {
+                    "properties": {
+                      "bio": {
+                        "type": "string",
+                      },
+                      "links": {
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                          },
+                        },
+                        "type": "object",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  "since": {
+                    "format": "date-time",
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/keyless": {
+      "post": {
+        "operationId": "hooks#keyless",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "title",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/listed": {
+      "post": {
+        "operationId": "hooks#listed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "meta": {
+                        "additionalProperties": {},
+                        "type": "object",
+                      },
+                      "page": {
+                        "type": "integer",
+                      },
+                      "tags": {
+                        "items": {},
+                        "type": "array",
+                      },
+                      "title": {
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  {
+                    "properties": {
+                      "meta": {
+                        "additionalProperties": {},
+                        "type": "object",
+                      },
+                      "name": {
+                        "type": "string",
+                      },
+                      "page": {
+                        "type": "integer",
+                      },
+                      "tags": {
+                        "items": {},
+                        "type": "array",
+                      },
+                    },
+                    "type": "object",
+                  },
+                ],
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/local": {
+      "post": {
+        "operationId": "hooks#local",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/hooks/nested": {
+      "post": {
+        "operationId": "hooks#nested",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title": {
+                    "type": "string",
+                  },
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "301": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "moved": {
+                      "const": true,
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "moved",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "301",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/hooks/profile": {
+      "post": {
+        "operationId": "hooks#profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "user": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                    ],
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "user",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/raw": {
+      "post": {
+        "operationId": "hooks#raw",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/receive": {
+      "post": {
+        "operationId": "hooks#receive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "id",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/search": {
+      "get": {
+        "operationId": "hooks#search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "avatar",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/signup": {
+      "post": {
+        "operationId": "hooks#signup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "draft": {
+                    "type": "boolean",
+                  },
+                  "email": {
+                    "type": "string",
+                  },
+                  "page": {
+                    "type": "integer",
+                  },
+                  "token": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "token",
+                  "email",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+          },
+        },
+      },
+    },
+    "/hooks/subscribe": {
+      "post": {
+        "operationId": "hooks#subscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "coupon": {
+                    "type": "string",
+                  },
+                  "subscription": {
+                    "properties": {
+                      "plan": {
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                },
+                "required": [
+                  "subscription",
+                  "coupon",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+          },
+        },
+      },
+    },
+    "/hooks/untyped": {
+      "post": {
+        "operationId": "hooks#untyped",
+        "requestBody": {
+          "content": {
+            "application/json": {},
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/upload": {
+      "post": {
+        "operationId": "hooks#upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "avatar": {
+                    "format": "binary",
+                    "type": "string",
+                  },
+                  "cover": {
+                    "format": "binary",
+                    "type": "string",
+                  },
+                  "files": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "204": {
+            "description": "204",
+          },
+        },
+      },
+    },
+    "/hooks/{id}": {
+      "delete": {
+        "operationId": "hooks#destroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "description": "204",
+          },
+        },
+      },
+    },
     "/posts": {
       "get": {
         "operationId": "posts#index",
@@ -477,11 +1163,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },
@@ -756,11 +1437,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },
@@ -858,11 +1534,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "title",
-                      "body",
-                      "tags",
-                    ],
                     "type": "object",
                   },
                 },

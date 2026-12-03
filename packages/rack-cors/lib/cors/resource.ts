@@ -1,5 +1,8 @@
 import { Rack, type RackEnv } from "@blazetrails/rack";
-import { constDefined, constGet, regexpEscape, TypeError } from "@blazetrails/ruby-compat";
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 
 import { CorsMisconfigurationError } from "./resources/cors-misconfiguration-error.js";
 import { Result } from "./result.js";

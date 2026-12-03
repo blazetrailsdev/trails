@@ -1,5 +1,5 @@
 import ts from "typescript-5";
-import { rbEqual } from "@blazetrails/ruby-compat";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
   awaitFlowReads,
   emitSteps,

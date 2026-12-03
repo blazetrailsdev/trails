@@ -16,7 +16,7 @@ async function reachesTrails(entry: string): Promise<boolean> {
     seen.add(file);
     const source = await getFs().readFile(file, "utf-8");
     for (const [, spec] of source.matchAll(
-      /^(?:(?:import|export) (?!type)[^;]*?|await import\()"(\.[^"]+)"/gm,
+      /^(?:(?:import|export) (?!type)[^;]*?|.*?\bawait import\()"(\.[^"]+)"/gm,
     )) {
       queue.push(File.expandPath(spec.replace(/\.js$/, ".ts"), File.dirname(file)));
     }

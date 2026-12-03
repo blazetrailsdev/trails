@@ -34,8 +34,18 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "303": {
+            "description": "303",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }
@@ -64,8 +74,15 @@
       "post": {
         "operationId": "posts#create",
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -84,6 +101,9 @@
           }
         ],
         "responses": {
+          "404": {
+            "description": "404"
+          },
           "default": {
             "description": "default"
           }
@@ -104,8 +124,18 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }
@@ -124,8 +154,18 @@
           }
         ],
         "responses": {
-          "default": {
-            "description": "default"
+          "302": {
+            "description": "302",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404"
           }
         }
       }
