@@ -1,5 +1,5 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Chronic } from "../namespaces.js";
 import { Repeater } from "../repeater.js";
 import { Span } from "../span.js";

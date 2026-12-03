@@ -1,13 +1,9 @@
-import {
-  Dir,
-  File,
-  Hash,
-  rbClassNewInstance,
-  rbObjIsKindOf,
-  rtest,
-  sort,
-  toS,
-} from "@blazetrails/ruby-compat";
+import { sort } from "@blazetrails/ruby-compat/array";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbClassNewInstance, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import type { ActionsHost } from "../actions.js";
 import { TEMPLATE_EXTNAME } from "../base.js";
 import { escapeGlobs } from "../util.js";

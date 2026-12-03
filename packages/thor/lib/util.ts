@@ -1,16 +1,11 @@
-import {
-  capitalize,
-  File,
-  NotImplementedError,
-  RbConfig,
-  rbModConstants,
-  rbModName,
-  rbObjAsString,
-  rbObjRespondTo,
-  rtest,
-  strSqueeze,
-  stringSplit,
-} from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbModName, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strSqueeze } from "@blazetrails/ruby-compat/string/tr";
+import { rbModConstants } from "@blazetrails/ruby-compat/variable";
 import { Base, type BaseClass } from "./base.js";
 import * as Util from "./util.js";
 

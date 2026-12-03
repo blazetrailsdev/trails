@@ -1,4 +1,7 @@
-import { encode, fetch, rtest, StandardError } from "@blazetrails/ruby-compat";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { rtest } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { Mysql2 } from "./mysql2.js";
 
 export class Error extends StandardError {

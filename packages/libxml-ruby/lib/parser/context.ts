@@ -1,4 +1,6 @@
-import { ArgumentError, TypeError, rbBuiltinClassName } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 
 export interface IO {
   read(): string | null;

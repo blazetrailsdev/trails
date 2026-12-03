@@ -1,5 +1,6 @@
-import { Hash, toI } from "@blazetrails/ruby-compat";
-import { stringSplit } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 
 export class CacheControl extends Hash<string, string | boolean> {
   constructor(value: string | null = null) {

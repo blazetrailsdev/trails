@@ -5,7 +5,7 @@ type Schema = Record<string, unknown>;
 interface Operation {
   operationId: string;
   parameters?: { name: string }[];
-  requestBody?: { content: { "application/json": { schema?: Schema } } };
+  requestBody?: { content: Record<string, { schema?: Schema }> };
   responses: Record<string, { content?: { "application/json": { schema?: Schema } } }>;
 }
 
@@ -20,9 +20,10 @@ async function request<R extends { status: number; body: unknown }>(
   path: string,
   statuses: readonly number[],
   body?: unknown,
+  json = true,
 ): Promise<R> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined && json) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const token = csrfToken();
     if (token !== undefined) headers["X-CSRF-Token"] = token;
@@ -31,7 +32,7 @@ async function request<R extends { status: number; body: unknown }>(
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : json ? JSON.stringify(body) : (body as BodyInit),
   });
   if (!statuses.includes(response.status)) {
     throw new Error(\`\${method} \${path} responded \${response.status}\`);
@@ -81,8 +82,16 @@ function operationFunction(method: string, path: string, op: Operation): string 
   if (names.length > 0) {
     args.push(`params: { ${names.map((name) => `${name}: string | number`).join("; ")} }`);
   }
-  const requestSchema = op.requestBody?.content["application/json"].schema;
-  if (requestSchema) args.push(`body: ${tsType(requestSchema)}`);
+  const content = op.requestBody?.content ?? {};
+  const requestSchema = content["application/json"]?.schema;
+  const raw =
+    "multipart/form-data" in content
+      ? "FormData"
+      : "application/octet-stream" in content
+        ? "BodyInit"
+        : undefined;
+  if (raw) args.push(`body: ${raw}`);
+  else if (requestSchema) args.push(`body: ${tsType(requestSchema)}`);
   const statuses = Object.keys(op.responses).filter((status) => /^\d+$/.test(status));
   const result =
     statuses
@@ -96,7 +105,7 @@ function operationFunction(method: string, path: string, op: Operation): string 
     (_, name: string) => `\${encodeURIComponent(String(params.${name}))}`,
   );
   return `(${args.join(", ")}): Promise<${result}> {
-  return request("${method}", \`${url}\`, [${statuses.join(", ")}]${requestSchema ? ", body" : ""});
+  return request("${method}", \`${url}\`, [${statuses.join(", ")}]${raw ? ", body, false" : requestSchema ? ", body" : ""});
 }`;
 }
 

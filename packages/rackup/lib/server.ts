@@ -8,36 +8,37 @@ import {
   ShowExceptions,
   TempfileReaper,
 } from "@blazetrails/rack";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import {
+  rbFRequire,
+  rbRequireLoaded,
+  rbFRequireFile,
+  LOAD_PATH,
+} from "@blazetrails/ruby-compat/load";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { OptionParser } from "@blazetrails/ruby-compat/optparse";
+import { PP } from "@blazetrails/ruby-compat/pp";
+import { Process } from "@blazetrails/ruby-compat/process";
 import {
   abort,
   ARGV,
-  Errno,
   env,
   exit,
-  File,
-  Hash,
-  NameError,
-  LoadError,
   trap,
-  OptionParser,
-  Process,
-  rbFRequire,
-  rbRequireLoaded,
   atExit,
-  FileUtils,
-  rbFRequireFile,
-  rbClassNewInstance,
-  rbGvSet,
-  rbInspect,
-  LOAD_PATH,
-  PP,
   rbProgname,
   setEnv,
-  STDERR,
-  STDOUT,
-  warn,
-  Dir,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/process-adapter";
+import { rbGvSet } from "@blazetrails/ruby-compat/variable";
 import { Handler } from "./handler.js";
 
 export interface ServerOptions {

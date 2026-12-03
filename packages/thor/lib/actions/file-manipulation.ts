@@ -1,24 +1,16 @@
-import {
-  ArgumentError,
-  bytes,
-  File,
-  FileUtils,
-  getFs,
-  Hash,
-  hashDelete,
-  OpenURI,
-  type Binding,
-  rbFBinding,
-  rbObjIsKindOf,
-  rbObjRespondTo,
-  rbStrSend,
-  rtest,
-  strNew,
-  StringIO,
-  toS,
-  TSE,
-  type TSECompiler,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { OpenURI } from "@blazetrails/ruby-compat/open-uri";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { bytes, strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
+import { TSE, type TSECompiler } from "@blazetrails/ruby-compat/tse";
+import { type Binding, rbFBinding } from "@blazetrails/ruby-compat/variable";
 import type { ActionsHost } from "../actions.js";
 import { Error } from "../error.js";
 import { TEMPLATE_EXTNAME } from "../base.js";

@@ -7,10 +7,10 @@ import { sha256, sha384, sha512 } from "@noble/hashes/sha2.js";
 import {
   cryptoAdapterConfig,
   registerCryptoAdapter,
-  type Bytes,
   type CryptoAdapter,
   type HashAdapter,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/crypto-adapter";
+import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 
 const HASHES = { md5, sha1, sha256, sha384, sha512 } as const;
 type HashName = keyof typeof HASHES;

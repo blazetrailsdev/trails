@@ -1,4 +1,4 @@
-import { LOAD_PATH } from "@blazetrails/ruby-compat";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import type { VirtualFs } from "./vfs.ts";
 
 const DIST = "/dist/generators/";

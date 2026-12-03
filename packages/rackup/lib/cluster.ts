@@ -1,16 +1,10 @@
-import {
-  Errno,
-  File,
-  IO,
-  type PipeIO,
-  Process,
-  STDERR,
-  rbClusterFork,
-  rbForkPayload,
-  Thread,
-  stdout,
-  trap,
-} from "@blazetrails/ruby-compat";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { IO, type PipeIO, STDERR } from "@blazetrails/ruby-compat/io";
+import { rbClusterFork, rbForkPayload } from "@blazetrails/ruby-compat/kernel-fork";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { stdout, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { DEFAULTS, DSL } from "./dsl.js";
 import { Events, LogWriter, PluginLoader, Plugins } from "./plugin.js";
 

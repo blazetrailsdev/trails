@@ -1,4 +1,5 @@
-import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type * as AtModule from "./at.js";
 import type * as CronModule from "./cron.js";
 import type * as DurationModule from "./duration.js";

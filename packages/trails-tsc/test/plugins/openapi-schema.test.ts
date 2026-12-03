@@ -101,7 +101,6 @@ describe("openapi schemas", { timeout: 60_000 }, () => {
                   body: { type: "string" },
                   tags: { type: "array", items: { type: "string" } },
                 },
-                required: ["title", "body", "tags"],
               },
             },
             required: ["post"],

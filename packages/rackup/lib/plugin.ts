@@ -1,4 +1,6 @@
-import { RuntimeError, Thread, stdout } from "@blazetrails/ruby-compat";
+import { stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 /** @noRailsEquivalent PERMANENT */
 export class UnknownPlugin extends RuntimeError {}
