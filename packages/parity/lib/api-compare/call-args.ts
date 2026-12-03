@@ -257,6 +257,30 @@ function normalizeLiteralArg(kind: LiteralValue["kind"], value: string): string 
 }
 
 /**
+ * A kebab-case lookup key, the spelling of a snake_case Symbol a user sees
+ * (CLAUDE.md, "Casing is translated, never mirrored"). Only a Ruby Symbol
+ * argument credits it ({@link kebabSymbolSpellings}): a Ruby String, such as
+ * an HTTP header name, is a wire value and compares exactly.
+ */
+const KEBAB_IDENTIFIER = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+
+/** The TS arguments, with each kebab-case string standing at a positional
+ *  Ruby Symbol of the same name respelled as that Symbol's name. */
+function kebabSymbolSpellings(rubyRaw: string[], tsRaw: string[]): string[] {
+  return tsRaw.map((tsArg, i) => {
+    const rubyArg = rubyRaw[i];
+    if (rubyArg === undefined || !rubyArg.startsWith("sym:") || !tsArg.startsWith("str:")) {
+      return tsArg;
+    }
+    const text = unescapeDescriptorText(tsArg.slice("str:".length));
+    const name = unescapeDescriptorText(rubyArg.slice("sym:".length));
+    return KEBAB_IDENTIFIER.test(text) && text.replaceAll("-", "_") === name
+      ? `str:${name}`
+      : tsArg;
+  });
+}
+
+/**
  * A file path, whose snake_case and kebab-case spellings compare equal
  * (CLAUDE.md, "Casing is translated, never mirrored").
  */
@@ -1621,7 +1645,9 @@ export function compareCallArgs(
   if (!Array.isArray(rubyArgs)) {
     return skipped(rubyArgs.failure === "opaque" ? "opaqueRubyArg" : "unparseableLiteral");
   }
-  const normalizedTs = normalizeArgsOrFailure(aligned.tsArgs);
+  const normalizedTs = normalizeArgsOrFailure(
+    kebabSymbolSpellings(aligned.rubyArgs, aligned.tsArgs),
+  );
   if (!Array.isArray(normalizedTs)) {
     return skipped(normalizedTs.failure === "opaque" ? "opaqueTsArg" : "unparseableLiteral");
   }

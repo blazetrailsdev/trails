@@ -32,7 +32,9 @@ interface LoofahModule {
   HtmlFragmentBehavior: typeof HtmlFragmentBehavior;
   Scrubbers: typeof Scrubbers;
   html4Fragment(string: string): Html5DocumentFragment;
+  html5Document(...args: Parameters<typeof Html5Document.parse>): Html5Document;
   html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment;
+  scrubHtml5Document(stringOrIo: string, method: unknown): Html5Document;
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment;
   xmlFragment(tags: string | null): XmlDocumentFragment;
   scrubXmlFragment(stringOrIo: string, method: unknown): XmlDocumentFragment;
@@ -63,8 +65,16 @@ export const Loofah: LoofahModule = {
     return Loofah.HTML5.DocumentFragment.parse(string);
   },
 
+  html5Document(...args: Parameters<typeof Html5Document.parse>): Html5Document {
+    return Loofah.HTML5.Document.parse(...args);
+  },
+
   html5Fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment {
     return Loofah.HTML5.DocumentFragment.parse(...args);
+  },
+
+  scrubHtml5Document(stringOrIo: string, method: unknown): Html5Document {
+    return Loofah.HTML5.Document.parse(stringOrIo).scrubBang(method);
   },
 
   scrubHtml5Fragment(stringOrIo: string, method: unknown): Html5DocumentFragment {

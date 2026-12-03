@@ -39,7 +39,7 @@ describe("TestDocument", () => {
       doc = XmlDocument.parse("<root/>");
       const txt = doc.createTextNode("foo");
       expect(txt).toBeExactInstanceOf(Text);
-      expect(txt.text).toBe("foo");
+      expect(txt.text()).toBe("foo");
       expect(txt.document).toBe(doc);
     });
 
@@ -69,7 +69,7 @@ describe("TestDocument", () => {
       const xml = (doc = XmlDocument.parse("<root/>"));
       xml.createTextNode("foo", (txt) => {
         expect(txt).toBeExactInstanceOf(Text);
-        expect(txt.text).toBe("foo");
+        expect(txt.text()).toBe("foo");
         expect(txt.document).toBe(xml);
       });
     });

@@ -300,7 +300,7 @@ export const Scrub = {
   },
 
   cdataEscape(node: Html5Node): Html5Node {
-    const escapedText = this.escapeTags(node.text);
+    const escapedText = this.escapeTags(node.text());
     if (node.isCdata()) {
       return (node.document as Html5Document).createCdata(escapedText);
     } else {

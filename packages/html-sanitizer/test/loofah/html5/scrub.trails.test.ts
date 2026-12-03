@@ -25,7 +25,7 @@ describe("Loofah::HTML5::Scrub.cdata_escape", () => {
     const cdata = fragment.document.createCdata("<i>&</i>");
     const escaped = Scrub.cdataEscape(cdata);
     fragment.children.toA()[0].before(escaped);
-    expect(escaped.text).toBe("&lt;i&gt;&amp;&lt;/i&gt;");
+    expect(escaped.text()).toBe("&lt;i&gt;&amp;&lt;/i&gt;");
     expect(fragment.children.toA()[0].toString()).toBe("<![CDATA[&lt;i&gt;&amp;&lt;/i&gt;]]>");
   });
 });
