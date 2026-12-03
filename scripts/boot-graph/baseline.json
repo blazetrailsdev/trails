@@ -42,8 +42,8 @@
   "appTarget": 1740,
   "rubyCompatMarks": {
     "largestCycle": 34,
-    "/range": 75,
-    "/rb-equal": 75,
-    "/hash": 75
+    "/range": 76,
+    "/rb-equal": 76,
+    "/hash": 76
   }
 }
