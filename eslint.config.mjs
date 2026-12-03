@@ -19,6 +19,7 @@ import railsArelTosql from "./packages/parity/eslint/rails-arel-tosql.mjs";
 import railsDeprecatedJsdoc from "./packages/parity/eslint/rails-deprecated-jsdoc.mjs";
 import constructorCreatesNoPromise from "./eslint/constructor-creates-no-promise.mjs";
 import noSwallowedRejection from "./eslint/no-swallowed-rejection.mjs";
+import noSuperOverSeatedMember from "./eslint/no-super-over-seated-member.mjs";
 import noFloatingMaybePromise from "./eslint/no-floating-maybe-promise.mjs";
 import inlinedFromPlacement from "./packages/parity/eslint/inlined-from-placement.mjs";
 import perfTagPlacement from "./eslint/perf-tag-placement.mjs";
@@ -395,6 +396,7 @@ export default defineConfig(
           "inlined-from-placement": inlinedFromPlacement,
           "constructor-creates-no-promise": constructorCreatesNoPromise,
           "no-swallowed-rejection": noSwallowedRejection,
+          "no-super-over-seated-member": noSuperOverSeatedMember,
           "no-floating-maybe-promise": noFloatingMaybePromise,
           "perf-tag-placement": perfTagPlacement,
           "no-native-date": noNativeDate,
@@ -515,6 +517,17 @@ export default defineConfig(
     files: ["packages/**/*.ts"],
     rules: {
       "blazetrails/no-class-expression-shadowing-aliased-import": "error",
+    },
+  },
+
+  // ── no-super-over-seated-member ──
+  // A member include() seats beneath a class has no JS `super` link; reach it
+  // with rbCallSuper (CLAUDE.md, "A module included by an open set of classes
+  // binds `super` at include time").
+  {
+    files: ["packages/**/*.ts"],
+    rules: {
+      "blazetrails/no-super-over-seated-member": "error",
     },
   },
 
