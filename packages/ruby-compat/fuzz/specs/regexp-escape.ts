@@ -1,0 +1,10 @@
+import { regexpEscape } from "../../lib/regexp.js";
+import { gen } from "../gen.js";
+import { defineSpec } from "../spec.js";
+
+export default defineSpec({
+  name: "Regexp.escape",
+  ts: (s: string) => regexpEscape(s),
+  rb: "->(s) { Regexp.escape(s) }",
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "ascii" }))],
+});

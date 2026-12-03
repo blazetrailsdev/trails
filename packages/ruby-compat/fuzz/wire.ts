@@ -54,6 +54,7 @@ export function encode(x: unknown): Wire {
   if (typeof x === "number") {
     return Number.isInteger(x) && !Object.is(x, -0) ? { t: "int", v: String(x) } : floatWire(x);
   }
+  if (x instanceof Number) return floatWire(x.valueOf());
   if (typeof x === "string") return { t: "str", v: x };
   if (x instanceof Uint8Array) return { t: "bytes", v: Buffer.from(x).toString("base64") };
   if (Array.isArray(x)) return { t: "arr", v: x.map(encode) };
@@ -82,6 +83,7 @@ export function errorClass(e: unknown): string {
 }
 
 export function wireEqual(a: Wire, b: Wire): boolean {
+  if (a.t === "str" && b.t === "sym") return a.v === `:${b.v}`;
   if (a.t !== b.t) return false;
   switch (a.t) {
     case "float": {
@@ -104,5 +106,18 @@ export function wireEqual(a: Wire, b: Wire): boolean {
       return true;
     default:
       return a.v === (b as typeof a).v;
+  }
+}
+
+export function withoutEncoding(w: Wire): Wire {
+  switch (w.t) {
+    case "bytes":
+      return { t: "str", v: Buffer.from(w.v, "base64").toString("utf8") };
+    case "arr":
+      return { t: "arr", v: w.v.map(withoutEncoding) };
+    case "hash":
+      return { t: "hash", v: w.v.map(([k, v]) => [withoutEncoding(k), withoutEncoding(v)]) };
+    default:
+      return w;
   }
 }

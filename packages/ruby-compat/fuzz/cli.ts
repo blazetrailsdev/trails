@@ -6,7 +6,15 @@ import { parseArgs } from "node:util";
 import { openDb, DEFAULT_DB } from "./db.js";
 import { generateCases } from "./gen.js";
 import type { Spec } from "./spec.js";
-import { decode, encode, errorClass, safeInspect, wireEqual, type Wire } from "./wire.js";
+import {
+  decode,
+  encode,
+  errorClass,
+  safeInspect,
+  wireEqual,
+  withoutEncoding,
+  type Wire,
+} from "./wire.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPECS = join(HERE, "specs");
@@ -31,7 +39,7 @@ const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on th
 
 statuses: match | inspect | wire | both (inspect and/or wire-JSON differ) | error_class |
   error_message | ts_raised | rb_raised | int_float (TS integer where Ruby has an equal
-  Float) | lossy_input (mismatch on an input holding an integral Float or a Symbol, which
+  Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float or a Symbol, which
   JS reads as an Integer or a String)
   --db PATH            SQLite file (default ${DEFAULT_DB}, or $COMPAT_FUZZ_DB)`;
 
@@ -148,6 +156,7 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
     const i = ts.inspect === rb.inspect;
     const w = wireEqual(ts.wire, rb.wire);
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
+    if (!w && i && wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))) return "encoding";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {

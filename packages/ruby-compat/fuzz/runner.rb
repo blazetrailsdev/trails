@@ -3,6 +3,7 @@
 require "json"
 require "base64"
 
+$VERBOSE = nil
 Encoding.default_external = Encoding::UTF_8
 Encoding.default_internal = nil
 
