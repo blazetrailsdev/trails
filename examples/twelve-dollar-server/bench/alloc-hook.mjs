@@ -1,6 +1,3 @@
-// Loaded with `--import` for the allocation pass: SIGUSR2 starts V8's
-// sampling heap profiler and SIGWINCH stops it and writes the profile, so the
-// sample covers exactly the measured k6 run. Also records GC like prof-hooks.
 import "./prof-hooks.mjs";
 import { Session } from "node:inspector/promises";
 import { writeFileSync } from "node:fs";

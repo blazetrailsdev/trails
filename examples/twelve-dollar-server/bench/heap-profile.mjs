@@ -1,10 +1,11 @@
-// Ranks a sampling heap profile from the allocation pass. Usage:
-//   node heap-profile.mjs <profile|dir> <requests> [self|pkg|incl|callers] [rows] [site]
-// Figures are bytes allocated per request over the measured run; callers <site>
-// shows the three frames above each allocation site matching <site>.
 import { pathToFileURL } from "node:url";
 import { add, frameKey, framePackage, loadProfile, top } from "./profile-common.mjs";
 
+/**
+ * Ranks a sampling heap profile's allocated bytes by function or package,
+ * inclusive of callees, or by the callers of an allocation site. Run as
+ * `node heap-profile.mjs <profile|dir> <requests> [self|pkg|incl|callers] [rows] [site]`.
+ */
 export function analyzeHeap(profile) {
   const nodes = [];
   const walk = (node, stack) => {

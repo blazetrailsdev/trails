@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# The slim harness (RFC 0241, "Slim profile harness"). Writes $OUT/record.json,
-# $OUT/report.md, the raw k6 summary, GC logs and any profiles in $OUT/prof.
+# The slim harness's plain pass (RFC 0241, "Slim profile harness"), scaled to
+# a CI runner. Writes $OUT/record.json plus the raw k6 summary and GC logs.
 #
 #   CHALLENGE_DIR=~/tdsc OUT=/tmp/perf bash bench/run.sh
-#
-# PASS=plain (default) measures only. PASS=cpu adds `--cpu-prof`; PASS=alloc
-# samples allocations over exactly the measured run (bench/alloc-hook.mjs).
-# APP=rails runs the challenge's Rails submission instead (plain pass only).
 #
 # Needs: a built trails checkout, the challenge repo with seed/make-seed.sh
 # run, k6, jq, curl, and sudo + systemd-run (falls back to taskset).

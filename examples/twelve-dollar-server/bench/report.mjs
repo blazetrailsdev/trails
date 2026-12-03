@@ -1,7 +1,3 @@
-// Writes one markdown report for a bench/run.sh output directory: the results
-// table from record.json, then whatever the pass produced (CPU by package and
-// the top self-time functions; bytes per request by package and function).
-//   node bench/report.mjs <OUT> [rows]
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyzeCpu, serverScore } from "./cpu-profile.mjs";

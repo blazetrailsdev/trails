@@ -1,4 +1,3 @@
-// Shared by cpu-profile.mjs and heap-profile.mjs: frame names and packages.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 

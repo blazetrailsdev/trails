@@ -1,15 +1,14 @@
-// Ranks a `--cpu-prof` profile. Usage:
-//   node cpu-profile.mjs <profile|dir> [self|pkg|incl|under|callers|attribute] [rows] [filter]
-// self: self time by function; pkg: self time by package; incl: inclusive time
-// by function; under <fn>: self time of everything below a function matching
-// <fn>; callers <fn>: the call chains above a function matching <fn>;
-// attribute <pkg>: one package's self time charged to the nearest caller
-// outside it. Percentages are of busy (non-idle) time.
 import { pathToFileURL } from "node:url";
 import { add, frameKey, framePackage, loadProfile, top } from "./profile-common.mjs";
 
 const IDLE = new Set(["(idle)", "(program)", "(garbage collector)"]);
 
+/**
+ * Ranks a `--cpu-prof` profile's busy (non-idle) time: self time by function or
+ * package, inclusive time, time under a function, the callers of a function,
+ * and one package's time charged to its nearest caller outside it. Run as
+ * `node cpu-profile.mjs <profile|dir> [self|pkg|incl|under|callers|attribute] [rows] [filter]`.
+ */
 export function analyzeCpu(profile) {
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   const parent = new Map();
@@ -91,6 +90,7 @@ export function analyzeCpu(profile) {
   };
 }
 
+/** Busy time outside `node:internal`: picks the server's profile over the launcher's. */
 export function serverScore(profile) {
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   let score = 0;
