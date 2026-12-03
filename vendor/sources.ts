@@ -356,7 +356,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "warden",
         libPath: "lib/warden",
         libEntryFile: "lib/warden.rb",
-        // warden's suite is `spec/`, not `test/`.
         testPath: "spec",
       },
     ],
