@@ -416,6 +416,7 @@ export {
   trap,
   processAdapterConfig,
   rbArgv,
+  rbExecArgv,
   rbProgname,
   setArg0,
   isRubyTzUptodate,

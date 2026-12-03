@@ -1,6 +1,7 @@
 import {
   EOFError,
   IOError,
+  exec,
   exit,
   getHttpAsync,
   stderr,
@@ -11,6 +12,8 @@ import {
   Queue,
   Thread,
   Process,
+  RbConfig,
+  rbExecArgv,
   rbFSleep,
   rbForkPayload,
   rbForkedPipe,
@@ -153,14 +156,18 @@ export class Node {
         const dsl = new DSL();
         for (const f of configFiles) await dsl.loadFrom(f);
         if ((dsl.options.workers ?? 0) > 0) {
-          const entry = new URL("./node/cluster-worker.js", import.meta.url).pathname;
           const { config, Port, Host, persistentTimeout } = options;
-          await new Cluster(entry, {
-            ...dsl.options,
-            configFiles,
-            rackup: { config, Port, Host, persistentTimeout },
-          }).run();
-          exit();
+          exec(
+            {
+              RACKUP_CLUSTER: JSON.stringify({
+                configFiles,
+                rackup: { config, Port, Host, persistentTimeout },
+              }),
+            },
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            new URL("./node/cluster-master.js", import.meta.url).pathname,
+          );
         }
       }
     }
