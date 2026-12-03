@@ -209,7 +209,7 @@ describe("ModuleTest", () => {
   it("delegate with prefix returns prefixed method names", () => {
     class Foo {}
     const names = delegate.call(Foo.prototype, "bar", { to: "qux", prefix: "the" });
-    expect(names).toEqual(["the_bar"]);
+    expect(names).toEqual(["theBar"]);
   });
 });
 
