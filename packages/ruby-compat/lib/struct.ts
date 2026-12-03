@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { rbInspect, rbObjClassname } from "./object.js";
@@ -253,3 +254,5 @@ export const Struct = {
     return klass as unknown as new (...values: unknown[]) => StructInstance & T;
   },
 };
+
+classpaths.set(Struct, { path: "Struct", permanent: true });

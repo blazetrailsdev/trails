@@ -622,3 +622,6 @@ rbModDefineMethod(rbCInteger, "toR", function (this: number | bigint) {
 rbModDefineMethod(rbCFloat, "toR", function (this: unknown) {
   return new Rational(Number(this), 1);
 });
+
+classpaths.set(Rational, { path: "Rational", permanent: true });
+classpaths.set(ZeroDivisionError, { path: "ZeroDivisionError", permanent: true });

@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { NameError } from "./name-error.js";
 
@@ -50,3 +51,5 @@ export class NoMethodError extends NameError {
     return hiddenIvarGet(this, "private_call?") as boolean;
   }
 }
+
+classpaths.set(NoMethodError, { path: "NoMethodError", permanent: true });
