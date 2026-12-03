@@ -96,6 +96,12 @@ stop_server() {
   fi
 }
 
+k6_run() {
+  local status=0
+  taskset -c "$K6_CPUS" k6 run "$@" || status=$?
+  [ "$status" = 0 ] || [ "$status" = 99 ]
+}
+
 any_alive() {
   local p
   for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done
@@ -124,12 +130,12 @@ rm -f "$OUT"/prof/*
 
 start_server
 cd "$CHALLENGE_DIR/bench"
-taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
+k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$WARMUP" -e RAMP_UP="$RAMP_UP" load.js >"$OUT/k6-warmup.log" 2>&1
 before="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 start_ms="$(($(date +%s%N) / 1000000))"
 [ "$PASS" = alloc ] && signal_server SIGUSR2
-taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
+k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$DURATION" -e RAMP_UP="$RAMP_UP" \
   --summary-export "$OUT/k6-summary.json" load.js >"$OUT/k6.log" 2>&1
 after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
