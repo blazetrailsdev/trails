@@ -500,8 +500,8 @@ includes it, beyond the route set and ActionText ones already ratified. The
 operator ruled on 2026-12-03:
 
 - **One owner** (question 1): option A, one rule for every site, over ruling
-  each site separately. A module one class creates and includes in the same
-  expression writes later members through to that class's prototype, with
+  each site separately. A module with one owner, created and included by one class and
+  included by no other, writes later members through to that class's prototype, with
   `super` seated by `rbSeatSuper`.
 - **Many includers** (question 2): option B, fix the set before the include
   and record a later `Renderers.add` / `register_detail` / Mime registration /
