@@ -678,6 +678,7 @@ export const CORE_CLASSES: readonly [string, string | null, string, string][] = 
   ["Array", null, "Array", "array.c:8605"],
   ["EOFError", "eof-error.ts", "EOFError", "io.c:15343"],
   ["EncodingError", "encoding-error.ts", "EncodingError", "error.c:3371"],
+  ["Errno", "errno.ts", "Errno", "error.c:3385"],
   ["Exception", "exception.ts", "Exception", "error.c:3294"],
   ["FiberError", "fiber-error.ts", "FiberError", "cont.c:3532"],
   ["FloatDomainError", "float-domain-error.ts", "FloatDomainError", "numeric.c:6155"],
@@ -829,6 +830,40 @@ export function coreClassSeats(): Map<string, string[]> {
     ]);
   }
   return seats;
+}
+
+/**
+ * `set_syserr` (`vendor/ruby/v3.3.11/error.c:2706-2711`) classes, which
+ * `errno.ts` seats in one loop, so no `CORE_CLASSES` seat line names them:
+ * `[path, file, binding]`, checked by {@link checkCoreSeatsAlone}.
+ */
+const SYSERR_SAMPLES: readonly [string, string, string][] = [
+  ["Errno::ENOENT", "errno.ts", "Errno.ENOENT"],
+];
+
+/**
+ * Imports each core class's module alone, in a fresh `node` with no barrel,
+ * and reds a class whose `rbModName` is not its path: a seat reachable only
+ * through the package entry.
+ */
+async function checkCoreSeatsAlone(): Promise<string[]> {
+  const cwd = path.join(ROOT_DIR, "packages/ruby-compat");
+  const rows = [...CORE_CLASSES, ...SYSERR_SAMPLES].flatMap(([fqn, file, binding]) =>
+    file ? [[fqn, file, binding] as const] : [],
+  );
+  const bad: string[] = [];
+  for (const [fqn, file, binding] of rows) {
+    const script = [
+      `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
+      'const { rbModName } = await import("./dist/object.js");',
+      `console.log(rbModName(m.${binding}));`,
+    ].join("\n");
+    const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+      (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
+    );
+    if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
+  }
+  return bad;
 }
 
 /** The per-file tables on disk, so one left with no paired classes is still visited. */
@@ -1175,6 +1210,12 @@ async function main(): Promise<void> {
       );
       for (const seat of seats.filter((line) => !source.includes(line))) {
         console.error(`packages/ruby-compat/lib/${file} does not seat its core class: ${seat}`);
+        process.exitCode = 1;
+      }
+    }
+    if (check) {
+      for (const row of await checkCoreSeatsAlone()) {
+        console.error(`core class not seated by its own module: ${row}`);
         process.exitCode = 1;
       }
     }
