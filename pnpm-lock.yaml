@@ -2796,6 +2796,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../../packages/vitest-matchers
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../../packages/warden
       '@blazetrails/web-push':
         specifier: workspace:*
         version: link:../../packages/web-push

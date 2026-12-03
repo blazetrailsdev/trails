@@ -407,6 +407,7 @@ describe("inlinedFromFindings", () => {
       "rack-test",
       "thor",
       "trailties",
+      "warden",
     ]);
   });
 
