@@ -110,7 +110,7 @@ export namespace Delegation {
       );
     }
 
-    const methodPrefix = prefix ? `${prefix === true ? String(to) : prefix}_` : "";
+    const methodPrefix = prefix ? String(prefix === true ? to : prefix) : "";
 
     location ||= callerLocations(1, 1)[0];
     const [file, line] = [location.path, location.lineno];
@@ -150,7 +150,9 @@ export namespace Delegation {
     }
 
     for (const method of methods) {
-      const methodName = `${methodPrefix}${method}`;
+      const methodName = methodPrefix
+        ? `${methodPrefix}${method[0].toUpperCase()}${method.slice(1)}`
+        : method;
       methodNames.push(methodName);
 
       const resolve = (self: Record<string, unknown>): unknown => {

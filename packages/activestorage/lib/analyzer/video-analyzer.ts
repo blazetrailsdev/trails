@@ -206,7 +206,8 @@ export class VideoAnalyzer extends Analyzer {
             ...(ActiveStorage.ffmpegFormatWhitelistArguments() ?? []),
             file.path(),
           ],
-          (output) => JSON.parse(new TextDecoder().decode(output.read())) as Probe,
+          async (output) =>
+            JSON.parse(new TextDecoder().decode((await output.readAsync()) as Uint8Array)) as Probe,
         ).then((result) => {
           if (!Process.lastStatus!.isSuccess())
             this.logger.warn(
