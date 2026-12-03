@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { Exception } from "./exception.js";
 
 /**
@@ -54,3 +55,5 @@ export class StandardError extends Exception {
     );
   }
 }
+
+classpaths.set(StandardError, { path: "StandardError", permanent: true });

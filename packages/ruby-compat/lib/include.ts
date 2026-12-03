@@ -34,7 +34,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, markModuleObject } from "./classpath.js";
+import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -990,6 +990,7 @@ function trackIncludedModule(
   proto: object,
   mod: unknown,
   registry: symbol = includedModulesKey,
+  clear = true,
 ): void {
   let set = (proto as Record<symbol, unknown>)[registry] as Set<unknown> | undefined;
   if (!Object.hasOwn(proto, registry)) {
@@ -1001,7 +1002,7 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (!set!.has(mod)) rbClearMethodCache();
+  if (clear && !set!.has(mod)) rbClearMethodCache();
   set!.add(mod);
 }
 
@@ -2432,7 +2433,12 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
  * which returns the receiver (:1800). `rb_extend_object` (:1713-1716) is
  * `rb_include_module` on the receiver's singleton class, so the module's
  * ancestors come with it: a plain-object module's prototype chain is walked,
- * nearest first, as `include()` walks it.
+ * nearest first, as `include()` walks it. `rb_include_module` clears the
+ * method cache of the singleton class alone (`rb_clear_method_cache`,
+ * `vendor/ruby/v3.3.11/vm_method.c:295`): an object with no singleton class yet
+ * gets a fresh prototype no cache has seen, and the module's methods land as
+ * its own properties, which every dispatch cache skips, so only a class, a
+ * module or an object with a singleton class empties the caches.
  *
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
@@ -2449,7 +2455,14 @@ export function extend<
   if (argc < 1) {
     throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1+)`);
   }
-  rbClearMethodCache();
+  const proto = typeof klass === "object" ? (Object.getPrototypeOf(klass) as object | null) : null;
+  if (
+    typeof klass === "function" ||
+    isModuleObject(klass) ||
+    (proto !== null && Object.hasOwn(proto, FL_SINGLETON))
+  ) {
+    rbClearMethodCache();
+  }
   while (argc--) {
     extendObject(klass, argv[argc]);
   }
@@ -2458,6 +2471,7 @@ export function extend<
 
 function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | Module): void {
   markModuleObject(mod);
+  const isClassOrModule = typeof klass === "function" || isModuleObject(klass);
   const extendedHook = featureHook(mod, "extended");
   if (extendedHook) {
     extendedHook(klass);
@@ -2488,12 +2502,12 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       const table = Object.defineProperties({}, methods);
       extendObject(klass, table);
       (klass as Record<symbol, Set<object>>)[includedModulesKey].delete(table);
-      trackIncludedModule(klass, nested);
+      trackIncludedModule(klass, nested, includedModulesKey, isClassOrModule);
       rbIvarDeclarationsCopy(klass, (nested as AnyClass).prototype as object);
       if (typeof klass !== "function") {
         const singleton = rbObjSingletonClass(klass).prototype as Record<symbol, Set<object>>;
         singleton[includedModulesKey].delete(table);
-        trackIncludedModule(singleton, nested);
+        trackIncludedModule(singleton, nested, includedModulesKey, isClassOrModule);
       }
     }
   }
@@ -2575,8 +2589,10 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
 
-  trackIncludedModule(klass, mod);
-  if (typeof klass !== "function") trackIncludedModule(rbObjSingletonClass(klass).prototype, mod);
+  trackIncludedModule(klass, mod, includedModulesKey, isClassOrModule);
+  if (typeof klass !== "function") {
+    trackIncludedModule(rbObjSingletonClass(klass).prototype, mod, includedModulesKey, false);
+  }
   if (typeof (mod as ModuleHooks)[extended] === "function") {
     (mod as ModuleHooks)[extended]!(klass);
   }

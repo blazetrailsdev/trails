@@ -5,6 +5,7 @@ import { Errno } from "@blazetrails/ruby-compat/errno";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import "@blazetrails/ruby-compat/net/http";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import {
   isPlainHash,

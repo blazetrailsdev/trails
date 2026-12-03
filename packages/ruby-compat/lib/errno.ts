@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { StandardError, syserrTbl } from "./standard-error.js";
 
 /**
@@ -733,3 +734,9 @@ export const Errno = {
   ETIMEDOUT,
   ETXTBSY,
 };
+
+classpaths.set(SystemCallError, { path: "SystemCallError", permanent: true });
+classpaths.set(Errno, { path: "Errno", permanent: true });
+for (const [name, error] of Object.entries(Errno)) {
+  classpaths.set(error, { path: `Errno::${name}`, permanent: true });
+}

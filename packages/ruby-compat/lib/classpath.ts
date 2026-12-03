@@ -220,3 +220,7 @@ export function isModuleObject(obj: object): boolean {
     Object.hasOwn(obj, moduleIncludes)
   );
 }
+
+classpaths.set(Array, { path: "Array", permanent: true });
+classpaths.set(Object, { path: "Object", permanent: true });
+classpaths.set(RegExp, { path: "Regexp", permanent: true });

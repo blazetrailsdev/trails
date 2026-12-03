@@ -806,21 +806,22 @@ async function checkCoreSites(): Promise<string[]> {
   return bad;
 }
 
-export function renderCoreClassPaths(): string {
-  const files = [...new Set(CORE_CLASSES.flatMap(([, file]) => (file ? [file] : [])))].sort();
-  const alias = new Map(files.map((file, i) => [file, `m${i}`]));
-  return [
-    'import { classpaths } from "./classpath.js";',
-    ...files.map(
-      (file) => `import * as ${alias.get(file)} from "./${file.replace(/\.ts$/, ".js")}";`,
-    ),
-    "",
-    ...CORE_CLASSES.map(
-      ([fqn, file, binding]) =>
-        `classpaths.set(${file ? `${alias.get(file)}.` : ""}${binding}, { path: ${JSON.stringify(fqn)}, permanent: true });`,
-    ),
-    "",
-  ].join("\n");
+/**
+ * Each `CORE_CLASSES` row's seat, `classpaths.set(binding, { path, permanent })`,
+ * the `Init_*` `rb_define_class` the module mirrors: written in the class's own
+ * module, or `classpath.ts` for a JS global, so any entry point that loads the
+ * class seats its path.
+ */
+export function coreClassSeats(): Map<string, string[]> {
+  const seats = new Map<string, string[]>();
+  for (const [fqn, file, binding] of CORE_CLASSES) {
+    const target = file ?? "classpath.ts";
+    seats.set(target, [
+      ...(seats.get(target) ?? []),
+      `classpaths.set(${binding}, { path: ${JSON.stringify(fqn)}, permanent: true });`,
+    ]);
+  }
+  return seats;
 }
 
 /** The per-file tables on disk, so one left with no paired classes is still visited. */
@@ -1160,14 +1161,15 @@ async function main(): Promise<void> {
     )
   ).flat();
   if (only === undefined || only === "ruby-compat") {
-    const target = path.join(ROOT_DIR, "packages/ruby-compat/lib", GENERATED);
-    const next = await prettier.format(renderCoreClassPaths(), {
-      ...(await prettier.resolveConfig(target)),
-      filepath: target,
-    });
-    if ((await fs.readFile(target, "utf8").catch(() => null)) !== next) {
-      if (check) stale.push(path.relative(ROOT_DIR, target));
-      else await fs.writeFile(target, next);
+    for (const [file, seats] of coreClassSeats()) {
+      const source = await fs.readFile(
+        path.join(ROOT_DIR, "packages/ruby-compat/lib", file),
+        "utf8",
+      );
+      for (const seat of seats.filter((line) => !source.includes(line))) {
+        console.error(`packages/ruby-compat/lib/${file} does not seat its core class: ${seat}`);
+        process.exitCode = 1;
+      }
     }
     for (const row of await checkCoreSites()) {
       console.error(`CORE_CLASSES row's MRI site does not define the class: ${row}`);

@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -9,3 +10,5 @@ import { StandardError } from "./standard-error.js";
  * rather than defines.
  */
 export class FiberError extends StandardError {}
+
+classpaths.set(FiberError, { path: "FiberError", permanent: true });
