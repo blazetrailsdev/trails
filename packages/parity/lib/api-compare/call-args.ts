@@ -252,9 +252,16 @@ function normalizeLiteralArg(kind: LiteralValue["kind"], value: string): string 
   const text = key.slice("str:".length);
   const bare = text.startsWith(":") ? text.slice(1) : text;
   if (IDENTIFIER_STRING.test(bare)) return `str:${snakeToCamel(bare)}`;
+  if (KEBAB_IDENTIFIER.test(bare)) return `str:${snakeToCamel(bare.replaceAll("-", "_"))}`;
   const path = text.replace(RUBY_FILE_EXTENSION, (ext) => RUBY_FILE_EXTENSIONS[ext]);
   return `str:${FILE_PATH.test(path) ? path.replaceAll("_", "-") : path}`;
 }
+
+/**
+ * A kebab-case lookup key, the spelling of a snake_case Symbol a user sees
+ * (CLAUDE.md, "Casing is translated, never mirrored").
+ */
+const KEBAB_IDENTIFIER = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 
 /**
  * A file path, whose snake_case and kebab-case spellings compare equal

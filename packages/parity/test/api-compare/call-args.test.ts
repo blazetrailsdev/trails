@@ -55,6 +55,12 @@ describe("normalizeArg", () => {
     expect(normalizeArg("str::dump")).toBe(normalizeArg("sym:dump"));
   });
 
+  it("compares a kebab-case lookup key equal to its snake_case symbol", () => {
+    expect(normalizeArg("str:newline-block-elements")).toBe(
+      normalizeArg("sym:newline_block_elements"),
+    );
+  });
+
   it("camelizes an identifier-shaped string", () => {
     expect(normalizeArg("str:join_str")).toBe("str:joinStr");
   });
