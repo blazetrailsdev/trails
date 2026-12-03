@@ -93,7 +93,7 @@ const rule = {
       const type = services.getTypeAtLocation(mod);
       if (type.getConstructSignatures().length > 0) {
         const proto = type.getProperty("prototype");
-        const own = type.getSymbol()?.declarations?.[0];
+        const own = type.getSymbol()?.declarations?.find(ts.isClassLike);
         if (!proto || !own) return [];
         return checker
           .getPropertiesOfType(checker.getTypeOfSymbol(proto))
@@ -223,7 +223,12 @@ const rule = {
     function typedSuperclassAnswers(superClass, name) {
       const proto = services.getTypeAtLocation(superClass).getProperty("prototype");
       const member = proto && checker.getTypeOfSymbol(proto).getProperty(name);
-      return (member?.declarations ?? []).some((d) => ANSWERING_KINDS.has(d.kind));
+      return (member?.declarations ?? []).some(
+        (d) =>
+          ANSWERING_KINDS.has(d.kind) ||
+          (!ts.isClassLike(d.parent) &&
+            checker.getTypeOfSymbol(member).getCallSignatures().length > 0),
+      );
     }
 
     function superclassAnswers(klass, name) {

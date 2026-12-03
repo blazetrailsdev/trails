@@ -18,7 +18,7 @@ const tester = new RuleTester({
   },
 });
 
-const head = `import { Greeter, Named, Named2, Tokened, Fielded, Mixed, Root, include } from "./mod";\nclass Base {}\n`;
+const head = `import { Greeter, Named, Named2, Tokened, Fielded, Mixed, Root, Later, ArrowRoot, include } from "./mod";\nclass Base {}\n`;
 const seated = (name) => [{ messageId: "seated", data: { name, by: "include()" } }];
 
 tester.run("no-super-over-seated-member (typed)", rule, {
@@ -47,8 +47,17 @@ tester.run("no-super-over-seated-member (typed)", rule, {
       code: `${head}class A extends Base { static { include(this, Mixed); } data() { return super.data; } Constant() { return super.Constant(); } }`,
       filename,
     },
+    {
+      code: `${head}class A extends ArrowRoot { static { include(this, Greeter); } foo() { return super.foo(); } }`,
+      filename,
+    },
   ],
   invalid: [
+    {
+      code: `${head}class A extends Base { static { include(this, Later); } later() { return super.later(); } }`,
+      filename,
+      errors: seated("later"),
+    },
     {
       code: `${head}class A extends Base { static { include(this, Named2); } title() { return super.title(); } }`,
       filename,

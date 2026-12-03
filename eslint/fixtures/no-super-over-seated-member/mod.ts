@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export const Greeter = {
   greet(): string {
     return "mod";
@@ -45,3 +46,21 @@ export const Mixed = {
     return "mod";
   },
 };
+
+export const Arrowed = {
+  foo: (): string => "mod",
+};
+
+export interface Later {
+  extra(): string;
+}
+export class Later {
+  later(): string {
+    return "mod";
+  }
+}
+
+export interface ArrowRoot {
+  foo: () => string;
+}
+export class ArrowRoot {}
