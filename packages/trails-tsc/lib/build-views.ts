@@ -698,11 +698,12 @@ function bindCheckedTypes(
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
       for (const target of targets) {
+        const targetFormat = templateFormat(target.rel);
         if (
           format !== undefined &&
-          templateFormat(target.rel) !== undefined &&
-          templateFormat(target.rel) !== format &&
-          !(format === "turbo_stream" && templateFormat(target.rel) === "html")
+          targetFormat !== undefined &&
+          targetFormat !== format &&
+          !(format === "turbo_stream" && targetFormat === "html")
         ) {
           continue;
         }
