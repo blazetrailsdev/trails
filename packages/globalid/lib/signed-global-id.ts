@@ -55,7 +55,7 @@ export class SignedGlobalID extends GlobalID {
 
   static parse(sgid: string | GlobalID, options: ParseOptions = {}): SignedGlobalID | null {
     return super.parse(
-      SignedGlobalID.verify(String(sgid), options)?.uri as string,
+      SignedGlobalID.verify(String(sgid), options) as string,
       options,
     ) as SignedGlobalID | null;
   }
@@ -89,10 +89,7 @@ export class SignedGlobalID extends GlobalID {
   }
 
   /** @internal */
-  static verify(
-    sgid: string,
-    options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
+  static verify(sgid: string, options: ParseOptions): string | null {
     return (
       SignedGlobalID.verifyWithVerifierValidatedMetadata(sgid, options) ??
       SignedGlobalID.verifyWithLegacySelfValidatedMetadata(sgid, options)
@@ -100,15 +97,11 @@ export class SignedGlobalID extends GlobalID {
   }
 
   /** @internal */
-  static verifyWithVerifierValidatedMetadata(
-    sgid: string,
-    options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
+  static verifyWithVerifierValidatedMetadata(sgid: string, options: ParseOptions): string | null {
     try {
-      const gid = SignedGlobalID.pickVerifier(options).verify(sgid, {
+      return SignedGlobalID.pickVerifier(options).verify(sgid, {
         purpose: SignedGlobalID.pickPurpose(options),
-      });
-      return gid == null ? null : { uri: gid as string, expiresAt: undefined };
+      }) as string | null;
     } catch (error) {
       if (error instanceof InvalidSignature) return null;
       throw error;
@@ -116,17 +109,18 @@ export class SignedGlobalID extends GlobalID {
   }
 
   /** @internal */
-  static verifyWithLegacySelfValidatedMetadata(
-    sgid: string,
-    options: ParseOptions,
-  ): { uri: string; expiresAt: Temporal.Instant | undefined } | null {
+  static verifyWithLegacySelfValidatedMetadata(sgid: string, options: ParseOptions): string | null {
     try {
       const metadata = SignedGlobalID.pickVerifier(options).verify(sgid) as SgidPayload | null;
 
       SignedGlobalID.raiseIfExpired(metadata?.expires_at);
 
-      if (String(SignedGlobalID.pickPurpose(options) ?? "") === String(metadata?.purpose ?? "")) {
-        return { uri: metadata!.gid, expiresAt: undefined };
+      const purpose = SignedGlobalID.pickPurpose(options);
+      if (
+        (purpose == null ? null : String(purpose)) ===
+        (metadata?.purpose == null ? null : String(metadata.purpose))
+      ) {
+        return metadata!.gid;
       }
       return null;
     } catch (error) {

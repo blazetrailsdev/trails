@@ -171,8 +171,7 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
       const verifier = makeVerifier();
       const sgid = SignedGlobalID.create(person(5), { verifier });
       const result = SignedGlobalID.verify(sgid.toString(), { verifier });
-      expect(result).not.toBeNull();
-      expect(result!.uri).toBe("gid://bcx/Person/5");
+      expect(result).toBe("gid://bcx/Person/5");
     });
 
     it("verifyWithLegacySelfValidatedMetadata always returns null (Trails has no legacy SGIDs)", () => {
