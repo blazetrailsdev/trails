@@ -1330,12 +1330,15 @@ function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): 
     if (found || (ts.isFunctionLike(node) && !ts.isArrowFunction(node))) return;
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const name = node.expression.name.text;
-      if (LOOKUPS.has(name) && name !== "findBy") {
+      const [first] = node.arguments;
+      const block =
+        first !== undefined && checker.getTypeAtLocation(first).getCallSignatures().length > 0;
+      if (LOOKUPS.has(name) && name !== "findBy" && !block) {
         const receiver = checker.getTypeAtLocation(node.expression.expression);
         const [construct] = receiver.getConstructSignatures();
         if (
           construct?.getReturnType().getProperty("isNewRecord") !== undefined ||
-          COLLECTIONS.has(receiver.aliasSymbol?.name ?? receiver.getSymbol()?.name ?? "")
+          isCollection(checker, receiver)
         ) {
           found = true;
           return;
@@ -1359,6 +1362,24 @@ function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): 
   }
   if (method.body) ts.forEachChild(method.body, visit);
   return found;
+}
+
+function isCollection(checker: ts.TypeChecker, type: ts.Type, depth = 0): boolean {
+  const declared = (symbol: ts.Symbol | undefined): boolean =>
+    symbol !== undefined &&
+    COLLECTIONS.has(symbol.name) &&
+    (symbol.declarations ?? []).some((declaration) =>
+      /\/activerecord\/(?:lib|dist)\//.test(
+        declaration.getSourceFile().fileName.replace(/\\/g, "/"),
+      ),
+    );
+  if (declared(type.aliasSymbol) || declared(type.getSymbol())) return true;
+  if (depth > 8 || !(type.flags & ts.TypeFlags.Object)) return false;
+  const target = (type as ts.TypeReference).target ?? type;
+  if (!(target.objectFlags & (ts.ObjectFlags.Class | ts.ObjectFlags.Interface))) return false;
+  return (checker.getBaseTypes(target) ?? []).some((base) =>
+    isCollection(checker, base, depth + 1),
+  );
 }
 
 function beforeActions(

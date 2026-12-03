@@ -28,6 +28,15 @@ export class WidgetsController extends ApplicationController {
     this.render({ json: await widget.parts.find(1) });
   }
 
+  async narrowed(): Promise<void> {
+    const widget = new Widget();
+    this.render({ json: await widget.parts.where({ name: "x" }).find(1) });
+  }
+
+  async searched(): Promise<void> {
+    this.render({ json: await Widget.all().find((w: Widget) => w.name === "x") });
+  }
+
   listed(): void {
     this.render({ json: [1, 2].find((n) => n === 1) ?? 0 });
   }
