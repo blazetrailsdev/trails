@@ -23,7 +23,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Developer extends Base {
-  declare updated_at: any;
+  declare updated_at: TimeWithZone | RubyTime;
   declare projects: AssociationProxy<Project>;
   declare sharedComputers: AssociationProxy<Computer>;
   declare computers: AssociationProxy<Computer>;
@@ -4037,7 +4037,7 @@ DescendantsTracker.registerSubclass(Base, LazyBlockReferencingScopeDeveloperCall
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperCalledJamis extends Base {
-  declare legacy_updated_at: any;
+  declare legacy_updated_at: TimeWithZone | RubyTime;
   declare static poor: () => Relation<DeveloperCalledJamis>;
   declare static david: () => Relation<DeveloperCalledJamis>;
   declare static david2: () => Relation<DeveloperCalledJamis>;
@@ -4235,23 +4235,23 @@ export interface DeveloperCalledJamis {
   isWillSaveChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   created_atInDatabase(): TimeWithZone | RubyTime;
-  get updated_at(): any;
+  get updated_at(): TimeWithZone | RubyTime;
   set updated_at(value: unknown);
   updated_atPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_atChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChange(): [any, any] | null;
+  updated_atChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   updated_atWillChange(): unknown;
-  updated_atWas(): any;
-  updated_atPreviousChange(): [any, any] | null;
-  updated_atPreviouslyWas(): any;
+  updated_atWas(): TimeWithZone | RubyTime;
+  updated_atPreviousChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atPreviouslyWas(): TimeWithZone | RubyTime;
   restoreUpdated_at(): void;
   clearUpdated_atChange(): void;
   isSavedChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  savedChangeToUpdated_at(): [any, any] | null;
-  updated_atBeforeLastSave(): any;
+  savedChangeToUpdated_at(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atBeforeLastSave(): TimeWithZone | RubyTime;
   isWillSaveChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChangeToBeSaved(): [any, any] | null;
-  updated_atInDatabase(): any;
+  updated_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atInDatabase(): TimeWithZone | RubyTime;
   get created_on(): TimeWithZone | RubyTime;
   set created_on(value: TimeWithZone | RubyTime | string);
   created_onPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
@@ -7571,7 +7571,7 @@ DescendantsTracker.registerSubclass(Base, DevWithAfterTouch);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MutatingSaveKlass extends Base {
-  declare legacy_updated_at: any;
+  declare legacy_updated_at: TimeWithZone | RubyTime;
   declare name: string;
 
   static {
@@ -7743,23 +7743,23 @@ export interface MutatingSaveKlass {
   isWillSaveChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   created_atInDatabase(): TimeWithZone | RubyTime;
-  get updated_at(): any;
+  get updated_at(): TimeWithZone | RubyTime;
   set updated_at(value: unknown);
   updated_atPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_atChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChange(): [any, any] | null;
+  updated_atChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   updated_atWillChange(): unknown;
-  updated_atWas(): any;
-  updated_atPreviousChange(): [any, any] | null;
-  updated_atPreviouslyWas(): any;
+  updated_atWas(): TimeWithZone | RubyTime;
+  updated_atPreviousChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atPreviouslyWas(): TimeWithZone | RubyTime;
   restoreUpdated_at(): void;
   clearUpdated_atChange(): void;
   isSavedChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  savedChangeToUpdated_at(): [any, any] | null;
-  updated_atBeforeLastSave(): any;
+  savedChangeToUpdated_at(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atBeforeLastSave(): TimeWithZone | RubyTime;
   isWillSaveChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChangeToBeSaved(): [any, any] | null;
-  updated_atInDatabase(): any;
+  updated_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atInDatabase(): TimeWithZone | RubyTime;
   get created_on(): TimeWithZone | RubyTime;
   set created_on(value: TimeWithZone | RubyTime | string);
   created_onPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
@@ -7802,7 +7802,7 @@ DescendantsTracker.registerSubclass(Base, MutatingSaveKlass);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MutatingUpdateKlass extends Base {
-  declare legacy_updated_at: any;
+  declare legacy_updated_at: TimeWithZone | RubyTime;
   declare name: string;
 
   static {
@@ -7974,23 +7974,23 @@ export interface MutatingUpdateKlass {
   isWillSaveChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   created_atInDatabase(): TimeWithZone | RubyTime;
-  get updated_at(): any;
+  get updated_at(): TimeWithZone | RubyTime;
   set updated_at(value: unknown);
   updated_atPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_atChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChange(): [any, any] | null;
+  updated_atChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   updated_atWillChange(): unknown;
-  updated_atWas(): any;
-  updated_atPreviousChange(): [any, any] | null;
-  updated_atPreviouslyWas(): any;
+  updated_atWas(): TimeWithZone | RubyTime;
+  updated_atPreviousChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atPreviouslyWas(): TimeWithZone | RubyTime;
   restoreUpdated_at(): void;
   clearUpdated_atChange(): void;
   isSavedChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  savedChangeToUpdated_at(): [any, any] | null;
-  updated_atBeforeLastSave(): any;
+  savedChangeToUpdated_at(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atBeforeLastSave(): TimeWithZone | RubyTime;
   isWillSaveChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChangeToBeSaved(): [any, any] | null;
-  updated_atInDatabase(): any;
+  updated_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atInDatabase(): TimeWithZone | RubyTime;
   get created_on(): TimeWithZone | RubyTime;
   set created_on(value: TimeWithZone | RubyTime | string);
   created_onPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
@@ -8033,7 +8033,7 @@ DescendantsTracker.registerSubclass(Base, MutatingUpdateKlass);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class NonMutatingUpdateKlass extends Base {
-  declare legacy_updated_at: any;
+  declare legacy_updated_at: TimeWithZone | RubyTime;
   static {
     this.tableName = "developers";
     this.aliasAttribute("created_at", "legacy_created_at");
@@ -8216,23 +8216,23 @@ export interface NonMutatingUpdateKlass {
   isWillSaveChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   created_atInDatabase(): TimeWithZone | RubyTime;
-  get updated_at(): any;
+  get updated_at(): TimeWithZone | RubyTime;
   set updated_at(value: unknown);
   updated_atPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_atChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChange(): [any, any] | null;
+  updated_atChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
   updated_atWillChange(): unknown;
-  updated_atWas(): any;
-  updated_atPreviousChange(): [any, any] | null;
-  updated_atPreviouslyWas(): any;
+  updated_atWas(): TimeWithZone | RubyTime;
+  updated_atPreviousChange(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atPreviouslyWas(): TimeWithZone | RubyTime;
   restoreUpdated_at(): void;
   clearUpdated_atChange(): void;
   isSavedChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  savedChangeToUpdated_at(): [any, any] | null;
-  updated_atBeforeLastSave(): any;
+  savedChangeToUpdated_at(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atBeforeLastSave(): TimeWithZone | RubyTime;
   isWillSaveChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
-  updated_atChangeToBeSaved(): [any, any] | null;
-  updated_atInDatabase(): any;
+  updated_atChangeToBeSaved(): [TimeWithZone | RubyTime, TimeWithZone | RubyTime] | null;
+  updated_atInDatabase(): TimeWithZone | RubyTime;
   get created_on(): TimeWithZone | RubyTime;
   set created_on(value: TimeWithZone | RubyTime | string);
   created_onPreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
