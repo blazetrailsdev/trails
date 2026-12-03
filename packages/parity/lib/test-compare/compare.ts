@@ -208,6 +208,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below
     // `rack/test_spec.rb`). Drop both, the same redundant-leading-segment case
     // as rack-session above, so both sides land on `packages/rack-test/lib/<x>`.
+    // warden's specs likewise repeat its `lib/warden` root as a leading `warden/`.
     let rest = rubyFile;
     if (pkg === "rack-test") {
       if (rest.startsWith("rack/")) rest = rest.slice("rack/".length);

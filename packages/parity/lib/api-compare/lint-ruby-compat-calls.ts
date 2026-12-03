@@ -152,6 +152,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "tzinfo",
   "vite-assets",
   "vite-trails",
+  "warden",
 ];
 
 /** One row as the gate prints it — the shard key plus the export the body
