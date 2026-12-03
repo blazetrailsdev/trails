@@ -338,6 +338,32 @@ try {
   await see("h1", "Edited posts");
   console.log("switching back to the blog keeps its edits");
 
+  const repl = async (code, answer) => {
+    await page.locator("#clear").click();
+    await page.locator("#repl-input").fill(code);
+    await page.locator("#repl-input").press("Enter");
+    await consoleHas(answer);
+  };
+  await repl(
+    `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'sqlar row: ' || COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse' AND CAST(data AS TEXT) LIKE '%Edited posts%'")`,
+    /"sqlar row: 1"/,
+  );
+  console.log("the view edit is a changed sqlar row after reload");
+
+  await repl(
+    `await DatabaseTasks.purgeCurrent(); return await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'after purge: ' || (SELECT COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse') || ' ' || (SELECT COUNT(*) FROM sqlite_master WHERE name = 'posts')")`,
+    /"after purge: 1 0"/,
+  );
+  console.log("db:purge from the console drops the app's tables and keeps its files");
+
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#reset-db").click();
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await see("h1", "Edited posts");
+  await repl("await Post.count()", /FROM "posts"\s*6\b/);
+  await repl("await Tag.count()", /FROM "tags"\s*0\b/);
+  console.log("resetting the database reseeds it and keeps the app's files");
+
   if (dist && engine === "chromium") {
     await page.waitForFunction(
       async () => {

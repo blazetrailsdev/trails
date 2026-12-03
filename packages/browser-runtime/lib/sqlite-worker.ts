@@ -4,6 +4,7 @@ import sqlite3InitModule, {
   type SAHPoolUtil,
   type SqlValue,
 } from "@sqlite.org/sqlite-wasm";
+import { fetchImage } from "./app-image.ts";
 import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
 const FILE = "/browser.db";
@@ -11,7 +12,7 @@ const FILE = "/browser.db";
 export type Params = unknown[] | Record<string, unknown>;
 export type Shape = "raw" | "object";
 export type Request =
-  | { op: "open"; app: string; bytes: Uint8Array | null }
+  | { op: "open"; app: string; starter: string | null }
   | { op: "exec"; sql: string }
   | { op: "run"; sql: string; params?: Params; shape: Shape }
   | { op: "prepare"; sql: string }
@@ -70,7 +71,10 @@ function execute(stmt: PreparedStatement, params: Params | undefined, shape: Sha
 async function installPool(app: string): Promise<SAHPoolUtil> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await sqlite3.installOpfsSAHPoolVfs({ name: `trails-${app}` });
+      return await sqlite3.installOpfsSAHPoolVfs({
+        name: `trails-app-${app}`,
+        directory: `.trails-app-${app}`,
+      });
     } catch (e) {
       if (attempt >= 11) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -78,10 +82,12 @@ async function installPool(app: string): Promise<SAHPoolUtil> {
   }
 }
 
-async function open(app: string, bytes: Uint8Array | null): Promise<void> {
+async function open(app: string, starter: string | null): Promise<void> {
   pool = await installPool(app);
-  if (bytes) await pool.importDb(FILE, bytes);
-  else pool.unlink(FILE);
+  if (!pool.getFileNames().includes(FILE)) {
+    const image = await fetchImage(starter);
+    if (image) await pool.importDb(FILE, image);
+  }
   db = new pool.OpfsSAHPoolDb(FILE);
   channel = new BroadcastChannel(channelName(app));
   channel.onmessage = (event: MessageEvent) => {
@@ -107,7 +113,7 @@ function answer(): void {
 async function perform(request: Request): Promise<unknown> {
   switch (request.op) {
     case "open":
-      return open(request.app, request.bytes);
+      return open(request.app, request.starter);
     case "exec":
       db!.exec(request.sql);
       return null;
