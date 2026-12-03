@@ -179,6 +179,11 @@ So trails' `lock` field initializer is `new LoadInterlockAwareMonitor()`
 (`abstract-adapter.ts`), where Rails' constructor leaves `NullLock`, and
 `setLockThread` stays a faithful port of `lock_thread=` — a caller that passes
 `null` still gets `NullLock`; the constructor simply does not make that call.
+`unpin_connection!` (`connection_pool.rb:363`) makes the same
+`lock_thread = nil` call before checking the connection back in, so
+`unpinConnectionBang` restores the constructor's default instead: a pooled
+connection left on `NullLock` runs a later lease's sibling statements
+unserialized (`PG::UnableToSend` on PostgreSQL).
 
 The same gap reaches the monitor's reentrant arm. Ruby's monitor is owned by a
 thread, so a re-entry is always nested in the holder's own call; a `Promise.all`

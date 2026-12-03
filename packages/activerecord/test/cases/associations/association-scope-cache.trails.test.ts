@@ -72,6 +72,7 @@ describe("Association scope cache", () => {
   it("singular belongs_to loads compile the statement once and reuse it across owners", async () => {
     const p1 = await Post.find(posts("welcome").id);
     const p2 = await Post.find(posts("misc_by_bob").id);
+    Post.reflectOnAssociation("author")!.clearAssociationScopeCache();
 
     const spy = vi.spyOn(StatementCache, "create");
 
