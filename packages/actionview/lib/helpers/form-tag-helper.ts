@@ -204,6 +204,9 @@ export function buttonTag(
   options: Record<string, unknown> | (() => unknown) | null = null,
   block?: () => unknown,
 ): SafeBuffer {
+  if (typeof contentOrOptions === "function") {
+    [contentOrOptions, block] = [null, contentOrOptions as () => unknown];
+  }
   if (typeof options === "function") [options, block] = [null, options];
   if (isPlainObject(contentOrOptions) || contentOrOptions instanceof Hash) {
     options = contentOrOptions as Record<string, unknown>;

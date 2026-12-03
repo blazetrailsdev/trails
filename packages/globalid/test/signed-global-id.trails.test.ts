@@ -174,11 +174,21 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
       expect(result).toBe("gid://bcx/Person/5");
     });
 
-    it("verifyWithLegacySelfValidatedMetadata always returns null (Trails has no legacy SGIDs)", () => {
-      const verifier = makeVerifier();
-      const sgid = SignedGlobalID.create(person(5), { verifier });
+    it("verifyWithLegacySelfValidatedMetadata answers the gid of a self-validated token", () => {
+      const verifier = new MessageVerifier("muchSECRETsoHIDDEN", { serializer: "json" });
+      const legacySgid = verifier.generate({
+        gid: "gid://bcx/Person/5",
+        purpose: "login",
+        expires_at: null,
+      });
       expect(
-        SignedGlobalID.verifyWithLegacySelfValidatedMetadata(sgid.toString(), { verifier }),
+        SignedGlobalID.verifyWithLegacySelfValidatedMetadata(legacySgid, {
+          verifier,
+          for: "login",
+        }),
+      ).toBe("gid://bcx/Person/5");
+      expect(
+        SignedGlobalID.verifyWithLegacySelfValidatedMetadata(legacySgid, { verifier }),
       ).toBeNull();
     });
 

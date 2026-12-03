@@ -915,6 +915,9 @@ export class FormBuilder {
     options: Record<string, unknown> | ((value: unknown) => unknown) = {},
     block?: (value: unknown) => unknown,
   ): SafeBuffer | Promise<SafeBuffer> {
+    if (typeof value === "function") {
+      [value, block] = [null, value as (value: unknown) => unknown];
+    }
     if (typeof options === "function") [options, block] = [{}, options];
     if (isPlainObject(value) || value instanceof Hash) {
       [value, options] = [null, value as Record<string, unknown>];

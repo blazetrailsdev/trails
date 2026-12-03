@@ -55,7 +55,7 @@ export class SignedGlobalID extends GlobalID {
 
   static parse(sgid: string | GlobalID, options: ParseOptions = {}): SignedGlobalID | null {
     return super.parse(
-      SignedGlobalID.verify(String(sgid), options) as string,
+      SignedGlobalID.verify(String(sgid), options),
       options,
     ) as SignedGlobalID | null;
   }
@@ -111,16 +111,16 @@ export class SignedGlobalID extends GlobalID {
   /** @internal */
   static verifyWithLegacySelfValidatedMetadata(sgid: string, options: ParseOptions): string | null {
     try {
-      const metadata = SignedGlobalID.pickVerifier(options).verify(sgid) as SgidPayload | null;
+      const metadata = SignedGlobalID.pickVerifier(options).verify(sgid) as SgidPayload;
 
-      SignedGlobalID.raiseIfExpired(metadata?.expires_at);
+      SignedGlobalID.raiseIfExpired(metadata.expires_at);
 
       const purpose = SignedGlobalID.pickPurpose(options);
       if (
         (purpose == null ? null : String(purpose)) ===
-        (metadata?.purpose == null ? null : String(metadata.purpose))
+        (metadata.purpose == null ? null : String(metadata.purpose))
       ) {
-        return metadata!.gid;
+        return metadata.gid;
       }
       return null;
     } catch (error) {
@@ -131,9 +131,9 @@ export class SignedGlobalID extends GlobalID {
 
   /** @internal */
   static raiseIfExpired(expiresAt: string | null | undefined): void {
-    if (!expiresAt) return;
+    if (expiresAt == null) return;
     const instant = Temporal.Instant.from(expiresAt);
-    if (Temporal.Instant.compare(instant, currentTimeInstant()) > 0) return;
+    if (Temporal.Instant.compare(currentTimeInstant(), instant) <= 0) return;
     throw new ExpiredMessage("This signed global id has expired.");
   }
 

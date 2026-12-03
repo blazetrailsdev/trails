@@ -1007,7 +1007,8 @@ export class IO {
    * the pipe is closed and the child waited (`pipe_close`, `io.c:8020`), so a
    * block that stops reading early, as a `Timeout` around `copy_stream` does,
    * can kill the child first. With no block, or a `"w"` mode, the child's
-   * stdout is read whole first, so the IO is a binary `StringIO`.
+   * stdout is read whole first, so the IO is a binary `StringIO`. An adapter
+   * with no `popenStream` reads it whole too, and yields a closed pipe over it.
    *
    * A program that cannot be spawned raises `Errno::ENOENT`, as the fork's
    * `execve` failure is raised in the parent (`pipe_open`, `io.c:7660-7668`),
@@ -1097,11 +1098,14 @@ export class IO {
       rbLastStatusSet(new Process.Status(status));
       return value as R;
     }
-    const port = new StringIO(out);
     if (block === undefined) {
       rbLastStatusSet(new Process.Status(status));
-      return port;
+      return new StringIO(out);
     }
+    const [port, outW] = IO.pipe();
+    port._pid = status.pid;
+    outW.write(out);
+    outW.close();
     try {
       return await block(port);
     } finally {

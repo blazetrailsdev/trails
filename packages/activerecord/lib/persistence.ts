@@ -1,3 +1,4 @@
+import { isPlainObject } from "@blazetrails/activesupport";
 import { Time as RubyTime } from "@blazetrails/date";
 import { type TouchArgs, type TouchOptions } from "./timestamp.js";
 import { eachWithObject, eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
@@ -438,7 +439,7 @@ export async function incrementBang<T extends CounterBangRecord>(
   by: number | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ) {
-  if (typeof by === "object") [options, by] = [by, 1];
+  if (isPlainObject(by)) [options, by] = [by, 1];
   if (attribute === undefined) {
     throw new ArgumentError("wrong number of arguments (given 0, expected 1..3)");
   }
@@ -461,7 +462,7 @@ export async function decrementBang<
   by: number | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ): Promise<T> {
-  if (typeof by === "object") [options, by] = [by, 1];
+  if (isPlainObject(by)) [options, by] = [by, 1];
   return this.incrementBang(attribute, -by, options);
 }
 
