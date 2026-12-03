@@ -178,7 +178,7 @@ export class Document extends Node {
 
   /** @noRailsEquivalent CONVERGEABLE nokogiri-html4-document */
   get metaEncoding(): string | null {
-    let meta: Node | undefined;
+    let meta: Node | null | undefined;
     if ((meta = this.atXpath("//meta[@charset]"))) {
       return meta.get("charset") ?? null;
     } else if ((meta = this.metaContentType())) {
