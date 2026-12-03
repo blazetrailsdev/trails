@@ -23,6 +23,8 @@ const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p
 console.log(
   JSON.stringify({
     date: new Date().toISOString(),
+    app: process.env.BENCH_APP ?? "trails",
+    pass: process.env.BENCH_PASS ?? "plain",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
     runner: process.env.RUNNER_NAME ?? null,
