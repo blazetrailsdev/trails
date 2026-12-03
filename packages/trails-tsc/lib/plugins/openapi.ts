@@ -1335,7 +1335,7 @@ function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): 
         const [construct] = receiver.getConstructSignatures();
         if (
           construct?.getReturnType().getProperty("isNewRecord") !== undefined ||
-          COLLECTIONS.has(receiver.getSymbol()?.name ?? "")
+          COLLECTIONS.has(receiver.aliasSymbol?.name ?? receiver.getSymbol()?.name ?? "")
         ) {
           found = true;
           return;

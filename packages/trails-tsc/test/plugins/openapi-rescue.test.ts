@@ -11,6 +11,9 @@ function paths(): Paths {
   const set = new RouteSet();
   set.draw(function (this: Mapper) {
     this.resources("widgets", { only: ["show", "create", "update", "destroy"] });
+    for (const action of ["scoped", "owned", "listed"]) {
+      this.get(`widgets/${action}`, { to: `widgets#${action}` });
+    }
     this.resources("gadgets", { only: ["show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
@@ -29,6 +32,9 @@ describe("openapi rescue_from", { timeout: 60_000 }, () => {
     expect(statuses("/widgets", "post")).toEqual(["201", "418", "422"]);
     expect(statuses("/widgets/{id}", "patch")).toEqual(["200", "404", "418", "422"]);
     expect(statuses("/widgets/{id}", "delete")).toEqual(["418", "422", "default"]);
+    expect(statuses("/widgets/scoped", "get")).toEqual(["200", "404", "418", "422"]);
+    expect(statuses("/widgets/owned", "get")).toEqual(["200", "404", "418", "422"]);
+    expect(statuses("/widgets/listed", "get")).toEqual(["200", "418", "422"]);
     expect(statuses("/gadgets/{id}", "get")).toEqual(["200", "410", "418", "422"]);
     expect(documented["/widgets/{id}"].get.responses["404"]).toEqual({ description: "404" });
     expect(documented["/widgets"].post.responses["422"]).toMatchObject({

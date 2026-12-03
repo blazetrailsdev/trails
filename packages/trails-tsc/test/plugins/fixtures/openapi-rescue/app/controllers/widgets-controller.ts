@@ -19,6 +19,19 @@ export class WidgetsController extends ApplicationController {
     this.render({ json: await Widget.create({ name: "x" }), status: 201 });
   }
 
+  async scoped(): Promise<void> {
+    this.render({ json: await Widget.all().find(1) });
+  }
+
+  async owned(): Promise<void> {
+    const widget = new Widget();
+    this.render({ json: await widget.parts.find(1) });
+  }
+
+  listed(): void {
+    this.render({ json: [1, 2].find((n) => n === 1) ?? 0 });
+  }
+
   update(): void {
     this.render({ json: this.widget });
   }
