@@ -677,6 +677,24 @@ includes `Helpers` when its module is evaluated, before any engine can reopen
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
 It licenses an includer list for no other module.
 
+Two further rulings settle the rest (RFC 0266, operator, 2026-12-03):
+
+- **One owner: write-through.** A module that one class creates and includes
+  in the same expression (generated attribute methods,
+  `LazilyDefineAttributes`' column-backed accessors) may define a later member
+  straight onto that class's prototype, skipping a name the class already
+  answers (§ "Generated attribute readers are properties"), with its `super`
+  seated by `rbSeatSuper`. The module has one owner, so this is write-through,
+  not an includer list.
+- **Many includers: no list.** The includer list above is not widened.
+  `Renderers.add`, `LookupContext.register_detail`, `Collector`'s Mime
+  callback and `Marshalling::Methods`' `format_version=` fix their set before
+  the include; a call after it does not reach an existing includer, and that
+  is a permanent limit (`format_version=` needs no later definition where the
+  port reads the version at call time). `GeneratedRelationMethods` does not
+  generate: a delegated class method answers through the Relation Proxy's
+  miss path.
+
 `pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls, `extends Module` classes
 and `Module` imports from `@blazetrails/ruby-compat` or
