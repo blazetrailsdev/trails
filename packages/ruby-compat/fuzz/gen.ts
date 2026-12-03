@@ -64,15 +64,31 @@ const CHARSETS = {
   unicode: [..."aZ09 _-.\t\n ßǅéÉΣσςИиßİı😀ﬀ́​日本"],
 } as const;
 
+const anyCodePoint = (r: () => number): string => {
+  const plane = r();
+  const cp =
+    plane < 0.4
+      ? intBetween(r, 0, 0x7f)
+      : plane < 0.8
+        ? intBetween(r, 0x80, 0x2fff)
+        : plane < 0.95
+          ? intBetween(r, 0x3000, 0xffff)
+          : intBetween(r, 0x10000, 0x1ffff);
+  return cp >= 0xd800 && cp <= 0xdfff ? "?" : String.fromCodePoint(cp);
+};
+
 export const gen = {
-  string(opts: { charset?: keyof typeof CHARSETS; maxLen?: number; edges?: boolean } = {}): Gen {
-    const chars = CHARSETS[opts.charset ?? "unicode"];
+  string(
+    opts: { charset?: keyof typeof CHARSETS | "any"; maxLen?: number; edges?: boolean } = {},
+  ): Gen {
+    const charset = opts.charset ?? "unicode";
+    const next = charset === "any" ? anyCodePoint : (r: () => number) => pick(r, CHARSETS[charset]);
     const maxLen = opts.maxLen ?? 16;
     return {
       edges: opts.edges === false ? [] : STRING_EDGES.map((v) => ({ t: "str", v })),
       sample: (r) => ({
         t: "str",
-        v: Array.from({ length: intBetween(r, 0, maxLen) }, () => pick(r, chars)).join(""),
+        v: Array.from({ length: intBetween(r, 0, maxLen) }, () => next(r)).join(""),
       }),
     };
   },

@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#<=>",
   ts: (a: string, b: string) => rbStrCmp(a, b),
   rb: "->(a, b) { a <=> b }",
-  args: [gen.string(), gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" })), gen.string()],
 });

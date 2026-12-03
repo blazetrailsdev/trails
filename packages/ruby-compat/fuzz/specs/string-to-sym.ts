@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#to_sym",
   ts: (s: string) => stringToSym(s),
   rb: "->(s) { s.to_sym }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

@@ -6,5 +6,10 @@ export default defineSpec({
   name: "String#dump",
   ts: (s: string) => rbStrDump(s),
   rb: "->(s) { s.dump }",
-  args: [gen.oneOf(gen.string(), gen.string({ charset: "ascii" }))],
+  args: [
+    gen.oneOf(
+      gen.oneOf(gen.string(), gen.string({ charset: "any" })),
+      gen.string({ charset: "ascii" }),
+    ),
+  ],
 });

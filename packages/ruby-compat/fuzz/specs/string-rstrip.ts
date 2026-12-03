@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#rstrip",
   ts: (s: string) => rstrip(s),
   rb: "->(s) { s.rstrip }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

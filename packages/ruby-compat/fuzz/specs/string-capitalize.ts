@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#capitalize",
   ts: (s: string) => capitalize(s, []),
   rb: "->(s) { s.capitalize }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

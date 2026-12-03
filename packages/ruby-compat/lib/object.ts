@@ -1,4 +1,5 @@
 import { classModule } from "./class-module.js";
+import { CR_PRINT, onigIsInCodeRange } from "./onigmo-ctype.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { classpaths, rbClassPath, isModuleObject } from "./classpath.js";
 import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
@@ -1961,10 +1962,14 @@ const SYM_OPERATOR = /^(?:\[\]=?|<=>|<<|<=|<|>>|>=|>|=~|===?|\*\*?|[+-]@?|[|^&/%
 const SYM_SPECIAL_GLOBAL = /^\$(?:[~*$?!@/\\;,.=:<>"&`'+0]|\d+|-[\p{L}\p{N}_])$/u;
 const SYM_PREFIXED_IDENT = /^(?:@@?|\$)[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*$/u;
 const SYM_IDENT = /^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*[?!=]?$/u;
-const SYM_UNPRINTABLE = /[\p{Cc}\p{Cn}\p{Cs}\p{Zl}\p{Zp}]/u;
+/** `sym_printable` (`vendor/ruby/v3.3.11/string.c:11614`). */
+function symPrintable(name: string): boolean {
+  for (const ch of name) if (!onigIsInCodeRange(CR_PRINT, ch.codePointAt(0)!)) return false;
+  return true;
+}
 
 function strSymnameP(name: string): boolean {
-  if (SYM_UNPRINTABLE.test(name)) return false;
+  if (!symPrintable(name)) return false;
   return (
     SYM_OPERATOR.test(name) ||
     SYM_SPECIAL_GLOBAL.test(name) ||

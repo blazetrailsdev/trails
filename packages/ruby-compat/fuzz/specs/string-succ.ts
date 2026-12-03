@@ -8,7 +8,7 @@ export default defineSpec({
   rb: "->(s) { s.succ }",
   args: [
     gen.oneOf(
-      gen.string(),
+      gen.oneOf(gen.string(), gen.string({ charset: "any" })),
       gen.string({ charset: "ascii", maxLen: 4 }),
       gen.constant(
         ...["az", "zz", "Zz", "a9", "Az-9", "1.9", "-9", "***", "\u00FF"].map((v) => ({

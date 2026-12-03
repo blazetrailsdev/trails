@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#length",
   ts: (s: string) => strlen(s),
   rb: "->(s) { s.length }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

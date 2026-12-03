@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#codepoints",
   ts: (s: string) => codepoints(s),
   rb: "->(s) { s.codepoints }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

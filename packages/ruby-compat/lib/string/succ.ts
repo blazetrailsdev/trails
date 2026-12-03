@@ -1,7 +1,9 @@
+import { CR_ALPHA, CR_DIGIT, onigIsInCodeRange } from "../onigmo-ctype.js";
+
 type Neighbor = "notChar" | "found" | "wrapped";
 
-const DIGIT = /^\p{Nd}$/u;
-const ALPHA = /^\p{Alphabetic}$/u;
+const DIGIT = CR_DIGIT;
+const ALPHA = CR_ALPHA;
 const isAsciiAlpha = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 const isAsciiDigit = (c: number): boolean => c >= 48 && c <= 57;
 const isSurrogate = (c: number): boolean => c >= 0xd800 && c <= 0xdfff;
@@ -42,16 +44,15 @@ function encPredChar(p: { c: number }): Neighbor {
 function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
   const maxGaps = 1;
   let ret: Neighbor;
-  const ch = String.fromCodePoint(p.c);
-  let ctype: RegExp;
-  if (DIGIT.test(ch)) ctype = DIGIT;
-  else if (ALPHA.test(ch)) ctype = ALPHA;
+  let ctype: readonly number[];
+  if (onigIsInCodeRange(DIGIT, p.c)) ctype = DIGIT;
+  else if (onigIsInCodeRange(ALPHA, p.c)) ctype = ALPHA;
   else return "notChar";
 
   let save = p.c;
   for (let attempt = 0; attempt <= maxGaps; ++attempt) {
     ret = encSuccChar(p);
-    if (ret === "found" && ctype.test(String.fromCodePoint(p.c))) return "found";
+    if (ret === "found" && onigIsInCodeRange(ctype, p.c)) return "found";
   }
   p.c = save;
   let range = 1;
@@ -59,7 +60,7 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
     save = p.c;
     ret = encPredChar(p);
     if (ret === "found") {
-      if (!ctype.test(String.fromCodePoint(p.c))) {
+      if (!onigIsInCodeRange(ctype, p.c)) {
         p.c = save;
         break;
       }
@@ -83,8 +84,8 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
 
 /**
  * `String#succ` (`vendor/ruby/v3.3.11/string.c:4868` `rb_str_succ`, `str_succ`): the
- * rightmost alphanumeric is incremented within its Unicode class (`Nd` or
- * `Alphabetic`, Onigmo's DIGIT and ALPHA ctypes for UTF-8), carrying leftward; a
+ * rightmost alphanumeric is incremented within its Onigmo DIGIT or ALPHA class
+ * (Unicode 15.0), carrying leftward; a
  * string with no alphanumeric increments its rightmost character.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#succ`

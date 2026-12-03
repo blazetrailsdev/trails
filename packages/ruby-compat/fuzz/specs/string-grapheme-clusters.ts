@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#grapheme_clusters",
   ts: (s: string) => graphemeClusters(s),
   rb: "->(s) { s.grapheme_clusters }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

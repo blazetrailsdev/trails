@@ -6,5 +6,5 @@ export default defineSpec({
   name: "String#swapcase",
   ts: (s: string) => swapcase(s, []),
   rb: "->(s) { s.swapcase }",
-  args: [gen.string()],
+  args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
 });

@@ -6,5 +6,8 @@ export default defineSpec({
   name: "String#casecmp?",
   ts: (a: string, b: unknown) => isCasecmp(a, b),
   rb: "->(a, b) { a.casecmp?(b) }",
-  args: [gen.string(), gen.oneOf(gen.string(), gen.int({ min: -50, max: 50 }), gen.nil())],
+  args: [
+    gen.oneOf(gen.string(), gen.string({ charset: "any" })),
+    gen.oneOf(gen.string(), gen.int({ min: -50, max: 50 }), gen.nil()),
+  ],
 });

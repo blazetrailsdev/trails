@@ -1,5 +1,6 @@
 import { ArgumentError } from "../argument-error.js";
 import { bytes } from "./bytes.js";
+import { CASE_MAPPED, onigIsInCodeRange } from "../onigmo-ctype.js";
 import { rbCheckStringType } from "./support.js";
 
 interface CaseFlags {
@@ -52,14 +53,27 @@ function _isCaseOptionSingle(argv: unknown[], str: string): boolean {
   return true;
 }
 
+/**
+ * Whether `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:684`) finds
+ * `c` in its Unicode 15.0 case tables, or maps it in the `I_WITH_DOT_ABOVE` /
+ * `DOTLESS_i` arms ahead of them (`unicode.c:706-720`). A code point it does not find is copied
+ * unchanged, where JS's newer case data might map it (`"ƛ".toUpperCase()`).
+ */
+function isCaseMapped(c: string): boolean {
+  if (c === "İ" || c === "ı") return true;
+  return onigIsInCodeRange(CASE_MAPPED, c.codePointAt(0)!);
+}
+
 function upcaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii) return ASCII_LETTER.test(c) ? c.toUpperCase() : c;
+  if (!isCaseMapped(c)) return c;
   if (flags.turkic && c === "i") return "İ";
   return c.toUpperCase();
 }
 
 function downcaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii) return ASCII_LETTER.test(c) ? c.toLowerCase() : c;
+  if (!isCaseMapped(c)) return c;
   if (flags.turkic && c === "I") return "ı";
   if (flags.turkic && c === "İ") return "i";
   if (flags.fold) return c.toUpperCase().toLowerCase();
@@ -81,9 +95,18 @@ const TITLECASE: Record<string, string> = Object.fromEntries([
     const c = 0x1f80 + i;
     return [String.fromCodePoint(c), String.fromCodePoint(c | 0x08)];
   }),
-  ["ᾳ", "ᾼ"],
-  ["ῃ", "ῌ"],
-  ["ῳ", "ῼ"],
+  ...["ᾳ", "ᾼ"].map((c) => [c, "ᾼ"]),
+  ...["ῃ", "ῌ"].map((c) => [c, "ῌ"]),
+  ...["ῳ", "ῼ"].map((c) => [c, "ῼ"]),
+  ["\u1FB2", "\u1FBA\u0345"],
+  ["\u1FB4", "\u0386\u0345"],
+  ["\u1FC2", "\u1FCA\u0345"],
+  ["\u1FC4", "\u0389\u0345"],
+  ["\u1FF2", "\u1FFA\u0345"],
+  ["\u1FF4", "\u038F\u0345"],
+  ["\u1FB7", "\u0391\u0342\u0345"],
+  ["\u1FC7", "\u0397\u0342\u0345"],
+  ["\u1FF7", "\u03A9\u0342\u0345"],
 ]);
 
 /**
@@ -108,8 +131,20 @@ const SWAPCASE_TITLECASE: Record<string, string> = Object.fromEntries([
   }),
 ]);
 
+/**
+ * The titlecase of one character. A Georgian Mtavruli capital titlecases to its
+ * Mkhedruli letter (`vendor/ruby/v3.3.11/enc/unicode.c:723-726`), where JS's
+ * `toUpperCase` would keep the capital, and a Mkhedruli letter is its own
+ * titlecase (UnicodeData's titlecase field), where `toUpperCase` gives Mtavruli.
+ */
 function titlecaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii || (flags.turkic && c === "i")) return upcaseChar(c, flags);
+  if (!isCaseMapped(c)) return c;
+  const code = c.codePointAt(0)!;
+  if (code >= 0x1c90 && code <= 0x1cbf && c.toLowerCase() !== c) {
+    return String.fromCodePoint(code + 0x10d0 - 0x1c90);
+  }
+  if (code >= 0x10d0 && code <= 0x10ff) return c;
   if (c in TITLECASE) return TITLECASE[c];
   const upper = c.toUpperCase();
   const [first, ...rest] = upper;
