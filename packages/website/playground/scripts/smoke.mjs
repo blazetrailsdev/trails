@@ -180,9 +180,17 @@ try {
 
   const consoleHas = (text) =>
     page.locator("#console", { hasText: text }).waitFor({ timeout: 30_000 });
+  const answered = (input, result) =>
+    page
+      .locator("#console .input", { hasText: `› ${input}` })
+      .last()
+      .locator("xpath=following-sibling::div[contains(@class, 'result')]")
+      .first()
+      .filter({ hasText: result })
+      .waitFor({ timeout: 30_000 });
   await page.locator("#repl-input").fill("await Post.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Post\.count\(\)\s[\s\S]*\b7\b/);
+  await answered("await Post.count()", /^7$/);
   console.log("the console ran a query against the app's models");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
@@ -378,7 +386,7 @@ try {
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
   await page.locator("#repl-input").fill("await Tag.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Tag\.count\(\)\s[\s\S]*\b0\b/);
+  await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
   await page.locator("#example").selectOption("bookshelf");
