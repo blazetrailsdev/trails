@@ -511,9 +511,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "name",
-                    ],
                     "type": "object",
                   },
                 },
@@ -582,9 +579,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                         "type": "string",
                       },
                     },
-                    "required": [
-                      "name",
-                    ],
                     "type": "object",
                   },
                 },

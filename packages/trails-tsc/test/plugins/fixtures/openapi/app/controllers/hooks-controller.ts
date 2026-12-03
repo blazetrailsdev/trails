@@ -54,6 +54,7 @@ export class HooksController {
     const user = params.require("user");
     user.fetch("name");
     params.fetch("avatar");
+    user.permit("name");
     this.redirectTo({ status: 307 });
   }
 
@@ -81,6 +82,7 @@ export class HooksController {
 
   search(): void {
     params.get("q");
+    params.fetch("avatar");
     this.head(":ok");
   }
 

@@ -53,6 +53,7 @@ describe("openapi", { timeout: 60_000 }, () => {
       "PostsController#destroy: json body is untyped (Record<string, unknown>)",
       "HooksController#untyped: request body is untyped",
       "HooksController#search: params read not documented (q)",
+      "HooksController#search: params read not documented (avatar)",
     ]);
   });
 
@@ -135,6 +136,12 @@ describe("openapi", { timeout: 60_000 }, () => {
         },
       },
     });
+    const bound = paths["/hooks/bound"].post.requestBody as {
+      content: Record<string, { schema: { properties: Record<string, { required?: unknown }> } }>;
+    };
+    const properties = bound.content["multipart/form-data"].schema.properties;
+    expect(properties.name).toBeUndefined();
+    expect(properties.user.required).toBeUndefined();
     expect(paths["/hooks/search"].get.requestBody).toBeUndefined();
   });
 

@@ -176,6 +176,7 @@ export function openapiDocument(
           if (documented.has(key)) continue;
           documented.add(key);
           required ||= scalar.required;
+          reads.binary.push(...scalar.binary);
           members.push(`${JSON.stringify(key)}${scalar.required ? "" : "?"}: ${scalar.text}`);
         }
       }
@@ -429,7 +430,7 @@ function canonical(value: unknown): unknown {
 
 interface ParamsReads {
   permit?: { members: string[]; names: string[]; required: boolean };
-  scalars: Map<string, { text: string; required: boolean }>;
+  scalars: Map<string, { text: string; required: boolean; binary: string[][] }>;
   keys: Set<string>;
   binary: string[][];
   raw?: { json: boolean; type?: ts.Type; node: ts.Node };
@@ -445,6 +446,13 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
     node.arguments.length >= 1 && ts.isStringLiteralLike(node.arguments[0])
       ? node.arguments[0].text
       : undefined;
+  const bound = (node: ts.Expression): ts.Expression | undefined => {
+    if (!ts.isIdentifier(node)) return node;
+    const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+    return declaration && ts.isVariableDeclaration(declaration)
+      ? declaration.initializer
+      : undefined;
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -457,14 +465,7 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
     }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
-      let receiver: ts.Node | undefined = callee.expression;
-      if (ts.isIdentifier(receiver)) {
-        const declaration = checker.getSymbolAtLocation(receiver)?.valueDeclaration;
-        receiver =
-          declaration && ts.isVariableDeclaration(declaration)
-            ? declaration.initializer
-            : undefined;
-      }
+      const receiver = bound(callee.expression);
       const nested =
         receiver !== undefined &&
         ts.isCallExpression(receiver) &&
@@ -484,26 +485,32 @@ function findParams(checker: ts.TypeChecker, method: ts.MethodDeclaration): Para
         if (key !== undefined) {
           reads.keys.add(key);
           if (!permitted) {
+            const binary: string[][] = [];
             const text =
               propertyShape(
                 checker,
                 checker.getTypeAtLocation(callee.expression),
                 key,
                 node,
-                reads.binary,
+                binary,
               ) ?? checker.typeToString(checker.getTypeAtLocation(node), node, SCOPED);
             const required =
               callee.name.text === "require" ||
               (callee.name.text === "fetch" && node.arguments.length === 1);
             const prior = reads.scalars.get(key);
-            reads.scalars.set(key, { text, required: required || prior?.required === true });
+            reads.scalars.set(key, {
+              text,
+              required: required || prior?.required === true,
+              binary: [...(prior?.binary ?? []), ...binary],
+            });
           }
         }
       }
       if (callee.name.text === "permit" && reads.permit === undefined) {
         const type = checker.getTypeAtLocation(node);
-        const receiver = callee.expression;
+        const receiver = bound(callee.expression);
         const key =
+          receiver !== undefined &&
           ts.isCallExpression(receiver) &&
           ts.isPropertyAccessExpression(receiver.expression) &&
           receiver.expression.name.text === "require" &&
@@ -627,6 +634,7 @@ function propertyShape(
   return (
     paramsShape(checker, type, node, [key], binary) ??
     uploadShape(checker, type, [key], binary) ??
+    optionalMembers(checker, type, node) ??
     checker.typeToString(type, node, SCOPED)
   );
 }
@@ -689,6 +697,21 @@ function uploadShape(
   if (arm.symbol?.name !== "UploadedFile") return undefined;
   binary.push(path);
   return "string";
+}
+
+function optionalMembers(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Node,
+): string | undefined {
+  if (!(type.flags & ts.TypeFlags.Object) || checker.isArrayType(type)) return undefined;
+  const props = checker.getPropertiesOfType(type);
+  if (props.length === 0) return undefined;
+  const members = props.map(
+    (prop) =>
+      `${JSON.stringify(prop.name)}?: ${checker.typeToString(checker.getTypeOfSymbol(prop), node, SCOPED)}`,
+  );
+  return `{ ${members.join("; ")} }`;
 }
 
 function propertyName(name: ts.PropertyName | undefined): string | undefined {
