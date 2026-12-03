@@ -2,7 +2,7 @@ name: Website preview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
     paths:
       - "packages/website/**"
       - "packages/*/lib/**"
@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
-  deployments: write
+  actions: read
 
 concurrency:
   group: website-preview-${{ github.event.pull_request.number }}
@@ -41,11 +41,39 @@ jobs:
         if: env.HAS_TOKEN == 'true'
       - if: env.HAS_TOKEN == 'true'
         run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Download parity summary
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p packages/parity/lib/output
+          echo "$GITHUB_SHA" > packages/parity/lib/output/build.sha
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+            --event push --status completed --limit 50 --json databaseId,headSha \
+            --jq '.[] | "\(.databaseId) \(.headSha)"' |
+          while read -r id sha; do
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" \
+                --name "parity-outputs-$sha" --dir "$RUNNER_TEMP/parity" 2>/dev/null &&
+              cp "$RUNNER_TEMP/parity/packages/parity/lib/output/package-summary.json" packages/parity/lib/output/; then
+              echo "$sha" > packages/parity/lib/output/package-summary.sha
+              echo "parity summary from run $id at $sha"
+              break
+            fi
+            rm -rf "$RUNNER_TEMP/parity"
+          done
+          true
       - if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website exec svelte-kit sync
       - name: Build playground
         if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website run playground:build
+      - name: Boot the built playground before it deploys
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          pnpm --filter @blazetrails/website exec playwright install chromium
+          DIST="$PWD/packages/website/static/playground" BASE="/playground/" \
+            pnpm --filter @blazetrails/website run playground:smoke
       - name: Build SvelteKit
         if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website exec vite build
@@ -55,7 +83,7 @@ jobs:
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: env.HAS_TOKEN == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
