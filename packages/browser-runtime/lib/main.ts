@@ -163,8 +163,9 @@ vfs.onWrite = (path) => {
   if (added) post({ type: "console", level: "log", text: added });
 };
 for (const [path, text] of Object.entries(files.tmp ?? {})) vfs.write(path, text, false);
-if (storage === "memory") {
-  for (const [path, text] of Object.entries(files.legacy?.files ?? {})) {
+if (storage === "memory" && files.legacy?.files) {
+  for (const path of [...appPaths]) if (!(path in files.legacy.files)) vfs.remove(path);
+  for (const [path, text] of Object.entries(files.legacy.files)) {
     if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
   }
 }
@@ -226,13 +227,13 @@ const { CookieJar } = await load(import("./cookie-jar.ts"));
 const cookies = new CookieJar(files.cookies ?? {});
 
 let serialize: Promise<unknown> = Promise.resolve();
-function serially<T>(fn: () => Promise<T>): Promise<T> {
+function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   const task = async () => {
     try {
       return await fn();
     } finally {
       await writing;
-      if (storage === "memory") {
+      if (storage === "memory" && keep) {
         try {
           const bytes = await sqlite.exportDatabase("browser.db");
           if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
@@ -278,7 +279,7 @@ addEventListener("message", (event: MessageEvent) => {
       }
       await writing;
       return appFiles();
-    }).then((list) => reply({ files: list }), fail);
+    }, false).then((list) => reply({ files: list }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
     if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);

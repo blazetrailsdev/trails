@@ -101,6 +101,7 @@ const tabId = crypto.randomUUID().slice(0, 8);
 let files: Record<string, string> = {};
 let pending: Record<string, string | null> = {};
 let inflight: Record<string, string | null> = {};
+const waitingForRuntime: (() => void)[] = [];
 let listening = false;
 let writes: Promise<unknown> = Promise.resolve();
 let legacy: {
@@ -346,7 +347,8 @@ function flushWrites(): void {
       mirror(list);
     },
     (e: unknown) => {
-      for (const path of Object.keys(batch)) delete inflight[path];
+      for (const path of Object.keys(batch))
+        if (inflight[path] === batch[path]) delete inflight[path];
       pending = { ...batch, ...pending };
       log("warn", `The edit was not saved yet: ${String(e)}`);
     },
@@ -370,6 +372,10 @@ function keepFiles(): void {
 
 /** Runs `fn` once every edit made so far is in the image. */
 function afterWrites(fn: () => void): void {
+  if (!listening) {
+    waitingForRuntime.push(() => afterWrites(fn));
+    return;
+  }
   flushWrites();
   writes.then(fn, fn);
 }
@@ -798,7 +804,7 @@ addEventListener("message", (event: MessageEvent) => {
           type: "host:image",
           app: example,
           tmp,
-          legacy,
+          legacy: document.body.dataset.storage === "memory" ? { meta: {}, files } : legacy,
           starters: Object.fromEntries(Object.entries(EXAMPLES).map(([id, e]) => [id, e.title])),
           db: memoryDb,
           reset: resetDb,
@@ -850,6 +856,7 @@ addEventListener("message", (event: MessageEvent) => {
         open(wanted in files ? wanted : Object.keys(files).sort()[0]);
       }
       flushWrites();
+      for (const run of waitingForRuntime.splice(0)) run();
       if (!apps.length) loadApps();
       break;
     case "legacy-moved":

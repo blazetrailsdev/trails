@@ -267,6 +267,8 @@ async function remove(id: string): Promise<void> {
     db.close();
     db = null;
     await pool!.removeVfs();
+  } else if (!db) {
+    throw new Error("another tab holds this app; delete it from that tab");
   } else {
     await (await installPool(id)).removeVfs();
   }
@@ -294,7 +296,13 @@ async function open(
     const image = await fetchImage(starter);
     if (image) await pool.importDb(FILE, image);
   }
-  if (legacy) await moveLegacy(pool, legacy);
+  if (legacy) {
+    const fresh = !pool.getFileNames().includes(FILE);
+    await moveLegacy(
+      pool,
+      fresh ? { ...legacy, meta: { ...legacy.meta, seed_pending: "1" } } : legacy,
+    );
+  }
   db = new pool.OpfsSAHPoolDb(FILE);
   channel = new BroadcastChannel(channelName(app));
   channel.onmessage = (event: MessageEvent) => {

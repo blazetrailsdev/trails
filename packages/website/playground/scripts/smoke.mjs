@@ -384,10 +384,8 @@ try {
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));
     await see("h1", "Forked posts");
-    await repl(
-      `await Post.create({ title: "Kept by a fork", body: "x" }), await Post.count()`,
-      /\b7\b/,
-    );
+    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /›/);
+    await repl("await Post.count()", /FROM "posts"\s*7\b/);
     answering("Full fork");
     await reloading(() => page.locator("#fork-app").click());
     await running();
@@ -492,7 +490,8 @@ try {
     await moved("Edited posts, moved", 6);
     console.log("old localStorage files and an old sql.js database move into the image once");
     await legacyFiles("Edited posts, files only");
-    await repl("await (await Post.last()).destroy(), await Post.count()", /\b5\b/);
+    await repl("await (await Post.find(6)).destroy()", /›/);
+    await repl("await Post.count()", /FROM "posts"\s*5\b/);
     await moved("Edited posts, files only", 5);
     console.log("old files alone replace the image's files and keep its rows");
     await legacyDb(sqljsDb);
