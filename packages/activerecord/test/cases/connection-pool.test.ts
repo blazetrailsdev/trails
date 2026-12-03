@@ -932,10 +932,10 @@ it("pin connection synchronize the connection", async () => {
   await pool.pinConnectionBang(true);
   expect((await pool.leaseConnection()).lock).not.toBe(NullLock);
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
 
   await pool.pinConnectionBang(false);
-  expect((await pool.leaseConnection()).lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
 });
 
 it("pin connection opens a transaction", async () => {
@@ -991,7 +991,7 @@ it("pin connection nesting lock", async () => {
   expect((await pool.leaseConnection()).lock).toBe(actualLock);
 
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
 });
 
 it("pin connection nesting lock inverse", async () => {
@@ -1006,7 +1006,7 @@ it("pin connection nesting lock inverse", async () => {
   expect((await pool.leaseConnection()).lock).toBe(actualLock);
 
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
 });
 
 it("inspect does not show secrets", async () => {
