@@ -31,9 +31,9 @@ import { XPathVisitor } from "../css/xpath-visitor.js";
 
 export class XmlDocument extends XmlNode {
   declare css: (...args: unknown[]) => NodeSet;
-  declare atCss: (...args: unknown[]) => XmlNode | undefined;
+  declare atCss: (...args: unknown[]) => XmlNode | null;
   declare xpath: (...args: unknown[]) => NodeSet;
-  declare atXpath: (...args: unknown[]) => XmlNode | undefined;
+  declare atXpath: (...args: unknown[]) => XmlNode | null;
 
   static readonly NCNAME_START_CHAR = "A-Za-z_";
   static readonly NCNAME_CHAR = XmlDocument.NCNAME_START_CHAR + "\\-\\.0-9";

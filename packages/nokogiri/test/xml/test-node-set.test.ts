@@ -38,8 +38,8 @@ describe("TestNodeSet", () => {
           const { list } = setup();
           for (const e of list) expect(e.get("foo")).toBeNull();
 
-          list[method]("foo", null, (e) => e.atCss("employeeId")!.text);
-          for (const e of list) expect(e.get("foo")).toBe(e.atCss("employeeId")!.text);
+          list[method]("foo", null, (e) => e.atCss("employeeId")!.text());
+          for (const e of list) expect(e.get("foo")).toBe(e.atCss("employeeId")!.text());
         });
 
         it("sets the attribute value given a hash", () => {
@@ -72,7 +72,7 @@ describe("TestNodeSet", () => {
 
     it("#attribute with no args on empty set", () => {
       const set = new NodeSet(new XmlDocument());
-      expect(set.attribute("foo")).toBeUndefined();
+      expect(set.attribute("foo")).toBeNull();
     });
 
     describe("#pop", () => {

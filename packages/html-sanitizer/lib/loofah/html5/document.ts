@@ -1,10 +1,15 @@
 import { HTML5, XML } from "@blazetrails/nokogiri";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 
-import { HtmlDocumentBehavior, ScrubBehavior } from "../concerns.js";
+import { HtmlDocumentBehavior, ScrubBehavior, TextBehavior } from "../concerns.js";
+import type { TextBehaviorOptions } from "../concerns.js";
 
 export class Document extends HTML5.Document {
   declare scrubBang: (scrubber: unknown) => this;
+  declare text: (options?: TextBehaviorOptions) => string;
+  declare innerText: (options?: TextBehaviorOptions) => string;
+  declare toStr: (options?: TextBehaviorOptions) => string;
+  declare toText: (options?: TextBehaviorOptions) => string;
   declare serializeRoot: Included<typeof HtmlDocumentBehavior>["serializeRoot"];
   declare static parse: (...args: Parameters<typeof HTML5.Document.parse>) => Document;
 
@@ -17,4 +22,5 @@ export class Document extends HTML5.Document {
 }
 
 include(Document, ScrubBehavior.Node);
+include(Document, TextBehavior);
 include(Document, HtmlDocumentBehavior);
