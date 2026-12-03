@@ -55,12 +55,6 @@ describe("normalizeArg", () => {
     expect(normalizeArg("str::dump")).toBe(normalizeArg("sym:dump"));
   });
 
-  it("compares a kebab-case lookup key equal to its snake_case symbol", () => {
-    expect(normalizeArg("str:newline-block-elements")).toBe(
-      normalizeArg("sym:newline_block_elements"),
-    );
-  });
-
   it("camelizes an identifier-shaped string", () => {
     expect(normalizeArg("str:join_str")).toBe("str:joinStr");
   });
@@ -158,6 +152,22 @@ describe("compareCallArgs colon-kept Symbol spelling", () => {
         site("add", ["str:base", "str::restrict_dependent_destroy.has_many"]),
       ).verdict,
     ).toBe("match");
+  });
+
+  it("credits a kebab-case lookup key at a Ruby Symbol of the same name", () => {
+    expect(
+      compareCallArgs(
+        site("scrub!", ["sym:newline_block_elements"]),
+        site("scrub!", ["str:newline-block-elements"]),
+      ).verdict,
+    ).toBe("match");
+  });
+
+  it("compares a kebab-case string at a Ruby String exactly", () => {
+    expect(
+      compareCallArgs(site("get", ["str:x_forwarded_for"]), site("get", ["str:x-forwarded-for"]))
+        .verdict,
+    ).toBe("mismatch");
   });
 
   it("strips the colon in one direction only", () => {
