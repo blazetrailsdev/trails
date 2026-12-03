@@ -1,6 +1,8 @@
 import { classify, singularize } from "@blazetrails/activesupport";
 import type { AssociationCall } from "./walker.js";
 
+export const AR_BASE = `import("@blazetrails/activerecord").Base`;
+
 export function resolveAssociationTarget(call: AssociationCall): string {
   const explicit = call.options["className"];
   if (explicit) return stripQuotes(explicit);
@@ -57,7 +59,7 @@ function targetClassOf(
   aliases: ReadonlyMap<string, string> | undefined,
   seen: Set<string>,
 ): string | undefined {
-  if (assoc.options["polymorphic"] === "true") return "Base";
+  if (assoc.options["polymorphic"] === "true") return AR_BASE;
   const explicit = assoc.options["className"];
   if (explicit) return resolveAlias(stripQuotes(explicit), aliases);
   if (assoc.options["through"])
