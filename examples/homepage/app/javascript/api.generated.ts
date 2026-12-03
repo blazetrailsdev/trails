@@ -34,11 +34,11 @@ export type Post_d77f17b2 = { "title": string };
 
 export const api = {
   comments: {
-    destroy(params: { id: string | number }): Promise<{ status: 303; body: unknown }> {
-      return request("DELETE", `/comments/${encodeURIComponent(String(params.id))}`, [303]);
+    destroy(params: { id: string | number }): Promise<{ status: 303; body: unknown } | { status: 404; body: unknown }> {
+      return request("DELETE", `/comments/${encodeURIComponent(String(params.id))}`, [303, 404]);
     },
-    create(params: { post_id: string | number }): Promise<{ status: 302; body: unknown }> {
-      return request("POST", `/posts/${encodeURIComponent(String(params.post_id))}/comments`, [302]);
+    create(params: { post_id: string | number }): Promise<{ status: 302; body: unknown } | { status: 404; body: unknown }> {
+      return request("POST", `/posts/${encodeURIComponent(String(params.post_id))}/comments`, [302, 404]);
     },
   },
   feeds: {
@@ -50,11 +50,11 @@ export const api = {
     create(): Promise<{ status: 302; body: unknown }> {
       return request("POST", `/posts`, [302]);
     },
-    show(params: { id: string | number }): Promise<never> {
-      return request("GET", `/posts/${encodeURIComponent(String(params.id))}`, []);
+    show(params: { id: string | number }): Promise<{ status: 404; body: unknown }> {
+      return request("GET", `/posts/${encodeURIComponent(String(params.id))}`, [404]);
     },
-    publish(params: { id: string | number }): Promise<{ status: 302; body: unknown }> {
-      return request("POST", `/posts/${encodeURIComponent(String(params.id))}/publish`, [302]);
+    publish(params: { id: string | number }): Promise<{ status: 302; body: unknown } | { status: 404; body: unknown }> {
+      return request("POST", `/posts/${encodeURIComponent(String(params.id))}/publish`, [302, 404]);
     },
   },
   trails: {
