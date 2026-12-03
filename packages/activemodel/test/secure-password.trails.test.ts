@@ -254,3 +254,29 @@ describe("SecurePasswordTrailsTest", () => {
     }
   });
 });
+
+describe("SecurePasswordSuperOverWriterTest", () => {
+  it("a JS super write over a has_secure_password writer is a lint error naming rbCallSuper", async () => {
+    const { Linter } = await import("eslint");
+    const { parser } = await import("typescript-eslint");
+    const { default: rule } = await import("../../../eslint/no-super-over-seated-member.mjs");
+    const linter = new Linter({ configType: "flat" });
+    const messages = linter.verify(
+      `class User extends Model {
+         static { hasSecurePassword.call(this, "password"); }
+         set password(v: unknown) { super.password = v; }
+       }`,
+      [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser },
+          plugins: { blazetrails: { rules: { "no-super-over-seated-member": rule } } },
+          rules: { "blazetrails/no-super-over-seated-member": "error" },
+        },
+      ],
+      "user.ts",
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message).toContain("rbCallSuper");
+  });
+});

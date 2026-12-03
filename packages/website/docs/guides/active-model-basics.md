@@ -273,6 +273,34 @@ writers, and an `authenticate` method. It relies on
 somewhere to live; the activemodel test model `User` shows the full
 declaration.
 
+The writers are copied onto the model, so nothing sits above it in the JS
+prototype chain. A model that wraps one reaches the original with
+`rbCallSuper`, Ruby's `super`, not with `super.password = v`, which would
+write a plain property and leave the digest unset (the
+`blazetrails/no-super-over-seated-member` lint rule reports it):
+
+```ts
+import { include } from "@blazetrails/activesupport";
+import { Attributes, Model, hasSecurePassword } from "@blazetrails/activemodel";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+
+class User extends Model {
+  static {
+    include(this, Attributes);
+    this.attribute("password_digest");
+    hasSecurePassword.call(this, "password");
+  }
+
+  set password(unencryptedPassword: unknown) {
+    rbCallSuper(
+      this,
+      Object.getOwnPropertyDescriptor(User.prototype, "password")!.set!,
+      unencryptedPassword,
+    );
+  }
+}
+```
+
 ### Serialization
 
 `Serialization` adds `serializableHash`, which builds a plain object from the
