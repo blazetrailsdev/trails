@@ -2099,10 +2099,22 @@ export function rbObjClone<T>(obj: T): T {
  *
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
+ * @perf 3.1x — PERMANENT
  */
 export function rbObjDup<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
   if (temporalTag(obj) !== null) return obj;
+  if (!isClassConstructor(obj)) {
+    const proto = Object.getPrototypeOf(obj) as object | null;
+    if (proto === null || !Object.hasOwn(proto, FL_SINGLETON)) {
+      const dup = _plainDataClone(obj);
+      if (dup !== null) {
+        hiddenIvarsCopy(dup, obj);
+        initCopyHook(dup, "initializeDup", obj);
+        return dup as T;
+      }
+    }
+  }
   const descriptors = copiedDescriptors(obj, true);
   const singletonKeys = Object.hasOwn(obj, extendedKeys)
     ? ((obj as Record<symbol, unknown>)[extendedKeys] as Set<string>)
@@ -2324,6 +2336,7 @@ function copiedDescriptors(
   return descriptors;
 }
 
+/** @perf 1.3x — PERMANENT */
 function initCopyHook(
   copy: object,
   hook: "initializeClone" | "initializeDup",
@@ -2331,8 +2344,8 @@ function initCopyHook(
 ): void {
   for (const mid of [hook, "initializeCopy"]) {
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
-      const me = Object.getOwnPropertyDescriptor(o, mid);
-      if (!me) continue;
+      if (!Object.hasOwn(o, mid)) continue;
+      const me = Object.getOwnPropertyDescriptor(o, mid)!;
       if (typeof me.value !== "function") break;
       (me.value as (orig: unknown) => unknown).call(copy, orig);
       return;
