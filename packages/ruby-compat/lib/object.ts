@@ -2192,14 +2192,12 @@ export function rbIvarDeclarationsCopy(dest: object, mod: object, ancestors = fa
   ) {
     const declared = ivarFields.get(ancestor);
     if (declared === undefined) continue;
+    const owner: { prototype?: unknown } | undefined = (ancestor as { constructor?: object })
+      .constructor;
+    if (ancestors && owner?.prototype === ancestor) continue;
     let table = ivarFields.get(dest);
     if (!table) ivarFields.set(dest, (table = new Map()));
-    for (const [iv, field] of declared) {
-      if (table.has(iv)) continue;
-      if (ancestors && !Object.getOwnPropertyDescriptor(ancestor, iv.slice(1))?.enumerable)
-        continue;
-      table.set(iv, field);
-    }
+    for (const [iv, field] of declared) if (!table.has(iv)) table.set(iv, field);
   }
 }
 

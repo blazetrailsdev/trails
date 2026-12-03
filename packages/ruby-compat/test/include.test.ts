@@ -18,6 +18,7 @@ import {
   rbCString,
   rbCSymbol,
   rbModAttrReader,
+  rbDeclareIvar,
   rbObjIvarGet,
   rbObjIvarSet,
   rbObjInstanceVariables,
@@ -2753,6 +2754,24 @@ describe("Module#include of a module that is an instance of a plain class", () =
     rbObjIvarSet(object, "@terms", "2");
     expect(object._terms).toBe("2");
     expect(object.terms).toBe("2");
+  });
+
+  it("an includer's instances carry a multi-word ivar and one declared without an accessor", () => {
+    const mod = {};
+    rbModAttrReader({ prototype: mod }, "termsOfService");
+    rbDeclareIvar({ prototype: mod }, "@accepted_at", "_acceptedAt");
+    class Host extends Base {}
+    include(Host, mod);
+    const host = new Host() as Host & {
+      termsOfService: unknown;
+      _termsOfService?: unknown;
+      _acceptedAt?: unknown;
+    };
+    rbObjIvarSet(host, "@terms_of_service", "1");
+    rbObjIvarSet(host, "@accepted_at", "now");
+    expect(host._termsOfService).toBe("1");
+    expect(host.termsOfService).toBe("1");
+    expect(host._acceptedAt).toBe("now");
   });
 
   it("an includer does not carry the ivars of a module's class, whose accessors it does not copy", () => {
