@@ -1,0 +1,40 @@
+<% const url = sessionTransferUrl(user.transferId()); %>
+
+<fieldset>
+  <legend class="gap">
+    <%= imageTag("laptop.svg", { aria: { hidden: "true" }, size: 36, class: "colorize--black" }) %>
+    <%= imageTag("transfer.svg", { aria: { hidden: "true" }, size: 36, class: "colorize--black" }) %>
+    <%= imageTag("mobile-phone.svg", { aria: { hidden: "true" }, size: 36, class: "colorize--black" }) %>
+  </legend>
+
+
+  <div class="flex flex-column gap">
+    <% if (Current.user!.id !== user.id) { %>
+      <div class="flex align-center gap justify-center">
+        <%= imageTag("crown.svg", { size: 16, aria: { hidden: "true" }, class: "flex-item-no-shrink colorize--black" }) %>
+        <label for="session_transfer_url">Share to get them back into their account</label>
+      </div>
+    <% } else { %>
+      <label for="session_transfer_url" class="for-screen-reader">Use this link to login automatically on another device</label>
+    <% } %>
+
+    <input type="text" class="input" value="<%= url %>" id="session_transfer_url" readonly>
+
+    <div class="flex align-center center gap">
+      <%= linkToZoomQrCode(url, () => { %>
+        <span class="for-screen-reader">Show auto-login QR code</span>
+        <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+      <% }) %>
+
+      <%= buttonToCopyToClipboard(url, () => { %>
+        <span class="for-screen-reader">Copy auto-login link</span>
+        <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20, class: "flex-item-no-shrink colorize--black" }) %>
+      <% }) %>
+
+      <%= webShareSessionButton(url, "Your sign-in link", "This is your own private sign-in URL, DO NOT SHARE IT. Use it to sign-in on another device or if you get locked out.", () => { %>
+        <span class="for-screen-reader">Share auto-login link</span>
+        <%= imageTag("share.svg", { aria: { hidden: "true" }, size: 20, class: "flex-item-no-shrink colorize--black" }) %>
+      <% }) %>
+    </div>
+  </div>
+</fieldset>

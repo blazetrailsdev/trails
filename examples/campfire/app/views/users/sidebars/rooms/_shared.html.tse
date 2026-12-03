@@ -1,0 +1,5 @@
+<%= await linkToRoom(room, {
+      id: domId(room, "list"), data: { sortedListName: room.name },
+      style: "--column-gap: 0.5em", class: ["align-center gap room btn txt-nowrap", { unread: localAssigns["unread"] }] }, () => { %>
+  <span class="overflow-ellipsis"><%= room.name %></span>
+<% }) %>

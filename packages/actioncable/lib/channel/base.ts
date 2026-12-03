@@ -83,6 +83,8 @@ export class Base {
   declare static readonly channelName: string;
   declare static broadcastingFor: (typeof BroadcastingClassMethods)["broadcastingFor"];
   declare static broadcastTo: (typeof BroadcastingClassMethods)["broadcastTo"];
+  declare broadcastingFor: Included<typeof Broadcasting>["broadcastingFor"];
+  declare broadcastTo: Included<typeof Broadcasting>["broadcastTo"];
   declare pubsub: StreamsChannel["pubsub"];
   declare stopStreamFrom: Included<typeof Streams>["stopStreamFrom"];
   declare stopStreamFor: Included<typeof Streams>["stopStreamFor"];

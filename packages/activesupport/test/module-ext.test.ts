@@ -40,8 +40,8 @@ describe("ModuleTest", () => {
       }
     }
     delegate.call(Invoice.prototype, "label", { to: "client", prefix: true });
-    const inv = new Invoice(new Client()) as Invoice & { client_label(): string };
-    expect(inv.client_label).toBe("David");
+    const inv = new Invoice(new Client()) as Invoice & { clientLabel(): string };
+    expect(inv.clientLabel).toBe("David");
   });
 
   it("delegate with custom prefix — prepends custom prefix", () => {
@@ -55,8 +55,8 @@ describe("ModuleTest", () => {
       }
     }
     delegate.call(Invoice.prototype, "label", { to: "client", prefix: "customer" });
-    const inv = new Invoice(new Client()) as Invoice & { customer_label(): string };
-    expect(inv.customer_label).toBe("David");
+    const inv = new Invoice(new Client()) as Invoice & { customerLabel(): string };
+    expect(inv.customerLabel).toBe("David");
   });
 
   it("delegate with allowNil true — returns undefined when target is nil", () => {
@@ -86,7 +86,7 @@ describe("ModuleTest", () => {
   it("delegate with prefix returns prefixed method names", () => {
     class Foo {}
     const names = delegate.call(Foo.prototype, "bar", { to: "qux", prefix: "the" });
-    expect(names).toEqual(["the_bar"]);
+    expect(names).toEqual(["theBar"]);
   });
 
   it("mattr_accessor — defines class-level getter/setter", () => {
