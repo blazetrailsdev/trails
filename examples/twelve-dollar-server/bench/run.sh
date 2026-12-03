@@ -43,6 +43,7 @@ USE_SYSTEMD=0
 if command -v systemd-run >/dev/null && sudo -n true 2>/dev/null; then USE_SYSTEMD=1; fi
 
 start_server() {
+  trap stop_server EXIT
   rm -f "$OUT/run/feed.db"*
   cp "$CHALLENGE_DIR/seed/feed.db" "$OUT/run/feed.db"
   local no="${1:-$NODE_HOOKS}"
@@ -68,6 +69,7 @@ start_server() {
 }
 
 stop_server() {
+  trap - EXIT
   if [ "$USE_SYSTEMD" = 1 ]; then
     sudo systemctl kill -s SIGINT "$UNIT" || true
     local i
@@ -80,7 +82,7 @@ stop_server() {
     sudo systemctl reset-failed "$UNIT" 2>/dev/null || true
   else
     local pids i
-    pids="$SERVER_PID $(pgrep -P "$SERVER_PID" | tr '\n' ' ')"
+    pids="$SERVER_PID $( (pgrep -P "$SERVER_PID" || true) | tr '\n' ' ')"
     signal_server SIGINT
     for i in $(seq 1 600); do
       any_alive $pids || break
@@ -113,8 +115,6 @@ cgroup_stat() {
   local dir="/sys/fs/cgroup/system.slice/$UNIT.service"
   [ "$USE_SYSTEMD" = 1 ] && [ -r "$dir/$1" ] && cat "$dir/$1" || echo ""
 }
-
-trap stop_server EXIT
 
 # The challenge's checks first, on a fresh seed copy: a failure ends the run.
 start_server "--import $HERE/prof-hooks.mjs"
