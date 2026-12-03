@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf, vi } from "vitest";
+import { describe, it, expect, expectTypeOf } from "vitest";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import * as EnsureNamespace from "../lib/ensure.js";
 import { NameError } from "../lib/name-error.js";
@@ -3251,27 +3251,5 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Sub, mod);
     expect(new Sub().greet()).toBe("own+mod+root");
     expect(Object.getOwnPropertySymbols(Sub.prototype.greet)).toEqual([]);
-  });
-});
-
-describe("extend on an object", () => {
-  it("keeps a warm respond_to? answer for an unrelated class", () => {
-    class Unrelated {
-      greet(): string {
-        return "hi";
-      }
-    }
-    const other = new Unrelated();
-    expect(rbObjRespondTo(other, "greet")).toBe(true);
-    const lookup = vi.spyOn(Object, "getOwnPropertyDescriptor");
-    try {
-      const target = extend({}, { wave: () => "wave" });
-      lookup.mockClear();
-      expect(rbObjRespondTo(other, "greet")).toBe(true);
-      expect(lookup).not.toHaveBeenCalled();
-      expect(rbObjRespondTo(target, "wave")).toBe(true);
-    } finally {
-      lookup.mockRestore();
-    }
   });
 });

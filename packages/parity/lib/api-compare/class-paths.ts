@@ -625,10 +625,15 @@ async function entryFile(cwd: string): Promise<string> {
   return `./${entry.replace(/^\.\//, "")}`;
 }
 
-async function checkSeatedPaths(dir: string, paths: readonly string[]): Promise<void> {
+async function checkSeatedPaths(
+  dir: string,
+  paths: readonly string[],
+  requires: readonly string[] = [],
+): Promise<void> {
   const cwd = path.join(ROOT_DIR, "packages", dir);
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,
+    ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
     `for (const p of ${JSON.stringify(paths)}) {`,
     "  try { constGet(Object, p); } catch (e) { console.error(`${p}: constGet raised ${e}`); process.exitCode = 1; }",
@@ -1243,6 +1248,7 @@ async function main(): Promise<void> {
       await checkSeatedPaths(
         "ruby-compat",
         CORE_CLASSES.map(([p]) => p),
+        ["./dist/racc/parser.js"],
       );
     }
   }

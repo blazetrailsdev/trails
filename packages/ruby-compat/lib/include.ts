@@ -34,7 +34,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
+import { rbClassPath, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -990,7 +990,6 @@ function trackIncludedModule(
   proto: object,
   mod: unknown,
   registry: symbol = includedModulesKey,
-  clear = true,
 ): void {
   let set = (proto as Record<symbol, unknown>)[registry] as Set<unknown> | undefined;
   if (!Object.hasOwn(proto, registry)) {
@@ -1002,7 +1001,7 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (clear && !set!.has(mod)) rbClearMethodCache();
+  if (!set!.has(mod)) rbClearMethodCache();
   set!.add(mod);
 }
 
@@ -1890,7 +1889,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   const ownDisplacedSlot = displacedSlotFor(method);
   let holder: object | null | undefined;
   let seatSlot = slot;
-  if (ownDisplacedSlot !== undefined) {
+  if (ownDisplacedSlot !== undefined && _isTwoSeated(receiver, method, ownDisplacedSlot)) {
     if (displacedFramesAdapter !== getAsyncContext()) {
       displacedFramesAdapter = getAsyncContext();
       displacedFramesContext = displacedFramesAdapter.create<DisplacedFrame>();
@@ -1901,13 +1900,14 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
         break;
       }
     }
-    if (
-      holder != null ||
+  }
+  if (
+    ownDisplacedSlot !== undefined &&
+    (holder != null ||
       (holder === undefined &&
-        (slot === undefined || (receiver as Record<symbol, unknown>)[slot] === undefined))
-    ) {
-      seatSlot = ownDisplacedSlot;
-    }
+        (slot === undefined || (receiver as Record<symbol, unknown>)[slot] === undefined)))
+  ) {
+    seatSlot = ownDisplacedSlot;
   }
   let next =
     seatSlot === undefined
@@ -1947,13 +1947,8 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   const displacedSlot = displacedSlotFor(next as AnyFunction);
   if (displacedSlot === undefined)
     return (next as (...a: unknown[]) => unknown).apply(receiver, args);
-  const copied = superSlots.get(next as AnyFunction);
-  let ambiguous = copied !== undefined && copied.slot in receiver;
-  for (let link: object | null = receiver, seats = 0; link && !ambiguous; ) {
-    if (Object.hasOwn(link, displacedSlot) && ++seats > 1) ambiguous = true;
-    link = Object.getPrototypeOf(link) as object | null;
-  }
-  if (!ambiguous) return (next as (...a: unknown[]) => unknown).apply(receiver, args);
+  if (!_isTwoSeated(receiver, next as AnyFunction, displacedSlot))
+    return (next as (...a: unknown[]) => unknown).apply(receiver, args);
   if (holder == null && seatSlot !== undefined) {
     holder = receiver;
     while (holder && !Object.hasOwn(holder, seatSlot))
@@ -1974,6 +1969,46 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     () => (next as (...a: unknown[]) => unknown).apply(receiver, args),
   );
 }
+
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 7% — PERMANENT
+ */
+function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symbol): boolean {
+  const copied = superSlots.get(method);
+  const own =
+    Object.hasOwn(receiver, displacedSlot) ||
+    (copied !== undefined && Object.hasOwn(receiver, copied.slot));
+  const proto = Object.getPrototypeOf(receiver) as object | null;
+  if (!own && proto !== null) {
+    let memo = _twoSeatMemo.get(proto);
+    if (memo === undefined || memo.serial !== methodCacheSerial) {
+      _twoSeatMemo.set(proto, (memo = { serial: methodCacheSerial, answers: new Map() }));
+    }
+    let answer = memo.answers.get(method);
+    if (answer === undefined)
+      memo.answers.set(method, (answer = _countTwoSeats(receiver, copied, displacedSlot)));
+    return answer;
+  }
+  return _countTwoSeats(receiver, copied, displacedSlot);
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _countTwoSeats(
+  receiver: object,
+  copied: { slot: symbol } | undefined,
+  displacedSlot: symbol,
+): boolean {
+  if (copied !== undefined && copied.slot in receiver) return true;
+  for (let link: object | null = receiver, seats = 0; link; ) {
+    if (Object.hasOwn(link, displacedSlot) && ++seats > 1) return true;
+    link = Object.getPrototypeOf(link) as object | null;
+  }
+  return false;
+}
+
+/** @perf 7% — PERMANENT */
+const _twoSeatMemo = new WeakMap<object, { serial: number; answers: Map<AnyFunction, boolean> }>();
 
 interface DisplacedFrame {
   receiver: object;
@@ -2397,12 +2432,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
  * which returns the receiver (:1800). `rb_extend_object` (:1713-1716) is
  * `rb_include_module` on the receiver's singleton class, so the module's
  * ancestors come with it: a plain-object module's prototype chain is walked,
- * nearest first, as `include()` walks it. `rb_include_module` clears the
- * method cache of the singleton class alone (`rb_clear_method_cache`,
- * `vendor/ruby/v3.3.11/vm_method.c:295`): an object with no singleton class yet
- * gets a fresh prototype no cache has seen, and the module's methods land as
- * its own properties, which every dispatch cache skips, so only a class, a
- * module or an object with a singleton class empties the caches.
+ * nearest first, as `include()` walks it.
  *
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
@@ -2419,14 +2449,7 @@ export function extend<
   if (argc < 1) {
     throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1+)`);
   }
-  const proto = typeof klass === "object" ? (Object.getPrototypeOf(klass) as object | null) : null;
-  if (
-    typeof klass === "function" ||
-    isModuleObject(klass) ||
-    (proto !== null && Object.hasOwn(proto, FL_SINGLETON))
-  ) {
-    rbClearMethodCache();
-  }
+  rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);
   }
@@ -2435,7 +2458,6 @@ export function extend<
 
 function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | Module): void {
   markModuleObject(mod);
-  const isClassOrModule = typeof klass === "function" || isModuleObject(klass);
   const extendedHook = featureHook(mod, "extended");
   if (extendedHook) {
     extendedHook(klass);
@@ -2466,12 +2488,12 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       const table = Object.defineProperties({}, methods);
       extendObject(klass, table);
       (klass as Record<symbol, Set<object>>)[includedModulesKey].delete(table);
-      trackIncludedModule(klass, nested, includedModulesKey, isClassOrModule);
+      trackIncludedModule(klass, nested);
       rbIvarDeclarationsCopy(klass, (nested as AnyClass).prototype as object);
       if (typeof klass !== "function") {
         const singleton = rbObjSingletonClass(klass).prototype as Record<symbol, Set<object>>;
         singleton[includedModulesKey].delete(table);
-        trackIncludedModule(singleton, nested, includedModulesKey, isClassOrModule);
+        trackIncludedModule(singleton, nested);
       }
     }
   }
@@ -2553,10 +2575,8 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
 
-  trackIncludedModule(klass, mod, includedModulesKey, isClassOrModule);
-  if (typeof klass !== "function") {
-    trackIncludedModule(rbObjSingletonClass(klass).prototype, mod, includedModulesKey, false);
-  }
+  trackIncludedModule(klass, mod);
+  if (typeof klass !== "function") trackIncludedModule(rbObjSingletonClass(klass).prototype, mod);
   if (typeof (mod as ModuleHooks)[extended] === "function") {
     (mod as ModuleHooks)[extended]!(klass);
   }
