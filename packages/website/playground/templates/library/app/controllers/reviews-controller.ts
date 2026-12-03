@@ -22,8 +22,10 @@ export class ReviewsController extends ApplicationController {
   }
 
   async destroy(): Promise<void> {
-    const review = await this.book.reviews.find(this.params.expect("id"));
-    if (review.reader_id === this.currentReader?.id) await review.destroy();
+    const review = await this.book.reviews
+      .where({ reader_id: this.currentReader?.id })
+      .find(this.params.expect("id"));
+    await review.destroy();
     await this.redirectTo(this.book, { notice: "Review removed.", status: ":see_other" });
   }
 

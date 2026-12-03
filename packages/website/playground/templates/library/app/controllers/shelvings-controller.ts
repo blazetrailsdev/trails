@@ -29,8 +29,10 @@ export class ShelvingsController extends ApplicationController {
   }
 
   async destroy(): Promise<void> {
-    const shelving = await this.book.shelvings.find(this.params.expect("id"));
-    if (shelving.reader_id === this.currentReader?.id) await shelving.destroy();
+    const shelving = await this.book.shelvings
+      .where({ reader_id: this.currentReader?.id })
+      .find(this.params.expect("id"));
+    await shelving.destroy();
     await this.redirectTo(this.book, {
       notice: "Removed from your shelves.",
       status: ":see_other",
