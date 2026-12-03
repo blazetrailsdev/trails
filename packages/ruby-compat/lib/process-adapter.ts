@@ -71,10 +71,11 @@ export interface ProcessAdapter {
   setEnv(key: string, value: string | undefined): void;
   exit(code?: number): never;
   /**
-   * Runs `argv[0]` with `argv.slice(1)` on the parent's stdio and exits with
-   * its status, which is as near as a host with no `execve(2)` comes to
-   * `proc_exec_cmd` (`vendor/ruby/v3.3.11/process.c:1729`). A command that
-   * could not be run raises its `SystemCallError`.
+   * `proc_exec_cmd` (`vendor/ruby/v3.3.11/process.c:1729`): replaces this
+   * process with `argv[0]` through `execve(2)` where the host has one and
+   * `argv[0]` is a path. Otherwise runs it on the parent's stdio and exits
+   * with its status, which is as near as a host with no `execve(2)` comes. A
+   * command that could not be run raises its `SystemCallError`.
    */
   exec?(argv: readonly string[], env?: Record<string, string | undefined>): never;
   setExitCode(code: number): void;
@@ -765,6 +766,7 @@ interface NodeProcessLike {
   kill(pid: number, signal: number | string): boolean;
   exit(code?: number): never;
   exitCode: number | string | undefined;
+  execve?(file: string, args: string[], env: Record<string, string>): never;
   on(event: string, handler: () => void): void;
   listenerCount(event: string): number;
   emit(event: string): boolean;
@@ -1008,6 +1010,20 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         | undefined;
       if (childProcess == null) {
         throw new NotImplementedError("exec() function is unimplemented on this machine");
+      }
+      if (proc.execve !== undefined && argv[0].includes("/")) {
+        try {
+          proc.execve(
+            argv[0],
+            [...argv],
+            Object.fromEntries(
+              Object.entries(env ?? proc.env).filter((e): e is [string, string] => e[1] != null),
+            ),
+          );
+        } catch (error) {
+          if ((error as { code?: string }).code === "ENOENT") throw new Errno.ENOENT(argv[0]);
+          throw new SystemCallError(`${(error as Error).message} - ${argv[0]}`);
+        }
       }
       const result = childProcess.spawnSync(argv[0], argv.slice(1), {
         stdio: "inherit",
