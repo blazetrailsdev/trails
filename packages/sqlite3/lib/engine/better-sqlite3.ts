@@ -91,21 +91,16 @@ function prepareStatement(
   /** @perf 3.75% — PERMANENT */
   let _columns: BetterSqlite3.ColumnDefinition[] | null = null;
   const columns = (): BetterSqlite3.ColumnDefinition[] => (_columns ??= stmt.columns());
-  /** @perf 0.9% — PERMANENT */
-  const _numbered: boolean[] = [];
-  const numbered = (i: number): boolean =>
-    (_numbered[i] ??= bindParameterIndex(sql, `?${i + 1}`) !== 0);
   const bound = <T>(call: (args: unknown[]) => T): T => {
     const args: unknown[] = [];
     const params: Record<string, unknown> = {};
     for (const name of names) if (name !== null) params[name.slice(1)] = null;
     Object.assign(params, named);
-    for (let i = 0; i < positional.length; i++) {
-      const v = positional[i];
-      if (names[i] != null) params[names[i]!.slice(1)] = v ?? null;
-      else if (numbered(i)) params[i + 1] = v ?? null;
+    Array.from(positional, (v, i) => {
+      if (names[i] != null) params[names[i].slice(1)] = v ?? null;
+      else if (bindParameterIndex(sql, `?${i + 1}`) !== 0) params[i + 1] = v ?? null;
       else args.push(v ?? null);
-    }
+    });
     for (;;) {
       try {
         return call(Object.keys(params).length !== 0 ? [...args, params] : args);
@@ -142,7 +137,6 @@ function prepareStatement(
       rows?.return?.();
       rows = null;
       done = false;
-      _columns = null;
     },
     step: () =>
       locked(() => {
@@ -173,7 +167,7 @@ function prepareStatement(
         return columnIntegers(r.value);
       }, lock),
     isDone: () => done,
-    bindParameterCount: () => names.length,
+    bindParameterCount: () => bindParameterNames(sql).length,
     columnCount: () => (reader ? columns().length : 0),
     columnName: (index) => (reader ? (columns()[index]?.name ?? null) : null),
     columnDecltype: (index) => (reader ? (columns()[index]?.type ?? null) : null),

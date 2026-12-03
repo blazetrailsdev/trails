@@ -120,9 +120,6 @@ function rbThrowObj(tag: unknown, value: unknown): never {
     tt = tt.prev;
   }
   if (!tt) {
-    for (const settling of _settlingTags) {
-      if (!settling.popped && settling.tag === tag) throw new VmThrowData(tag, value);
-    }
     throw new UncaughtThrowError(tag, value, "uncaught throw %p");
   }
 
@@ -221,18 +218,15 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
   }
 }
 
-/** @perf 4% — PERMANENT */
-const _settlingTags = new Set<RbVmTag>();
-
 /**
  * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`) for a
  * block that usually returns synchronously and may return a thenable. The tag
  * is pushed as {@link kernelCatchSync} pushes it, with no async-context
  * frame. A block that returns a thenable keeps its tag findable until the
- * thenable settles, and a rejection carrying a matching throw resolves to the
- * thrown value. While such a block is pending, a `throw` of an equal tag from
- * a flow with no `catch` of its own raises the throw, where
- * {@link kernelCatch} raises `UncaughtThrowError`.
+ * thenable settles. The thenable's continuations run with no tag on the
+ * stack, so a `throw` from one raises `UncaughtThrowError` as any uncaught
+ * throw does, and a rejection carrying that error with an equal tag resolves
+ * to its value.
  *
  * @noRailsEquivalent PERMANENT
  * @perf 4% — PERMANENT
@@ -255,14 +249,13 @@ export function kernelCatchSettling<T>(
     _syncTag = outer;
   }
   if (val !== null && typeof (val as PromiseLike<unknown>)?.then === "function") {
-    _settlingTags.add(tt);
     return Promise.resolve(val as PromiseLike<unknown>)
       .finally(() => {
         tt.popped = true;
-        _settlingTags.delete(tt);
       })
       .then(undefined, (errinfo: unknown) => {
         if (errinfo instanceof VmThrowData && errinfo.tag === tag) return errinfo.value;
+        if (errinfo instanceof UncaughtThrowError && errinfo.tag === tag) return errinfo.value;
         throw errinfo;
       });
   }

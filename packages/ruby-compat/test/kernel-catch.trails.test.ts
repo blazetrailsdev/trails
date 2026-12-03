@@ -196,4 +196,16 @@ describe("kernelCatchSettling", () => {
     ).toThrow(boom);
     await expect(kernelCatchSettling(":abort", () => Promise.reject(boom))).rejects.toBe(boom);
   });
+
+  it("raises UncaughtThrowError for a throw from an unrelated flow while a block is pending", async () => {
+    let release!: () => void;
+    const pending = kernelCatchSettling(":abort", () => new Promise<void>((r) => (release = r)));
+    const stray = (async () => {
+      await Promise.resolve();
+      kernelThrow(":abort", 5);
+    })();
+    await expect(stray).rejects.toBeInstanceOf(UncaughtThrowError);
+    release();
+    await expect(pending).resolves.toBeUndefined();
+  });
 });

@@ -124,7 +124,6 @@ function prepareStatement(
       rows?.return?.();
       rows = null;
       done = false;
-      _columns = null;
     },
     step() {
       if (done) return null;

@@ -24,20 +24,9 @@ const COMPLETE_TRANS = [
 
 /**
  * @internal
- * @perf 0.85% — PERMANENT
- */
-function _isSingleStatement(sql: string): boolean {
-  if (sql.includes(";")) return false;
-  const c = sql.charCodeAt(0) | 0x20;
-  return c >= 0x61 && c <= 0x7a;
-}
-
-/**
- * @internal
  * @noRailsEquivalent PERMANENT
  */
 export function statementTail(sql: string): [tail: number, empty: boolean] {
-  if (_isSingleStatement(sql)) return [sql.length, false];
   let state = 1;
   let empty = true;
   let i = 0;
