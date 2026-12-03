@@ -258,6 +258,20 @@ async function fork(id: string, name: string, codeOnly: boolean): Promise<void> 
   });
 }
 
+async function rename(id: string, name: string): Promise<void> {
+  const target = await installPool(id);
+  try {
+    const image = new target.OpfsSAHPoolDb(FILE);
+    try {
+      setMeta(image, { name });
+    } finally {
+      image.close();
+    }
+  } finally {
+    target.pauseVfs();
+  }
+}
+
 async function remove(id: string): Promise<void> {
   if (id === current && db) {
     channel?.close();
@@ -353,6 +367,7 @@ async function perform(request: Request): Promise<unknown> {
         }),
       );
       if (request.id === current) setMeta(db!, { name: request.name });
+      else await rename(request.id, request.name);
       return null;
     case "remove":
       return remove(request.id);

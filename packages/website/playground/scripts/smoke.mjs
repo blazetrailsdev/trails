@@ -1,4 +1,9 @@
 import * as playwright from "playwright";
+import { execFile } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { createServer, preview } from "vite";
 
 let server;
@@ -225,6 +230,25 @@ try {
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
   console.log("a type error is a warning in the editor, and the app keeps running");
 
+  await page.locator("#autorun").uncheck();
+  await type(
+    model.replace(
+      'this.order({ created_at: "desc" });',
+      'this.order({ created_at: "desc" }).limit(1);',
+    ),
+  );
+  await page.waitForTimeout(1500);
+  await page.locator("#clear").click();
+  await page.locator("#reload").click();
+  await see("h1", "Edited posts");
+  await consoleHas(/_post\.html\.tse \[1 times\]/);
+  await type(model);
+  await page.waitForTimeout(1500);
+  await page.locator("#reload").click();
+  await see("h1", "Edited posts");
+  await page.locator("#autorun").check();
+  console.log("editing a watched file without a restart reloads it on the next request");
+
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const view = await source();
   await type(`<% const typo: number = "x"; %>\n${view}`);
@@ -443,6 +467,22 @@ try {
     )
       throw new Error("the export is not a trails app image");
     console.log("Export downloads the app as its SQLite file");
+    const sqlite3 = (...args) =>
+      promisify(execFile)("sqlite3", args).then(({ stdout }) => stdout.trim());
+    const cli = await sqlite3("-version").then(
+      () => true,
+      () => false,
+    );
+    if (cli) {
+      const file = join(await mkdtemp(join(tmpdir(), "smoke-export-")), "app.sqlite");
+      await writeFile(file, exported);
+      const integrity = await sqlite3(file, "PRAGMA integrity_check");
+      if (integrity !== "ok") throw new Error(`the export's integrity_check says ${integrity}`);
+      const listed = (await sqlite3(file, "-A", "--list")).split("\n");
+      if (!listed.some((name) => name.startsWith("app/")))
+        throw new Error(`sqlite3 -A --list shows no app/ files: ${listed.join(", ")}`);
+      console.log("the sqlite3 CLI checks the export and lists its app/ files");
+    }
 
     page.once("dialog", (d) => d.accept());
     await reloading(() => page.locator("#delete-app").click());
