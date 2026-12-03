@@ -97,7 +97,12 @@ describe("openapi", { timeout: 60_000 }, () => {
         "application/json": {
           schema: {
             type: "object",
-            properties: { token: { type: "string" }, email: { type: "string" } },
+            properties: {
+              token: { type: "string" },
+              email: { type: "string" },
+              draft: { type: "boolean" },
+              page: { type: "integer" },
+            },
             required: ["token", "email"],
           },
         },
@@ -177,7 +182,7 @@ describe("openapi", { timeout: 60_000 }, () => {
       "302": { description: "302", headers: location },
       "303": { description: "303", headers: location },
     });
-    expect(paths["/hooks/nested"].post.responses).toEqual({
+    expect(paths["/hooks/nested"].post.responses).toMatchObject({
       "301": { description: "301", headers: location },
     });
     expect(paths["/hooks/local"].post.responses).toEqual({

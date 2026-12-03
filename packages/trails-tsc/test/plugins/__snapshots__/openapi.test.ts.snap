@@ -686,6 +686,9 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             "application/json": {
               "schema": {
                 "properties": {
+                  "title": {
+                    "type": "string",
+                  },
                   "user": {
                     "properties": {
                       "name": {
@@ -709,6 +712,22 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
         "responses": {
           "301": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "moved": {
+                      "const": true,
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "moved",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
             "description": "301",
             "headers": {
               "Location": {
@@ -828,7 +847,7 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
           {
             "in": "query",
             "name": "avatar",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string",
             },
@@ -849,8 +868,14 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
             "application/json": {
               "schema": {
                 "properties": {
+                  "draft": {
+                    "type": "boolean",
+                  },
                   "email": {
                     "type": "string",
+                  },
+                  "page": {
+                    "type": "integer",
                   },
                   "token": {
                     "type": "string",

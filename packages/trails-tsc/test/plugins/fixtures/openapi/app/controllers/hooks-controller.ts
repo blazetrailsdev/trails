@@ -50,6 +50,7 @@ export class HooksController {
 
   nested(): void {
     params.require("user").fetch("name");
+    if (params.get("title") === "") this.render({ json: { moved: true }, status: 301 });
     this.redirectTo({ action: "index", status: 301 });
   }
 
@@ -92,6 +93,8 @@ export class HooksController {
   signup(): void {
     params.require("token");
     params.fetch("email");
+    params.fetch("draft", false);
+    params.fetch("page", 1);
     this.head(":created");
   }
 

@@ -180,6 +180,7 @@ export function openapiDocument(
       ? findPermit(checker, method, where, warnings)
       : { shape: undefined, keys: new Set<string>(), required: false, binary: [] };
     const scalars = new Map<string, { type: string; required: boolean }>();
+    const integers = new Set<string>();
     const responses: Record<string, unknown> = {};
     const op: Record<string, unknown> = { operationId: `${controller}#${action}`, responses };
     const parameters = pathParameters(route.path);
@@ -208,7 +209,12 @@ export function openapiDocument(
         };
         const type = readType(checker, read.node);
         if (type !== "string") entry.schema = { type };
-        if (read.read === "require") entry.required = true;
+        if (
+          read.read === "require" ||
+          (read.read === "fetch" && read.node.arguments.length === 1)
+        ) {
+          entry.required = true;
+        }
         query.set(read.key, entry);
       } else if (
         route.verb.split("|").some((verb) => verb === "POST" || verb === "PUT" || verb === "PATCH")
@@ -218,7 +224,9 @@ export function openapiDocument(
           read.read === "require" ||
           (read.read === "fetch" && read.node.arguments.length === 1) ||
           prior?.required === true;
-        const type = readType(checker, read.node) === "string" ? "string" : "number";
+        const readAs = readType(checker, read.node);
+        if (readAs === "integer") integers.add(read.key);
+        const type = readAs === "integer" ? "number" : readAs;
         const upload = uploadMember(checker, read.node, read.key, binary);
         const hash = hashMember(checker, read.node, read.key, nestedRequired(checker, read.node));
         scalars.set(read.key, { type: upload ?? hash ?? prior?.type ?? type, required });
@@ -231,6 +239,15 @@ export function openapiDocument(
       parameters.push({ name, in: "header", required, schema: { type: "string" } });
     }
     if (parameters.length > 0) op.parameters = parameters;
+    const located = (status: string, headers: Record<string, unknown>): Record<string, unknown> =>
+      bare.get(status) === true
+        ? {
+            headers: {
+              ...(headers.headers as Record<string, unknown> | undefined),
+              Location: { schema: { type: "string" } },
+            },
+          }
+        : headers;
     const headersFor = (at: readonly ts.Node[] | undefined): Record<string, unknown> => {
       const names = reads.responseHeaders
         .filter((header) => at === undefined || at.some((render) => precedes(header.at, render)))
@@ -259,7 +276,14 @@ export function openapiDocument(
       pending.push({
         target: requestBody,
         key: "content",
-        wrap: (schema) => ({ [type]: { schema: binaryFormat(schema, binary) } }),
+        wrap: (schema) => {
+          const properties = (schema as { properties?: Record<string, { type?: string }> })
+            .properties;
+          for (const key of integers) {
+            if (properties?.[key]?.type === "number") properties[key].type = "integer";
+          }
+          return { [type]: { schema: binaryFormat(schema, binary) } };
+        },
         aliases: [{ alias: source(text, method!), text }],
         where,
       });
@@ -296,7 +320,7 @@ export function openapiDocument(
       }
       responses[status] = {
         description: status,
-        ...headersFor(sites.get(status)),
+        ...located(status, headersFor(sites.get(status))),
         content: { "application/json": {} },
       };
       if (aliases.length > 0) {
@@ -305,7 +329,7 @@ export function openapiDocument(
           key: status,
           wrap: (schema) => ({
             description: status,
-            ...headersFor(sites.get(status)),
+            ...located(status, headersFor(sites.get(status))),
             content: { "application/json": { schema } },
           }),
           aliases,
@@ -315,9 +339,10 @@ export function openapiDocument(
     }
     for (const [status, location] of bare) {
       if (status in responses) continue;
-      const headers = headersFor(sites.get(status)).headers as Record<string, unknown> | undefined;
-      const all = location ? { ...headers, Location: { schema: { type: "string" } } } : headers;
-      responses[status] = all ? { description: status, headers: all } : { description: status };
+      const headers = (
+        location ? located(status, headersFor(sites.get(status))) : headersFor(sites.get(status))
+      ).headers as Record<string, unknown> | undefined;
+      responses[status] = headers ? { description: status, headers } : { description: status };
     }
     if (renders.size === 0 && bare.size === 0)
       responses.default = { description: "default", ...headersFor(undefined) };
