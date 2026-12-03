@@ -75,3 +75,12 @@ describe("materialized polymorphic reader", () => {
     expect(text).toContain(`get imageable(): import("@blazetrails/activerecord").Base | null`);
   });
 });
+
+describe("hoistInlineImports merge", () => {
+  it("merges into a prettier-wrapped import from the same specifier", () => {
+    const src = `import type {\n  A,\n  B,\n} from "mod";\ndeclare c: import("mod").C;`;
+    const { text, importLines } = hoistInlineImports(src, new Map(), "/x");
+    expect(importLines).toEqual([]);
+    expect(text).toBe(`import type { A, B, C } from "mod";\ndeclare c: C;`);
+  });
+});

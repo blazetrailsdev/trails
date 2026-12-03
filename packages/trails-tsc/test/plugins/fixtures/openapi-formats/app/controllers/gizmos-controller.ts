@@ -12,7 +12,8 @@ export class GizmosController {
   declare render: {
     <J>(options: { json?: J; html?: string; status?: string | number }): void;
     (template: string): void;
-    (options: { action: string }): void;
+    (options: { action: string; status?: string | number }): void;
+    (template: string, options: { status?: string | number }): void;
   };
   declare redirectTo: (url: string, options?: { status?: string | number }) => void;
   declare respondTo: (block: (format: Collector) => void) => void;
@@ -33,6 +34,16 @@ export class GizmosController {
   }
 
   show(): void {}
+
+  edit(): void {
+    this.respondTo((format) => {
+      format.json(() => this.render({ action: ":show", status: ":unprocessable_entity" }));
+    });
+  }
+
+  new(): void {
+    this.render("show", { status: 201 });
+  }
 
   destroy(): void {
     this.respondTo((format) => {

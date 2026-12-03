@@ -11,6 +11,8 @@ async function generate(): Promise<ReturnType<typeof openapiDocument>> {
   const set = new RouteSet();
   set.draw(function (this: Mapper) {
     this.resources("gizmos", { only: ["index", "show", "create", "update", "destroy"] });
+    this.get("gizmos/edit", { to: "gizmos#edit" });
+    this.get("gizmos/new", { to: "gizmos#new" });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -52,6 +54,8 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       content: { "application/json": {} },
     });
     expect(paths["/gizmos/{id}"].delete.responses).toHaveProperty("302");
+    expect(Object.keys(paths["/gizmos/edit"].get.responses)).toEqual(["422"]);
+    expect(Object.keys(paths["/gizmos/new"].get.responses)).toEqual(["201"]);
     expect(warnings).toContain(
       "GizmosController#index: json body is untyped (app/views/gizmos/index.json.jbuilder)",
     );

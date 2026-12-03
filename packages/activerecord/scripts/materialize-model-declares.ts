@@ -475,7 +475,7 @@ function buildClassNameAliases(sf: ts.SourceFile): Map<string, string> {
 }
 
 function collectNamesInScope(sf: ts.SourceFile): Set<string> {
-  return new Set(collectScopeSources(sf).keys());
+  return new Set([...collectScopeSources(sf).keys()].filter((key) => !key.includes("\0")));
 }
 
 export function collectScopeSources(sf: ts.SourceFile): Map<string, string | null> {

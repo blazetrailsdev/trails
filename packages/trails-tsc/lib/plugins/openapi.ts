@@ -183,14 +183,18 @@ export function openapiDocument(
     const method = findAction(program, controller, action);
     const sites = new Map<string, ts.Node[]>();
     const bare = new Map<string, boolean>();
-    const views: string[] = [];
+    const views: { view: string; status: string }[] = [];
     const renders = method
       ? findRenders(checker, method, where, warnings, sites, bare, views, action)
       : new Map<string, Render[]>();
-    if (renders.size === 0 && bare.size === 0 && views.length === 0) views.push(action);
+    if (renders.size === 0 && bare.size === 0 && views.length === 0)
+      views.push({ view: action, status: "200" });
     const jbuilder = views
-      .map((view) => `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`)
-      .filter((view) => templates.has(view));
+      .map(({ view, status }) => ({
+        view: `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`,
+        status,
+      }))
+      .filter(({ view }) => templates.has(view));
     const unrendered = renders.size === 0 && bare.size === 0 && jbuilder.length === 0;
     if (method) {
       const rescues = findRescues(checker, method);
@@ -401,11 +405,11 @@ export function openapiDocument(
         });
       }
     }
-    for (const view of jbuilder) {
+    for (const { view, status } of jbuilder) {
       warnings.push(`${where}: json body is untyped (app/views/${view})`);
-      responses["200"] ??= {
-        description: "200",
-        ...located("200", headersFor(sites.get("200"))),
+      responses[status] ??= {
+        description: status,
+        ...located(status, headersFor(sites.get(status))),
         content: { "application/json": {} },
       };
     }
@@ -1136,7 +1140,7 @@ function findRenders(
   warnings: string[],
   sites: Map<string, ts.Node[]> = new Map(),
   bare: Map<string, boolean> = new Map(),
-  views: string[] = [],
+  views: { view: string; status: string }[] = [],
   action?: string,
 ): Map<string, Render[]> {
   const renders = new Map<string, Render[]>();
@@ -1190,7 +1194,7 @@ function findRenders(
         action !== undefined &&
         (format === "json" || format === "any")
       )
-        views.push(action);
+        views.push({ view: action, status: "200" });
       ts.forEachChild(node, visit);
       format = outer;
       return;
@@ -1203,11 +1207,19 @@ function findRenders(
       node.arguments.length > 0 &&
       (format === undefined || format === "json" || format === "any")
     ) {
-      const [first] = node.arguments;
+      const [first, second] = node.arguments;
       const view = ts.isStringLiteralLike(first)
         ? first
         : (option(first, "template") ?? option(first, "action"));
-      if (view && ts.isStringLiteralLike(view)) views.push(view.text.replace(/^:/, ""));
+      const given = ts.isStringLiteralLike(first)
+        ? option(second, "status")
+        : option(first, "status");
+      if (view && ts.isStringLiteralLike(view)) {
+        for (const status of given === undefined ? ["200"] : statuses(given)) {
+          sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
+          views.push({ view: view.text.replace(/^:/, ""), status });
+        }
+      }
     }
     if (
       ts.isCallExpression(node) &&
