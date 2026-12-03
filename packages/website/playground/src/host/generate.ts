@@ -118,6 +118,9 @@ export function installGenerate(
   };
 
   const render = () => {
+    const focused = list.contains(document.activeElement)
+      ? document.activeElement?.textContent
+      : null;
     list.replaceChildren(
       ...shown().map((generator) => {
         const item = document.createElement("li");
@@ -131,6 +134,8 @@ export function installGenerate(
         return item;
       }),
     );
+    if (focused == null) return;
+    for (const b of list.querySelectorAll("button")) if (b.textContent === focused) b.focus();
   };
 
   search.addEventListener("input", render);
