@@ -16,6 +16,8 @@ import type { VirtualFs } from "./vfs.ts";
 export type LogLevel = "log" | "info" | "warn" | "error" | "debug";
 export type ConsoleSink = (level: LogLevel, text: string) => void;
 
+export let generationOf: ((path: string) => number | undefined) | null = null;
+
 export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSink): void {
   const stream = (level: LogLevel) => ({
     isTTY: false,
@@ -43,6 +45,9 @@ export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSin
     stdout: stream("log"),
     stderr: stream("warn"),
     stdin: { isTTY: false, read: async () => null },
+    registerGenerationalLoader(fn) {
+      generationOf = fn;
+    },
   };
   registerProcessAdapter(browserProcess);
 

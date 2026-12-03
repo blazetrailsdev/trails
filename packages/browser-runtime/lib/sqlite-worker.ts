@@ -346,13 +346,15 @@ async function perform(request: Request): Promise<unknown> {
     case "create":
       return create(request.id, request.name, request.starter, request.url);
     case "rename":
+      if (request.id !== current) throw new Error("only the open app can be renamed");
+      if (!db) throw new Error("another tab holds this app; rename it from that tab");
+      setMeta(db, { name: request.name });
       await withApps((apps) =>
         apps.exec({
           sql: "UPDATE apps SET name = ? WHERE id = ?",
           bind: [request.name, request.id],
         }),
       );
-      if (request.id === current) setMeta(db!, { name: request.name });
       return null;
     case "remove":
       return remove(request.id);
