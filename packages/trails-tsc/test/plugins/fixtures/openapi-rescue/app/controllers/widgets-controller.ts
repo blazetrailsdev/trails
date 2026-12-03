@@ -3,10 +3,12 @@ import { ApplicationController } from "./application-controller.js";
 
 export class WidgetsController extends ApplicationController {
   declare static beforeAction: (...args: unknown[]) => void;
+  declare static skipBeforeAction: (...args: unknown[]) => void;
   declare widget: Widget;
 
   static {
-    this.beforeAction("setWidget", { only: ["update"] });
+    this.beforeAction("setWidget", { only: ["update", "destroy"] });
+    this.skipBeforeAction("setWidget", { only: ["destroy"] });
   }
 
   async show(): Promise<void> {

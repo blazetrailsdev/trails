@@ -25,11 +25,11 @@ describe("openapi rescue_from", { timeout: 60_000 }, () => {
     const documented = paths();
     const statuses = (path: string, verb: string): string[] =>
       Object.keys(documented[path][verb].responses).sort();
-    expect(statuses("/widgets/{id}", "get")).toEqual(["200", "404", "422"]);
-    expect(statuses("/widgets", "post")).toEqual(["201", "422"]);
-    expect(statuses("/widgets/{id}", "patch")).toEqual(["200", "404", "422"]);
-    expect(statuses("/widgets/{id}", "delete")).toEqual(["422", "default"]);
-    expect(statuses("/gadgets/{id}", "get")).toEqual(["200", "410", "422"]);
+    expect(statuses("/widgets/{id}", "get")).toEqual(["200", "404", "418", "422"]);
+    expect(statuses("/widgets", "post")).toEqual(["201", "418", "422"]);
+    expect(statuses("/widgets/{id}", "patch")).toEqual(["200", "404", "418", "422"]);
+    expect(statuses("/widgets/{id}", "delete")).toEqual(["418", "422", "default"]);
+    expect(statuses("/gadgets/{id}", "get")).toEqual(["200", "410", "418", "422"]);
     expect(documented["/widgets/{id}"].get.responses["404"]).toEqual({ description: "404" });
     expect(documented["/widgets"].post.responses["422"]).toMatchObject({
       content: {

@@ -1,4 +1,7 @@
+import { teapot } from "./teapot.js";
 import { RecordInvalid } from "../../../../../../../activerecord/lib/validations.js";
+
+class StandardError extends Error {}
 
 interface Problem {
   error: string;
@@ -6,10 +9,12 @@ interface Problem {
 
 export class ApplicationController {
   declare static rescueFrom: (...args: unknown[]) => void;
+  declare head: (status: string | number) => void;
   declare render: <J>(options: { json?: J; status?: string | number }) => void;
 
   static {
     this.rescueFrom(RecordInvalid, { with: "renderUnprocessable" });
+    this.rescueFrom(StandardError, { with: teapot });
   }
 
   renderUnprocessable(): void {

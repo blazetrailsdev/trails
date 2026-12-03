@@ -63,13 +63,20 @@ const INVALID = "invalid";
 const QUERY_VERBS = new Set(["GET", "HEAD", "DELETE"]);
 const PARAMS_READS = new Set(["get", "fetch", "has", "hasKey", "isKey", "include", "require"]);
 const LOOKUPS = new Set(["find", "findBy", "findByBang"]);
-const NOT_FOUND_ANCESTORS = new Set([
-  "RecordNotFound",
-  "ActiveRecordError",
+const NOT_FOUND_ANCESTORS = new Map([
+  ["RecordNotFound", /\/activerecord\/(?:lib|dist)\/errors\.(?:d\.)?[cm]?[jt]s$/],
+  ["ActiveRecordError", /\/activerecord\/(?:lib|dist)\/errors\.(?:d\.)?[cm]?[jt]s$/],
+  ["StandardError", /\/ruby-compat\/(?:lib|dist)\//],
+  ["Exception", /\/ruby-compat\/(?:lib|dist)\//],
+]);
+const NOT_FOUND_NAMES = new Set([
+  "ActiveRecord::RecordNotFound",
+  "ActiveRecord::ActiveRecordError",
   "StandardError",
   "Exception",
-  "Error",
 ]);
+const COLLECTIONS = new Set(["Relation", "CollectionProxy", "AssociationProxy"]);
+const BEFORE_ACTIONS = new Set(["beforeAction", "appendBeforeAction", "prependBeforeAction"]);
 
 const IMPORT_TYPE =
   /import\("(?![^"]*\.json")((?:\.{0,2}\/|[A-Za-z]:\/)[^"]+?)(?:\.[cm]?[jt]s)?"(?:, \{[^)]*\})?\)/g;
@@ -1212,8 +1219,14 @@ function findRescues(
     if (ts.isStringLiteralLike(node)) return chainMethod(chain, node.text.replace(/^:/, ""));
     if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return node;
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
-      if (declaration && ts.isMethodDeclaration(declaration) && declaration.body) {
+      let symbol = checker.getSymbolAtLocation(node);
+      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+      const declaration = symbol?.valueDeclaration;
+      if (
+        declaration &&
+        (ts.isMethodDeclaration(declaration) || ts.isFunctionDeclaration(declaration)) &&
+        declaration.body
+      ) {
         return declaration;
       }
       const initializer =
@@ -1245,7 +1258,7 @@ function findRescues(
         } else if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) {
           handlers.push(arg);
         } else if (ts.isStringLiteralLike(arg)) {
-          coversNotFound ||= NOT_FOUND_ANCESTORS.has(arg.text.split("::").at(-1)!);
+          coversNotFound ||= NOT_FOUND_NAMES.has(arg.text.replace(/^::/, ""));
         } else {
           coversNotFound ||= coversClass(checker, arg);
         }
@@ -1263,7 +1276,12 @@ function findRescues(
 function coversClass(checker: ts.TypeChecker, node: ts.Expression): boolean {
   let symbol = checker.getSymbolAtLocation(node);
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-  return symbol !== undefined && NOT_FOUND_ANCESTORS.has(symbol.name);
+  const file = symbol?.valueDeclaration?.getSourceFile();
+  return (
+    symbol !== undefined &&
+    file !== undefined &&
+    NOT_FOUND_ANCESTORS.get(symbol.name)?.test(file.fileName.replace(/\\/g, "/")) === true
+  );
 }
 
 function chainMethod(
@@ -1317,7 +1335,7 @@ function raisesNotFound(checker: ts.TypeChecker, method: ts.MethodDeclaration): 
         const [construct] = receiver.getConstructSignatures();
         if (
           construct?.getReturnType().getProperty("isNewRecord") !== undefined ||
-          receiver.getProperty("toA") !== undefined
+          COLLECTIONS.has(receiver.getSymbol()?.name ?? "")
         ) {
           found = true;
           return;
@@ -1347,7 +1365,7 @@ function beforeActions(
   chain: readonly ts.ClassLikeDeclaration[],
   action: string | undefined,
 ): ts.MethodDeclaration[] {
-  const found: ts.MethodDeclaration[] = [];
+  let found = new Set<string>();
   const listed = (options: ts.ObjectLiteralExpression, key: string): string[] | undefined => {
     const prop = options.properties.find(
       (member) => ts.isPropertyAssignment(member) && propertyName(member.name) === key,
@@ -1362,7 +1380,8 @@ function beforeActions(
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "beforeAction"
+      (BEFORE_ACTIONS.has(node.expression.name.text) ||
+        node.expression.name.text === "skipBeforeAction")
     ) {
       const options = node.arguments.find(ts.isObjectLiteralExpression);
       const only = options && listed(options, "only");
@@ -1371,19 +1390,28 @@ function beforeActions(
         action !== undefined &&
         (only === undefined || only.includes(action)) &&
         !(except ?? []).includes(action);
-      for (const arg of node.arguments) {
-        if (!applies || !ts.isStringLiteralLike(arg)) continue;
-        const callback = chainMethod(chain, arg.text.replace(/^:/, ""));
-        if (callback) found.push(callback);
+      const names = node.arguments
+        .filter(ts.isStringLiteralLike)
+        .map((arg) => arg.text.replace(/^:/, ""));
+      const kind = node.expression.name.text;
+      if (applies && kind === "skipBeforeAction") {
+        for (const name of names) found.delete(name);
+      } else if (applies) {
+        const added = names.filter((name) => !found.has(name));
+        found = new Set(
+          kind === "prependBeforeAction" ? [...added, ...found] : [...found, ...added],
+        );
       }
     }
     ts.forEachChild(node, visit);
   };
-  for (const klass of chain) {
+  for (const klass of [...chain].reverse()) {
     for (const member of klass.members)
       if (ts.isClassStaticBlockDeclaration(member)) visit(member.body);
   }
-  return found;
+  return [...found]
+    .map((name) => chainMethod(chain, name))
+    .filter((callback): callback is ts.MethodDeclaration => callback !== undefined);
 }
 
 function instantiated(
