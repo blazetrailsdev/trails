@@ -1,10 +1,10 @@
 import "@fontsource-variable/bricolage-grotesque";
+import { saveDatabase } from "./storage.ts";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
-import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
@@ -89,7 +89,7 @@ function stored<T>(key: string, fallback: T): T {
 
 const tabId = crypto.randomUUID().slice(0, 8);
 let files: Record<string, string> = templateFiles();
-let db: Uint8Array | null = null;
+let resetDb = false;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
 let current = EXAMPLES[example].open;
@@ -142,15 +142,6 @@ function renderProblems(): void {
     }),
   );
   code?.mark(mine.map((p) => ({ ...p, warning: p.severity === "warning" })));
-}
-
-let dbWrites: Promise<void> = Promise.resolve();
-function saveDb(bytes: Uint8Array | null): void {
-  db = bytes;
-  if (!owner) return;
-  dbWrites = dbWrites
-    .then(() => saveDatabase(example, bytes))
-    .catch((e: unknown) => log("warn", `The database could not be saved: ${String(e)}`));
 }
 
 function appendAnsi(parent: HTMLElement, text: string): void {
@@ -546,7 +537,7 @@ $("run").onclick = () => restart();
 $("reset-db").onclick = () => {
   if (!confirm("Delete the database and seed it again? Every post and comment you made is lost."))
     return;
-  saveDb(null);
+  resetDb = true;
   cookies = {};
   store(COOKIES_KEY, null);
   hinted.clear();
@@ -728,7 +719,6 @@ addEventListener("message", (event: MessageEvent) => {
     id?: number;
     level?: string;
     text?: string;
-    bytes?: Uint8Array;
     cookies?: Record<string, string>;
     path?: string;
     problems?: Problem[];
@@ -737,9 +727,17 @@ addEventListener("message", (event: MessageEvent) => {
   switch (data.type) {
     case "runtime:waiting":
       runtime.contentWindow!.postMessage(
-        { type: "host:files", files: { ...tmp, ...files }, db, app: example, owner, cookies },
+        {
+          type: "host:image",
+          app: example,
+          files: { ...tmp, ...files },
+          reset: resetDb,
+          owner,
+          cookies,
+        },
         location.origin,
       );
+      resetDb = false;
       break;
     case "console":
       log(data.level!, data.text!);
@@ -749,9 +747,6 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "status":
       setStatus(data.text!);
-      break;
-    case "db":
-      saveDb(data.bytes!);
       break;
     case "storage":
       document.body.dataset.storage = data.storage;
@@ -890,7 +885,6 @@ async function start(): Promise<void> {
   tmp = stored(TMP_KEY, {});
   cookies = stored(COOKIES_KEY, {});
   current = localStorage.getItem(CURRENT_KEY) ?? current;
-  db = await loadDatabase(example);
   if (!localStorage.getItem(FILES_KEY)) urlInput.value = EXAMPLES[example].path;
   open(current in files ? current : Object.keys(files).sort()[0]);
   restart();

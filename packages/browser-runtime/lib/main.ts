@@ -31,10 +31,10 @@ navigator.serviceWorker.addEventListener("message", (event) => {
 navigator.serviceWorker.startMessages();
 
 type HostMessage = {
-  type: "host:files";
-  files: Record<string, string>;
-  db: Uint8Array | null;
-  app?: string;
+  type: "host:image";
+  app: string;
+  files?: Record<string, string>;
+  reset?: boolean;
   owner?: boolean;
   cookies?: Record<string, string>;
 };
@@ -92,7 +92,7 @@ const status = (text: string) => post({ type: "status", text });
 
 const files = await new Promise<HostMessage>((resolve) => {
   addEventListener("message", function listen(event: MessageEvent) {
-    if (event.origin !== location.origin || event.data?.type !== "host:files") return;
+    if (event.origin !== location.origin || event.data?.type !== "host:image") return;
     removeEventListener("message", listen);
     resolve(event.data as HostMessage);
   });
@@ -110,16 +110,33 @@ function load<T>(promise: Promise<T>): Promise<T> {
 
 status("Loading SQLite…");
 const { openSqlite } = await load(import("./expo-sqlite-opfs.ts"));
-const { sqlite, storage, seeded } = await load(
-  openSqlite(files.app ?? "default", files.db, files.owner ?? true),
+const image = await load(import("./app-image.ts"));
+const { sqlite, storage } = await load(
+  openSqlite(
+    files.app,
+    image.starterUrl(files.app, new URL(import.meta.env.BASE_URL, location.href).href),
+    files.owner ?? true,
+  ),
 );
 post({ type: "storage", storage });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
+const imageDb = await sqlite.openDatabaseAsync("browser.db");
+await load(image.checkImage(imageDb));
 
 const { VirtualFs } = await load(import("./vfs.ts"));
-const vfs = new VirtualFs(files.files);
+const vfs = new VirtualFs();
+await load(image.readImage(imageDb, vfs));
+if (files.reset) await load(image.setSeedPending(imageDb));
+const seedPending = await load(image.isSeedPending(imageDb));
+if (seedPending) await load(image.clearForSeed(imageDb));
+let writing: Promise<void> = Promise.resolve();
 const logOffsets = new Map<string, number>();
 vfs.onWrite = (path) => {
+  if (image.persisted(path)) {
+    writing = writing
+      .then(() => image.writeBack(imageDb, vfs, path))
+      .catch((e: unknown) => console.error(`Could not save ${path} to the app image:`, e));
+  }
   if (path.startsWith("/tmp/") && vfs.get(path)?.kind === "file") {
     post({ type: "tmp", path, text: vfs.readText(path) });
   }
@@ -130,6 +147,14 @@ vfs.onWrite = (path) => {
   const added = text.slice(from).replace(/\n$/, "");
   if (added) post({ type: "console", level: "log", text: added });
 };
+if (files.files) {
+  for (const path of Object.keys(vfs.files())) {
+    if (image.persisted(path) && !(path in files.files)) vfs.remove(path);
+  }
+  for (const [path, text] of Object.entries(files.files)) {
+    if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
+  }
+}
 const { FRAMEWORK_ROOT, SEAT_FRAMEWORK_DIR } = await load(import("./package-names.ts"));
 Object.assign(globalThis, {
   [SEAT_FRAMEWORK_DIR]: (dirname: string) => {
@@ -258,8 +283,6 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       );
       logRequest(500);
     }
-    const bytes = await sqlite.exportDatabase("browser.db");
-    if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
   });
 }
 
@@ -287,14 +310,8 @@ addEventListener("message", (event: MessageEvent) => {
   const request = event.data as HostRequest;
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   if (request.type === "host:eval") {
-    serially(async () => {
-      const value = await evaluate(request.code);
-      return { value, bytes: await sqlite.exportDatabase("browser.db") };
-    }).then(
-      ({ value, bytes }) => {
-        reply({ text: inspect(value) });
-        if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
-      },
+    serially(() => evaluate(request.code)).then(
+      (value) => reply({ text: inspect(value) }),
       (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }),
     );
   } else if (request.type === "host:generate") {
@@ -380,21 +397,30 @@ try {
   status("Running migrations…");
   const activerecord = await import("@blazetrails/activerecord");
   const { DatabaseTasks } = await import("@blazetrails/activerecord/tasks/database-tasks.js");
+  const { ImageDatabaseTasks } = await import("./image-database-tasks.ts");
+  DatabaseTasks.registerTask(/sqlite/, ImageDatabaseTasks);
+  for (const table of image.IMAGE_TABLES) {
+    if (!activerecord.SchemaDumper.ignoreTables.includes(table)) {
+      activerecord.SchemaDumper.ignoreTables.push(table);
+    }
+  }
   Base = activerecord.Base;
   const pool = activerecord.Base.connectionPool();
   await pool.migrationContext.migrate();
   if (activerecord.dumpSchemaAfterMigration()) {
     const { StringIO } = await import("@blazetrails/ruby-compat/string-io");
     const io = await activerecord.SchemaDumper.dump(pool, new StringIO(), { schemaFormat: "ts" });
+    if (!vfs.get("/db/schema.ts") || vfs.readText("/db/schema.ts") !== io.string()) {
+      vfs.write("/db/schema.ts", io.string());
+    }
     post({ type: "schema", path: "/db/schema.ts", text: io.string() });
   }
   pool.schemaReflection.clearBang();
   await pool.schemaReflection.loadAllBang(pool);
-  if (!seeded) {
+  if (seedPending) {
     status("Seeding the database…");
     await DatabaseTasks.loadSeed();
-    const bytes = await sqlite.exportDatabase("browser.db");
-    if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+    await image.seedDone(imageDb);
   }
   app = trailties.Trails.application;
   status("Running");

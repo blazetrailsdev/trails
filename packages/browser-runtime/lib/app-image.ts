@@ -1,0 +1,122 @@
+import type { VirtualFs } from "./vfs.ts";
+
+export const APPLICATION_ID = 0x54524c53;
+export const USER_VERSION = 1;
+export const IMAGE_TABLES = ["sqlar", "trails_meta"];
+export const STARTERS = ["blog", "library"];
+
+const KEPT_BY_SEED = [...IMAGE_TABLES, "schema_migrations", "ar_internal_metadata"];
+const S_IFMT = 0o170000;
+const S_IFDIR = 0o040000;
+
+type Database = {
+  getFirstAsync(sql: string, params?: unknown[]): Promise<unknown>;
+  getAllAsync(sql: string, params?: unknown[]): Promise<unknown[]>;
+  runAsync(sql: string, params?: unknown[]): Promise<unknown>;
+  execAsync(sql: string): Promise<void>;
+};
+
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
+
+export function starterUrl(app: string, base: string): string | null {
+  return STARTERS.includes(app) ? new URL(`images/${app}.sqlite`, base).href : null;
+}
+
+async function pragma(db: Database, name: string): Promise<number> {
+  const row = (await db.getFirstAsync(`PRAGMA ${name}`)) as Record<string, unknown>;
+  return Number(row[name]);
+}
+
+export async function checkImage(db: Database): Promise<void> {
+  const applicationId = await pragma(db, "application_id");
+  if (applicationId !== APPLICATION_ID) {
+    throw new Error(
+      `not a trails app image: application_id is 0x${applicationId.toString(16)}, not 0x${APPLICATION_ID.toString(16)}`,
+    );
+  }
+  const userVersion = await pragma(db, "user_version");
+  if (userVersion !== USER_VERSION) {
+    throw new Error(`unknown app image version ${userVersion}; this runtime reads ${USER_VERSION}`);
+  }
+}
+
+async function inflate(data: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([data as BlobPart])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export async function readImage(db: Database, vfs: VirtualFs): Promise<void> {
+  const rows = (await db.getAllAsync("SELECT name, mode, sz, data FROM sqlar")) as {
+    name: string;
+    mode: number;
+    sz: number;
+    data: Uint8Array | string | null;
+  }[];
+  for (const { name, mode, sz, data } of rows) {
+    const p = `/${name}`;
+    if ((Number(mode) & S_IFMT) === S_IFDIR) {
+      vfs.mkdirp(p);
+      continue;
+    }
+    let bytes = typeof data === "string" ? encoder.encode(data) : (data ?? new Uint8Array());
+    if (bytes.length !== Number(sz)) bytes = await inflate(bytes);
+    vfs.write(p, decoder.decode(bytes), false);
+  }
+}
+
+export function persisted(p: string): boolean {
+  return !p.startsWith("/tmp/") && p !== "/tmp";
+}
+
+export async function writeBack(db: Database, vfs: VirtualFs, p: string): Promise<void> {
+  const entry = vfs.get(p);
+  const name = p.slice(1);
+  if (!entry) {
+    await db.runAsync("DELETE FROM sqlar WHERE name = ? OR name LIKE ? ESCAPE '\\'", [
+      name,
+      `${name.replace(/[\\%_]/g, "\\$&")}/%`,
+    ]);
+  } else if (entry.kind === "file") {
+    const data = typeof entry.data === "string" ? encoder.encode(entry.data) : entry.data;
+    await db.runAsync("INSERT OR REPLACE INTO sqlar VALUES (?, ?, ?, ?, ?)", [
+      name,
+      0o100644,
+      Math.floor(entry.mtime.getTime() / 1000),
+      data.length,
+      data,
+    ]);
+  }
+}
+
+export async function isSeedPending(db: Database): Promise<boolean> {
+  return (await db.getFirstAsync("SELECT 1 FROM trails_meta WHERE key = 'seed_pending'")) != null;
+}
+
+export async function setSeedPending(db: Database): Promise<void> {
+  await db.runAsync("INSERT OR REPLACE INTO trails_meta VALUES ('seed_pending', '1')");
+}
+
+export async function clearForSeed(db: Database): Promise<void> {
+  const tables = (await db.getAllAsync(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+  )) as { name: string }[];
+  await db.execAsync("PRAGMA foreign_keys = OFF");
+  try {
+    for (const { name } of tables) {
+      if (!KEPT_BY_SEED.includes(name)) await db.execAsync(`DELETE FROM ${quoted(name)}`);
+    }
+    if (await db.getFirstAsync("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'")) {
+      await db.execAsync("DELETE FROM sqlite_sequence");
+    }
+  } finally {
+    await db.execAsync("PRAGMA foreign_keys = ON");
+  }
+}
+
+export async function seedDone(db: Database): Promise<void> {
+  await db.runAsync("DELETE FROM trails_meta WHERE key = 'seed_pending'");
+}
