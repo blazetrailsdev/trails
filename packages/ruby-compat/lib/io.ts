@@ -1034,9 +1034,15 @@ export class IO {
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
-    mode: string,
+    mode: `${string}w${string}`,
     opt: { err?: IO | "out" | null },
     block: (port: StringIO<Uint8Array>) => R | Promise<R>,
+  ): Promise<R>;
+  static async popen<R>(
+    pname: string | readonly unknown[],
+    mode: string,
+    opt: { err?: IO | "out" | null },
+    block: (port: PipeIO) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
