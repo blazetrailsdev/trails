@@ -133,7 +133,7 @@ post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
-if (starter === null && !files.legacy && storage !== "opfs" && storage !== "holder") {
+if (starter === null && !files.legacy && storage === "memory") {
   await load(Promise.reject(new Error(`there is no app named ${files.app}`)));
 }
 if (starter === null) await load(image.createImage(imageDb));
