@@ -123,6 +123,7 @@ const { sqlite, storage } = await load(
 post({ type: "storage", storage });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
+if (image.starterUrl(files.app, location.href) === null) await load(image.createImage(imageDb));
 await load(image.checkImage(imageDb));
 
 const { VirtualFs } = await load(import("./vfs.ts"));
@@ -212,9 +213,13 @@ function serially<T>(fn: () => Promise<T>): Promise<T> {
       return await fn();
     } finally {
       await writing;
-      if (storage !== "opfs") {
-        const bytes = await sqlite.exportDatabase("browser.db");
-        if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+      if (storage === "memory") {
+        try {
+          const bytes = await sqlite.exportDatabase("browser.db");
+          if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+        } catch (e) {
+          console.error("Could not keep the in-memory database:", e);
+        }
       }
     }
   };
@@ -438,7 +443,7 @@ try {
     await DatabaseTasks.loadSeed();
     await image.seedDone(imageDb);
   }
-  if (storage !== "opfs") {
+  if (storage === "memory") {
     const bytes = await sqlite.exportDatabase("browser.db");
     if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
   }

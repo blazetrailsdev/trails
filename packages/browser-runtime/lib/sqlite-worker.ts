@@ -85,7 +85,8 @@ async function installPool(app: string): Promise<SAHPoolUtil> {
 async function open(app: string, starter: string | null): Promise<void> {
   pool = await installPool(app);
   if (!pool.getFileNames().includes(FILE)) {
-    await pool.importDb(FILE, await fetchImage(starter));
+    const image = await fetchImage(starter);
+    if (image) await pool.importDb(FILE, image);
   }
   db = new pool.OpfsSAHPoolDb(FILE);
   channel = new BroadcastChannel(channelName(app));

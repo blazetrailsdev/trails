@@ -109,13 +109,13 @@ export async function openSqlite(
   owner: boolean,
   kept: Uint8Array | null,
 ) {
-  const memory = async (bytes: Uint8Array, storage: Storage) => {
+  const memory = async (bytes: Uint8Array | null, storage: Storage) => {
     const sqljs = await import("./expo-sqlite-sqljs.ts");
     sqljs.seedDatabase("browser.db", bytes);
     return { sqlite: sqljs, storage };
   };
   const fallback = async () => {
-    const held = kept ?? (await askHolder(app));
+    const held = await askHolder(app);
     return held ? memory(held, "holder") : memory(await fetchImage(starter), "starter");
   };
   if (typeof navigator.storage?.getDirectory !== "function") {

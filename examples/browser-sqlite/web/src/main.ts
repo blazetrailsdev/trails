@@ -33,7 +33,7 @@ addEventListener("message", (event: MessageEvent) => {
   switch (data.type) {
     case "runtime:waiting":
       runtime.contentWindow!.postMessage(
-        { type: "host:files", files, db, cookies },
+        { type: "host:image", app: "browser-sqlite", files, db, cookies },
         location.origin,
       );
       break;

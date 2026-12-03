@@ -24,8 +24,8 @@ export function starterUrl(app: string, base: string): string | null {
   return STARTERS.includes(app) ? new URL(`images/${app}.sqlite`, base).href : null;
 }
 
-export async function fetchImage(starter: string | null): Promise<Uint8Array> {
-  if (starter === null) throw new Error("this app has no image to start from");
+export async function fetchImage(starter: string | null): Promise<Uint8Array | null> {
+  if (starter === null) return null;
   const response = await fetch(starter);
   if (!response.ok) throw new Error(`could not fetch ${starter}: ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
@@ -34,6 +34,17 @@ export async function fetchImage(starter: string | null): Promise<Uint8Array> {
 async function pragma(db: Database, name: string): Promise<number> {
   const row = (await db.getFirstAsync(`PRAGMA ${name}`)) as Record<string, unknown>;
   return Number(row[name]);
+}
+
+export async function createImage(db: Database): Promise<void> {
+  if (await db.getFirstAsync("SELECT 1 FROM sqlite_master")) return;
+  await db.execAsync(`
+    CREATE TABLE sqlar(name TEXT PRIMARY KEY, mode INT, mtime INT, sz INT, data BLOB);
+    CREATE TABLE trails_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO trails_meta VALUES ('seed_pending', '1');
+    PRAGMA application_id = ${APPLICATION_ID};
+    PRAGMA user_version = ${USER_VERSION};
+  `);
 }
 
 export async function checkImage(db: Database): Promise<void> {
