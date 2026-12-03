@@ -1,3 +1,4 @@
+import path from "path-browserify";
 import ts from "typescript-5";
 import packageUrls from "virtual:trails-package-urls";
 
@@ -8,7 +9,12 @@ export function packageShim(name: string): string | null {
   return url === undefined ? null : `export * from ${JSON.stringify(url)};`;
 }
 
-export function transpile(source: string, fileName: string, pkgBase: string): string {
+export function transpile(
+  source: string,
+  fileName: string,
+  pkgBase: string,
+  generationOf: ((path: string) => number | undefined) | null = null,
+): string {
   const { outputText } = ts.transpileModule(source, {
     fileName,
     compilerOptions: {
@@ -22,8 +28,16 @@ export function transpile(source: string, fileName: string, pkgBase: string): st
   const { importedFiles } = ts.preProcessFile(outputText, true, true);
   let out = outputText;
   for (const { fileName: spec, pos } of importedFiles.toSorted((a, b) => b.pos - a.pos)) {
-    if (spec.startsWith(".") || spec.startsWith("/")) continue;
     const start = pos + 1;
+    if (spec.startsWith(".") || spec.startsWith("/")) {
+      const [bare, query = ""] = spec.split("?", 2);
+      const generation = generationOf?.(path.resolve(path.dirname(fileName), bare));
+      if (generation === undefined) continue;
+      const params = new URLSearchParams(query);
+      params.set("zeitwerk", String(generation));
+      out = `${out.slice(0, start)}${bare}?${params}${out.slice(start + spec.length)}`;
+      continue;
+    }
     out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;
   }
   return out;

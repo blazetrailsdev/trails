@@ -1,4 +1,9 @@
 import * as playwright from "playwright";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { createServer, preview } from "vite";
 
 let server;
@@ -175,9 +180,17 @@ try {
 
   const consoleHas = (text) =>
     page.locator("#console", { hasText: text }).waitFor({ timeout: 30_000 });
+  const answered = (input, result) =>
+    page
+      .locator(`#console .input[data-text=${JSON.stringify(`› ${input}`)}]`)
+      .last()
+      .locator("xpath=following-sibling::div[contains(@class, 'result')]")
+      .first()
+      .filter({ hasText: result })
+      .waitFor({ timeout: 30_000 });
   await page.locator("#repl-input").fill("await Post.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Post\.count\(\)\s[\s\S]*\b7\b/);
+  await answered("await Post.count()", /^7$/);
   console.log("the console ran a query against the app's models");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
@@ -224,6 +237,32 @@ try {
   await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
   await status.filter({ hasText: "Running" }).waitFor({ timeout: 30_000 });
   console.log("a type error is a warning in the editor, and the app keeps running");
+
+  await page.locator("#autorun").uncheck();
+  await type(
+    model.replace(
+      'this.order({ created_at: "desc" });',
+      'this.order({ created_at: "desc" }).limit(1);',
+    ),
+  );
+  const reloadsTo = async (rendered) => {
+    for (let attempt = 0; ; attempt++) {
+      await page.locator("#clear").click();
+      await page.locator("#reload").click();
+      await see("h1", "Edited posts");
+      try {
+        await page.locator("#console", { hasText: rendered }).waitFor({ timeout: 2_000 });
+        return;
+      } catch (e) {
+        if (attempt === 15) throw e;
+      }
+    }
+  };
+  await reloadsTo(/_post\.html\.tse \[1 times\]/);
+  await type(model);
+  await reloadsTo(/_post\.html\.tse \[(?:[2-9]|\d{2,}) times\]/);
+  await page.locator("#autorun").check();
+  console.log("editing a watched file without a restart reloads it on the next request");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const view = await source();
@@ -347,7 +386,7 @@ try {
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
   await page.locator("#repl-input").fill("await Tag.count()");
   await page.locator("#repl-input").press("Enter");
-  await consoleHas(/› await Tag\.count\(\)\s[\s\S]*\b0\b/);
+  await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
   await page.locator("#example").selectOption("bookshelf");
@@ -366,7 +405,7 @@ try {
     await page.locator("#clear").click();
     await page.locator("#repl-input").fill(code);
     await page.locator("#repl-input").press("Enter");
-    await consoleHas(answer);
+    await answered(code, answer);
   };
   await repl(
     `await (await Base.connectionPool().leaseConnection()).selectValue("SELECT 'sqlar row: ' || COUNT(*) FROM sqlar WHERE name = 'app/views/posts/index.html.tse' AND CAST(data AS TEXT) LIKE '%Edited posts%'")`,
@@ -384,8 +423,8 @@ try {
   await page.locator("#reset-db").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
-  await repl("await Post.count()", /FROM "posts"\s*6\b/);
-  await repl("await Tag.count()", /FROM "tags"\s*0\b/);
+  await repl("await Post.count()", /^6$/);
+  await repl("await Tag.count()", /^0$/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
   const answering = (...values) => {
@@ -408,13 +447,13 @@ try {
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));
     await see("h1", "Forked posts");
-    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /›/);
-    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /./);
+    await repl("await Post.count()", /^7$/);
     answering("Full fork");
     await reloading(() => page.locator("#fork-app").click());
     await running();
     await see("h1", "Forked posts");
-    await repl("await Post.count()", /FROM "posts"\s*7\b/);
+    await repl("await Post.count()", /^7$/);
     console.log("a fork of a new app keeps its edit and its rows");
     await reloading(() => page.locator("#example").selectOption(parent));
     await running();
@@ -443,6 +482,27 @@ try {
     )
       throw new Error("the export is not a trails app image");
     console.log("Export downloads the app as its SQLite file");
+    const sqlite3 = (...args) =>
+      promisify(execFile)("sqlite3", args).then(({ stdout }) => stdout.trim());
+    const cli = await sqlite3("-version").then(
+      () => true,
+      () => false,
+    );
+    if (cli) {
+      const dir = await mkdtemp(join(tmpdir(), "smoke-export-"));
+      try {
+        const file = join(dir, "app.sqlite");
+        await writeFile(file, exported);
+        const integrity = await sqlite3(file, "PRAGMA integrity_check");
+        if (integrity !== "ok") throw new Error(`the export's integrity_check says ${integrity}`);
+        const listed = (await sqlite3(file, "-A", "--list")).split("\n");
+        if (!listed.some((name) => name.startsWith("app/")))
+          throw new Error(`sqlite3 -A --list shows no app/ files: ${listed.join(", ")}`);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+      console.log("the sqlite3 CLI checks the export and lists its app/ files");
+    }
 
     page.once("dialog", (d) => d.accept());
     await reloading(() => page.locator("#delete-app").click());
@@ -499,7 +559,7 @@ try {
       await reloading(() => page.reload());
       await running();
       await see("h1", heading);
-      await repl("await Post.count()", new RegExp(`FROM "posts"\\s*${posts}\\b`));
+      await repl("await Post.count()", new RegExp(`^${posts}$`));
       if ((await legacyLeft()).some((v) => v !== null))
         throw new Error("the legacy files or database were kept");
     };
@@ -514,8 +574,8 @@ try {
     await moved("Edited posts, moved", 6);
     console.log("old localStorage files and an old sql.js database move into the image once");
     await legacyFiles("Edited posts, files only");
-    await repl("await (await Post.find(6)).destroy()", /›/);
-    await repl("await Post.count()", /FROM "posts"\s*5\b/);
+    await repl("await (await Post.find(6)).destroy()", /./);
+    await repl("await Post.count()", /^5$/);
     await moved("Edited posts, files only", 5);
     console.log("old files alone replace the image's files and keep its rows");
     await legacyDb(sqljsDb);

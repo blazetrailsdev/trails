@@ -197,8 +197,8 @@ Object.assign(globalThis, {
     return dirname;
   },
 });
-const { installHost } = await load(import("./host.ts"));
-installHost(vfs, moduleBase, (level, text) => post({ type: "console", level, text }));
+const host = await load(import("./host.ts"));
+host.installHost(vfs, moduleBase, (level, text) => post({ type: "console", level, text }));
 (await load(import("./crypto.ts"))).installCrypto();
 
 status("Loading trails…");
@@ -360,7 +360,9 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
   if (url.pathname.startsWith(moduleBase)) {
     const path = `/${decodeURIComponent(url.pathname.slice(moduleBase.length))}`;
     try {
-      const js = (await generatorModule(path)) ?? transpile(vfs.readText(path), path, pkgBase);
+      const js =
+        (await generatorModule(path)) ??
+        transpile(vfs.readText(path), path, pkgBase, host.generationOf);
       respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], js);
     } catch (e) {
       respond(port, 404, [["content-type", "text/plain"]], String(e));
