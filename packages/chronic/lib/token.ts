@@ -1,4 +1,5 @@
-import { aryDeleteIf, rbObjIsKindOf } from "@blazetrails/ruby-compat";
+import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { Chronic } from "./namespaces.js";
 import type { Tag } from "./tag.js";
 

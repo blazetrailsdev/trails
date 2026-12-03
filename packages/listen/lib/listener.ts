@@ -1,13 +1,11 @@
 import { subscribe, type AsyncSubscription, type Event } from "@parcel/watcher";
-import {
-  ArgumentError,
-  Dir,
-  File,
-  Pathname,
-  rbBlockGivenP,
-  rbInspect,
-  Thread,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ListenerOptions {

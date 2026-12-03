@@ -1,25 +1,21 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { classModule, extend, included } from "@blazetrails/ruby-compat/include";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { type Method, rbObjMethod, rbObjMethods } from "@blazetrails/ruby-compat/method";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
-  ArgumentError,
-  type Method,
-  STDOUT,
-  StringIO,
-  classModule,
-  extend,
-  included,
-  isSymbol,
-  rbFArray,
   rbFSend,
   rbInspect,
-  rbObjMethod,
-  rbObjMethods,
   rbObjRespondTo,
-  strip,
-  stringSplit,
-  toI,
   toS,
   toSym,
   TopLevel,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 
 export type Parser = string;
 

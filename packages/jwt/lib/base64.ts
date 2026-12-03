@@ -1,5 +1,5 @@
 import { JWT as JWTSeat } from "./namespaces.js";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 as RbBase64 } from "@blazetrails/ruby-compat/base64";
 import { Base64DecodeError } from "./error.js";
 

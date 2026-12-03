@@ -1,4 +1,6 @@
-import { StandardError, classModule, rbSetClassPathString } from "@blazetrails/ruby-compat";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { rbSetClassPathString } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { EtOrbi, type EoTime } from "@blazetrails/et-orbi";
 import { Fugit } from "./namespaces.js";
 
