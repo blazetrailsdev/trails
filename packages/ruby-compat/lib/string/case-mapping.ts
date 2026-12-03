@@ -1,5 +1,11 @@
 import { ArgumentError } from "../argument-error.js";
 import { bytes } from "./bytes.js";
+import {
+  CASE_MAPPED,
+  onigIsInCodeRange,
+  SWAPCASE_SPECIALS,
+  TITLECASE_SPECIALS,
+} from "../onigmo-ctype.js";
 import { rbCheckStringType } from "./support.js";
 
 interface CaseFlags {
@@ -52,14 +58,27 @@ function _isCaseOptionSingle(argv: unknown[], str: string): boolean {
   return true;
 }
 
+/**
+ * Whether `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:684`) finds
+ * `c` in its Unicode 15.0 case tables, or maps it in the `I_WITH_DOT_ABOVE` /
+ * `DOTLESS_i` arms ahead of them (`unicode.c:706-720`). A code point it does not find is copied
+ * unchanged, where JS's newer case data might map it (`"ƛ".toUpperCase()`).
+ */
+function isCaseMapped(c: string): boolean {
+  if (c === "İ" || c === "ı") return true;
+  return onigIsInCodeRange(CASE_MAPPED, c.codePointAt(0)!);
+}
+
 function upcaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii) return ASCII_LETTER.test(c) ? c.toUpperCase() : c;
+  if (!isCaseMapped(c)) return c;
   if (flags.turkic && c === "i") return "İ";
   return c.toUpperCase();
 }
 
 function downcaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii) return ASCII_LETTER.test(c) ? c.toLowerCase() : c;
+  if (!isCaseMapped(c)) return c;
   if (flags.turkic && c === "I") return "ı";
   if (flags.turkic && c === "İ") return "i";
   if (flags.fold) return c.toUpperCase().toLowerCase();
@@ -67,31 +86,19 @@ function downcaseChar(c: string, flags: CaseFlags): string {
 }
 
 /**
- * The characters whose titlecase differs from both their upper and lower
- * case: the Latin digraphs and the Greek letters with ypogegrammeni, which
- * `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:684`) titlecases
- * through `CaseMappingSpecials`.
+ * The titlecase of one character, the `ONIGENC_CASE_TITLECASE` arms of
+ * `onigenc_unicode_case_map` (`vendor/ruby/v3.3.11/enc/unicode.c:723-731`,
+ * `:744-748`, `:782-787`): a Georgian Mtavruli capital becomes its Mkhedruli
+ * letter, and a code point in `TITLECASE_SPECIALS` its listed titlecase.
  */
-const TITLECASE: Record<string, string> = Object.fromEntries([
-  ...["Ǆ", "ǅ", "ǆ"].map((c) => [c, "ǅ"]),
-  ...["Ǉ", "ǈ", "ǉ"].map((c) => [c, "ǈ"]),
-  ...["Ǌ", "ǋ", "ǌ"].map((c) => [c, "ǋ"]),
-  ...["Ǳ", "ǲ", "ǳ"].map((c) => [c, "ǲ"]),
-  ...Array.from({ length: 48 }, (_, i) => {
-    const c = 0x1f80 + i;
-    return [String.fromCodePoint(c), String.fromCodePoint(c | 0x08)];
-  }),
-  ["ᾳ", "ᾼ"],
-  ["ῃ", "ῌ"],
-  ["ῳ", "ῼ"],
-]);
-
 function titlecaseChar(c: string, flags: CaseFlags): string {
   if (flags.ascii || (flags.turkic && c === "i")) return upcaseChar(c, flags);
-  if (c in TITLECASE) return TITLECASE[c];
-  const upper = c.toUpperCase();
-  const [first, ...rest] = upper;
-  return first + rest.join("").toLowerCase();
+  if (!isCaseMapped(c)) return c;
+  const code = c.codePointAt(0)!;
+  if (code >= 0x1c90 && code <= 0x1cbf) return String.fromCodePoint(code + 0x10d0 - 0x1c90);
+  const special = TITLECASE_SPECIALS.get(code);
+  if (special) return String.fromCodePoint(...special);
+  return c.toUpperCase();
 }
 
 /**
@@ -148,6 +155,8 @@ export function swapcase(str: string, argv: unknown[]): string {
   }
   const flags = checkCaseOptions(argv, false);
   return Array.from(str, (c) => {
+    const swap = flags.ascii ? undefined : SWAPCASE_SPECIALS.get(c.codePointAt(0)!);
+    if (swap) return String.fromCodePoint(...swap);
     const down = downcaseChar(c, flags);
     return down !== c ? down : upcaseChar(c, flags);
   }).join("");

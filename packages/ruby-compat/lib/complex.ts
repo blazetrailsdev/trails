@@ -7,7 +7,7 @@ import {
   rbPlus,
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
-import { rbObjClassname } from "./object.js";
+import { rbInspect, rbObjClassname, toS } from "./object.js";
 import { Rational } from "./rational.js";
 import { rbEqual } from "./rb-equal.js";
 import { TypeError } from "./type-error.js";
@@ -138,6 +138,21 @@ export class Complex extends rbCNumeric {
     return rbEqual(other, this);
   }
 
+  /** `nucomp_to_s` (`vendor/ruby/v3.3.11/complex.c:1628`, `Complex#to_s`).
+   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
+  toS(): string {
+    return fFormat(this, toS);
+  }
+
+  /** `nucomp_inspect` (`vendor/ruby/v3.3.11/complex.c:1647`, `Complex#inspect`).
+   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
+  inspect(): string {
+    let s = "(";
+    s += fFormat(this, rbInspect);
+    s += ")";
+    return s;
+  }
+
   /** `nucomp_coerce` (`vendor/ruby/v3.3.11/complex.c:1300`, `Complex#coerce`).
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
   coerce(other: unknown): [unknown, unknown] {
@@ -145,6 +160,45 @@ export class Complex extends rbCNumeric {
     if (kRealP(other)) return [new Complex(other, 0), this];
     throw new TypeError(`${rbObjClassname(other)} can't be coerced into Complex`);
   }
+}
+
+/** `f_negative_p` (`vendor/ruby/v3.3.11/complex.c:307`). */
+function fNegativeP(x: unknown): boolean {
+  if (x instanceof Rational) return x.cmp(0) < 0;
+  return typeof x === "bigint" ? x < 0n : Number(x) < 0;
+}
+
+/** `f_signbit` (`vendor/ruby/v3.3.11/complex.c:1578`). */
+function fSignbit(x: unknown): boolean {
+  if (rbFloatTypeP(x)) {
+    const f = x.valueOf();
+    return !Number.isNaN(f) && (f < 0 || Object.is(f, -0));
+  }
+  return fNegativeP(x);
+}
+
+/** `f_tpositive_p` (`vendor/ruby/v3.3.11/complex.c:1588`). */
+function fTpositiveP(x: unknown): boolean {
+  return !fSignbit(x);
+}
+
+/** `f_abs` (`vendor/ruby/v3.3.11/complex.c:162`), for the real parts a Complex holds. */
+function fAbs(x: unknown): unknown {
+  if (rbFloatTypeP(x)) return rbDbl2num(Math.abs(x.valueOf()));
+  if (x instanceof Rational) return x.cmp(0) < 0 ? x.mul(-1) : x;
+  if (typeof x === "bigint") return x < 0n ? -x : x;
+  return Math.abs(x as number);
+}
+
+/** `f_format` (`vendor/ruby/v3.3.11/complex.c:1594`). */
+function fFormat(self: Complex, func: (x: unknown) => string): string {
+  const impos = fTpositiveP(self.imaginary);
+  let s = func(self.real);
+  s += !impos ? "-" : "+";
+  s += func(fAbs(self.imaginary));
+  if (!/[0-9]/.test(s.at(-1)!)) s += "*";
+  s += "i";
+  return s;
 }
 
 /**

@@ -142,10 +142,28 @@ function rbCheckStringType(val: unknown): string | null {
  * @noRailsEquivalent PERMANENT
  */
 export function rbCheckToInt(val: unknown): number | bigint | null {
+  if (rbIntegerTypeP(val)) return val;
+  const tmp = tryToInt(val);
+  if (rbIntegerTypeP(tmp)) return tmp;
+  return null;
+}
+
+/** `flo_to_i` (`vendor/ruby/v3.3.11/numeric.c:2445`), `Float#to_int`. */
+function floToI(f: number): number | bigint {
+  if (!Number.isFinite(f)) throw new FloatDomainError(String(f));
+  const i = Math.trunc(f) + 0;
+  return Number.isSafeInteger(i) ? i : BigInt(i);
+}
+
+/** `try_to_int(val, idTo_int, FALSE)` (`vendor/ruby/v3.3.11/object.c:3198`). */
+function tryToInt(val: unknown): unknown {
+  if (val instanceof Number || (typeof val === "number" && !Number.isInteger(val))) {
+    return floToI(val.valueOf());
+  }
+  if (val === null || val === undefined) return undefined;
   const toInt = (val as { toInt?: unknown }).toInt;
-  if (typeof toInt !== "function") return null;
-  const tmp = (toInt as () => unknown).call(val);
-  return rbIntegerTypeP(tmp) ? tmp : null;
+  if (typeof toInt !== "function") return undefined;
+  return (toInt as () => unknown).call(val);
 }
 
 /** `rb_to_integer(val, "to_i", idTo_i)` (`vendor/ruby/v3.3.11/object.c:3213`). */

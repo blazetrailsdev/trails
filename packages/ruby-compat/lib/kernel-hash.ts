@@ -1,5 +1,5 @@
 import { Hash } from "./hash.js";
-import { rbBuiltinClassName } from "./object.js";
+import { rbBuiltinClassName, rbObjClassname } from "./object.js";
 import { TypeError } from "./type-error.js";
 
 /**
@@ -29,5 +29,5 @@ export function kernelHash(arg: unknown): object {
     if (Object.getPrototypeOf(arg) === Object.prototype) return arg;
   }
   if (Array.isArray(arg) && arg.length === 0) return {};
-  throw new TypeError(`can't convert ${rbBuiltinClassName(arg)} into Hash`);
+  throw new TypeError(`can't convert ${rbObjClassname(arg)} into Hash`);
 }

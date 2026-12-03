@@ -87,18 +87,28 @@ function _trCompile(srcStr: string, replStr: string): _TrTable {
  * its 256-entry table per call; the compiled tables here are cached per
  * `(src, repl)` pair, since building them dominates builder's escaping.
  *
+ * `tr_s`'s loop (`string.c:8030-8043`) leaves a character above 255 alone when a
+ * negated set named none (no `hash`), where `tr`'s (`string.c:8114-8126`)
+ * replaces it with `last`.
+ *
  * @noRailsEquivalent PERMANENT
  */
 export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean): string {
   const srcStr = stringValue(src);
   const replStr = stringValue(repl);
+  if (str.length === 0) return str;
   if (replStr.length === 0) return strDelete(str, [src]);
   const { trans, members, last, cflag } = _trCompile(srcStr, replStr);
+  const hash = cflag && [...members].some((c) => c >= 256);
   let out = "";
   let save = -1;
   for (const ch of str) {
     const c = ch.codePointAt(0)!;
-    const r = cflag ? (members.has(c) ? -1 : last) : (trans.get(c) ?? -1);
+    const r = cflag
+      ? members.has(c) || (sflag && c >= 256 && !hash)
+        ? -1
+        : last
+      : (trans.get(c) ?? -1);
     if (r === -1) {
       save = -1;
       out += ch;

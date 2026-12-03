@@ -1,3 +1,4 @@
+import { warn } from "./kernel-warn.js";
 import { ArgumentError } from "./argument-error.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
@@ -273,7 +274,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
   } else if (rbIntegerTypeP(x)) {
     if (rbIntegerTypeP(y)) {
       if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
-        return x * y;
+        return x * y + 0;
       }
       return rbBigNorm(BigInt(x) * BigInt(y));
     }
@@ -457,15 +458,7 @@ function rbRationalPow(self: Rational, other: unknown): unknown {
  */
 export function numericPow(x: unknown, y: unknown): unknown {
   if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) {
-    const a = BigInt(x);
-    const b = BigInt(y);
-    if (a === 1n) return 1;
-    if (a === -1n) return b % 2n ? -1 : 1;
-    if (b < 0n) {
-      if (a === 0n) throw new ZeroDivisionError("divided by 0");
-      return new Rational(1n, a ** -b);
-    }
-    return rbBigNorm(a ** b);
+    return fixnumP(BigInt(x)) ? fixPow(BigInt(x), BigInt(y)) : rbBigPow(BigInt(x), BigInt(y));
   }
   if (rbIntegerTypeP(x) && rbFloatTypeP(y)) {
     const a = Number(x);
@@ -489,6 +482,105 @@ export function numericPow(x: unknown, y: unknown): unknown {
     return rbDbl2num(Math.pow(dx, dy));
   }
   throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+}
+
+const FIXNUM_MAX = (1n << 62n) - 1n;
+const FIXNUM_MIN = -(1n << 62n);
+const SQRT_LONG_MAX = 1n << 31n;
+const BIGLEN_LIMIT = 32n * 1024n * 1024n;
+
+const fixnumP = (n: bigint): boolean => n >= FIXNUM_MIN && n <= FIXNUM_MAX;
+
+/** `FIT_SQRT_LONG` (`vendor/ruby/v3.3.11/numeric.c:4042`). */
+const fitSqrtLong = (n: bigint): boolean => n < SQRT_LONG_MAX && n >= -SQRT_LONG_MAX;
+
+/** `fix_pow` (`vendor/ruby/v3.3.11/numeric.c:4521`), for an Integer exponent. */
+function fixPow(a: bigint, b: bigint): unknown {
+  if (fixnumP(b)) {
+    if (a === 1n) return 1;
+    if (a === -1n) return b % 2n ? -1 : 1;
+    if (b < 0n) return fixPowInverted(a, -b);
+    if (b === 0n) return 1;
+    if (b === 1n) return rbBigNorm(a);
+    if (a === 0n) return 0;
+    return intPow(a, b);
+  }
+  if (a === 1n) return 1;
+  if (a === -1n) return b % 2n === 0n ? 1 : -1;
+  if (b < 0n) return fixPowInverted(a, -b);
+  if (a === 0n) return 0;
+  return rbBigPow(a, b);
+}
+
+/** `fix_pow_inverted` (`vendor/ruby/v3.3.11/numeric.c:4501`). */
+function fixPowInverted(x: bigint, minusb: bigint): unknown {
+  if (x === 0n) throw new ZeroDivisionError("divided by 0");
+  const y = fixPow(x, minusb);
+  if (rbFloatTypeP(y)) {
+    const d = Math.pow(Number(x), y.valueOf());
+    return rbDbl2num(1.0 / d);
+  }
+  return new Rational(1n, BigInt(y as number | bigint));
+}
+
+/** `int_pow` (`vendor/ruby/v3.3.11/numeric.c:4454`): squaring in a machine long until it would overflow. */
+function intPow(x: bigint, y: bigint): unknown {
+  let neg = x < 0n;
+  let z = 1n;
+
+  if (y === 0n) return 1;
+  if (y === 1n) return rbBigNorm(x);
+  if (neg) x = -x;
+  if (y & 1n) z = x;
+  else neg = false;
+  y &= ~1n;
+  do {
+    while (y % 2n === 0n) {
+      if (!fitSqrtLong(x)) return intPowBignum(x, y, z, neg);
+      x = x * x;
+      y >>= 1n;
+    }
+    if (!fixnumP(x * z)) return intPowBignum(x, y, z, neg);
+    z = x * z;
+  } while (--y);
+  if (neg) z = -z;
+  return rbBigNorm(z);
+}
+
+/** `int_pow`'s `bignum:` label (`vendor/ruby/v3.3.11/numeric.c:4486-4491`). */
+function intPowBignum(x: bigint, y: bigint, z: bigint, neg: boolean): unknown {
+  const v = rbBigPow(x, y);
+  if (rbFloatTypeP(v)) return v;
+  if (z !== 1n) return rbBigNorm((neg ? -z : z) * BigInt(v as number | bigint));
+  return v;
+}
+
+/**
+ * `rb_big_pow` (`vendor/ruby/v3.3.11/bignum.c:6266`), for an Integer exponent: a
+ * Float once the result's estimated size passes `BIGLEN_LIMIT`, warning
+ * "in a**b, b may be too big" as MRI does (`bignum.c:6283`, `:6303`).
+ */
+function rbBigPow(x: bigint, y: bigint): unknown {
+  let d: number;
+  if (y === 0n) return 1;
+  if (y === 1n) return rbBigNorm(x);
+  if (!fixnumP(y)) {
+    warn("warning: in a**b, b may be too big");
+    d = Number(y);
+  } else if (y < 0n) {
+    const r = rbBigPow(x, -y);
+    if (rbIntegerTypeP(r)) return new Rational(1n, BigInt(r));
+    return rbDbl2num(1.0 / (r as number).valueOf());
+  } else {
+    const xbits = BigInt(Math.ceil((x < 0n ? -x : x).toString(16).length / 2));
+    if (xbits > BIGLEN_LIMIT || xbits * y > BIGLEN_LIMIT) {
+      warn("warning: in a**b, b may be too big");
+      d = Number(y);
+    } else {
+      return rbBigNorm(x ** y);
+    }
+  }
+  return rbDbl2num(Math.pow(Number(x), d));
 }
 
 /**
