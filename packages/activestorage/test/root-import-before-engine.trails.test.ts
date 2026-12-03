@@ -18,8 +18,8 @@ const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const script = `
 const { Base } = await import("@blazetrails/activerecord");
 await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
-await import("@blazetrails/activestorage/engine.js");
 const { Blob } = await import("@blazetrails/activestorage");
+await import("@blazetrails/activestorage/engine.js");
 console.log(Blob.tableName);
 `;
 
