@@ -42,7 +42,7 @@ export const ClassMethods = {
 
 export const Helpers = {
   stripTags(stringOrIo: string): string {
-    return Loofah.html4Fragment(stringOrIo).text;
+    return Loofah.html4Fragment(stringOrIo).text();
   },
 
   sanitize(stringOrIo: string): string {

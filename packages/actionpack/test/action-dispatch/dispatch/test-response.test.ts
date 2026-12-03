@@ -51,7 +51,10 @@ describe("TestResponseTest", () => {
 `,
     );
     assertKindOf(XML.Document, response.parsedBody);
-    assertEqual("Content", (response.parsedBody as Html5Document).atXpath("/html/body/div")!.text);
+    assertEqual(
+      "Content",
+      (response.parsedBody as Html5Document).atXpath("/html/body/div")!.text(),
+    );
   });
 
   it("JSON response Hash pattern matching", async () => {

@@ -131,7 +131,7 @@ describe("HTML5 node mutation", () => {
 
   it("iterates a css result", () => {
     const fragment = DocumentFragment.parse("<p>a</p><p>b</p>");
-    fragment.css("p").each((node) => node.replace(`<b>${node.text}</b>`));
+    fragment.css("p").each((node) => node.replace(`<b>${node.text()}</b>`));
     expect(fragment.toHtml()).toBe("<b>a</b><b>b</b>");
   });
 });

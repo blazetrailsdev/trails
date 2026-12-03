@@ -582,7 +582,7 @@ describe("HTMLParserTest", () => {
 
     assertKindOf(HTML5.DocumentFragment, tc().rendered.html());
     assertEqual(tc().rendered.toString(), tc().rendered.html().toString());
-    assertEqual(developer.name, tc().documentRootElement().text);
+    assertEqual(developer.name, tc().documentRootElement().text());
   });
 
   it("do not memoize the rendered.html in view tests", async () => {

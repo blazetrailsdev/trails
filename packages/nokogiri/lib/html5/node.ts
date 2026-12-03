@@ -34,11 +34,11 @@ export function parse5PointerId(node: object): number {
 
 export class Node extends XmlNode {
   declare css: (...args: unknown[]) => NodeSet;
-  declare atCss: (...args: unknown[]) => Node | undefined;
+  declare atCss: (...args: unknown[]) => Node | null;
   declare xpath: (...args: unknown[]) => NodeSet;
-  declare atXpath: (...args: unknown[]) => Node | undefined;
+  declare atXpath: (...args: unknown[]) => Node | null;
   declare search: (...args: unknown[]) => NodeSet;
-  declare at: (...args: unknown[]) => Node | undefined;
+  declare at: (...args: unknown[]) => Node | null;
 
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly ELEMENT_NODE = 1;
@@ -106,7 +106,11 @@ export class Node extends XmlNode {
     if (this._node.nodeName === "#comment") return (this._node as { data: string }).data;
     if (this._node.nodeName === "#cdata-section")
       return (this._node as unknown as { value: string }).value;
-    return this.children.map((child) => child.content).join("");
+    return this.children
+      .toA()
+      .filter((child) => !child.isComment())
+      .map((child) => child.content)
+      .join("");
   }
 
   set content(string: unknown) {
@@ -121,7 +125,7 @@ export class Node extends XmlNode {
     defaultTreeAdapter.insertText(this._node, String(string));
   }
 
-  get text(): string {
+  text(): string {
     return this.content;
   }
 
@@ -442,7 +446,7 @@ export class Node extends XmlNode {
   private isPrependNewline(): boolean {
     if (!["pre", "textarea", "listing"].includes(this.name)) return false;
     const first = this.children.first();
-    return first !== undefined && first.isText() && first.content.startsWith("\n");
+    return first != null && first.isText() && first.content.startsWith("\n");
   }
 
   /** @internal */

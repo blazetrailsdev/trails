@@ -17,8 +17,8 @@ type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
 // @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side".
 export class DocumentFragment extends XmlDocumentFragment {
   declare document: Document;
-  declare at: (...args: unknown[]) => Node | undefined;
-  declare atCss: (...args: unknown[]) => Node | undefined;
+  declare at: (...args: unknown[]) => Node | null;
+  declare atCss: (...args: unknown[]) => Node | null;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -118,6 +118,14 @@ export class DocumentFragment extends XmlDocumentFragment {
     defaultTreeAdapter.detachNode(nodeOrTags._node);
     defaultTreeAdapter.appendChild(this._node, nodeOrTags._node);
     return nodeOrTags;
+  }
+
+  get content(): string {
+    return Reflect.get(Node.prototype, "content", this) as string;
+  }
+
+  set content(string: unknown) {
+    Reflect.set(Node.prototype, "content", string, this);
   }
 
   get children(): NodeSet {

@@ -7,6 +7,7 @@ import type { Attr } from "../../lib/xml/attr.js";
 import type { Namespace } from "../../lib/xml/namespace.js";
 import { XPathContext } from "../../lib/xml/xpath-context.js";
 import { SyntaxError } from "../../lib/xml/xpath/syntax-error.js";
+import { Text } from "../../lib/xml/text.js";
 
 const html = `<html><body>
   <ul><li class="a b">one</li><li class="b">two</li><li id="x">three</li></ul>
@@ -14,7 +15,7 @@ const html = `<html><body>
 </body></html>`;
 
 function names(set: NodeSet): string[] {
-  return set.map((n) => n.text);
+  return set.map((n) => n.text());
 }
 
 describe("XPathContext", () => {
@@ -179,5 +180,12 @@ describe("XPathContext", () => {
     expect(union.length).toBe(5);
     expect(names(union).slice(0, 4)).toEqual(["one", "two", "three", "para"]);
     expect(([...union].at(-1) as unknown as Attr).value).toBe("4");
+  });
+
+  it("wraps a libxml2 result through its nokogiri class and the node cache", () => {
+    const doc = XmlDocument.parse("<r>hi</r>");
+    const text = doc.root!.atXpath("text()");
+    expect(text).toBeInstanceOf(Text);
+    expect(text).toBe(doc.root!.children.first());
   });
 });
