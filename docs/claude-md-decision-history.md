@@ -510,5 +510,3 @@ operator ruled on 2026-12-03:
   answer through the Relation Proxy's miss path, measured by
   `scripts/bench/activerecord-relation-delegation.mts` (trails#11000) at about
   1.7 µs per delegated call, about 0.12% of a `/feed` request.
-
-Question 3, a module included later into something already included, is open.
