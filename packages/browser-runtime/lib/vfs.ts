@@ -1,6 +1,6 @@
 import { latin1 } from "./latin1.ts";
 import path from "path-browserify";
-import type { Bytes, FsAdapter, FsDirent, FsStatResult } from "@blazetrails/ruby-compat";
+import type { Bytes, FsAdapter, FsDirent, FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
 
 type Entry =
   | { kind: "file"; data: string | Uint8Array; mtime: Date }

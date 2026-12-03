@@ -1,26 +1,24 @@
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { extend, rbObjDup, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
-  ARGV,
-  Digest,
-  Dir,
-  Errno,
-  File,
-  FileUtils,
-  IOError,
-  Marshal,
-  NotImplementedError,
-  type Generic,
   camelized,
-  extend,
   rbObjRespondTo,
   rbModName,
-  rbObjDup,
-  rbClassNewInstance,
   rbDeclareIvar,
   rbProcCall,
-  toI,
   toS,
-  warn,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { ARGV } from "@blazetrails/ruby-compat/process-adapter";
+import type { Generic } from "@blazetrails/ruby-compat/uri";
 import { Utils } from "@blazetrails/rack";
 import type { Client as DalliClient } from "memjs";
 import { Noop } from "./entity-store.js";

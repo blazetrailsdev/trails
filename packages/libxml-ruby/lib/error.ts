@@ -1,4 +1,6 @@
-import { StandardError, RuntimeError, STDERR } from "@blazetrails/ruby-compat";
+import { STDERR } from "@blazetrails/ruby-compat/io";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 export type ErrorHandler = (error: Error) => void;
 

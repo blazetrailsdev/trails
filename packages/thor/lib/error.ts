@@ -1,5 +1,7 @@
 import { formatter, SpellChecker as DidYouMeanSpellChecker } from "@blazetrails/did-you-mean";
-import { prepend, rbCallSuper, rbInspect, StandardError } from "@blazetrails/ruby-compat";
+import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 interface Corrected {
   /** @internal */

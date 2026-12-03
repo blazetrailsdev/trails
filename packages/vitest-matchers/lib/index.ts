@@ -1,12 +1,8 @@
-import {
-  cmp,
-  isEmpty,
-  rbEqual,
-  rbObjClass,
-  rbObjRespondTo,
-  stderr,
-  stdout,
-} from "@blazetrails/ruby-compat";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import type { ExpectStatic } from "vitest";
 
 type MatcherState = ReturnType<ExpectStatic["getState"]>;

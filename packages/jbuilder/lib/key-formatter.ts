@@ -1,5 +1,5 @@
 import { isPlainObject } from "@blazetrails/activesupport/hash-utils";
-import { rbFSend } from "@blazetrails/ruby-compat";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 
 type Format = string | ((value: string, ...params: unknown[]) => string);
 

@@ -371,7 +371,7 @@ try {
   const pool = activerecord.Base.connectionPool();
   await pool.migrationContext.migrate();
   if (activerecord.dumpSchemaAfterMigration()) {
-    const { StringIO } = await import("@blazetrails/ruby-compat");
+    const { StringIO } = await import("@blazetrails/ruby-compat/string-io");
     const io = await activerecord.SchemaDumper.dump(pool, new StringIO(), { schemaFormat: "ts" });
     post({ type: "schema", path: "/db/schema.ts", text: io.string() });
   }

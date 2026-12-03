@@ -1,14 +1,11 @@
 import { Time } from "@blazetrails/date";
 import { ResponseHelpers as Helpers, type Headers as RackHeaders } from "@blazetrails/rack";
-import {
-  ArgumentError,
-  include,
-  rbObjDup,
-  rbObjRespondTo,
-  stringSplit,
-  toI,
-  update,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { update } from "@blazetrails/ruby-compat/hash";
+import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { CacheControl } from "./cache-control.js";
 import { Headers } from "./headers.js";
 

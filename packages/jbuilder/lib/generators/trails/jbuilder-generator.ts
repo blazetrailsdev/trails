@@ -6,7 +6,7 @@ import {
   singularize,
   underscore,
 } from "@blazetrails/activesupport";
-import { File } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import {
   Error,

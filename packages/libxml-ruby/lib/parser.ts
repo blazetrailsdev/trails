@@ -1,5 +1,5 @@
 import { Nokogiri } from "@blazetrails/nokogiri";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Context, type IO } from "./parser/context.js";
 import { Document } from "./document.js";
 import { Error } from "./error.js";

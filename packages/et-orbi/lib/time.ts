@@ -1,21 +1,20 @@
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Time } from "@blazetrails/date";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { toF } from "@blazetrails/ruby-compat/numeric";
 import {
-  ArgumentError,
-  NoMethodError,
-  cmp,
-  format,
-  rbEqual,
   rbInspect,
   rbObjClassname,
   rbCNumeric,
-  rbObjDup,
-  rbObjIsKindOf,
   rbObjRespondTo,
   rbSetClassPathString,
-  strip,
-  toF,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { platformInfo, renderNozoneTime } from "./info.js";
 import { makeFromArray, makeTime, now, parse } from "./make.js";
 import { getTzone } from "./zone.js";

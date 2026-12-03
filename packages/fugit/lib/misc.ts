@@ -1,6 +1,7 @@
 import { Time } from "@blazetrails/date";
 import { EoTime } from "@blazetrails/et-orbi";
-import { StringIO, format } from "@blazetrails/ruby-compat";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Fugit } from "./namespaces.js";
 
 export const DAY_S = Object.freeze(24 * 3600);

@@ -1,4 +1,4 @@
-import { Gem } from "@blazetrails/ruby-compat";
+import { Gem } from "@blazetrails/ruby-compat/gem";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { JWT as JWTSeat } from "./namespaces.js";
 

@@ -1,15 +1,12 @@
 import type { Time as RubyTime } from "@blazetrails/date";
-import {
-  ArgumentError,
-  hashDelete,
-  include,
-  rbFArray,
-  rbInspect,
-  STDOUT,
-  fixDiv,
-  stringSplit,
-  type Included,
-} from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { fixDiv } from "@blazetrails/ruby-compat/numeric";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Grabber } from "./grabber.js";
 import { Handler } from "./handler.js";
 import { Handlers } from "./handlers.js";

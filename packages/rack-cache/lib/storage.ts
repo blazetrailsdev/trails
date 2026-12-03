@@ -1,12 +1,9 @@
-import {
-  RuntimeError,
-  TopLevel,
-  URI,
-  constDefined,
-  constGet,
-  rbObjMethod,
-  rbObjRespondTo,
-} from "@blazetrails/ruby-compat";
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
+import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { URI } from "@blazetrails/ruby-compat/uri";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { EntityStore } from "./entity-store.js";
 import { MetaStore } from "./meta-store.js";
 

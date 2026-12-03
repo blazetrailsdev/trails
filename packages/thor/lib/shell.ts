@@ -1,4 +1,8 @@
-import { env, RbConfig, rbCallSuper, constGet, rbEnsure } from "@blazetrails/ruby-compat";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Basic } from "./shell/basic.js";
 import { Color } from "./shell/color.js";
 import * as Terminal from "./shell/terminal.js";

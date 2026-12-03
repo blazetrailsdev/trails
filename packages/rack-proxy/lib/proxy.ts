@@ -1,31 +1,27 @@
 import { Rack, Request, type Headers, type RackResponse } from "@blazetrails/rack";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import {
-  capitalize,
-  constDefined,
-  constGet,
-  EOFError,
-  Errno,
-  InvalidURIError,
-  IOError,
   isPlainHash,
-  NameError,
-  Net,
-  OpenSSL,
-  kernelURI,
-  rbConstGet,
   rbInspect,
   rbModName,
   rbObjIvarDefined,
   rbObjIvarSet,
   rbObjRespondTo,
-  SocketError,
-  StandardError,
-  stringSplit,
-  rbFArray,
-  Timeout,
-  URI,
-  HTTP as URIHTTP,
-} from "@blazetrails/ruby-compat";
+} from "@blazetrails/ruby-compat/object";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { SocketError } from "@blazetrails/ruby-compat/socket";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
+import { InvalidURIError, kernelURI, URI, HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
+import { constGet, rbConstGet } from "@blazetrails/ruby-compat/variable";
 
 import { HttpStreamingResponse } from "./http-streaming-response.js";
 

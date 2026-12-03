@@ -2,7 +2,7 @@ import { JWA as JWTJWASeat } from "../namespaces.js";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { IncorrectAlgorithm, UnsupportedEcdsaCurve, VerificationError } from "../error.js";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 import { isOpenssl3 } from "../version.js";
 

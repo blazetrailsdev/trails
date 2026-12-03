@@ -1,7 +1,7 @@
 import { JWT as JWTSeat } from "./namespaces.js";
 import { Encode } from "./encode.js";
 import { Configuration } from "./configuration.js";
-import { extend } from "@blazetrails/ruby-compat";
+import { extend } from "@blazetrails/ruby-compat/include";
 import "./constants.generated.js";
 
 export * from "./error.js";

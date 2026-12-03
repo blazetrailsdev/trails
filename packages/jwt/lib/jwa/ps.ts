@@ -1,5 +1,5 @@
 import { JWA as JWTJWASeat } from "../namespaces.js";
-import { include } from "@blazetrails/ruby-compat";
+import { include } from "@blazetrails/ruby-compat/include";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { VerificationError } from "../error.js";

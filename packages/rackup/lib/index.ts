@@ -1,4 +1,4 @@
-import { TopLevel } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { VERSION } from "./version.js";
 import { Handler } from "./handler.js";
 import { Lobster } from "./lobster.js";
