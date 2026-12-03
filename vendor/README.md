@@ -68,8 +68,8 @@ Rack 3 moved `Rack::Session` out of Rack into its own gem, so `vendor/rack`
 (pinned at `v3.2.8`) has no `lib/rack/session/` and `packages/rack` correctly
 mirrors that absence. Rails still depends on the gem — `add_dependency
 "rack-session", ">= 1.0.1"`
-(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40`), resolved to **2.1.1** by
-`vendor/rails/v8.0.5.2/Gemfile.lock:450` — and
+(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40`), and
+`vendor/rails/v8.0.5.2/Gemfile.lock:450` resolves rack-session (2.1.1) — and
 `vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb`
 opens with `require "rack/session/abstract/id"`. This clone is what those
 citations resolve against: `SessionId` at `abstract/id.rb:21`, `SessionHash`
@@ -89,8 +89,8 @@ the package and flips both on.
 
 `rack-test` is a declared runtime dependency of actionpack — `add_dependency
 "rack-test", ">= 0.6.3"`
-(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41`), resolved to **2.2.0** by
-`vendor/rails/v8.0.5.2/Gemfile.lock:453` — and the `Rack::Test` citations in
+(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41`), and
+`vendor/rails/v8.0.5.2/Gemfile.lock:453` resolves rack-test (2.2.0) — and the `Rack::Test` citations in
 `packages/actionpack/lib/action-dispatch/testing/integration.ts:1065-1070`,
 `.../action-controller/test-case.ts:670` and
 `.../action-dispatch/testing/test-process.ts:63,88` resolve against this clone:
@@ -121,8 +121,8 @@ workspace, which RFC 0137's `enroll-rack-test-in-compare-tooling` creates.
 ## `vendor/rack-cache/` — the Rack::Cache anchor
 
 `rack-cache` is not a gemspec dependency of actionpack or railties; the Rails
-repo's own `Gemfile:19` asks for `gem "rack-cache", "~> 1.2"`, resolved to
-**1.17.0** by `vendor/rails/v8.0.5.2/Gemfile.lock:444`. Rails reaches it from
+repo's own `Gemfile:19` asks for `gem "rack-cache", "~> 1.2"`, and
+`vendor/rails/v8.0.5.2/Gemfile.lock:444` resolves rack-cache (1.17.0). Rails reaches it from
 `actionpack/lib/action_dispatch/http/rack_cache.rb` and
 `railties/lib/rails/application/default_middleware_stack.rb:37-40`, and those
 citations resolve against this clone. It is cloned from git rather than
@@ -137,8 +137,8 @@ refuses a package with no `dist`. RFC 0168's
 ## `vendor/zeitwerk/` — the Zeitwerk anchor
 
 Railties asks for `zeitwerk ~> 2.6`
-(`vendor/rails/v8.0.5.2/railties/railties.gemspec:46`), resolved to **2.7.3** by
-`vendor/rails/v8.0.5.2/Gemfile.lock:698`. RFC 0213 ports it as
+(`vendor/rails/v8.0.5.2/railties/railties.gemspec:46`), and
+`vendor/rails/v8.0.5.2/Gemfile.lock:698` resolves zeitwerk (2.7.3). RFC 0213 ports it as
 `@blazetrails/zeitwerk`. `compareApi` and `compareTests` are off until
 `zeitwerk-package-skeleton-and-inflector` creates that package.
 
@@ -147,8 +147,8 @@ Railties asks for `zeitwerk ~> 2.6`
 `has_secure_password` reaches the `bcrypt` gem —
 `BCrypt::Engine::MIN_COST`, `BCrypt::Engine.cost` and `BCrypt::Password.create`
 at `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:192-193`.
-`vendor/rails/v8.0.5.2/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, resolved
-to **3.1.20** by `vendor/rails/v8.0.5.2/Gemfile.lock:149`. The port is
+`vendor/rails/v8.0.5.2/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, and
+`vendor/rails/v8.0.5.2/Gemfile.lock:149` resolves bcrypt (3.1.20). The port is
 `packages/bcrypt`, over the `bcryptjs` npm client where the gem calls its C
 extension (`__bc_crypt`, `__bc_salt`).
 
@@ -295,13 +295,14 @@ bump inside a line moves only `TINY` / `PRE`.
      and this file**, as a commit after the recite. They are inside the
      citation gate, so the recite re-versions them, and that is all it does.
      A `Gemfile.lock:<line>` citation moves with every bump, and the version
-     it says the line resolves may have changed with it. In `vendor/sources.ts`
-     each one is written `Gemfile.lock:<line> resolves <gem> (<version>)`, and
-     `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts` (rails-comparison,
-     since it needs the fetched tree) fails on one whose line is not that
-     spec, naming the line that is. It reads that shape only: a requirement
-     line, the reason a version was chosen, and the citations in
-     `vendor/sources.test.ts` and this file are still re-read by hand. The
+     it says the line resolves may have changed with it. In
+     `vendor/sources.ts`, `vendor/sources.test.ts` and this file each one is
+     written `Gemfile.lock:<line> resolves <gem> (<version>)`, or
+     `Gemfile.lock:<line> requires <gem> (<requirement>)` for a requirement
+     line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
+     (rails-comparison, since it needs the fetched tree) fails on one whose
+     line is not that entry, naming the line that is. Only the reason a
+     version was chosen is still re-read by hand. The
      `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,

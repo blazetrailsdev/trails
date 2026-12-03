@@ -17,11 +17,16 @@ const LOCK = [
 ].join("\n");
 
 describe("Gemfile.lock citations", () => {
-  it("every citation in vendor/sources.ts names the line that resolves its gem", async () => {
-    const text = await readFile(join(VENDOR_DIR, "sources.ts"), "utf8");
+  it("every citation in vendor/ names the line that carries its entry", async () => {
     const lock = await readFile(join(vendoredRoot("rails"), "Gemfile.lock"), "utf8");
-    expect(lockCitationCount(text)).toBeGreaterThanOrEqual(13);
-    const found = unresolvedLockCitations("vendor/sources.ts", text, lock);
+    let count = 0;
+    const found: string[] = [];
+    for (const file of ["sources.ts", "sources.test.ts", "README.md"]) {
+      const text = await readFile(join(VENDOR_DIR, file), "utf8");
+      count += lockCitationCount(text);
+      found.push(...unresolvedLockCitations(`vendor/${file}`, text, lock));
+    }
+    expect(count).toBeGreaterThanOrEqual(22);
     expect(found, found.join("\n")).toEqual([]);
   });
 
@@ -58,6 +63,22 @@ describe("Gemfile.lock citations", () => {
     expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
       'vendor/sources.ts:1 cites Gemfile.lock:5 for rack (3.2.8); Gemfile.lock:3 is "rack (3.2.8)"',
       "vendor/sources.ts:2 cites Gemfile.lock:4 for rackup (2.2.1), and the lock resolves no rackup",
+    ]);
+  });
+
+  it("flags a stale requirement line", () => {
+    const text = `// ${RAILS_LOCK}:5 requires rack (>= 3)\n// ${RAILS_LOCK}:4 requires\n// rack (>= 3)\n`;
+    expect(lockCitationCount(text)).toBe(2);
+    expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
+      'vendor/sources.ts:2 cites Gemfile.lock:4 for rack (>= 3); Gemfile.lock:5 is "rack (>= 3)"',
+    ]);
+  });
+
+  it("flags a stale citation in a Markdown file", () => {
+    const text = `resolved by\n\`${RAILS_LOCK}:3\` resolves rake (13.3.0) — and\n`;
+    expect(lockCitationCount(text)).toBe(1);
+    expect(unresolvedLockCitations("vendor/README.md", text, LOCK)).toEqual([
+      'vendor/README.md:2 cites Gemfile.lock:3 for rake (13.3.0); Gemfile.lock:4 is "rake (13.3.0)"',
     ]);
   });
 });
