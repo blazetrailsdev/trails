@@ -49,10 +49,6 @@
     },
     {
       "size": 2,
-      "modules": ["io.js", "string-io.js"]
-    },
-    {
-      "size": 2,
       "modules": ["dir.js", "file-utils.js"]
     },
     {
@@ -179,11 +175,11 @@
     },
     "binaryBytes": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "binaryString": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "Binding": {
       "module": "variable.js",
@@ -319,7 +315,7 @@
     },
     "createTmpname": {
       "module": "dir.js",
-      "scc": 4
+      "scc": 3
     },
     "cryptoAdapterConfig": {
       "module": "crypto-adapter.js",
@@ -375,7 +371,7 @@
     },
     "Dir": {
       "module": "dir.js",
-      "scc": 4
+      "scc": 3
     },
     "displacedIncludedMembers": {
       "module": "include.js",
@@ -535,7 +531,7 @@
     },
     "FileUtils": {
       "module": "file-utils.js",
-      "scc": 4
+      "scc": 3
     },
     "filterMap": {
       "module": "enumerable.js",
@@ -647,11 +643,11 @@
     },
     "getZlib": {
       "module": "zlib-adapter.js",
-      "scc": 5
+      "scc": 4
     },
     "getZlibAsync": {
       "module": "zlib-adapter.js",
-      "scc": 5
+      "scc": 4
     },
     "globalIoExecutor": {
       "module": "thread-pool-executor.js",
@@ -671,7 +667,7 @@
     },
     "GzipWriter": {
       "module": "zlib-adapter.js",
-      "scc": 5
+      "scc": 4
     },
     "Hash": {
       "module": "hash.js",
@@ -763,7 +759,7 @@
     },
     "IO": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "IOError": {
       "module": "io-error.js",
@@ -1203,7 +1199,7 @@
     },
     "PipeIO": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "PP": {
       "module": "pp.js",
@@ -1223,11 +1219,11 @@
     },
     "print": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "printf": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "Process": {
       "module": "process.js",
@@ -1279,7 +1275,7 @@
     },
     "puts": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "Queue": {
       "module": "queue.js",
@@ -1795,7 +1791,7 @@
     },
     "rbOutputRs": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "rbPlus": {
       "module": "numeric.js",
@@ -1987,7 +1983,7 @@
     },
     "registerZlibAdapter": {
       "module": "zlib-adapter.js",
-      "scc": 5
+      "scc": 4
     },
     "reject": {
       "module": "hash.js",
@@ -2191,7 +2187,7 @@
     },
     "STDERR": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "stdin": {
       "module": "process-adapter.js",
@@ -2199,7 +2195,7 @@
     },
     "STDIN": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "stdout": {
       "module": "process-adapter.js",
@@ -2207,7 +2203,7 @@
     },
     "STDOUT": {
       "module": "io.js",
-      "scc": 3
+      "scc": null
     },
     "StopIteration": {
       "module": "stop-iteration.js",
@@ -2235,7 +2231,7 @@
     },
     "StringIO": {
       "module": "string-io.js",
-      "scc": 3
+      "scc": null
     },
     "StringScanner": {
       "module": "string-scanner.js",
@@ -2471,11 +2467,11 @@
     },
     "Zlib": {
       "module": "zlib.js",
-      "scc": 5
+      "scc": 4
     },
     "zlibAdapterConfig": {
       "module": "zlib-adapter.js",
-      "scc": 5
+      "scc": 4
     }
   }
 }

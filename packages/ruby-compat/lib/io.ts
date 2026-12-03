@@ -14,7 +14,7 @@ import { Errno } from "./errno.js";
 import { format } from "./kernel-format.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { Process, rbExecargNew, rbLastStatusSet } from "./process.js";
-import { StringIO } from "./string-io.js";
+import type { StringIO } from "./string-io.js";
 
 /** The `rb_exec_recursive` guard `io_puts_ary` (`vendor/ruby/v3.3.11/io.c:8880`) is called through. */
 const putsAryInFlight = new Set<unknown[]>();
@@ -1056,6 +1056,7 @@ export class IO {
     if (adapter.popen === undefined) {
       throw new NotImplementedError("fork() function is unimplemented on this machine");
     }
+    const { StringIO } = await import("./string-io.js");
 
     const err = opt.err === "out" ? "out" : (opt.err?.fileno() ?? null);
     let input: StringIO<Uint8Array> | undefined;
