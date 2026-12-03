@@ -12,6 +12,7 @@ on:
       - "README.md"
       - "scripts/quickstart/**"
       - ".github/workflows/website-preview.yml"
+      - ".github/website-preview/**"
 
 permissions:
   contents: read
@@ -81,6 +82,9 @@ jobs:
       - name: Build docs (typedoc + VitePress)
         if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website run docs:build
+      - name: Serve .html paths without Cloudflare's extensionless redirect
+        if: env.HAS_TOKEN == 'true'
+        run: cp .github/website-preview/_worker.js packages/website/build/_worker.js
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: env.HAS_TOKEN == 'true'
