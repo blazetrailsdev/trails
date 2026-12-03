@@ -197,6 +197,7 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
 export function rubyToConventionTs(rubyFile: string, pkg: string): string {
   if (
     pkg === "rack-test" ||
+    pkg === "warden" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
@@ -212,6 +213,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
       if (rest.startsWith("rack/")) rest = rest.slice("rack/".length);
       if (rest.startsWith("test/")) rest = rest.slice("test/".length);
     }
+    if (pkg === "warden" && rest.startsWith("warden/")) rest = rest.slice("warden/".length);
     const dir = path.dirname(rest).replace(/_/g, "-");
     const base = path.basename(rest, ".rb").replace(/_spec$/, "");
     const tsFile = base.replace(/_/g, "-") + ".test.ts";
@@ -1964,6 +1966,7 @@ export const PKG_SRC_DIRS: Record<string, string> = {
   "rack-session": "packages/rack-session/test/",
   "rack-cache": "packages/rack-cache/test/",
   "rack-test": "packages/rack-test/test/",
+  warden: "packages/warden/test/",
   rackup: "packages/rackup/test/",
   bcrypt: "packages/bcrypt/test/",
   msgpack: "packages/msgpack/test/",
