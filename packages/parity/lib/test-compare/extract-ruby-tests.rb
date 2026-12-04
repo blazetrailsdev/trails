@@ -271,9 +271,6 @@ class TestExtractor
       @const_arrays = @const_arrays.merge(own)
     end
 
-    # Same-file single-expression helpers (`append_time_to_rule`,
-    # tzinfo/test/data_sources/tc_posix_time_zone_parser.rb:19-21), which a
-    # define_method loop may call to build a generated name.
     @loop_helpers = {}
     collect_loop_helpers(sexp)
 
@@ -1210,16 +1207,10 @@ class TestExtractor
     path = const_path(receiver)
     return nil unless path && path[:segments].length == 1
     name = path[:segments].first
-    # A row with a computed cell (`['West1', 'West', -HOUR]`,
-    # tc_posix_time_zone_parser.rb:47-60) resolves only as a define_method
-    # table, whose rows keep such a cell opaque.
     return array_literal_values(@const_array_nodes[name]) if @const_arrays[name].nil? && @define_method_loop && @const_array_nodes.key?(name)
     @const_arrays[name]
   end
 
-  # The elements a nested define_method loop iterates for the outer bindings: a
-  # bound table cell (`days.each_with_index`, tzinfo/test/tc_transition_rule.rb:397),
-  # an integer Range (`(1..4).each`, :398), or any receiver `loop_elements` reads.
   def nested_loop_elements(receiver, bindings)
     if receiver.is_a?(Array) && %i[var_ref vcall].include?(receiver[0]) && bindings.key?(ident_name(receiver[1]))
       bound = bindings[ident_name(receiver[1])]
@@ -1460,9 +1451,6 @@ class TestExtractor
       end
     end
 
-    # A local the loop body assigns before a define_method that interpolates it
-    # (`tz_string = abbrev_and_offset + dst_suffix`,
-    # tc_posix_time_zone_parser.rb:104-106) binds for the statements after it.
     if node.all? { |child| child.is_a?(Array) }
       node.each do |child|
         collect_define_methods(child, out, nested, guards)
