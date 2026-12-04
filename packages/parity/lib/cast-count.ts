@@ -106,7 +106,8 @@ export function exceedances(base: CastCounts, current: CastCounts): Exceedance[]
 }
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
-  const baseBranch = argv[0] ?? "origin/main";
+  const i = argv.indexOf("--base");
+  const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["merge-base", baseBranch, "HEAD"], cwd)).trim();
   const base = {
     ...(await measureAt(ref, cwd, "packages/activerecord/src")),

@@ -69,7 +69,7 @@ describe("main", () => {
   it("reds a file above its base count and a moved file whose base path is gone", async () => {
     const current = await measure([STRIPPED, MOVED]);
     const atBase = await measureAt(base, [STRIPPED]);
-    const error = await main([base]).then(
+    const error = await main(["--base", base]).then(
       () => null,
       (e: Error) => e,
     );
@@ -94,6 +94,6 @@ describe("main", () => {
   it("passes when the base is HEAD itself", async () => {
     const { stdout } = await run("git", ["status", "--porcelain", "packages"], { cwd: ROOT_DIR });
     if (stdout !== "") return;
-    await expect(main(["HEAD"])).resolves.toMatch(/OK \(0 changed/);
+    await expect(main(["--base", "HEAD"])).resolves.toMatch(/OK \(0 changed/);
   }, 60_000);
 });

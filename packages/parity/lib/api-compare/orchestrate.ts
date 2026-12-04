@@ -145,7 +145,7 @@ async function labelTsApiShapes(): Promise<void> {
   await writeFile(tsOut, JSON.stringify(ts, null, 2));
 }
 
-export async function main(_argv: string[] = []): Promise<void> {
+export async function main(argv: string[] = []): Promise<void> {
   // Phase A — fetch. On warm runs use the offline fast-path (trust the
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
   // full verifying path. The offline path never rewrites the lockfile, so the
@@ -160,7 +160,7 @@ export async function main(_argv: string[] = []): Promise<void> {
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous. The manifest scripts run
   // their work at module load, so importing them executes them.
-  runCompare();
+  runCompare(argv);
   await import("./build-rails-privates-manifest.js");
   await import("./build-rails-file-structure-manifest.js");
 

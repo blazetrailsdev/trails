@@ -19,6 +19,7 @@
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/arel": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
-    "@blazetrails/zeitwerk": "workspace:*"
+    "@blazetrails/zeitwerk": "workspace:*",
+    "tsx": "^4.23.15"
   }
 }

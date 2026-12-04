@@ -46,11 +46,16 @@ async function run(name, args) {
     return result.status ?? 1;
   }
   if ("chain" in command) {
-    Object.assign(process.env, command.env);
-    for (const [step, ...stepArgs] of command.chain) {
-      const code = await run(step, [...stepArgs, ...args]);
+    const last = command.chain.length - 1;
+    for (const [i, [step, ...stepArgs]] of command.chain.entries()) {
+      const saved = { ...process.env };
+      if (i === 0) Object.assign(process.env, command.env);
+      const code = await run(step, i === last ? [...stepArgs, ...args] : stepArgs);
+      if (i === 0) {
+        for (const k of Object.keys(command.env ?? {})) delete process.env[k];
+        Object.assign(process.env, saved);
+      }
       if (code !== 0) return code;
-      args = [];
     }
     return 0;
   }
@@ -74,11 +79,14 @@ if (!Object.hasOwn(COMMANDS, key)) {
   process.exit(1);
 }
 if (needsHeap(COMMANDS[key].heap)) {
-  const result = spawnSync(
-    process.execPath,
-    [`--max-old-space-size=${COMMANDS[key].heap}`, fileURLToPath(import.meta.url), name, ...args],
-    { stdio: "inherit" },
-  );
+  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name, ...args], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      NODE_OPTIONS:
+        `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=${COMMANDS[key].heap}`.trim(),
+    },
+  });
   if (result.error) throw result.error;
   process.exit(result.status ?? 1);
 }

@@ -135,7 +135,8 @@ export function exceedances(base: RuleCounts, current: RuleCounts): Exceedance[]
 }
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
-  const baseRef = argv[0] ?? "origin/main";
+  const i = argv.indexOf("--base");
+  const baseRef = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["rev-parse", baseRef], cwd)).trim();
   const files = await changedFiles(ref, cwd);
   const base = await measureAt(ref, files, cwd);

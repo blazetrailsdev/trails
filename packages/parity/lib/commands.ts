@@ -2,11 +2,11 @@
  * The gates the `parity` bin dispatches to (RFC 0272). A gate is a module
  * under `lib/` that exports `main(argv)` and a one-line `description`; the bin
  * imports the module and calls `main` in its own process. A chain is an
- * ordered list of gates, each with the arguments it is called with. An `exec`
- * row runs a program that is not a parity module, with no shell.
+ * ordered list of gates, each with the arguments it is called with; the
+ * arguments given on the command line go to the last step, and the chain's
+ * `env` is set for the first step only, as `VAR=1 a && b args` had it. An
+ * `exec` row runs a program that is not a parity module, with no shell.
  */
-export const description = "the gate table the parity bin dispatches to";
-
 export type Step = readonly [gate: string, ...args: string[]];
 
 export type Command =
@@ -89,7 +89,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     args: ["--tighten"],
   },
   "parity:lint:counts": { module: "eslint-count.ts", heap: LINT_HEAP },
-  "parity:lint:counts:ci": { module: "eslint-count.ts", args: ["HEAD^1"], heap: LINT_HEAP },
+  "parity:lint:counts:ci": {
+    module: "eslint-count.ts",
+    args: ["--base", "HEAD^1"],
+    heap: LINT_HEAP,
+  },
   "parity:api:predicates": { module: "api-compare/lint-predicate-kinds.ts" },
   "parity:api:predicates:tighten": {
     module: "api-compare/lint-predicate-kinds.ts",
