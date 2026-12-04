@@ -597,7 +597,9 @@ function jbuilderShape(
     }
   };
   const _formatKeys = (leaf: { type: ts.Type; node: ts.Node }): Shape =>
-    builder.deepFormatKeys ? { ...leaf, keyFormatter: builder.keyFormatter } : leaf;
+    builder.deepFormatKeys && !classInstance(checker, leaf.type)
+      ? { ...leaf, keyFormatter: builder.keyFormatter }
+      : leaf;
   const file = program
     .getSourceFiles()
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
@@ -697,10 +699,10 @@ function jbuilderShape(
           const type = checker.getNonNullableType(checker.getTypeAtLocation(collection));
           if (!checker.isArrayType(type)) return false;
           shape = {
-            items: {
+            items: _formatKeys({
               type: checker.getTypeArguments(type as ts.TypeReference)[0],
               node: collection,
-            },
+            }),
           };
         } else if (ts.isObjectLiteralExpression(second) && keys.length === 0) {
           const named = second.properties.map((p) => propertyName(p.name));
@@ -841,6 +843,14 @@ function literalDeepFormatKeys(args: readonly ts.Expression[]): boolean | undefi
   return value.kind === ts.SyntaxKind.FalseKeyword ? false : undefined;
 }
 
+function classInstance(checker: ts.TypeChecker, type: ts.Type): boolean {
+  const body = checker.getNonNullableType(type);
+  if (checker.isArrayType(body)) {
+    return classInstance(checker, checker.getTypeArguments(body as ts.TypeReference)[0]);
+  }
+  return (body.symbol?.flags ?? 0) & ts.SymbolFlags.Class ? true : false;
+}
+
 function formatKeys(schema: unknown, keyFormatter: KeyFormatter | undefined): unknown {
   if (schema === null || typeof schema !== "object") return schema;
   if (Array.isArray(schema)) return schema.map((value) => formatKeys(value, keyFormatter));
@@ -858,7 +868,9 @@ function formatKeys(schema: unknown, keyFormatter: KeyFormatter | undefined): un
       );
     } else if (key === "required" && Array.isArray(value)) {
       formatted[key] = value.map((k) => _key(String(k)));
-    } else if (["items", "anyOf", "oneOf", "allOf", "additionalProperties"].includes(key)) {
+    } else if (
+      ["items", "prefixItems", "anyOf", "oneOf", "allOf", "additionalProperties"].includes(key)
+    ) {
       formatted[key] = formatKeys(value, keyFormatter);
     } else {
       formatted[key] = value;

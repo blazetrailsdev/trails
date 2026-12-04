@@ -9,7 +9,13 @@ export class SprocketsController {
   declare sprocket: Sprocket;
   declare settings: { some_value: string; inner_hash: { deep_key: number } };
 
+  declare settings_list: { some_value: string }[];
+
   index(): void {}
+
+  options(): void {}
+
+  listing(): void {}
 
   show(): void {}
 }
