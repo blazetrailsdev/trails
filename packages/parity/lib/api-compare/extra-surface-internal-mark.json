@@ -8,6 +8,7 @@
   "activemodel": 37,
   "activerecord": 396,
   "arel": 37,
+  "autolink": 0,
   "bcrypt": 0,
   "builder": 3,
   "chronic": 21,
