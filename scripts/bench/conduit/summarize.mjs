@@ -19,6 +19,18 @@ const major = gc
   .sort((a, b) => a - b);
 const gcMs = gc.reduce((s, [, d]) => s + d, 0);
 
+const rollup = await readFile(`${out}/smaps_rollup`, "utf8").catch(() => "");
+const kb = (key) => {
+  const v = rollup.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"));
+  return v ? Number(v[1]) * 1024 : null;
+};
+let allocBytes = null;
+for (const f of (await readdir(`${out}/prof`)).filter((f) => /^alloc-.*\.heapprofile$/.test(f))) {
+  const walk = (n) => n.selfSize + n.children.reduce((s, c) => s + walk(c), 0);
+  allocBytes =
+    (allocBytes ?? 0) + walk(JSON.parse(await readFile(`${out}/prof/${f}`, "utf8")).head);
+}
+
 const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p));
 console.log(
   JSON.stringify({
@@ -28,6 +40,7 @@ console.log(
     thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
+    release: process.env.BENCH_RELEASE ?? null,
     runner: process.env.RUNNER_NAME ?? null,
     runner_os: process.env.ImageOS ?? null,
     cpu_model: cpus()[0]?.model ?? null,
@@ -41,6 +54,10 @@ console.log(
     p99_ms: round(dur["p(99)"]),
     error_rate: round(m.http_req_failed?.value ?? m.http_req_failed?.rate, 5),
     peak_rss_bytes: num(peak),
+    rss_anon_bytes: kb("Anonymous"),
+    rss_file_bytes:
+      kb("Rss") !== null && kb("Anonymous") !== null ? kb("Rss") - kb("Anonymous") : null,
+    alloc_bytes_per_req: allocBytes !== null && reqs > 0 ? Math.round(allocBytes / reqs) : null,
     wall_ms: Number(wallMs),
     gc_count: gcFiles.length ? gc.length : null,
     gc_busy_pct: usage && gcFiles.length ? round((gcMs * 1000 * 100) / usage) : null,

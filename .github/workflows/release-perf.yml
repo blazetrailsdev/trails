@@ -1,0 +1,148 @@
+# Release perf check (RFC 0271): the candidate against the last release, paired.
+# alloc: bytes per request on a hosted runner, ABBA, fails past the calibrated threshold.
+# rig: CPU per request and latency on the bench instance (scripts/bench/conduit/rig.sh), only
+# where the operator has set the PERF_RIG_NAME variable and the rig secrets.
+# Thresholds and their A/A calibration: scripts/bench/conduit/README.md, "Paired runs and the release check".
+name: Release perf
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: "baseline ref (default: the tag before new_ref)"
+        default: ""
+      new_ref:
+        description: candidate ref
+        default: main
+
+concurrency:
+  group: release-perf
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CHALLENGE_REF: 917f5a82799521b18e6b17c26c746c2b2a8136ef
+
+jobs:
+  refs:
+    runs-on: ubuntu-24.04
+    outputs:
+      old: ${{ steps.refs.outputs.old }}
+      new: ${{ steps.refs.outputs.new }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: refs
+        env:
+          OLD: ${{ inputs.old_ref }}
+          NEW: ${{ inputs.new_ref || github.ref_name }}
+        run: |
+          new="$(git rev-parse "$NEW^{commit}" 2>/dev/null || git rev-parse "origin/$NEW")"
+          old="${OLD:-$(git describe --tags --abbrev=0 --match 'v*' "$new^")}"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "old=$(git rev-parse "$old^{commit}")" >> "$GITHUB_OUTPUT"
+
+  alloc:
+    needs: refs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CHALLENGE_DIR: ${{ github.workspace }}/challenge
+      VUS: "200"
+      DURATION: 1m
+      PASS: alloc
+      BENCH_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.new }}
+          path: new
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.old }}
+          path: old
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: arjaythedev/twelve-dollar-server-challenge
+          path: challenge
+          ref: ${{ env.CHALLENGE_REF }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: seed
+        with:
+          path: |
+            challenge/seed/feed.db
+            challenge/seed/tokens.json
+          key: tdsc-seed-${{ env.CHALLENGE_REF }}
+      - if: steps.seed.outputs.cache-hit != 'true'
+        run: bash challenge/seed/make-seed.sh
+      - name: Build both
+        run: |
+          corepack enable
+          for side in old new; do
+            app="$side/examples/conduit"
+            [ -d "$app" ] || app="$side/examples/twelve-dollar-server"
+            bash "$app/build.sh"
+            echo "APP_$side=$PWD/$app" >> "$GITHUB_ENV"
+          done
+      # ABBA: a drift across the job's lifetime lands on both sides.
+      - name: Alloc pass, old and new
+        run: |
+          for run in r1-old r1-new r2-new r2-old; do
+            app="APP_${run#*-}"
+            APP_DIR="${!app}" OUT="$PWD/perf-out/$run" \
+              bash new/scripts/bench/conduit/run.sh
+          done
+      - name: Paired difference
+        env:
+          MAX_CPU_PCT: "1000"
+        run: node new/scripts/bench/conduit/paired.mjs perf-out | tee perf-out/paired.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-perf-alloc-${{ github.run_id }}
+          path: perf-out
+
+  rig:
+    needs: refs
+    if: vars.PERF_RIG_NAME != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.new }}
+          persist-credentials: false
+      - name: Paired rounds on the rig
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.PERF_RIG_REGION }}
+          RIG_NAME: ${{ vars.PERF_RIG_NAME }}
+          RIG_SSH_KEY: ${{ secrets.PERF_RIG_SSH_KEY }}
+          OLD_REF: ${{ needs.refs.outputs.old }}
+          NEW_REF: ${{ needs.refs.outputs.new }}
+          BENCH_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          key="$RUNNER_TEMP/rig-key"
+          (umask 077 && printf '%s\n' "$RIG_SSH_KEY" > "$key")
+          RIG_KEY="$key" OUT="$PWD/perf-out" bash scripts/bench/conduit/rig.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-perf-rig-${{ github.run_id }}
+          path: perf-out
