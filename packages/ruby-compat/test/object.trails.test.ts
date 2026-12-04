@@ -39,6 +39,7 @@ import {
   CLASS_METHOD_TABLE,
   OBJECT_METHOD_TABLE,
   rbFSend,
+  rbCheckFuncall,
   rbProcCall,
   ENUMERABLE_METHOD_TABLE,
   rbModAttrReader,
@@ -2055,5 +2056,91 @@ describe("rbObjRespondTo method cache", () => {
     expect(rbObjRespondTo(ghost, "boo")).toBe(false);
     answer = true;
     expect(rbObjRespondTo(ghost, "boo")).toBe(true);
+  });
+});
+
+describe("rbFSend reaches what rbObjRespondTo answers", () => {
+  it("dispatches a CLASS_METHOD_TABLE entry on a class", () => {
+    const table = CLASS_METHOD_TABLE as Record<string, (self: unknown, x: string) => string>;
+    table.classProbe = (_self, x) => `probed ${x}`;
+    try {
+      class Klass {}
+      expect(rbObjRespondTo(Klass, "classProbe")).toBe(true);
+      expect(rbFSend(Klass, "classProbe", "x")).toBe("probed x");
+    } finally {
+      delete CLASS_METHOD_TABLE.classProbe;
+    }
+  });
+
+  it("answers an OBJECT_METHOD_TABLE entry on any receiver", () => {
+    expect(rbObjRespondTo(3, "instanceExec")).toBe(true);
+    expect(
+      rbFSend(3, "instanceExec", 2, function (this: number, n: number) {
+        return this + n;
+      }),
+    ).toBe(5);
+  });
+
+  it("sends the core names respond_to? binds on a String and an Array", () => {
+    const sends: [unknown, string, unknown[], unknown][] = [
+      ["posts", "toSym", [], ":posts"],
+      ["posts", "toStr", [], "posts"],
+      ["posts", "isEmpty", [], false],
+      ["posts", "isInclude", ["os"], true],
+      [[1, 2], "toAry", [], [1, 2]],
+      [[1, 2], "isEmpty", [], false],
+      [[1, 2], "isInclude", [2], true],
+      [[1, 2], "get", [1], 2],
+      [new Set([1]), "isInclude", [1], true],
+      [new Set(), "isEmpty", [], true],
+      [new Map(), "isEmpty", [], true],
+      [{}, "isEmpty", [], true],
+      [new Map([[1, 2]]), "isInclude", [1], true],
+      [{ a: 1 }, "isInclude", ["a"], true],
+      [{ a: 1 }, "eachPair", [() => null], { a: 1 }],
+    ];
+    for (const [recv, mid, args, expected] of sends) {
+      expect(rbObjRespondTo(recv, mid)).toBe(true);
+      expect(rbFSend(recv, mid, ...args)).toEqual(expected);
+    }
+  });
+
+  it("sends an is-spelled predicate only when respond_to? answers it", () => {
+    const record = { isValid: () => 7 };
+    expect(rbObjRespondTo(record, "valid?")).toBe(false);
+    expect(() => rbFSend(record, "valid?")).toThrow(NoMethodError);
+    const odd = { isOdd: () => 7 };
+    expect(rbObjRespondTo(odd, "odd?")).toBe(false);
+    expect(() => rbFSend(odd, "odd?")).toThrow(NoMethodError);
+  });
+
+  it("resolves a Map verb the same way through rbFSend and rbCheckFuncall", () => {
+    expect(rbFSend(new Map([[1, 2]]), "delete", 1)).toBe(2);
+    expect(rbCheckFuncall(new Map([[1, 2]]), "delete", 1)).toBe(2);
+  });
+
+  it("finds an Array's own members ahead of Enumerable", () => {
+    expect(rbCheckFuncall([1], "constructor")).toEqual([]);
+  });
+
+  it("raises NoMethodError for a Hash key sent with arguments", () => {
+    expect(() => rbFSend({ a: 5 }, "a", 1)).toThrow(NoMethodError);
+  });
+
+  it("answers an OBJECT_METHOD_TABLE entry added after a cached miss", () => {
+    const widget = new (class Widget {})();
+    expect(rbObjRespondTo(widget, "lateProbe")).toBe(false);
+    (OBJECT_METHOD_TABLE as Record<string, () => string>).lateProbe = () => "late";
+    try {
+      expect(rbObjRespondTo(widget, "lateProbe")).toBe(true);
+    } finally {
+      delete OBJECT_METHOD_TABLE.lateProbe;
+    }
+  });
+
+  it("answers Integer#odd? and #even? as send dispatches them", () => {
+    expect(rbObjRespondTo(3, "isOdd")).toBe(true);
+    expect(rbFSend(3, "isOdd")).toBe(true);
+    expect(rbObjRespondTo(1.5, "isOdd")).toBe(false);
   });
 });

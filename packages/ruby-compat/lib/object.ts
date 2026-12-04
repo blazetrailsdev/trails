@@ -1,11 +1,11 @@
 import { classModule } from "./class-module.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { classpaths, rbClassPath, isModuleObject, TopLevel } from "./classpath.js";
-import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
+import { ARRAY_METHOD_TABLE, aryIncludes, arySlice, each as aryEach } from "./array.js";
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
-import { rbCheckStringType, rbErrorArity, stringValue } from "./string/support.js";
+import { rbCheckStringType, rbErrorArity } from "./string/support.js";
 import { rbPlus } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
@@ -426,16 +426,6 @@ const SPECIAL_CONST_CLASSES: ReadonlySet<unknown> = new Set([
   rbCString,
 ]);
 
-function classSeatMethodTable(recv: unknown): object | null {
-  if (typeof recv === "function") return null;
-  if (recv && typeof recv === "object" && !(recv instanceof Number || recv instanceof Uint8Array)) {
-    return null;
-  }
-  if (isSymbol(recv)) return rbCSymbol.prototype;
-  const klass = rbObjClass(recv);
-  return SPECIAL_CONST_CLASSES.has(klass) ? (klass.prototype as object) : null;
-}
-
 const HASH_CLASS_BODY = Symbol.for("@blazetrails/ruby-compat:HASH_CLASS_BODY");
 
 function reopenedSeatMethod(
@@ -586,22 +576,6 @@ OBJECT_METHOD_TABLE.instanceExec = (self: unknown, ...args: unknown[]): unknown 
  */
 export const ENUMERABLE_METHOD_TABLE: Record<string, (self: never, ...args: never[]) => unknown> =
   Object.create(null);
-
-function enumerableMethod(
-  obj: unknown,
-  mid: string,
-): ((...args: unknown[]) => unknown) | undefined {
-  return Object.hasOwn(ENUMERABLE_METHOD_TABLE, mid) &&
-    (Array.isArray(obj) ||
-      obj instanceof Set ||
-      obj instanceof Map ||
-      isPlainHash(obj) ||
-      (typeof obj === "object" &&
-        obj !== null &&
-        typeof (obj as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function"))
-    ? (ENUMERABLE_METHOD_TABLE[mid] as (...args: unknown[]) => unknown)
-    : undefined;
-}
 
 /**
  * `rb_include_module(rb_cArray, rb_mEnumerable)` (`vendor/ruby/v3.3.11/array.c:8606`):
@@ -782,7 +756,7 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   }
   let bound = entries.bound.get(mid);
   if (bound === undefined) entries.bound.set(mid, (bound = methodBoundp(obj, mid)));
-  return bound;
+  return bound ?? (Object.hasOwn(OBJECT_METHOD_TABLE, mid) || null);
 }
 
 /** @perf 2x — PERMANENT */
@@ -794,7 +768,56 @@ function _ownBound(obj: object, mid: string): boolean | null {
 /** @perf 3.7x — PERMANENT */
 const _boundEntries = new WeakMap<object, { serial: number; bound: Map<string, boolean | null> }>();
 
-type MethodTable = (recv: unknown, mid: string) => boolean | null;
+type MethodEntry = AnyFunction | false | null;
+
+type MethodTable = (recv: unknown, mid: string) => MethodEntry;
+
+const eachEntry = (self: unknown, block?: unknown): unknown =>
+  typeof block === "function"
+    ? (aryEach as AnyFunction)(self, block)
+    : toEnum(self as object, "each");
+
+const HASH_ENTRIES: Record<string, AnyFunction> = {
+  each: eachEntry,
+  eachPair: eachEntry,
+  toHash: (self) => self,
+  store: (self, key, value) => hashAset(self as object, key, value),
+  set: (self, key, value) => hashAset(self as object, key, value),
+  fetch: (self, ...args) => (fetch as AnyFunction)(self, ...args),
+  delete: (self, ...args) => (hashDelete as AnyFunction)(self, ...args),
+  clear: (self) => hashClear(self as object),
+  get: (self, key) => hashAref(self as object, key),
+  isEmpty: (self) =>
+    self instanceof Map ? self.size === 0 : Object.keys(self as object).length === 0,
+  isInclude: (self, key) =>
+    self instanceof Map
+      ? SET_ENTRIES.isInclude(self, key)
+      : hasKey(self as object, key as PropertyKey),
+};
+
+const ARRAY_ENTRIES: Record<string, AnyFunction> = {
+  each: eachEntry,
+  get: (self, ...args) => (arySlice as AnyFunction)(self, ...args),
+  isEmpty: (self) => (self as unknown[]).length === 0,
+  isInclude: aryIncludes as AnyFunction,
+};
+
+const SET_ENTRIES: Record<string, AnyFunction> = {
+  each: eachEntry,
+  isEmpty: (self) => (self as Set<unknown>).size === 0,
+  isInclude: (self, item) => {
+    const set = self as Set<unknown>;
+    if (set.has(item) || item === null || typeof item !== "object") return set.has(item);
+    return [...set.keys()].some((key) => rbEql(key, item));
+  },
+};
+
+const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
+  isInfinite: (self) => (self === Infinity ? 1 : self === -Infinity ? -1 : null),
+  isFinite: (self) => typeof self === "bigint" || Number.isFinite(self),
+  isOdd: (self) => BigInt(self as number | bigint) % 2n !== 0n,
+  isEven: (self) => BigInt(self as number | bigint) % 2n === 0n,
+};
 
 /**
  * The method tables of the core classes whose JS values carry none of their
@@ -804,68 +827,59 @@ type MethodTable = (recv: unknown, mid: string) => boolean | null;
  * (`lib/set.rb:216`), `rb_cNumeric` (`numeric.c:6156`),
  * `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
  * `rb_cProc` (`proc.c:4290`), whose JS `length` and `name` are no Ruby method.
- * Each answers `true` (bound), `false` (undefined) or `null` (not in the table).
+ * Each answers the {@link MethodEntry} its class holds for the name.
  */
-const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
+const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTable>([
   [
     rbCString,
     (recv, mid) =>
-      (typeof recv === "string"
-        ? Object.hasOwn(STRING_METHOD_TABLE, mid) ||
-          mid === "toStr" ||
-          mid === "toSym" ||
-          mid === "get" ||
-          mid === "isEmpty" ||
-          mid === "isInclude"
-        : recv instanceof Uint8Array
-          ? Object.hasOwn(BINARY_METHOD_TABLE, mid)
-          : mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
+      typeof recv === "string" || (recv instanceof String && mid === "actsLikeString")
+        ? Object.hasOwn(STRING_METHOD_TABLE, mid)
+          ? (self: unknown, ...args: unknown[]) =>
+              rbStrSend(self instanceof String ? self.valueOf() : (self as string), mid, ...args)[0]
+          : null
+        : recv instanceof Uint8Array && Object.hasOwn(BINARY_METHOD_TABLE, mid)
+          ? (BINARY_METHOD_TABLE[mid] as AnyFunction)
+          : null,
   ],
   [
     String,
-    (_recv, mid) => (mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
+    (recv, mid) =>
+      mid === "actsLikeString" ? CORE_METHOD_TABLES.get(rbCString)!(recv, mid) : null,
   ],
-  [Uint8Array, (_recv, mid) => Object.hasOwn(BINARY_METHOD_TABLE, mid) || null],
+  [
+    Uint8Array,
+    (_recv, mid) =>
+      Object.hasOwn(BINARY_METHOD_TABLE, mid) ? (BINARY_METHOD_TABLE[mid] as AnyFunction) : null,
+  ],
   [
     Array,
     (_recv, mid) =>
-      mid === "toAry" ||
-      mid === "each" ||
-      mid === "get" ||
-      mid === "isEmpty" ||
-      mid === "isInclude" ||
-      Object.hasOwn(ARRAY_METHOD_TABLE, mid) ||
-      Object.hasOwn(enumerableModule(), mid) ||
-      null,
+      Object.hasOwn(ARRAY_METHOD_TABLE, mid)
+        ? (ARRAY_METHOD_TABLE[mid] as AnyFunction)
+        : Object.hasOwn(ARRAY_ENTRIES, mid)
+          ? ARRAY_ENTRIES[mid]
+          : null,
   ],
-  [
-    Map,
-    (_recv, mid) =>
-      mid === "each" ||
-      mid === "eachPair" ||
-      mid === "toHash" ||
-      mid === "store" ||
-      mid === "set" ||
-      mid === "fetch" ||
-      mid === "delete" ||
-      mid === "clear" ||
-      mid === "get" ||
-      mid === "isEmpty" ||
-      mid === "isInclude" ||
-      null,
-  ],
-  [Set, (_recv, mid) => mid === "each" || mid === "isEmpty" || mid === "isInclude" || null],
+  [Map, (_recv, mid) => (Object.hasOwn(HASH_ENTRIES, mid) ? HASH_ENTRIES[mid] : null)],
+  [Set, (_recv, mid) => (Object.hasOwn(SET_ENTRIES, mid) ? SET_ENTRIES[mid] : null)],
   [
     rbCNumeric,
     (recv, mid) =>
-      ((typeof recv === "number" || typeof recv === "bigint") &&
-        (mid === "isInfinite" || mid === "isFinite")) ||
-      null,
+      (typeof recv === "number" || typeof recv === "bigint") &&
+      Object.hasOwn(NUMERIC_ENTRIES, mid) &&
+      (typeof recv === "bigint" || Number.isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
+        ? NUMERIC_ENTRIES[mid]
+        : null,
   ],
-  [Date, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
-  [rbCTime, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
-  [rbCDate, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
-  [rbCProc, (_recv, mid) => (mid === "length" || mid === "name" ? false : null)],
+  [Date, (recv, mid) => temporalMethod(recv, mid) ?? null],
+  [rbCTime, (recv, mid) => temporalMethod(recv, mid) ?? null],
+  [rbCDate, (recv, mid) => temporalMethod(recv, mid) ?? null],
+  [
+    rbCProc,
+    (_recv, mid) =>
+      mid === "call" ? rbProcCall : mid === "length" || mid === "name" ? false : null,
+  ],
 ]);
 
 /** @perf 10% — PERMANENT */
@@ -884,55 +898,164 @@ function _coreMethodTable(klass: object): MethodTable | null {
 /** @perf 10% — PERMANENT */
 const _resolvedTables = new WeakMap<object, MethodTable | null>();
 
+const CORE_PROTOTYPES: ReadonlySet<unknown> = new Set([
+  String.prototype,
+  Number.prototype,
+  BigInt.prototype,
+  Boolean.prototype,
+  Array.prototype,
+  Map.prototype,
+  Set.prototype,
+  Date.prototype,
+  Uint8Array.prototype,
+  Object.getPrototypeOf(Uint8Array.prototype),
+  Function.prototype,
+  Object.prototype,
+  (globalThis as { Buffer?: { prototype: object } }).Buffer?.prototype,
+]);
+
 /**
- * `rb_method_entry` (`vendor/ruby/v3.3.11/vm_method.c:1229`) as
- * `method_boundp` (`vm_method.c:1788-1818`) reads it: the receiver's class
- * from {@link rbObjClass}, that class's table, then the receiver's
- * prototype chain, then the `Class` / `Module` table and the class seats.
- * Answers `true` for a bound entry, `false` for an undef entry and `null`
- * where there is none.
+ * `rb_method_entry` (`vendor/ruby/v3.3.11/vm_method.c:1229`): the entry the
+ * receiver's ancestry holds for `mid`, which `method_boundp`
+ * (`vm_method.c:1788-1818`) reads for `respond_to?` and `rb_f_send`
+ * (`vm_eval.c:1330`) calls. The walk is the receiver's prototype chain, with
+ * its class's core table read at the core prototype that stands for that
+ * class, then `Enumerable`, the `Class` / `Module` table, the class seats,
+ * `Object`'s table and the reopened seats.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `method_boundp`.
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_method_entry`.
  */
-function methodBoundp(obj: unknown, mid: string): boolean | null {
+function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
+  if (typeof obj === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) {
+    return CORE_METHOD_TABLES.get(rbCString)!(obj, mid);
+  }
   const rbClass = rbObjClass(obj);
-  const found = (CORE_METHOD_TABLES.get(rbClass) ?? _coreMethodTable(rbClass))?.(obj, mid) ?? null;
-  if (found !== null) return found;
-  if (enumerableMethod(obj, mid) !== undefined) return true;
+  const table = CORE_METHOD_TABLES.get(rbClass) ?? _coreMethodTable(rbClass);
+  let tabled = table === null;
   const klass = typeof obj === "function" && rbClass !== rbCProc;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
   for (
-    let o: object | null = Object(obj);
+    let o: object | null =
+      typeof obj === "object" || typeof obj === "function"
+        ? Object(obj)
+        : Object.getPrototypeOf(Object(obj));
     o && !(klass && o === Function.prototype);
     o = Object.getPrototypeOf(o) as object | null
   ) {
+    if (
+      !tabled &&
+      (o === obj ? rbClass === rbCProc : CORE_PROTOTYPES.has(o) || temporalTag(o) !== null)
+    ) {
+      tabled = true;
+      const found = table!(obj, mid);
+      if (found !== null) return found;
+    }
     if (o === Uint8Array.prototype || o === Object.getPrototypeOf(Uint8Array.prototype)) continue;
     const entry = Object.hasOwn(o, mid) ? Object.getOwnPropertyDescriptor(o, mid) : undefined;
     if (UNDEF_HALVES.has(entry?.get as object)) return false;
     if (entry && !isAbsentHalf(entry.get)) {
-      if (!("value" in entry)) return true;
-      return klass ? typeof entry.value === "function" : entry.value !== undefined;
+      if (!("value" in entry)) {
+        const get = entry.get;
+        return (self, ...args) => {
+          if (args.length > 0) rbErrorArity(args.length, 0, 0);
+          return get?.call(self);
+        };
+      }
+      const value: unknown = entry.value;
+      if (typeof value === "function") {
+        return (self, ...args) => (value as AnyFunction).apply(self, args);
+      }
+      if (value === undefined && UNDEF_METHOD_TABLES.has(o)) return false;
+      const reader: AnyFunction = (self, ...args) => {
+        if (args.length > 0 && isPlainHash(self)) {
+          throw new NoMethodError(
+            `undefined method '${mid}' for ${nameErrMesgReceiver(self)}`,
+            mid,
+            args,
+            false,
+            { receiver: self },
+          );
+        }
+        if (args.length > 0) rbErrorArity(args.length, 0, 0);
+        return value;
+      };
+      if (klass || value === undefined) _dataReaders.add(reader);
+      return reader;
     }
     const setter = attr === undefined ? undefined : Object.getOwnPropertyDescriptor(o, attr)?.set;
-    if (setter !== undefined && !isAbsentHalf(setter)) return true;
-    if (
-      writer !== undefined &&
-      typeof Object.getOwnPropertyDescriptor(o, writer)?.value === "function"
-    ) {
-      return true;
+    if (setter !== undefined && !isAbsentHalf(setter)) {
+      return (self, value) => setter.call(self, value);
+    }
+    const set = writer === undefined ? undefined : Object.getOwnPropertyDescriptor(o, writer);
+    if (typeof set?.value === "function") {
+      return (self, ...args) => (set.value as AnyFunction).apply(self, args);
     }
   }
-  if (klass && Object.hasOwn(CLASS_METHOD_TABLE, mid)) return true;
+  if (!tabled) {
+    const found = table!(obj, mid);
+    if (found !== null) return found;
+  }
+  if (Array.isArray(obj) && mid !== "constructor" && Object.hasOwn(enumerableModule(), mid)) {
+    return (self, ...args) =>
+      enumerableModule()[mid].call(
+        { each: (block: (i: unknown) => void) => (self as unknown[]).forEach((i) => block(i)) },
+        ...args,
+      );
+  }
+  if (
+    Object.hasOwn(ENUMERABLE_METHOD_TABLE, mid) &&
+    (Array.isArray(obj) ||
+      obj instanceof Set ||
+      obj instanceof Map ||
+      isPlainHash(obj) ||
+      (typeof obj === "object" &&
+        obj !== null &&
+        typeof (obj as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function"))
+  ) {
+    return ENUMERABLE_METHOD_TABLE[mid] as AnyFunction;
+  }
+  if (klass && Object.hasOwn(CLASS_METHOD_TABLE, mid)) {
+    return CLASS_METHOD_TABLE[mid] as AnyFunction;
+  }
   for (
-    let o = classSeatMethodTable(obj);
+    let o: object | null =
+      typeof obj === "function" ||
+      (typeof obj === "object" &&
+        obj !== null &&
+        !(obj instanceof Number || obj instanceof Uint8Array))
+        ? null
+        : isSymbol(obj)
+          ? rbCSymbol.prototype
+          : SPECIAL_CONST_CLASSES.has(rbClass)
+            ? (rbClass.prototype as object)
+            : null;
     o && o !== Object.prototype;
     o = Object.getPrototypeOf(o) as object | null
   ) {
-    if (typeof Object.getOwnPropertyDescriptor(o, mid)?.value === "function") return true;
+    const value: unknown = Object.getOwnPropertyDescriptor(o, mid)?.value;
+    if (typeof value === "function") {
+      return (self, ...args) => (value as AnyFunction).apply(self, args);
+    }
   }
-  return reopenedSeatMethod(obj, mid) !== undefined ? true : null;
+  if (Object.hasOwn(OBJECT_METHOD_TABLE, mid)) return OBJECT_METHOD_TABLE[mid] as AnyFunction;
+  const seated = reopenedSeatMethod(obj, mid);
+  return seated === undefined ? null : (self, ...args) => seated.apply(self, args);
 }
+
+/**
+ * `method_boundp` (`vendor/ruby/v3.3.11/vm_method.c:1788-1818`): whether
+ * {@link rbMethodEntry} finds a bound entry. Answers `true` for a bound entry,
+ * `false` for an undef entry and `null` where there is none.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `method_boundp`.
+ */
+function methodBoundp(obj: unknown, mid: string): boolean | null {
+  const entry = rbMethodEntry(obj, mid);
+  return entry === null ? null : entry !== false && !_dataReaders.has(entry);
+}
+
+const _dataReaders = new WeakSet<AnyFunction>();
 
 /** @perf 3.7x — PERMANENT */
 function _chainEntry(obj: unknown, name: string): unknown {
@@ -1325,7 +1448,8 @@ export function toS(obj: unknown): string | Uint8Array {
  * and raises `NoMethodError`. `include?` is dispatched for the core receivers
  * {@link basicObjRespondTo} binds it for, when no entry of their own answers
  * (`vendor/ruby/v3.3.11/string.c:12215`, `array.c:8679`, `hash.c:7255`,
- * `lib/set.rb:393`). A Set or Hash looks a member up by `eql?`, so an object a
+ * `lib/set.rb:393`). A Set or Hash looks a member up by `eql?`
+ * (`rb_hash_has_key`, `hash.c:3671`), so an object a
  * JS `has` misses by identity is compared with `rb_eql` against each key.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#send` (`vendor/ruby/v3.3.11/vm_eval.c:1330`).
@@ -1334,6 +1458,9 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
   if (typeof mid === "string") {
     const ary = _aryMethod(recv, mid);
     if (ary !== undefined) return ary(recv, ...args);
+    if (typeof recv === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) {
+      return rbStrSend(recv, mid, ...args)[0];
+    }
   }
   if (args.length === 1 && typeof mid === "string" && typeof recv === "object" && recv !== null) {
     const write = _writerFor(recv, mid);
@@ -1419,121 +1546,21 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
       return relop(rbCmpint(cmp(recv, other), recv, other));
     }
   }
-  if ((typeof recv === "number" || typeof recv === "bigint") && mid === "isInfinite") {
-    return recv === Infinity ? 1 : recv === -Infinity ? -1 : null;
-  }
-  if ((typeof recv === "number" || typeof recv === "bigint") && mid === "isFinite") {
-    return typeof recv === "bigint" || Number.isFinite(recv);
-  }
-  if (
-    (typeof recv === "bigint" || Number.isInteger(recv)) &&
-    (predicate === "isOdd" || predicate === "isEven")
-  ) {
-    return (BigInt(recv as number | bigint) % 2n !== 0n) === (predicate === "isOdd");
-  }
-  const bound = temporalMethod(recv, mid);
-  if (bound !== undefined) return bound(recv, ...argv.slice(1));
-  if (typeof recv === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) {
-    return rbStrSend(recv, mid, ...argv.slice(1))[0];
-  }
-  if (
-    recv instanceof String &&
-    mid === "actsLikeString" &&
-    Object.hasOwn(STRING_METHOD_TABLE, mid)
-  ) {
-    return rbStrSend(recv.valueOf(), mid, ...argv.slice(1))[0];
-  }
-  if (recv instanceof Uint8Array && Object.hasOwn(BINARY_METHOD_TABLE, mid)) {
-    return rbStrSend(recv, mid, ...argv.slice(1))[0];
-  }
-  if (mid === "call" && rbObjIsProc(recv)) return rbProcCall(recv, ...argv.slice(1));
-  const ary = _aryMethod(recv, mid);
-  if (ary !== undefined) return ary(recv, ...argv.slice(1));
+  const entry =
+    rbMethodEntry(recv, mid) ??
+    ((predicate === "isOdd" || predicate === "isEven") && isNumeric(recv)
+      ? CORE_METHOD_TABLES.get(rbCNumeric)!(recv, predicate)
+      : predicate !== mid && Object.hasOwn(OBJECT_METHOD_TABLE, predicate)
+        ? (OBJECT_METHOD_TABLE[predicate] as AnyFunction)
+        : null);
+  if (entry) return entry(recv, ...argv.slice(1));
+
   const obj = Object(recv) as Record<string, unknown>;
-  const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
-  const writer = writerSpelling(attr);
-  for (let o: object | null = obj; o; o = Object.getPrototypeOf(o) as object | null) {
-    const desc = Object.getOwnPropertyDescriptor(o, mid);
-    if (typeof desc?.value === "function")
-      return (desc.value as AnyFunction).apply(recv, argv.slice(1));
-    if (UNDEF_METHOD_TABLES.has(o) && desc && "value" in desc && desc.value === undefined) break;
-    if (UNDEF_HALVES.has(desc?.get as object)) break;
-    if (desc && argc === 0 && !isAbsentHalf(desc.get)) {
-      return desc.get ? desc.get.call(recv) : desc.value;
-    }
-    if (desc?.get && !isAbsentHalf(desc.get)) rbErrorArity(argc, 0, 0);
-    const setter = attr === undefined ? undefined : Object.getOwnPropertyDescriptor(o, attr)?.set;
-    if (setter && !isAbsentHalf(setter)) return setter.call(recv, argv[1]);
-    const set = writer === undefined ? undefined : Object.getOwnPropertyDescriptor(o, writer);
-    if (typeof set?.value === "function")
-      return (set.value as AnyFunction).apply(recv, argv.slice(1));
-  }
-  for (
-    let o = classSeatMethodTable(recv);
-    o && o !== Object.prototype;
-    o = Object.getPrototypeOf(o) as object | null
-  ) {
-    const desc = Object.getOwnPropertyDescriptor(o, mid);
-    if (typeof desc?.value === "function")
-      return (desc.value as AnyFunction).apply(recv, argv.slice(1));
-  }
-  if (
-    typeof recv === "function" &&
-    Object.getOwnPropertyDescriptor(recv, "prototype")?.writable === false &&
-    Object.hasOwn(CLASS_METHOD_TABLE, mid)
-  ) {
-    return (CLASS_METHOD_TABLE[mid] as AnyFunction)(recv, ...argv.slice(1));
-  }
-  if (mid === "isInclude") {
-    if (typeof recv === "string") return recv.includes(stringValue(argv[1]));
-    if (Array.isArray(recv)) return aryIncludes(recv, argv[1]);
-    if (recv instanceof Set || recv instanceof Map) {
-      if (recv.has(argv[1]) || argv[1] === null || typeof argv[1] !== "object") {
-        return recv.has(argv[1]);
-      }
-      return [...recv.keys()].some((key) => rbEql(key, argv[1]));
-    }
-    if (isPlainHash(recv)) return hasKey(recv, argv[1] as PropertyKey);
-    if (recv == null) throw new NoMethodError("undefined method 'include?' for nil", "include?");
-  }
-  if (
-    mid === "each" &&
-    argv[1] == null &&
-    (Array.isArray(recv) || recv instanceof Set || recv instanceof Map || isPlainHash(recv))
-  ) {
-    return toEnum(recv, "each");
-  }
-  if (mid === "each" && typeof argv[1] === "function") {
-    const block = argv[1] as AnyFunction;
-    if (Array.isArray(recv) || recv instanceof Set || recv instanceof Map || isPlainHash(recv)) {
-      return aryEach(recv as object, block);
-    }
-  }
-  if (mid === "toHash" && (recv instanceof Map || isPlainHash(recv))) return recv;
-  if (recv instanceof Map || isPlainHash(recv)) {
-    const hash = recv as object;
-    if (mid === "get") return hashAref(hash, argv[1]);
-    if (mid === "store" || mid === "set") return hashAset(hash, argv[1], argv[2]);
-    if (mid === "fetch") return (fetch as AnyFunction)(hash, ...argv.slice(1));
-    if (mid === "delete") return (hashDelete as AnyFunction)(hash, ...argv.slice(1));
-    if (mid === "clear") return hashClear(hash);
-  }
-  if (Array.isArray(recv) && Object.hasOwn(ARRAY_METHOD_TABLE, mid)) {
-    return (ARRAY_METHOD_TABLE[mid] as AnyFunction)(recv, ...argv.slice(1));
-  }
-  if (Array.isArray(recv) && Object.hasOwn(enumerableModule(), mid)) {
-    const each = (block: (i: unknown) => void): void => recv.forEach((i) => block(i));
-    return enumerableModule()[mid].call({ each }, ...argv.slice(1));
-  }
-  const enumerable = enumerableMethod(recv, mid);
-  if (enumerable !== undefined) return enumerable(recv, ...argv.slice(1));
-  if (Object.hasOwn(OBJECT_METHOD_TABLE, predicate)) {
-    return (OBJECT_METHOD_TABLE[predicate] as AnyFunction)(recv, ...argv.slice(1));
-  }
-  const seated = reopenedSeatMethod(recv, mid);
-  if (seated !== undefined) return seated.apply(recv, argv.slice(1));
   if (typeof obj.methodMissing === "function") {
     return (obj.methodMissing as AnyFunction).call(recv, mid, ...argv.slice(1));
+  }
+  if (mid === "isInclude" && recv == null) {
+    throw new NoMethodError("undefined method 'include?' for nil", "include?");
   }
   const d =
     recv == null
@@ -1631,39 +1658,56 @@ function _methodFor(recv: object, mid: string): AnyFunction | null {
   let method = entries.methods.get(mid);
   if (method === null) return null;
   if (method === undefined) {
-    if (
-      mid === "==" ||
-      mid === "!=" ||
-      mid === "+" ||
-      RELOPS.has(mid) ||
-      mid.endsWith("=") ||
-      recv instanceof Date ||
-      recv instanceof Uint8Array ||
-      recv instanceof rbCDate ||
-      temporalTag(recv) !== null
-    ) {
-      return null;
-    }
-    for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
-      const desc = Object.getOwnPropertyDescriptor(o, mid);
-      if (desc === undefined) continue;
-      if (typeof desc.value !== "function") {
-        const get = desc.get;
-        if (get !== undefined && !isAbsentHalf(get) && !UNDEF_HALVES.has(get)) {
-          entries.methods.set(mid, null);
-          entries.readers.set(mid, get as AnyFunction);
-        }
-        return null;
-      }
-      method = desc.value as AnyFunction;
-      break;
-    }
-    if (method === undefined) return null;
-    entries.methods.set(mid, method);
+    method = _methodMiss(recv, mid, proto, entries);
+    if (method === null) return null;
   }
   return (recv as Record<string, unknown>)[mid] === method && !Object.hasOwn(recv, mid)
     ? method
     : null;
+}
+
+/** @perf 30ns — PERMANENT */
+function _methodMiss(
+  recv: object,
+  mid: string,
+  proto: object,
+  entries: { methods: Map<string, AnyFunction | null>; readers: Map<string, AnyFunction> },
+): AnyFunction | null {
+  let method: AnyFunction | undefined;
+  if (
+    mid === "==" ||
+    mid === "!=" ||
+    mid === "+" ||
+    RELOPS.has(mid) ||
+    mid.endsWith("=") ||
+    recv instanceof Date ||
+    recv instanceof Uint8Array ||
+    recv instanceof rbCDate ||
+    temporalTag(recv) !== null
+  ) {
+    return null;
+  }
+  for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
+    if (CORE_PROTOTYPES.has(o) && (_coreMethodTable(rbObjClass(recv))?.(recv, mid) ?? null)) {
+      entries.methods.set(mid, null);
+      return null;
+    }
+    const desc = Object.getOwnPropertyDescriptor(o, mid);
+    if (desc === undefined) continue;
+    if (typeof desc.value !== "function") {
+      const get = desc.get;
+      if (get !== undefined && !isAbsentHalf(get) && !UNDEF_HALVES.has(get)) {
+        entries.methods.set(mid, null);
+        entries.readers.set(mid, get as AnyFunction);
+      }
+      return null;
+    }
+    method = desc.value as AnyFunction;
+    break;
+  }
+  if (method === undefined) return null;
+  entries.methods.set(mid, method);
+  return method;
 }
 
 /** @perf 240ns — PERMANENT */
