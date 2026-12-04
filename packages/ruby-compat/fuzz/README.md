@@ -61,8 +61,9 @@ names, and `receipt` is `PERMANENT <citation>` (a CLAUDE.md section or a dated
 operator ruling) or `CONVERGEABLE <story-id>`. Any other receipt is refused when
 the spec loads. A mismatching case a predicate matches reports as `permanent`
 and does not fail `run`. A receipt no case matches, or a `CONVERGEABLE` one
-whose story is done, closed or cannot be looked up (`tasks` not on `PATH`), is
-reported as stale, and is added to `$GITHUB_STEP_SUMMARY` in CI.
+whose story is done or closed, is reported as stale, and is added to
+`$GITHUB_STEP_SUMMARY` in CI. Without `tasks` on `PATH` the story check is
+skipped, and one line names the stories it could not check.
 
 `rbSetup` runs Ruby code before the lambda is built, for example
 `require "bigdecimal"`. `count` sets the spec's default number of cases.

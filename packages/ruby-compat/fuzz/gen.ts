@@ -110,7 +110,11 @@ export const gen = {
         opts.edges === false
           ? []
           : edges
-              .filter((v) => BigInt(v) >= BigInt(min) && BigInt(v) <= BigInt(max))
+              .filter(
+                (v) =>
+                  (opts.min === undefined || BigInt(v) >= BigInt(Math.ceil(opts.min))) &&
+                  (opts.max === undefined || BigInt(v) <= BigInt(Math.floor(opts.max))),
+              )
               .map((v) => ({ t: "int", v })),
       sample: (r) => ({ t: "int", v: String(intBetween(r, min, max)) }),
     };

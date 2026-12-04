@@ -176,7 +176,9 @@ function tasksStatus(id: string): string | null {
 }
 
 function asStrings(inspect: string): string {
-  return inspect.replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"');
+  return inspect
+    .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
+    .replace(/(?<![\w":]):([A-Za-z_]\w*[?!=]?)(?=[,\]}=\s]|$)/g, '":$1"');
 }
 
 function asUnicodeEscapes(inspect: string): string {
@@ -224,6 +226,7 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
   const showN = Number(o.show ?? 10);
   let failed = false;
   const staleReceipts: string[] = [];
+  const unknownStories = new Set<string>();
   for (const name of names) {
     const { spec, file } = await loadSpec(name);
     const cases = generateCases(spec.args, Number(o.count ?? spec.count ?? 200), seed);
@@ -296,19 +299,23 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
     for (const [i, { receipt }] of (spec.permanent ?? []).entries()) {
       const id = /^CONVERGEABLE (\S+)$/.exec(receipt)?.[1];
       const status = id ? tasksStatus(id) : undefined;
+      if (status === null) unknownStories.add(id!);
       const stale = !hits.has(i)
         ? "no case matches it"
-        : status === null
-          ? "story status unknown"
-          : status === "done" || status === "closed"
-            ? `story ${status}`
-            : null;
+        : status === "done" || status === "closed"
+          ? `story ${status}`
+          : null;
       if (stale) staleReceipts.push(`${spec.name}: ${receipt} (${stale})`);
     }
     if (statuses.some((s) => !PASSING.has(s))) failed = true;
   }
   db.close();
   for (const line of staleReceipts) console.log(`stale receipt: ${line}`);
+  if (unknownStories.size) {
+    console.log(
+      `CONVERGEABLE story status not checked (no \`tasks\`): ${[...unknownStories].join(", ")}`,
+    );
+  }
   if (staleReceipts.length && process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(
       process.env.GITHUB_STEP_SUMMARY,
