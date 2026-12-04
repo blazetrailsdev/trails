@@ -150,6 +150,7 @@ export function rbSeatSuper(
 export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
 
 const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
+const prependers = new WeakSet<object>();
 
 /**
  * Records `proto` as an includer of the reopenable `mod`, the subclass list
@@ -158,8 +159,9 @@ const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export function _recordReopenableIncluder(mod: object, proto: object): void {
+export function _recordReopenableIncluder(mod: object, proto: object, isPrepend = false): void {
   if (!Object.hasOwn(mod, reopenable)) return;
+  if (isPrepend) prependers.add(proto);
   let includers = reopenableIncluders.get(mod);
   if (!includers) reopenableIncluders.set(mod, (includers = new Set()));
   includers.add(new WeakRef(proto));
@@ -201,7 +203,9 @@ export function _reopenableIncluders(mod: object): object[] {
  * the module's method table (`rb_include_module`,
  * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
  * other than the module's previous copy: a class's own method outranks the
- * module's.
+ * module's. On a class that prepended `mod`, `mid` outranks the class's own,
+ * whose method its `super` reaches, as a prepended module sits before the
+ * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -227,6 +231,22 @@ export function rbModDefineMethod(
   Object.defineProperties(table, descriptors);
   for (const proto of _reopenableIncluders(mod)) {
     const own = Object.getOwnPropertyDescriptor(proto, mid);
+    if (prependers.has(proto) && typeof method === "function") {
+      const wasCopy = typeof own?.value === "function" && own.value === previous?.value;
+      const below = wasCopy
+        ? Reflect.get(proto, superSlotFor(own.value as (...args: never[]) => unknown, mid).slot)
+        : own?.value;
+      const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+      if (typeof below === "function" && below !== method) {
+        const entry = superSlotFor(method as (...args: never[]) => unknown, mid);
+        seats[entry.slot] = { value: below, configurable: true };
+        entry.seats = (entry.seats ?? 0) + 1;
+      } else {
+        rbSeatSuper(Object.getPrototypeOf(proto) as object, mid, method, seats);
+      }
+      Object.defineProperties(proto, seats);
+      continue;
+    }
     if (
       own &&
       (previous === undefined ||

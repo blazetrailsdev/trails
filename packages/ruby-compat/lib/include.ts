@@ -1644,9 +1644,6 @@ function _includeIntoIncluders(mod: object, other: object): void {
         );
       },
     );
-    for (const dep of (other as { _dependencies?: object[] })._dependencies ?? []) {
-      if (!isModuleMethodTablePresent(klass, dep)) rbModAppendFeatures(klass, dep);
-    }
     rbModAppendFeatures(klass, other);
     const seats: PropertyDescriptorMap = {};
     for (const [name, desc] of copied) {
@@ -2471,6 +2468,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};

@@ -3435,12 +3435,22 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
   });
 
-  it("does not record a class that prepends it", () => {
+  it("writes a later define_method over a prepender's own method, with super reaching it", () => {
     const mod = reopened();
-    class Klass {}
+    class Klass {
+      wave(): string {
+        return "own";
+      }
+    }
     prepend(Klass, mod);
-    rbModDefineMethod(mod, "wave", () => "wave");
-    expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
+    rbModDefineMethod(mod, "wave", function wave(this: object): string {
+      return `mod+${rbCallSuper(this, wave) as string}`;
+    });
+    expect(new Klass().wave()).toBe("mod+own");
+    rbModDefineMethod(mod, "wave", function wave(this: object): string {
+      return `again+${rbCallSuper(this, wave) as string}`;
+    });
+    expect(new Klass().wave()).toBe("again+own");
   });
 
   it("keeps the module's accessor over a later included module's member", () => {
