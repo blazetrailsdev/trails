@@ -18,8 +18,6 @@ import {
   assertEqualWithOffsetAndClass,
   assertRaises,
   timeTypesHelpers,
-  type TimeTypesHelper,
-  type TimeTypesOutputHelper,
 } from "./support/test-utils.js";
 
 class BaseTestTimezone extends Timezone {
@@ -96,24 +94,6 @@ class BlockCalled extends StandardError {}
 function assertRaisesPeriodNotFound(time: unknown, block: () => unknown): void {
   const error = assertRaises(PeriodNotFound, block);
   expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an invalid local time.`);
-}
-
-function newYorkPeriods(): [TransitionsTimezonePeriod, TransitionsTimezonePeriod] {
-  const o1 = new TimezoneOffset(-18000, 0, "EST");
-  const o2 = new TimezoneOffset(-18000, 3600, "EDT");
-
-  const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
-  const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
-  const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
-
-  return [new TransitionsTimezonePeriod(t1, t2), new TransitionsTimezonePeriod(t2, t3)];
-}
-
-function outputTime(
-  h: TimeTypesHelper,
-  ...args: Parameters<TimeTypesOutputHelper["outputTime"]>
-): Time | DateTime | Timestamp {
-  return (h as TimeTypesOutputHelper).outputTime(...args) as Time | DateTime | Timestamp;
 }
 
 function strftime(time: unknown, format: string): string {
@@ -202,51 +182,74 @@ describe("TCTimezone", () => {
       new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
       new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
     );
-    const tz = (subSecond: number | Rational = 0) =>
-      new TestTimezone(
-        "Europe/London",
-        null,
-        [period],
-        Timestamp.create(2005, 6, 18, 16, 24, 23, subSecond),
-      );
-
     timeTypesHelpers("unspecified_offset", (h) => {
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2005, 6, 18, 15, 24, 23, 0, "utc"),
-        tz().localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0)),
+        h.outputTime(2005, 6, 18, 15, 24, 23, 0, "utc"),
+        new TestTimezone(
+          "Europe/London",
+          null,
+          [period],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0),
+        ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0)),
       );
     });
 
     timeTypesHelpers("utc", (h) => {
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2005, 6, 18, 15, 24, 23, 0, "utc"),
-        tz().localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, "utc")),
+        h.outputTime(2005, 6, 18, 15, 24, 23, 0, "utc"),
+        new TestTimezone(
+          "Europe/London",
+          null,
+          [period],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0),
+        ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, "utc")),
       );
     });
 
     timeTypesHelpers("offset", (h) => {
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2005, 6, 18, 15, 24, 23, 0, "utc"),
-        tz().localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, 10800)),
+        h.outputTime(2005, 6, 18, 15, 24, 23, 0, "utc"),
+        new TestTimezone(
+          "Europe/London",
+          null,
+          [period],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0),
+        ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, 10800)),
       );
     });
 
     timeTypesHelpers((h) => {
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2005, 6, 18, 15, 24, 23, 0, "utc"),
-        tz().localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, 0)),
+        h.outputTime(2005, 6, 18, 15, 24, 23, 0, "utc"),
+        new TestTimezone(
+          "Europe/London",
+          null,
+          [period],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0),
+        ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, 0, 0)),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2005, 6, 18, 15, 24, 23, new Rational(567, 1000), "utc"),
-        tz(new Rational(567, 1000)).localToUtc(
-          h.time(2005, 6, 18, 16, 24, 23, new Rational(567, 1000)),
-        ),
+        h.outputTime(2005, 6, 18, 15, 24, 23, new Rational(567, 1000), "utc"),
+        new TestTimezone(
+          "Europe/London",
+          null,
+          [period],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, new Rational(567, 1000)),
+        ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, new Rational(567, 1000))),
       );
     });
   });
 
   it("local to utc ambiguous", () => {
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const tt1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const tt2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const tt3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(tt1, tt2);
+    const p2 = new TransitionsTimezonePeriod(tt2, tt3);
 
     timeTypesHelpers((h) => {
       const t1 = h.time(2004, 10, 31, 1, 30, 0);
@@ -285,7 +288,15 @@ describe("TCTimezone", () => {
 
   it("local to utc default dst set true", () => {
     Timezone.defaultDst = true;
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
       const t = h.time(2004, 10, 31, 1, 30, 0);
@@ -297,20 +308,20 @@ describe("TCTimezone", () => {
       );
 
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, true),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, false),
       );
       assertRaisesAmbiguousTime(t, () => tz.localToUtc(t, null));
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, () => {
           throw new BlockCalled("should not be called");
         }),
@@ -320,7 +331,15 @@ describe("TCTimezone", () => {
 
   it("local to utc default dst set false", () => {
     Timezone.defaultDst = false;
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
       const t = h.time(2004, 10, 31, 1, 30, 0);
@@ -332,20 +351,20 @@ describe("TCTimezone", () => {
       );
 
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, false),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, true),
       );
       assertRaisesAmbiguousTime(t, () => tz.localToUtc(t, null));
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, () => {
           throw new BlockCalled("should not be called");
         }),
@@ -354,7 +373,15 @@ describe("TCTimezone", () => {
   });
 
   it("local to utc dst flag resolved", () => {
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
       const t = h.time(2004, 10, 31, 1, 30, 0);
@@ -369,26 +396,34 @@ describe("TCTimezone", () => {
       };
 
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, true),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, false),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, true, notCalled),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, false, notCalled),
       );
     });
   });
 
   it("local to utc dst block called", () => {
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
       const t = h.time(2004, 10, 31, 1, 30, 0);
@@ -408,19 +443,19 @@ describe("TCTimezone", () => {
       );
 
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => periods[0]),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => periods.at(-1)!),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 5, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 5, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => [periods[0]]),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 2004, 10, 31, 6, 30, 0, 0, "utc"),
+        h.outputTime(2004, 10, 31, 6, 30, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => [periods.at(-1)!]),
       );
     });
@@ -463,26 +498,34 @@ describe("TCTimezone", () => {
       );
 
       assertEqualWithOffsetAndClass(
-        outputTime(h, 1915, 8, 4, 22, 16, 0, 0, "utc"),
+        h.outputTime(1915, 8, 4, 22, 16, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => periods[0]),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 1915, 8, 4, 22, 40, 0, 0, "utc"),
+        h.outputTime(1915, 8, 4, 22, 40, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => periods.at(-1)!),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 1915, 8, 4, 22, 16, 0, 0, "utc"),
+        h.outputTime(1915, 8, 4, 22, 16, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => [periods[0]]),
       );
       assertEqualWithOffsetAndClass(
-        outputTime(h, 1915, 8, 4, 22, 40, 0, 0, "utc"),
+        h.outputTime(1915, 8, 4, 22, 40, 0, 0, "utc"),
         tz.localToUtc(t, undefined, (periods) => [periods.at(-1)!]),
       );
     });
   });
 
   it("local to utc block ambiguous", () => {
-    const [p1, p2] = newYorkPeriods();
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
       const t = h.time(2004, 10, 31, 1, 30, 0);

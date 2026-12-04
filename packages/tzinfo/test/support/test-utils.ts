@@ -77,8 +77,8 @@ export abstract class TimeTypesOutputHelper extends TimeTypesHelper {
 
   outputTime(
     ...args: [number, number, number, number, number, number, SubSecond?, UtcOffset?]
-  ): unknown {
-    return this.time(...args);
+  ): Time | DateTime | Timestamp {
+    return this.time(...args) as Time | DateTime | Timestamp;
   }
 }
 
@@ -239,9 +239,12 @@ export class TimeTypesTimeLikeWithOffsetHelper extends TimeTypesBaseTimeLikeHelp
 }
 
 export function timeTypesHelpers(
-  ...args: [...requiredFeatures: Feature[], block: (helper: TimeTypesHelper) => void]
+  ...args: [
+    ...requiredFeatures: Feature[],
+    block: (helper: TimeTypesOutputHelper | TimeTypesBaseTimeLikeHelper) => void,
+  ]
 ): void {
-  const block = args.pop() as (helper: TimeTypesHelper) => void;
+  const block = args.pop() as (helper: TimeTypesOutputHelper | TimeTypesBaseTimeLikeHelper) => void;
   const requiredFeatures = args as Feature[];
   for (const helperClass of [
     TimeTypesTimeHelper,
