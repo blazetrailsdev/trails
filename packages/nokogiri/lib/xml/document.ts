@@ -482,6 +482,7 @@ type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
  * @internal
  * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
  * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+ * @inventedArm xmlUnlinkNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
  */
 function deallocNodeI2(key: number, node: number, doc: number): void {
   const libxml = Nokogiri.LibXml2!;
@@ -496,6 +497,7 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
       break;
     default:
       if (!libxml.XmlTreeCommonStruct.parent(node)) {
+        libxml.xmlUnlinkNode(node);
         libxml.xmlAddChild(doc, node);
       }
   }
