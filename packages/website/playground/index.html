@@ -205,6 +205,16 @@
         </menu>
       </form>
     </dialog>
+    <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-dialog-title">
+      <form method="dialog">
+        <h2 id="confirm-dialog-title"></h2>
+        <p id="confirm-dialog-message"></p>
+        <menu>
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="ok" id="confirm-dialog-ok" class="danger"></button>
+        </menu>
+      </form>
+    </dialog>
     <div id="runtime-holder" hidden></div>
   </body>
 </html>

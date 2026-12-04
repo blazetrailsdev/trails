@@ -61,7 +61,10 @@ const page = await context.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 const mailerRequests = [];
 const infoRequests = [];
+const starterRequests = [];
 context.on("request", (r) => {
+  if (/\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new)-/.test(r.url()))
+    starterRequests.push(r.url());
   if (r.serviceWorker()) return;
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
@@ -521,6 +524,9 @@ try {
     );
   }
 
+  if (starterRequests.length)
+    throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);
+  console.log("the blog loads no other starter's sources");
   await chooseApp("bookshelf");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
@@ -551,8 +557,9 @@ try {
   );
   console.log("db:purge from the console drops the app's tables and keeps its files");
 
-  page.once("dialog", (d) => d.accept());
   await menu("#reset-db");
+  await page.locator("#confirm-dialog-ok").click();
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ state: "hidden" });
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
   await repl("await Post.count()", /^6$/);
@@ -601,8 +608,8 @@ try {
     console.log("a code-only fork keeps the edit and holds a new app's seed rows, ids included");
     await page.locator("#app-list button", { hasText: "Full fork" }).waitFor({ state: "attached" });
 
-    page.once("dialog", (d) => d.accept());
-    await reloading(() => menu("#delete-app"));
+    await menu("#delete-app");
+    await reloading(() => page.locator("#confirm-dialog-ok").click());
     await running();
     await page.locator("#app-list button", { hasText: "Blog" }).waitFor({ state: "attached" });
     if (await page.locator("#app-list button", { hasText: "Code fork" }).count())
@@ -616,8 +623,8 @@ try {
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
       throw new Error("a new app holds the blog's files");
     console.log("New app from the New starter holds one route and one page");
-    page.once("dialog", (d) => d.accept());
-    await reloading(() => menu("#delete-app"));
+    await menu("#delete-app");
+    await reloading(() => page.locator("#confirm-dialog-ok").click());
     await running();
     await see("h1", "Edited posts");
 

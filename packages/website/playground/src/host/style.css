@@ -336,6 +336,15 @@ header nav {
 .modal menu button {
   padding: 0.3rem 0.9rem;
 }
+.modal .danger {
+  background: var(--console-error);
+  border-color: var(--console-error);
+  color: #fff;
+  font-weight: 600;
+}
+#confirm-dialog {
+  width: min(28rem, 95vw);
+}
 #app-dialog {
   width: min(32rem, 95vw);
 }
