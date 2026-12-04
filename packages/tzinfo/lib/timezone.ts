@@ -44,29 +44,6 @@ export class InvalidTimezoneIdentifier extends Error {
   override name = "InvalidTimezoneIdentifier";
 }
 
-function toDate(at: Date | Temporal.Instant | Time): Date {
-  if (at instanceof Date) return at;
-  if (at instanceof Time) return new Date(at.toI() * 1000 + Math.floor(at.nsec / 1_000_000));
-  return new Date(at.epochMilliseconds);
-}
-
-function ignoringOffset(time: Date | Temporal.Instant | Time): Date {
-  if (!(time instanceof Time)) return toDate(time);
-  const date = new Date(
-    Date.UTC(
-      time.year,
-      time.mon - 1,
-      time.day,
-      time.hour,
-      time.min,
-      time.sec,
-      Math.floor(time.nsec / 1_000_000),
-    ),
-  );
-  if (time.year < 100) date.setUTCFullYear(time.year);
-  return date;
-}
-
 const localFormatters = new Map<string, Intl.DateTimeFormat>();
 
 const fixedZoneInfos = new Map<string, { abbreviation: string; utcOffsetSeconds: number } | null>();
@@ -645,26 +622,41 @@ export class Timezone {
   }
 
   localToUtc(
-    time: Time | DateTime | Temporal.PlainDateTime | Temporal.ZonedDateTime,
+    localTime: Time,
+    dst?: boolean | null,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): Time;
+  localToUtc(
+    localTime: DateTime,
+    dst?: boolean | null,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): DateTime;
+  localToUtc(
+    localTime: Timestamp,
+    dst?: boolean | null,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): Timestamp;
+  localToUtc(
+    localTime: unknown,
+    dst?: boolean | null,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): Time | DateTime | Timestamp;
+  localToUtc(
+    localTime: unknown,
     dst: boolean | null = Timezone.defaultDst,
-  ): Time {
-    if (time instanceof DateTime) time = time.toTime();
-    if (time instanceof Temporal.ZonedDateTime) time = time.toPlainDateTime();
-    if (time instanceof Temporal.PlainDateTime)
-      time = Time.utc(
-        time.year,
-        time.month,
-        time.day,
-        time.hour,
-        time.minute,
-        time.second,
-        time.millisecond * 1_000 + time.microsecond + time.nanosecond / 1_000,
-      );
-    const local = Time.at(new Rational(ignoringOffset(time).getTime(), 1000)).getutc();
-    const localMs = toDate(local).getTime();
-    const period = this.periodForLocal(local, dst);
-    const utcNs = BigInt(localMs - period.observedUtcOffset * 1000) * 1_000_000n;
-    return Time.at(new Rational(utcNs + BigInt(time.nsec % 1_000_000), 1_000_000_000n)).getutc();
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): Time | DateTime | Timestamp {
+    if (localTime == null || localTime === false) {
+      throw new ArgumentError("local_time must be specified");
+    }
+
+    return Timestamp.for(localTime, "ignore", (ts) => {
+      const period = block
+        ? this.periodForLocal(ts, dst, (periods) => block(periods))
+        : this.periodForLocal(ts, dst);
+
+      return ts.addAndSetUtcOffset(-period.observedUtcOffset, "utc");
+    });
   }
 
   /** @internal */
