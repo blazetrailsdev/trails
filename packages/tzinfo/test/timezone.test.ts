@@ -1,4 +1,5 @@
-import { Time } from "@blazetrails/date";
+import { DateTime, Time } from "@blazetrails/date";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AmbiguousTime,
@@ -11,7 +12,30 @@ import {
 } from "../lib/index.js";
 import { assertRaises, timeTypesHelpers } from "./support/test-utils.js";
 
-class TestTimezone extends Timezone {
+class BaseTestTimezone extends Timezone {
+  /** @internal */
+  protected timesEqual(t1: unknown, t2: unknown): boolean {
+    if (t1 == null || t2 == null || t1.constructor !== t2.constructor) return false;
+
+    if (!(t1 as Timestamp).equals(t2)) return false;
+
+    if ("utcOffset" in t1) {
+      if ((t1 as Timestamp).utcOffset !== (t2 as Timestamp).utcOffset) return false;
+    } else if ("offset" in t1) {
+      if (!rbEqual((t1 as { offset: unknown }).offset, (t2 as { offset: unknown }).offset)) {
+        return false;
+      }
+    }
+
+    if ("isUtc" in t1) {
+      if ((t1 as Timestamp).isUtc() !== (t2 as Timestamp).isUtc()) return false;
+    }
+
+    return true;
+  }
+}
+
+class TestTimezone extends BaseTestTimezone {
   private _identifier: string;
   private _periodForResult: TimezonePeriod | null;
   private _periodsForLocalResult: TimezonePeriod[];
@@ -35,16 +59,27 @@ class TestTimezone extends Timezone {
   }
 
   override periodFor(time: unknown): TimezonePeriod {
-    if (!this._expected?.equals(time)) throw new Error(`Unexpected time ${time} in period_for`);
+    if (!this.timesEqual(this._expected, time)) {
+      throw new Error(`Unexpected time ${time} in period_for (expecting ${this._expected})`);
+    }
     return this._periodForResult!;
   }
 
   override periodsForLocal(localTime: unknown): TimezonePeriod[] {
-    if (!this._expected?.equals(localTime)) {
-      throw new Error(`Unexpected local_time ${localTime} in periods_for_local`);
+    if (!this.timesEqual(this._expected, localTime)) {
+      throw new Error(
+        `Unexpected local_time ${localTime} in periods_for_local (expecting ${this._expected})`,
+      );
     }
     return [...this._periodsForLocalResult];
   }
+}
+
+function assertRaisesAmbiguousTime(time: Time | DateTime | Timestamp, block: () => unknown): void {
+  const error = assertRaises(AmbiguousTime, block);
+  expect(error.message).toBe(
+    `${Timestamp.for(time, "ignore").strftime("%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`,
+  );
 }
 
 describe("TCTimezone", () => {
@@ -92,7 +127,7 @@ describe("TCTimezone", () => {
       expect(tz.periodForLocal(t)).toEqual(p1);
       expect(tz.periodForLocal(t, true)).toEqual(p1);
       expect(tz.periodForLocal(t, false)).toEqual(p2);
-      assertRaises(AmbiguousTime, () => tz.periodForLocal(t, null));
+      assertRaisesAmbiguousTime(t, () => tz.periodForLocal(t, null));
     });
   });
 
@@ -115,7 +150,7 @@ describe("TCTimezone", () => {
       expect(tz.periodForLocal(t)).toEqual(p2);
       expect(tz.periodForLocal(t, true)).toEqual(p1);
       expect(tz.periodForLocal(t, false)).toEqual(p2);
-      assertRaises(AmbiguousTime, () => tz.periodForLocal(t, null));
+      assertRaisesAmbiguousTime(t, () => tz.periodForLocal(t, null));
     });
   });
 });

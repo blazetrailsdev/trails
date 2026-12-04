@@ -1698,7 +1698,7 @@ class TestExtractor
           literal = operand.is_a?(Array) && operand[0] == :string_literal
           value = eval_loop_expr(operand, bindings)
           next nil if value.nil?
-          next nil if !literal && value.match?(/\A[-+]?\d+(\.\d+)?\z/)
+          next nil if !literal && value.match?(/\A[-+]?(0[xX]\h[\h_]*|0[bB][01_]+|0[oO]?[0-7_]+|\d[\d_]*(\.\d[\d_]*)?([eE][-+]?\d+)?)\z/)
           value
         end
         return operands.all? ? operands.join : nil
