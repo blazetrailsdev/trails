@@ -6,7 +6,7 @@ import {
   TopLevel,
 } from "@blazetrails/activesupport";
 import { expandCacheKey } from "@blazetrails/activesupport/cache";
-import { constSet, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { ControllerLike } from "@blazetrails/actionview";
@@ -31,8 +31,8 @@ interface CacheStore {
 
 export interface ViewContext {
   controller: ControllerLike | null;
-  lookupContext: ConstructorParameters<typeof CollectionRenderer>[0];
-  render(...args: unknown[]): Promise<unknown>;
+  lookupContext: ConstructorParameters<typeof CollectionRenderer>[0] | null;
+  render(...args: unknown[]): unknown;
   combinedFragmentCacheKey?(key: unknown): unknown;
   cacheFragmentName?(key: unknown, options?: Record<string, unknown>): unknown;
 }
@@ -60,12 +60,7 @@ export class JbuilderTemplate extends Jbuilder {
       | [ViewContext, (JbuilderOptions | null)?, ((json: T) => unknown)?]
       | [ViewContext, ((json: T) => unknown)?]
   ): Promise<T> {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (json: T) => unknown) : undefined;
-    const json = rbClassNewInstance<T>(this, ...args);
-
-    if (block) await block(json);
-    return json;
+    return await super.new<T>(...(args as never));
   }
 
   async partialBang(...args: unknown[]): Promise<unknown> {
@@ -177,7 +172,7 @@ export class JbuilderTemplate extends Jbuilder {
 
       if (isPresent(collection)) {
         const results = await new CollectionRenderer(
-          this._context.lookupContext,
+          this._context.lookupContext!,
           options as never,
           (block) => this._scope(block),
         ).renderCollectionWithPartial(
