@@ -777,14 +777,12 @@ body.resizing {
   background: none;
   color: inherit;
   font: 13px var(--mono);
+  border-radius: 4px;
 }
 #generator-list .loading {
   padding: 0.25rem 0.4rem;
   color: var(--muted);
   font-size: 13px;
-}
-#generator-list button {
-  border-radius: 4px;
 }
 #generator-list button:hover {
   background: var(--raised);
