@@ -1947,8 +1947,19 @@ const SYM_PREFIXED_IDENT = /^(?:@@?|\$)[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*$
 const SYM_IDENT = /^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*[?!=]?$/u;
 /** `sym_printable` (`vendor/ruby/v3.3.11/string.c:11614`). */
 function symPrintable(name: string): boolean {
-  for (const ch of name) if (!onigIsInCodeRange(CR_PRINT, ch.codePointAt(0)!)) return false;
+  for (const ch of name) if (!rbEncIsprint(ch.codePointAt(0)!)) return false;
   return true;
+}
+
+/**
+ * `rb_enc_isprint` on a Unicode encoding: `onigenc_unicode_is_code_ctype`
+ * (`vendor/ruby/v3.3.11/enc/unicode.c:182-196`) answers a code below 256 from
+ * `EncUNICODE_ISO_8859_1_CtypeTable` (`:39-72`), whose PRINT bit is set for
+ * U+0085 (`0x0288`, `:56`) though `CR_Print` omits it.
+ */
+function rbEncIsprint(c: number): boolean {
+  if (c < 256) return (c >= 0x20 && c <= 0x7e) || c === 0x85 || c >= 0xa0;
+  return onigIsInCodeRange(CR_PRINT, c);
 }
 
 function strSymnameP(name: string): boolean {

@@ -58,6 +58,18 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(numericPow(2n ** 64n, 0)).toBe(1);
   });
 
+  it("Numeric#** on a negative base rounds cos and sin as glibc does", () => {
+    expect(rbInspect(numericPow(-29, 98.30003790557384))).toBe(
+      "(3.3336969667710555e+143+4.589589479096236e+143i)",
+    );
+    expect(rbInspect(numericPow(-16, -170.79802346415818))).toBe(
+      "(-1.7565983354679815e-206-1.2929843831440558e-206i)",
+    );
+    expect(rbInspect(numericPow(-27, -193.72174725867808))).toBe(
+      "(3.3189803307339677e-278+3.967414247843691e-278i)",
+    );
+  });
+
   it("Integer 0 * -5 is 0, not -0", () => {
     expect(Object.is(numericMul(0, -5), 0)).toBe(true);
   });
@@ -99,6 +111,11 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
 
   it("Symbol#inspect escapes a control character", () => {
     expect(rbInspect(toSym("\x01"))).toBe(':"\\x01"');
+  });
+
+  it("Symbol#inspect leaves U+0085 unquoted", () => {
+    expect(rbInspect(toSym("ݐⶇN\u0085嘯ጭ"))).toBe(":ݐⶇN\u0085嘯ጭ");
+    expect(rbInspect(toSym("a\u0084"))).toBe(':"a\\u0084"');
   });
 
   it("Regexp.escape escapes \\v, \\f and \\r", () => {

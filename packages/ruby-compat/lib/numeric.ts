@@ -1,4 +1,5 @@
 import { warn } from "./kernel-warn.js";
+import { cos, sin } from "./libm.js";
 import { ArgumentError } from "./argument-error.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
@@ -401,8 +402,8 @@ function rbDblComplexNewPolarPi(abs: number, ang: number): unknown {
     if (fi - Math.trunc(fi) !== 0.0) abs = -abs;
     return rbDbl2num(abs);
   } else {
-    const real = abs * Math.cos(Math.PI * ang);
-    const imag = abs * Math.sin(Math.PI * ang);
+    const real = abs * cos(Math.PI * ang);
+    const imag = abs * sin(Math.PI * ang);
     return new Complex(rbDbl2num(real), rbDbl2num(imag));
   }
 }
