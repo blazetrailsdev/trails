@@ -1,3 +1,4 @@
+import { rbModMethodDefined, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, test } from "vitest";
 
 import { include } from "@blazetrails/activesupport";
@@ -40,7 +41,7 @@ describe("Renderers", () => {
     Renderers.add("csv", (value) => `csv:${String(value)}`);
 
     expect(Renderers.RENDERERS.has("csv")).toBe(true);
-    expect(Renderers.isMethodDefined("_render_with_renderer_csv")).toBe(true);
+    expect(Object.hasOwn(Renderers, "_render_with_renderer_csv")).toBe(true);
   });
 
   test("_renderToBodyWithRenderer dispatches to the matching renderer", () => {
@@ -60,7 +61,8 @@ describe("Renderers", () => {
     Renderers.remove("xyz");
 
     expect(Renderers.RENDERERS.has("xyz")).toBe(false);
-    expect(Renderers.isMethodDefined("_render_with_renderer_xyz")).toBe(false);
+    expect(rbModMethodDefined(Renderers, "_render_with_renderer_xyz")).toBe(false);
+    expect(rbObjRespondTo(host, "_render_with_renderer_xyz")).toBe(false);
     expect(host._renderToBodyWithRenderer({ xyz: "v" })).toBeNull();
   });
 });
@@ -78,13 +80,13 @@ describe("ActionController.addRenderer / removeRenderer", () => {
     const block = (value: unknown) => String(value);
     addRenderer(KEY, block);
     expect(Renderers.RENDERERS.has(KEY)).toBe(true);
-    expect(Renderers.instanceMethod(`_render_with_renderer_${KEY}`)!.value).toBe(block);
+    expect((Renderers as Record<string, unknown>)[`_render_with_renderer_${KEY}`]).toBe(block);
   });
 
   it("removeRenderer deregisters via Renderers.remove", () => {
     addRenderer(KEY, () => "");
     removeRenderer(KEY);
     expect(Renderers.RENDERERS.has(KEY)).toBe(false);
-    expect(Renderers.isMethodDefined(`_render_with_renderer_${KEY}`)).toBe(false);
+    expect(rbModMethodDefined(Renderers, `_render_with_renderer_${KEY}`)).toBe(false);
   });
 });
