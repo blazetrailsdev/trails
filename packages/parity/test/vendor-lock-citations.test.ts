@@ -85,11 +85,11 @@ describe("Gemfile.lock citations", () => {
   });
 
   it("flags a requirement cited under the wrong gem, or under none", () => {
-    const text = `// ${RAILS_LOCK}:5 requires rack (>= 3) under rack\n// ${RAILS_LOCK}:5 requires rack (>= 3)\n`;
+    const text = `// ${RAILS_LOCK}:5 requires rack (>= 3) under rack\n// ${RAILS_LOCK}:6 requires rack (>= 3)\n`;
     expect(lockCitationCount(text)).toBe(2);
     expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
       'vendor/sources.ts:1 cites Gemfile.lock:5 for rack (>= 3) under rack; it sits under "rake (13.3.0)"',
-      'vendor/sources.ts:2 cites Gemfile.lock:5 for rack (>= 3) under no gem; it sits under "rake (13.3.0)"',
+      "vendor/sources.ts:2 cites a requirement of rack (>= 3) under no gem",
     ]);
   });
 

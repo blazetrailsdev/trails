@@ -40,19 +40,23 @@ export function unresolvedLockCitations(path: string, text: string, lock: string
       );
       continue;
     }
+    if (verb === "requires" && parent === undefined) {
+      found.push(`${at} cites a requirement of ${gem} (${version}) under no gem`);
+      continue;
+    }
     if (lockLines[Number(cited) - 1] === entry) {
       if (verb === "resolves") continue;
       const owner = ownerOf(Number(cited) - 1);
-      if (parent !== undefined && owner?.startsWith(`    ${parent} (`)) continue;
+      if (owner?.startsWith(`    ${parent} (`)) continue;
       found.push(
-        `${at} cites Gemfile.lock:${cited} for ${gem} (${version}) under ${parent ?? "no gem"}; it sits under "${owner?.trim()}"`,
+        `${at} cites Gemfile.lock:${cited} for ${gem} (${version}) under ${parent}; it sits under "${owner?.trim()}"`,
       );
       continue;
     }
     const actual = lockLines.findIndex((line, i) =>
       verb === "resolves"
         ? line.startsWith(`${indent}${gem} (`)
-        : line === entry && (parent === undefined || ownerOf(i)?.startsWith(`    ${parent} (`)),
+        : line === entry && ownerOf(i)?.startsWith(`    ${parent} (`),
     );
     found.push(
       actual === -1
