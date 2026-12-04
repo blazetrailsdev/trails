@@ -9,6 +9,7 @@ import { expandCacheKey } from "@blazetrails/activesupport/cache";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ControllerLike } from "@blazetrails/actionview";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { CollectionRenderer, EnumerableCompat } from "./collection-renderer.js";
 import { Jbuilder, type JbuilderOptions } from "./jbuilder.js";
@@ -28,19 +29,15 @@ interface CacheStore {
   write(key: string, value: unknown, options?: unknown): Promise<unknown> | unknown;
 }
 
-interface Controller {
-  performCaching: boolean;
-  instrumentFragmentCache<T>(name: string, key: unknown, block: () => T): T;
-}
-
 export interface ViewContext {
-  controller: Controller;
-  lookupContext: ConstructorParameters<typeof CollectionRenderer>[0];
-  render(...args: unknown[]): Promise<unknown>;
+  controller: ControllerLike | null;
+  lookupContext: ConstructorParameters<typeof CollectionRenderer>[0] | null;
+  render(...args: unknown[]): unknown;
   combinedFragmentCacheKey?(key: unknown): unknown;
   cacheFragmentName?(key: unknown, options?: Record<string, unknown>): unknown;
 }
 
+// @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side".
 export class JbuilderTemplate extends Jbuilder {
   static templateLookupOptions: { handlers: string[] } = { handlers: [":jbuilder"] };
 
@@ -57,6 +54,15 @@ export class JbuilderTemplate extends Jbuilder {
     this._cachedRoot = null;
   }
 
+  static override async new<T extends Jbuilder>(
+    this: { prototype: T },
+    ...args:
+      | [ViewContext, (JbuilderOptions | null)?, ((json: T) => unknown)?]
+      | [ViewContext, ((json: T) => unknown)?]
+  ): Promise<T> {
+    return await super.new<T>(...(args as never));
+  }
+
   async partialBang(...args: unknown[]): Promise<unknown> {
     if (args.length === 1 && this._isActiveModel(args[0])) {
       return await this._renderActiveModelPartial(args[0]);
@@ -70,7 +76,7 @@ export class JbuilderTemplate extends Jbuilder {
   async cacheBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const [key = null, options = {}] = args as [unknown?, Record<string, unknown>?];
-    if (this._context.controller.performCaching) {
+    if (this._context.controller!.performCaching) {
       const value = await this._cacheFragmentFor(key, options, () =>
         this._scope(() => block!(this as never)),
       );
@@ -84,7 +90,7 @@ export class JbuilderTemplate extends Jbuilder {
   async cacheRootBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const [key = null, options = {}] = args as [unknown?, Record<string, unknown>?];
-    if (this._context.controller.performCaching) {
+    if (this._context.controller!.performCaching) {
       if (isPresent(this._attributes)) {
         throw new RuntimeError("cache_root! can't be used after JSON structures have been defined");
       }
@@ -166,7 +172,7 @@ export class JbuilderTemplate extends Jbuilder {
 
       if (isPresent(collection)) {
         const results = await new CollectionRenderer(
-          this._context.lookupContext,
+          this._context.lookupContext!,
           options as never,
           (block) => this._scope(block),
         ).renderCollectionWithPartial(
@@ -212,7 +218,7 @@ export class JbuilderTemplate extends Jbuilder {
     key: string,
     options: Record<string, unknown> | null = null,
   ): Promise<unknown> {
-    return await this._context.controller.instrumentFragmentCache("read_fragment", key, () =>
+    return await this._context.controller!.instrumentFragmentCache!("read_fragment", key, () =>
       (TopLevel.Trails!.cache as unknown as CacheStore).read(key, options),
     );
   }
@@ -223,7 +229,7 @@ export class JbuilderTemplate extends Jbuilder {
     options: Record<string, unknown> | null = null,
     block: () => unknown,
   ): Promise<unknown> {
-    return await this._context.controller.instrumentFragmentCache(
+    return await this._context.controller!.instrumentFragmentCache!(
       "write_fragment",
       key,
       async () => {

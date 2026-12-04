@@ -12,8 +12,10 @@ export interface ControllerHelperHost {
   _defaultFormBuilder: unknown;
 }
 
-interface ControllerLike {
+export interface ControllerLike {
   request?: unknown;
+  performCaching?: boolean;
+  instrumentFragmentCache?<T>(name: string, key: unknown, block: () => T): T;
   config?(): { inheritableCopy(): unknown };
   defaultFormBuilder?(): unknown;
   logger?: unknown;
