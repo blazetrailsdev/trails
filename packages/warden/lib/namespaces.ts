@@ -5,10 +5,14 @@ export interface WardenNamespace extends Record<string, unknown> {
   name: string;
   Strategies?: typeof import("./strategies.js").Strategies;
   Mixins?: typeof import("./mixins/common.js").Mixins;
-  Manager?: {
-    serializeIntoSession(...args: unknown[]): unknown;
-    serializeFromSession(...args: unknown[]): unknown;
-  };
+  Config?: typeof import("./config.js").Config;
+  Hooks?: typeof import("./hooks.js").Hooks;
+  SessionSerializer?: typeof import("./session-serializer.js").SessionSerializer;
+  Manager?: typeof import("./manager.js").Manager;
+  Proxy?: typeof import("./proxy.js").Proxy;
+  UserNotSet?: typeof import("./proxy.js").UserNotSet;
+  NotAuthenticated?: typeof import("./warden.js").NotAuthenticated;
+  assetPaths?(): RegExp[];
 }
 
 export const Warden = { name: "Warden" } as WardenNamespace;

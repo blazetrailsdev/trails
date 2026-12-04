@@ -93,11 +93,11 @@ export class Config extends Hash<string, unknown> {
   }
 
   serializeIntoSession(...args: unknown[]): unknown {
-    return Warden.Manager!.serializeIntoSession(...args);
+    return Warden.Manager!.serializeIntoSession(...(args as [never, never?]));
   }
 
   serializeFromSession(...args: unknown[]): unknown {
-    return Warden.Manager!.serializeFromSession(...args);
+    return Warden.Manager!.serializeFromSession(...(args as [never, never?]));
   }
 
   /** @internal */

@@ -1,6 +1,8 @@
 import { Utils } from "@blazetrails/rack";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import type { Errors } from "../errors.js";
 import { Common, type CommonHost } from "../mixins/common.js";
+import type { Proxy } from "../proxy.js";
 import { Strategies } from "../strategies.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -54,8 +56,8 @@ export class Base {
     return this._headers;
   }
 
-  errors(): unknown {
-    return (this.env["warden"] as { errors(): unknown }).errors();
+  errors(): Errors {
+    return (this.env["warden"] as Proxy).errors();
   }
 
   haltBang(): boolean {
