@@ -19,7 +19,7 @@ figures come from. It times a class method and a scope called on a relation,
 once served by the method `GeneratedRelationMethods#generate_method` defined
 and once by the Relation Proxy's miss path (`method_missing`), which a model
 whose `generateRelationMethod` defines nothing always takes. It ends with the
-`/feed` chain of `examples/twelve-dollar-server` (`FeedsController#show`'s
+`/feed` chain of `examples/conduit` (`FeedsController#show`'s
 `Post.withDetails().newestFirst().limit(20)`) and the number of delegated
 calls in it, counted by that model's `generateRelationMethod`, which
 `method_missing` calls once per delegated call.
@@ -27,3 +27,8 @@ calls in it, counted by that model's `generateRelationMethod`, which
 Only the class-method rows separate the two paths: the miss path is about
 1.7 µs slower there. A scope call builds a relation, which costs about 55 µs,
 so the scope and `/feed` rows differ by less than their run-to-run noise.
+
+## conduit
+
+[`conduit/`](conduit/README.md) is the request-path benchmark of `examples/conduit` and the Rails
+app it ports: a k6 load run with plain, CPU-profile and allocation passes.

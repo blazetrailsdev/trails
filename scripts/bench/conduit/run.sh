@@ -2,15 +2,15 @@
 # The slim harness's plain pass (RFC 0241, "Slim profile harness"), scaled to
 # a CI runner. Writes $OUT/record.json plus the raw k6 summary and GC logs.
 #
-#   CHALLENGE_DIR=~/tdsc OUT=/tmp/perf bash bench/run.sh
+#   CHALLENGE_DIR=~/tdsc OUT=/tmp/perf bash scripts/bench/conduit/run.sh
 #
 # Needs: a built trails checkout, the challenge repo with seed/make-seed.sh
 # run, k6, jq, curl, and sudo + systemd-run (falls back to taskset).
 set -euo pipefail
 APP_NAME="${APP:-trails}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-APP="$(dirname "$HERE")"
-TRAILS="$(cd "$APP/../.." && pwd)"
+TRAILS="$(cd "$HERE/../../.." && pwd)"
+APP="$(cd "${APP_DIR:-$TRAILS/examples/conduit}" && pwd)"
 CHALLENGE_DIR="${CHALLENGE_DIR:?set CHALLENGE_DIR to the challenge checkout}"
 OUT="${OUT:-$(mktemp -d)}"
 VUS="${VUS:-200}"

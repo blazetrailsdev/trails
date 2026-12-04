@@ -1,4 +1,4 @@
-// Folds one bench/run.sh pass into a single JSON record for perf/history.jsonl.
+// Folds one scripts/bench/conduit/run.sh pass into a single JSON record for perf/history.jsonl.
 import { readFile, readdir } from "node:fs/promises";
 import { cpus } from "node:os";
 

@@ -18,10 +18,7 @@ const table = (head, body) => {
 };
 const code = (s) => `\`${s.replaceAll("|", "\\|").replaceAll("`", "'")}\``;
 
-lines.push(
-  `# twelve-dollar-server bench: ${record.app ?? "trails"}, ${record.pass ?? "plain"} pass`,
-  "",
-);
+lines.push(`# conduit bench: ${record.app ?? "trails"}, ${record.pass ?? "plain"} pass`, "");
 if (record.thresholds_ok === false) {
   lines.push("**The measured run crossed the challenge's k6 thresholds.**", "");
 }

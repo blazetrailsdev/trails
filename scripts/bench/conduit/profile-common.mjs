@@ -6,7 +6,7 @@ export function shortUrl(url) {
     .replace(/^file:\/\//, "")
     .replace(/.*\/node_modules\/\.pnpm\/[^/]+\/node_modules\//, "nm:")
     .replace(/.*\/packages\/([^/]+)\/(?:dist|lib)\//, "$1/")
-    .replace(/.*\/examples\/twelve-dollar-server\//, "app/");
+    .replace(/.*\/examples\/conduit\//, "app/");
 }
 
 export function frameKey(callFrame) {
