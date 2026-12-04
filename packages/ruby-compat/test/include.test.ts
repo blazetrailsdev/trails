@@ -3469,6 +3469,9 @@ describe("include() of a reopenable module", () => {
 
   it("places a module later included into a prepended module above the prepender", () => {
     const mod = reopened();
+    mod.foo = function foo(this: object): string {
+      return `mod+${rbCallSuper(this, foo) as string}`;
+    };
     class Klass {
       foo(): string {
         return "own";
@@ -3480,19 +3483,26 @@ describe("include() of a reopenable module", () => {
         return `other+${rbCallSuper(this, foo) as string}`;
       },
     });
-    expect(new Klass().foo()).toBe("other+own");
+    expect(new Klass().foo()).toBe("mod+other+own");
   });
 
   it("writes an accessor over a prepender's own accessor", () => {
     const mod = reopened();
     class Klass {
+      written = "";
       get label(): string {
         return "own";
+      }
+      set label(value: string) {
+        this.written = value;
       }
     }
     prepend(Klass, mod);
     rbModDefineMethod(mod, "label", { get: () => "mod" });
-    expect(new Klass().label).toBe("mod");
+    const klass = new Klass();
+    expect(klass.label).toBe("mod");
+    klass.label = "set";
+    expect(klass.written).toBe("set");
   });
 
   it("keeps the module's accessor over a later included module's member", () => {

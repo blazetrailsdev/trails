@@ -257,7 +257,17 @@ export function rbModDefineMethod(
   for (const proto of _reopenableIncluders(mod)) {
     const own = Object.getOwnPropertyDescriptor(proto, mid);
     if (_isReopenablePrepender(mod, proto)) {
-      const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+      const isAccessor = descriptor.get !== undefined || descriptor.set !== undefined;
+      const seats: PropertyDescriptorMap = {
+        [mid]: isAccessor
+          ? {
+              get: descriptor.get ?? own?.get,
+              set: descriptor.set ?? own?.set,
+              configurable: true,
+              enumerable: false,
+            }
+          : { ...descriptor, enumerable: false },
+      };
       for (const half of ["value", "get", "set"] as const) {
         const fn = descriptor[half] as unknown;
         if (typeof fn !== "function") continue;
