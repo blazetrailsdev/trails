@@ -2735,10 +2735,6 @@ class TestExtractor
   PREDICATE_FORMS = { "must_be" => "assert_predicate", "wont_be" => "refute_predicate" }.freeze
   NIL_PREDICATE_FORMS = { "must_be" => "assert_nil", "wont_be" => "refute_nil" }.freeze
 
-  # `assert_operator o1, :pred?, o2` is `assert o1.__send__(op, o2)`
-  # (minitest/lib/minitest/assertions.rb:298-303): a `?` operator is a
-  # predicate call asserted truthy, which the port spells
-  # `expect(o1.pred(o2)).toBeTruthy()`.
   def predicate_operator?(list)
     op = list&.[](1)
     op.is_a?(Array) && op[0] == :symbol_literal && op.flatten.any? { |t| t.is_a?(String) && t.end_with?("?") }
