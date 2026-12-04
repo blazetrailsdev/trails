@@ -132,18 +132,20 @@ function execRecursive<A, R>(
 
 function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = [...(s2 as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
-  return [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]].every((value, i) =>
-    rbEqual(value, values[i]),
-  );
+  const len = (s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT].length;
+  for (let i = 0; i < len; i++) {
+    if (!rbEqual(rstructGet(s, i), rstructGet(s2, i))) return false;
+  }
+  return true;
 }
 
 function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = [...(s2 as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
-  return [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]].every((value, i) =>
-    rbEql(value, values[i]),
-  );
+  const len = (s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT].length;
+  for (let i = 0; i < len; i++) {
+    if (!rbEql(rstructGet(s, i), rstructGet(s2, i))) return false;
+  }
+  return true;
 }
 
 /**
