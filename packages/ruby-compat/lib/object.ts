@@ -1432,7 +1432,8 @@ export function toS(obj: unknown): string | Uint8Array {
  * and raises `NoMethodError`. `include?` is dispatched for the core receivers
  * {@link basicObjRespondTo} binds it for, when no entry of their own answers
  * (`vendor/ruby/v3.3.11/string.c:12215`, `array.c:8679`, `hash.c:7255`,
- * `lib/set.rb:393`). A Set or Hash looks a member up by `eql?`, so an object a
+ * `lib/set.rb:393`). A Set or Hash looks a member up by `eql?`
+ * (`rb_hash_has_key`, `hash.c:3671`), so an object a
  * JS `has` misses by identity is compared with `rb_eql` against each key.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#send` (`vendor/ruby/v3.3.11/vm_eval.c:1330`).
@@ -1531,8 +1532,8 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
   }
   const entry =
     rbMethodEntry(recv, mid) ??
-    (predicate === "isOdd" || predicate === "isEven"
-      ? rbMethodEntry(recv, predicate)
+    ((predicate === "isOdd" || predicate === "isEven") && isNumeric(recv)
+      ? CORE_METHOD_TABLES.get(rbCNumeric)!(recv, predicate)
       : predicate !== mid && Object.hasOwn(OBJECT_METHOD_TABLE, predicate)
         ? (OBJECT_METHOD_TABLE[predicate] as AnyFunction)
         : null);

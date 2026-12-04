@@ -2092,6 +2092,9 @@ describe("rbFSend reaches what rbObjRespondTo answers", () => {
       [[1, 2], "isInclude", [2], true],
       [[1, 2], "get", [1], 2],
       [new Set([1]), "isInclude", [1], true],
+      [new Set(), "isEmpty", [], true],
+      [new Map(), "isEmpty", [], true],
+      [{}, "isEmpty", [], true],
       [new Map([[1, 2]]), "isInclude", [1], true],
       [{ a: 1 }, "isInclude", ["a"], true],
       [{ a: 1 }, "eachPair", [() => null], { a: 1 }],
@@ -2106,12 +2109,14 @@ describe("rbFSend reaches what rbObjRespondTo answers", () => {
     const record = { isValid: () => 7 };
     expect(rbObjRespondTo(record, "valid?")).toBe(false);
     expect(() => rbFSend(record, "valid?")).toThrow(NoMethodError);
+    const odd = { isOdd: () => 7 };
+    expect(rbObjRespondTo(odd, "odd?")).toBe(false);
+    expect(() => rbFSend(odd, "odd?")).toThrow(NoMethodError);
   });
 
   it("resolves a Map verb the same way through rbFSend and rbCheckFuncall", () => {
-    expect(rbFSend(new Map([[1, 2]]), "delete", 1)).toBe(
-      rbCheckFuncall(new Map([[1, 2]]), "delete", 1),
-    );
+    expect(rbFSend(new Map([[1, 2]]), "delete", 1)).toBe(2);
+    expect(rbCheckFuncall(new Map([[1, 2]]), "delete", 1)).toBe(2);
   });
 
   it("finds an Array's own members ahead of Enumerable", () => {
