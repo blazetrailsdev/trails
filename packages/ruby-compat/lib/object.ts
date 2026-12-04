@@ -750,9 +750,9 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   const proto = Object.getPrototypeOf(obj) as object | null;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
+  if (Object.hasOwn(obj, mid)) return _ownBound(obj, mid);
   if (
     proto === null ||
-    Object.hasOwn(obj, mid) ||
     Object.hasOwn(obj, Symbol.toStringTag) ||
     Object.hasOwn(obj, Symbol.iterator) ||
     (attr !== undefined && Object.hasOwn(obj, attr)) ||
@@ -768,6 +768,12 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   let bound = entries.bound.get(mid);
   if (bound === undefined) entries.bound.set(mid, (bound = methodBoundp(obj, mid)));
   return bound;
+}
+
+/** @perf 2x — PERMANENT */
+function _ownBound(obj: object, mid: string): boolean | null {
+  const own = Object.getOwnPropertyDescriptor(obj, mid)!;
+  return "value" in own && own.value !== undefined ? true : methodBoundp(obj, mid);
 }
 
 /** @perf 3.7x — PERMANENT */
@@ -831,6 +837,10 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
           ? Object.hasOwn(BINARY_METHOD_TABLE, mid)
           : mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
   ],
+  [
+    String,
+    (_recv, mid) => (mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
+  ],
   [Uint8Array, binaryTable],
   [
     Array,
@@ -849,6 +859,22 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
   [rbCProc, (_recv, mid) => (mid === "length" || mid === "name" ? false : null)],
 ]);
 
+/** @perf 10% — PERMANENT */
+function _coreMethodTable(klass: object): MethodTable | null {
+  let table = _resolvedTables.get(klass);
+  if (table !== undefined) return table;
+  table = null;
+  for (let k: unknown = klass; table === null && typeof k === "function"; ) {
+    table = CORE_METHOD_TABLES.get(k) ?? null;
+    k = Object.getPrototypeOf(k) as unknown;
+  }
+  _resolvedTables.set(klass, table);
+  return table;
+}
+
+/** @perf 10% — PERMANENT */
+const _resolvedTables = new Map<object, MethodTable | null>();
+
 /**
  * `rb_method_entry` (`vendor/ruby/v3.3.11/vm_method.c:1229`) as
  * `method_boundp` (`vm_method.c:1788-1818`) reads it: the receiver's class
@@ -861,10 +887,8 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
  */
 function methodBoundp(obj: unknown, mid: string): boolean | null {
   const rbClass = rbObjClass(obj);
-  for (let k: unknown = rbClass; typeof k === "function"; k = Object.getPrototypeOf(k)) {
-    const found = CORE_METHOD_TABLES.get(k)?.(obj, mid) ?? null;
-    if (found !== null) return found;
-  }
+  const found = _coreMethodTable(rbClass)?.(obj, mid) ?? null;
+  if (found !== null) return found;
   if (enumerableMethod(obj, mid) !== undefined) return true;
   const klass = typeof obj === "function" && rbClass !== rbCProc;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
