@@ -32,7 +32,7 @@ export class TabSocket {
   static connect(port: MessagePort, url: string, protocols: string[]): void {
     const worker = navigator.serviceWorker?.controller;
     if (!worker) throw new Error("the playground's service worker is not running");
-    worker.postMessage({ type: "sw:socket", url, protocols }, [port]);
+    worker.postMessage({ type: "sw:socket", url, page: location.href, protocols }, [port]);
   }
 
   send(data: string | ArrayBufferLike | ArrayBufferView): void {

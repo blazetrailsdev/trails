@@ -41,6 +41,10 @@ function nodeBuiltinStubs(): Plugin {
   };
 }
 
+const SERVER_ONLY =
+  /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:websocket-driver|ioredis|pg)\//;
+const NO_SERVER_ADAPTER = "\0tab-action-cable-server-adapter";
+
 function tabActionCable(): Plugin {
   const tab: Record<string, string> = {
     "client-socket": resolve("lib/actioncable/client-socket.ts"),
@@ -51,8 +55,22 @@ function tabActionCable(): Plugin {
     enforce: "pre",
     resolveId(id, importer) {
       if (!importer || !/\/actioncable\/(?:dist|lib)\//.test(importer)) return null;
+      if (/^\.\.\/subscription-adapter\/(?:redis|postgresql)\.js$/.test(id))
+        return NO_SERVER_ADAPTER;
       const match = /^\.\/(?:connection\/)?(client-socket|web-socket)\.js$/.exec(id);
       return match ? tab[match[1]] : null;
+    },
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") continue;
+        const found = chunk.moduleIds.find((id) => SERVER_ONLY.test(id));
+        if (found) this.error(`${chunk.fileName} bundles ${found}, which needs a server`);
+      }
+    },
+    load(id) {
+      return id === NO_SERVER_ADAPTER
+        ? `throw new Error("a playground tab runs Action Cable on the async adapter; redis and postgresql need a server");`
+        : null;
     },
   };
 }
@@ -188,9 +206,15 @@ export function runtimeConfig(from = ""): UserConfig {
     esbuild: { keepNames: true },
     build: { target: "esnext", rollupOptions: { preserveEntrySignatures: "strict" } },
     optimizeDeps: {
-      include: ["sql.js", "path-browserify", "@js-temporal/polyfill", "yaml", "buffer"].map(
-        (name) => `${from}${name}`,
-      ),
+      include: [
+        "sql.js",
+        "path-browserify",
+        "@js-temporal/polyfill",
+        "yaml",
+        "buffer",
+        "@rails/actioncable/src",
+        "@hotwired/turbo-rails",
+      ].map((name) => `${from}${name}`),
       exclude: [`${from}@sqlite.org/sqlite-wasm`],
       esbuildOptions: { keepNames: true, target: "esnext" },
     },

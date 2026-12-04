@@ -29,14 +29,19 @@ self.addEventListener("message", (event) => {
   }
 });
 
-async function socket({ url, protocols }, port) {
-  const tab = tabUnder(previewRoot, new URL(url));
+async function socket({ url, page, protocols }, port) {
+  const target = new URL(url);
+  let tab = tabUnder(previewRoot, target);
+  if (!tab) {
+    tab = tabUnder(previewRoot, new URL(page));
+    target.pathname = `${previewRoot}${tab}${target.pathname}`;
+  }
   const client = tab ? await runtimeFor(tab) : null;
   if (!client) {
     port.postMessage({ type: "close", code: 1006, reason: "The trails runtime is not running." });
     return;
   }
-  client.postMessage({ type: "sw:socket", url, protocols }, [port]);
+  client.postMessage({ type: "sw:socket", url: target.href, protocols }, [port]);
 }
 
 async function precache(except) {

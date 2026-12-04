@@ -1247,6 +1247,9 @@ importers:
       '@blazetrails/actionview':
         specifier: workspace:*
         version: link:../actionview
+      '@blazetrails/activejob':
+        specifier: workspace:*
+        version: link:../activejob
       '@blazetrails/activemodel':
         specifier: workspace:*
         version: link:../activemodel
@@ -1271,6 +1274,12 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
+      '@blazetrails/turbo':
+        specifier: workspace:*
+        version: link:../turbo
+      '@hotwired/turbo-rails':
+        specifier: 8.0.23
+        version: 8.0.23
       '@js-temporal/polyfill':
         specifier: ^0.5.1
         version: 0.5.1
@@ -1280,6 +1289,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.0.0
         version: 2.4.0
+      '@rails/actioncable':
+        specifier: 8.0.200
+        version: 8.0.200
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1

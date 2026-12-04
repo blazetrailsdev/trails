@@ -230,6 +230,15 @@ for (const [p, source] of Object.entries(info)) {
   const relative = p.slice(p.indexOf("/templates/"));
   vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
 }
+const engineHelpers = import.meta.glob("../../turbo/lib/app/helpers/**/*-helper.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+for (const [p, source] of Object.entries(engineHelpers)) {
+  const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
+  vfs.write(`${FRAMEWORK_ROOT}/turbo/dist${relative}`, source as string, false);
+}
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
 
@@ -370,6 +379,7 @@ async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port:
       ["connection", "Upgrade"],
       ["upgrade", "websocket"],
       ["sec-websocket-protocol", request.protocols.join(", ")],
+      ["origin", new URL(request.url).origin.replace(/^ws/, "http")],
     ],
     null,
     previewPath,
@@ -432,7 +442,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         for (const [, line] of setCookies) cookies.store(line);
         post({ type: "cookies", cookies: cookies.entries() });
       }
-      respond(port, response.status, response.headers, response.body);
+      respond(port, response.status, response.headers, withCable(response.body));
       logRequest(response.status);
     } catch (e) {
       console.error(e);
@@ -445,6 +455,16 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       logRequest(500);
     }
   });
+}
+
+const CABLE_SCRIPT = `<script type="module" src="${pkgBase}${encodeURIComponent("@blazetrails/browser-runtime/preview-cable.ts")}"></script>`;
+
+function withCable(body: Uint8Array | null): Uint8Array | null {
+  if (!body) return body;
+  const html = new TextDecoder().decode(body);
+  if (!html.includes("<turbo-cable-stream-source")) return body;
+  const at = html.includes("</head>") ? html.indexOf("</head>") : html.length;
+  return new TextEncoder().encode(`${html.slice(0, at)}${CABLE_SCRIPT}${html.slice(at)}`);
 }
 
 function escapeHtml(s: string): string {
