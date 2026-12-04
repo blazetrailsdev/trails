@@ -28,6 +28,7 @@ export type { Readable } from "./readable.js";
 import { Document as Html5Document } from "./html5/document.js";
 import { DocumentFragment as Html5DocumentFragment } from "./html5/document-fragment.js";
 import { Node as Html5Node } from "./html5/node.js";
+import "./html5/builder.js";
 import { NodeSet } from "./xml/node-set.js";
 import "./xml/xpath-context.js";
 import "./xml/xpath/syntax-error.js";

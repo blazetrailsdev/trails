@@ -22,7 +22,7 @@ interface XmlAttr {
 }
 
 interface XmlNode {
-  readonly name: string;
+  readonly name: string | null;
   readonly content: string;
   readonly children: Iterable<XmlNode>;
   readonly attributeNodes: XmlAttr[];
@@ -41,13 +41,13 @@ export const Node = {
   toHash(this: XmlNode, hash: XmlHash = {}): XmlHash {
     const nodeHash: XmlHash = {};
 
-    const existing = hash[this.name];
+    const existing = hash[this.name!];
     if (Array.isArray(existing)) {
       existing.push(nodeHash);
     } else if (typeof existing === "object" && existing !== null) {
-      hash[this.name] = [existing, nodeHash];
+      hash[this.name!] = [existing, nodeHash];
     } else if (existing == null) {
-      hash[this.name] = nodeHash;
+      hash[this.name!] = nodeHash;
     }
 
     for (const c of this.children) {

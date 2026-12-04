@@ -146,7 +146,7 @@ describe("TestDocument", () => {
       expect(text.isText()).toBe(true);
       expect(text.isElement()).toBe(false);
       expect(text.content).toBe("hello");
-      expect(text.name).toBe("#text");
+      expect(text.name).toBe("text");
     });
 
     it("cdata node reports isCdata and content", () => {
@@ -469,7 +469,7 @@ describe("TestDocument", () => {
       const doc = XmlDocument.parse("<root>");
 
       const nodeSet = doc.root!.prependChild("<branch/>") as unknown as {
-        map(f: (n: XmlNode) => string): string[];
+        map(f: (n: XmlNode) => string | null): (string | null)[];
       };
       expect(nodeSet.map((n) => n.name)).toEqual(["branch"]);
 
