@@ -152,6 +152,7 @@ export function exceedances(base: SendCounts, current: SendCounts): Exceedance[]
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
   const i = argv.indexOf("--base");
+  if (i >= 0 && argv[i + 1] === undefined) throw new Error("usage: --base <ref>");
   const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["merge-base", baseBranch, "HEAD"], cwd)).trim();
   const current = await measure(path.join(cwd, SRC));

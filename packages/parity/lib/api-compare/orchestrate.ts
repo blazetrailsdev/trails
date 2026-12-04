@@ -24,8 +24,9 @@
  * so running them sequentially in one process (zero per-step startup) beats
  * spawning three parallel processes that each re-pay the cold start.
  *
- * Args (`--package`, `--public-only`, `--files`, etc.) live on process.argv,
- * which the parity bin sets, and are read directly by compare's main().
+ * Args (`--package`, `--public-only`, `--files`, etc.) are main's `argv`,
+ * handed on to compare's main(); the two manifest builders, which run at
+ * import, read them off process.argv, which the parity bin sets.
  *
  * `API_COMPARE_FORCE=1` forces full regeneration end-to-end (ts-extract and
  * ruby-extract honor it via their own gates; fetch drops its offline
