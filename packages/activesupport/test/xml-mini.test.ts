@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
@@ -154,11 +155,13 @@ describe("ParsingTest", () => {
       "vehemence of any carnal pleasure.\n";
 
     let parser = parsing["base64Binary"];
-    expect(parser(base64)).toBe(expectedBase64.replace(/\n/g, " ").trim());
+    expect(parser(base64)).toEqualRuby(expectedBase64.replace(/\n/g, " ").trim());
     parser("NON BASE64 INPUT");
 
     parser = parsing["binary"];
-    expect(parser(base64, { encoding: "base64" })).toBe(expectedBase64.replace(/\n/g, " ").trim());
+    expect(parser(base64, { encoding: "base64" })).toEqualRuby(
+      expectedBase64.replace(/\n/g, " ").trim(),
+    );
     expect(parser("IGNORED INPUT", {})).toBe("IGNORED INPUT");
   });
 });

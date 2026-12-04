@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { extractBang, sliceBang } from "../../lib/core-ext/hash/slice.js";
 import { RuntimeError } from "../../lib/rexml/document.js";
@@ -1031,7 +1032,7 @@ function hashToXmlTests(engine: string): void {
         caption: "That'll do, pig.",
       });
 
-      expect(((await fromXml(baconXml)) as any)["bacon"]).toEqual(expectedBaconHash);
+      expect(((await fromXml(baconXml)) as any)["bacon"]).toEqualRuby(expectedBaconHash);
     });
 
     it("type trickles through when unknown", async () => {

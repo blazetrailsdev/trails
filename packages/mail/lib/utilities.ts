@@ -5,7 +5,7 @@ import { ConverterNotFoundError } from "@blazetrails/ruby-compat/converter-not-f
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { rbObjDup, constDefined, classModule, extend } from "@blazetrails/ruby-compat/include";
 import { InvalidByteSequenceError } from "@blazetrails/ruby-compat/invalid-byte-sequence-error";
-import { binaryString } from "@blazetrails/ruby-compat/io";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -302,11 +302,12 @@ export class Utilities {
   }
 
   static decodeBase64(str: string | Uint8Array): Uint8Array {
-    if (str instanceof Uint8Array) str = binaryString(str);
-    if (!str.endsWith("=") && str.length % 4 !== 0) {
-      str = str.padEnd((str.length + 3) & ~3, "=");
+    const binary = str instanceof Uint8Array;
+    let text = str instanceof Uint8Array ? binaryString(str) : str;
+    if (!text.endsWith("=") && text.length % 4 !== 0) {
+      text = text.padEnd((text.length + 3) & ~3, "=");
     }
-    return unpack(str, "m")[0] as Uint8Array;
+    return unpack(binary ? binaryBytes(text) : text, "m")[0] as Uint8Array;
   }
 
   static encodeBase64(str: string | Uint8Array): string {

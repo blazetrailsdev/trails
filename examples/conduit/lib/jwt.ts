@@ -20,7 +20,7 @@ function isHash(value: unknown): value is Record<string, unknown> {
 
 function urlDecode(str: string): Buffer {
   try {
-    return Buffer.from(Base64.urlsafeDecode64(str), "latin1");
+    return Buffer.from(Base64.urlsafeDecode64(str));
   } catch (e) {
     if (!(e instanceof ArgumentError) || e.message !== "invalid base64") throw e;
     throw new Base64DecodeError("Invalid base64 encoding");

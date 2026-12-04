@@ -58,7 +58,10 @@ interface Pending {
   compose?: (schemas: unknown[]) => unknown;
 }
 
-type Shape = { type: ts.Type; node: ts.Node } | { members: Map<string, Shape> } | { items: Shape };
+type Shape =
+  | { type: ts.Type; node: ts.Node; keyFormatter?: KeyFormatter }
+  | { members: Map<string, Shape> }
+  | { items: Shape };
 
 const PRINT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
 const SCOPED = ts.TypeFormatFlags.NoTruncation;
@@ -117,6 +120,7 @@ export function openapiDocument(
   const named = new Map<ts.Type, string>();
   const formatted = templates.size > 0 && keyFormatted(program);
   const keyFormatter = formatted ? undefined : globalKeyFormatter(program);
+  const deepFormatKeys = formatted ? false : globalDeepFormatKeys(program);
   if (formatted) {
     warnings.push(
       "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
@@ -432,7 +436,10 @@ export function openapiDocument(
       };
       const shape = formatted
         ? undefined
-        : jbuilderShape(checker, program, view, prefixes, templates, { keyFormatter });
+        : jbuilderShape(checker, program, view, prefixes, templates, {
+            keyFormatter,
+            deepFormatKeys,
+          });
       const leaves: Body[] = [];
       const collect = (at: Shape): boolean => {
         if ("members" in at) return [...at.members.values()].every(collect);
@@ -463,7 +470,12 @@ export function openapiDocument(
           let next = 0;
           const build = (at: Shape): unknown => {
             if ("items" in at) return { type: "array", items: build(at.items) };
-            if (!("members" in at)) return schemas[next++];
+            if (!("members" in at)) {
+              const schema = schemas[next++];
+              return "keyFormatter" in at
+                ? formatKeys(checker, at.type, schema, at.keyFormatter)
+                : schema;
+            }
             const properties = Object.fromEntries(
               [...at.members].map(([key, member]) => [key, build(member)]),
             );
@@ -573,19 +585,21 @@ function jbuilderShape(
   view: string,
   prefixes: readonly string[],
   templates: ReadonlySet<string>,
-  builder: { keyFormatter: KeyFormatter | undefined },
+  builder: { keyFormatter: KeyFormatter | undefined; deepFormatKeys: boolean },
   depth = 0,
 ): Shape | undefined {
   const _key = (key: string): string =>
     builder.keyFormatter ? builder.keyFormatter.format(key) : key;
   const _scope = <T>(yieldBlock: () => T): T => {
-    const parentFormatter = builder.keyFormatter;
+    const [parentFormatter, parentDeepFormatKeys] = [builder.keyFormatter, builder.deepFormatKeys];
     try {
       return yieldBlock();
     } finally {
-      builder.keyFormatter = parentFormatter;
+      [builder.keyFormatter, builder.deepFormatKeys] = [parentFormatter, parentDeepFormatKeys];
     }
   };
+  const _formatKeys = (leaf: { type: ts.Type; node: ts.Node }): Shape =>
+    builder.deepFormatKeys ? { ...leaf, keyFormatter: builder.keyFormatter } : leaf;
   const file = program
     .getSourceFiles()
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
@@ -615,7 +629,7 @@ function jbuilderShape(
       if (!ts.isStringLiteral(key)) return undefined;
       const prop = element.getProperty(key.text);
       if (prop === undefined) return undefined;
-      members.set(_key(key.text), { type: checker.getTypeOfSymbol(prop), node: key });
+      members.set(_key(key.text), _formatKeys({ type: checker.getTypeOfSymbol(prop), node: key }));
     }
     return checker.isArrayType(type) ? { items: { members } } : { members };
   };
@@ -656,6 +670,11 @@ function jbuilderShape(
         builder.keyFormatter = literalKeyFormatter(args);
         if (builder.keyFormatter === undefined) return false;
         continue;
+      } else if (name === "deepFormatKeysBang") {
+        const value = literalDeepFormatKeys(args);
+        if (value === undefined) return false;
+        builder.deepFormatKeys = value;
+        continue;
       } else if (name === "extractBang") {
         const [object, ...keys] = args;
         const found = object && extracted(object, keys);
@@ -680,10 +699,10 @@ function jbuilderShape(
           const type = checker.getNonNullableType(checker.getTypeAtLocation(collection));
           if (!checker.isArrayType(type)) return false;
           shape = {
-            items: {
+            items: _formatKeys({
               type: checker.getTypeArguments(type as ts.TypeReference)[0],
               node: collection,
-            },
+            }),
           };
         } else if (ts.isObjectLiteralExpression(second) && keys.length === 0) {
           const named = second.properties.map((p) => propertyName(p.name));
@@ -708,7 +727,7 @@ function jbuilderShape(
         shape =
           ts.isArrowFunction(value) || ts.isFunctionExpression(value)
             ? block(value)
-            : { type: checker.getTypeAtLocation(value), node: value };
+            : _formatKeys({ type: checker.getTypeAtLocation(value), node: value });
       } else if (args.length === 2) {
         const element = block(args[1]);
         shape = element && { items: element };
@@ -743,13 +762,16 @@ function literalOption(
 function keyFormatted(program: ts.Program): boolean {
   const formats = new Set(["keyFormat", "keyFormatBang", "deepFormatKeys", "deepFormatKeysBang"]);
   let globals = 0;
+  let deepGlobals = 0;
   const literal = (node: ts.CallExpression, receiver: string, name: string): boolean => {
     const callee = node.expression as ts.PropertyAccessExpression;
     return (
       callee.name.text === name &&
       ts.isIdentifier(callee.expression) &&
       callee.expression.text === receiver &&
-      literalKeyFormatter(node.arguments) !== undefined
+      (name.startsWith("deep")
+        ? literalDeepFormatKeys(node.arguments)
+        : literalKeyFormatter(node.arguments)) !== undefined
     );
   };
   const visit = (node: ts.Node): boolean => {
@@ -759,8 +781,13 @@ function keyFormatted(program: ts.Program): boolean {
       formats.has(node.expression.name.text)
     ) {
       if (literal(node, "Jbuilder", "keyFormat")) globals += 1;
-      else if (!literal(node, "json", "keyFormatBang")) return true;
-      if (globals > 1) return true;
+      else if (literal(node, "Jbuilder", "deepFormatKeys")) deepGlobals += 1;
+      else if (
+        !literal(node, "json", "keyFormatBang") &&
+        !literal(node, "json", "deepFormatKeysBang")
+      )
+        return true;
+      if (globals > 1 || deepGlobals > 1) return true;
     }
     return ts.forEachChild(node, visit) === true;
   };
@@ -787,6 +814,93 @@ function globalKeyFormatter(program: ts.Program): KeyFormatter | undefined {
     if (!f.isDeclarationFile && !f.fileName.includes("/node_modules/")) visit(f);
   }
   return found;
+}
+
+function globalDeepFormatKeys(program: ts.Program): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === "Jbuilder" &&
+      node.expression.name.text === "deepFormatKeys"
+    ) {
+      found = literalDeepFormatKeys(node.arguments) ?? false;
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const f of program.getSourceFiles()) {
+    if (!f.isDeclarationFile && !f.fileName.includes("/node_modules/")) visit(f);
+  }
+  return found;
+}
+
+function literalDeepFormatKeys(args: readonly ts.Expression[]): boolean | undefined {
+  const [value] = args;
+  if (args.length > 1) return undefined;
+  if (value === undefined || value.kind === ts.SyntaxKind.TrueKeyword) return true;
+  return value.kind === ts.SyntaxKind.FalseKeyword ? false : undefined;
+}
+
+function formatKeys(
+  checker: ts.TypeChecker,
+  type: ts.Type | undefined,
+  schema: unknown,
+  keyFormatter: KeyFormatter | undefined,
+): unknown {
+  if (schema === null || typeof schema !== "object") return schema;
+  const node = schema as Record<string, unknown>;
+  if (Array.isArray(schema) || node.$ref !== undefined) return schema;
+  const body = type && checker.getNonNullableType(settled(checker, type));
+  if (body && (body.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return schema;
+  const arms = body?.isUnion() ? body.types : undefined;
+  const inner = (at: ts.Type | undefined, value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map((arm) => formatKeys(checker, at, arm, keyFormatter))
+      : formatKeys(checker, at, value, keyFormatter);
+  const _key = (key: string): string => (keyFormatter ? keyFormatter.format(key) : key);
+  const element =
+    body && checker.isArrayType(body)
+      ? checker.getTypeArguments(body as ts.TypeReference)[0]
+      : undefined;
+  const formatted: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "properties") {
+      formatted[key] = Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([k, v]) => {
+          const prop = body && !arms ? body.getProperty(k) : undefined;
+          return [_key(k), inner(prop && checker.getTypeOfSymbol(prop), v)];
+        }),
+      );
+    } else if (key === "required" && Array.isArray(value)) {
+      formatted[key] = value.map((k) => _key(String(k)));
+    } else if ((key === "items" || key === "prefixItems") && Array.isArray(value)) {
+      const members =
+        body && checker.isTupleType(body) ? checker.getTypeArguments(body as ts.TypeReference) : [];
+      formatted[key] = value.map((member, index) => inner(members[index], member));
+    } else if (key === "items") {
+      formatted[key] = inner(element, value);
+    } else if (key === "additionalProperties") {
+      formatted[key] = inner(
+        body && !arms ? checker.getIndexInfosOfType(body)[0]?.type : undefined,
+        value,
+      );
+    } else if (key === "anyOf" || key === "oneOf") {
+      const real = arms?.filter(
+        (arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
+      );
+      formatted[key] = inner(
+        arms === undefined ? body : real?.length === 1 ? real[0] : undefined,
+        value,
+      );
+    } else if (key === "prefixItems" || key === "allOf") {
+      formatted[key] = inner(undefined, value);
+    } else {
+      formatted[key] = value;
+    }
+  }
+  return formatted;
 }
 
 class KeyFormatter {
