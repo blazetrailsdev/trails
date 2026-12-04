@@ -101,8 +101,9 @@ export async function main(argv: readonly string[] = []): Promise<string> {
     else ts.sys.writeFile(file, next);
   }
   if (stale.length > 0) {
-    process.exitCode = 1;
-    return `Stale — run \`pnpm parity:ruby-compat:native-forms\`:\n  ${stale.join("\n  ")}`;
+    throw new Error(
+      `Stale — run \`pnpm parity:ruby-compat:native-forms\`:\n  ${stale.join("\n  ")}`,
+    );
   }
   return "native-form tables match the @nativeForm tags.";
 }
