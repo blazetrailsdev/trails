@@ -341,7 +341,10 @@ export function _dasherize(key: string): string {
 }
 
 /** @internal */
-export function _parseBinary(bin: string, entity: Record<string, string | undefined>): string {
+export function _parseBinary(
+  bin: string,
+  entity: Record<string, string | undefined>,
+): string | Uint8Array {
   switch (entity["encoding"]) {
     case "base64":
       return Base64.decode64(bin);
@@ -357,10 +360,10 @@ export function _parseBinary(bin: string, entity: Record<string, string | undefi
 export function _parseFile(
   file: string,
   entity: Record<string, string | undefined>,
-): StringIO & typeof FileLike {
+): StringIO<Uint8Array> & typeof FileLike {
   const f = new StringIO(Base64.decode64(file));
   Object.defineProperties(f, Object.getOwnPropertyDescriptors(FileLike));
-  const fileLike = f as StringIO & typeof FileLike;
+  const fileLike = f as StringIO<Uint8Array> & typeof FileLike;
   fileLike.originalFilename = entity["name"];
   fileLike.contentType = entity["content_type"];
   return fileLike;

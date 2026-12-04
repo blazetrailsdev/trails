@@ -67,7 +67,7 @@ export class Encryptor {
 
   decrypt(base64Data: string): unknown {
     try {
-      let data: Uint8Array = Buffer.from(Base64.urlsafeDecode64(base64Data), "latin1");
+      let data: Uint8Array = Base64.urlsafeDecode64(base64Data);
 
       let signature: Uint8Array | null = null;
       [signature, data] = sliceBang(data, new Range(-32, -1));

@@ -46,16 +46,19 @@ export function rbEncAssociate(bytes: Uint8Array, enc: Encoding): Uint8Array {
  *
  * @noRailsEquivalent PERMANENT
  */
-export function forceEncoding(string: string, encoding: string | Encoding | null): string;
+export function forceEncoding(
+  string: string,
+  encoding: string | Uint8Array | Encoding | null,
+): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_str_force_encoding` (`vendor/ruby/v3.3.11/string.c:11005`). */
 export function forceEncoding(
   string: string | Uint8Array,
-  encoding: string | Encoding | null,
+  encoding: string | Uint8Array | Encoding | null,
 ): string | Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_str_force_encoding` (`vendor/ruby/v3.3.11/string.c:11005`). */
 export function forceEncoding(
   string: string | Uint8Array,
-  encoding: string | Encoding | null,
+  encoding: string | Uint8Array | Encoding | null,
 ): string | Uint8Array {
   const enc = encoding == null ? null : Encoding.find(encoding);
   if (string instanceof Uint8Array) {
@@ -91,7 +94,7 @@ export function forceEncoding(
  */
 export function isValidEncoding(
   string: string | Uint8Array,
-  encoding: string | Encoding | null,
+  encoding: string | Uint8Array | Encoding | null,
 ): boolean {
   const enc = encoding == null ? null : Encoding.find(encoding);
   if (enc === null || enc.decoderLabel === null) return true;

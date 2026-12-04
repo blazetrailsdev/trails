@@ -62,7 +62,7 @@ export class Cookie extends PersistedSecure {
       override decode(str: string | null): unknown {
         if (!isTruthy(str)) return null;
         try {
-          return RubyCompatJSON.JSON.parse(super.decode(str!) as string);
+          return RubyCompatJSON.JSON.parse(super.decode(str!) as Uint8Array);
         } catch (error) {
           if (!(error instanceof StandardError || error instanceof SyntaxError)) throw error;
           return null;
@@ -78,7 +78,7 @@ export class Cookie extends PersistedSecure {
       override decode(str: string | null): unknown {
         try {
           if (!isTruthy(str)) return null;
-          return RubyCompatJSON.JSON.parse(Zlib.Inflate.inflate(super.decode(str!) as string));
+          return RubyCompatJSON.JSON.parse(Zlib.Inflate.inflate(super.decode(str!) as Uint8Array));
         } catch (error) {
           if (!(error instanceof StandardError || error instanceof SyntaxError)) throw error;
           return null;

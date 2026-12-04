@@ -67,8 +67,23 @@ export async function specCalls(specs: string): Promise<Set<string>> {
       ts.forEachChild(node, visit);
     };
     visit(source);
+    const locals = new Map<string, ts.Node>();
+    for (const stmt of source.statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name) locals.set(stmt.name.text, stmt);
+      if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (ts.isIdentifier(decl.name)) locals.set(decl.name.text, decl);
+        }
+      }
+    }
+    const seen = new Set<ts.Node>();
     const collect = (node: ts.Node): void => {
       if (ts.isIdentifier(node) && imported.has(node.text)) called.add(imported.get(node.text)!);
+      const local = ts.isIdentifier(node) ? locals.get(node.text) : undefined;
+      if (local && !seen.has(local)) {
+        seen.add(local);
+        collect(local);
+      }
       ts.forEachChild(node, collect);
     };
     if (tsBody) collect(tsBody);

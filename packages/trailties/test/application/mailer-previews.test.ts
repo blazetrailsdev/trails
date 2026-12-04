@@ -14,7 +14,6 @@ import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
-import { binaryBytes } from "@blazetrails/ruby-compat/io";
 import { Generation } from "../support/isolation/abstract-unit.js";
 import type { Rack } from "../support/isolation/abstract-unit.js";
 
@@ -59,11 +58,7 @@ class MailerPreviewsTest extends TestCase {
   }
 
   imageFile(name: string, contents: string): Promise<string> {
-    return this.appFile(
-      `public/images/${name}`,
-      binaryBytes(Base64.strictDecode64(contents)),
-      "wb",
-    );
+    return this.appFile(`public/images/${name}`, Base64.strictDecode64(contents), "wb");
   }
 }
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

@@ -1027,8 +1027,8 @@ function hashToXmlTests(engine: string): void {
         price: new BigDecimal("12.50"),
         expires_at: RubyTime.utc(2007, 12, 25, 12, 34, 56),
         notes: "",
-        illustration: "babe.png",
-        caption: "That'll do, pig.",
+        illustration: new TextEncoder().encode("babe.png"),
+        caption: new TextEncoder().encode("That'll do, pig."),
       });
 
       expect(((await fromXml(baconXml)) as any)["bacon"]).toEqual(expectedBaconHash);
