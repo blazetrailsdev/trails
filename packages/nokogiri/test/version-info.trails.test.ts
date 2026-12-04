@@ -2,6 +2,17 @@ import { expect, it } from "vitest";
 import { RUBY_PLATFORM, RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
 import { HTML5, Nokogiri } from "../lib/index.js";
 import { VersionInfo, libxml2Patches, usesLibxml } from "../lib/version/info.js";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+
+it("the LIBXML_* seats were verified against the installed libxml2-wasm", async () => {
+  const pkg = JSON.parse(
+    await getFs().readFile(
+      getPath().resolve(import.meta.dirname, "../node_modules/libxml2-wasm/package.json"),
+      "utf8",
+    ),
+  ) as { version: string };
+  expect(pkg.version).toBe("0.7.2");
+});
 
 it("VersionInfo answers for the libxml2-wasm build", () => {
   const info = VersionInfo.instance();

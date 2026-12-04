@@ -966,7 +966,31 @@ const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
-const extendedOwners = new WeakMap<object, Map<string, object>>();
+const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
+
+const extendedOwners = {
+  get(obj: object): Map<string, object> | undefined {
+    return Object.hasOwn(obj, extendedOwnersKey)
+      ? (obj as Record<symbol, Map<string, object>>)[extendedOwnersKey]
+      : undefined;
+  },
+  has(obj: object): boolean {
+    return Object.hasOwn(obj, extendedOwnersKey);
+  },
+  set(obj: object, defined: Map<string, object>): void {
+    Object.defineProperty(obj, extendedOwnersKey, {
+      value: defined,
+      writable: true,
+      configurable: true,
+    });
+  },
+};
+
+function extendedOwnersOf(obj: object): Map<string, object> {
+  let defined = extendedOwners.get(obj);
+  if (!defined) extendedOwners.set(obj, (defined = new Map()));
+  return defined;
+}
 
 const delegateClass = Symbol.for("@blazetrails/ruby-compat:delegateClass");
 
@@ -2106,7 +2130,10 @@ export function rbObjDup<T>(obj: T): T {
   if (temporalTag(obj) !== null) return obj;
   if (!isClassConstructor(obj)) {
     const proto = Object.getPrototypeOf(obj) as object | null;
-    if (proto === null || !Object.hasOwn(proto, FL_SINGLETON)) {
+    if (
+      (proto === null || !Object.hasOwn(proto, FL_SINGLETON)) &&
+      !Object.hasOwn(obj, includedModulesKey)
+    ) {
       const dup = _plainDataClone(obj);
       if (dup !== null) {
         hiddenIvarsCopy(dup, obj);
@@ -2120,7 +2147,12 @@ export function rbObjDup<T>(obj: T): T {
     ? ((obj as Record<symbol, unknown>)[extendedKeys] as Set<string>)
     : undefined;
   if (!isClassConstructor(obj)) {
-    for (const key of [extendedKeys, includedModulesKey, ...(singletonKeys ?? [])]) {
+    for (const key of [
+      extendedKeys,
+      extendedOwnersKey,
+      includedModulesKey,
+      ...(singletonKeys ?? []),
+    ]) {
       delete descriptors[key];
     }
   }
@@ -2552,18 +2584,19 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
   const installed = trackedKeys(klass, extendedKeys);
-  let defined = extendedOwners.get(klass);
-  if (!defined) extendedOwners.set(klass, (defined = new Map()));
+  let defined: Map<string, object> | undefined;
 
   for (const [key, owner] of owners) {
     const modDesc = Object.getOwnPropertyDescriptor(owner, key);
-    if (!modDesc || /^[A-Z]/.test(key)) continue;
+    if (!modDesc) continue;
+    const initial = key.charCodeAt(0);
+    if (initial >= 65 && initial <= 90) continue;
     if (!modDesc.get && !modDesc.set && typeof modDesc.value !== "function") continue;
     const own = Object.getOwnPropertyDescriptor(klass, key);
     const existing = key === "name" && own?.writable === false ? undefined : own;
     const writer = `${key}=`;
     const getterIsMixin = installed.has(key);
-    const setterIsMixin = installed.has(writer);
+    const setterIsMixin = existing !== undefined && installed.has(writer);
     const modIsAccessor = modDesc.get != null || modDesc.set != null;
     const descriptor: PropertyDescriptor = modIsAccessor
       ? { get: modDesc.get, set: modDesc.set, configurable: true, enumerable: false }
@@ -2571,11 +2604,11 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     if (!existing || getterIsMixin) {
       const seated: PropertyDescriptorMap = {};
       rbSeatSuper(klass, key, modDesc.value, seated);
-      Object.defineProperties(klass, seated);
+      if (Object.getOwnPropertySymbols(seated).length > 0) Object.defineProperties(klass, seated);
     }
     if (!existing) {
       Object.defineProperty(klass, key, descriptor);
-      defined.set(key, owner);
+      (defined ??= extendedOwnersOf(klass)).set(key, owner);
       if (!modIsAccessor || modDesc.get != null) installed.add(key);
       if (modDesc.set != null) installed.add(writer);
       continue;
@@ -2592,18 +2625,21 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       });
       if (takeGetter) {
         installed.add(key);
-        defined.set(key, owner);
+        (defined ??= extendedOwnersOf(klass)).set(key, owner);
       }
       if (takeSetter) installed.add(writer);
     } else if (getterIsMixin && (!existingIsAccessor || existing.set == null || setterIsMixin)) {
       Object.defineProperty(klass, key, descriptor);
-      defined.set(key, owner);
+      (defined ??= extendedOwnersOf(klass)).set(key, owner);
       if (modDesc.set != null) installed.add(writer);
     }
   }
 
   trackIncludedModule(klass, mod);
-  if (typeof klass !== "function") trackIncludedModule(rbObjSingletonClass(klass).prototype, mod);
+  if (typeof klass !== "function") {
+    const proto = Object.getPrototypeOf(klass) as object | null;
+    if (proto !== null && Object.hasOwn(proto, FL_SINGLETON)) trackIncludedModule(proto, mod);
+  }
   if (typeof (mod as ModuleHooks)[extended] === "function") {
     (mod as ModuleHooks)[extended]!(klass);
   }
