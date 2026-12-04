@@ -2,6 +2,7 @@ export const PACKAGE_NAMES = [
   "@blazetrails/actioncable",
   "@blazetrails/actioncable/engine",
   "@blazetrails/actionpack",
+  "@blazetrails/activejob",
   "@blazetrails/actionview",
   "@blazetrails/activemodel",
   "@blazetrails/activerecord",

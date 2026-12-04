@@ -34,7 +34,7 @@ async function socket({ url, page, protocols }, port) {
   let tab = tabUnder(previewRoot, target);
   if (!tab) {
     tab = tabUnder(previewRoot, new URL(page));
-    target.pathname = `${previewRoot}${tab}${target.pathname}`;
+    if (tab) target.pathname = `${previewRoot}${tab}${target.pathname}`;
   }
   const client = tab ? await runtimeFor(tab) : null;
   if (!client) {
@@ -102,7 +102,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const referrer = event.request.referrer ? new URL(event.request.referrer) : null;
-  const from = referrer && referrer.origin === url.origin ? tabUnder(previewRoot, referrer) : null;
+  const bundled = [`${base}assets/`, "/@fs/", "/@id/", "/@vite/", "/node_modules/"].some((p) =>
+    url.pathname.startsWith(p),
+  );
+  const from =
+    referrer && referrer.origin === url.origin && !bundled ? tabUnder(previewRoot, referrer) : null;
   if (from) {
     const moved = new URL(`${previewRoot}${from}${url.pathname}${url.search}`, url.origin);
     event.respondWith(

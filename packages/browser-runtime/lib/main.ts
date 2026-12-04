@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
-import { TAB_PORT } from "./actioncable/client-socket.ts";
+import { TAB_PORT_HEADER, seatPort, unseatPort } from "./websocket-driver.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -235,9 +235,9 @@ const engineHelpers = import.meta.glob("../../turbo/lib/app/helpers/**/*-helper.
   import: "default",
   eager: true,
 });
-for (const [p, source] of Object.entries(engineHelpers)) {
+for (const p of Object.keys(engineHelpers)) {
   const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
-  vfs.write(`${FRAMEWORK_ROOT}/turbo/dist${relative}`, source as string, false);
+  vfs.write(`${FRAMEWORK_ROOT}/turbo/dist${relative}`, "", false);
 }
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
@@ -368,10 +368,9 @@ let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
 async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
-  if (!app) {
-    port.postMessage({ type: "close", code: 1006, reason: "trails is not running" });
-    return;
-  }
+  const refuse = () => port.postMessage({ type: "close", code: 1006, reason: "" });
+  if (!app) return refuse();
+  const id = seatPort(port);
   const env = rackEnv(
     "GET",
     request.url.replace(/^ws/, "http"),
@@ -380,14 +379,20 @@ async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port:
       ["upgrade", "websocket"],
       ["sec-websocket-protocol", request.protocols.join(", ")],
       ["origin", new URL(request.url).origin.replace(/^ws/, "http")],
+      [TAB_PORT_HEADER, id],
     ],
     null,
     previewPath,
   );
   const cookie = cookies.header();
   if (cookie) env.HTTP_COOKIE = cookie;
-  env[TAB_PORT] = port;
-  await app.call(env);
+  try {
+    const [status] = (await app.call(env)) as RackResponse;
+    if (status !== -1 && unseatPort(id)) refuse();
+  } catch (e) {
+    console.error(e);
+    if (unseatPort(id)) refuse();
+  }
 }
 
 async function handle(request: SwRequest, port: MessagePort): Promise<void> {
@@ -442,7 +447,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         for (const [, line] of setCookies) cookies.store(line);
         post({ type: "cookies", cookies: cookies.entries() });
       }
-      respond(port, response.status, response.headers, withCable(response.body));
+      const html = response.headers.some(
+        ([name, value]) => name.toLowerCase() === "content-type" && /^text\/html\b/i.test(value),
+      );
+      const body = html ? withCable(response.body) : response.body;
+      const headers =
+        body === response.body
+          ? response.headers
+          : response.headers.filter(([name]) => name.toLowerCase() !== "content-length");
+      respond(port, response.status, headers, body);
       logRequest(response.status);
     } catch (e) {
       console.error(e);

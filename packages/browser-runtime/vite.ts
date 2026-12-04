@@ -46,10 +46,6 @@ const SERVER_ONLY =
 const NO_SERVER_ADAPTER = "\0tab-action-cable-server-adapter";
 
 function tabActionCable(): Plugin {
-  const tab: Record<string, string> = {
-    "client-socket": resolve("lib/actioncable/client-socket.ts"),
-    "web-socket": resolve("lib/actioncable/web-socket.ts"),
-  };
   return {
     name: "tab-action-cable",
     enforce: "pre",
@@ -57,8 +53,7 @@ function tabActionCable(): Plugin {
       if (!importer || !/\/actioncable\/(?:dist|lib)\//.test(importer)) return null;
       if (/^\.\.\/subscription-adapter\/(?:redis|postgresql)\.js$/.test(id))
         return NO_SERVER_ADAPTER;
-      const match = /^\.\/(?:connection\/)?(client-socket|web-socket)\.js$/.exec(id);
-      return match ? tab[match[1]] : null;
+      return id === "websocket-driver" ? resolve("lib/websocket-driver.ts") : null;
     },
     generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {

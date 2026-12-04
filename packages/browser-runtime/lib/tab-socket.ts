@@ -1,4 +1,4 @@
-import type { TabFrame } from "./actioncable/client-socket.ts";
+import type { TabFrame } from "./websocket-driver.ts";
 
 type Listener = ((event: Event) => unknown) | null;
 
@@ -27,6 +27,7 @@ export class TabSocket {
     this.port = channel.port1;
     this.port.onmessage = (event: MessageEvent<TabFrame>) => this.receive(event.data);
     connect(channel.port2, this.url, [protocols].flat());
+    globalThis.addEventListener?.("pagehide", () => this.goAway(), { once: true });
   }
 
   static connect(port: MessagePort, url: string, protocols: string[]): void {
@@ -49,11 +50,27 @@ export class TabSocket {
     this.port.postMessage({ type: "message", data: payload } satisfies TabFrame);
   }
 
-  close(code = 1000, reason = ""): void {
+  close(code?: number, reason = ""): void {
+    if (code !== undefined && code !== 1000 && !(code >= 3000 && code <= 4999)) {
+      throw new DOMException(
+        `The code must be either 1000, or between 3000 and 4999. ${code} is neither.`,
+        "InvalidAccessError",
+      );
+    }
     if (this.readyState >= TabSocket.CLOSING) return;
+    if (this.readyState === TabSocket.CONNECTING) {
+      this.finish(1006, "");
+      return;
+    }
     this.readyState = TabSocket.CLOSING;
-    this.port.postMessage({ type: "close", code, reason } satisfies TabFrame);
-    this.finish(code, reason);
+    this.port.postMessage({ type: "close", code: code ?? 1005, reason } satisfies TabFrame);
+  }
+
+  private goAway(): void {
+    if (this.readyState >= TabSocket.CLOSING) return;
+    this.port.postMessage({ type: "close", code: 1001, reason: "" } satisfies TabFrame);
+    this.readyState = TabSocket.CLOSED;
+    this.port.close();
   }
 
   private receive(frame: TabFrame): void {
@@ -66,6 +83,13 @@ export class TabSocket {
       if (this.readyState !== TabSocket.OPEN) return;
       this.onmessage?.(new MessageEvent("message", { data: frame.data }));
     } else {
+      if (this.readyState === TabSocket.OPEN) {
+        this.port.postMessage({
+          type: "close",
+          code: frame.code,
+          reason: frame.reason,
+        } satisfies TabFrame);
+      }
       this.finish(frame.code, frame.reason);
     }
   }
@@ -74,6 +98,9 @@ export class TabSocket {
     if (this.readyState === TabSocket.CLOSED) return;
     this.readyState = TabSocket.CLOSED;
     this.port.close();
-    this.onclose?.(new CloseEvent("close", { code, reason, wasClean: code === 1000 }));
+    setTimeout(() => {
+      if (code === 1006) this.onerror?.(new Event("error"));
+      this.onclose?.(new CloseEvent("close", { code, reason, wasClean: code !== 1006 }));
+    });
   }
 }
