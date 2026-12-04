@@ -412,6 +412,7 @@ Object.defineProperty(TextHelper, "_includers", {
    * "A Ruby module is a JS object or a JS class".
    *
    * @internal
+   * @noRailsEquivalent PERMANENT
    */
   value: new Set<WeakRef<object>>(),
 });
