@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 988236,
-      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066)"
+      "value": 1000879,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
     },
     "unpacked": {
-      "value": 4802426,
-      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066)"
+      "value": 4855549,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
     },
     "entries": {
       "value": 639
