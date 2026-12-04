@@ -18,7 +18,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:# Not touched",
         as: "assert_equal",
         reason:
-          "dbs_test.rb:828 writes a Ruby comment as db/schema.rb; db:prepare loads that file into the new test database, and a TypeScript db/schema.ts cannot hold a `#` comment (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
+          "dbs_test.rb:828 asserted as the TS `//` comment (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:schema:cache:dump ignores expired version":

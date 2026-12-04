@@ -235,6 +235,15 @@ function helperCalleeArguments(call: ts.CallExpression): readonly ts.Expression[
  * vendor/minitest/v6.0.0/lib/minitest/assertions.rb:315-316).
  */
 function predicateFormOf(name: string, args: readonly ts.Expression[]): string | null {
+  // `assertOperator(o1, "overlap", o2)` sends a named method, the twin of the
+  // Ruby extractor's `predicate_operator?` (`assert_operator o1, :overlap?, o2`).
+  if (
+    name === "assertOperator" &&
+    args.length === 3 &&
+    ts.isStringLiteralLike(args[1]) &&
+    /^[A-Za-z_$][\w$]*\??$/.test(args[1].text)
+  )
+    return "assertPredicate";
   if (args.length !== 2) return null;
   const nilPred = ts.isStringLiteralLike(args[1]) && args[1].text === "isNil";
   if (name === "mustBe") return nilPred ? "assertNil" : "assertPredicate";
