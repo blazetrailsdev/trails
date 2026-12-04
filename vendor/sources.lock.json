@@ -180,6 +180,10 @@
       "ref": "v1.7.2",
       "sha": "bac36ce7efc155383c6eb34326c0e79d6858a799"
     },
+    "rails_autolink": {
+      "ref": "v1.1.8",
+      "sha": "3d910f1e621e3fe7fd122cbca0a85b9c22c98b58"
+    },
     "rake": {
       "ref": "v13.3.0",
       "sha": "0fdacef47aa9a4140e472b0ce302a2dd09423a75"
