@@ -3,6 +3,7 @@ import { TextHelper } from "@blazetrails/actionview/helpers/text-helper";
 import { sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { contentTag, type TagHelperHost } from "@blazetrails/actionview/helpers/tag-helper";
 import { mailTo } from "@blazetrails/actionview/helpers/url-helper";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 
 export interface AutoLinkOptions {
   link?: "all" | "email-addresses" | "urls" | null;
@@ -15,39 +16,24 @@ type LinkBlock = (text: string) => unknown;
 
 type View = TagHelperHost & ThisParameterType<typeof sanitize> & ThisParameterType<typeof mailTo>;
 
-const AUTO_LINK_RE =
-  /(?:((?:ed2k|ftp|http|https|irc|mailto|news|gopher|nntp|telnet|webcal|xmpp|callto|feed|svn|urn|aim|rsync|tag|ssh|sftp|rtsp|afs|file):)\/\/|www\.\w)[^ \t\r\n\f\v<\u00A0"]+/gi;
-
-const AUTO_LINK_CRE = [/<[^>]+$/m, /^[^>]*>/m, /<a\b.*?>/i, /<\/a>/i];
-
-const AUTO_EMAIL_LOCAL_RE = /[\w.!#$%&'*/=?^`{|}~+-]/;
-const AUTO_EMAIL_RE = new RegExp(
-  `(?<!${AUTO_EMAIL_LOCAL_RE.source})[\\w.!#$%+-]\\.?${AUTO_EMAIL_LOCAL_RE.source}*@[\\w-]+(?:\\.[\\w-]+)+`,
-  "g",
-);
-
-const BRACKETS: Readonly<Record<string, string>> = { "]": "[", ")": "(", "}": "{" };
-
-const WORD_PATTERN = "\\p{L}\\p{M}\\p{Nd}\\p{Pc}";
-
 export function autoLink(
   this: View,
   text: string | SafeBuffer | null | undefined,
   options?: AutoLinkOptions,
   block?: LinkBlock,
-): SafeBuffer | string | undefined;
+): SafeBuffer | string | null;
 export function autoLink(
   this: View,
   text: string | SafeBuffer | null | undefined,
   link?: AutoLinkOptions["link"],
   htmlOptions?: Record<string, unknown> | null,
   block?: LinkBlock,
-): SafeBuffer | string | undefined;
+): SafeBuffer | string | null;
 export function autoLink(
   this: View,
   text: string | SafeBuffer | null | undefined,
   ...args: unknown[]
-): SafeBuffer | string | undefined {
+): SafeBuffer | string | null {
   if (isBlank(text)) return htmlSafe("");
 
   const block = typeof args.at(-1) === "function" ? (args.pop() as LinkBlock) : undefined;
@@ -74,14 +60,14 @@ export function autoLink(
           this,
           autoLinkUrls.call(this, text, options.html!, options, block),
           options.html!,
-          {},
+          undefined,
           block,
         ),
         sanitize,
       );
     case "email-addresses":
       return conditionalHtmlSafe(
-        autoLinkEmailAddresses.call(this, text, options.html!, {}, block),
+        autoLinkEmailAddresses.call(this, text, options.html!, undefined, block),
         sanitize,
       );
     case "urls":
@@ -90,8 +76,23 @@ export function autoLink(
         sanitize,
       );
   }
-  return undefined;
+  return null;
 }
+
+const AUTO_LINK_RE =
+  /(?:((?:ed2k|ftp|http|https|irc|mailto|news|gopher|nntp|telnet|webcal|xmpp|callto|feed|svn|urn|aim|rsync|tag|ssh|sftp|rtsp|afs|file):)\/\/|www\.\w)[^ \t\r\n\f\v<\u00A0"]+/gi;
+
+const AUTO_LINK_CRE = [/<[^>]+$/m, /^[^>]*>/m, /<a\b.*?>/i, /<\/a>/i];
+
+const AUTO_EMAIL_LOCAL_RE = /[\w.!#$%&'*/=?^`{|}~+-]/;
+const AUTO_EMAIL_RE = new RegExp(
+  `(?<!${AUTO_EMAIL_LOCAL_RE.source})[\\w.!#$%+-]\\.?${AUTO_EMAIL_LOCAL_RE.source}*@[\\w-]+(?:\\.[\\w-]+)+`,
+  "g",
+);
+
+const BRACKETS: Readonly<Record<string, string>> = { "]": "[", ")": "(", "}": "{" };
+
+const WORD_PATTERN = "\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}";
 
 /** @internal */
 function autoLinkUrls(
@@ -208,10 +209,16 @@ const methods = {
   conditionalSanitize,
   conditionalHtmlSafe,
 };
-Object.assign(TextHelper, methods);
 const includers = (TextHelper as unknown as { _includers: Set<WeakRef<object>> })._includers;
 for (const ref of includers) {
   const proto = ref.deref();
   if (proto === undefined) includers.delete(ref);
-  else Object.assign(proto, methods);
+  else
+    for (const [name, method] of Object.entries(methods)) {
+      const previous = (TextHelper as Record<string, unknown>)[name];
+      if (!Object.hasOwn(proto, name) || (proto as Record<string, unknown>)[name] === previous)
+        (proto as Record<string, unknown>)[name] = method;
+    }
 }
+Object.assign(TextHelper, methods);
+rbClearMethodCache();
