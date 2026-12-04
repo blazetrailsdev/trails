@@ -472,7 +472,9 @@ export function openapiDocument(
             if ("items" in at) return { type: "array", items: build(at.items) };
             if (!("members" in at)) {
               const schema = schemas[next++];
-              return "keyFormatter" in at ? formatKeys(schema, at.keyFormatter) : schema;
+              return "keyFormatter" in at
+                ? formatKeys(checker, at.type, schema, at.keyFormatter)
+                : schema;
             }
             const properties = Object.fromEntries(
               [...at.members].map(([key, member]) => [key, build(member)]),
@@ -597,9 +599,7 @@ function jbuilderShape(
     }
   };
   const _formatKeys = (leaf: { type: ts.Type; node: ts.Node }): Shape =>
-    builder.deepFormatKeys && !classInstance(checker, leaf.type)
-      ? { ...leaf, keyFormatter: builder.keyFormatter }
-      : leaf;
+    builder.deepFormatKeys ? { ...leaf, keyFormatter: builder.keyFormatter } : leaf;
   const file = program
     .getSourceFiles()
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
@@ -843,35 +843,53 @@ function literalDeepFormatKeys(args: readonly ts.Expression[]): boolean | undefi
   return value.kind === ts.SyntaxKind.FalseKeyword ? false : undefined;
 }
 
-function classInstance(checker: ts.TypeChecker, type: ts.Type): boolean {
-  const body = checker.getNonNullableType(type);
-  if (checker.isArrayType(body)) {
-    return classInstance(checker, checker.getTypeArguments(body as ts.TypeReference)[0]);
-  }
-  return (body.symbol?.flags ?? 0) & ts.SymbolFlags.Class ? true : false;
-}
-
-function formatKeys(schema: unknown, keyFormatter: KeyFormatter | undefined): unknown {
-  if (schema === null || typeof schema !== "object") return schema;
-  if (Array.isArray(schema)) return schema.map((value) => formatKeys(value, keyFormatter));
+function formatKeys(
+  checker: ts.TypeChecker,
+  type: ts.Type | undefined,
+  schema: unknown,
+  keyFormatter: KeyFormatter | undefined,
+  depth = 0,
+): unknown {
+  if (schema === null || typeof schema !== "object" || depth > 8) return schema;
   const node = schema as Record<string, unknown>;
-  if (node.$ref !== undefined) return node;
+  if (Array.isArray(schema) || node.$ref !== undefined) return schema;
+  const body = type && checker.getNonNullableType(settled(checker, type));
+  if (body && (body.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return schema;
+  const arms = body?.isUnion() ? body.types : undefined;
+  const inner = (at: ts.Type | undefined, value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map((arm) => formatKeys(checker, at, arm, keyFormatter, depth + 1))
+      : formatKeys(checker, at, value, keyFormatter, depth + 1);
   const _key = (key: string): string => (keyFormatter ? keyFormatter.format(key) : key);
+  const element =
+    body && checker.isArrayType(body)
+      ? checker.getTypeArguments(body as ts.TypeReference)[0]
+      : undefined;
   const formatted: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
     if (key === "properties") {
       formatted[key] = Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([k, v]) => [
-          _key(k),
-          formatKeys(v, keyFormatter),
-        ]),
+        Object.entries(value as Record<string, unknown>).map(([k, v]) => {
+          const prop = body && !arms ? body.getProperty(k) : undefined;
+          return [_key(k), inner(prop && checker.getTypeOfSymbol(prop), v)];
+        }),
       );
     } else if (key === "required" && Array.isArray(value)) {
       formatted[key] = value.map((k) => _key(String(k)));
-    } else if (
-      ["items", "prefixItems", "anyOf", "oneOf", "allOf", "additionalProperties"].includes(key)
-    ) {
-      formatted[key] = formatKeys(value, keyFormatter);
+    } else if (key === "items") {
+      formatted[key] = inner(element, value);
+    } else if (key === "additionalProperties") {
+      formatted[key] = inner(
+        body && !arms ? checker.getIndexInfosOfType(body)[0]?.type : undefined,
+        value,
+      );
+    } else if (key === "anyOf" || key === "oneOf") {
+      const real = arms?.filter(
+        (arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
+      );
+      formatted[key] = inner(real?.length === 1 ? real[0] : undefined, value);
+    } else if (key === "prefixItems" || key === "allOf") {
+      formatted[key] = inner(undefined, value);
     } else {
       formatted[key] = value;
     }

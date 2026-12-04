@@ -186,6 +186,11 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       },
       required: [some, inner],
     });
+    const money = {
+      type: "object",
+      properties: { amount_cents: { type: "number" } },
+      required: ["amount_cents"],
+    };
     expect(paths["/sprockets"].get.responses["200"]).toEqual({
       description: "200",
       content: {
@@ -200,8 +205,14 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
                 required: ["rawSettings"],
               },
               afterScope: settings("someValue", "innerHash", "deepKey"),
+              priced: {
+                type: "object",
+                properties: { unitPrice: money, extraFee: { type: "number" } },
+                required: ["unitPrice", "extraFee"],
+              },
+              prices: { type: "array", items: money },
             },
-            required: ["settings", "scoped", "afterScope"],
+            required: ["settings", "scoped", "afterScope", "priced", "prices"],
           },
         },
       },
