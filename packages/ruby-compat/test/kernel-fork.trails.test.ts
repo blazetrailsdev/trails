@@ -1,4 +1,6 @@
+import cluster from "node:cluster";
 import { describe, expect, it } from "vitest";
+import { getChildProcess } from "../lib/child-process-adapter.js";
 import { Errno, IO, Process, rbFFork } from "../lib/index.js";
 
 const entry = `${import.meta.dirname}/fixtures/fork-child.mjs`;
@@ -36,5 +38,10 @@ describe("Kernel#fork", () => {
     expect(status.isExited()).toBe(false);
     expect(status.isSignaled()).toBe(true);
     expect(status.termsig()).toEqual(9);
+  });
+
+  it("has cluster workers accept on the inherited listening socket", () => {
+    getChildProcess();
+    expect(cluster.schedulingPolicy).toBe(cluster.SCHED_NONE);
   });
 });

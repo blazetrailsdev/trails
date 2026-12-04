@@ -282,7 +282,6 @@ type NodeCluster = {
 function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter {
   return {
     clusterFork(entry, env, listening, exit, message) {
-      cluster!.schedulingPolicy = cluster!.SCHED_NONE;
       cluster!.setupPrimary({ exec: entry, args: [] });
       const worker = cluster!.fork(env);
       const pid = worker.process.pid!;
@@ -532,10 +531,9 @@ function tryAutoRegisterNode(): boolean {
     }
     const req = syncBuiltinLoader();
     if (!req) return false;
-    registry.set(
-      "node",
-      wrap(req("node:child_process") as NodeChildProcess, req("node:cluster") as NodeCluster),
-    );
+    const cluster = req("node:cluster") as NodeCluster;
+    if (processEnv.NODE_CLUSTER_SCHED_POLICY == null) cluster.schedulingPolicy = cluster.SCHED_NONE;
+    registry.set("node", wrap(req("node:child_process") as NodeChildProcess, cluster));
     return true;
   } catch {
     return false;

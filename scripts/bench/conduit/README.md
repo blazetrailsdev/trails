@@ -53,23 +53,28 @@ to one CPU, CPU read from `/proc/<pid>/stat` per process, memory from `process.m
 `v8.getHeapSpaceStatistics()` and `/proc/self/status` on `SIGUSR2` after a forced full GC. Figures
 are one run each; treat CPU as good to about ±3%.
 
-**One worker's RSS** (single mode, 1,000 keep-alive connections, `--max-semi-space-size=32`):
+**One worker's RSS** (single mode, `--max-semi-space-size=32`, after a forced full GC; this host's
+hard descriptor limit is 4,096, so 3,900 keep-alive sockets stand in for 4,000 users):
 
-| Contributor                                         | MB   |
-| --------------------------------------------------- | ---- |
-| Peak RSS (`VmHWM`)                                  | ~700 |
-| Live JS heap after a full GC (`heapUsed`)           | 103  |
-| JS heap used before that GC                         | 434  |
-| `old_space` reserved                                | 181  |
-| `new_space` reserved (two semi-spaces)              | 64   |
-| code + trusted + large-object spaces                | 35   |
-| `external` / `arrayBuffers`                         | 11/2 |
-| file-backed RSS (`RssFile`, mmap'd db + binaries)   | 72   |
-| SQLite page cache: one connection, `cache_size` cap | ≤64  |
+| Contributor                          | 1,000 sockets | 3,900 sockets | Disposition                                                    |
+| ------------------------------------ | ------------- | ------------- | -------------------------------------------------------------- |
+| Peak RSS (`VmHWM`)                   | 704           | 954           |                                                                |
+| Anonymous RSS (`RssAnon`)            | 622           | 905           |                                                                |
+| `heapTotal`                          | 280           | 264           |                                                                |
+| `heapUsed` before the GC             | 434           | 474           | old-space garbage: `conduit-worker-old-space-garbage-headroom` |
+| `heapUsed` after the GC (live heap)  | 103           | 103           | the application's loaded code and objects; flat with sockets   |
+| `old_space` / `new_space` reserved   | 181 / 64      | 167 / 64      | new space reduced from 128 by the semi-space change below      |
+| code + trusted + large-object spaces | 35            | 34            |                                                                |
+| `external` / `arrayBuffers`          | 11 / 2        | 11 / 2        |                                                                |
+| Anonymous RSS outside `heapTotal`    | ~340          | ~640          | `conduit-worker-anonymous-rss-outside-v8-heap`                 |
+| File-backed RSS (`RssFile`)          | 72            | 72            | mmap'd db and binaries: shared, reclaimable, not anonymous     |
+| SQLite page cache (one connection)   | ≤40           | ≤40           | `conduit-sqlite-page-cache-size-measured`                      |
 
-The live heap is about 100 MB. The rest is V8 letting garbage accumulate in old space between major
-GCs, the new-space reservation, and anonymous native memory outside the V8 heap (RSS not returned
-after the GC shrinks the heap, malloc, socket buffers) that these counters do not separate.
+The anonymous memory outside the V8 heap grows by about 100 KB per open socket (622 to 905 MB from
+1,000 to 3,900 sockets, with the heap flat), so at 4,000 users it is the largest contributor.
+better-sqlite3 exposes no `sqlite3_db_status`, so the page cache's used size is bounded by the 40 MB
+database here and by the 64 MiB `cache_size` cap on the challenge seed. An A/B with
+`cache_size: -2000` at 3,900 sockets was inside run-to-run noise.
 
 **`--max-semi-space-size`** (single mode, keep-alive):
 
@@ -92,6 +97,16 @@ accepted every connection and passed it to the worker over IPC:
 | cluster, 1 worker, NONE | 0 us   | 1,433 us | 1,433 us |
 | single (same boot)      | –      | 1,428 us | 1,428 us |
 
-`rbClusterFork` now sets `SCHED_NONE`, so workers accept on the shared listening socket, as a Ruby
-`fork` child accepts on the descriptor it inherited. Four workers on four CPUs stayed balanced:
-421–424 us per request each without keep-alive, 376–382 us with it.
+The Node child-process adapter now sets `SCHED_NONE` once, when it loads `node:cluster`, unless
+`NODE_CLUSTER_SCHED_POLICY` is set, so workers accept on the shared listening socket, as a Ruby
+`fork` child accepts on the descriptor it inherited. `NODE_CLUSTER_SCHED_POLICY=rr` restores the
+hand-off. Four workers on four CPUs stayed balanced: 421–424 us per request each without
+keep-alive, 376–382 us with it.
+
+At 3,900 keep-alive sockets on one worker the master used 1 tick (10 ms) of CPU over about 45,000
+requests: heartbeats and IPC cost nothing measurable. So the 11 master CPU-seconds the story
+recorded under k6 come from connection churn reaching the round-robin hand-off, which is the cost
+removed here. A `--cpu-prof` of the master is not possible through `trails server`'s `exec`
+(the profiling timer kills the process), so the cost is attributed by switching the policy, not by
+a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
+while still serving: `cluster-worker-heartbeat-starves-under-saturation`.
