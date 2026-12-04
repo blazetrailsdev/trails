@@ -533,6 +533,7 @@ export function rbObjNotMatch(obj1: unknown, obj2: unknown): boolean {
  * (`lstrip_offset`, `rstrip_offset`). JS `trim()` also removes NBSP, U+FEFF
  * and the Unicode space separators, which Ruby keeps.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#strip`, which Thor calls on
  * a prompt's answer (`vendor/thor/v1.4.0/lib/thor/shell/basic.rb:339`).
  */

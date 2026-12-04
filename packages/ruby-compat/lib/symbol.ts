@@ -20,6 +20,7 @@
  * `backend/simple.ts`, `backend/key-value.ts`,
  * `activemodel/lib/validations/numericality.ts`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol`, which Rails inherits
  * rather than defines.
  */
@@ -34,6 +35,7 @@ export function isSymbol(value: unknown): value is string {
  * Call sites: `i18n/lib/backend/base.ts`'s `toS` and its `t()` key
  * interpolation.
  *
+ * @nativeForm `sym` member=toS kinds=string
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol#to_s`, which Rails inherits
  * rather than defines.
  */

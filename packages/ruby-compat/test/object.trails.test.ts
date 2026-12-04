@@ -429,6 +429,7 @@ describe("Object#respond_to?", () => {
     TEMPORAL_METHOD_TABLE.rbCDate.probe = () => null;
     try {
       expect(basicObjRespondTo(new Date(), "probe")).toBe(true);
+      expect(basicObjRespondTo(new (class Stamp extends Date {})(), "probe")).toBe(true);
       expect(basicObjRespondTo(new rbCDate(), "probe")).toBe(true);
     } finally {
       delete dateTable.probe;

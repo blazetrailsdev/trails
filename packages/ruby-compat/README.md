@@ -347,6 +347,26 @@ Any other helper survives only at a site where it dispatches (a `Map` / `Hash`
 receiver, a receiver answering the call itself, a computed name) or where its
 semantics observably differ.
 
+**Every export names its native form.** Each exported function carries one
+`@nativeForm` tag, data only:
+
+```ts
+/** @nativeForm `xs.includes(x)` member=include maxArgs=2 kinds=array elements=string,number enforced */
+/** @nativeForm none */
+```
+
+`none` marks a helper that always dispatches or whose semantics observably
+differ (`strip`, `partition`, `isSymbol`, `rbObjRespondTo`). Otherwise the
+backquoted form is the native spelling, followed by the row's arguments:
+`member` (the Ruby-side member, default the export's name), `maxArgs` (default
+1), `kinds`, `elements`, `symbolAliases`, and the flags `void` and `enforced`.
+`pnpm parity:ruby-compat:native-forms` writes
+`eslint/ruby-compat-native-required.json` from the `enforced` rows and
+`eslint/ruby-compat-native-candidates.json` from the rest; neither file is
+hand-edited, and an `enforced` flag is only-grow. `ruby-compat-native-form-tag`
+reds an untagged export outside the only-shrink
+`eslint/ruby-compat-native-form-untagged.json`.
+
 **Enumerable is free functions.** `enumerable.ts` exports each method as a
 function taking the receiver first — `partition(enum, fn)`, `groupBy(enum,
 fn)`, `eachSlice(enum, n, fn)` — and dispatches on an `each` receiver, an

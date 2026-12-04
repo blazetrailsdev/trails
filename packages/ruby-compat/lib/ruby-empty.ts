@@ -19,6 +19,7 @@
  * `empty?` — answers through it, as Ruby sends `empty?` to the receiver.
  *
  * @internal
+ * @nativeForm `xs.length === 0 / Object.keys(h).length === 0` kinds=array,string,object
  * @noRailsEquivalent PERMANENT `empty?` is Ruby core, not Rails
  * (`vendor/ruby/v3.3.11/array.c:2686`, `hash.c:3023`, `string.c:2243`), so it has no
  * counterpart file; it exists so a ported body emits the call the RFC 0047

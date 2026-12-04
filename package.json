@@ -75,6 +75,7 @@
     "parity:modules:tighten": "parity modules:tighten",
     "parity:import-cycles": "parity import-cycles",
     "parity:ruby-compat:native": "parity ruby-compat:native",
+    "parity:ruby-compat:native-forms": "parity ruby-compat:native-forms",
     "parity:import-cycles:list": "parity import-cycles:list",
     "parity:import-cycles:tighten": "parity import-cycles:tighten",
     "parity:bump:dry-run": "parity bump:dry-run",

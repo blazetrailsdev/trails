@@ -63,12 +63,12 @@ type Klass = abstract new (...args: never) => unknown;
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjClass(obj: unknown): Klass {
+  if (typeof obj === "string") return rbCString;
   if (obj === null || obj === undefined) return rbCNilClass;
   if (typeof obj === "boolean") return obj ? rbCTrueClass : rbCFalseClass;
   if (typeof obj === "bigint") return rbCInteger;
   if (typeof obj === "number") return Number.isInteger(obj) ? rbCInteger : rbCFloat;
   if (obj instanceof Number) return rbCFloat;
-  if (typeof obj === "string") return rbCString;
   if (typeof obj === "function") {
     if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
@@ -749,9 +749,9 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   const proto = Object.getPrototypeOf(obj) as object | null;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
+  if (Object.hasOwn(obj, mid)) return _ownBound(obj, mid);
   if (
     proto === null ||
-    Object.hasOwn(obj, mid) ||
     Object.hasOwn(obj, Symbol.toStringTag) ||
     Object.hasOwn(obj, Symbol.iterator) ||
     (attr !== undefined && Object.hasOwn(obj, attr)) ||
@@ -769,93 +769,121 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   return bound;
 }
 
+/** @perf 2x — PERMANENT */
+function _ownBound(obj: object, mid: string): boolean | null {
+  const own = Object.getOwnPropertyDescriptor(obj, mid)!;
+  return "value" in own && own.value !== undefined ? true : methodBoundp(obj, mid);
+}
+
 /** @perf 3.7x — PERMANENT */
 const _boundEntries = new WeakMap<object, { serial: number; bound: Map<string, boolean | null> }>();
 
+type MethodTable = (recv: unknown, mid: string) => boolean | null;
+
 /**
- * `method_boundp` (`vendor/ruby/v3.3.11/vm_method.c:1788-1818`): whether the
- * receiver's method entry for `mid` is bound, unbound (`false`, an undef
- * entry) or absent (`null`).
+ * The method tables of the core classes whose JS values carry none of their
+ * Ruby methods, keyed by the class {@link rbObjClass} answers (or one of its
+ * superclasses): `rb_cString` (`vendor/ruby/v3.3.11/string.c:12121`),
+ * `rb_cArray` (`array.c:8605`), `rb_cHash` (`hash.c:7140`, a `Map`), `Set`
+ * (`lib/set.rb:216`), `rb_cNumeric` (`numeric.c:6156`),
+ * `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
+ * `rb_cProc` (`proc.c:4290`), whose JS `length` and `name` are no Ruby method.
+ * Each answers `true` (bound), `false` (undefined) or `null` (not in the table).
+ */
+const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
+  [
+    rbCString,
+    (recv, mid) =>
+      (typeof recv === "string"
+        ? Object.hasOwn(STRING_METHOD_TABLE, mid) ||
+          mid === "toStr" ||
+          mid === "toSym" ||
+          mid === "get" ||
+          mid === "isEmpty" ||
+          mid === "isInclude"
+        : recv instanceof Uint8Array
+          ? Object.hasOwn(BINARY_METHOD_TABLE, mid)
+          : mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
+  ],
+  [
+    String,
+    (_recv, mid) => (mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
+  ],
+  [Uint8Array, (_recv, mid) => Object.hasOwn(BINARY_METHOD_TABLE, mid) || null],
+  [
+    Array,
+    (_recv, mid) =>
+      mid === "toAry" ||
+      mid === "each" ||
+      mid === "get" ||
+      mid === "isEmpty" ||
+      mid === "isInclude" ||
+      Object.hasOwn(ARRAY_METHOD_TABLE, mid) ||
+      Object.hasOwn(enumerableModule(), mid) ||
+      null,
+  ],
+  [
+    Map,
+    (_recv, mid) =>
+      mid === "each" ||
+      mid === "eachPair" ||
+      mid === "toHash" ||
+      mid === "store" ||
+      mid === "set" ||
+      mid === "fetch" ||
+      mid === "delete" ||
+      mid === "clear" ||
+      mid === "get" ||
+      mid === "isEmpty" ||
+      mid === "isInclude" ||
+      null,
+  ],
+  [Set, (_recv, mid) => mid === "each" || mid === "isEmpty" || mid === "isInclude" || null],
+  [
+    rbCNumeric,
+    (recv, mid) =>
+      ((typeof recv === "number" || typeof recv === "bigint") &&
+        (mid === "isInfinite" || mid === "isFinite")) ||
+      null,
+  ],
+  [Date, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
+  [rbCTime, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
+  [rbCDate, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
+  [rbCProc, (_recv, mid) => (mid === "length" || mid === "name" ? false : null)],
+]);
+
+/** @perf 10% — PERMANENT */
+function _coreMethodTable(klass: object): MethodTable | null {
+  let table = _resolvedTables.get(klass);
+  if (table !== undefined) return table;
+  table = null;
+  for (let k: unknown = klass; table === null && typeof k === "function"; ) {
+    table = CORE_METHOD_TABLES.get(k) ?? null;
+    k = Object.getPrototypeOf(k) as unknown;
+  }
+  _resolvedTables.set(klass, table);
+  return table;
+}
+
+/** @perf 10% — PERMANENT */
+const _resolvedTables = new WeakMap<object, MethodTable | null>();
+
+/**
+ * `rb_method_entry` (`vendor/ruby/v3.3.11/vm_method.c:1229`) as
+ * `method_boundp` (`vm_method.c:1788-1818`) reads it: the receiver's class
+ * from {@link rbObjClass}, that class's table, then the receiver's
+ * prototype chain, then the `Class` / `Module` table and the class seats.
+ * Answers `true` for a bound entry, `false` for an undef entry and `null`
+ * where there is none.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `method_boundp`.
  */
 function methodBoundp(obj: unknown, mid: string): boolean | null {
-  const core =
-    obj === null || obj === undefined
-      ? false
-      : typeof obj !== "object"
-        ? typeof obj !== "function"
-        : Array.isArray(obj) ||
-          obj instanceof Map ||
-          obj instanceof Set ||
-          obj instanceof Uint8Array ||
-          obj instanceof Date ||
-          obj instanceof rbCDate ||
-          temporalTag(obj) !== null ||
-          isPlainHash(obj);
-  if (
-    obj instanceof String &&
-    mid === "actsLikeString" &&
-    Object.hasOwn(STRING_METHOD_TABLE, mid)
-  ) {
-    return true;
-  }
-  if (core) {
-    if (typeof obj === "string" && (mid === "toStr" || mid === "toSym")) return true;
-    if (Array.isArray(obj) && mid === "toAry") return true;
-    if (
-      (typeof obj === "number" || typeof obj === "bigint") &&
-      (mid === "isInfinite" || mid === "isFinite")
-    ) {
-      return true;
-    }
-    if (typeof obj === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) return true;
-    if (obj instanceof Uint8Array && Object.hasOwn(BINARY_METHOD_TABLE, mid)) return true;
-    if (Array.isArray(obj) && Object.hasOwn(ARRAY_METHOD_TABLE, mid)) return true;
-    if (Array.isArray(obj) && Object.hasOwn(enumerableModule(), mid)) return true;
-    if (temporalMethod(obj, mid) !== undefined) return true;
-    if (enumerableMethod(obj, mid) !== undefined) return true;
-    if (
-      mid === "each" &&
-      (Array.isArray(obj) || obj instanceof Set || obj instanceof Map || isPlainHash(obj))
-    ) {
-      return true;
-    }
-    if (mid === "eachPair" && (obj instanceof Map || isPlainHash(obj))) return true;
-    if (mid === "toHash" && (obj instanceof Map || isPlainHash(obj))) return true;
-    if (
-      (mid === "store" ||
-        mid === "set" ||
-        mid === "fetch" ||
-        mid === "delete" ||
-        mid === "clear") &&
-      (obj instanceof Map || isPlainHash(obj))
-    ) {
-      return true;
-    }
-    if (
-      mid === "get" &&
-      (typeof obj === "string" || Array.isArray(obj) || obj instanceof Map || isPlainHash(obj))
-    ) {
-      return true;
-    }
-    if (
-      (mid === "isEmpty" || mid === "isInclude") &&
-      (typeof obj === "string" ||
-        Array.isArray(obj) ||
-        obj instanceof Set ||
-        obj instanceof Map ||
-        isPlainHash(obj))
-    ) {
-      return true;
-    }
-  } else if (enumerableMethod(obj, mid) !== undefined) {
-    return true;
-  }
-  const klass =
-    typeof obj === "function" &&
-    Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false;
-  if (typeof obj === "function" && !klass && (mid === "length" || mid === "name")) return false;
+  const rbClass = rbObjClass(obj);
+  const found = (CORE_METHOD_TABLES.get(rbClass) ?? _coreMethodTable(rbClass))?.(obj, mid) ?? null;
+  if (found !== null) return found;
+  if (enumerableMethod(obj, mid) !== undefined) return true;
+  const klass = typeof obj === "function" && rbClass !== rbCProc;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
   for (
@@ -1236,6 +1264,7 @@ export function toSym(obj: unknown): string {
  * {@link symbolToS} is `rb_sym_to_s` on a known Symbol, as `toSym` is to
  * `stringToSym`.
  *
+ * @nativeForm `x` kinds=string
  * @noRailsEquivalent PERMANENT
  */
 export function toS(obj: string): string;
@@ -1663,6 +1692,7 @@ export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): 
  * overridden `respond_to?` is spelled `isRespondTo`, never `respondTo`, which
  * is a Rails method of its own (`MimeResponds#respond_to`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_respond_to`
  * (`vendor/ruby/v3.3.11/vm_method.c:2934`).
  */
@@ -2042,6 +2072,7 @@ export function isPlainHash(value: unknown): value is Record<string, unknown> {
  * false only for `nil` and `false`, where a JS truthiness test is also false
  * for `0`, `""` and `NaN`.
  *
+ * @nativeForm `x != null && x !== false` kinds=string,number,array,object
  * @noRailsEquivalent PERMANENT
  */
 export function rtest<T>(obj: T): obj is Exclude<T, null | undefined | false> {
@@ -2083,6 +2114,7 @@ export function isNil(obj: unknown): boolean {
  * the port returns its contents, since a Ruby String is a JS string primitive
  * (CLAUDE.md, "Ruby Strings are JS string primitives").
  *
+ * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string`
  * (`vendor/ruby/v3.3.11/string.c:1653`); JS `String(x)` is not the same function, since
  * it gives the comma-joined form for a nested Array and `[object Object]` for a
