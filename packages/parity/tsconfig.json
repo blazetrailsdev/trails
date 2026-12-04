@@ -9,7 +9,7 @@
     "allowImportingTsExtensions": true,
     "rootDir": "../.."
   },
-  "include": ["lib/**/*.ts", "test/**/*.ts", "../../vendor/*.ts"],
+  "include": ["lib/**/*.ts", "test/**/*.ts", "../../vendor/*.ts", "../../parity.config.mts"],
   "references": [
     { "path": "../activesupport" },
     { "path": "../ruby-compat" },
