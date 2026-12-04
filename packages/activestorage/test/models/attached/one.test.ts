@@ -13,7 +13,6 @@ import { UploadedFile } from "@blazetrails/rack-test";
 import { ArgumentError, RuntimeError, StringIO } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
 import { ActiveStorage } from "../../../lib/active-storage.js";
-import { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
 import { Blob } from "../../../lib/app/models/active-storage/blob.js";
 import { InvalidKeyError } from "../../../lib/errors.js";
 import type { Preview } from "../../../lib/app/models/active-storage/preview.js";
@@ -35,7 +34,7 @@ import {
   Group,
   User,
 } from "../../support/test-helper.js";
-import type { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
+import { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
 import type { One } from "../../../lib/attached/one.js";
 
 type Job = (block: () => unknown) => Promise<unknown>;
