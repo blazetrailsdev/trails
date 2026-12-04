@@ -170,6 +170,10 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
   > & {
     xmlNewDoc(version: string): number;
     XmlAttributeStruct: { defaultValue(ptr: number): string | null };
+    XmlDtdStruct: {
+      ExternalID(ptr: number): string | null;
+      SystemID(ptr: number): string | null;
+    };
     addFunction(func: (...args: number[]) => number, sig: string): number;
     xmlOutputBufferCreateIO(handler: import("libxml2-wasm").XmlOutputBufferHandler): number;
     createNode(nodePtr: number): import("libxml2-wasm").XmlNode;

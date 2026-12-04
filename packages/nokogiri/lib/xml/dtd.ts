@@ -42,6 +42,22 @@ export class DTD extends XmlNode {
   isHtmlDtd(): boolean {
     return casecmp(this.name!, "html") === 0;
   }
+
+  isHtml5Dtd(): boolean {
+    return (
+      this.isHtmlDtd() &&
+      this.externalId == null &&
+      (this.systemId == null || this.systemId === "about:legacy-compat")
+    );
+  }
+
+  get systemId(): string | null {
+    return Nokogiri.LibXml2!.XmlDtdStruct.SystemID(this.pointerId);
+  }
+
+  get externalId(): string | null {
+    return Nokogiri.LibXml2!.XmlDtdStruct.ExternalID(this.pointerId);
+  }
 }
 
 rbModUndefMethod(DTD, "attributeNodes", "values", "content", "namespace", "namespaceDefinitions");

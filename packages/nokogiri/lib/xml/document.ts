@@ -390,13 +390,22 @@ export class XmlDocument extends XmlNode {
     return "document";
   }
 
+  collectNamespaces(): Record<string, string> {
+    const hash: Record<string, string> = {};
+    this.xpath("//namespace::*").each((ns) => {
+      const { prefix, href } = ns as unknown as Namespace;
+      if (prefix !== "xml") hash[["xmlns", prefix].filter((x) => x != null).join(":")] = href;
+    });
+    return hash;
+  }
+
   decorators(key: unknown): object[] {
     this._decorators ??= new Map();
     if (!this._decorators.has(key)) this._decorators.set(key, []);
     return this._decorators.get(key)!;
   }
 
-  /** @perf 9x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+  /** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
   decorate(node: object): void {
     if (this._decorators == null) return;
 

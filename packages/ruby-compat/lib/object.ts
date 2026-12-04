@@ -191,6 +191,14 @@ export function reopened(klass: object): object {
   return path === undefined ? klass : ((TopLevel as Record<string, object>)[path] ?? klass);
 }
 
+const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
+const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
+
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+function _isExtended(obj: object): boolean {
+  return Object.hasOwn(obj, extendedKeys) && Object.hasOwn(obj, includedModulesKey);
+}
+
 /**
  * `FL_SINGLETON` (`vendor/ruby/v3.3.11/include/ruby/internal/fl_type.h:58`), the
  * flag marking a class as some object's singleton class.
@@ -231,6 +239,13 @@ export function rbObjSingletonClass(obj: object): abstract new (...args: never) 
     configurable: true,
   });
   Object.setPrototypeOf(klass.prototype, proto);
+  if (_isExtended(obj)) {
+    Object.defineProperty(klass.prototype, includedModulesKey, {
+      value: new Set((obj as Record<symbol, Set<unknown>>)[includedModulesKey]),
+      writable: true,
+      configurable: true,
+    });
+  }
   Object.setPrototypeOf(obj, klass.prototype);
   return klass;
 }
@@ -271,6 +286,7 @@ export function rbClassOf(obj: unknown): Klass {
     if (proto !== null && Object.hasOwn(proto, FL_SINGLETON)) {
       return proto[FL_SINGLETON] as Klass;
     }
+    if (_isExtended(obj)) return rbObjSingletonClass(obj);
   }
   return rbObjClass(obj);
 }
