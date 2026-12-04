@@ -126,7 +126,7 @@ jobs:
           AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|addressable|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
-          AV_PKGS_RE='^packages/(actionview|activesupport|date|vitest-matchers)/'
+          AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
           TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|tsc-core|vitest-matchers)/'
           TRAILS_TSC_PKGS_RE='^packages/(trails-tsc|tsc-core)/'
           TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
@@ -1170,7 +1170,7 @@ jobs:
         run: pnpm vitest run packages/actioncable
       - name: Action View tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.actionview_affected == 'true' }}
-        run: pnpm vitest run packages/actionview
+        run: pnpm vitest run packages/actionview packages/autolink
       - name: TSE Compiler tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.tse_compiler_affected == 'true' }}
         run: pnpm vitest run packages/tse-compiler
