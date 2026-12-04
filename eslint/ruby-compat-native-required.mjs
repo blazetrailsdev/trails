@@ -133,6 +133,12 @@ function receiverIsNative(services, node, entry) {
   return receiverNodeIsNative(services.program, tsNode, entry);
 }
 
+/** Whether a call to a listed helper is one the rule judges, before its receiver is read. */
+export function isCountedCall(entry, argumentCount, isStatement) {
+  if (argumentCount > entry.maxArgs) return false;
+  return entry.void !== true || isStatement;
+}
+
 /** {@link receiverIsNative} on a TypeScript node, for `parity:ruby-compat:native`. */
 export function receiverNodeIsNative(program, tsNode, entry) {
   const checker = program.getTypeChecker();
@@ -190,8 +196,11 @@ const rule = {
           return;
         }
         const entry = NATIVE_REQUIRED[helper];
-        if (node.arguments.length > entry.maxArgs) return;
-        if (entry.void === true && node.parent.type !== "ExpressionStatement") return;
+        if (
+          !isCountedCall(entry, node.arguments.length, node.parent.type === "ExpressionStatement")
+        ) {
+          return;
+        }
         if (!receiverIsNative(services, receiver, entry)) return;
         context.report({
           node,

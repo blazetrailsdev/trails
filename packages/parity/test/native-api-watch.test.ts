@@ -1,4 +1,4 @@
-import * as ts from "typescript-5";
+import ts from "typescript-6";
 import { describe, expect, it } from "vitest";
 import * as barrel from "@blazetrails/ruby-compat";
 import * as enumerable from "../../ruby-compat/lib/enumerable.js";
@@ -20,6 +20,8 @@ function runtimeHas(path: string): boolean {
   return typeof value === "function";
 }
 
+const CONTROL = "Array.prototype.map";
+
 function libHas(paths: readonly string[]): Set<string> {
   const files = new Map(paths.map((p, i) => [`/watch/${i}.ts`, `export const x = ${p};\n`]));
   const options: ts.CompilerOptions = { lib: rootLib(), noEmit: true, strict: true, types: [] };
@@ -33,6 +35,12 @@ function libHas(paths: readonly string[]): Set<string> {
   };
   host.fileExists = (name) => files.has(name) || ts.sys.fileExists(name);
   const program = ts.createProgram([...files.keys()], options, host);
+  const setup = [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics()];
+  if (setup.length > 0) {
+    throw new Error(
+      setup.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")).join("\n"),
+    );
+  }
   const found = new Set<string>();
   [...files.keys()].forEach((name, i) => {
     if (program.getSemanticDiagnostics(program.getSourceFile(name)).length === 0)
@@ -50,7 +58,8 @@ describe("NATIVE_API_WATCH", () => {
   });
 
   it("reds when a shadowed native API becomes available unacknowledged", () => {
-    const inLib = libHas(NATIVE_API_WATCH.map(({ native }) => native));
+    const inLib = libHas([CONTROL, ...NATIVE_API_WATCH.map(({ native }) => native)]);
+    expect(inLib.has(CONTROL), "the lib probe resolves nothing").toBe(true);
     const fresh = NATIVE_API_WATCH.filter(
       ({ native, acknowledged }) =>
         acknowledged === undefined && inLib.has(native) && runtimeHas(native),

@@ -6,6 +6,10 @@
  * `acknowledged` story: the helper is then re-checked, and the native form is
  * either credited and swept, or recorded as `@nativeForm none` because its
  * semantics differ.
+ *
+ * `Iterator.prototype.flatMap`, `Set.prototype.difference`,
+ * `Promise.withResolvers` and `Array.fromAsync` are not rows: no ruby-compat
+ * export stands in for them.
  */
 export interface NativeApiWatch {
   /** The ruby-compat export. */

@@ -9,6 +9,7 @@ import {
   TYPED_NATIVE_FORM,
 } from "../lib/api-compare/enumerable-idioms.js";
 import { NO_JS_CALL_FORM } from "../lib/api-compare/compare.js";
+import { snakeToCamel } from "../lib/conventions.js";
 import {
   RECEIVER_KEYED_RUBY_COMPAT_EXPORTS,
   RUBY_COMPAT_EXPORTS,
@@ -27,13 +28,18 @@ const UNCREDITED = new Map<string, string>([
   ["Symbol#to_s → symbolToS", "ruby-compat-native-identity-sweep"],
 ]);
 
-const camelize = (name: string) =>
-  name.replace(/[?!=]$/, "").replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+const NATIVE_HOSTS: Record<string, object> = {
+  array: Array.prototype,
+  string: String.prototype,
+  number: Number.prototype,
+  object: Object,
+};
 
-function credited(ruby: string, form: string): boolean {
+function credited(ruby: string, kinds: readonly string[] = Object.keys(NATIVE_HOSTS)): boolean {
   if (JS_ENUMERABLE_ALIASES.has(ruby) || NATIVE_FORM_ANALOGUES.has(ruby)) return true;
   if (Object.hasOwn(TYPED_NATIVE_FORM, ruby)) return true;
-  return new RegExp(`\\.${camelize(ruby)}\\(`).test(form);
+  const name = snakeToCamel(ruby.replace(/[?!=]$/, ""));
+  return kinds.some((kind) => typeof Reflect.get(NATIVE_HOSTS[kind] ?? {}, name) === "function");
 }
 
 function rows(): [mri: string, helper: string][] {
@@ -50,7 +56,7 @@ describe("ruby-compat rows with a native form", () => {
     const missing = rows()
       .filter(
         ([mri, helper]) =>
-          Object.hasOwn(native, helper) && !credited(rubyCallName(mri), native[helper].native),
+          Object.hasOwn(native, helper) && !credited(rubyCallName(mri), native[helper].kinds),
       )
       .map(
         ([mri, helper]) => `${mri} → ${helper}: no native-form credit for \`${rubyCallName(mri)}\``,
@@ -68,7 +74,15 @@ describe("ruby-compat rows with a native form", () => {
   });
 
   it("lists no uncredited row that is now credited", () => {
-    const live = new Set(rows().map(([mri, helper]) => `${mri} → ${helper}`));
-    expect([...UNCREDITED.keys()].filter((row) => !live.has(row))).toEqual([]);
+    const stillOwed = new Set(
+      rows()
+        .filter(
+          ([mri, helper]) =>
+            NO_JS_CALL_FORM.has(rubyCallName(mri)) ||
+            (Object.hasOwn(native, helper) && !credited(rubyCallName(mri), native[helper].kinds)),
+        )
+        .map(([mri, helper]) => `${mri} → ${helper}`),
+    );
+    expect([...UNCREDITED.keys()].filter((row) => !stillOwed.has(row))).toEqual([]);
   });
 });

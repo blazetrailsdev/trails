@@ -11,6 +11,7 @@
 import ts from "typescript-6";
 import {
   type NativeRow,
+  isCountedCall,
   NATIVE_CANDIDATES,
   NATIVE_REQUIRED,
   receiverNodeIsNative,
@@ -49,13 +50,26 @@ function bindings(sf: ts.SourceFile, rows: Record<string, NativeRow>): Map<strin
 }
 
 function disabled(sf: ts.SourceFile, node: ts.Node): boolean {
-  const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
-  if (line === 0) return false;
-  const start = sf.getPositionOfLineAndCharacter(line - 1, 0);
-  const end = sf.getPositionOfLineAndCharacter(line, 0);
-  return /eslint-disable-next-line[^\n]*ruby-compat-native-required/.test(
-    sf.text.slice(start, end),
-  );
+  const RULE = "ruby-compat-native-required";
+  const start = node.getStart(sf);
+  const line = sf.getLineAndCharacterOfPosition(start).line;
+  const lines = sf.text.split("\n");
+  if (lines[line]?.includes(`eslint-disable-line`) && lines[line].includes(RULE)) return true;
+  if (
+    line > 0 &&
+    /eslint-disable-next-line/.test(lines[line - 1]) &&
+    lines[line - 1].includes(RULE)
+  ) {
+    return true;
+  }
+  let off = false;
+  for (const match of sf.text
+    .slice(0, start)
+    .matchAll(/\/\*\s*eslint-(disable|enable)\b([^*]*)\*\//g)) {
+    const rules = match[2].trim();
+    if (rules === "" || rules.includes(RULE)) off = match[1] === "disable";
+  }
+  return off;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -70,15 +84,14 @@ export function count(files: readonly string[]): Counts {
     if (sf === undefined) continue;
     const bound = bindings(sf, rows);
     if (bound.size === 0) continue;
-    const visit = (node: ts.Node): void => {
+    const visit = (node: ts.Node, parent: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
         const helper = bound.get(node.expression.text);
         const receiver = node.arguments[0];
         if (helper !== undefined && receiver !== undefined && !ts.isSpreadElement(receiver)) {
           const entry = rows[helper];
           if (
-            node.arguments.length <= entry.maxArgs &&
-            (entry.void !== true || ts.isExpressionStatement(node.parent)) &&
+            isCountedCall(entry, node.arguments.length, ts.isExpressionStatement(parent)) &&
             receiverNodeIsNative(program, receiver, entry) &&
             !disabled(sf, node)
           ) {
@@ -87,9 +100,9 @@ export function count(files: readonly string[]): Counts {
           }
         }
       }
-      ts.forEachChild(node, visit);
+      ts.forEachChild(node, (child) => visit(child, node));
     };
-    visit(sf);
+    visit(sf, sf);
   }
   return counts;
 }

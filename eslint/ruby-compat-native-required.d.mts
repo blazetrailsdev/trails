@@ -13,6 +13,11 @@ export interface NativeRow {
 
 export const NATIVE_REQUIRED: Record<string, NativeRow>;
 export const NATIVE_CANDIDATES: Record<string, NativeRow>;
+export function isCountedCall(
+  entry: NativeRow,
+  argumentCount: number,
+  isStatement: boolean,
+): boolean;
 export function receiverNodeIsNative(
   program: ts.Program,
   tsNode: ts.Node,

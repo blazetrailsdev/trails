@@ -288,6 +288,12 @@ export namespace Psych {
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
+    }: {
+      filename?: string | null;
+      fallback?: unknown;
+      symbolizeNames?: boolean;
+      freeze?: boolean;
+      strictInteger?: boolean;
     } = {},
   ): unknown {
     const result = parse(yamlString, { filename });
@@ -365,6 +371,15 @@ export namespace Psych {
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
+    }: {
+      permittedClasses?: unknown[];
+      permittedSymbols?: string[];
+      aliases?: boolean;
+      filename?: string | null;
+      fallback?: unknown;
+      symbolizeNames?: boolean;
+      freeze?: boolean;
+      strictInteger?: boolean;
     } = {},
   ): unknown {
     const result = parse(yamlString, { filename });
@@ -401,6 +416,15 @@ export namespace Psych {
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
+    }: {
+      permittedClasses?: unknown[];
+      permittedSymbols?: string[];
+      aliases?: boolean;
+      filename?: string | null;
+      fallback?: unknown;
+      symbolizeNames?: boolean;
+      freeze?: boolean;
+      strictInteger?: boolean;
     } = {},
   ): unknown {
     return safeLoad(yamlString, {
