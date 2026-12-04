@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 988236,
-      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066)"
+      "value": 988536,
+      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4802426,
-      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066)"
+      "value": 4855426,
+      "reason": "onigmo-ctype.ts, MRI's generated Unicode 15.0 ctype and case tables, plus the MRI ports compat-fuzz found (trails#11066), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 639

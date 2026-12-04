@@ -1,0 +1,37 @@
+<li class="flex align-center gap margin-none <%= user.isBanned() ? "banned" : "" %>">
+  <figure class="avatar flex-item-no-shrink" style="--avatar-size: 3.75ch;">
+    <%= avatarTag(user, { loading: "lazy" }) %>
+  </figure>
+
+  <div class="min-width">
+    <div class="overflow-ellipsis fill-shade"><strong><%= user.name %></strong></div>
+  </div>
+
+  <hr class="separator" aria-hidden="true">
+
+  <% if (Current.user!.isCanAdminister() && user.isActive()) { %>
+    <% if (!user.isBot()) { %>
+      <%= await formWith({ model: user, url: accountUserPath(user), data: { controller: "form" }, method: "patch" }, (form) => { %>
+        <label class="btn txt-small flex-item-no-shrink" for="<%= domId(user, "role") %>">
+          <span class="for-screen-reader">Role: <%= user.isAdministrator() ? "Administrator" : "Member" %></span>
+          <%= imageTag("crown.svg", { size: 20, aria: { hidden: "true" } }) %>
+          <%= form.checkBox("role", { data: { action: "form#submit" }, hidden: true, id: domId(user, "role"), disabled: user.id === Current.user!.id }, "administrator", "member") %>
+        </label>
+      <% }) %>
+    <% } %>
+
+    <% if (user.id !== Current.user!.id) { %>
+      <%= await buttonTo(accountUserPath(user), { method: "delete", class: "btn txt-small flex-item-no-shrink btn--negative", data: {
+            turboConfirm: "Are you sure you want to permanently remove this person from the account? This can’t be undone."} }, null, () => { %>
+        <%= imageTag("minus.svg", { size: 20, aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Delete <%= user.name %></span>
+      <% }) %>
+    <% } %>
+  <% } %>
+  <% if (user.id === Current.user!.id) { %>
+    <%= linkTo(userProfilePath(), { class: "btn txt-small flex-item-no-shrink", target: "_top" }, null, () => { %>
+      <%= imageTag("pencil.svg", { size: 20, aria: { hidden: "true" } }) %>
+      <span class="for-screen-reader">My settings</span>
+    <% }) %>
+  <% } %>
+</li>

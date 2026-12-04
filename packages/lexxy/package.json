@@ -1,0 +1,64 @@
+{
+  "name": "@blazetrails/lexxy",
+  "version": "0.1.0-alpha0.7",
+  "description": "The Lexxy editor engine for Trails, mirroring the lexxy gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/lexxy"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/lexxy#readme",
+  "type": "module",
+  "main": "dist/lexxy.js",
+  "types": "dist/lexxy.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lexxy.d.ts",
+      "default": "./dist/lexxy.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "app",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/app/views && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && trails-tsc-views build --views app/views --in-place"
+  },
+  "dependencies": {
+    "@blazetrails/actiontext": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/nokogiri": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@37signals/lexxy": "0.9.24"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "lexxy",
+      "ref": "v0.9.24",
+      "sha": "116d138a7f800d3114198d39cf437a2c5760b09a"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

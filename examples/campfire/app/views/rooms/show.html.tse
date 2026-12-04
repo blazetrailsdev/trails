@@ -1,0 +1,24 @@
+<% this.pageTitle = await roomDisplayName(this.room); %>
+<% this.bodyClass = "sidebar"; %>
+<% contentFor("head", () => { %>
+  <%= turboExemptsPageFromPreview() %>
+  <meta name="current-room-id" content="<%= this.room.id %>">
+<% }) %>
+
+<%= await render("rooms/show/nav", { room: this.room }) %>
+
+<% contentFor("sidebar", sidebarTurboFrameTag({ src: userSidebarPath() })); %>
+
+<%= await messageAreaTag(this.room, async () => { %>
+  <%= await render("messages/template") %>
+
+  <%= await messagesTag(this.room, async () => { %>
+    <%= await render("rooms/show/invitation", { room: this.room }) %>
+    <%= await render({ partial: "messages/message", collection: this.messages, cached: true }) %>
+  <% }) %>
+
+  <%= turboStreamFrom(this.room, "messages", { channel: "RoomMessagesChannel" }) %>
+  <%= buttonToJumpToNewestMessage() %>
+<% }) %>
+
+<%= await render("rooms/show/composer", { room: this.room }) %>
