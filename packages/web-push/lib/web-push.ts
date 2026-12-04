@@ -37,7 +37,7 @@ export function encode64(bytes: string | Uint8Array): string {
   return Base64.urlsafeEncode64(bytes);
 }
 
-export function decode64(str: string): string {
+export function decode64(str: string): Uint8Array {
   return Base64.urlsafeDecode64(str);
 }
 

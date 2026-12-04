@@ -18,6 +18,9 @@ import { JSON } from "../lib/json.js";
 import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
+import { Base64 } from "../lib/base64.js";
+import { unpack, unpack1 } from "../lib/array.js";
+import { Struct } from "../lib/struct.js";
 
 describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("String#succ increments within Onigmo's alnum classes", () => {
@@ -167,5 +170,25 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
     expect(rbModName(URI.parse("http://h/").constructor)).toBe("URI::HTTP");
     expect(rbModName(URI.parse("https://h/").constructor)).toBe("URI::HTTPS");
+  });
+
+  it("Base64 decoders answer an ASCII-8BIT String, a Uint8Array", () => {
+    expect(Base64.decode64("w6k=")).toEqual(Uint8Array.of(0xc3, 0xa9));
+    expect(Base64.strictDecode64("AH+A/w==")).toEqual(Uint8Array.of(0x00, 0x7f, 0x80, 0xff));
+    expect(Base64.urlsafeDecode64("AH-A_w")).toEqual(Uint8Array.of(0x00, 0x7f, 0x80, 0xff));
+  });
+
+  it("String#unpack reads a String's UTF-8 bytes", () => {
+    expect(unpack("é", "C*")).toEqual([0xc3, 0xa9]);
+    expect(unpack1("Иa", "U*")).toBe(1048);
+    expect(unpack1("é", "v*")).toBe(43459);
+  });
+
+  it("Struct#inspect names its members and their values", () => {
+    const Pair = Struct.new("a", "b");
+    expect(rbInspect(new Pair(1, "x"))).toBe('#<struct a=1, b="x">');
+    expect(rbInspect(new Pair(new Pair(null, 2.5)))).toBe(
+      "#<struct a=#<struct a=nil, b=2.5>, b=nil>",
+    );
   });
 });
