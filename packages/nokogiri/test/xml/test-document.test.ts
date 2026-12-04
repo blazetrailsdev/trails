@@ -13,6 +13,9 @@ import {
   rbInspect,
 } from "@blazetrails/ruby-compat";
 import { block } from "@blazetrails/ruby-compat/hash";
+import { defineModule, extend, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { XML } from "../../lib/xml.js";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { XmlNode } from "../../lib/xml/node.js";
 import { ParseOptions } from "../../lib/xml/parse-options.js";
@@ -981,6 +984,130 @@ describe("TestDocument", () => {
         f.close();
       }).not.toThrow();
       await path.delete();
+    });
+
+    it("million laugh attach 2", () => {
+      const doc = XmlDocument.parse(`<?xml version="1.0" encoding="UTF-8"?>
+ <!DOCTYPE member [
+   <!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">
+   <!ENTITY b "&c;&c;&c;&c;&c;&c;&c;&c;&c;&c;">
+   <!ENTITY c "&d;&d;&d;&d;&d;&d;&d;&d;&d;&d;">
+   <!ENTITY d "&e;&e;&e;&e;&e;&e;&e;&e;&e;&e;">
+   <!ENTITY e "&f;&f;&f;&f;&f;&f;&f;&f;&f;&f;">
+   <!ENTITY f "&g;&g;&g;&g;&g;&g;&g;&g;&g;&g;">
+   <!ENTITY g "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+ ]>
+ <member>
+ &a;
+ </member>
+`);
+      expect(doc).not.toBeNull();
+    });
+
+    it("ignore unknown namespace", () => {
+      const doc = XmlDocument.parse(`<xml>
+  <unknown:foo xmlns='http://hello.com/' />
+  <bar />
+</xml>
+`);
+      expect(doc.xpath("//bar").isEmpty()).toBe(false);
+    });
+
+    it("collect namespaces", () => {
+      const doc = XmlDocument.parse(`<xml>
+  <foo xmlns='hello'>
+    <bar xmlns:foo='world' />
+  </foo>
+</xml>
+`);
+      expect(doc.collectNamespaces()).toEqual({ xmlns: "hello", "xmlns:foo": "world" });
+    });
+
+    it("add namespace", () => {
+      expect(() => rbFSend(xml(), "add_namespace", "foo", "bar")).toThrow(NoMethodError);
+    });
+
+    it("attributes", () => {
+      expect(() => rbFSend(xml(), "attributes")).toThrow(NoMethodError);
+    });
+
+    it("namespace", () => {
+      expect(() => rbFSend(xml(), "namespace")).toThrow(NoMethodError);
+    });
+
+    it("namespace definitions", () => {
+      expect(() => rbFSend(xml(), "namespace_definitions")).toThrow(NoMethodError);
+    });
+
+    it("line", () => {
+      expect(() => rbFSend(xml(), "line")).toThrow(NoMethodError);
+    });
+
+    it("line=", () => {
+      expect(() => rbFSend(xml(), "line=", 1)).toThrow(NoMethodError);
+    });
+
+    it("dup should not copy singleton class", () => {
+      const m = defineModule({ foo() {} });
+
+      const doc = XmlDocument.parse("<root/>");
+      extend(doc, m);
+
+      expect(rbObjRespondTo(doc, "foo")).toBe(true);
+      expect(rbObjRespondTo(rbObjDup(doc), "foo")).toBe(false);
+    });
+
+    it("clone should copy singleton class", () => {
+      const m = defineModule({ foo() {} });
+
+      const doc = XmlDocument.parse("<root/>");
+      extend(doc, m);
+
+      expect(rbObjRespondTo(doc, "foo")).toBe(true);
+      expect(rbObjRespondTo(rbObjClone(doc), "foo")).toBe(true);
+    });
+
+    it("inspect object with no data ptr", () => {
+      const doc = XmlDocument.parse("<root>");
+      expect(rbInspect(doc)).not.toContain("(no data)");
+    });
+
+    it("document should not have default ns", () => {
+      const doc = new XmlDocument();
+
+      expect(() => rbFSend(doc, "default_namespace=", "http://innernet.com/")).toThrow(
+        NoMethodError,
+      );
+
+      expect(() => rbFSend(doc, "add_namespace_definition", "foo", "bar")).toThrow(NoMethodError);
+    });
+
+    it("XML takes block", () => {
+      let options: ParseOptions | null = null;
+      XML(STAFF, XML_FILE, null, ParseOptions.DEFAULT_XML, (cfg) => {
+        options = cfg;
+        options.nonet().nowarning().dtdattr();
+      });
+      expect(options!.isNonet()).toBe(true);
+      expect(options!.isNowarning()).toBe(true);
+      expect(options!.isDtdattr()).toBe(true);
+    });
+
+    it("namespace should not exist", () => {
+      expect(() => rbFSend(xml(), "namespace")).toThrow(NoMethodError);
+    });
+
+    it("non existent function", () => {
+      let exception: XPathSyntaxError | undefined;
+      expect(() => {
+        try {
+          xml().xpath("//name[foo()]");
+        } catch (e) {
+          exception = e as XPathSyntaxError;
+          throw e;
+        }
+      }).toThrow(XPathSyntaxError);
+      expect(exception!.message).toContain("Unregistered function");
     });
 
     describe("JRuby-only methods", () => {
