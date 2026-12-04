@@ -167,8 +167,8 @@ port a body:
   | `h.key?(:k)` / `has_key?`         | `"k" in h`; `Object.hasOwn(h, k)`         | the object can hold `{ k: undefined }` for an absent keyword                                                              |
   | `h[k]` / `h[k] = v`               | `h[k]` / `h[k] = v`                       | a miss must read `null`; `k` is caller-supplied (`"__proto__"`, an `Object.prototype` name); a test asserts `FrozenError` |
   | `h.delete(:k)`                    | `delete h.k`                              | the removed value is used, or a block is passed                                                                           |
-  | `h.merge!(other)` / `update`      | `Object.assign(h, other)`                 | a conflict block is passed                                                                                                |
-  | `h.merge(other)`                  | `{ ...h, ...other }`                      | a conflict block is passed; the result must have no prototype                                                             |
+  | `h.merge!(other)` / `update`      | `Object.assign(h, other)`                 | a conflict block is passed; `other` may be a `Map` or `Hash`                                                              |
+  | `h.merge(other)`                  | `{ ...h, ...other }`                      | a conflict block is passed; the result must have no prototype; `other` may be a `Map` or `Hash`                           |
   | `h.each_pair { \|k, v\| }`        | `for (const [k, v] of Object.entries(h))` | the call's return value is used                                                                                           |
   | `h.fetch(:k, default)`            | `Object.hasOwn(h, "k") ? h.k : default`   | the key is computed; one argument (`KeyError`) or a block is passed                                                       |
   | `delete_if`, `keep_if`, `replace` | none                                      | always                                                                                                                    |
