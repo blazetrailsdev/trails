@@ -680,7 +680,7 @@ function bindCheckedTypes(
         const as = options && option(options, "as");
         const variable = as ? (ts.isStringLiteral(as) ? as.text : undefined) : localVariable(site);
         const object = options && option(options, "object");
-        const collection = options && option(options, "collection");
+        const collection = site.collection ?? (options && option(options, "collection"));
         const each =
           collection &&
           checker.getIndexTypeOfType(
@@ -697,6 +697,8 @@ function bindCheckedTypes(
       }
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
+      const except =
+        site !== undefined && site !== "unknown" && "except" in site ? site.except : undefined;
       for (const target of targets) {
         const targetFormat = templateFormat(target.rel);
         if (
@@ -725,7 +727,16 @@ function bindCheckedTypes(
           const passed = new Map(
             [...bound].map(([name, type]) => [name, { type, optional: false }]),
           );
+          if (
+            except !== undefined &&
+            locals !== undefined &&
+            !ts.isObjectLiteralExpression(locals) &&
+            ["collection", "as", "object"].some((key) => each?.getProperty(key) !== undefined)
+          ) {
+            unresolved.add(target);
+          }
           for (const prop of each ? checker.getPropertiesOfType(each) : []) {
+            if (except?.includes(prop.name)) continue;
             const type = checker.getTypeOfSymbolAtLocation(prop, locals!);
             passed.set(prop.name, {
               type: typeText(checker.getBaseTypeOfLiteralType(type)),
@@ -1030,7 +1041,13 @@ function sourceDeclaration(
 }
 
 type RenderSite =
-  | { name: string; locals?: ts.Expression; options?: ts.ObjectLiteralExpression }
+  | {
+      name: string;
+      locals?: ts.Expression;
+      options?: ts.ObjectLiteralExpression;
+      collection?: ts.Expression;
+      except?: string[];
+    }
   | { object: ts.Expression; locals?: ts.Expression }
   | { template: string | undefined; locals?: ts.Expression; untyped?: boolean }
   | { assigns: string };
@@ -1045,7 +1062,7 @@ function renderSite(
     : ts.isPropertyAccessExpression(callee) &&
       callee.expression.kind === ts.SyntaxKind.ThisKeyword &&
       callee.name.text === "render";
-  if (!isRender) return turboStreamRenderSite(call);
+  if (!isRender) return jbuilderRenderSite(call) ?? turboStreamRenderSite(call);
   const [first, second] = call.arguments;
   if (!first) return undefined;
   if (ts.isStringLiteral(first)) {
@@ -1097,6 +1114,61 @@ function renderSite(
     };
   }
   return "unknown";
+}
+
+function jbuilderRenderSite(call: ts.CallExpression): RenderSite | "unknown" | undefined {
+  const callee = call.expression;
+  if (
+    !ts.isPropertyAccessExpression(callee) ||
+    !ts.isIdentifier(callee.expression) ||
+    callee.expression.text !== "json"
+  ) {
+    return undefined;
+  }
+  const args = call.arguments;
+  if (callee.name.text === "arrayBang") {
+    const [collection, options] = args;
+    if (args.length !== 2 || !ts.isObjectLiteralExpression(options)) return undefined;
+    const keys = options.properties.map(propertyName);
+    if (keys.includes(undefined)) return "unknown";
+    if (!keys.includes("partial") || !keys.includes("as")) return undefined;
+    return renderPartialWithOptions(option(options, "partial"), options, collection);
+  }
+  if (callee.name.text !== "partialBang" || args.length === 0) return undefined;
+  const last = args.at(-1)!;
+  if (args.length === 1 && !ts.isStringLiteral(last) && !ts.isObjectLiteralExpression(last)) {
+    return { object: last };
+  }
+  if (args.length === 2 && !ts.isObjectLiteralExpression(last)) {
+    const [first] = args;
+    if (!ts.isStringLiteral(first)) return "unknown";
+    return { name: first.text, locals: last, except: ["partial", "as", "collection", "cached"] };
+  }
+  const options = ts.isObjectLiteralExpression(last) ? last : undefined;
+  const first = options === last && args.length === 1 ? undefined : args[0];
+  if (options?.properties.map(propertyName).includes(undefined)) return "unknown";
+  return renderPartialWithOptions(first ?? (options && option(options, "partial")), options);
+}
+
+function renderPartialWithOptions(
+  partial: ts.Expression | undefined,
+  options: ts.ObjectLiteralExpression | undefined,
+  collection?: ts.Expression,
+): RenderSite | "unknown" {
+  if (!partial || !ts.isStringLiteral(partial)) return "unknown";
+  const keys = options?.properties.map(propertyName) ?? [];
+  const explicit = keys.includes("locals");
+  const implicitLocals =
+    collection !== undefined ||
+    keys.some((k) => k === "collection" || k === "object" || k === "as");
+  return {
+    name: partial.text,
+    locals: options && (explicit ? option(options, "locals") : options),
+    except:
+      explicit || options === undefined ? undefined : ["partial", "as", "collection", "cached"],
+    options: implicitLocals ? options : undefined,
+    collection,
+  };
 }
 
 function turboStreamRenderSite(call: ts.CallExpression): RenderSite | undefined {
