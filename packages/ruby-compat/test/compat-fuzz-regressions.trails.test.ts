@@ -160,6 +160,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(rbModName(JSON.GeneratorError)).toBe("JSON::GeneratorError");
     expect(JSON.generate([new Rational(1, 2)])).toBe('["1/2"]');
     expect(JSON.prettyGenerate([1e-7])).toBe("[\n  1.0e-07\n]");
+    expect(JSON.prettyGenerate([new Rational(1, 2)])).toBe('[\n  "1/2"\n]');
   });
 
   it("URI.parse answers URI::HTTP and URI::HTTPS", () => {

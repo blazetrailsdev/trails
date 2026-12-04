@@ -148,7 +148,11 @@ export namespace JSON {
         return buffer + arrayNl + indent.repeat(depth - 1) + "]";
       }
       if (value instanceof Hash) value = value.toJSON();
-      if (value !== null && typeof value === "object") {
+      if (
+        value !== null &&
+        typeof value === "object" &&
+        [Object.prototype, null].includes(Object.getPrototypeOf(value))
+      ) {
         depth += 1;
         let buffer = "{";
         Object.entries(value).forEach(([key, val], i) => {
