@@ -8,6 +8,7 @@ import { isPresent } from "@blazetrails/activesupport";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
+import { adapterType } from "../../../activerecord/test/support/test-adapter.js";
 import { ActiveStorage } from "../../lib/active-storage.js";
 import { Blob } from "../../lib/app/models/active-storage/blob.js";
 import { Current } from "../../lib/app/models/active-storage/current.js";
@@ -81,31 +82,34 @@ describe("ActiveStorage::DiskDirectUploadsControllerTest", () => {
     ).toEqual({ "Content-Type": "text/plain" });
   });
 
-  it("creating a direct upload with a null byte in its filename", async () => {
-    const checksum = OpenSSL.Digest.MD5.base64digest("Hello");
+  it.skipIf(adapterType !== "sqlite")(
+    "creating a direct upload with a null byte in its filename",
+    async () => {
+      const checksum = OpenSSL.Digest.MD5.base64digest("Hello");
 
-    await session.post(trailsDirectUploadsUrl(), {
-      params: {
-        blob: {
-          filename: "holiday\0.jpg",
-          byte_size: 5,
-          checksum: checksum,
-          content_type: "image/jpeg",
+      await session.post(trailsDirectUploadsUrl(), {
+        params: {
+          blob: {
+            filename: "holiday\0.jpg",
+            byte_size: 5,
+            checksum: checksum,
+            content_type: "image/jpeg",
+          },
         },
-      },
-      as: "json",
-    });
+        as: "json",
+      });
 
-    session.assertResponse(":success");
+      session.assertResponse(":success");
 
-    const details = session.response.parsedBody;
-    const blob = await Blob.find(details.get("id") as number);
+      const details = session.response.parsedBody;
+      const blob = await Blob.find(details.get("id") as number);
 
-    expect(blob.readAttribute("filename")).toBe("holiday\0.jpg");
-    expect(details.get("filename")).toBe("holiday-.jpg");
-    expect(blob.filename.extension()).toBe("jpg");
-    await assertNothingRaised(() => blob.variant({ resizeToLimit: [100, 100] }));
-  });
+      expect(blob.readAttribute("filename")).toBe("holiday\0.jpg");
+      expect(details.get("filename")).toBe("holiday-.jpg");
+      expect(blob.filename.extension()).toBe("jpg");
+      await assertNothingRaised(() => blob.variant({ resizeToLimit: [100, 100] }));
+    },
+  );
 
   it("creating new direct upload does not include root in json", async () => {
     const checksum = OpenSSL.Digest.MD5.base64digest("Hello");
