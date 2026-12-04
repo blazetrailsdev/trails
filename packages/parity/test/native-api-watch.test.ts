@@ -1,6 +1,7 @@
 import * as ts from "typescript-5";
 import { describe, expect, it } from "vitest";
-import * as rubyCompat from "@blazetrails/ruby-compat";
+import * as barrel from "@blazetrails/ruby-compat";
+import * as enumerable from "../../ruby-compat/lib/enumerable.js";
 import { NATIVE_API_WATCH } from "../lib/ruby-compat-native-apis.js";
 
 const ROOT_TSCONFIG = new URL("../../../tsconfig.json", import.meta.url).pathname;
@@ -42,7 +43,9 @@ function libHas(paths: readonly string[]): Set<string> {
 
 describe("NATIVE_API_WATCH", () => {
   it("names a ruby-compat export in every row", () => {
-    const missing = NATIVE_API_WATCH.filter(({ helper }) => !(helper in rubyCompat));
+    const missing = NATIVE_API_WATCH.filter(
+      ({ helper }) => !(helper in barrel) && !(helper in enumerable),
+    );
     expect(missing).toEqual([]);
   });
 

@@ -29,6 +29,8 @@ export const NATIVE_API_WATCH: readonly NativeApiWatch[] = [
   { helper: "map", native: "Iterator.prototype.map" },
   { helper: "findAll", native: "Iterator.prototype.filter" },
   { helper: "take", native: "Iterator.prototype.take" },
+  { helper: "drop", native: "Iterator.prototype.drop" },
+  { helper: "sum", native: "Math.sumPrecise" },
   { helper: "Base64", native: "Uint8Array.fromBase64" },
   { helper: "Base64", native: "Uint8Array.prototype.toBase64" },
 ];
