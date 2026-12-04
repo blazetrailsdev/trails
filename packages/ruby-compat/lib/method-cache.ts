@@ -185,7 +185,7 @@ export function _reopenableIncluders(mod: object): object[] {
 }
 
 /**
- * `Module#define_method` on a class receiver (`rb_mod_define_method`,
+ * `Module#define_method` on a class or module receiver (`rb_mod_define_method`,
  * `vendor/ruby/v3.3.11/proc.c:2325`): binds `body` as `mod`'s instance method
  * `mid`. `body` is the block, or the method `define_method(symbol, method)`
  * takes, whose JS carrier is a property descriptor (see
@@ -206,7 +206,7 @@ export function _reopenableIncluders(mod: object): object[] {
  * @noRailsEquivalent PERMANENT
  */
 export function rbModDefineMethod(
-  mod: { prototype: object } | object,
+  mod: object,
   mid: string,
   body: ((...args: never[]) => unknown) | PropertyDescriptor,
 ): string {

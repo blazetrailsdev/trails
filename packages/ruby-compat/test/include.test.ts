@@ -3417,6 +3417,41 @@ describe("include() of a reopenable module", () => {
     expect(isModuleIncluded(Klass, other)).toBe(true);
   });
 
+  it("prunes an includer whose prototype was collected", () => {
+    const mod = reopened();
+    const RealWeakRef = globalThis.WeakRef;
+    class Klass {}
+    globalThis.WeakRef = class {
+      deref(): undefined {
+        return undefined;
+      }
+    } as unknown as WeakRefConstructor;
+    try {
+      include(Klass, mod);
+    } finally {
+      globalThis.WeakRef = RealWeakRef;
+    }
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
+  });
+
+  it("does not record a class that prepends it", () => {
+    const mod = reopened();
+    class Klass {}
+    prepend(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
+  });
+
+  it("keeps the module's accessor over a later included module's member", () => {
+    const mod = reopened();
+    Object.defineProperty(mod, "label", { get: () => "mod", enumerable: true, configurable: true });
+    class Klass {}
+    include(Klass, mod);
+    include(mod, { label: () => "other" });
+    expect((new Klass() as unknown as { label: string }).label).toBe("mod");
+  });
+
   it("does not record or write through for a module without the mark", () => {
     const mod: Record<string, () => string> = {};
     class Klass {}

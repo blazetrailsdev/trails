@@ -1586,7 +1586,6 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   const appendFeatures = featureHook(mod, "appendFeatures");
   if (appendFeatures) {
     appendFeatures(klass);
-    if (!isClassReceiver(klass)) _includeIntoIncluders(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     } else {
@@ -1595,8 +1594,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
     return;
   }
   if (!isClassReceiver(klass)) {
-    if (!(klass instanceof Module)) trackIncludedModule(klass, mod, moduleIncludesKey);
-    _includeIntoIncluders(klass, mod);
+    if (!(klass instanceof Module)) rbModAppendFeatures(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1634,10 +1632,17 @@ function _includeIntoIncluders(mod: object, other: object): void {
       | undefined;
     if (klass?.prototype !== proto || isModuleMethodTablePresent(klass, other)) continue;
     const copied = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
-      ([name, desc]) =>
-        name !== "constructor" &&
-        typeof desc.value === "function" &&
-        Object.getOwnPropertyDescriptor(proto, name)?.value === desc.value,
+      ([name, desc]) => {
+        const own = Object.getOwnPropertyDescriptor(proto, name);
+        return (
+          name !== "constructor" &&
+          own !== undefined &&
+          (typeof desc.value === "function" || desc.get !== undefined || desc.set !== undefined) &&
+          own.value === desc.value &&
+          own.get === desc.get &&
+          own.set === desc.set
+        );
+      },
     );
     for (const dep of (other as { _dependencies?: object[] })._dependencies ?? []) {
       if (!isModuleMethodTablePresent(klass, dep)) rbModAppendFeatures(klass, dep);
@@ -1646,6 +1651,8 @@ function _includeIntoIncluders(mod: object, other: object): void {
     const seats: PropertyDescriptorMap = {};
     for (const [name, desc] of copied) {
       rbSeatSuper(proto, name, desc.value, seats);
+      rbSeatSuper(proto, name, desc.get, seats, "get");
+      rbSeatSuper(proto, name, desc.set, seats, "set");
       Object.defineProperty(proto, name, { ...desc, enumerable: false });
     }
     Object.defineProperties(proto, seats);
@@ -1669,7 +1676,8 @@ export function rbModAppendFeatures(
 ): void {
   rbClearMethodCache();
   if (!isClassReceiver(klass) && !(klass instanceof Module)) {
-    return trackIncludedModule(klass, mod, moduleIncludesKey);
+    trackIncludedModule(klass, mod, moduleIncludesKey);
+    return _includeIntoIncluders(klass, mod);
   }
   if (mod instanceof Module) return Module.prototype.appendFeatures.call(mod, klass);
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
@@ -2463,7 +2471,6 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
-  _recordReopenableIncluder(mod, klass.prototype);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
