@@ -1,11 +1,6 @@
 import { defineParityConfig } from "@blazetrails/parity/config";
 import { SOURCES } from "./vendor/sources.js";
 
-/**
- * What `@blazetrails/parity` compares in this repository (RFC 0272): the
- * vendored Ruby sources and the trails packages paired with them, one line
- * per package.
- */
 export default defineParityConfig({
   sources: SOURCES,
   // prettier-ignore
