@@ -4,7 +4,7 @@ import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { describe, expect, it } from "vitest";
 import { assertNotRespondTo, assertRespondTo } from "@blazetrails/activesupport/testing/assertions";
 import { Mime, MimeType } from "../../lib/action-dispatch/http/mime-type.js";
-import { Collector } from "../../lib/abstract-controller/collector.js";
+import { Collector, methodMissing } from "../../lib/abstract-controller/collector.js";
 
 class MyCollector {
   responses: [MimeType, unknown[], (() => unknown) | null][] = [];
@@ -30,7 +30,7 @@ describe("TestCollector", () => {
     assertNotRespondTo(collector, "unknown");
   });
 
-  // PERMANENT-SKIP: RFC 0275, "Removal write-through" (remove_method does not reach includers)
+  // BLOCKED: reopenable-module-remove-method-writes-through
   it.skip("register mime types on method missing", () => {
     delete Collector.js;
     try {
@@ -92,10 +92,10 @@ describe("AbstractController::Collector — trails-only Proxy edges", () => {
   });
 
   it("picks up MIME types registered AFTER construction", () => {
+    const existing = new TestCollector() as TestCollector & { latefmt(x: string): unknown };
     MimeType.register("application/latefmt", ":latefmt");
     try {
       expect(typeof Collector.latefmt).toBe("function");
-      const existing = new TestCollector() as TestCollector & { latefmt(x: string): unknown };
       expect(existing.latefmt("ok")).toBe("dispatched:latefmt");
       class LaterCollector {
         custom(mime: MimeType): unknown {
@@ -242,6 +242,7 @@ describe("generateMethodForMime", () => {
       expect(Object.hasOwn(Collector, "tabletPhone")).toBe(true);
       const existing = new TestCollector() as TestCollector & { tabletPhone(): unknown };
       expect(existing.tabletPhone()).toBe("dispatched:tablet_phone");
+      expect(methodMissing.call(existing, "tablet_phone")).toBe("dispatched:tablet_phone");
       class Later {
         custom(mime: MimeType): unknown {
           return `dispatched:${symbolToS(mime.symbol!)}`;
