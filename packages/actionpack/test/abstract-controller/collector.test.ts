@@ -30,15 +30,16 @@ describe("TestCollector", () => {
     assertNotRespondTo(collector, "unknown");
   });
 
-  it("register mime types on method missing", () => {
-    Collector.removeMethod("js");
+  // PERMANENT-SKIP: CLAUDE.md, "A Ruby module is a JS object or a JS class" — a method
+  it.skip("register mime types on method missing", () => {
+    delete Collector.js;
     try {
       const collector = new MyCollector() as MyCollector & { js: (...a: unknown[]) => unknown };
       assertNotRespondTo(collector, "js");
       collector.js();
       assertRespondTo(collector, "js");
     } finally {
-      if (!Collector.isMethodDefined("js")) {
+      if (!Object.hasOwn(Collector, "js")) {
         Collector.generateMethodForMime(":js");
       }
     }
@@ -90,17 +91,22 @@ describe("AbstractController::Collector — trails-only Proxy edges", () => {
     ]);
   });
 
-  it("picks up MIME types registered AFTER construction", () => {
-    const c = new TestCollector() as TestCollector & {
-      latefmt?: (...args: unknown[]) => unknown;
-    };
-    expect(Mime.get(":latefmt")).toBeUndefined();
+  it("a MIME type registered after the include reaches only later includers", () => {
     MimeType.register("application/latefmt", ":latefmt");
     try {
-      expect(c.latefmt!("ok")).toBe("dispatched:latefmt");
+      expect(typeof Collector.latefmt).toBe("function");
+      expect(Object.hasOwn(TestCollector.prototype, "latefmt")).toBe(false);
+      class LaterCollector {
+        custom(mime: MimeType): unknown {
+          return `dispatched:${symbolToS(mime.symbol!)}`;
+        }
+      }
+      include(LaterCollector, Collector);
+      const c = new LaterCollector() as LaterCollector & { latefmt(x: string): unknown };
+      expect(c.latefmt("ok")).toBe("dispatched:latefmt");
     } finally {
       MimeType.unregister(":latefmt");
-      Collector.removeMethod("latefmt");
+      delete Collector.latefmt;
     }
   });
 
@@ -218,29 +224,24 @@ describe("AbstractController::Collector — the method_missing splice", () => {
 
 describe("generateMethodForMime", () => {
   it("defines the method for a MIME symbol", () => {
-    Collector.removeMethod("html");
+    delete Collector.html;
     Collector.generateMethodForMime(":html");
-    expect(Collector.isMethodDefined("html")).toBe(true);
+    expect(Object.hasOwn(Collector, "html")).toBe(true);
   });
 
   it("defines the method for a MimeType instance", () => {
-    Collector.removeMethod("json");
+    delete Collector.json;
     Collector.generateMethodForMime(Mime.get(":json")!);
-    expect(Collector.isMethodDefined("json")).toBe(true);
+    expect(Object.hasOwn(Collector, "json")).toBe(true);
   });
 
-  it("round-trips a multi-word MIME symbol registered later, and through method_missing", () => {
+  it("defines the method for a multi-word MIME symbol registered later", () => {
     MimeType.register("application/tablet-phone", ":tablet_phone");
     try {
-      const c = new TestCollector() as TestCollector & { tabletPhone(): unknown };
-      expect(Collector.isMethodDefined("tabletPhone")).toBe(true);
-      expect(c.tabletPhone()).toBe("dispatched:tablet_phone");
-      Collector.removeMethod("tabletPhone");
-      expect(c.tabletPhone()).toBe("dispatched:tablet_phone");
-      expect(Collector.isMethodDefined("tabletPhone")).toBe(true);
+      expect(Object.hasOwn(Collector, "tabletPhone")).toBe(true);
     } finally {
       MimeType.unregister(":tablet_phone");
-      Collector.removeMethod("tabletPhone");
+      delete Collector.tabletPhone;
     }
   });
 });
