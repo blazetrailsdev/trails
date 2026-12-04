@@ -15,7 +15,8 @@ import { assertRaises, timeTypesHelpers } from "./support/test-utils.js";
 class BaseTestTimezone extends Timezone {
   /** @internal */
   protected timesEqual(t1: object | null, t2: unknown): boolean {
-    if (t1 == null || !(t2 instanceof Object) || t1.constructor !== t2.constructor) return false;
+    if (t1 == null || t2 == null) return t1 == t2;
+    if (!(t2 instanceof Object) || t1.constructor !== t2.constructor) return false;
 
     if (!(t1 as Timestamp).equals(t2)) return false;
 
@@ -75,11 +76,16 @@ class TestTimezone extends BaseTestTimezone {
   }
 }
 
+function strftime(time: unknown, format: string): string {
+  if (time instanceof Object && "strftime" in time) {
+    return (time as { strftime(format: string): string }).strftime(format);
+  }
+  return (Timestamp.for(time) as Timestamp).strftime(format);
+}
+
 function assertRaisesAmbiguousTime(time: unknown, block: () => unknown): void {
   const error = assertRaises(AmbiguousTime, block);
-  expect(error.message).toBe(
-    `${(Timestamp.for(time, "ignore") as Timestamp).strftime("%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`,
-  );
+  expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`);
 }
 
 describe("TCTimezone", () => {
