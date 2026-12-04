@@ -4,7 +4,7 @@
  *   --from-tests <rails-tests.json> --rfc <rfc-id> --out <stories dir>
  *   [--to-tests <rails-tests.json>] [--config <json>]`
  * (RFC 0191 § 7, item 4): writes the burn-down stories for a bump from its
- * seeded ledger (`packages/parity/lib/bump-ledger/<source>.json`, `.tests.json`).
+ * seeded ledger (`vendor/<source>/bump-ledger/<source>.json`, `.tests.json`).
  * `--from-tests` is test-compare's `rails-tests.json` extracted at `--from`;
  * `--to-tests` defaults to the current one. `--config` holds `order`,
  * `subsystems`, `fileDeps`, `splitThreshold`, `trailsPackage` and `cluster` (`stories.ts`).
@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 
 import type { PairSeedRow, RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
+import { ledgerPath, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
@@ -100,13 +101,13 @@ export async function main(args: readonly string[]): Promise<number> {
     from,
     to,
     rfc,
-    pairRows: await readJson<PairSeedRow[]>(`packages/parity/lib/bump-ledger/${source.name}.json`),
-    testRows: await readJson<TestSeedRow[]>(
-      `packages/parity/lib/bump-ledger/${source.name}.tests.json`,
-    ).catch((e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOENT") return [];
-      throw e;
-    }),
+    pairRows: await readJson<PairSeedRow[]>(ledgerPath(source.name, "vendor")),
+    testRows: await readJson<TestSeedRow[]>(testLedgerPath(source.name, "vendor")).catch(
+      (e: NodeJS.ErrnoException) => {
+        if (e.code === "ENOENT") return [];
+        throw e;
+      },
+    ),
     fromTests: await readJson<RubyTestManifest>(fromTests),
     toTests: await readJson<RubyTestManifest>(
       flag(args, "to-tests") ?? "packages/parity/lib/test-compare/output/rails-tests.json",

@@ -30,22 +30,19 @@ import {
   scopedSkipMirrorName,
 } from "@blazetrails/parity/conventions";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
-import { mergeBySourceLine } from "../packages/parity/lib/api-compare/source-order.js";
-import {
-  operatorSpelling,
-  unusedOperatorSpellings,
-} from "../packages/parity/lib/api-compare/operator-order-spelling.js";
+import { mergeBySourceLine } from "./source-order.js";
+import { operatorSpelling, unusedOperatorSpellings } from "./operator-order-spelling.js";
 import { resolveMixinParent } from "./rails-file-structure-mixins.js";
 import {
   lastSegment,
   qualifyByParent,
   resolveLastSegmentCollision,
 } from "./rails-file-structure-collisions.js";
-import { railsApiAvailable } from "../packages/parity/lib/api-compare/require-rails-api.js";
-import { PACKAGE_DIRS } from "../packages/parity/lib/api-compare/config.js";
+import { railsApiAvailable } from "./require-rails-api.js";
+import { PACKAGE_DIRS } from "./config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(__dirname, "../../../..");
 
 const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
 const OUT = path.join(ROOT, "packages/parity/eslint/rails-file-structure-method-order.json");

@@ -13,7 +13,7 @@
  * alone — public on any sibling host wins.
  *
  * Manifest is generated from rails-api.json:
- *   pnpm tsx scripts/build-rails-privates-manifest.ts
+ *   pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
  */
 import * as fs from "fs";
 import * as path from "path";

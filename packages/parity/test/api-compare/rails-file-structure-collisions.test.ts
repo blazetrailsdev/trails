@@ -3,7 +3,7 @@ import {
   lastSegment,
   qualifyByParent,
   resolveLastSegmentCollision,
-} from "./rails-file-structure-collisions.js";
+} from "../../lib/api-compare/rails-file-structure-collisions.js";
 
 describe("lastSegment", () => {
   it("takes the fqn's last segment", () => {

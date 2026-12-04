@@ -196,7 +196,7 @@ pnpm parity:bump:dry-run --source <name> --ref <tag>
 It fetches the candidate beside the active version, runs every gating step of
 ci.yml's `rails-comparison` job against the active manifests and then against
 the candidate's, and writes the versioned report to
-`packages/parity/lib/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
+`vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
 it), plus the ledger seed, the attribution of every new gate row and the size
 tables under `packages/parity/lib/output/bump-dry-run/<source>@<ref>/`. It needs a
 clean tracked tree, restores every tracked file from `HEAD` when it finishes,
@@ -286,9 +286,9 @@ bump inside a line moves only `TINY` / `PRE`.
      `mirrors` names the ref the gates measure against, not a finished
      burn-down.
    - The dry-run report and, if one is needed, the seeded ledger
-     (`packages/parity/lib/bump-ledger/<source>.json` and `<source>.tests.json`).
+     (`vendor/<source>/bump-ledger/<source>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
-     `bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
+     `vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
      `pnpm vendor:recite`, as its own commit, so a reviewer reads it as the
      mechanical rewrite it is.
    - **Re-read every citation in `vendor/sources.ts`, `vendor/sources.test.ts`

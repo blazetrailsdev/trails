@@ -99,7 +99,7 @@ async function main(tighten: boolean, scope: string | null): Promise<number> {
   if (staleSignatures.length > 0) {
     console.error(
       `\nparam-name gate: ${staleSignatures.length} STALE signature ledger row(s): the port's ` +
-        "signature now agrees with Rails. Delete each from packages/parity/lib/bump-ledger/:\n" +
+        "signature now agrees with Rails. Delete each from vendor/<source>/bump-ledger/:\n" +
         staleSignatures.map((r) => `  - ${r.package} ${r.rubyFile}:${r.rubyName}`).join("\n"),
     );
     return 1;

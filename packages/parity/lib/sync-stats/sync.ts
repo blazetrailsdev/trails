@@ -2484,28 +2484,38 @@ async function syncCompareStats(
 // Summary
 // ---------------------------------------------------------------------------
 
-const BUMP_REPORTS_DIR = "packages/parity/lib/bump-ledger/reports";
-
 /** A `gh api` 404: the path is absent, which is an answer and not a failure. */
 function isGhNotFound(err: unknown): boolean {
   return /HTTP 404|Not Found/.test(err instanceof Error ? err.message : String(err));
 }
 
 /**
- * Bump history from the committed dry-run reports on main (RFC 0191 § 7). A
- * bump's flip PR is the merged PR that added one of its reports; it closed at
- * the first merge after the flip whose ledger summary reads `none`.
+ * Bump history from the committed dry-run reports on main (RFC 0191 § 7), one
+ * `vendor/<source>/bump-ledger/reports/` per source. A bump's flip PR is the
+ * merged PR that added one of its reports; it closed at the first merge after
+ * the flip whose ledger summary reads `none`.
  */
 async function syncBumpHistory(): Promise<number> {
-  let listing: { name: string; path: string; type: string }[];
-  try {
-    listing = ghJson(`api repos/${REPO}/contents/${BUMP_REPORTS_DIR}?ref=main`);
-  } catch (err) {
-    if (!isGhNotFound(err)) throw err;
+  const tree = ghJson<{ tree: { path: string; type: string }[] }>(
+    `api repos/${REPO}/git/trees/main?recursive=1`,
+  ).tree;
+  const listing = tree
+    .filter((e) => /^vendor\/[^/]+\/bump-ledger\/reports\/[^/]+$/.test(e.path))
+    .map((e) => ({ name: e.path.slice(e.path.lastIndexOf("/") + 1), path: e.path, type: "file" }));
+  if (listing.length === 0) {
     console.log("No bump reports on main yet");
     return 0;
   }
   const conn = await Base.leaseConnection();
+  for (const table of [
+    "vendor_bump_gate_results",
+    "vendor_bump_report_packages",
+    "vendor_bump_reports",
+  ]) {
+    await conn.execQuery(`DELETE FROM ${table} WHERE file LIKE ?`, "SQL", [
+      "packages/parity/lib/bump-ledger/reports/%",
+    ]);
+  }
   let synced = 0;
   for (const entry of listing.filter((e) => e.type === "file" && e.name.endsWith(".json"))) {
     const content = gh(`api repos/${REPO}/contents/${entry.path}?ref=main --jq .content`);
@@ -2581,7 +2591,7 @@ async function syncBumpHistory(): Promise<number> {
          WHERE p.merged_at IS NOT NULL AND f.filename LIKE ?
          ORDER BY p.merged_at LIMIT 1`,
         "SQL",
-        [`${BUMP_REPORTS_DIR}/${report.source}-${report.from.ref}-${report.to.ref}.%`],
+        [`%/bump-ledger/reports/${report.source}-${report.from.ref}-${report.to.ref}.%`],
       )
     ).toArray()[0];
     const mergedAt = (flip?.merged_at as string | undefined) ?? null;

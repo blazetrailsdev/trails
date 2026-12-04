@@ -10,7 +10,7 @@
  *
  *   A `none` source yields one row of package `all`, kind `none`, rows 0, so
  *   the commit the ledger emptied is a row and not an absence;
- * - a committed dry-run report, `packages/parity/lib/bump-ledger/reports/*.json`
+ * - a committed dry-run report, `vendor/<source>/bump-ledger/reports/<report>.json`
  *   (`packages/parity/lib/bump-dry-run/report.ts`).
  *
  * Hard rules: no node:* imports, no process.*, no I/O.

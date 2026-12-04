@@ -19,7 +19,7 @@
  *    tracked tree to start.
  *    The candidate is then re-run through `LEDGERED_STEPS` with the seed
  *    written as the source's ledger, as the flip PR will carry it.
- * 5. Write the versioned JSON report to packages/parity/lib/bump-ledger/reports/
+ * 5. Write the versioned JSON report to vendor/<source>/bump-ledger/reports/
  *    for the flip PR to commit (`report.ts`), the ledger seed, the attribution of every new gate row and RFC
  *    § 2's tables to packages/parity/lib/output/bump-dry-run/<source>@<ref>/.
  *
@@ -58,14 +58,14 @@ import {
   type RubyTestManifest,
 } from "./ledger.js";
 import {
-  REPORTS_DIR,
+  reportsDir,
   REPORT_VERSION,
   reportFileName,
   seedCounts,
   type BumpReport,
 } from "./report.js";
 import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, parseArgs } from "./steps.js";
-import { serializeLedger } from "../api-compare/bump-ledger.js";
+import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 /** Every parameter-name and block-parameter row of an api output directory. */
 async function signatureRows(dir: string): Promise<PairKey[]> {
@@ -322,9 +322,9 @@ async function main(argv: string[], env: Env): Promise<number> {
 
   let candidateSteps: StepResult[];
   let ledgeredSteps: StepResult[];
-  const ledgerFile = path.join(ROOT, "packages/parity/lib/bump-ledger", `${source.name}.json`);
+  const ledgerFile = ledgerPath(source.name, path.join(ROOT, "vendor"));
   const priorLedger = await fs.readFile(ledgerFile, "utf8").catch(() => null);
-  const testLedgerFile = path.join(path.dirname(ledgerFile), `${source.name}.tests.json`);
+  const testLedgerFile = testLedgerPath(source.name, path.join(ROOT, "vendor"));
   const priorTestLedger = await fs.readFile(testLedgerFile, "utf8").catch(() => null);
   const testRows: ReturnType<typeof testSeed> = [];
   const pairRows: PairSeedRow[] = [];
@@ -710,7 +710,7 @@ async function main(argv: string[], env: Env): Promise<number> {
   const ledger = { source: source.name, from: fromRef, to: ref, pairs: seed, tests: testRows };
   await fs.writeFile(path.join(outDir, "ledger-seed.json"), JSON.stringify(ledger, null, 2) + "\n");
   await fs.writeFile(path.join(outDir, "report.md"), report + "\n");
-  const reportFile = path.join(ROOT, REPORTS_DIR, reportFileName(json));
+  const reportFile = path.join(ROOT, reportsDir(json.source), reportFileName(json));
   await fs.mkdir(path.dirname(reportFile), { recursive: true });
   await fs.writeFile(reportFile, JSON.stringify(json, null, 2) + "\n");
   console.log(`\n${report}\n\n[bump] written to ${outDir}`);
