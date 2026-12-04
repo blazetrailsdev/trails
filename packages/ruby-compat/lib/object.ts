@@ -1,7 +1,7 @@
 import { classModule } from "./class-module.js";
 import { CR_PRINT, onigIsInCodeRange } from "./onigmo-ctype.js";
 import { LocalJumpError } from "./local-jump-error.js";
-import { classpaths, rbClassPath, isModuleObject } from "./classpath.js";
+import { classpaths, rbClassPath, isModuleObject, TopLevel } from "./classpath.js";
 import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
@@ -32,6 +32,8 @@ import {
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
 import { env } from "./process-adapter.js";
+
+export { TopLevel, type TopLevelConstants, type ConstantTable } from "./classpath.js";
 
 type Klass = abstract new (...args: never) => unknown;
 
@@ -174,30 +176,6 @@ export function rbSetClassPathString(
   classpaths.set(klass, { path: `${str}::${name}`, permanent });
 }
 
-/** @noRailsEquivalent PERMANENT */
-export interface TopLevelConstants {
-  ENV?: typeof import("./process-adapter.js").env;
-  Net?: import("./net/protocol.js").NetModule;
-  Object?: ObjectConstructor;
-  Psych?: typeof import("./psych.js").Psych;
-  URI?: typeof import("./uri/common.js").URI;
-  TSREPL?: typeof import("./repl-adapter.js").TSREPL;
-}
-
-/** @noRailsEquivalent PERMANENT */
-export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-empty-object-type
-
-/**
- * Ruby's top-level `Object`, whose constant table is
- * `RCLASS_CONST_TBL(rb_cObject)` (`vendor/ruby/v3.3.11/internal/class.h:95`). It
- * lives with `rb_cObject` so `object.ts` reads it without importing
- * `variable.ts`, whose load-time core-class seats need this module
- * evaluated first. It has no prototype, so a name such as `constructor` is
- * not a constant.
- *
- * @noRailsEquivalent PERMANENT
- */
-export const TopLevel = Object.create(null) as TopLevelConstants;
 Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
 /**
@@ -640,7 +618,7 @@ export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
   if (rbObjIsProc(callable)) return callable(...args);
   const call = (callable as { call?: unknown } | null | undefined)?.call;
   if (typeof call === "function") return (call as AnyFunction).apply(callable, args);
-  return sendInternal(args.length + 1, "call", args, callable);
+  return sendInternal(args.length + 1, ["call", ...args], callable);
 }
 
 /**
@@ -1316,14 +1294,14 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
     if (write !== null) return write.call(recv, args[0]);
   }
   if (typeof mid === "string" && typeof recv === "object" && recv !== null) {
-    const method = _methodFor(recv, mid);
-    if (method !== null) return method.apply(recv, args);
     if (args.length === 0) {
       const reader = _readerFor(recv, mid);
       if (reader !== null) return reader.call(recv);
     }
+    const method = _methodFor(recv, mid);
+    if (method !== null) return method.apply(recv, args);
   }
-  return sendInternal(args.length, mid, args, recv);
+  return sendInternal(args.length + 1, [mid, ...args], recv);
 }
 
 /**
@@ -1373,9 +1351,12 @@ function isComparable(recv: unknown): boolean {
  */
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
-function sendInternal(argc: number, vid: unknown, args: unknown[], recv: unknown): unknown {
+function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
+  const vid = argv[0];
   const name = rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
+  const args = argv.slice(1);
+  argc--;
   const mid = isSymbol(name) ? symbolToS(name) : name;
   const predicate = mid.endsWith("?") ? camelized(`is_${mid.slice(0, -1)}`) : mid;
   if (argc === 1) {
@@ -1664,7 +1645,7 @@ const _writerEntries = new Map<
  */
 export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): unknown {
   if (!rbObjRespondTo(recv, mid)) return undefined;
-  return sendInternal(args.length, mid, args, recv);
+  return sendInternal(args.length + 1, [mid, ...args], recv);
 }
 
 /**

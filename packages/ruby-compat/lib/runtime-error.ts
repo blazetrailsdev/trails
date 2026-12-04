@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -15,3 +15,4 @@ import { StandardError } from "./standard-error.js";
 export class RuntimeError extends StandardError {}
 
 classpaths.set(RuntimeError, { path: "RuntimeError", permanent: true });
+TopLevel.RuntimeError = RuntimeError;

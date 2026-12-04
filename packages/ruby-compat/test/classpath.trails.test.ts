@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { classPathMismatches, defineConstants } from "../lib/classpath.js";
+import {
+  TopLevel as ClasspathTopLevel,
+  classPathMismatches,
+  defineConstants,
+} from "../lib/classpath.js";
+import { ArgumentError } from "../lib/argument-error.js";
+import { RuntimeError } from "../lib/runtime-error.js";
 import { TopLevel, rbModName, rbModToS } from "../lib/object.js";
 import { rbPathToClass } from "../lib/variable.js";
 import { constSet } from "../lib/include.js";
@@ -190,5 +196,16 @@ describe("rbModName over the generated class-path table", () => {
     defineConstants([[() => ({ Inner }), "Inner", "Walked::Inner"]]);
     expect(rbPathToClass("Walked::Inner")).toBe(Rebound);
     delete (TopLevel as Record<string, unknown>).Walked;
+  });
+});
+
+describe("TopLevel", () => {
+  it("is the table classpath.ts defines and object.ts re-exports", () => {
+    expect(ClasspathTopLevel).toBe(TopLevel);
+  });
+
+  it("holds ArgumentError and RuntimeError seated by their own modules", () => {
+    expect(TopLevel.ArgumentError).toBe(ArgumentError);
+    expect(TopLevel.RuntimeError).toBe(RuntimeError);
   });
 });
