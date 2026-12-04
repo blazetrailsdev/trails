@@ -833,7 +833,7 @@ function literalKeyFormatter(args: readonly ts.Expression[]): KeyFormatter | und
       if (ts.isStringLiteral(value)) {
         formatsWithOptions[func] = value.text;
       } else if (ts.isArrayLiteralExpression(value) && value.elements.every(ts.isStringLiteral)) {
-        formatsWithOptions[func] = value.elements.map((param) => param.text);
+        formatsWithOptions[func] = value.elements.map((param) => (param as ts.StringLiteral).text);
       } else {
         return undefined;
       }
