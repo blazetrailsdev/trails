@@ -29,11 +29,9 @@ describe("TestHtml5API", () => {
     expect(html5Fragment.toHtml()).toEqual(base.toHtml());
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
-  it.skip("url", () => {
+  it("url", () => {
     const html = "<p>hi";
     const url = "http://example.com";
-    const errors = (doc: Document) => (doc as unknown as { errors: { file: string }[] }).errors;
 
     let doc = Document.parse(html);
     expect(doc.url).toBeNull();
@@ -45,13 +43,13 @@ describe("TestHtml5API", () => {
     expect(doc.url).toEqual(url);
 
     doc = Document.parse(html, url, null, { maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
 
     doc = HTML5.parse(html, url, null, { maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
 
     doc = HTML5.parse(html, url, null, { maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
 
     doc = Document.parse(html, null, null, { url: null });
     expect(doc.url).toBeNull();
@@ -60,13 +58,13 @@ describe("TestHtml5API", () => {
     expect(doc.url).toEqual(url);
 
     doc = Document.parse(html, null, null, { url, maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
 
     doc = HTML5.parse(html, null, null, { url, maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
 
     doc = HTML5.parse(html, null, null, { url, maxErrors: 1 });
-    expect(errors(doc)[0].file).toEqual(url);
+    expect(doc.errors[0].file).toEqual(url);
   });
 
   // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
@@ -104,7 +102,7 @@ describe("TestHtml5API", () => {
     expect(html2).toMatch("ฉันไม่พูดภาษาไทย");
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
+  // BLOCKED: nokogiri-html5-parse-tree-construction-errors
   it.skip("parse noscript as elements in head", () => {
     const html = "<!DOCTYPE html><head><noscript><img src=!></noscript></head>";
     const doc = HTML5.parse(html, null, null, {
@@ -112,72 +110,69 @@ describe("TestHtml5API", () => {
       maxErrors: 100,
     });
     const noscript = doc.at("/html/head/noscript")!;
-    expect((doc as unknown as { errors: unknown[] }).errors.length).toEqual(3);
+    expect(doc.errors.length).toEqual(3);
     expect(noscript.children).toHaveLength(0);
     const img = doc.at("/html/body/img");
     expect(img ?? null).not.toBeNull();
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
+  // BLOCKED: html5-document-extends-xml-document-chain
   it.skip("parse noscript as text in head", () => {
     const html = "<!DOCTYPE html><head><noscript><img src=!></noscript></head>";
     const doc = HTML5.parse(html, null, null, { parseNoscriptContentAsText: true, maxErrors: 100 });
     const noscript = doc.at("/html/head/noscript")!;
-    expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
+    expect(doc.errors).toBeEmpty();
     expect(noscript.children.length).toEqual(1);
     expect(noscript.children.first()).toBeInstanceOf(Text);
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
-  it.skip("parse noscript as elements in body", () => {
+  it("parse noscript as elements in body", () => {
     const html = "<!DOCTYPE html><body><noscript><img src=!></noscript></body>";
     const doc = HTML5.parse(html, null, null, {
       parseNoscriptContentAsText: false,
       maxErrors: 100,
     });
-    expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
+    expect(doc.errors).toBeEmpty();
     const img = doc.at("/html/body/noscript/img");
     expect(img ?? null).not.toBeNull();
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
+  // BLOCKED: html5-document-extends-xml-document-chain
   it.skip("parse noscript as text in body", () => {
     const html = "<!DOCTYPE html><body><noscript><img src=!></noscript></body>";
     const doc = HTML5.parse(html, null, null, { parseNoscriptContentAsText: true, maxErrors: 100 });
     const noscript = doc.at("/html/body/noscript")!;
-    expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
+    expect(doc.errors).toBeEmpty();
     expect(noscript.children.length).toEqual(1);
     expect(noscript.children.first()).toBeInstanceOf(Text);
   });
 
-  // BLOCKED: nokogiri-gumbo-fragment-noscript-context-and-name-check
-  it.skip("parse noscript fragment as elements", () => {
+  it("parse noscript fragment as elements", () => {
     const html = "<meta charset='UTF-8'><link rel=stylesheet href=!>";
     const frag = new DocumentFragment(new Document(), html, "noscript", {
       parseNoscriptContentAsText: false,
       maxErrors: 100,
     });
-    expect(frag.errors).toHaveLength(0);
+    expect(frag.errors).toBeEmpty();
     expect(frag.children.length).toEqual(2);
   });
 
-  // BLOCKED: nokogiri-gumbo-fragment-noscript-context-and-name-check
+  // BLOCKED: html5-document-extends-xml-document-chain
   it.skip("parse noscript fragment as text", () => {
     const html = "<meta charset='UTF-8'><link rel=stylesheet href=!>";
     const frag = new DocumentFragment(new Document(), html, "noscript", {
       parseNoscriptContentAsText: true,
       maxErrors: 100,
     });
-    expect(frag.errors).toHaveLength(0);
+    expect(frag.errors).toBeEmpty();
     expect(frag.children.length).toEqual(1);
     expect(frag.children.first()).toBeInstanceOf(Text);
   });
 
-  // BLOCKED: nokogiri-html5-document-errors
-  it.skip("parse noscript content default", () => {
+  it("parse noscript content default", () => {
     const html = "<!DOCTYPE html><body><noscript><img src=!></noscript></body>";
     const doc = HTML5.parse(html, null, null, { maxErrors: 100 });
-    expect((doc as unknown as { errors: unknown[] }).errors).toHaveLength(0);
+    expect(doc.errors).toBeEmpty();
     const img = doc.at("/html/body/noscript/img");
     expect(img ?? null).not.toBeNull();
   });
@@ -277,8 +272,7 @@ describe("TestHtml5API", () => {
     expect(mi.namespace).toBeNull();
   });
 
-  // BLOCKED: nokogiri-gumbo-fragment-noscript-context-and-name-check
-  it.skip("fragment context ancestor with non string name raises type error", () => {
+  it("fragment context ancestor with non string name raises type error", () => {
     const ancestor = {
       isElement: () => true,
       name: 12345,
@@ -381,8 +375,7 @@ describe("TestHtml5API", () => {
           expect(doc.initializedCount).toEqual(1);
         });
 
-        // BLOCKED: nokogiri-html5-document-new-uri-external-id
-        it.skip("passes arguments to #initialize", () => {
+        it("passes arguments to #initialize", () => {
           const doc = new (klass as unknown as new (...a: string[]) => Klass)(
             "http://www.w3.org/TR/REC-html40/loose.dtd",
             "-//W3C//DTD HTML 4.0 Transitional//EN",
