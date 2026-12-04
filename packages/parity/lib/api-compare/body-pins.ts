@@ -85,7 +85,8 @@ export function manifestFile(pkg: string): string {
   );
 }
 
-function manifestFiles(): string[] {
+/** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
+export function manifestFiles(): string[] {
   return readdirSync(path.join(ROOT_DIR, "packages"))
     .map((dir) => path.join(ROOT_DIR, "packages", dir, "parity", "body-pins.json"))
     .filter((file) => existsSync(file));
