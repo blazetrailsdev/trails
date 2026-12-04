@@ -14,15 +14,15 @@ import { assertRaises, timeTypesHelpers } from "./support/test-utils.js";
 
 class BaseTestTimezone extends Timezone {
   /** @internal */
-  protected timesEqual(t1: unknown, t2: unknown): boolean {
-    if (t1 == null || t2 == null || t1.constructor !== t2.constructor) return false;
+  protected timesEqual(t1: object | null, t2: unknown): boolean {
+    if (t1 == null || !(t2 instanceof Object) || t1.constructor !== t2.constructor) return false;
 
     if (!(t1 as Timestamp).equals(t2)) return false;
 
     if ("utcOffset" in t1) {
       if ((t1 as Timestamp).utcOffset !== (t2 as Timestamp).utcOffset) return false;
     } else if ("offset" in t1) {
-      if (!rbEqual((t1 as { offset: unknown }).offset, (t2 as { offset: unknown }).offset)) {
+      if (!rbEqual(t1.offset, (t2 as { offset: unknown }).offset)) {
         return false;
       }
     }
@@ -39,13 +39,13 @@ class TestTimezone extends BaseTestTimezone {
   private _identifier: string;
   private _periodForResult: TimezonePeriod | null;
   private _periodsForLocalResult: TimezonePeriod[];
-  private _expected: Timestamp | null;
+  private _expected: object | null;
 
   constructor(
     identifier: string,
     periodForResult: TimezonePeriod | null = null,
     periodsForLocalResult: TimezonePeriod[] | null = null,
-    expected: Timestamp | null = null,
+    expected: object | null = null,
   ) {
     super();
     this._identifier = identifier;
@@ -75,10 +75,10 @@ class TestTimezone extends BaseTestTimezone {
   }
 }
 
-function assertRaisesAmbiguousTime(time: Time | DateTime | Timestamp, block: () => unknown): void {
+function assertRaisesAmbiguousTime(time: unknown, block: () => unknown): void {
   const error = assertRaises(AmbiguousTime, block);
   expect(error.message).toBe(
-    `${Timestamp.for(time, "ignore").strftime("%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`,
+    `${(Timestamp.for(time, "ignore") as Timestamp).strftime("%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`,
   );
 }
 
@@ -122,7 +122,7 @@ describe("TCTimezone", () => {
     const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
-      const t = h.time(2004, 10, 31, 1, 30, 0);
+      const t = h.time(2004, 10, 31, 1, 30, 0) as Time | DateTime | Timestamp;
       const tz = new TestTimezone("America/New_York", null, [p1, p2], Timestamp.for(t, "ignore"));
       expect(tz.periodForLocal(t)).toEqual(p1);
       expect(tz.periodForLocal(t, true)).toEqual(p1);
@@ -145,7 +145,7 @@ describe("TCTimezone", () => {
     const p2 = new TransitionsTimezonePeriod(t2, t3);
 
     timeTypesHelpers((h) => {
-      const t = h.time(2004, 10, 31, 1, 30, 0);
+      const t = h.time(2004, 10, 31, 1, 30, 0) as Time | DateTime | Timestamp;
       const tz = new TestTimezone("America/New_York", null, [p1, p2], Timestamp.for(t, "ignore"));
       expect(tz.periodForLocal(t)).toEqual(p2);
       expect(tz.periodForLocal(t, true)).toEqual(p1);
