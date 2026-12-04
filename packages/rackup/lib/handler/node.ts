@@ -121,7 +121,7 @@ class _ThreadPool {
           try {
             this.checkIn?.();
           } catch (error) {
-            STDERR.write(
+            stderr.write(
               `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
             );
           }
