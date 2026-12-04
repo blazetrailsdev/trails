@@ -195,7 +195,8 @@ export function reopened(klass: object): object {
 const EXTENDED_MODULES = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const EXTENDED_KEYS = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
-function isExtended(obj: object): boolean {
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+function _isExtended(obj: object): boolean {
   return Object.hasOwn(obj, EXTENDED_KEYS) && Object.hasOwn(obj, EXTENDED_MODULES);
 }
 
@@ -239,7 +240,7 @@ export function rbObjSingletonClass(obj: object): abstract new (...args: never) 
     configurable: true,
   });
   Object.setPrototypeOf(klass.prototype, proto);
-  if (isExtended(obj)) {
+  if (_isExtended(obj)) {
     Object.defineProperty(klass.prototype, EXTENDED_MODULES, {
       value: new Set((obj as Record<symbol, Set<unknown>>)[EXTENDED_MODULES]),
       writable: true,
@@ -286,7 +287,7 @@ export function rbClassOf(obj: unknown): Klass {
     if (proto !== null && Object.hasOwn(proto, FL_SINGLETON)) {
       return proto[FL_SINGLETON] as Klass;
     }
-    if (isExtended(obj)) return rbObjSingletonClass(obj);
+    if (_isExtended(obj)) return rbObjSingletonClass(obj);
   }
   return rbObjClass(obj);
 }

@@ -986,7 +986,8 @@ const extendedOwners = {
   },
 };
 
-function extendedOwnersOf(obj: object): Map<string, object> {
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+function _extendedOwnersOf(obj: object): Map<string, object> {
   let defined = extendedOwners.get(obj);
   if (!defined) extendedOwners.set(obj, (defined = new Map()));
   return defined;
@@ -2608,7 +2609,7 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
     if (!existing) {
       Object.defineProperty(klass, key, descriptor);
-      (defined ??= extendedOwnersOf(klass)).set(key, owner);
+      (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       if (!modIsAccessor || modDesc.get != null) installed.add(key);
       if (modDesc.set != null) installed.add(writer);
       continue;
@@ -2625,12 +2626,12 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       });
       if (takeGetter) {
         installed.add(key);
-        (defined ??= extendedOwnersOf(klass)).set(key, owner);
+        (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       }
       if (takeSetter) installed.add(writer);
     } else if (getterIsMixin && (!existingIsAccessor || existing.set == null || setterIsMixin)) {
       Object.defineProperty(klass, key, descriptor);
-      (defined ??= extendedOwnersOf(klass)).set(key, owner);
+      (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       if (modDesc.set != null) installed.add(writer);
     }
   }
