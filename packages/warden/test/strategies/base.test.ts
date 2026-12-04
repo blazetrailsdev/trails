@@ -94,7 +94,7 @@ describe("Warden::Strategies::Base", () => {
     const env = envWithParams();
     env["warden"] = new (Warden["Proxy"] as new (...args: unknown[]) => unknown)(
       env,
-      new (Warden["Manager"] as new (...args: unknown[]) => unknown)({}),
+      new (Warden["Manager"] as unknown as new (...args: unknown[]) => unknown)({}),
     );
     const strategy = new (RAS.get("foobar")!)(env);
     strategy._runBang();
