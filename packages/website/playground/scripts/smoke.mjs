@@ -268,6 +268,52 @@ try {
   await page.locator("#autorun").check();
   console.log("editing a watched file without a restart reloads it on the next request");
 
+  await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
+  const controller = await source();
+  page.once("dialog", (d) => d.accept("/app/controllers/smoke-helper.ts"));
+  await page.locator("#new-file").click();
+  await page.waitForFunction(() =>
+    /smoke-helper/.test(document.getElementById("tree").textContent),
+  );
+  await type('export const SmokeHelper = { greeting: "first greeting" };\n');
+  await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
+  await type(
+    `import { SmokeHelper } from "./smoke-helper";\n${controller}`
+      .replace("  declare posts: Post[];", "  declare greeting: string;\n  declare posts: Post[];")
+      .replace(
+        "    this.posts = await",
+        "    this.greeting = SmokeHelper.greeting;\n    this.posts = await",
+      ),
+  );
+  await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+  const greetingView = await source();
+  await type(
+    greetingView.replace(
+      "<h1>Edited posts</h1>",
+      '<h1>Edited posts</h1>\n<p class="greeting"><%= greeting %></p>',
+    ),
+  );
+  await see(".greeting", "first greeting");
+  await page.locator("#autorun").uncheck();
+  await page.locator("#tree .file", { hasText: "smoke-helper.ts" }).click();
+  await type('export const SmokeHelper = { greeting: "second greeting" };\n');
+  for (let attempt = 0; ; attempt++) {
+    await page.locator("#reload").click();
+    try {
+      await see(".greeting", "second greeting");
+      break;
+    } catch (e) {
+      if (attempt === 5) throw e;
+    }
+  }
+  await page.locator("#autorun").check();
+  await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+  await type(greetingView);
+  await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
+  await type(controller);
+  await see("h1", "Edited posts");
+  console.log("an extensionless app import reloads after its file is edited");
+
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const view = await source();
   await type(`<% const typo: number = "x"; %>\n${view}`);
