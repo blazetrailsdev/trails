@@ -53,7 +53,7 @@ export const STEPS: Step[] = [
   ["Ambiguous-parent ratchet", "packages/parity/lib/api-compare/lint-ambiguous-parents.ts"],
   [
     "Deprecation manifest up to date",
-    "scripts/build-rails-privates-manifest.ts --check-deprecated",
+    "packages/parity/lib/api-compare/build-rails-privates-manifest.ts --check-deprecated",
   ],
   ["Dependency lint", "packages/parity/lib/api-compare/lint-deps.ts"],
   ["Test comparison (TS extract)", "packages/parity/lib/test-compare/extract-ts-tests.ts"],
@@ -90,7 +90,7 @@ export const NOT_EXERCISED: {
   {
     name: "Rails-private JSDoc lint and runtime artifact",
     covers: [
-      "scripts/build-rails-privates-manifest.ts",
+      "packages/parity/lib/api-compare/build-rails-privates-manifest.ts",
       "packages/parity/eslint/rails-private-jsdoc.config.mjs",
     ],
     reason: "reads the active version directory's lib files",
@@ -98,7 +98,7 @@ export const NOT_EXERCISED: {
   },
   {
     name: "Rails file-structure method-order lint",
-    covers: ["scripts/build-rails-file-structure-manifest.ts"],
+    covers: ["packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts"],
     reason: "reads the active version directory's arel and activemodel lib files",
     predictor: "methodOrder",
   },

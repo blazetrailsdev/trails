@@ -182,8 +182,8 @@ async function main(): Promise<void> {
   // ruby-api.json. All in-process and synchronous. The manifest scripts run
   // their work at module load, so importing them executes them.
   runCompare();
-  await import("../../../../scripts/build-rails-privates-manifest.js");
-  await import("../../../../scripts/build-rails-file-structure-manifest.js");
+  await import("./build-rails-privates-manifest.js");
+  await import("./build-rails-file-structure-manifest.js");
 
   // Phase D — prune the shared cache. Best-effort housekeeping: content keys
   // are append-only and CACHE_VERSION bumps orphan whole dirs, so without this

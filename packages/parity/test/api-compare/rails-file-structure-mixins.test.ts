@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveMixinParent } from "./rails-file-structure-mixins.js";
+import { resolveMixinParent } from "../../lib/api-compare/rails-file-structure-mixins.js";
 
 describe("resolveMixinParent", () => {
   // The live case: a nested InstanceMethods module of a ported class flattens

@@ -142,14 +142,14 @@ describe("manifest emitters", () => {
   // re-arms the churn trap, and nothing else in CI would catch it.
   it("never write manifests with raw JSON.stringify", () => {
     const emitters = [
-      "build-rails-privates-manifest.ts",
-      "build-rails-tosql-manifest.ts",
-      "build-rails-error-manifest.ts",
-      "build-rails-file-structure-manifest.ts",
-      "schema-compare/compare.ts",
+      "packages/parity/lib/api-compare/build-rails-privates-manifest.ts",
+      "scripts/build-rails-tosql-manifest.ts",
+      "scripts/build-rails-error-manifest.ts",
+      "packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts",
+      "scripts/schema-compare/compare.ts",
     ];
     for (const name of emitters) {
-      const src = fs.readFileSync(path.join(REPO_ROOT, "scripts", name), "utf8");
+      const src = fs.readFileSync(path.join(REPO_ROOT, name), "utf8");
       expect(src, `${name} must emit via writeJsonManifest`).not.toMatch(
         /write(File|FileSync)\s*\(\s*(BASELINE|[A-Z_]*OUT[A-Z_]*)\s*,/,
       );
@@ -162,7 +162,7 @@ describe("manifest emitters", () => {
   // trap is the same, so the direct write has to be prettier-formatted too.
   it("formats the emitted rails-private runtime module with prettier", () => {
     const src = fs.readFileSync(
-      path.join(REPO_ROOT, "scripts/build-rails-privates-manifest.ts"),
+      path.join(REPO_ROOT, "packages/parity/lib/api-compare/build-rails-privates-manifest.ts"),
       "utf8",
     );
     expect(src).toMatch(/"--stdin-filepath", RUNTIME_MODULE_PATH/);
