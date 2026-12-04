@@ -433,7 +433,7 @@ drifted or removed pair, seeded in the PR that moves the source's `ref`. The
 body-pins gate reports a ledgered pair and passes it; `pnpm
 parity:api:pins:ledger` (CI: `Bump-ledger gate`) reds a row that no longer
 names a live DRIFT or STALE pin, a row added without a `ref` move, a bump PR's
-ledger that differs from the recomputed seed, and a `body-pins/<package>.json` edit
+ledger that differs from the recomputed seed, and a `packages/<pkg>/parity/body-pins.json` edit
 forked before a `ref` move. `--pin <ruby-file>` and `--prune` delete the rows
 they clear; the ledger only shrinks.
 

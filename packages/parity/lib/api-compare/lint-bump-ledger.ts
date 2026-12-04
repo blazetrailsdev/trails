@@ -54,7 +54,6 @@ import {
 } from "./bump-ledger.js";
 
 const LOCK = "vendor/sources.lock.json";
-const PINS = MANIFEST_PATHSPEC;
 
 async function git(args: string[]): Promise<string | null> {
   try {
@@ -102,7 +101,14 @@ async function main(baseBranch: string): Promise<number> {
     [revs.fork, revs.base, revs.head].map((rev) => showJson<Lock>(rev, LOCK, empty)),
   );
   const errors: string[] = [];
-  const pinsDiff = await git(["diff", "--name-only", revs.fork, revs.head, "--", PINS]);
+  const pinsDiff = await git([
+    "diff",
+    "--name-only",
+    revs.fork,
+    revs.head,
+    "--",
+    MANIFEST_PATHSPEC,
+  ]);
   const moved = forkedBeforeRef(forkLock, baseLock, (pinsDiff ?? "").trim() !== "");
   if (moved.length > 0) {
     errors.push(
