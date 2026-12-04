@@ -276,8 +276,7 @@ type HostRequest =
   | { type: "host:generate"; id: number; args: string[] }
   | { type: "host:generators"; id: number }
   | { type: "host:write"; id: number; files: Record<string, string | null> }
-  | { type: "host:apps"; id: number; request?: import("./sqlite-worker.ts").Request }
-  | { type: "host:export"; id: number };
+  | { type: "host:apps"; id: number; request?: import("./sqlite-worker.ts").Request };
 
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== parent) return;
@@ -314,11 +313,6 @@ addEventListener("message", (event: MessageEvent) => {
         })),
       });
     } else fail(new Error("this browser cannot save apps; export to keep your work"));
-  } else if (request.type === "host:export") {
-    settled(async () => sqlite.exportDatabase("browser.db")).then(
-      (bytes) => reply({ bytes }),
-      fail,
-    );
   } else if (request.type === "host:eval") {
     serially(() => evaluate(request.code)).then(
       (value) => reply({ text: inspect(value) }),

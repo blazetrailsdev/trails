@@ -18,31 +18,54 @@
     <script type="module" src="/src/host/main.ts"></script>
   </head>
   <body>
-    <header>
-      <h1>
-        <a id="home" href="../" title="blazetrails home"><strong>trails</strong></a>
-        <span>playground</span>
-      </h1>
-      <span id="status" role="status" aria-live="polite" data-state="busy">Starting…</span>
-      <select id="example" aria-label="App" title="Switch app"></select>
-      <button id="fork-app" title="Copy this app, with its data, to a new app">Fork</button>
-      <button id="fork-code" title="Copy this app's code to a new app with fresh seed data">
-        Fork code only
-      </button>
-      <button id="new-app" title="Make a new app from a starter">New app</button>
-      <button id="rename-app" title="Rename the open app">Rename this app</button>
-      <button id="delete-app" title="Delete this app and its database">Delete</button>
-      <button id="export-app" title="Download this app as one SQLite file">Export</button>
-      <span class="spacer"></span>
-      <label><input type="checkbox" id="autorun" checked /> Restart on edit</label>
-      <button id="run" title="Restart the app (Ctrl+S)">▶ Restart</button>
-      <button id="reset-db" title="Delete the database and seed it again">Reset database</button>
-      <button id="reset-files" title="Replace every file with the original">Reset files</button>
-      <a href="../docs/guides/">Guides</a>
-      <a href="https://github.com/blazetrailsdev/trails/tree/main/packages/website/playground"
-        >Source</a
-      >
-    </header>
+    <div id="bars">
+      <header>
+        <h1>
+          <a id="home" href="../" title="blazetrails home"><strong>trails</strong></a>
+          <span>playground</span>
+        </h1>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="app-button" popovertarget="app-menu" aria-haspopup="menu" title="Apps">
+          <span id="app-name"></span><span class="caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="app-menu" popover role="menu" aria-label="Apps">
+          <p class="menu-label">Your apps</p>
+          <div id="app-list" role="group" aria-label="Switch app"></div>
+          <hr />
+          <button role="menuitem" id="new-app">
+            New app…<small>Start empty or from an example</small>
+          </button>
+          <button role="menuitem" id="duplicate-app">
+            Duplicate…<small>Copy this app's code, with or without its data</small>
+          </button>
+          <button role="menuitem" id="rename-app">Rename…</button>
+          <hr />
+          <button role="menuitem" id="reset-files">
+            Reset files<small>Put back the starter's original code</small>
+          </button>
+          <button role="menuitem" id="reset-db">
+            Reset database<small>Drop every row and run the seeds again</small>
+          </button>
+          <hr />
+          <button role="menuitem" id="delete-app" class="danger">Delete app…</button>
+        </div>
+        <span class="spacer"></span>
+        <nav aria-label="Site">
+          <a href="../docs/guides/">Guides</a>
+          <a href="https://github.com/blazetrailsdev/trails/tree/main/packages/website/playground"
+            >Source</a
+          >
+        </nav>
+      </header>
+      <div id="appbar">
+        <span id="status" role="status" aria-live="polite" data-state="busy">Starting…</span>
+        <span class="spacer"></span>
+        <label title="Restart the app a moment after each edit"
+          ><input type="checkbox" id="autorun" role="switch" checked /> Restart on edit</label
+        >
+        <button id="run" title="Restart the app (Ctrl+S)">▶ Restart</button>
+      </div>
+    </div>
     <div id="hint" hidden>
       <span
         >This is a real trails app running in your tab. Open
@@ -52,8 +75,8 @@
       <button id="hint-close" aria-label="Dismiss this hint">Got it</button>
     </div>
     <p id="phone-note">
-      This blog is a trails app running entirely in this tab, on SQLite. Open the page on a wider
-      screen to edit its code and watch its log.
+      This is a trails app running entirely in this tab, on SQLite. Open the page on a wider screen
+      to edit its code, switch apps and watch its log.
     </p>
     <main>
       <nav id="files" aria-label="Files">
@@ -155,6 +178,35 @@
           <button type="button" id="generator-copy" aria-label="Copy command" disabled>Copy</button>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="run">Generate</button>
+        </menu>
+      </form>
+    </dialog>
+    <dialog id="app-dialog" aria-labelledby="app-dialog-title">
+      <form method="dialog">
+        <h2 id="app-dialog-title"></h2>
+        <label class="field"
+          >Name
+          <input name="name" required autocomplete="off" spellcheck="false" />
+        </label>
+        <fieldset id="starter-choices">
+          <legend>Start from</legend>
+        </fieldset>
+        <fieldset id="copy-choices">
+          <legend>Copy</legend>
+          <label class="choice"
+            ><input type="radio" name="copy" value="all" checked />
+            <strong>Code and data</strong>
+            <small>An exact copy, every row you added included.</small>
+          </label>
+          <label class="choice"
+            ><input type="radio" name="copy" value="code" />
+            <strong>Code only</strong>
+            <small>Your code, with a fresh database from the seeds.</small>
+          </label>
+        </fieldset>
+        <menu>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="ok" id="app-dialog-ok" class="primary"></button>
         </menu>
       </form>
     </dialog>

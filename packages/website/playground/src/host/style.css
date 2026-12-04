@@ -114,20 +114,21 @@ a:hover {
 .spacer {
   flex: 1;
 }
-#run {
+#run,
+dialog .primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
-#run:hover {
+#run:hover,
+dialog .primary:hover {
   background: var(--accent-hover);
 }
 header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.75rem;
+  gap: 0.75rem;
   padding: 0.45rem 0.75rem;
   background: var(--raised);
   border-bottom: 1px solid var(--border);
@@ -136,6 +137,7 @@ header h1 {
   margin: 0;
   font: inherit;
   color: var(--muted);
+  white-space: nowrap;
 }
 header h1 a {
   text-decoration: none;
@@ -145,11 +147,121 @@ header h1 strong {
   letter-spacing: -0.03em;
   color: var(--orange);
 }
-header label {
+header .divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+}
+header nav {
+  display: flex;
+  gap: 1rem;
+}
+#app-button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 22rem;
+  padding: 0.2rem 0.6rem;
+  font-weight: 600;
+  background: transparent;
+  border-color: transparent;
+}
+#app-button:hover,
+#app-button[aria-expanded="true"] {
+  background: var(--overlay);
+  border-color: var(--border);
+}
+#app-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#app-button .caret {
+  color: var(--muted);
+  font-size: 11px;
+}
+#app-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 17rem;
+  max-width: min(24rem, calc(100vw - 16px));
+  max-height: calc(100vh - 5rem);
+  overflow: auto;
+  padding: 0.35rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+#app-menu .menu-label {
+  margin: 0.25rem 0.6rem 0.2rem;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+#app-menu hr {
+  margin: 0.35rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+#app-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+#app-menu button:hover,
+#app-menu button:focus-visible {
+  background: var(--raised);
+  outline: none;
+}
+#app-menu button small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#app-menu [role="menuitemradio"] {
+  padding-left: 1.6rem;
+  position: relative;
+}
+#app-menu [aria-checked="true"] {
+  font-weight: 600;
+}
+#app-menu [aria-checked="true"]::before {
+  content: "✓";
+  position: absolute;
+  left: 0.55rem;
+  color: var(--accent);
+}
+#app-menu .danger {
+  color: var(--console-error);
+}
+#appbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+#appbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--muted);
 }
 #status {
   color: var(--info);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 #status::before {
   content: "●";
@@ -161,6 +273,78 @@ header label {
 #status[data-state="error"] {
   color: var(--console-error);
   font-weight: 600;
+}
+#app-dialog {
+  width: min(32rem, 95vw);
+  padding: 0;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+#app-dialog form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+}
+#app-dialog h2 {
+  margin: 0;
+  font: 700 18px var(--display);
+}
+#app-dialog .field {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+#app-dialog input[name="name"] {
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+}
+#app-dialog fieldset {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#app-dialog legend {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+#app-dialog .choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+#app-dialog .choice:has(:checked) {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+#app-dialog .choice input {
+  grid-row: span 2;
+  accent-color: var(--accent);
+}
+#app-dialog .choice small {
+  color: var(--muted);
+}
+#app-dialog menu {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+#app-dialog menu button {
+  padding: 0.3rem 0.9rem;
 }
 #hint {
   display: flex;
@@ -491,43 +675,45 @@ body.resizing {
   #files,
   #editor-pane,
   #console-pane,
-  header label,
-  #reset-db,
-  #reset-files,
-  #fork-code,
-  #new-app,
-  #rename-app,
-  #delete-app,
-  #export-app,
-  header a:not(#home) {
+  header .divider,
+  header nav,
+  header h1 span,
+  header .spacer,
+  #app-button .caret,
+  #appbar label,
+  #appbar .spacer,
+  #run {
     display: none;
   }
   #right,
   #browser {
     height: 100%;
   }
+  #bars {
+    display: flex;
+    align-items: center;
+    background: var(--raised);
+    border-bottom: 1px solid var(--border);
+  }
+  header,
+  #appbar {
+    background: none;
+    border: 0;
+  }
   header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 0.4rem 0.5rem;
-  }
-  header h1,
-  header button {
-    white-space: nowrap;
-  }
-  header h1 span,
-  header .spacer {
-    display: none;
-  }
-  #status {
-    grid-column: 2 / -1;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  #example {
-    grid-column: 1 / 3;
+    flex: 0 1 auto;
     min-width: 0;
+    gap: 0.5rem;
+    padding-right: 0;
+  }
+  #appbar {
+    flex: 1 1 0;
+    justify-content: flex-end;
+    min-width: 4.5rem;
+  }
+  #app-button {
+    pointer-events: none;
+    padding-inline: 0.25rem;
   }
 }
 #console details {

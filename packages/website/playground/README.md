@@ -35,8 +35,15 @@ BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop ste
 
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
-The picker in the header switches between two example apps, each with its own saved files and
-database: `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
+The app menu, the open app's name in the header, lists your apps and holds every per-app action:
+**New app…** starts one from the Empty starter (`templates/empty/`, one route and one page) or
+from an example, **Duplicate…** copies the open app with its data or with a freshly seeded
+database, and **Reset files** and **Reset database** put back the starter's code or its seed rows.
+The bar under the header shows whether the app is running and restarts it.
+
+![The app menu](docs/screenshots/app-menu-light.png)
+
+Two example apps ship, each with its own saved files and database: `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
 books (each linking to its Project Gutenberg page), and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
 and styled with the trails website's brand (orange and mango, Bricolage Grotesque, Instrument
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same

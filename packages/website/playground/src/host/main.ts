@@ -604,8 +604,7 @@ $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/
 $("clear").onclick = () => consoleEl.replaceChildren();
 $("run").onclick = () => restart();
 $("reset-db").onclick = () => {
-  if (!confirm("Delete the database and seed it again? Every post and comment you made is lost."))
-    return;
+  if (!confirm("Delete the database and seed it again? Every row you added is lost.")) return;
   resetDb = true;
   cookies = {};
   store(COOKIES_KEY, null);
@@ -613,7 +612,7 @@ $("reset-db").onclick = () => {
   restart();
 };
 $("reset-files").onclick = () => {
-  if (!confirm("Replace every file with the example app's original?")) return;
+  if (!confirm("Replace every file with the starter's original? Your edits are lost.")) return;
   const original = templateFiles();
   write({
     ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
@@ -808,7 +807,11 @@ addEventListener("message", (event: MessageEvent) => {
           tmp,
           legacy:
             document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
-          starters: Object.fromEntries(Object.entries(EXAMPLES).map(([id, e]) => [id, e.title])),
+          starters: Object.fromEntries(
+            Object.entries(EXAMPLES)
+              .filter(([, e]) => e.listed !== false)
+              .map(([id, e]) => [id, e.title]),
+          ),
           db: memoryDb,
           reset: resetDb,
           owner,
@@ -938,9 +941,43 @@ function holdExample(): Promise<boolean> {
   });
 }
 
-const picker = $<HTMLSelectElement>("example");
-picker.add(new Option(appName(), example));
-picker.onchange = () => switchTo(picker.value);
+const appButton = $<HTMLButtonElement>("app-button");
+const appMenu = $<HTMLElement>("app-menu");
+const appList = $<HTMLElement>("app-list");
+
+function renderApps(): void {
+  $("app-name").textContent = appName();
+  const listed = apps.some((a) => a.id === example)
+    ? apps
+    : [...apps, { id: example, name: appName(), starter: example }];
+  appList.replaceChildren(
+    ...listed.map((app) => {
+      const item = document.createElement("button");
+      item.role = "menuitemradio";
+      item.dataset.app = app.id;
+      item.textContent = app.name;
+      item.setAttribute("aria-checked", String(app.id === example));
+      item.onclick = () => {
+        appMenu.hidePopover();
+        if (app.id !== example) switchTo(app.id);
+      };
+      return item;
+    }),
+  );
+}
+renderApps();
+
+appMenu.addEventListener("beforetoggle", (event) => {
+  const open = event.newState === "open";
+  appButton.setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const box = appButton.getBoundingClientRect();
+  appMenu.style.top = `${box.bottom + 4}px`;
+  appMenu.style.left = `${Math.max(8, box.left)}px`;
+});
+appMenu.addEventListener("click", (event) => {
+  if ((event.target as Element).closest("button[role=menuitem]")) appMenu.hidePopover();
+});
 
 function switchTo(id: string): void {
   sessionStorage.setItem(EXAMPLE_KEY, id);
@@ -953,9 +990,7 @@ function loadApps(): void {
   ask<{ value: App[] }>("host:apps").then(
     ({ value }) => {
       apps = value;
-      picker.replaceChildren(...apps.map((a) => new Option(a.name, a.id)));
-      if (!apps.some((a) => a.id === example)) picker.add(new Option(appName(), example));
-      picker.value = example;
+      renderApps();
     },
     (e: unknown) => log("warn", `The app list did not load: ${String(e)}`),
   );
@@ -967,23 +1002,61 @@ function appRequest(request: Record<string, unknown>, then: () => void): void {
   );
 }
 
-$("new-app").onclick = () => {
-  const name = prompt("Name of the new app")?.trim();
-  if (!name) return;
-  const starter = prompt(`Start from (${Object.keys(EXAMPLES).join(" or ")})`, "blog")?.trim();
-  if (!starter || !Object.hasOwn(EXAMPLES, starter)) return;
-  const id = crypto.randomUUID().slice(0, 8);
-  const url = new URL(`${import.meta.env.BASE_URL}images/${starter}.sqlite`, location.href).href;
-  appRequest({ op: "create", id, name, starter, url }, () => switchTo(id));
-};
-const fork = (codeOnly: boolean) => {
-  const name = prompt("Name of the fork", `${appName()} fork`)?.trim();
-  if (!name) return;
-  const id = crypto.randomUUID().slice(0, 8);
-  afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
-};
-$("fork-app").onclick = () => fork(false);
-$("fork-code").onclick = () => fork(true);
+const appDialog = $<HTMLDialogElement>("app-dialog");
+const appForm = appDialog.querySelector("form")!;
+const starterChoices = $<HTMLFieldSetElement>("starter-choices");
+starterChoices.append(
+  ...Object.entries(EXAMPLES).map(([id, e], i) => {
+    const choice = document.createElement("label");
+    choice.className = "choice";
+    const radio = Object.assign(document.createElement("input"), {
+      type: "radio",
+      name: "starter",
+      value: id,
+      defaultChecked: i === 0,
+    });
+    const title = document.createElement("strong");
+    title.textContent = e.title;
+    const blurb = document.createElement("small");
+    blurb.textContent = e.blurb;
+    choice.append(radio, title, blurb);
+    return choice;
+  }),
+);
+
+/** Opens the app dialog for a new app or a duplicate, and answers its fields once it is submitted. */
+function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void): void {
+  appForm.reset();
+  $("app-dialog-title").textContent = kind === "new" ? "New app" : `Duplicate ${appName()}`;
+  $("app-dialog-ok").textContent = kind === "new" ? "Create app" : "Duplicate";
+  starterChoices.hidden = kind !== "new";
+  $("copy-choices").hidden = kind !== "duplicate";
+  const name = appForm.elements.namedItem("name") as HTMLInputElement;
+  name.value = kind === "new" ? "" : `${appName()} copy`;
+  appDialog.onclose = () => {
+    if (appDialog.returnValue === "ok") then(new FormData(appForm));
+  };
+  appDialog.showModal();
+  name.select();
+}
+
+$("new-app").onclick = () =>
+  askForApp("new", (fields) => {
+    const name = String(fields.get("name")).trim();
+    const starter = String(fields.get("starter"));
+    if (!name || !Object.hasOwn(EXAMPLES, starter)) return;
+    const id = crypto.randomUUID().slice(0, 8);
+    const url = new URL(`${import.meta.env.BASE_URL}images/${starter}.sqlite`, location.href).href;
+    appRequest({ op: "create", id, name, starter, url }, () => switchTo(id));
+  });
+$("duplicate-app").onclick = () =>
+  askForApp("duplicate", (fields) => {
+    const name = String(fields.get("name")).trim();
+    if (!name) return;
+    const codeOnly = fields.get("copy") === "code";
+    const id = crypto.randomUUID().slice(0, 8);
+    afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
+  });
 $("rename-app").onclick = () => {
   const name = prompt("New name of the app", appName())?.trim();
   if (name) appRequest({ op: "rename", id: example, name }, loadApps);
@@ -994,19 +1067,6 @@ $("delete-app").onclick = () => {
   if (!confirm(`Delete ${appName()}, its files and its database?`)) return;
   appRequest({ op: "remove", id: example }, () => switchTo(next.id));
 };
-$("export-app").onclick = () => afterWrites(exportApp);
-function exportApp(): void {
-  ask<{ bytes: Uint8Array }>("host:export").then(
-    ({ bytes }) => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([bytes as BlobPart]));
-      link.download = `${appName()}.sqlite`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    },
-    (e: unknown) => log("error", `The export failed: ${String(e)}`),
-  );
-}
 
 async function start(): Promise<void> {
   if (!("serviceWorker" in navigator)) {
