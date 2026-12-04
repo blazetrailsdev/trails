@@ -80,6 +80,8 @@ class _ThreadPool {
   min: number;
   /** @noRailsEquivalent PERMANENT */
   max: number;
+  /** @noRailsEquivalent PERMANENT */
+  checkIn: (() => void) | null = null;
   readonly #todo = new Queue<() => Promise<void>>();
   readonly #name: string;
   readonly #processors: Thread<Promise<void>>[] = [];
@@ -115,6 +117,13 @@ class _ThreadPool {
           } finally {
             const thread = Thread.current();
             for (const key of thread.keys()) thread.set(key, null);
+          }
+          try {
+            this.checkIn?.();
+          } catch (error) {
+            stderr.write(
+              `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+            );
           }
         }
       },
@@ -227,16 +236,25 @@ export class Node {
         const { workerCheckInterval } = (rbForkPayload() ?? {}) as { workerCheckInterval?: number };
         if (workerCheckInterval != null) {
           const [, io] = rbForkedPipe(0);
-          new Thread(async () => {
-            for (;;) {
-              try {
-                io.write(`p${Process.pid}\n`);
-              } catch (error) {
-                if (error instanceof IOError) break;
-                throw error;
+          let last = Process.clockGettime(Process.CLOCK_MONOTONIC);
+          const ping = (): boolean => {
+            last = Process.clockGettime(Process.CLOCK_MONOTONIC);
+            try {
+              io.write(`p${Process.pid}\n`);
+            } catch (error) {
+              if (error instanceof IOError) {
+                handler.threadPool.checkIn = null;
+                return false;
               }
-              await rbFSleep(workerCheckInterval);
+              throw error;
             }
+            return true;
+          };
+          handler.threadPool.checkIn = () => {
+            if (Process.clockGettime(Process.CLOCK_MONOTONIC) - last >= workerCheckInterval) ping();
+          };
+          new Thread(async () => {
+            while (ping()) await rbFSleep(workerCheckInterval);
           });
         }
         resolve(server);
