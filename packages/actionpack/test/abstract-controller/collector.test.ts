@@ -30,7 +30,7 @@ describe("TestCollector", () => {
     assertNotRespondTo(collector, "unknown");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A Ruby module is a JS object or a JS class" — a method
+  // PERMANENT-SKIP: CLAUDE.md, "A Ruby module is a JS object or a JS class"
   it.skip("register mime types on method missing", () => {
     delete Collector.js;
     try {
@@ -91,11 +91,12 @@ describe("AbstractController::Collector — trails-only Proxy edges", () => {
     ]);
   });
 
-  it("a MIME type registered after the include reaches only later includers", () => {
+  it("picks up MIME types registered AFTER construction", () => {
     MimeType.register("application/latefmt", ":latefmt");
     try {
       expect(typeof Collector.latefmt).toBe("function");
-      expect(Object.hasOwn(TestCollector.prototype, "latefmt")).toBe(false);
+      const existing = new TestCollector() as TestCollector & { latefmt(x: string): unknown };
+      expect(() => existing.latefmt("ok")).toThrow(NoMethodError);
       class LaterCollector {
         custom(mime: MimeType): unknown {
           return `dispatched:${symbolToS(mime.symbol!)}`;
@@ -235,10 +236,21 @@ describe("generateMethodForMime", () => {
     expect(Object.hasOwn(Collector, "json")).toBe(true);
   });
 
-  it("defines the method for a multi-word MIME symbol registered later", () => {
+  it("round-trips a multi-word MIME symbol registered later, and through method_missing", () => {
     MimeType.register("application/tablet-phone", ":tablet_phone");
     try {
       expect(Object.hasOwn(Collector, "tabletPhone")).toBe(true);
+      const existing = new TestCollector() as TestCollector & { tabletPhone(): unknown };
+      expect(() => existing.tabletPhone()).toThrow(NoMethodError);
+      class Later {
+        custom(mime: MimeType): unknown {
+          return `dispatched:${symbolToS(mime.symbol!)}`;
+        }
+      }
+      include(Later, Collector);
+      expect((new Later() as Later & { tabletPhone(): unknown }).tabletPhone()).toBe(
+        "dispatched:tablet_phone",
+      );
     } finally {
       MimeType.unregister(":tablet_phone");
       delete Collector.tabletPhone;

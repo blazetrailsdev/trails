@@ -2,17 +2,21 @@ import { camelize, underscore } from "@blazetrails/activesupport";
 import { included, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Mime, MimeType } from "../action-dispatch/http/mime-type.js";
 
 const spliced = new WeakSet<object>();
 
-export const Collector: Record<string, unknown> & {
-  generateMethodForMime: typeof generateMethodForMime;
-} = {
-  methodMissing,
-} as never;
+type MimeMethod = (
+  this: { custom(mime: MimeType | undefined, ...args: unknown[]): unknown },
+  ...args: unknown[]
+) => unknown;
+
+export const Collector = { methodMissing } as {
+  [name: string]: MimeMethod | typeof methodMissing;
+  methodMissing: typeof methodMissing;
+} & { generateMethodForMime: typeof generateMethodForMime };
 
 Object.defineProperty(Collector, "generateMethodForMime", {
   value: generateMethodForMime,
@@ -22,11 +26,8 @@ Object.defineProperty(Collector, "generateMethodForMime", {
 Object.defineProperty(Collector, included, {
   enumerable: false,
   value: (base: { prototype: object }): void => {
-    let link: object | null = base.prototype;
-    while (link && !Object.hasOwn(link, "methodMissing")) {
-      link = Object.getPrototypeOf(link) as object | null;
-    }
-    if (!link || spliced.has(link)) return;
+    const link = base.prototype;
+    if (spliced.has(link)) return;
     spliced.add(link);
     Object.setPrototypeOf(
       link,
@@ -49,12 +50,10 @@ Object.defineProperty(Collector, included, {
 
 function generateMethodForMime(mime: MimeType | string): void {
   const sym = typeof mime === "string" ? mime : mime.toSym()!;
-  Collector[camelize(symbolToS(sym), "lower")] = function (
-    this: { custom(mime: MimeType | undefined, ...args: unknown[]): unknown },
-    ...args: unknown[]
-  ) {
+  const method: MimeMethod = function (this, ...args) {
     return this.custom(Mime.get(sym), ...args);
   };
+  Collector[camelize(symbolToS(sym), "lower")] = method;
 }
 
 MimeType.SET.each((mime) => {
@@ -67,13 +66,16 @@ MimeType.registerCallback((mime) => {
   }
 });
 
-/** @internal */
+/**
+ * @internal
+ * @inventedArm in — PERMANENT
+ */
 export function methodMissing(this: object, symbol: string, ...args: unknown[]): unknown {
   const mimeConstant = Mime.get(symbol);
   if (mimeConstant == null) {
     throw new NoMethodError(
       "To respond to a custom format, register it as a MIME type first: " +
-        "https://guides.rubyonrails.org/action_controller_overview.html#restful-downloads. " +
+        "https://guides.rubyonrails.org/action_controller_advanced_topics.html#restful-downloads. " +
         "If you meant to respond to a variant like :tablet or :phone, not a custom format, " +
         "be sure to nest your variant response within a format response: " +
         "format.html { |html| html.tablet { ... } }",
@@ -82,7 +84,17 @@ export function methodMissing(this: object, symbol: string, ...args: unknown[]):
 
   if (MimeType.SET.isInclude(mimeConstant)) {
     Collector.generateMethodForMime(mimeConstant);
-    return rbFSend(this, camelize(symbol, "lower"), ...args);
+    const name = camelize(symbol, "lower");
+    if (!(name in this)) {
+      throw new NoMethodError(
+        `undefined method '${symbol}' for an instance of ${rbObjClassname(this)}`,
+        symbol,
+        args,
+        false,
+        { receiver: this },
+      );
+    }
+    return rbFSend(this, name, ...args);
   } else {
     return rbCallSuper(this, methodMissing, symbol, ...args);
   }
