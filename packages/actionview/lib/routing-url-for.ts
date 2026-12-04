@@ -4,16 +4,9 @@ import {
   extractOptionsBang,
   isPlainObject,
 } from "@blazetrails/activesupport";
-import {
-  classModule,
-  include,
-  included,
-  rbModAppendFeatures,
-  rbCallSuper,
-  rbClearMethodCache,
-} from "@blazetrails/ruby-compat/include";
+import { classModule, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { hasKey, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbSeatSuper, rtest } from "@blazetrails/ruby-compat/object";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 import type { UrlHelperHost } from "./helpers/url-helper.js";
@@ -30,8 +23,6 @@ type Host = RoutingUrlFor &
     polymorphicPath(record: unknown, options: Record<string, unknown>): string;
     polymorphicUrl(record: unknown, options: Record<string, unknown>): string;
   };
-
-const _includers = new Set<WeakRef<{ prototype: object }>>();
 
 type Parameters = InstanceType<NonNullable<typeof TopLevel.ActionController>["Parameters"]>;
 
@@ -55,41 +46,7 @@ export class RoutingUrlFor {
   static readonly [classModule] = true;
 
   /** @noRailsEquivalent PERMANENT */
-  static [included](base: unknown): void {
-    if (typeof base !== "function") return;
-    for (const ref of _includers) if (ref.deref() === base) return;
-    _includers.add(new WeakRef(base));
-  }
-
-  static include(this: typeof RoutingUrlFor, ...modules: object[]): void {
-    const ownMethods = Object.entries(Object.getOwnPropertyDescriptors(this.prototype));
-    for (const mod of modules) {
-      include(this, mod);
-      for (const ref of _includers) {
-        const klass = ref.deref();
-        if (klass === undefined) {
-          _includers.delete(ref);
-          continue;
-        }
-        const proto = klass.prototype;
-        const copied = ownMethods.filter(
-          ([name, desc]) =>
-            name !== "constructor" &&
-            typeof desc.value === "function" &&
-            Object.getOwnPropertyDescriptor(proto, name)?.value === desc.value,
-        );
-        rbModAppendFeatures(klass, mod);
-        const seats: PropertyDescriptorMap = {};
-        for (const [name, desc] of copied) {
-          rbSeatSuper(proto, name, desc.value, seats);
-          Object.defineProperty(proto, name, { ...desc, enumerable: false });
-          rbClearMethodCache();
-        }
-        Object.defineProperties(proto, seats);
-        rbClearMethodCache();
-      }
-    }
-  }
+  static readonly [reopenable] = true;
 }
 
 export function urlFor(this: Host, options: UrlForOptions = null): string {
