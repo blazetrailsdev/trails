@@ -1,4 +1,4 @@
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, rbModRemoveMethod } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { describe, expect, it } from "vitest";
@@ -30,9 +30,8 @@ describe("TestCollector", () => {
     assertNotRespondTo(collector, "unknown");
   });
 
-  // BLOCKED: reopenable-module-remove-method-writes-through
-  it.skip("register mime types on method missing", () => {
-    delete Collector.js;
+  it("register mime types on method missing", () => {
+    rbModRemoveMethod(Collector, "js");
     try {
       const collector = new MyCollector() as MyCollector & { js: (...a: unknown[]) => unknown };
       assertNotRespondTo(collector, "js");

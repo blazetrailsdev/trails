@@ -40,7 +40,7 @@ describe("Renderers", () => {
     Renderers.add("csv", (value) => `csv:${String(value)}`);
 
     expect(Renderers.RENDERERS.has("csv")).toBe(true);
-    expect(Renderers.isMethodDefined("_render_with_renderer_csv")).toBe(true);
+    expect(Object.hasOwn(Renderers, "_render_with_renderer_csv")).toBe(true);
   });
 
   test("_renderToBodyWithRenderer dispatches to the matching renderer", () => {
@@ -49,6 +49,13 @@ describe("Renderers", () => {
 
     const result = host._renderToBodyWithRenderer({ csv: "data", filename: "out" });
     expect(result).toBe("csv:data:out");
+  });
+
+  test("a renderer added after the include renders on an existing includer", () => {
+    keysToCleanup.push("csv");
+    Renderers.add("csv", (value) => `csv:${String(value)}`);
+
+    expect(host._renderToBodyWithRenderer({ csv: "data" })).toBe("csv:data");
   });
 
   test("_renderToBodyWithRenderer returns null when no key matches", () => {
@@ -60,7 +67,7 @@ describe("Renderers", () => {
     Renderers.remove("xyz");
 
     expect(Renderers.RENDERERS.has("xyz")).toBe(false);
-    expect(Renderers.isMethodDefined("_render_with_renderer_xyz")).toBe(false);
+    expect(Object.hasOwn(Renderers, "_render_with_renderer_xyz")).toBe(false);
     expect(host._renderToBodyWithRenderer({ xyz: "v" })).toBeNull();
   });
 });
@@ -78,13 +85,13 @@ describe("ActionController.addRenderer / removeRenderer", () => {
     const block = (value: unknown) => String(value);
     addRenderer(KEY, block);
     expect(Renderers.RENDERERS.has(KEY)).toBe(true);
-    expect(Renderers.instanceMethod(`_render_with_renderer_${KEY}`)!.value).toBe(block);
+    expect((Renderers as Record<string, unknown>)[`_render_with_renderer_${KEY}`]).toBe(block);
   });
 
   it("removeRenderer deregisters via Renderers.remove", () => {
     addRenderer(KEY, () => "");
     removeRenderer(KEY);
     expect(Renderers.RENDERERS.has(KEY)).toBe(false);
-    expect(Renderers.isMethodDefined(`_render_with_renderer_${KEY}`)).toBe(false);
+    expect(Object.hasOwn(Renderers, `_render_with_renderer_${KEY}`)).toBe(false);
   });
 });
