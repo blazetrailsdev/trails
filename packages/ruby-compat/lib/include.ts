@@ -1849,7 +1849,7 @@ export function rbModAppendFeatures(
         if (
           "value" in modDesc &&
           typeof modDesc.value !== "function" &&
-          !(modDesc.value === undefined && modDesc.writable)
+          !(modDesc.value === undefined && UNDEF_METHOD_TABLES.has(ancestor))
         ) {
           continue;
         }

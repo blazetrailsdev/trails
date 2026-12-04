@@ -1298,6 +1298,7 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
         throw new NameError(`undefined method '${name}' for module '${rbModName(klass)}'`, name);
       }
       const inherited = Object.hasOwn(klass, name) ? undefined : searchMethod(klass, name);
+      UNDEF_METHOD_TABLES.add(klass);
       rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
       if (inherited === undefined) continue;
       for (const proto of _reopenableIncluders(klass)) {

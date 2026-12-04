@@ -3639,6 +3639,18 @@ describe("include() of a reopenable module", () => {
     expect(() => rbModRemoveMethod(Mod, "constructor")).toThrow(NameError);
   });
 
+  it("does not read a module's undefined member as an undef entry", () => {
+    const mod = { greet: undefined };
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    include(Klass, mod);
+    expect(new Klass().greet()).toBe("root");
+  });
+
   it("restores a lower module's copy on removal", () => {
     const lower = { greet: () => "lower" };
     const mod = reopened();
