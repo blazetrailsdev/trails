@@ -79,19 +79,19 @@ the seeded random samples, deduplicated. Pass `edges: false` to turn them off.
 
 ## Statuses
 
-| status                  | meaning                                                                   |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `match`                 | same `inspect`, same JSON (or same error class and message)               |
-| `inspect` / `wire`      | only the `inspect` text differs / only the JSON differs                   |
-| `both`                  | both differ                                                               |
-| `error_class`           | both raised, different classes                                            |
-| `error_message`         | same class, different message                                             |
-| `ts_raised`/`rb_raised` | only one side raised                                                      |
-| `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array` |
-| `int_float`             | TS returned an integer where Ruby returned an equal Float                 |
-| `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol) |
-| `symbol`                | same value, but a String starting with `:` inspects as a Symbol           |
-| `permanent`             | mismatch a spec's `permanent` receipt matches                             |
+| status                  | meaning                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `match`                 | same `inspect`, same JSON (or same error class and message)                                                |
+| `inspect` / `wire`      | only the `inspect` text differs / only the JSON differs                                                    |
+| `both`                  | both differ                                                                                                |
+| `error_class`           | both raised, different classes                                                                             |
+| `error_message`         | same class, different message                                                                              |
+| `ts_raised`/`rb_raised` | only one side raised                                                                                       |
+| `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array`                                  |
+| `int_float`             | TS returned an integer where Ruby returned an equal Float                                                  |
+| `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol, a Hash with an integer-like key) |
+| `symbol`                | same value, but a String starting with `:` inspects as a Symbol                                            |
+| `permanent`             | mismatch a spec's `permanent` receipt matches                                                              |
 
 The last two come from JS having one number type and no Symbol type. They are
 kept apart from the other statuses so they do not hide real differences.

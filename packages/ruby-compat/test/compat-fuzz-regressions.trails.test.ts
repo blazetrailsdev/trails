@@ -12,7 +12,10 @@ import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
 import { verifyWildcard } from "../lib/openssl.js";
-import { rbInspect, toSym } from "../lib/object.js";
+import { rbInspect, rbModName, toSym } from "../lib/object.js";
+import { Shellwords } from "../lib/shellwords.js";
+import { JSON } from "../lib/json.js";
+import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 
@@ -58,6 +61,18 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(numericPow(2n ** 64n, 0)).toBe(1);
   });
 
+  it("Numeric#** on a negative base rounds cos and sin as glibc does", () => {
+    expect(rbInspect(numericPow(-29, 98.30003790557384))).toBe(
+      "(3.3336969667710555e+143+4.589589479096236e+143i)",
+    );
+    expect(rbInspect(numericPow(-16, -170.79802346415818))).toBe(
+      "(-1.7565983354679815e-206-1.2929843831440558e-206i)",
+    );
+    expect(rbInspect(numericPow(-27, -193.72174725867808))).toBe(
+      "(3.3189803307339677e-278+3.967414247843691e-278i)",
+    );
+  });
+
   it("Integer 0 * -5 is 0, not -0", () => {
     expect(Object.is(numericMul(0, -5), 0)).toBe(true);
   });
@@ -101,6 +116,11 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(rbInspect(toSym("\x01"))).toBe(':"\\x01"');
   });
 
+  it("Symbol#inspect leaves U+0085 unquoted", () => {
+    expect(rbInspect(toSym("ݐⶇN\u0085嘯ጭ"))).toBe(":ݐⶇN\u0085嘯ጭ");
+    expect(rbInspect(toSym("a\u0084"))).toBe(':"a\\u0084"');
+  });
+
   it("Regexp.escape escapes \\v, \\f and \\r", () => {
     expect(regexpEscape("\v\f\r")).toBe("\\v\\f\\r");
   });
@@ -127,5 +147,25 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
     expect(() => verifyWildcard("www", "")).toThrow(TypeError);
     expect(verifyWildcard("www", "w*")).toBe(true);
+  });
+
+  it("Shellwords.escape escapes an astral character whole, and split keeps an escaped newline", () => {
+    expect(Shellwords.escape("a😀b")).toBe("a\\😀b");
+    expect(Shellwords.shellwords("a\\\nb")).toEqual(["a\\\nb"]);
+  });
+
+  it("JSON.generate writes a Float as Float#to_s, a Bignum whole, and raises on NaN", () => {
+    expect(JSON.generate([1e-7, 2n ** 64n, 1.5])).toBe("[1.0e-07,18446744073709551616,1.5]");
+    expect(() => JSON.generate(NaN)).toThrow(new JSON.GeneratorError("NaN not allowed in JSON"));
+    expect(rbModName(JSON.GeneratorError)).toBe("JSON::GeneratorError");
+    expect(JSON.generate([new Rational(1, 2)])).toBe('["1/2"]');
+    expect(JSON.prettyGenerate([1e-7])).toBe("[\n  1.0e-07\n]");
+    expect(JSON.prettyGenerate([new Rational(1, 2)])).toBe('[\n  "1/2"\n]');
+    expect(JSON.generate(Object.assign(Object.create(null), { a: 1 }))).toBe('{"a":1}');
+  });
+
+  it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
+    expect(rbModName(URI.parse("http://h/").constructor)).toBe("URI::HTTP");
+    expect(rbModName(URI.parse("https://h/").constructor)).toBe("URI::HTTPS");
   });
 });

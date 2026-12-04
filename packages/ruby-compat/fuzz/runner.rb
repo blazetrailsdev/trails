@@ -7,6 +7,8 @@ $VERBOSE = nil
 Encoding.default_external = Encoding::UTF_8
 Encoding.default_internal = nil
 
+$structs = {}
+
 def decode(w)
   case w["t"]
   when "nil" then nil
@@ -24,6 +26,16 @@ def decode(w)
   when "bytes" then Base64.strict_decode64(w["v"]).b
   when "arr" then w["v"].map { |x| decode(x) }
   when "hash" then w["v"].to_h { |k, v| [decode(k), decode(v)] }
+  when "range" then Range.new(decode(w["b"]), decode(w["e"]), w["x"])
+  when "set" then Set.new(w["v"].map { |x| decode(x) })
+  when "rational" then Rational(Integer(w["n"]), Integer(w["d"]))
+  when "complex" then Complex.rect(decode(w["re"]), decode(w["im"]))
+  when "bigdec"
+    require "bigdecimal"
+    BigDecimal(w["v"])
+  when "struct"
+    $structs[w["m"]] ||= Struct.new(*w["m"].map(&:to_sym))
+    $structs[w["m"]].new(*w["v"].map { |x| decode(x) })
   else raise "cannot decode #{w["t"]}"
   end
 end
@@ -41,7 +53,13 @@ def encode(x)
   when Symbol then { t: "sym", v: x.to_s }
   when Array then { t: "arr", v: x.map { |e| encode(e) } }
   when Hash then { t: "hash", v: x.map { |k, v| [encode(k), encode(v)] } }
-  else { t: "obj", v: x.inspect }
+  when Range then { t: "range", b: encode(x.begin), e: encode(x.end), x: x.exclude_end? }
+  when Set then { t: "set", v: x.map { |e| encode(e) } }
+  when Rational then { t: "rational", n: x.numerator.to_s, d: x.denominator.to_s }
+  when Complex then { t: "complex", re: encode(x.real), im: encode(x.imaginary) }
+  when Struct then { t: "struct", m: x.members.map(&:to_s), v: x.to_a.map { |e| encode(e) } }
+  else
+    defined?(BigDecimal) && x.is_a?(BigDecimal) ? { t: "bigdec", v: x.to_s } : { t: "obj", v: x.inspect }
   end
 end
 
