@@ -300,10 +300,10 @@ try {
   for (let attempt = 0; ; attempt++) {
     await page.locator("#reload").click();
     try {
-      await see(".greeting", "second greeting");
+      await frame.locator(".greeting", { hasText: "second greeting" }).waitFor({ timeout: 2_000 });
       break;
     } catch (e) {
-      if (attempt === 5) throw e;
+      if (attempt === 15) throw e;
     }
   }
   await page.locator("#autorun").check();
@@ -311,6 +311,10 @@ try {
   await type(greetingView);
   await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
   await type(controller);
+  await page.locator("#tree .file", { hasText: "smoke-helper.ts" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#delete-file").click();
+  await page.locator("#tree .file", { hasText: "smoke-helper.ts" }).waitFor({ state: "detached" });
   await see("h1", "Edited posts");
   console.log("an extensionless app import reloads after its file is edited");
 
