@@ -68,7 +68,8 @@ MimeType.registerCallback((mime) => {
 
 /**
  * @internal
- * @inventedArm in — PERMANENT
+ * @inventedArm if — PERMANENT
+ * @inventedArm throw — PERMANENT
  */
 export function methodMissing(this: object, symbol: string, ...args: unknown[]): unknown {
   const mimeConstant = Mime.get(symbol);
