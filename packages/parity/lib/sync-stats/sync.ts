@@ -1135,6 +1135,15 @@ async function migrateDb(adapter: SQLite3Adapter) {
     throw err;
   }
   await createBumpHistoryTables(adapter);
+  for (const table of [
+    "vendor_bump_gate_results",
+    "vendor_bump_report_packages",
+    "vendor_bump_reports",
+  ]) {
+    await adapter.execute(
+      `DELETE FROM ${table} WHERE file LIKE 'packages/parity/lib/bump-ledger/reports/%'`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2496,28 +2505,21 @@ function isGhNotFound(err: unknown): boolean {
  * the flip whose ledger summary reads `none`.
  */
 async function syncBumpHistory(): Promise<number> {
-  const tree = ghJson<{ tree: { path: string; type: string }[] }>(
-    `api repos/${REPO}/git/trees/main?recursive=1`,
-  ).tree;
+  const { tree, truncated } = ghJson<{
+    tree: { path: string; type: string }[];
+    truncated: boolean;
+  }>(`api repos/${REPO}/git/trees/main?recursive=1`);
+  if (truncated) throw new Error("git/trees/main?recursive=1 came back truncated");
   const listing = tree
     .filter((e) => /^vendor\/[^/]+\/bump-ledger\/reports\/[^/]+$/.test(e.path))
-    .map((e) => ({ name: e.path.slice(e.path.lastIndexOf("/") + 1), path: e.path, type: "file" }));
+    .map((e) => ({ name: e.path.slice(e.path.lastIndexOf("/") + 1), ...e }));
   if (listing.length === 0) {
     console.log("No bump reports on main yet");
     return 0;
   }
   const conn = await Base.leaseConnection();
-  for (const table of [
-    "vendor_bump_gate_results",
-    "vendor_bump_report_packages",
-    "vendor_bump_reports",
-  ]) {
-    await conn.execQuery(`DELETE FROM ${table} WHERE file LIKE ?`, "SQL", [
-      "packages/parity/lib/bump-ledger/reports/%",
-    ]);
-  }
   let synced = 0;
-  for (const entry of listing.filter((e) => e.type === "file" && e.name.endsWith(".json"))) {
+  for (const entry of listing.filter((e) => e.type === "blob" && e.name.endsWith(".json"))) {
     const content = gh(`api repos/${REPO}/contents/${entry.path}?ref=main --jq .content`);
     const report = parseBumpReport(Buffer.from(content, "base64").toString("utf8"));
     if (report === null) {
