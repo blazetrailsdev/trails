@@ -3,7 +3,8 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 /** @noRailsEquivalent PERMANENT */
 export interface WardenNamespace extends Record<string, unknown> {
   name: string;
-  Strategies?: unknown;
+  Strategies?: typeof import("./strategies.js").Strategies;
+  Mixins?: typeof import("./mixins/common.js").Mixins;
   Manager?: {
     serializeIntoSession(...args: unknown[]): unknown;
     serializeFromSession(...args: unknown[]): unknown;

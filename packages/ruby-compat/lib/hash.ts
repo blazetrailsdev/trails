@@ -464,7 +464,24 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
  *
  * @noRailsEquivalent PERMANENT
  */
-export function hashClear<H extends object>(hash: H): H {
+export function hashClear<H extends Map<unknown, unknown> | Record<PropertyKey, unknown>>(
+  hash: H,
+): H;
+/**
+ * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`. A receiver that is not a
+ * Hash is sent its own `clear`, and its result is returned.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function hashClear(hash: object): unknown;
+/**
+ * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function hashClear(hash: object): unknown {
+  const own = ownMethod(hash, "clear");
+  if (own) return own.call(hash);
   if (Object.isFrozen(hash)) {
     throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
   }
