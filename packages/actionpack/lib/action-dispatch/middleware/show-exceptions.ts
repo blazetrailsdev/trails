@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -56,7 +57,7 @@ export class ShowExceptions {
       request.pathInfo = `/${status}`;
       request.requestMethod = "GET";
       const response = await (rbProcCall(this.exceptionsApp, request.env) as Promise<RackResponse>);
-      return response[1][X_CASCADE] === "pass" ? this.passResponse(status) : response;
+      return hashAref(response[1], X_CASCADE) === "pass" ? this.passResponse(status) : response;
     } catch (failsafeError) {
       if (throwDataP(failsafeError)) throw failsafeError;
       stderr.write(

@@ -1,3 +1,4 @@
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -37,8 +38,8 @@ export class Sendfile {
         const path = File.expandPath(body.toPath());
         const url = this.mapAccelPath(env, path);
         if (url != null) {
-          headers["content-length"] = "0";
-          headers[type.toLowerCase()] = escapePath(url).replace(/\?/g, "%3F");
+          hashAset(headers, "content-length", "0");
+          hashAset(headers, type.toLowerCase(), escapePath(url).replace(/\?/g, "%3F"));
           const obody = body;
           response[2] = new BodyProxy([], () => {
             if (rbObjRespondTo(obody, "close")) obody.close();
@@ -48,8 +49,8 @@ export class Sendfile {
         }
       } else if (type != null && /x-sendfile|x-lighttpd-send-file/i.test(type)) {
         const path = File.expandPath(body.toPath());
-        headers["content-length"] = "0";
-        headers[type.toLowerCase()] = path;
+        hashAset(headers, "content-length", "0");
+        hashAset(headers, type.toLowerCase(), path);
         const obody = body;
         response[2] = new BodyProxy([], () => {
           if (rbObjRespondTo(obody, "close")) obody.close();

@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -63,7 +64,7 @@ describe("ScaffoldControllerGenerator (dispatch)", () => {
     });
 
     expect(status).toBe(303);
-    expect(headers["location"]).toBe("http://www.example.com/posts");
+    expect(hashAref(headers, "location")).toBe("http://www.example.com/posts");
   });
 });
 

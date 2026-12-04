@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import { X_CASCADE } from "../constants.js";
 import { Builder } from "./gtg/index.js";
@@ -59,7 +60,7 @@ export class Router {
       const response = await app.serve(req);
       const headers = response[1] ?? {};
 
-      if (headers[X_CASCADE] === "pass") {
+      if (hashAref(headers, X_CASCADE) === "pass") {
         req.scriptName = scriptName;
         req.pathInfo = pathInfo;
         req.pathParameters = setParams;

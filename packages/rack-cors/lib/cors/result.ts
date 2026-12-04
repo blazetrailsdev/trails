@@ -1,4 +1,5 @@
-import { Rack, type RackEnv } from "@blazetrails/rack";
+import { hashAset } from "@blazetrails/ruby-compat/hash";
+import { Rack, type RackEnv, type RackHeaders } from "@blazetrails/rack";
 
 export class Result {
   static readonly HEADER_KEY = "x-rack-cors";
@@ -48,11 +49,15 @@ export class Result {
     return (env[Rack.Cors!.ENV_KEY] = r);
   }
 
-  appendHeader(headers: Record<string, unknown>): string {
-    return (headers[Result.HEADER_KEY] = this.isHit()
-      ? this.isPreflight()
-        ? "preflight-hit"
-        : "hit"
-      : [this.isPreflight() ? "preflight-miss" : "miss", this.missReason].join("; "));
+  appendHeader(headers: RackHeaders): string {
+    return hashAset(
+      headers,
+      Result.HEADER_KEY,
+      this.isHit()
+        ? this.isPreflight()
+          ? "preflight-hit"
+          : "hit"
+        : [this.isPreflight() ? "preflight-miss" : "miss", this.missReason].join("; "),
+    );
   }
 }

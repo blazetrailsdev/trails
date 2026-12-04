@@ -3,6 +3,7 @@ import { ActiveStorage } from "@blazetrails/activestorage";
 import { MockRequest } from "@blazetrails/rack";
 import "../test-helper.ts";
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { UploadedScriptGuard as Guard } from "../../config/initializers/uploaded-script-guard.ts";
 
 const UploadedScriptGuard = constGet(TopLevel, "UploadedScriptGuard") as typeof Guard;
@@ -23,7 +24,7 @@ async function servedType(type: string, path: string, method = "GET"): Promise<u
   const [, headers] = await new UploadedScriptGuard(app as never).call(
     MockRequest.envFor(path, { ":method": method }),
   );
-  return headers["content-type"];
+  return hashAref(headers, "content-type");
 }
 
 describe("UploadedScriptGuardTest", () => {

@@ -10,7 +10,7 @@ import {
 } from "./query-parser.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
-import { block, fetch } from "@blazetrails/ruby-compat/hash";
+import { block, fetch, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/uri/common";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -351,15 +351,15 @@ export function setCookieHeader(
 }
 
 export function setCookieHeaderBang(headers: Record<string, any>, key: string, value: any): void {
-  const header = headers[SET_COOKIE];
+  const header = hashAref(headers, SET_COOKIE) as any;
   if (header) {
     if (Array.isArray(header)) {
       header.push(setCookieHeader(key, value));
     } else {
-      headers[SET_COOKIE] = [header, setCookieHeader(key, value)];
+      hashAset(headers, SET_COOKIE, [header, setCookieHeader(key, value)]);
     }
   } else {
-    headers[SET_COOKIE] = setCookieHeader(key, value);
+    hashAset(headers, SET_COOKIE, setCookieHeader(key, value));
   }
 }
 
@@ -393,7 +393,15 @@ export function deleteCookieHeaderBang(
   key: string,
   value: Record<string, any> = {},
 ): null {
-  headers[SET_COOKIE] = deleteSetCookieHeaderBang(headers[SET_COOKIE], key, value);
+  hashAset(
+    headers,
+    SET_COOKIE,
+    deleteSetCookieHeaderBang(
+      hashAref(headers, SET_COOKIE) as string | string[] | null,
+      key,
+      value,
+    ),
+  );
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, beforeEach } from "vitest";
 import { ActionableError, NonActionable } from "@blazetrails/activesupport";
 import { assertEmpty, assertRaises } from "@blazetrails/activesupport/testing/assertions";
@@ -44,7 +45,7 @@ describe("ActionableExceptionsTest", () => {
 
     expect(Actions).toEqual(["Action!"]);
     expect(res[0]).toBe(302);
-    expect(res[1]["location"]).toBe("/");
+    expect(hashAref(res[1], "location")).toBe("/");
   });
 
   it("cannot dispatch errors if not allowed", async () => {

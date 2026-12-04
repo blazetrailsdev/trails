@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, beforeEach } from "vitest";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import {
@@ -53,15 +54,15 @@ describe("ContentSecurityPolicyMiddlewareTest", () => {
     const app = async (): Promise<RackResponse> => [200, {}, [""]];
     const mw = new Middleware(app);
     const [, headers] = await mw.call(env);
-    expect(headers[CONTENT_SECURITY_POLICY_REPORT_ONLY]).toBeDefined();
-    expect(headers[CONTENT_SECURITY_POLICY]).toBeUndefined();
+    expect(hashAref(headers, CONTENT_SECURITY_POLICY_REPORT_ONLY)).toBeDefined();
+    expect(hashAref(headers, CONTENT_SECURITY_POLICY)).toBeNull();
   });
 
   it("skips CSP injection on 304 Not Modified", async () => {
     const app = async (): Promise<RackResponse> => [304, {}, [""]];
     const mw = new Middleware(app);
     const [, headers] = await mw.call(env);
-    expect(headers[CONTENT_SECURITY_POLICY]).toBeUndefined();
+    expect(hashAref(headers, CONTENT_SECURITY_POLICY)).toBeNull();
   });
 
   it("returns response unchanged when no policy is set", async () => {
@@ -69,7 +70,7 @@ describe("ContentSecurityPolicyMiddlewareTest", () => {
     const app = async (): Promise<RackResponse> => [200, {}, [""]];
     const mw = new Middleware(app);
     const [, headers] = await mw.call(noPolicyEnv);
-    expect(headers[CONTENT_SECURITY_POLICY]).toBeUndefined();
+    expect(hashAref(headers, CONTENT_SECURITY_POLICY)).toBeNull();
   });
 
   it("includes a nonce when generator is configured", async () => {
@@ -79,7 +80,7 @@ describe("ContentSecurityPolicyMiddlewareTest", () => {
     const app = async (): Promise<RackResponse> => [200, {}, [""]];
     const mw = new Middleware(app);
     const [, headers] = await mw.call(env);
-    expect(headers[CONTENT_SECURITY_POLICY]).toContain("'nonce-iyhD0Yc0W+c='");
+    expect(hashAref(headers, CONTENT_SECURITY_POLICY)).toContain("'nonce-iyhD0Yc0W+c='");
   });
 
   it("memoizes the nonce across reads (one per request)", async () => {
@@ -109,7 +110,7 @@ describe("ContentSecurityPolicyMiddlewareTest", () => {
     env["action_dispatch.content_security_policy"] = policy;
     const app = async (): Promise<RackResponse> => [200, {}, [""]];
     const [, headers] = await new Middleware(app).call(env);
-    const header = headers[CONTENT_SECURITY_POLICY];
+    const header = hashAref(headers, CONTENT_SECURITY_POLICY);
     expect(header).toMatch(/script-src 'self' 'nonce-/);
     expect(header).not.toMatch(/style-src 'self' 'nonce-/);
   });

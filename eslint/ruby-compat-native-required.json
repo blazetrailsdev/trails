@@ -79,12 +79,14 @@
   "merge": {
     "member": "merge",
     "native": "{ ...h, ...other }",
-    "maxArgs": 2
+    "maxArgs": 2,
+    "argumentsDispatch": true
   },
   "mergeBang": {
     "member": "update",
     "native": "Object.assign(h, other)",
-    "maxArgs": 2
+    "maxArgs": 2,
+    "argumentsDispatch": true
   },
   "min": {
     "member": "min",
@@ -132,7 +134,8 @@
   "update": {
     "member": "update",
     "native": "Object.assign(h, other)",
-    "maxArgs": 2
+    "maxArgs": 2,
+    "argumentsDispatch": true
   },
   "valuesAt": {
     "member": "valuesAt",

@@ -1,3 +1,4 @@
+import { hasKey } from "@blazetrails/ruby-compat/hash";
 import { describe, it, beforeEach } from "vitest";
 import { readFile, stat, unlink, writeFile } from "fs/promises";
 import { Lint, MockRequest, Mime, CONTENT_TYPE } from "@blazetrails/rack";
@@ -251,8 +252,7 @@ for (const [testCase, publicPath] of [
       const env = MockRequest.envFor(fileName, { PATH_INFO: fileName, REQUEST_METHOD: "GET" });
       const defaultResponse = await app(env);
 
-      const slice = (h: Record<string, unknown>) =>
-        ["Content-Type", "content-type"].filter((k) => Object.hasOwn(h, k));
+      const slice = (h: object) => ["Content-Type", "content-type"].filter((k) => hasKey(h, k));
       assertEqual(1, slice(response[1]).length);
       assertEqual(1, slice(defaultResponse[1]).length);
     });

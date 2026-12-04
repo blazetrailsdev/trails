@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect } from "vitest";
 import type { RackEnv } from "@blazetrails/rack";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -329,7 +330,7 @@ describe("RequestControllerClass", () => {
   it("PASS_NOT_FOUND.call returns 404 with x-cascade pass", async () => {
     const [status, headers, body] = PASS_NOT_FOUND.call({});
     expect(status).toBe(404);
-    expect(headers[X_CASCADE]).toBe("pass");
+    expect(hashAref(headers, X_CASCADE)).toBe("pass");
     const chunks: unknown[] = [];
     for await (const c of body) chunks.push(c);
     expect(chunks).toEqual([]);
