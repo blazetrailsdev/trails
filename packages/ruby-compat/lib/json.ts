@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-namespace -- Ruby's `JSON` module is a
    namespace of module functions; ESM syntax cannot spell `JSON.dump`. */
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Hash } from "./hash.js";
-import { rbObjClassname } from "./object.js";
+import { rbObjClassname, toS } from "./object.js";
+import { StandardError } from "./standard-error.js";
 
 const globalJSON = globalThis.JSON;
 
@@ -167,6 +169,42 @@ export namespace JSON {
    * @noRailsEquivalent PERMANENT
    */
   export function generate(obj: unknown): string {
+    return generateJson(obj);
+  }
+
+  /**
+   * `JSON::GeneratorError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:161`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class GeneratorError extends StandardError {}
+
+  /**
+   * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
+   * under the default state: a Float is its `to_s`, and raises unless finite
+   * (`generate_json_float`, `:1014-1027`); a Bignum is its `to_s`
+   * (`generate_json_bignum`); anything else answers its `to_json`.
+   */
+  function generateJson(obj: unknown): string {
+    if (obj instanceof Hash) obj = obj.toJSON();
+    if (Array.isArray(obj)) return `[${obj.map(generateJson).join(",")}]`;
+    if (typeof obj === "string") return globalJSON.stringify(obj);
+    if (obj == null) return "null";
+    if (typeof obj === "boolean" || typeof obj === "bigint") return String(obj);
+    if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
+      return String(obj);
+    }
+    if (typeof obj === "number" || obj instanceof Number) {
+      const tmp = toS(obj);
+      if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
+      return tmp;
+    }
+    if (Object.getPrototypeOf(obj) === Object.prototype) {
+      const members = Object.entries(obj).map(
+        ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val)}`,
+      );
+      return `{${members.join(",")}}`;
+    }
     return globalJSON.stringify(obj) ?? "null";
   }
 
@@ -185,3 +223,5 @@ export namespace JSON {
     });
   }
 }
+
+classpaths.set(JSON.GeneratorError, { path: "JSON::GeneratorError", permanent: true });

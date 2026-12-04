@@ -41,8 +41,8 @@ const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on th
 
 statuses: match | inspect | wire | both (inspect and/or wire-JSON differ) | error_class |
   error_message | ts_raised | rb_raised | int_float (TS integer where Ruby has an equal
-  Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float or a Symbol, which
-  JS reads as an Integer or a String) | symbol (same value, but a String starting with ":" inspects
+  Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float, a Symbol or a Hash with an
+  integer-like key, which JS reads as an Integer, a String or a reordered object) | symbol (same value, but a String starting with ":" inspects
   as the Symbol ruby-compat reads it as) | permanent (a mismatch a spec's \`permanent\` receipt matches)
   \`run\` exits 1 on any status but match, lossy_input, int_float, encoding, symbol and permanent.
   --db PATH            SQLite file (default ${DEFAULT_DB}, or $COMPAT_FUZZ_DB)`;
@@ -145,6 +145,9 @@ function runRuby(spec: Spec, cases: Wire[][], iterations: number) {
 function isLossy(w: Wire): boolean {
   if (w.t === "sym" || (w.t === "str" && w.v.startsWith(":"))) return true;
   if (w.t === "float") return Number.isInteger(Number(w.v));
+  if (w.t === "hash" && w.v.some(([k]) => k.t === "str" && /^(?:0|[1-9]\d*)$/.test(k.v))) {
+    return true;
+  }
   return children(w).some(isLossy);
 }
 
@@ -178,7 +181,7 @@ function asStrings(inspect: string): string {
   return inspect
     .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
     .replace(
-      /(?<![\p{L}\p{N}_":]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|]=?|<<|>>|[@$]{0,2}[\p{L}_][\p{L}\p{N}_]*[?!=]?)(?=[,\]}=\s]|$)/gu,
+      /(?<![\p{L}\p{N}_":]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|`]=?|<<|>>|[@$]{0,2}[\p{L}_][\p{L}\p{N}_]*[?!=]?)(?=[,\]}=\s]|$)/gu,
       '":$1"',
     );
 }
@@ -192,7 +195,13 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
     const i = ts.inspect === rb.inspect;
     const w = wireEqual(ts.wire, rb.wire);
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
-    if (!w && i && wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))) return "encoding";
+    if (
+      !w &&
+      (i || asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) &&
+      wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))
+    ) {
+      return "encoding";
+    }
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
     if (w && !i && asStrings(ts.inspect) === rb.inspect) return "symbol";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";

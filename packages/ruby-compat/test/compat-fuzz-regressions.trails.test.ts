@@ -12,7 +12,10 @@ import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
 import { verifyWildcard } from "../lib/openssl.js";
-import { rbInspect, toSym } from "../lib/object.js";
+import { rbInspect, rbModName, toSym } from "../lib/object.js";
+import { Shellwords } from "../lib/shellwords.js";
+import { JSON } from "../lib/json.js";
+import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 
@@ -144,5 +147,21 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
     expect(() => verifyWildcard("www", "")).toThrow(TypeError);
     expect(verifyWildcard("www", "w*")).toBe(true);
+  });
+
+  it("Shellwords.escape escapes an astral character whole, and split keeps an escaped newline", () => {
+    expect(Shellwords.escape("a😀b")).toBe("a\\😀b");
+    expect(Shellwords.shellwords("a\\\nb")).toEqual(["a\\\nb"]);
+  });
+
+  it("JSON.generate writes a Float as Float#to_s, a Bignum whole, and raises on NaN", () => {
+    expect(JSON.generate([1e-7, 2n ** 64n, 1.5])).toBe("[1.0e-07,18446744073709551616,1.5]");
+    expect(() => JSON.generate(NaN)).toThrow(new JSON.GeneratorError("NaN not allowed in JSON"));
+    expect(rbModName(JSON.GeneratorError)).toBe("JSON::GeneratorError");
+  });
+
+  it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
+    expect(rbModName(URI.parse("http://h/").constructor)).toBe("URI::HTTP");
+    expect(rbModName(URI.parse("https://h/").constructor)).toBe("URI::HTTPS");
   });
 });
