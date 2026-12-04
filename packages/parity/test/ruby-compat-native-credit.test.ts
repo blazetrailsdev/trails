@@ -39,7 +39,12 @@ function credited(ruby: string, kinds: readonly string[] = Object.keys(NATIVE_HO
   if (JS_ENUMERABLE_ALIASES.has(ruby) || NATIVE_FORM_ANALOGUES.has(ruby)) return true;
   if (Object.hasOwn(TYPED_NATIVE_FORM, ruby)) return true;
   const name = snakeToCamel(ruby.replace(/[?!=]$/, ""));
-  return kinds.some((kind) => typeof Reflect.get(NATIVE_HOSTS[kind] ?? {}, name) === "function");
+  return kinds.some((kind) => {
+    const host = NATIVE_HOSTS[kind];
+    if (host === undefined) return false;
+    if (kind === "object" && !Object.hasOwn(host, name)) return false;
+    return typeof Reflect.get(host, name) === "function";
+  });
 }
 
 function rows(): [mri: string, helper: string][] {

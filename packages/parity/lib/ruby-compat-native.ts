@@ -65,7 +65,7 @@ function disabled(sf: ts.SourceFile, node: ts.Node): boolean {
   let off = false;
   for (const match of sf.text
     .slice(0, start)
-    .matchAll(/\/\*\s*eslint-(disable|enable)\b([^*]*)\*\//g)) {
+    .matchAll(/\/\*\s*eslint-(disable|enable)(?![-\w])([^*]*)\*\//g)) {
     const rules = match[2].trim();
     if (rules === "" || rules.includes(RULE)) off = match[1] === "disable";
   }
