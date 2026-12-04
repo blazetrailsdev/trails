@@ -1,4 +1,4 @@
-import { rbInspect } from "../../lib/object.js";
+import { rbObjAsString as toS, rbInspect } from "../../lib/object.js";
 import { rbStructInitialize, rstructGet, Struct } from "../../lib/struct.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";
@@ -44,6 +44,7 @@ const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]>
     (v) => pair(v).toH((k, x) => [`${k}!`, x]),
     'PAIR.new(*v).to_h { |k, x| ["#{k}!", x] }',
   ],
+  to_s: [(v) => toS(pair(v)), "PAIR_ANON[0].new(*v).to_s"],
   reader: [(v) => (pair(v) as unknown as { b: unknown }).b, "PAIR.new(*v).b"],
 };
 
