@@ -9,7 +9,7 @@ import type { Paths } from "./openapi-fixture.js";
 
 const fixture = getPath().resolve(import.meta.dirname, "fixtures/openapi-formats");
 
-async function generate(): Promise<ReturnType<typeof openapiDocument>> {
+async function generate(extra: string[] = []): Promise<ReturnType<typeof openapiDocument>> {
   const set = new RouteSet();
   set.draw(function (this: Mapper) {
     this.resources("gizmos", { only: ["index", "show", "create", "update", "destroy"] });
@@ -18,11 +18,16 @@ async function generate(): Promise<ReturnType<typeof openapiDocument>> {
     this.resources("widgets", { only: ["show"] });
     this.resources("gadgets", { only: ["show"] });
     this.resources("doodads", { only: ["show"] });
+    this.resources("sprockets", { only: ["show"] });
+    this.resources("cogs", { only: ["index", "show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, fixture);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
+  const program = ts.createProgram({
+    rootNames: [...parsed.fileNames, ...extra],
+    options: parsed.options,
+  });
   const templates = await jbuilderTemplates(getPath().join(fixture, "app/views"));
   return openapiDocument(program, routes, undefined, [], templates);
 }
@@ -106,4 +111,85 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       false,
     );
   });
+
+  it("applies a literal key_format! to jbuilder keys", async () => {
+    const { document, warnings } = await generate();
+    const paths = document.paths as Paths;
+    expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              id: { type: "number" },
+              createdAt: { type: "string" },
+              maker: {
+                type: "object",
+                properties: { NAME: { type: "string" } },
+                required: ["NAME"],
+              },
+              serialNumber: { type: "number" },
+              KIND: { type: "number" },
+              LABEL: { type: "string" },
+            },
+            required: ["id", "createdAt", "maker", "serialNumber", "KIND", "LABEL"],
+          },
+        },
+      },
+    });
+    expect(warnings.some((w) => /^jbuilder keys|^SprocketsController/u.test(w))).toBe(false);
+    expect(paths["/cogs"].get.responses["200"]).toEqual({
+      description: "200",
+      content: { "application/json": {} },
+    });
+    expect(paths["/cogs/{id}"].get.responses["200"]).toEqual({
+      description: "200",
+      content: { "application/json": {} },
+    });
+  });
+
+  it("applies a literal global Jbuilder.key_format to jbuilder keys", async () => {
+    const global = getPath().resolve(
+      import.meta.dirname,
+      "fixtures/openapi-key-format-global/key-format.ts",
+    );
+    const { document } = await generate([global]);
+    const paths = document.paths as Paths;
+    expect(paths["/gizmos"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ID: { type: "number" }, NAME: { type: "string" } },
+              required: ["ID", "NAME"],
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it.each(["key-format.ts", "subclass.ts", "twice.ts"])(
+    "leaves jbuilder bodies untyped under a non-literal key_format! (%s)",
+    async (file) => {
+      const dynamic = getPath().resolve(
+        import.meta.dirname,
+        "fixtures/openapi-key-format-dynamic",
+        file,
+      );
+      const { document, warnings } = await generate([dynamic]);
+      const paths = document.paths as Paths;
+      expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
+        description: "200",
+        content: { "application/json": {} },
+      });
+      expect(warnings).toContain(
+        "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
+      );
+    },
+  );
 });
