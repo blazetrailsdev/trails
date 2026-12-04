@@ -1,0 +1,758 @@
+{
+  "version": 1,
+  "method": "dry-run",
+  "date": "2026-12-04",
+  "source": "rails",
+  "from": {
+    "ref": "v8.0.5.2",
+    "sha": "235c597b100321b6bd2d62f8df63707f42b25b2d"
+  },
+  "to": {
+    "ref": "v8.1.4.1",
+    "sha": "3f290b759c8e2ffe7c257951b1255740751355e4"
+  },
+  "trailsCommit": "936aff5f344aff62287424b92d696a2271bf7bf8",
+  "packages": [
+    {
+      "package": "arel",
+      "filesChanged": 12,
+      "linesAdded": 138,
+      "linesRemoved": 63,
+      "pinsDrift": 26,
+      "pinsStale": 3,
+      "rubyFiles": 17,
+      "unpinnedChanged": 0,
+      "methodsBefore": "1058/1058",
+      "methodsAfter": "1059/1059",
+      "testsBefore": 730,
+      "testsAfter": 728,
+      "testsAdded": 1,
+      "testsRemoved": 3,
+      "testsChanged": 0,
+      "testsMoved": 187
+    },
+    {
+      "package": "activerecord",
+      "filesChanged": 156,
+      "linesAdded": 3752,
+      "linesRemoved": 1708,
+      "pinsDrift": 358,
+      "pinsStale": 70,
+      "rubyFiles": 121,
+      "unpinnedChanged": 0,
+      "methodsBefore": "6979/6979",
+      "methodsAfter": "6906/7131",
+      "testsBefore": 9183,
+      "testsAfter": 9654,
+      "testsAdded": 514,
+      "testsRemoved": 43,
+      "testsChanged": 60,
+      "testsMoved": 0
+    },
+    {
+      "package": "activerecord-test-support",
+      "filesChanged": 5,
+      "linesAdded": 136,
+      "linesRemoved": 3,
+      "pinsDrift": 4,
+      "pinsStale": 0,
+      "rubyFiles": 4,
+      "unpinnedChanged": 0,
+      "methodsBefore": "43/58",
+      "methodsAfter": "43/71",
+      "testsBefore": null,
+      "testsAfter": null,
+      "testsAdded": null,
+      "testsRemoved": null,
+      "testsChanged": null,
+      "testsMoved": null
+    },
+    {
+      "package": "activemodel",
+      "filesChanged": 32,
+      "linesAdded": 406,
+      "linesRemoved": 84,
+      "pinsDrift": 19,
+      "pinsStale": 2,
+      "rubyFiles": 11,
+      "unpinnedChanged": 0,
+      "methodsBefore": "821/821",
+      "methodsAfter": "828/857",
+      "testsBefore": 1043,
+      "testsAfter": 1064,
+      "testsAdded": 21,
+      "testsRemoved": 0,
+      "testsChanged": 2,
+      "testsMoved": 0
+    },
+    {
+      "package": "activesupport",
+      "filesChanged": 106,
+      "linesAdded": 2656,
+      "linesRemoved": 633,
+      "pinsDrift": 111,
+      "pinsStale": 25,
+      "rubyFiles": 54,
+      "unpinnedChanged": 0,
+      "methodsBefore": "2375/2375",
+      "methodsAfter": "2366/2511",
+      "testsBefore": 4273,
+      "testsAfter": 4509,
+      "testsAdded": 263,
+      "testsRemoved": 27,
+      "testsChanged": 31,
+      "testsMoved": 0
+    },
+    {
+      "package": "actiondispatch",
+      "filesChanged": 57,
+      "linesAdded": 1322,
+      "linesRemoved": 595,
+      "pinsDrift": 89,
+      "pinsStale": 14,
+      "rubyFiles": 32,
+      "unpinnedChanged": 0,
+      "methodsBefore": "1816/1816",
+      "methodsAfter": "1796/1848",
+      "testsBefore": 1687,
+      "testsAfter": 1758,
+      "testsAdded": 86,
+      "testsRemoved": 15,
+      "testsChanged": 14,
+      "testsMoved": 0
+    },
+    {
+      "package": "actioncontroller",
+      "filesChanged": 23,
+      "linesAdded": 448,
+      "linesRemoved": 99,
+      "pinsDrift": 25,
+      "pinsStale": 2,
+      "rubyFiles": 15,
+      "unpinnedChanged": 0,
+      "methodsBefore": "859/859",
+      "methodsAfter": "845/903",
+      "testsBefore": 1962,
+      "testsAfter": 2031,
+      "testsAdded": 73,
+      "testsRemoved": 4,
+      "testsChanged": 13,
+      "testsMoved": 0
+    },
+    {
+      "package": "abstractcontroller",
+      "filesChanged": 5,
+      "linesAdded": 29,
+      "linesRemoved": 11,
+      "pinsDrift": 0,
+      "pinsStale": 0,
+      "rubyFiles": 0,
+      "unpinnedChanged": 0,
+      "methodsBefore": "178/178",
+      "methodsAfter": "158/164",
+      "testsBefore": 52,
+      "testsAfter": 52,
+      "testsAdded": 0,
+      "testsRemoved": 0,
+      "testsChanged": 0,
+      "testsMoved": 0
+    },
+    {
+      "package": "actionpackversion",
+      "filesChanged": 1,
+      "linesAdded": 3,
+      "linesRemoved": 3,
+      "pinsDrift": 0,
+      "pinsStale": 0,
+      "rubyFiles": 0,
+      "unpinnedChanged": 0,
+      "methodsBefore": "2/2",
+      "methodsAfter": "2/2",
+      "testsBefore": null,
+      "testsAfter": null,
+      "testsAdded": null,
+      "testsRemoved": null,
+      "testsChanged": null,
+      "testsMoved": null
+    },
+    {
+      "package": "actionview",
+      "filesChanged": 36,
+      "linesAdded": 495,
+      "linesRemoved": 177,
+      "pinsDrift": 67,
+      "pinsStale": 0,
+      "rubyFiles": 27,
+      "unpinnedChanged": 0,
+      "methodsBefore": "3077/3077",
+      "methodsAfter": "3087/3132",
+      "testsBefore": 2613,
+      "testsAfter": 2684,
+      "testsAdded": 74,
+      "testsRemoved": 3,
+      "testsChanged": 6,
+      "testsMoved": 0
+    },
+    {
+      "package": "actioncable",
+      "filesChanged": 13,
+      "linesAdded": 49,
+      "linesRemoved": 22,
+      "pinsDrift": 5,
+      "pinsStale": 0,
+      "rubyFiles": 5,
+      "unpinnedChanged": 0,
+      "methodsBefore": "497/497",
+      "methodsAfter": "497/499",
+      "testsBefore": 218,
+      "testsAfter": 222,
+      "testsAdded": 5,
+      "testsRemoved": 1,
+      "testsChanged": 7,
+      "testsMoved": 0
+    },
+    {
+      "package": "activejob",
+      "filesChanged": 38,
+      "linesAdded": 1270,
+      "linesRemoved": 321,
+      "pinsDrift": 24,
+      "pinsStale": 4,
+      "rubyFiles": 13,
+      "unpinnedChanged": 0,
+      "methodsBefore": "370/370",
+      "methodsAfter": "372/477",
+      "testsBefore": 421,
+      "testsAfter": 488,
+      "testsAdded": 70,
+      "testsRemoved": 3,
+      "testsChanged": 13,
+      "testsMoved": 0
+    },
+    {
+      "package": "actionmailer",
+      "filesChanged": 10,
+      "linesAdded": 66,
+      "linesRemoved": 28,
+      "pinsDrift": 1,
+      "pinsStale": 0,
+      "rubyFiles": 1,
+      "unpinnedChanged": 0,
+      "methodsBefore": "229/229",
+      "methodsAfter": "232/241",
+      "testsBefore": 255,
+      "testsAfter": 268,
+      "testsAdded": 13,
+      "testsRemoved": 0,
+      "testsChanged": 4,
+      "testsMoved": 0
+    },
+    {
+      "package": "activestorage",
+      "filesChanged": 27,
+      "linesAdded": 321,
+      "linesRemoved": 307,
+      "pinsDrift": 10,
+      "pinsStale": 23,
+      "rubyFiles": 10,
+      "unpinnedChanged": 0,
+      "methodsBefore": "721/721",
+      "methodsAfter": "715/726",
+      "testsBefore": 568,
+      "testsAfter": 592,
+      "testsAdded": 37,
+      "testsRemoved": 13,
+      "testsChanged": 4,
+      "testsMoved": 0
+    },
+    {
+      "package": "actionmailbox",
+      "filesChanged": 3,
+      "linesAdded": 8,
+      "linesRemoved": 4,
+      "pinsDrift": 0,
+      "pinsStale": 0,
+      "rubyFiles": 0,
+      "unpinnedChanged": 0,
+      "methodsBefore": "177/177",
+      "methodsAfter": "177/178",
+      "testsBefore": 107,
+      "testsAfter": 108,
+      "testsAdded": 1,
+      "testsRemoved": 0,
+      "testsChanged": 1,
+      "testsMoved": 0
+    },
+    {
+      "package": "actiontext",
+      "filesChanged": 7,
+      "linesAdded": 93,
+      "linesRemoved": 42,
+      "pinsDrift": 14,
+      "pinsStale": 2,
+      "rubyFiles": 5,
+      "unpinnedChanged": 0,
+      "methodsBefore": "253/253",
+      "methodsAfter": "251/258",
+      "testsBefore": 117,
+      "testsAfter": 126,
+      "testsAdded": 9,
+      "testsRemoved": 0,
+      "testsChanged": 22,
+      "testsMoved": 0
+    },
+    {
+      "package": "trailties",
+      "filesChanged": 107,
+      "linesAdded": 1175,
+      "linesRemoved": 427,
+      "pinsDrift": 72,
+      "pinsStale": 11,
+      "rubyFiles": 32,
+      "unpinnedChanged": 0,
+      "methodsBefore": "1784/1787",
+      "methodsAfter": "1767/1802",
+      "testsBefore": 2438,
+      "testsAfter": 2546,
+      "testsAdded": 118,
+      "testsRemoved": 10,
+      "testsChanged": 65,
+      "testsMoved": 0
+    }
+  ],
+  "gates": [
+    {
+      "gate": "API comparison",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5734 (91.3%)  |  excluded file 46  |  rowless",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "API comparison (privates)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5734 (91.3%)  |  excluded file 46  |  rowless",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Extra-surface tag gates",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "nokogiri                  23     108     102     210      27       7      64 / 1     69      1  nokogiri         xml/parse-options.ts / 11     12      6  nokogiri         xml/node.ts / 18     10      0  activerecord-test-support run-token.ts",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Body-pins gate",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "green",
+      "summary": "body-pins gate: 825 DRIFTED pin(s) — the vendored Rails body changed. / ~ actiondispatch  middleware/cookies.rb:check_for_overflow!  pinned 7d26334c1f912c88 → current 00a8de21d55fe095 / ~ actiondispatch  middleware/debug_exceptions.rb:log_error  pinned ac6736edb904d82a → current e10a822771ebbe11 / ~ actiondispatch  system_testing/browser.rb:resolve_driver_path  pinned 7986352366a704af → current 56",
+      "ledgeredSummary": "body-pins gate: 981 ledger row(s) — drifted or removed by a ref bump, tracked in vendor/<source>/bump-ledger/:"
+    },
+    {
+      "gate": "API comparison (calls)",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "Error: @inlinedFrom was never compared, no Rails `initialize` paired: activerecord/normalization.ts NormalizedValueType#constructor / Node.js v26.13.0",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Call-mismatches ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/lint-call-mismatches.ts:289",
+      "ledgeredSummary": "/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/lint-call-mismatches.ts:289"
+    },
+    {
+      "gate": "Call-argument ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "Error: Missing packages/parity/lib/api-compare/output/call-arg-mismatches.json — run `pnpm parity:api --calls` first to write it. / Node.js v26.13.0",
+      "ledgeredSummary": "Error: Missing packages/parity/lib/api-compare/output/call-arg-mismatches.json — run `pnpm parity:api --calls` first to write it. / Node.js v26.13.0"
+    },
+    {
+      "gate": "Receipt audit (activerecord)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Receipt audit (activemodel)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Ruby-compat call ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-mismatches.json'] { / path: '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-mismatches.json'",
+      "ledgeredSummary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-mismatches.json'] { / path: '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-mismatches.json'"
+    },
+    {
+      "gate": "Arm-parity report",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "call-skeleton arms report: packages/parity/lib/api-compare/output/call-skeletons.json is missing — run `pnpm parity:api --calls` first.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Missing-throw arm ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-skeletons.json'] {",
+      "ledgeredSummary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/bump-ledger-misses-tests-added-outside-ledgered-files-7fb2/packages/parity/lib/api-compare/output/call-skeletons.json'] {"
+    },
+    {
+      "gate": "Extra-surface ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "extra-surface gate: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "extra-surface gate: skipped 141 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Parameter-name ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "param-name gate: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "param-name gate: skipped 27 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Block-parameter ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "block-param gate: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "block-param gate: skipped 10 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Predicate-kind ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "predicate-kind gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Returns-block ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "void-return report: packages/parity/lib/api-compare/output/call-skeletons.json, packages/parity/lib/api-compare/output/ts-api.json, packages/parity/lib/api-compare/output/rails-api.json must all exist — run `pnpm parity:api --calls` first.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Exports ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "exports gate: 1 mark(s) above the measurement — narrow with",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Inlined-from staleness gate",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "inlined-from gate: 1 finding(s). A stale citation is rewritten by `pnpm parity:api:inlined:fix`; every other one is fixed at the tagged member.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Class-path table gate",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": null,
+      "summary": "packages/activestorage/lib/constants.azure-storage-service.generated.ts (no paired classes left) / packages/trailties/lib/constants.test-unit-plugin-plugin-generator.generated.ts (no paired classes left)",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Ambiguous-parent ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "ambiguous-parent gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Deprecation manifest up to date",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "packages/parity/eslint/rails-deprecated-methods.json is up to date.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Dependency lint",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "2 ref mismatches (uses activesupport but different types):",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Test comparison (TS extract)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "nokogiri: 35 files, 485 tests",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Test comparison",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "test-compare: skipped 1 mismatch row(s) on a bump-ledgered test / arel  —  734/737 tests (0 permanent) (99.6%) (185 wrong describe, 4 assertion-count-mismatch (see --assertions), 4 assertion-kind-mismatch (see --assertions), 6 assertion-value-mismatch (see --assertions), 5 extra (TS only))  |  59/59 files  |  0 misplaced / STALE assertion receipt: trailties:generators/action_text_install_generator",
+      "ledgeredSummary": "test-compare: skipped 297 mismatch row(s) on a bump-ledgered test / arel  —  734/737 tests (0 permanent) (99.6%) (185 wrong describe, 5 assertion-value-mismatch (see --assertions), 5 extra (TS only))  |  59/59 files  |  0 misplaced / token_for_test.rb                             token-for.test.ts                               18    0    0    0    0     0   18 ✓ / connection_adapters/type_lookup_te"
+    },
+    {
+      "gate": "Assertion-mismatch ratchet",
+      "active": "green",
+      "candidate": "red",
+      "ledgered": "red",
+      "summary": "assertion-mismatch ratchet: comparing against 5ccc686954d584db26567c030205bde5150c5055. / actioncable  assertion-count-mismatch: 6 (base 0, +6) / actioncable  assertion-kind-mismatch: 6 (base 0, +6) / actioncontroller  assertion-count-mismatch: 5 (base 0, +5)",
+      "ledgeredSummary": "assertion-mismatch ratchet: comparing against 5ccc686954d584db26567c030205bde5150c5055. / arel  assertion-value-mismatch: 5 (base 0, +5)"
+    },
+    {
+      "gate": "AR-closure test manifest guard",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "",
+      "ledgeredSummary": null
+    }
+  ],
+  "seed": [
+    {
+      "package": "actioncable",
+      "kind": "changed",
+      "rows": 6
+    },
+    {
+      "package": "actioncable",
+      "kind": "drift",
+      "rows": 5
+    },
+    {
+      "package": "actioncontroller",
+      "kind": "changed",
+      "rows": 12
+    },
+    {
+      "package": "actioncontroller",
+      "kind": "drift",
+      "rows": 25
+    },
+    {
+      "package": "actioncontroller",
+      "kind": "removed",
+      "rows": 2
+    },
+    {
+      "package": "actiondispatch",
+      "kind": "changed",
+      "rows": 14
+    },
+    {
+      "package": "actiondispatch",
+      "kind": "drift",
+      "rows": 89
+    },
+    {
+      "package": "actiondispatch",
+      "kind": "removed",
+      "rows": 14
+    },
+    {
+      "package": "actiondispatch",
+      "kind": "signature",
+      "rows": 1
+    },
+    {
+      "package": "actionmailbox",
+      "kind": "changed",
+      "rows": 1
+    },
+    {
+      "package": "actionmailer",
+      "kind": "changed",
+      "rows": 4
+    },
+    {
+      "package": "actionmailer",
+      "kind": "drift",
+      "rows": 1
+    },
+    {
+      "package": "actiontext",
+      "kind": "changed",
+      "rows": 8
+    },
+    {
+      "package": "actiontext",
+      "kind": "drift",
+      "rows": 14
+    },
+    {
+      "package": "actiontext",
+      "kind": "removed",
+      "rows": 2
+    },
+    {
+      "package": "actiontext",
+      "kind": "signature",
+      "rows": 2
+    },
+    {
+      "package": "actionview",
+      "kind": "changed",
+      "rows": 6
+    },
+    {
+      "package": "actionview",
+      "kind": "drift",
+      "rows": 67
+    },
+    {
+      "package": "activejob",
+      "kind": "changed",
+      "rows": 12
+    },
+    {
+      "package": "activejob",
+      "kind": "constant",
+      "rows": 2
+    },
+    {
+      "package": "activejob",
+      "kind": "drift",
+      "rows": 24
+    },
+    {
+      "package": "activejob",
+      "kind": "removed",
+      "rows": 4
+    },
+    {
+      "package": "activemodel",
+      "kind": "changed",
+      "rows": 2
+    },
+    {
+      "package": "activemodel",
+      "kind": "drift",
+      "rows": 19
+    },
+    {
+      "package": "activemodel",
+      "kind": "removed",
+      "rows": 2
+    },
+    {
+      "package": "activerecord",
+      "kind": "changed",
+      "rows": 46
+    },
+    {
+      "package": "activerecord",
+      "kind": "constant",
+      "rows": 3
+    },
+    {
+      "package": "activerecord",
+      "kind": "drift",
+      "rows": 358
+    },
+    {
+      "package": "activerecord",
+      "kind": "removed",
+      "rows": 70
+    },
+    {
+      "package": "activerecord-test-support",
+      "kind": "drift",
+      "rows": 4
+    },
+    {
+      "package": "activestorage",
+      "kind": "changed",
+      "rows": 4
+    },
+    {
+      "package": "activestorage",
+      "kind": "drift",
+      "rows": 10
+    },
+    {
+      "package": "activestorage",
+      "kind": "removed",
+      "rows": 23
+    },
+    {
+      "package": "activesupport",
+      "kind": "changed",
+      "rows": 29
+    },
+    {
+      "package": "activesupport",
+      "kind": "constant",
+      "rows": 3
+    },
+    {
+      "package": "activesupport",
+      "kind": "drift",
+      "rows": 111
+    },
+    {
+      "package": "activesupport",
+      "kind": "removed",
+      "rows": 25
+    },
+    {
+      "package": "arel",
+      "kind": "drift",
+      "rows": 26
+    },
+    {
+      "package": "arel",
+      "kind": "moved",
+      "rows": 14
+    },
+    {
+      "package": "arel",
+      "kind": "removed",
+      "rows": 3
+    },
+    {
+      "package": "trailties",
+      "kind": "changed",
+      "rows": 40
+    },
+    {
+      "package": "trailties",
+      "kind": "drift",
+      "rows": 72
+    },
+    {
+      "package": "trailties",
+      "kind": "removed",
+      "rows": 11
+    }
+  ]
+}

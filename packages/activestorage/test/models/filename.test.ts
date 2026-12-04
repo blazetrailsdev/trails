@@ -22,8 +22,32 @@ describe("ActiveStorage::FilenameTest", () => {
     expect(new Filename("racecar").extensionWithoutDelimiter()).toBe("");
   });
 
+  it("base and extension use the sanitized filename", () => {
+    const filename = new Filename("race\0car.j\0pg");
+
+    expect(filename.base()).toBe("race-car");
+    expect(filename.extensionWithDelimiter()).toBe(".j-pg");
+    expect(filename.extension()).toBe("j-pg");
+  });
+
+  it("base and extension transcode invalid UTF-8", () => {
+    const filename = new Filename("caf\uDCFF.photo\uDCFF");
+
+    expect(filename.base()).toBe("caf\uFFFD");
+    expect(filename.extensionWithDelimiter()).toBe(".photo\uFFFD");
+    expect(filename.extension()).toBe("photo\uFFFD");
+  });
+
+  it("base and extension preserve Unicode", () => {
+    const filename = new Filename("café.写真");
+
+    expect(filename.base()).toBe("café");
+    expect(filename.extensionWithDelimiter()).toBe(".写真");
+    expect(filename.extension()).toBe("写真");
+  });
+
   it("sanitize", () => {
-    for (const character of '%$|:;/<>?*"\t\r\n\\') {
+    for (const character of '%$|:;/<>?*"\t\r\n\\\u0000') {
       const filename = new Filename(`foo${character}bar.pdf`);
       expect(filename.sanitized()).toBe("foo-bar.pdf");
       expect(filename.toString()).toBe("foo-bar.pdf");
@@ -31,7 +55,11 @@ describe("ActiveStorage::FilenameTest", () => {
   });
 
   it("sanitize transcodes to valid UTF-8", () => {
-    for (const [actual, expected] of Object.entries({ "\x00": "" })) {
+    for (const [actual, expected] of Object.entries({
+      "\uDCAD": "\uFFFD",
+      "\uDCCF": "\uFFFD",
+      "\x00": "",
+    })) {
       expect(new Filename(actual).sanitized()).toBe(expected);
     }
   });
