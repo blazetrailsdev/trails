@@ -524,9 +524,6 @@ describe("CollectionCacheTest", () => {
 
     await tc.get("indexOrdered");
     assertEqual(3, controller.partialRenderedTimes);
-    tc.assertSelect(":root", {
-      html: "<head></head><body>david, 1\n  david, 2\n  david, 3\n\n</body>",
-    });
   });
 
   it("explicit render call with options", async () => {

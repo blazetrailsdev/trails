@@ -13,6 +13,8 @@ const LOCK = [
   "    rack (3.2.8)",
   "    rake (13.3.0)",
   "      rack (>= 3)",
+  "    thor (1.3.2)",
+  "      rack (>= 3)",
   "",
 ].join("\n");
 
@@ -88,6 +90,20 @@ describe("Gemfile.lock citations", () => {
     expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
       'vendor/sources.ts:1 cites Gemfile.lock:5 for rack (>= 3) under rack; it sits under "rake (13.3.0)"',
       'vendor/sources.ts:2 cites Gemfile.lock:5 for rack (>= 3) under no gem; it sits under "rake (13.3.0)"',
+    ]);
+  });
+
+  it("points a stale requirement at the line under its parent, not another gem's", () => {
+    const text = `// ${RAILS_LOCK}:4 requires rack (>= 3) under thor\n`;
+    expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
+      'vendor/sources.ts:1 cites Gemfile.lock:4 for rack (>= 3); Gemfile.lock:7 is "rack (>= 3)"',
+    ]);
+  });
+
+  it("flags a resolution cited under a gem", () => {
+    const text = `// ${RAILS_LOCK}:4 resolves rake (13.3.0) under rack\n`;
+    expect(unresolvedLockCitations("vendor/sources.ts", text, LOCK)).toEqual([
+      "vendor/sources.ts:1 cites a resolution of rake under rack; only a requirement sits under a gem",
     ]);
   });
 });

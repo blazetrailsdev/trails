@@ -22,6 +22,11 @@ const INDENT = { resolves: "    ", requires: "      " } as const;
  */
 export function unresolvedLockCitations(path: string, text: string, lock: string): string[] {
   const lockLines = lock.split("\n");
+  const ownerOf = (n: number) =>
+    lockLines
+      .slice(0, n)
+      .reverse()
+      .find((line) => /^ {4}\S/.test(line));
   const found: string[] = [];
   for (const match of text.matchAll(CITATION)) {
     const [, cited, verb, gem, rawVersion, parent] = match;
@@ -29,20 +34,25 @@ export function unresolvedLockCitations(path: string, text: string, lock: string
     const indent = INDENT[verb as keyof typeof INDENT];
     const entry = `${indent}${gem} (${version})`;
     const at = `${path}:${text.slice(0, match.index).split("\n").length}`;
+    if (verb === "resolves" && parent !== undefined) {
+      found.push(
+        `${at} cites a resolution of ${gem} under ${parent}; only a requirement sits under a gem`,
+      );
+      continue;
+    }
     if (lockLines[Number(cited) - 1] === entry) {
       if (verb === "resolves") continue;
-      const owner = lockLines
-        .slice(0, Number(cited) - 1)
-        .reverse()
-        .find((line) => /^ {4}\S/.test(line));
+      const owner = ownerOf(Number(cited) - 1);
       if (parent !== undefined && owner?.startsWith(`    ${parent} (`)) continue;
       found.push(
         `${at} cites Gemfile.lock:${cited} for ${gem} (${version}) under ${parent ?? "no gem"}; it sits under "${owner?.trim()}"`,
       );
       continue;
     }
-    const actual = lockLines.findIndex((line) =>
-      verb === "resolves" ? line.startsWith(`${indent}${gem} (`) : line === entry,
+    const actual = lockLines.findIndex((line, i) =>
+      verb === "resolves"
+        ? line.startsWith(`${indent}${gem} (`)
+        : line === entry && (parent === undefined || ownerOf(i)?.startsWith(`    ${parent} (`)),
     );
     found.push(
       actual === -1
