@@ -6,8 +6,12 @@ export function shortUrl(url) {
     .replace(/^file:\/\//, "")
     .replace(/.*\/node_modules\/\.pnpm\/[^/]+\/node_modules\//, "nm:")
     .replace(/.*\/packages\/([^/]+)\/(?:dist|lib)\//, "$1/")
-    .replace(/.*\/examples\/conduit\//, "app/");
+    .replace(APP_PREFIX, "app/");
 }
+
+const APP_PREFIX = new RegExp(
+  `.*${(process.env.APP_DIR ?? "examples/conduit").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`,
+);
 
 export function frameKey(callFrame) {
   const url = shortUrl(callFrame.url);

@@ -1,10 +1,11 @@
 # conduit bench
 
 The request-path benchmark of [`examples/conduit`](../../../examples/conduit) (set `APP_DIR` to
-point elsewhere) and of the challenge's Rails submission (`APP=rails`).
+point elsewhere, and pass the same `APP_DIR` to `cpu-profile.mjs` / `heap-profile.mjs` so
+the app's frames fold into `app/`) and of the challenge's Rails submission (`APP=rails`).
 
 `run.sh` is the slim profile harness (RFC 0241). It first runs the challenge's `test/test.sh` on a
-fresh seed copy, then a k6 warm-up, then the measured `bench/load.js` run. It writes `record.json`,
+fresh seed copy, then a k6 warm-up, then the measured `$CHALLENGE_DIR/bench/load.js` run. It writes `record.json`,
 `report.md`, the k6 summary, GC logs and any profiles to `$OUT`.
 
 **Rig shape.** The server runs alone on CPU 0 with 2 GB, in a systemd unit (`AllowedCPUs=0`,
