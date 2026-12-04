@@ -319,12 +319,14 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
           'await json.partialBang({ partial: "posts/post", collection: ["a"] });',
           "const extra = { depth: 3 };",
           'await json.partialBang("posts/deep", extra);',
+          'await json.partialBang("posts/bare");',
         ].join("\n"),
       );
       write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count);\n');
       write(cwd, "app/views/posts/_note.json.jbuilder", 'json.set("n", size + note);\n');
       write(cwd, "app/views/posts/_post.json.jbuilder", 'json.set("n", post);\n');
       write(cwd, "app/views/posts/_deep.json.jbuilder", 'json.set("n", depth);\n');
+      write(cwd, "app/views/posts/_bare.json.jbuilder", 'json.set("n", 1);\n');
       await buildViews({ cwd });
       const shim = (rel: string) =>
         fs.readFileSync(path.join(cwd, ".trails/views/posts", `${rel}.ts`), "utf8");

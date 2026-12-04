@@ -729,7 +729,8 @@ function bindCheckedTypes(
           );
           if (
             except !== undefined &&
-            !ts.isObjectLiteralExpression(locals!) &&
+            locals !== undefined &&
+            !ts.isObjectLiteralExpression(locals) &&
             ["collection", "as", "object"].some((key) => each?.getProperty(key) !== undefined)
           ) {
             unresolved.add(target);
@@ -1163,7 +1164,8 @@ function renderPartialWithOptions(
   return {
     name: partial.text,
     locals: options && (explicit ? option(options, "locals") : options),
-    except: explicit ? undefined : ["partial", "as", "collection", "cached"],
+    except:
+      explicit || options === undefined ? undefined : ["partial", "as", "collection", "cached"],
     options: implicitLocals ? options : undefined,
     collection,
   };
