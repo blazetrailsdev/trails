@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VirtualFs, moduleFile } from "@blazetrails/browser-runtime/vfs.ts";
 
 describe("moduleFile", () => {
@@ -23,5 +23,22 @@ describe("moduleFile", () => {
 
   it("answers null for a missing module", () => {
     expect(moduleFile(vfs, "/app/models/tag")).toBeNull();
+  });
+});
+
+vi.mock("virtual:trails-package-urls", () => ({ default: {} }));
+
+describe("transpile", () => {
+  it("tags an extensionless relative import with its file's generation", async () => {
+    const { transpile } = await import("@blazetrails/browser-runtime/modules.ts");
+    const vfs = new VirtualFs({ "/app/models/post.ts": "" });
+    const out = transpile(
+      'import { Post } from "./post";\nexport { Post };\n',
+      "/app/models/comment.ts",
+      "/pkg/",
+      (p) => (p === "/app/models/post.ts" ? 3 : undefined),
+      (p) => moduleFile(vfs, p),
+    );
+    expect(out).toContain('"./post.ts?zeitwerk=3"');
   });
 });
