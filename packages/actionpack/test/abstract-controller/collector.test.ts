@@ -30,7 +30,7 @@ describe("TestCollector", () => {
     assertNotRespondTo(collector, "unknown");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A Ruby module is a JS object or a JS class"
+  // PERMANENT-SKIP: RFC 0275, "Removal write-through" (remove_method does not reach includers)
   it.skip("register mime types on method missing", () => {
     delete Collector.js;
     try {
@@ -96,7 +96,7 @@ describe("AbstractController::Collector — trails-only Proxy edges", () => {
     try {
       expect(typeof Collector.latefmt).toBe("function");
       const existing = new TestCollector() as TestCollector & { latefmt(x: string): unknown };
-      expect(() => existing.latefmt("ok")).toThrow(NoMethodError);
+      expect(existing.latefmt("ok")).toBe("dispatched:latefmt");
       class LaterCollector {
         custom(mime: MimeType): unknown {
           return `dispatched:${symbolToS(mime.symbol!)}`;
@@ -241,7 +241,7 @@ describe("generateMethodForMime", () => {
     try {
       expect(Object.hasOwn(Collector, "tabletPhone")).toBe(true);
       const existing = new TestCollector() as TestCollector & { tabletPhone(): unknown };
-      expect(() => existing.tabletPhone()).toThrow(NoMethodError);
+      expect(existing.tabletPhone()).toBe("dispatched:tablet_phone");
       class Later {
         custom(mime: MimeType): unknown {
           return `dispatched:${symbolToS(mime.symbol!)}`;

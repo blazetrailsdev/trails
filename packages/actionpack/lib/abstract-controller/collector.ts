@@ -1,8 +1,8 @@
 import { camelize, underscore } from "@blazetrails/activesupport";
-import { included, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { included, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Mime, MimeType } from "../action-dispatch/http/mime-type.js";
 
@@ -17,6 +17,11 @@ export const Collector = { methodMissing } as {
   [name: string]: MimeMethod | typeof methodMissing;
   methodMissing: typeof methodMissing;
 } & { generateMethodForMime: typeof generateMethodForMime };
+
+Object.defineProperty(Collector, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
+});
 
 Object.defineProperty(Collector, "generateMethodForMime", {
   value: generateMethodForMime,
@@ -53,7 +58,7 @@ function generateMethodForMime(mime: MimeType | string): void {
   const method: MimeMethod = function (this, ...args) {
     return this.custom(Mime.get(sym), ...args);
   };
-  Collector[camelize(symbolToS(sym), "lower")] = method;
+  rbModDefineMethod(Collector, camelize(symbolToS(sym), "lower"), method);
 }
 
 MimeType.SET.each((mime) => {
@@ -66,11 +71,7 @@ MimeType.registerCallback((mime) => {
   }
 });
 
-/**
- * @internal
- * @inventedArm if — PERMANENT
- * @inventedArm throw — PERMANENT
- */
+/** @internal */
 export function methodMissing(this: object, symbol: string, ...args: unknown[]): unknown {
   const mimeConstant = Mime.get(symbol);
   if (mimeConstant == null) {
@@ -85,17 +86,7 @@ export function methodMissing(this: object, symbol: string, ...args: unknown[]):
 
   if (MimeType.SET.isInclude(mimeConstant)) {
     Collector.generateMethodForMime(mimeConstant);
-    const name = camelize(symbol, "lower");
-    if (!(name in this)) {
-      throw new NoMethodError(
-        `undefined method '${symbol}' for an instance of ${rbObjClassname(this)}`,
-        symbol,
-        args,
-        false,
-        { receiver: this },
-      );
-    }
-    return rbFSend(this, name, ...args);
+    return rbFSend(this, camelize(symbol, "lower"), ...args);
   } else {
     return rbCallSuper(this, methodMissing, symbol, ...args);
   }
