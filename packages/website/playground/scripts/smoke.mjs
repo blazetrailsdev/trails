@@ -448,14 +448,15 @@ try {
   await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Note");
   await dialog.locator("[data-arg=attributes]").fill("body:string");
+  const rerender = () =>
+    page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), { timeout: 120_000 });
+  const scaffolded = rerender();
   await dialog.locator("button[value=run]").click();
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
+  await scaffolded;
   await page.locator("#autorun").uncheck();
-  const restarted = page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), {
-    timeout: 120_000,
-  });
+  const restarted = rerender();
   page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
   await page.locator("#new-file").click();
   await file("/config/cable.ts").waitFor();
@@ -482,9 +483,7 @@ try {
   );
   await file("/app/views/notes/index.html.tse").click();
   await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-  const rerendered = page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), {
-    timeout: 120_000,
-  });
+  const rerendered = rerender();
   await page.locator("#run").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await rerendered;
