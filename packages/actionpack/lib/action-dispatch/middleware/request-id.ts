@@ -1,3 +1,4 @@
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
@@ -24,7 +25,7 @@ export class RequestId {
     const req = new Request(env);
     req.requestId = this.makeRequestId(req.getHeader(this.envHeader) as string | undefined);
     const [status, headers, body] = await (rbProcCall(this.app, env) as Promise<RackResponse>);
-    headers[this.header.toLowerCase()] = req.requestId!;
+    hashAset(headers, this.header.toLowerCase(), req.requestId);
     return [status, headers, body];
   }
 

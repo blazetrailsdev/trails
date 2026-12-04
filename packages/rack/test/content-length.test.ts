@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { it, expect } from "vitest";
 import { ContentLength } from "../lib/content-length.js";
 import { MockRequest } from "../lib/mock-request.js";
@@ -8,7 +9,7 @@ it("set content-length on Array bodies if none is set", async () => {
   const app = async () => [200, { "content-type": "text/plain" }, ["Hello, World!"]] as any;
   const cl = new ContentLength(app);
   const [, headers] = await cl.call(request());
-  expect(headers["content-length"]).toBe("13");
+  expect(hashAref(headers, "content-length")).toBe("13");
 });
 
 it("not set content-length on variable length bodies", async () => {
@@ -20,7 +21,7 @@ it("not set content-length on variable length bodies", async () => {
   const app = async () => [200, { "content-type": "text/plain" }, body] as any;
   const cl = new ContentLength(app);
   const [, headers] = await cl.call(request());
-  expect(headers["content-length"]).toBeUndefined();
+  expect(hashAref(headers, "content-length")).toBeNull();
 });
 
 it("not change content-length if it is already set", async () => {
@@ -28,14 +29,14 @@ it("not change content-length if it is already set", async () => {
     [200, { "content-type": "text/plain", "content-length": "1" }, "Hello, World!"] as any;
   const cl = new ContentLength(app);
   const [, headers] = await cl.call(request());
-  expect(headers["content-length"]).toBe("1");
+  expect(hashAref(headers, "content-length")).toBe("1");
 });
 
 it("not set content-length on 304 responses", async () => {
   const app = async () => [304, {}, []] as any;
   const cl = new ContentLength(app);
   const [, headers] = await cl.call(request());
-  expect(headers["content-length"]).toBeUndefined();
+  expect(hashAref(headers, "content-length")).toBeNull();
 });
 
 it("not set content-length when transfer-encoding is chunked", async () => {
@@ -43,7 +44,7 @@ it("not set content-length when transfer-encoding is chunked", async () => {
     [200, { "content-type": "text/plain", "transfer-encoding": "chunked" }, []] as any;
   const cl = new ContentLength(app);
   const [, headers] = await cl.call(request());
-  expect(headers["content-length"]).toBeUndefined();
+  expect(hashAref(headers, "content-length")).toBeNull();
 });
 
 it("close bodies that need to be closed", async () => {
@@ -64,6 +65,6 @@ it("support single-execute bodies", async () => {
   const app = async () => [200, { "content-type": "text/plain" }, [...items]] as any;
   const cl = new ContentLength(app);
   const response = await cl.call(request());
-  expect(response[1]["content-length"]).toBe("11");
+  expect(hashAref(response[1], "content-length")).toBe("11");
   expect(response[2]).toEqual(["one", "two", "three"]);
 });

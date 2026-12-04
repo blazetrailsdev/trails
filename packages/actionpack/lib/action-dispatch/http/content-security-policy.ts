@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackEnv, RackHeaders, RackResponse } from "@blazetrails/rack";
@@ -67,10 +67,10 @@ export class Middleware {
       const nonce = request.contentSecurityPolicyNonce;
       const nonceDirectives = request.contentSecurityPolicyNonceDirectives;
       const context = request.controllerInstance ?? request;
-      headers[this.headerName(request)] = policy.build(
-        context,
-        nonce,
-        nonceDirectives ?? undefined,
+      hashAset(
+        headers,
+        this.headerName(request),
+        policy.build(context, nonce, nonceDirectives ?? undefined),
       );
     }
 
@@ -85,8 +85,8 @@ export class Middleware {
 
   private policyPresent(headers: RackHeaders): boolean {
     return (
-      headers[CONTENT_SECURITY_POLICY] != null ||
-      headers[CONTENT_SECURITY_POLICY_REPORT_ONLY] != null
+      hashAref(headers, CONTENT_SECURITY_POLICY) != null ||
+      hashAref(headers, CONTENT_SECURITY_POLICY_REPORT_ONLY) != null
     );
   }
 }

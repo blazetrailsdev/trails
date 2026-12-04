@@ -5,7 +5,7 @@ import { NotImplemented } from "../../../lib/action-controller/metal/exceptions.
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { MimeType } from "../../../lib/action-dispatch/http/mime-type.js";
 import { Logger, TaggedLogging } from "@blazetrails/activesupport";
-import { Hash as RubyHash } from "@blazetrails/ruby-compat/hash";
+import { Hash as RubyHash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod, rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 
@@ -25,7 +25,7 @@ async function contentTypeFor(
     "action_dispatch.show_detailed_exceptions": true,
     HTTP_ACCEPT: accept,
   });
-  return String(headers["content-type"]);
+  return String(hashAref(headers, "content-type"));
 }
 
 describe("DebugExceptions format negotiation", () => {
@@ -65,7 +65,7 @@ describe("DebugExceptions browser render", () => {
       "action_dispatch.show_detailed_exceptions": true,
       CONTENT_TYPE: "text/plain",
     });
-    expect(String(headers["content-type"])).toContain("text/html");
+    expect(String(hashAref(headers, "content-type"))).toContain("text/html");
   });
 });
 
@@ -94,7 +94,7 @@ describe("DebugExceptions API body conversions", () => {
         "action_dispatch.show_detailed_exceptions": true,
         HTTP_ACCEPT: "text/wibble",
       });
-      expect(String(headers["content-type"])).toContain("text/wibble");
+      expect(String(hashAref(headers, "content-type"))).toContain("text/wibble");
       expect([...(body as Iterable<string>)].join("")).toBe("wibble:500");
     } finally {
       rbModUndefMethod(RubyHash, "toWibble");

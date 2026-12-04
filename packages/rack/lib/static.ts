@@ -1,6 +1,6 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -118,7 +118,7 @@ export class Static {
     const headers = response[1];
     for (const [_rule, newHeaders] of this.applicableRules(path)) {
       for (const [field, content] of Object.entries(newHeaders)) {
-        headers[field] = content;
+        hashAset(headers, field, content);
       }
     }
 

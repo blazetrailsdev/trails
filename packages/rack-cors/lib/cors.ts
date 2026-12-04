@@ -1,5 +1,5 @@
 import { Rack, Utils, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { hasKey, hashAref, hashAset, merge, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { rbObjRespondTo, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -132,35 +132,40 @@ export class Cors {
     const varyResource = this.resourceForPath(path);
 
     const [status, appHeaders, body] = (await rbProcCall(this.app, env)) as RackResponse;
-    let headers = appHeaders as Headers;
+    let headers: RackResponse[1] = appHeaders;
 
     if (addHeaders != null) {
-      headers = { ...addHeaders, ...headers };
+      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- the app's headers may be a Rack::Headers, which a spread drops
+      headers = merge(addHeaders, headers);
       this.debug(env, null, () => {
         for (const [key, value] of Object.entries(addHeaders)) {
-          if (Object.hasOwn(headers, key)) headers[`x-rack-cors-original-${key}`] = value;
+          if (hasKey(headers, key)) hashAset(headers, `x-rack-cors-original-${key}`, value);
         }
       });
     }
 
     if (varyResource != null) {
-      const vary = headers["vary"] as string | string[] | undefined;
+      const vary = hashAref(headers, "vary") as string | string[] | null;
       const corsVaryHeaders =
         varyResource.varyHeaders != null && varyResource.varyHeaders.length > 0
           ? varyResource.varyHeaders
           : Cors.DEFAULT_VARY_HEADERS;
-      headers["vary"] = [
-        ...new Set([
-          ...(vary != null ? [vary].flat().flatMap((v) => v.split(/,\s*/)) : []),
-          ...corsVaryHeaders,
-        ]),
-      ].join(", ");
+      hashAset(
+        headers,
+        "vary",
+        [
+          ...new Set([
+            ...(vary != null ? [vary].flat().flatMap((v) => v.split(/,\s*/)) : []),
+            ...corsVaryHeaders,
+          ]),
+        ].join(", "),
+      );
     }
 
     const result = env[Cors.ENV_KEY] as Result | null | undefined;
     if (this.isDebug() && result != null) result.appendHeader(headers);
 
-    return [status, headers as RackResponse[1], body];
+    return [status, headers, body];
   }
 
   /** @internal */

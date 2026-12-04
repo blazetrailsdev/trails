@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { describe, it, expect, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -76,7 +77,7 @@ describe("ActionDispatch::Routing::Mapper::Mapping#app", () => {
       "rack.url_scheme": "http",
     });
     expect(status).toBe(404);
-    expect(headers[X_CASCADE]).toBe("pass");
+    expect(hashAref(headers, X_CASCADE)).toBe("pass");
   });
 
   it("wraps resource routes in Constraints(SERVE) under a constraints block", () => {
