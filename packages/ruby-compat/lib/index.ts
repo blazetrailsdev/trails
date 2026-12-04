@@ -295,6 +295,7 @@ export {
   prepend,
   rbCallSuper,
   rbModAppendFeatures,
+  rbModRemoveMethod,
   included,
   inherited,
   prepended,

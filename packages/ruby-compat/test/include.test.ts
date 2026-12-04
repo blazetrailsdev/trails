@@ -57,6 +57,7 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
+  rbModRemoveMethod,
 } from "../lib/include.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
@@ -3532,6 +3533,54 @@ describe("include() of a reopenable module", () => {
     include(Klass, mod);
     include(mod, { label: () => "other" });
     expect((new Klass() as unknown as { label: string }).label).toBe("mod");
+  });
+
+  it("attaches a module nested in a later include without its included hook", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    const fired: unknown[] = [];
+    const nested = Object.defineProperty({ nested: () => "nested" }, included, {
+      value: (base: unknown) => fired.push(base),
+    });
+    const other = { other: () => "other" };
+    include(other, nested);
+    include(mod, other);
+    expect((new Klass() as unknown as { nested(): string }).nested()).toBe("nested");
+    expect(isModuleIncluded(Klass, nested)).toBe(true);
+    expect(fired).not.toContain(Klass);
+  });
+
+  it("removes a method from an includer that holds the module's copy", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModRemoveMethod(mod, "greet");
+    expect("greet" in Klass.prototype).toBe(false);
+    expect(() => rbModRemoveMethod(mod, "greet")).toThrow(NameError);
+  });
+
+  it("does not remove a class's own method", () => {
+    const mod = reopened();
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    include(Own, mod);
+    rbModRemoveMethod(mod, "greet");
+    expect(new Own().greet()).toBe("own");
+  });
+
+  it("restores a lower module's copy on removal", () => {
+    const lower = { greet: () => "lower" };
+    const mod = reopened();
+    class Klass {}
+    include(Klass, lower);
+    include(Klass, mod);
+    expect((new Klass() as unknown as { greet(): string }).greet()).toBe("mod");
+    rbModRemoveMethod(mod, "greet");
+    expect((new Klass() as unknown as { greet(): string }).greet()).toBe("lower");
   });
 
   it("does not record or write through for a module without the mark", () => {
