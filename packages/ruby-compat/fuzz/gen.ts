@@ -106,11 +106,20 @@ export const gen = {
       "-9223372036854775808",
     ];
     return {
-      edges: opts.edges === false ? [] : edges.map((v) => ({ t: "int", v })),
+      edges:
+        opts.edges === false
+          ? []
+          : edges
+              .filter(
+                (v) =>
+                  (opts.min === undefined || BigInt(v) >= BigInt(Math.ceil(opts.min))) &&
+                  (opts.max === undefined || BigInt(v) <= BigInt(Math.floor(opts.max))),
+              )
+              .map((v) => ({ t: "int", v })),
       sample: (r) => ({ t: "int", v: String(intBetween(r, min, max)) }),
     };
   },
-  float(opts: { edges?: boolean } = {}): Gen {
+  float(opts: { edges?: boolean; integral?: boolean } = {}): Gen {
     const edges = [
       0,
       -0,
@@ -128,15 +137,26 @@ export const gen = {
       Infinity,
       -Infinity,
     ];
+    const keep = (n: number) => opts.integral !== false || !Number.isInteger(n);
     return {
-      edges: opts.edges === false ? [] : edges.map(floatWire),
+      edges: opts.edges === false ? [] : edges.filter(keep).map(floatWire),
       sample: (r) => {
-        const mode = r();
-        if (mode < 0.3) return floatWire(Math.round((r() - 0.5) * 2000) / 8);
-        if (mode < 0.6) return floatWire((r() - 0.5) * 10 ** intBetween(r, -10, 25));
-        return floatWire((r() - 0.5) * 1000);
+        if (opts.integral === false) {
+          for (let i = 0; i < 8; i++) {
+            const n = sampleFloat(r);
+            if (!Number.isInteger(n)) return floatWire(n);
+          }
+          return floatWire(0.5);
+        }
+        return floatWire(sampleFloat(r));
       },
     };
+    function sampleFloat(r: () => number): number {
+      const mode = r();
+      if (mode < 0.3) return Math.round((r() - 0.5) * 2000) / 8;
+      if (mode < 0.6) return (r() - 0.5) * 10 ** intBetween(r, -10, 25);
+      return (r() - 0.5) * 1000;
+    }
   },
   bool: (): Gen => ({ edges: [], sample: (r) => ({ t: "bool", v: r() < 0.5 }) }),
   nil: (): Gen => ({ edges: [{ t: "nil" }], sample: () => ({ t: "nil" }) }),

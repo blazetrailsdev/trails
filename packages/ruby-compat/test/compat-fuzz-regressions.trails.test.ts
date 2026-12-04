@@ -11,6 +11,7 @@ import { BigDecimal, toD } from "../lib/big-decimal.js";
 import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
+import { verifyWildcard } from "../lib/openssl.js";
 import { rbInspect, toSym } from "../lib/object.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
@@ -121,5 +122,10 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     } finally {
       write.mockRestore();
     }
+  });
+
+  it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
+    expect(() => verifyWildcard("www", "")).toThrow(TypeError);
+    expect(verifyWildcard("www", "w*")).toBe(true);
   });
 });

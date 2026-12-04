@@ -1,11 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
+import { appendFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { coverage } from "./coverage.js";
 import { openDb, DEFAULT_DB } from "./db.js";
 import { generateCases } from "./gen.js";
-import type { Spec } from "./spec.js";
+import type { Outcome, Spec } from "./spec.js";
 import {
   decode,
   encode,
@@ -20,10 +22,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SPECS = join(HERE, "specs");
 const REPO = resolve(HERE, "../../..");
 
-type Outcome =
-  | { ok: true; inspect: string; wire: Wire }
-  | { ok: false; error_class: string; error_message: string };
-
 const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on the same inputs
 
   run <spec...>        fuzz each spec, log to SQLite, print mismatches
@@ -36,11 +34,16 @@ const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on th
   show <run-id>        a logged run's cases
       --status S         only cases with that status (default: every non-match)
   list                 specs under fuzz/specs/
+  coverage             each ruby-compat export citing vendor/ruby/, whether a spec calls it,
+                       and per-file totals; exits 1 on a stale coverage-exclude.json entry
+      --uncovered        list only the uncovered exports
 
 statuses: match | inspect | wire | both (inspect and/or wire-JSON differ) | error_class |
   error_message | ts_raised | rb_raised | int_float (TS integer where Ruby has an equal
   Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float or a Symbol, which
-  JS reads as an Integer or a String)
+  JS reads as an Integer or a String) | symbol (same value, but a String starting with ":" inspects
+  as the Symbol ruby-compat reads it as) | permanent (a mismatch a spec's \`permanent\` receipt matches)
+  \`run\` exits 1 on any status but match, lossy_input, int_float, encoding, symbol and permanent.
   --db PATH            SQLite file (default ${DEFAULT_DB}, or $COMPAT_FUZZ_DB)`;
 
 function specFiles(): string[] {
@@ -146,9 +149,39 @@ function isLossy(w: Wire): boolean {
   return false;
 }
 
-function classify(input: Wire[], ts: Outcome, rb: Outcome): string {
+const PASSING = new Set(["match", "lossy_input", "int_float", "encoding", "symbol", "permanent"]);
+
+function classify(spec: Spec, input: Wire[], ts: Outcome, rb: Outcome, hits: Set<number>): string {
   const status = classifyOutcome(ts, rb);
-  return status !== "match" && input.some(isLossy) ? "lossy_input" : status;
+  if (status === "match") return status;
+  const args = input.map(decode) as never[];
+  const gap = (spec.permanent ?? []).findIndex((p) => p.match(args, ts, rb));
+  if (gap >= 0) {
+    hits.add(gap);
+    return "permanent";
+  }
+  return input.some(isLossy) ? "lossy_input" : status;
+}
+
+function tasksStatus(id: string): string | null {
+  try {
+    const out = execFileSync("tasks", ["show", id], {
+      cwd: REPO,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return (JSON.parse(out.toString()) as { status?: string }).status ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function asStrings(inspect: string): string {
+  return inspect
+    .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
+    .replace(
+      /(?<![\p{L}\p{N}_":]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|]=?|<<|>>|[@$]{0,2}[\p{L}_][\p{L}\p{N}_]*[?!=]?)(?=[,\]}=\s]|$)/gu,
+      '":$1"',
+    );
 }
 
 function asUnicodeEscapes(inspect: string): string {
@@ -162,6 +195,7 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
     if (!w && i && wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))) return "encoding";
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
+    if (w && !i && asStrings(ts.inspect) === rb.inspect) return "symbol";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {
@@ -194,13 +228,16 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
   const iterations = Number(o.iterations ?? 200);
   const showN = Number(o.show ?? 10);
   let failed = false;
+  const staleReceipts: string[] = [];
+  const unknownStories = new Set<string>();
   for (const name of names) {
     const { spec, file } = await loadSpec(name);
     const cases = generateCases(spec.args, Number(o.count ?? spec.count ?? 200), seed);
     const tsResults = runTs(spec, cases);
     const tsNs = perfTs(spec, cases, iterations);
     const rb = runRuby(spec, cases, iterations);
-    const statuses = cases.map((c, i) => classify(c, tsResults[i], rb.results[i]));
+    const hits = new Set<number>();
+    const statuses = cases.map((c, i) => classify(spec, c, tsResults[i], rb.results[i], hits));
     const matches = statuses.filter((s) => s === "match").length;
 
     const insertRun =
@@ -262,9 +299,32 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
         `  [${s}] (${inputText(cases[i])})\n      ts: ${show(tsResults[i])}\n      rb: ${show(rb.results[i])}`,
       );
     });
-    if (matches < cases.length) failed = true;
+    for (const [i, { receipt }] of (spec.permanent ?? []).entries()) {
+      const id = /^CONVERGEABLE (\S+)$/.exec(receipt)?.[1];
+      const status = id ? tasksStatus(id) : undefined;
+      if (status === null) unknownStories.add(id!);
+      const stale = !hits.has(i)
+        ? "no case matches it"
+        : status === "done" || status === "closed"
+          ? `story ${status}`
+          : null;
+      if (stale) staleReceipts.push(`${spec.name}: ${receipt} (${stale})`);
+    }
+    if (statuses.some((s) => !PASSING.has(s))) failed = true;
   }
   db.close();
+  for (const line of staleReceipts) console.log(`stale receipt: ${line}`);
+  if (unknownStories.size) {
+    console.log(
+      `CONVERGEABLE story status not checked (no \`tasks\`): ${[...unknownStories].join(", ")}`,
+    );
+  }
+  if (staleReceipts.length && process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(
+      process.env.GITHUB_STEP_SUMMARY,
+      `### Stale compat-fuzz receipts (seed ${seed})\n\n${staleReceipts.map((l) => `- ${l}`).join("\n")}\n`,
+    );
+  }
   process.exitCode = failed ? 1 : 0;
 }
 
@@ -314,6 +374,25 @@ function cmdShow(id: string, o: Record<string, string | undefined>) {
   db.close();
 }
 
+async function cmdCoverage(o: Record<string, string | boolean | undefined>) {
+  const { rows, stale } = await coverage(resolve(HERE, ".."));
+  const files = new Map<string, typeof rows>();
+  for (const r of rows) files.set(r.file, [...(files.get(r.file) ?? []), r]);
+  for (const [file, rs] of files) {
+    const n = (s: string) => rs.filter((r) => r.status === s).length;
+    const shown = o.uncovered ? rs.filter((r) => r.status === "uncovered") : rs;
+    if (!shown.length) continue;
+    console.log(`${file}  ${n("covered")}/${rs.length} covered, ${n("excluded")} excluded`);
+    for (const r of shown) console.log(`  ${r.status.padEnd(9)}  ${r.name}`);
+  }
+  const total = (s: string) => rows.filter((r) => r.status === s).length;
+  console.log(
+    `\n${rows.length} cited exports: ${total("covered")} covered, ${total("excluded")} excluded, ${total("uncovered")} uncovered`,
+  );
+  for (const k of stale) console.log(`stale coverage-exclude.json entry: ${k}`);
+  if (stale.length) process.exitCode = 1;
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -325,6 +404,7 @@ async function main() {
       limit: { type: "string" },
       status: { type: "string" },
       db: { type: "string" },
+      uncovered: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -337,6 +417,7 @@ async function main() {
   } else if (cmd === "run") await cmdRun(rest.length ? rest : specFiles(), o);
   else if (cmd === "history") await cmdHistory(rest[0], o);
   else if (cmd === "show") cmdShow(rest[0], o);
+  else if (cmd === "coverage") await cmdCoverage(values);
   else console.log(USAGE);
 }
 
