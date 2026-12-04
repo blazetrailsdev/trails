@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
@@ -35,7 +36,7 @@ describe("Warden::Strategies::Base", () => {
       strategy._runBang();
       expect(strategy.headers()["foo"]).toBe("bar");
       hashClear(strategy.headers());
-      expect(strategy.headers()).toEqual({});
+      expect(strategy.headers()).toBeEmpty();
     });
   });
 
@@ -55,11 +56,11 @@ describe("Warden::Strategies::Base", () => {
       rbModDefineMethod(this, "authenticateBang", function (this: Base) {});
     });
     const strategy = new (RAS.get("foobar")!)(envWithParams());
-    expect(strategy.isPerformed()).toBe(false);
+    expect(strategy.isPerformed()).toBeFalsy();
     strategy._runBang();
-    expect(strategy.isPerformed()).toBe(true);
+    expect(strategy.isPerformed()).toBeTruthy();
     strategy.clearBang();
-    expect(strategy.isPerformed()).toBe(false);
+    expect(strategy.isPerformed()).toBeFalsy();
   });
 
   it("should set the scope when initialized with one", () => {
@@ -112,7 +113,7 @@ describe("Warden::Strategies::Base", () => {
       });
       const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
-      expect(str.isHalted()).toBe(true);
+      expect(str.isHalted()).toBeTruthy();
     });
 
     it("should not be halted if halt was not called", () => {
@@ -123,7 +124,7 @@ describe("Warden::Strategies::Base", () => {
       });
       const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
-      expect(str.isHalted()).toBe(false);
+      expect(str.isHalted()).toBeFalsy();
     });
   });
 
@@ -136,7 +137,7 @@ describe("Warden::Strategies::Base", () => {
       });
       const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
-      expect(str.isHalted()).toBe(false);
+      expect(str.isHalted()).toBeFalsy();
       expect(str.user).toBeNull();
     });
   });
@@ -161,7 +162,7 @@ describe("Warden::Strategies::Base", () => {
       });
       const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
-      expect(str.isHalted()).toBe(true);
+      expect(str.isHalted()).toBeTruthy();
     });
 
     it("should escape redirected url parameters", () => {
@@ -229,7 +230,7 @@ describe("Warden::Strategies::Base", () => {
 
     it("should halt the strategies when failing hard", () => {
       hard._runBang();
-      expect(hard.isHalted()).toBe(true);
+      expect(hard.isHalted()).toBeTruthy();
     });
 
     it("should allow you to set a message when failing hard", () => {
@@ -249,7 +250,7 @@ describe("Warden::Strategies::Base", () => {
 
     it("should not halt the strategies when failing soft", () => {
       soft._runBang();
-      expect(soft.isHalted()).toBe(false);
+      expect(soft.isHalted()).toBeFalsy();
     });
 
     it("should allow you to set a message when failing soft", () => {
@@ -318,7 +319,7 @@ describe("Warden::Strategies::Base", () => {
     });
 
     it("should halt the strategy", () => {
-      expect(str.isHalted()).toBe(true);
+      expect(str.isHalted()).toBeTruthy();
     });
 
     it("should provide access to the custom rack response", () => {
