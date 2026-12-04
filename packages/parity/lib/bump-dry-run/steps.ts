@@ -57,7 +57,7 @@ export const STEPS: Step[] = [
   ],
   ["Dependency lint", "packages/parity/lib/api-compare/lint-deps.ts"],
   ["Test comparison (TS extract)", "packages/parity/lib/test-compare/extract-ts-tests.ts"],
-  ["Test comparison", "packages/parity/lib/test-compare/compare.ts --gates --check"],
+  ["Test comparison", "packages/parity/lib/test-compare/compare.ts --gates --check --missing"],
   [
     "Assertion-mismatch ratchet",
     "packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen",

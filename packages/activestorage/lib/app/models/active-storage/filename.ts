@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
+import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 
 export class Filename implements Comparable {
   private filename: string;
@@ -34,7 +35,12 @@ export class Filename implements Comparable {
 
   /** @missingRailsCall encode — PERMANENT */
   sanitized(): string {
-    return strip(scrub(this.filename, "\uFFFD")).replace(/[\u202E%$|:;/<>?*"\t\r\n\\]/g, "-");
+    return trTrans(
+      strip(scrub(this.filename, "\uFFFD")),
+      '\u202E\u0000%$|:;/<>?*"\t\r\n\\',
+      "-",
+      false,
+    );
   }
 
   toString(): string {

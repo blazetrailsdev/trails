@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type RouteSet } from "@blazetrails/actionpack";
+import { ActionDispatch, type RouteSet } from "@blazetrails/actionpack";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { TopLevel } from "@blazetrails/activesupport";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
@@ -120,6 +120,45 @@ describe("ActiveStorage::DiskControllerTest", () => {
       t.assertResponse(":ok");
       expect(t.response.headers.get("Content-Type")).toBe("image/jpeg");
     });
+  });
+
+  it("showing blob with path traversal key returns not found", async () => {
+    const encodedKey = ActiveStorage.verifier.generate(
+      {
+        key: "../../etc/passwd",
+        disposition: "inline",
+        content_type: "text/plain",
+        service_name: "local",
+      },
+      { purpose: "blob_key" },
+    );
+    await t.get(
+      urlHelpers().trailsDiskServiceUrl({
+        encoded_key: encodedKey,
+        filename: "hello.txt",
+        host: "example.com",
+      }),
+    );
+    t.assertResponse(":not_found");
+  });
+
+  it("directly uploading blob with path traversal key returns unprocessable content", async () => {
+    const data = "hello";
+    const encodedToken = ActiveStorage.verifier.generate(
+      {
+        key: "../../etc/passwd",
+        content_type: "text/plain",
+        content_length: data.length,
+        checksum: OpenSSL.Digest.MD5.base64digest(data),
+        service_name: "local",
+      },
+      { purpose: "blob_token" },
+    );
+    await t.put(
+      urlHelpers().updateTrailsDiskServiceUrl({ encoded_token: encodedToken, host: "example.com" }),
+      { params: data, headers: { "Content-Type": "text/plain" } },
+    );
+    t.assertResponse(ActionDispatch.Constants.UNPROCESSABLE_CONTENT);
   });
 
   it("directly uploading blob with integrity", async () => {

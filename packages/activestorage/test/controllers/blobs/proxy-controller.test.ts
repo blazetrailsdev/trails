@@ -3,6 +3,7 @@ import { currentTimeInstant, Duration, TopLevel } from "@blazetrails/activesuppo
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
+import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { ActionController } from "@blazetrails/actionpack";
 import { ControllerTestRequest, IntegrationTest } from "@blazetrails/actionpack/testing";
 import { SecureRandom, StandardError } from "@blazetrails/ruby-compat";
@@ -26,8 +27,56 @@ function integrationTest(name: string): Session {
   return t;
 }
 
+async function withStreamingChunkMaxSize(size: number, block: () => Promise<void>) {
+  const oldSize = ActiveStorage.streamingChunkMaxSize;
+  ActiveStorage.streamingChunkMaxSize = size;
+  try {
+    await block();
+  } finally {
+    ActiveStorage.streamingChunkMaxSize = oldSize;
+  }
+}
+
 describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
   let t: Session;
+
+  async function assertCommittedDownloadFailurePreservesResponse(
+    errorClass: new (message: string) => Error,
+    { protocol }: { protocol: string },
+  ) {
+    const blob = await createFileBlob({ filename: "racecar.jpg" });
+    const mockDownload = async (_key: unknown, block: (chunk: string) => unknown) => {
+      await block("first chunk");
+      throw new errorClass("Something is not cool!");
+    };
+
+    const liveBuffers: { isClosed: boolean }[] = [];
+    const buildBuffer = ActionController.LiveResponse.prototype.buildBuffer;
+    const mockBuildBuffer = async function (this: unknown, ...args: unknown[]) {
+      const buffer = await buildBuffer.apply(this, args as Parameters<typeof buildBuffer>);
+      liveBuffers.push(buffer);
+      return buffer;
+    };
+    await stub(
+      ActionController.LiveResponse.prototype,
+      "buildBuffer",
+      mockBuildBuffer,
+      [],
+      async () => {
+        await stub(blob.service, "download", mockDownload, [], async () => {
+          await t.get(t.integrationSession.trailsStorageProxyUrl(blob), {
+            env: { SERVER_PROTOCOL: protocol },
+          });
+        });
+      },
+    );
+
+    t.assertResponse(":ok");
+    expect(t.response.headers.get("Cache-Control")).toBe("max-age=3155695200, public, immutable");
+    expect(t.response.body).toBe("first chunk");
+    expect(liveBuffers.every((buffer) => buffer.isClosed)).toBe(true);
+    expect(liveBuffers.length).toBe(protocol === "HTTP/1.1" ? 1 : 0);
+  }
 
   beforeEach(({ task }) => {
     ActiveStorage.verifier = new MessageVerifier("Testing");
@@ -73,6 +122,26 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
     });
     t.assertResponse(":internal_server_error");
     expect(t.response.headers.get("Cache-Control")).toBe("no-cache");
+  });
+
+  it("preserves a committed HTTP/1.0 response when the file disappears during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(FileNotFoundError, {
+      protocol: "HTTP/1.0",
+    });
+  });
+
+  it("preserves a committed HTTP/1.1 response when the file disappears during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(FileNotFoundError, {
+      protocol: "HTTP/1.1",
+    });
+  });
+
+  it("preserves a committed HTTP/1.0 response when storage raises during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(StandardError, { protocol: "HTTP/1.0" });
+  });
+
+  it("preserves a committed HTTP/1.1 response when storage raises during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(StandardError, { protocol: "HTTP/1.1" });
   });
 
   it("forcing Content-Type to binary", async () => {
@@ -162,6 +231,30 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
       { headers: { Range: "bytes=*/1234" } },
     );
     t.assertResponse(":range_not_satisfiable");
+  });
+
+  it("Byte Range is too big", async () => {
+    await withStreamingChunkMaxSize(Numeric.kilobytes(1), async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Range: "bytes=0-" } },
+      );
+      t.assertResponse(":range_not_satisfiable");
+    });
+  });
+
+  it("Byte Range is too big overall", async () => {
+    await withStreamingChunkMaxSize(Numeric.bytes(8), async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Range: "bytes=0-5,6-12" } },
+      );
+      t.assertResponse(":range_not_satisfiable");
+    });
   });
 
   it("multiple Byte Ranges", async () => {

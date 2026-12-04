@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { minutes } from "@blazetrails/activesupport";
-import { ArgumentError, Digest, Dir, File } from "@blazetrails/ruby-compat";
+import { ArgumentError, Digest, Dir, File, StringIO } from "@blazetrails/ruby-compat";
 import { base58 } from "@blazetrails/activesupport";
 import { Current } from "../../lib/app/models/active-storage/current.js";
+import { InvalidKeyError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
 import { Service } from "../../lib/service.js";
 import "../../lib/service/configurator.js";
@@ -120,6 +121,125 @@ describe("ActiveStorage::Service::DiskServiceTest", () => {
 
   it("root", () => {
     expect(ctx.service.root).toBe(tmpConfig.tmp.root);
+  });
+
+  it("path_for raises InvalidKeyError for basic traversal", () => {
+    expect(() => ctx.service.pathFor("../../etc/cron.d/evil")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for deep traversal", () => {
+    expect(() => ctx.service.pathFor("../../../../../etc/shadow")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for sibling directory bypass", () => {
+    const originalRoot = ctx.service.root;
+    try {
+      ctx.service.root = File.join(Dir.tmpdir(), "active_store");
+      expect(() => ctx.service.pathFor("../../../../tmp/store_backup/secret")).toThrow(
+        InvalidKeyError,
+      );
+    } finally {
+      ctx.service.root = originalRoot;
+    }
+  });
+
+  it("path_for raises InvalidKeyError for null byte injection", () => {
+    expect(() => ctx.service.pathFor("validkey\x00.jpg")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for null byte with traversal", () => {
+    expect(() => ctx.service.pathFor("../../etc/passwd\x00.jpg")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for empty key", () => {
+    expect(() => ctx.service.pathFor("")).toThrow(InvalidKeyError);
+
+    expect(() => ctx.service.pathFor(null as unknown as string)).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for single dot segment", () => {
+    expect(() => ctx.service.pathFor("avatars/./123")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for double dot mid-path", () => {
+    expect(() => ctx.service.pathFor("avatars/../users/123")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for key whose folder_for output escapes root", () => {
+    expect(() => ctx.service.pathFor("....payload")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for raises InvalidKeyError for short key whose folder_for output escapes root", () => {
+    expect(() => ctx.service.pathFor("..something")).toThrow(InvalidKeyError);
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a JS string cannot be UTF-16LE-tagged.
+  it.skip("path_for raises InvalidKeyError for non-ASCII-compatible encoded key", () => {
+    expect(() => ctx.service.pathFor("abc")).toThrow(InvalidKeyError);
+  });
+
+  it("path_for returns path within root for alternate secure random key", () => {
+    const key = base58(24);
+    const path = ctx.service.pathFor(key);
+    expect(path.startsWith(File.expandPath(ctx.service.root) + "/")).toBeTruthy();
+  });
+
+  it("path_for returns path within root for a slash-containing key", () => {
+    const path = ctx.service.pathFor("avatars/123/photo");
+    expect(path.startsWith(File.expandPath(ctx.service.root) + "/")).toBeTruthy();
+  });
+
+  it("delete_prefixed raises InvalidKeyError for traversal prefix", async () => {
+    await expect(ctx.service.deletePrefixed("../../etc/cron.d/")).rejects.toThrow(InvalidKeyError);
+  });
+
+  it("path_for escapes all glob metacharacters", () => {
+    const escape = (path: string) => ctx.service["escapeGlobMetacharacters"](path);
+    expect(escape("[")).toBe("\\[");
+    expect(escape("]")).toBe("\\]");
+    expect(escape("*")).toBe("\\*");
+    expect(escape("?")).toBe("\\?");
+    expect(escape("{")).toBe("\\{");
+    expect(escape("}")).toBe("\\}");
+    expect(escape("\\")).toBe("\\\\");
+    expect(escape("hello")).toBe("hello");
+    expect(escape("/path/to/[brackets]/file")).toBe("/path/to/\\[brackets\\]/file");
+  });
+
+  it("delete_prefixed with glob metacharacters only deletes matching files", async () => {
+    const baseKey = base58(24);
+    const bracketKey = `${baseKey}[1]/file`;
+    const plainKey = `${baseKey}1/file`;
+    try {
+      await ctx.service.upload(bracketKey, new StringIO("bracket"));
+      await ctx.service.upload(plainKey, new StringIO("plain"));
+
+      await ctx.service.deletePrefixed(`${baseKey}[1]/`);
+
+      expect(await ctx.service.isExist(plainKey)).toBeTruthy();
+      expect(await ctx.service.isExist(bracketKey)).toBeFalsy();
+    } finally {
+      await ctx.service.delete(bracketKey).catch(() => null);
+      await ctx.service.delete(plainKey).catch(() => null);
+    }
+  });
+
+  it("delete_prefixed with trailing slash only deletes files inside the directory", async () => {
+    const baseKey = base58(24);
+    const insideKey = `${baseKey}/file`;
+    const siblingKey = `${baseKey}_sibling`;
+    try {
+      await ctx.service.upload(insideKey, new StringIO("inside"));
+      await ctx.service.upload(siblingKey, new StringIO("sibling"));
+
+      await ctx.service.deletePrefixed(`${baseKey}/`);
+
+      expect(await ctx.service.isExist(siblingKey)).toBeTruthy();
+      expect(await ctx.service.isExist(insideKey)).toBeFalsy();
+    } finally {
+      await ctx.service.delete(insideKey).catch(() => null);
+      await ctx.service.delete(siblingKey).catch(() => null);
+    }
   });
 
   it("can change root", () => {

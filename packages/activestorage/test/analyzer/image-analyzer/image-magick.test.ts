@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
+import { stubConst } from "@blazetrails/activesupport/testing/constant-stubbing";
+import { RuntimeError } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
 import { ActiveStorage } from "../../../lib/active-storage.js";
 import {
@@ -20,6 +23,16 @@ describe("ActiveStorage::Analyzer::ImageAnalyzer::ImageMagickTest", () => {
 
   afterEach(() => {
     ActiveStorage.variantProcessor = previousProcessor;
+  });
+
+  it("analyzing raises when mini_magick cannot apply the security policy", async () => {
+    const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
+
+    await stubConst(ActiveStorage as never, "MINIMAGICK_UNSECURABLE", true, async () => {
+      await assertRaises([RuntimeError], { match: /requires mini_magick 5.1 or later/ }, () =>
+        extractMetadataFrom(blob),
+      );
+    });
   });
 
   it("analyzing a JPEG image", async () => {

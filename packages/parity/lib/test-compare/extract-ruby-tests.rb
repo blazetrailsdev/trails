@@ -2688,8 +2688,9 @@ class TestExtractor
         # [:fcall, ...], ...]`; self_call_name matches the inner :fcall, and the
         # recursion below descends into it — so the wrapper is not double-counted.
         unless @rspec_expects&.key?(node) || spec_value_receiver?(node)
-          results << (pending_never ? "#{name}_never" : name)
           args = node[0] == :command ? node[2] : pending_args
+          name = "assert_predicate" if name == "assert_operator" && predicate_operator?(positional_args(args))
+          results << (pending_never ? "#{name}_never" : name)
           values << literal_token(expected_arg(args, name))
         end
       elsif depth < MAX_HELPER_DEPTH && !visiting.include?(name)
@@ -2733,6 +2734,11 @@ class TestExtractor
 
   PREDICATE_FORMS = { "must_be" => "assert_predicate", "wont_be" => "refute_predicate" }.freeze
   NIL_PREDICATE_FORMS = { "must_be" => "assert_nil", "wont_be" => "refute_nil" }.freeze
+
+  def predicate_operator?(list)
+    op = list&.[](1)
+    op.is_a?(Array) && op[0] == :symbol_literal && op.flatten.any? { |t| t.is_a?(String) && t.end_with?("?") }
+  end
 
   def predicate_form(name, list)
     return name unless list&.length == 1
