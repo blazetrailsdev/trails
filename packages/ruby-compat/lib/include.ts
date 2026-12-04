@@ -1586,7 +1586,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   const appendFeatures = featureHook(mod, "appendFeatures");
   if (appendFeatures) {
     appendFeatures(klass);
-    if (!isClassReceiver(klass)) includeIntoIncluders(klass, mod);
+    if (!isClassReceiver(klass)) _includeIntoIncluders(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     } else {
@@ -1596,7 +1596,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   }
   if (!isClassReceiver(klass)) {
     if (!(klass instanceof Module)) trackIncludedModule(klass, mod, moduleIncludesKey);
-    includeIntoIncluders(klass, mod);
+    _includeIntoIncluders(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1622,8 +1622,11 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
  * includer of `mod` whose ancestry does not already hold it, with no
  * `included` hook, as `include_modules_at` runs alone there. `mod`'s own
  * methods still outrank `other`'s.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
  */
-function includeIntoIncluders(mod: object, other: object): void {
+function _includeIntoIncluders(mod: object, other: object): void {
   const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   for (const proto of _reopenableIncluders(mod)) {
     const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as

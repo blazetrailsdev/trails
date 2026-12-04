@@ -1118,12 +1118,13 @@ onLoad("action_view", (base: object) => {
 export class FormHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
-
-  /** @noRailsEquivalent PERMANENT */
-  static readonly [reopenable] = true;
 }
 
 extend(FormHelper, Concern);
+Object.defineProperty(FormHelper, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
+});
 
 include(FormHelper, FormTagHelper);
 include(FormHelper, UrlHelper);
