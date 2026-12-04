@@ -102,40 +102,48 @@ function inspectStruct(s: StructInstance, prefix: string, recur: boolean): strin
   return str;
 }
 
-const recursion: [object, unknown][] = [];
+const recursion = new Map<string, [object, unknown][]>();
 
 /**
  * `exec_recursive` (`vendor/ruby/v3.3.11/thread.c:5203`), which both
  * `rb_exec_recursive` (`:5268`) and `rb_exec_recursive_paired` (`:5279`) call:
- * a call already on the stack for `obj` and `pairid` runs `func` with `recur`.
+ * a call already on the calling method's stack (`recursive_list_access`,
+ * `:5066`) for `obj` and `pairid` runs `func` with `recur`.
  */
 function execRecursive<A, R>(
+  mid: string,
   func: (obj: StructInstance, arg: A, recur: boolean) => R,
   obj: StructInstance,
   pairid: unknown,
   arg: A,
 ): R {
-  if (recursion.some(([o, paired]) => o === obj && paired === pairid)) {
+  let list = recursion.get(mid);
+  if (!list) recursion.set(mid, (list = []));
+  if (list.some(([o, paired]) => o === obj && paired === pairid)) {
     return func(obj, arg, true);
   }
-  recursion.push([obj, pairid]);
+  list.push([obj, pairid]);
   try {
     return func(obj, arg, false);
   } finally {
-    recursion.pop();
+    list.pop();
   }
 }
 
 function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = s2.toA();
-  return s.toA().every((value, i) => rbEqual(value, values[i]));
+  const values = [...(s2 as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
+  return [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]].every((value, i) =>
+    rbEqual(value, values[i]),
+  );
 }
 
 function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = s2.toA();
-  return s.toA().every((value, i) => rbEql(value, values[i]));
+  const values = [...(s2 as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
+  return [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]].every((value, i) =>
+    rbEql(value, values[i]),
+  );
 }
 
 /**
@@ -203,7 +211,7 @@ export const Struct = {
         if (this.members().length !== s.members().length) {
           throw new TypeError("struct size mismatch");
         }
-        this[RSTRUCT] = s.toA();
+        this[RSTRUCT] = [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
         return this;
       }
 
@@ -216,7 +224,7 @@ export const Struct = {
         if (this === other) return true;
         if (!isStruct(other)) return false;
         if (this.constructor !== other.constructor) return false;
-        return execRecursive(recursiveEqual, this, other, other);
+        return execRecursive("==", recursiveEqual, this, other, other);
       }
 
       /**
@@ -228,7 +236,7 @@ export const Struct = {
         if (this === other) return true;
         if (!isStruct(other)) return false;
         if (this.constructor !== other.constructor) return false;
-        return execRecursive(recursiveEql, this, other, other);
+        return execRecursive("eql?", recursiveEql, this, other, other);
       }
 
       /**
@@ -237,7 +245,7 @@ export const Struct = {
        * @noRailsEquivalent PERMANENT
        */
       hash(): number {
-        return rbHash([this.constructor, ...this.toA()]);
+        return rbHash([this.constructor, ...this[RSTRUCT]]);
       }
 
       /**
@@ -246,7 +254,7 @@ export const Struct = {
        * @noRailsEquivalent PERMANENT
        */
       inspect(): string {
-        return execRecursive(inspectStruct, this, null, "#<struct ");
+        return execRecursive("inspect", inspectStruct, this, null, "#<struct ");
       }
 
       /**
