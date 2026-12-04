@@ -1,5 +1,5 @@
 diff --git a/dist/api/syncChannel.js b/dist/api/syncChannel.js
-index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..59c25f593b67261e13fcee25d6dfd64fb6fae34b 100644
+index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..82deeb9dd1614c1cca7df9ed094374cbb63238ba 100644
 --- a/dist/api/syncChannel.js
 +++ b/dist/api/syncChannel.js
 @@ -9,8 +9,10 @@
@@ -23,20 +23,17 @@ index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..59c25f593b67261e13fcee25d6dfd64f
      callbacks = new Map();
      methodBufCache = new Map();
      // When true, the payload byte lengths of each request/response are recorded
-@@ -121,6 +124,22 @@ export class SyncRpcChannel {
+@@ -121,6 +124,19 @@ export class SyncRpcChannel {
              this.writeFd = fd;
              this.pipeFd = fd;
          }
 +        else if (process.versions.bun !== undefined) {
-+            // Bun's ChildProcess streams expose no libuv `_handle.fd`, so hand
-+            // the child two FIFOs as its stdin/stdout and keep our own fds.
 +            this.fifoDir = mkdtempSync(join(tmpdir(), "tsgo-sync-"));
 +            const inPath = join(this.fifoDir, "in");
 +            const outPath = join(this.fifoDir, "out");
 +            const mk = spawnSync("mkfifo", [inPath, outPath]);
 +            if (mk.status !== 0)
 +                throw new Error("SyncRpcChannel: mkfifo failed.");
-+            // O_RDWR opens a FIFO without waiting for the other end.
 +            this.writeFd = openSync(inPath, "r+");
 +            this.readFd = openSync(outPath, "r+");
 +            this.child = spawn(exe, args, {
@@ -46,7 +43,7 @@ index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..59c25f593b67261e13fcee25d6dfd64f
          else {
              // POSIX: use stdio pipe file descriptors directly.
              this.child = spawn(exe, args, {
-@@ -184,6 +203,12 @@ export class SyncRpcChannel {
+@@ -184,6 +200,12 @@ export class SyncRpcChannel {
                  closeSync(this.pipeFd);
                  this.pipeFd = undefined;
              }
