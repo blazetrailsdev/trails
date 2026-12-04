@@ -14,7 +14,6 @@ import { SyntaxError } from "./xml/syntax-error.js";
 
 import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
-import type { Document } from "./html5/document.js";
 import type { Node } from "./html5/node.js";
 import type { Namespace } from "./xml/namespace.js";
 
