@@ -3617,6 +3617,17 @@ describe("include() of a reopenable module", () => {
     expect((new Klass() as unknown as { wave?: unknown }).wave).toBeUndefined();
   });
 
+  it("undefines the copy an includer resolves when two nested modules define it", () => {
+    const mod = reopened();
+    include(mod, { x: () => "A" });
+    include(mod, { x: () => "B" });
+    class Klass {}
+    include(Klass, mod);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("B");
+    rbModUndefMethod(mod, "x");
+    expect((new Klass() as unknown as { x?: unknown }).x).toBeUndefined();
+  });
+
   it("restores a lower module's getter on removal", () => {
     const lower = {};
     Object.defineProperty(lower, "label", {

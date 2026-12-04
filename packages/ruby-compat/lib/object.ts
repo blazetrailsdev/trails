@@ -1297,25 +1297,24 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
       if (!rbModMethodDefined(klass, name)) {
         throw new NameError(`undefined method '${name}' for module '${rbModName(klass)}'`, name);
       }
-      let inherited: PropertyDescriptor | undefined;
+      const inherited = new Set<unknown>();
       const ancestors: object[] = Object.hasOwn(klass, name) ? [] : [klass];
-      while (inherited === undefined && ancestors.length > 0) {
-        const included = (ancestors.shift() as Record<symbol, Set<object> | undefined>)[
-          moduleIncludesKey
-        ];
-        for (const nested of included ?? []) {
+      for (let mod = ancestors.pop(); mod !== undefined; mod = ancestors.pop()) {
+        if (!Object.hasOwn(mod, moduleIncludesKey)) continue;
+        for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
           const table =
             typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
-          inherited ??= Object.getOwnPropertyDescriptor(table, name);
+          const me = Object.getOwnPropertyDescriptor(table, name);
+          if (me !== undefined) inherited.add(me.value ?? me.get);
           ancestors.push(nested);
         }
       }
       UNDEF_METHOD_TABLES.add(klass);
       rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
-      if (inherited === undefined) continue;
+      if (inherited.size === 0) continue;
       for (const proto of _reopenableIncluders(klass)) {
         const own = Object.getOwnPropertyDescriptor(proto, name);
-        if (own && own.value === inherited.value && own.get === inherited.get) {
+        if (own && inherited.has(own.value ?? own.get)) {
           Object.defineProperty(proto, name, {
             value: undefined,
             writable: true,
