@@ -1297,7 +1297,19 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
       if (!rbModMethodDefined(klass, name)) {
         throw new NameError(`undefined method '${name}' for module '${rbModName(klass)}'`, name);
       }
-      const inherited = Object.hasOwn(klass, name) ? undefined : searchMethod(klass, name);
+      let inherited: PropertyDescriptor | undefined;
+      const ancestors: object[] = Object.hasOwn(klass, name) ? [] : [klass];
+      while (inherited === undefined && ancestors.length > 0) {
+        const included = (ancestors.shift() as Record<symbol, Set<object> | undefined>)[
+          moduleIncludesKey
+        ];
+        for (const nested of included ?? []) {
+          const table =
+            typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
+          inherited ??= Object.getOwnPropertyDescriptor(table, name);
+          ancestors.push(nested);
+        }
+      }
       UNDEF_METHOD_TABLES.add(klass);
       rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
       if (inherited === undefined) continue;
@@ -1343,20 +1355,6 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
   }
   rbClearMethodCache();
   return klass;
-}
-
-/**
- * `search_method` (`vendor/ruby/v3.3.11/vm_method.c:1329`) over a plain-object
- * module's included modules: the entry `mid` resolves to below `mod`.
- */
-function searchMethod(mod: object, mid: string): PropertyDescriptor | undefined {
-  for (const nested of (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey] ?? []) {
-    const table =
-      typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
-    const me = Object.getOwnPropertyDescriptor(table, mid) ?? searchMethod(nested, mid);
-    if (me !== undefined) return me;
-  }
-  return undefined;
 }
 
 /**
