@@ -461,7 +461,6 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
 /**
  * Ruby `Hash#clear` (`rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`), which
  * raises `FrozenError` through `rb_hash_modify_check` on a frozen receiver.
- * A receiver that is not a Hash is sent its own `clear`.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -469,7 +468,8 @@ export function hashClear<H extends Map<unknown, unknown> | Record<PropertyKey, 
   hash: H,
 ): H;
 /**
- * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`.
+ * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`. A receiver that is not a
+ * Hash is sent its own `clear`, and its result is returned.
  *
  * @noRailsEquivalent PERMANENT
  */
