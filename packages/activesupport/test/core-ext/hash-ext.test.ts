@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { extractBang, sliceBang } from "../../lib/core-ext/hash/slice.js";
 import { RuntimeError } from "../../lib/rexml/document.js";
@@ -1027,11 +1028,11 @@ function hashToXmlTests(engine: string): void {
         price: new BigDecimal("12.50"),
         expires_at: RubyTime.utc(2007, 12, 25, 12, 34, 56),
         notes: "",
-        illustration: new TextEncoder().encode("babe.png"),
-        caption: new TextEncoder().encode("That'll do, pig."),
+        illustration: "babe.png",
+        caption: "That'll do, pig.",
       });
 
-      expect(((await fromXml(baconXml)) as any)["bacon"]).toEqual(expectedBaconHash);
+      expect(((await fromXml(baconXml)) as any)["bacon"]).toEqualRuby(expectedBaconHash);
     });
 
     it("type trickles through when unknown", async () => {
@@ -1048,7 +1049,7 @@ function hashToXmlTests(engine: string): void {
         image: { type: "ProductImage", filename: "image.gif" },
       });
 
-      expect(((await fromXml(productXml)) as any)["product"]).toEqual(expectedProductHash);
+      expect(((await fromXml(productXml)) as any)["product"]).toEqualRuby(expectedProductHash);
     });
 
     it("from xml raises on disallowed type attributes", async () => {

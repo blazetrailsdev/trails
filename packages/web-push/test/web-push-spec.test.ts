@@ -29,13 +29,11 @@ describe("WebPush", () => {
     const aPaddedKey = "YWJjZGU=";
 
     it("urlsafe decodes padded base64 string", () => {
-      expect(WebPush.decode64(aPaddedKey)).toEqual(new TextEncoder().encode("abcde"));
+      expect(WebPush.decode64(aPaddedKey)).toEqualRuby("abcde");
     });
 
     it("urlsafe decodes unpadded base64 string", () => {
-      expect(WebPush.decode64(aPaddedKey.replaceAll("=", ""))).toEqual(
-        new TextEncoder().encode("abcde"),
-      );
+      expect(WebPush.decode64(aPaddedKey.replaceAll("=", ""))).toEqualRuby("abcde");
     });
   });
 

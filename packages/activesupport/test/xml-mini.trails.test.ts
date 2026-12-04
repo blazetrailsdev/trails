@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, it, expect } from "vitest";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import {
@@ -24,9 +25,7 @@ describe("XmlMini", () => {
   });
 
   it("_parse_binary decodes according to the entity encoding", () => {
-    expect(_parseBinary("SGVsbG8=", { encoding: "base64" })).toEqual(
-      new TextEncoder().encode("Hello"),
-    );
+    expect(_parseBinary("SGVsbG8=", { encoding: "base64" })).toEqualRuby("Hello");
     expect(_parseBinary("48656C6C6F", { encoding: "hex" })).toBe("Hello");
     expect(_parseBinary("48656C6C6F", { encoding: "hexBinary" })).toBe("Hello");
     expect(_parseBinary("IGNORED INPUT", {})).toBe("IGNORED INPUT");
@@ -34,9 +33,9 @@ describe("XmlMini", () => {
 
   it("_parse_file returns the decoded content decorated with FileLike", () => {
     const file = _parseFile("SGVsbG8=", { name: "logo.png", content_type: "image/png" });
-    expect(file.read()).toEqual(new TextEncoder().encode("Hello"));
+    expect(file.read()).toEqualRuby("Hello");
     file.rewind();
-    expect(file.string()).toEqual(new TextEncoder().encode("Hello"));
+    expect(file.string()).toEqualRuby("Hello");
     expect(file.originalFilename).toBe("logo.png");
     expect(file.contentType).toBe("image/png");
   });

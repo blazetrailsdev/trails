@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { FatalWarning, Lint, MockRequest, RACK_ERRORS, Response, Utils } from "@blazetrails/rack";
 import {
@@ -113,7 +114,7 @@ describe("Rack::Session::Cookie", () => {
     it("handles non-strict base64 encoding", () => {
       const coder = new Cookie.Base64();
       const str = pack(["A".repeat(256)], "m");
-      expect(coder.decode(str)).toEqual(new TextEncoder().encode("A".repeat(256)));
+      expect(coder.decode(str)).toEqualRuby("A".repeat(256));
     });
 
     describe("Marshal", () => {

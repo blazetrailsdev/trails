@@ -7,5 +7,10 @@
     "types": ["node"]
   },
   "include": ["lib"],
-  "references": [{ "path": "../date" }, { "path": "../rack" }, { "path": "../ruby-compat" }]
+  "references": [
+    { "path": "../vitest-matchers" },
+    { "path": "../date" },
+    { "path": "../rack" },
+    { "path": "../ruby-compat" }
+  ]
 }
