@@ -6,7 +6,7 @@ import { binaryString } from "@blazetrails/ruby-compat/io";
 import { rbFSend, rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
-import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { extend, included, type Included } from "@blazetrails/ruby-compat/include";
 import {
@@ -128,11 +128,10 @@ export namespace HttpAuthentication {
       return stringSplit(decodeCredentials(request), ":", 2);
     }
 
+    /** @inventedArm forceEncoding — PERMANENT */
     export function decodeCredentials(request: Request): string {
-      const decoded = Base64.decode64(authParam(request) ?? "");
-      return isValidEncoding(decoded, "UTF-8")
-        ? (forceEncoding(decoded, "UTF-8") as string)
-        : binaryString(decoded);
+      const decoded = forceEncoding(Base64.decode64(authParam(request) ?? ""), "UTF-8");
+      return typeof decoded === "string" ? decoded : binaryString(decoded);
     }
 
     export function authScheme(request: Request): string {

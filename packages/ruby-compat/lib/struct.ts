@@ -69,30 +69,6 @@ export function rbStructInitialize(self: StructInstance, values: unknown[]): voi
   );
 }
 
-const pairedRecursion: [object, object][] = [];
-
-function rbExecRecursivePaired(
-  func: (s: StructInstance, s2: StructInstance, recur: boolean) => boolean,
-  s: StructInstance,
-  s2: StructInstance,
-): boolean {
-  if (pairedRecursion.some(([obj, paired]) => obj === s && paired === s2)) {
-    return func(s, s2, true);
-  }
-  pairedRecursion.push([s, s2]);
-  try {
-    return func(s, s2, false);
-  } finally {
-    pairedRecursion.pop();
-  }
-}
-
-function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
-  if (recur) return true;
-  const values = structValues(s2);
-  return structValues(s).every((value, i) => rbEqual(value, values[i]));
-}
-
 const recursion = new Set<object>();
 
 /** `rb_exec_recursive` (`vendor/ruby/v3.3.11/thread.c:5268`). */
@@ -146,6 +122,30 @@ function inspectStruct(s: StructInstance, prefix: string, recur: boolean): strin
   str += ">";
 
   return str;
+}
+
+const pairedRecursion: [object, object][] = [];
+
+function rbExecRecursivePaired(
+  func: (s: StructInstance, s2: StructInstance, recur: boolean) => boolean,
+  s: StructInstance,
+  s2: StructInstance,
+): boolean {
+  if (pairedRecursion.some(([obj, paired]) => obj === s && paired === s2)) {
+    return func(s, s2, true);
+  }
+  pairedRecursion.push([s, s2]);
+  try {
+    return func(s, s2, false);
+  } finally {
+    pairedRecursion.pop();
+  }
+}
+
+function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
+  if (recur) return true;
+  const values = structValues(s2);
+  return structValues(s).every((value, i) => rbEqual(value, values[i]));
 }
 
 function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): boolean {

@@ -1,5 +1,5 @@
 import { rbInspect } from "../../lib/object.js";
-import { rstructGet, Struct } from "../../lib/struct.js";
+import { rbStructInitialize, rstructGet, Struct } from "../../lib/struct.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";
 import type { Wire } from "../wire.js";
@@ -20,6 +20,30 @@ const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]>
   eql: [(v, w) => pair(v).eql(pair(w)), "PAIR.new(*v).eql?(PAIR.new(*w))"],
   hash_eq: [(v, w) => pair(v).hash() === pair(w).hash(), "PAIR.new(*v).hash == PAIR.new(*w).hash"],
   aref: [(v) => rstructGet(pair(v), 1), "PAIR.new(*v)[1]"],
+  initialize: [
+    (v, w) => {
+      const s = pair(v);
+      rbStructInitialize(s, w);
+      return s.toA();
+    },
+    "s = PAIR.new(*v); s.send(:initialize, *w); s.to_a",
+  ],
+  dup: [
+    (v, w) => pair(v).initializeCopy(pair(w)).toA(),
+    "PAIR.new(*v).send(:initialize_copy, PAIR.new(*w)).to_a",
+  ],
+  writer: [
+    (v, w) => {
+      const s = pair(v);
+      s.b = w[0] ?? null;
+      return s.toA();
+    },
+    "s = PAIR.new(*v); s.b = w[0]; s.to_a",
+  ],
+  to_h_block: [
+    (v) => pair(v).toH((k, x) => [`${k}!`, x]),
+    'PAIR.new(*v).to_h { |k, x| ["#{k}!", x] }',
+  ],
   reader: [(v) => (pair(v) as unknown as { b: unknown }).b, "PAIR.new(*v).b"],
 };
 

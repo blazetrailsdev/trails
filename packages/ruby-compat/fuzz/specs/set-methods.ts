@@ -25,6 +25,13 @@ const METHODS: Record<string, [(s: S, t: S) => unknown, string]> = {
   replace: [(s, t) => dup(s).replace(t), "s.dup.replace(t)"],
   add: [(s, t) => dup(s).add([...t][0] ?? null), "s.dup.add(t.first)"],
   delete: [(s, t) => dup(s).delete([...t][0] ?? null), "s.dup.delete?(t.first) ? true : false"],
+  compare_by_identity: [
+    (s, t) => {
+      const u = dup(s).compareByIdentity();
+      return [u.isCompareByIdentity(), u.has([...t][0] ?? null)];
+    },
+    "u = s.dup.compare_by_identity; [u.compare_by_identity?, u.include?(t.first)]",
+  ],
   include: [(s, t) => s.has([...t][0] ?? null), "s.include?(t.first)"],
 };
 

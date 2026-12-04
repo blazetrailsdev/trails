@@ -588,7 +588,7 @@ function packUnpackInternal(
 ): (number | bigint | string | Uint8Array)[] {
   const ary: (number | bigint | string | Uint8Array)[] = [];
   if (offset < 0) throw new ArgumentError("offset can't be negative");
-  const ptr = typeof str === "string" ? new TextEncoder().encode(str) : str;
+  const ptr = typeof str === "string" ? b(str) : str;
   const send = ptr.length;
   if (offset > send) throw new ArgumentError("offset outside of string");
 

@@ -8,6 +8,7 @@ import {
   compact,
   compactBang,
   deleteAt,
+  each,
   first,
   flatten,
   isIntersect,
@@ -62,6 +63,14 @@ const METHODS: Record<string, [(a: A, b: A, n: number) => unknown, string]> = {
   new: [(a, b) => rbAryInitialize(a.length, b[0] ?? null), "Array.new(a.length, b[0])"],
   count: [(a) => aryCount(a), "a.count"],
   count_block: [(a) => aryCount(a, (x) => x == null), "a.count(&:nil?)"],
+  each: [
+    (a) => {
+      const r: unknown[] = [];
+      each(a, (x) => r.unshift(x));
+      return r;
+    },
+    "r = []; a.each { |x| r.unshift(x) }; r",
+  ],
   to_a: [(a) => toA(a), "a.to_a"],
   to_h: [
     (a, b) => toH(a.map((x, i) => [x, b[i] ?? null])),
