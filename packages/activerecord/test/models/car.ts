@@ -14,6 +14,7 @@ import type { Wheel } from "./wheel.js";
 import { Base } from "../../lib/base.js";
 import { Rollback } from "../../lib/errors.js";
 import { Time as RubyTime } from "@blazetrails/date";
+import "./person.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Car extends Base {
