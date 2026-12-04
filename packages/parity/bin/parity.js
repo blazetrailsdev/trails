@@ -91,9 +91,11 @@ if (needsHeap(COMMANDS[key].heap)) {
   process.exit(result.status ?? 1);
 }
 process.chdir(ROOT);
+let code;
 try {
-  process.exit(await run(key, args));
+  code = await run(key, args);
 } catch (err) {
   console.error(err instanceof Error ? (err.stack ?? err.message) : err);
-  process.exit(1);
+  code = 1;
 }
+process.stdout.write("", () => process.stderr.write("", () => process.exit(code)));
