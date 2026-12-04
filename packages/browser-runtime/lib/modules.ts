@@ -14,6 +14,7 @@ export function transpile(
   fileName: string,
   pkgBase: string,
   generationOf: ((path: string) => number | undefined) | null = null,
+  resolveFile: (path: string) => string | null = () => null,
 ): string {
   const { outputText } = ts.transpileModule(source, {
     fileName,
@@ -31,11 +32,14 @@ export function transpile(
     const start = pos + 1;
     if (spec.startsWith(".") || spec.startsWith("/")) {
       const [bare, query = ""] = spec.split("?", 2);
-      const generation = generationOf?.(path.resolve(path.dirname(fileName), bare));
+      const raw = path.resolve(path.dirname(fileName), bare);
+      const file = resolveFile(raw);
+      const generation = generationOf?.(file ?? raw);
       if (generation === undefined) continue;
       const params = new URLSearchParams(query);
       params.set("zeitwerk", String(generation));
-      out = `${out.slice(0, start)}${bare}?${params}${out.slice(start + spec.length)}`;
+      const target = file === null ? bare : `${bare}${file.slice(raw.length)}`;
+      out = `${out.slice(0, start)}${target}?${params}${out.slice(start + spec.length)}`;
       continue;
     }
     out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;
