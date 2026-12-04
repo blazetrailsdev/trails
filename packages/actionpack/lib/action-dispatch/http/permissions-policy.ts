@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import type { RackApp, RackEnv, RackHeaders, RackResponse } from "@blazetrails/rack";
 import { FEATURE_POLICY } from "../constants.js";
@@ -49,18 +49,18 @@ export class Middleware {
 
     const policy = request.permissionsPolicy;
     if (policy) {
-      headers[FEATURE_POLICY] = policy.build(request.controllerInstance);
+      hashAset(headers, FEATURE_POLICY, policy.build(request.controllerInstance));
     }
 
     if (this.policyEmpty(policy)) {
-      delete headers[FEATURE_POLICY];
+      hashDelete(headers, FEATURE_POLICY);
     }
 
     return response;
   }
 
   private policyPresent(headers: RackHeaders): boolean {
-    return headers[FEATURE_POLICY] != null;
+    return hashAref(headers, FEATURE_POLICY) != null;
   }
 
   private policyEmpty(policy: PermissionsPolicy | null | undefined): boolean {

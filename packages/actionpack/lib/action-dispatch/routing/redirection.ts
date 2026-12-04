@@ -4,7 +4,7 @@ import { Response } from "../http/response.js";
 import { URL as UrlHelpers } from "../http/url.js";
 import { Utils } from "../journey/router/utils.js";
 import { Endpoint } from "./endpoint.js";
-import { Utils as RackUtils, type RackEnv } from "@blazetrails/rack";
+import { Utils as RackUtils, type RackEnv, type RackHeaders } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsProc, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -51,7 +51,7 @@ export class Redirect<B = unknown> extends Endpoint {
     return true;
   }
 
-  call(env: RackEnv): Promise<[number, Record<string, string>, unknown]> {
+  call(env: RackEnv): Promise<[number, RackHeaders, unknown]> {
     return Notifications.instrument("redirect.action_dispatch", undefined, async (payload) => {
       const request = new Request(env);
       const response = await this.buildResponse(request);

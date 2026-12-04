@@ -1,3 +1,4 @@
+import { hasKey } from "@blazetrails/ruby-compat/hash";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import type { RackResponse } from "@blazetrails/rack";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
@@ -219,9 +220,9 @@ describe("ControllerInstanceTests", () => {
         }) as Promise<RackResponse>)
       )[1];
 
-      assert("x-frame-options" in responseHeaders);
-      assert("x-content-type-options" in responseHeaders);
-      assert("x-xss-protection" in responseHeaders);
+      assert(hasKey(responseHeaders, "x-frame-options"));
+      assert(hasKey(responseHeaders, "x-content-type-options"));
+      assert(hasKey(responseHeaders, "x-xss-protection"));
     } finally {
       Response.defaultHeaders = originalDefaultHeaders;
     }

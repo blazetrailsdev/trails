@@ -1,3 +1,4 @@
+import type { RackHeaders } from "./index.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import {
@@ -12,7 +13,14 @@ import { rbCheckArrayType, each } from "@blazetrails/ruby-compat/array";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { stringInspect } from "@blazetrails/ruby-compat/string/inspect";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { rbToHashType, Hash, eachPair } from "@blazetrails/ruby-compat/hash";
+import {
+  Hash,
+  eachPair,
+  hasKey,
+  hashAref,
+  keys,
+  rbToHashType,
+} from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { IO } from "@blazetrails/ruby-compat/io";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -509,9 +517,9 @@ export class Wrapper {
     }
   }
 
-  checkHijackResponse(headers: Record<string, any>, env: Record<string, any>): unknown {
+  checkHijackResponse(headers: RackHeaders, env: Record<string, any>): unknown {
     if (env[RACK_IS_HIJACK]) {
-      const originalHijack = headers[RACK_HIJACK];
+      const originalHijack = hashAref(headers, RACK_HIJACK) as any;
       if (originalHijack != null && originalHijack !== false) {
         if (!rbObjRespondTo(originalHijack, "call")) {
           throw new LintError("rack.hijack header must respond to #call");
@@ -519,7 +527,7 @@ export class Wrapper {
         return (io: unknown) => originalHijack(new StreamWrapper(io));
       }
     } else {
-      if (Object.hasOwn(headers, RACK_HIJACK)) {
+      if (hasKey(headers, RACK_HIJACK)) {
         throw new LintError(
           "rack.hijack header must not be present if server does not support hijacking",
         );
@@ -592,8 +600,8 @@ export class Wrapper {
     }
   }
 
-  checkContentTypeHeader(status: number, headers: Record<string, any>): void {
-    for (const key of Object.keys(headers)) {
+  checkContentTypeHeader(status: number, headers: RackHeaders): void {
+    for (const key of keys(headers)) {
       if (key === "content-type") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-type header found in ${status} response, not allowed`);
@@ -603,13 +611,14 @@ export class Wrapper {
     }
   }
 
-  checkContentLengthHeader(status: number, headers: Record<string, any>): void {
-    for (const [key, value] of Object.entries(headers)) {
+  checkContentLengthHeader(status: number, headers: RackHeaders): void {
+    for (const key of keys(headers)) {
+      const value = hashAref(headers, key);
       if (key === "content-length") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-length header found in ${status} response, not allowed`);
         }
-        this._contentLength = value;
+        this._contentLength = value as string | null;
       }
     }
   }
@@ -628,8 +637,8 @@ export class Wrapper {
     }
   }
 
-  checkRackProtocolHeader(status: number, headers: Record<string, any>): void {
-    const protocol = headers["rack.protocol"];
+  checkRackProtocolHeader(status: number, headers: RackHeaders): void {
+    const protocol = hashAref(headers, "rack.protocol") as any;
 
     if (protocol != null && protocol !== false) {
       const requestProtocols = this.env!["rack.protocol"];

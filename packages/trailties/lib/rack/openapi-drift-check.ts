@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { Logger } from "@blazetrails/activesupport";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
@@ -42,7 +43,7 @@ export class OpenapiDriftCheck {
     if (document !== undefined) await this.checkRequest(document, env);
     const response = await (rbProcCall(this.app, env) as Promise<RackResponse>);
     const [status, headers] = response;
-    const contentType = String(headers["content-type"] ?? "");
+    const contentType = String(hashAref(headers, "content-type") ?? "");
     if (!/^application\/(?:[\w.+-]+\+)?json\b/.test(contentType)) return response;
     const body = rbCheckArrayType(response[2]) as Array<string | Uint8Array> | null;
     if (body == null) return response;

@@ -1,3 +1,4 @@
+import { hashAset, hasKey } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { clockTime } from "./utils.js";
@@ -20,8 +21,8 @@ export class Runtime {
     const [, headers] = response;
     const requestTime = clockTime() - startTime;
 
-    if (!(this.headerName in headers)) {
-      headers[this.headerName] = requestTime.toFixed(6);
+    if (!hasKey(headers, this.headerName)) {
+      hashAset(headers, this.headerName, requestTime.toFixed(6));
     }
 
     return response;

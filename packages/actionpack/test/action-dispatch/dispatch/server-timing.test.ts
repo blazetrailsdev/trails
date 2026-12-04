@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { constSetPath } from "../../support/const-set-path.js";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
@@ -112,8 +113,8 @@ describe("ServerTimingTest", () => {
     release();
     const headers1 = (await t1)[1];
 
-    assertMatch(/custom.event;dur=\w+/, headers2[headerName] as string);
-    assertNoMatch(/custom.event;dur=\w+/, (headers1[headerName] ?? "") as string);
+    assertMatch(/custom.event;dur=\w+/, hashAref(headers2, headerName) as string);
+    assertNoMatch(/custom.event;dur=\w+/, (hashAref(headers1, headerName) ?? "") as string);
   });
 
   it("does not overwrite existing header values", async () => {
@@ -124,9 +125,13 @@ describe("ServerTimingTest", () => {
         async call(env: RackEnv): Promise<RackResponse> {
           const [status, headers, body] = (await rbFSend(this.app, "call", env)) as RackResponse;
           const headerName = SERVER_TIMING;
-          headers[headerName] = [headers[headerName], `entry;desc="description"`]
-            .filter((v) => v != null)
-            .join(", ");
+          hashAset(
+            headers,
+            headerName,
+            [hashAref(headers, headerName), `entry;desc="description"`]
+              .filter((v) => v != null)
+              .join(", "),
+          );
           return [status, headers, body];
         }
       },

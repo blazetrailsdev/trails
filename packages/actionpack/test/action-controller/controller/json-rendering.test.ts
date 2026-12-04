@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, afterEach } from "vitest";
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
@@ -26,7 +27,7 @@ describe("Controller JSON rendering integration", () => {
     const [status, headers, body] = c.toA();
 
     expect(status).toBe(200);
-    expect(headers["content-type"]).toBe("application/json; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("application/json; charset=utf-8");
     expect(JSON.parse([...(body as Iterable<string>)].join(""))).toEqual({
       posts: [{ id: 1, title: "Hello" }],
     });
@@ -125,7 +126,7 @@ describe("Controller JSON rendering integration", () => {
     });
 
     expect(status).toBe(200);
-    expect(headers["content-type"]).toBe("application/json; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("application/json; charset=utf-8");
     expect(JSON.parse([...(body as Iterable<string>)].join(""))).toEqual({
       id: "7",
       found: true,
