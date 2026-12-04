@@ -84,7 +84,6 @@
 {"package":"actioncontroller","rubyFile":"api.rb","rubyName":"params","digest":"e279a70b89f7368b","ref":"v8.0.2"},
 {"package":"actioncontroller","rubyFile":"api.rb","rubyName":"params=","digest":"484c055dff166b3a","ref":"v8.0.2"},
 {"package":"actioncontroller","rubyFile":"api.rb","rubyName":"render","digest":"115cc5659b81e077","ref":"v8.0.2"},
-{"package":"actioncontroller","rubyFile":"api.rb","rubyName":"render_to_body","digest":"04efee3599017c31","ref":"v8.0.2"},
 {"package":"actioncontroller","rubyFile":"api.rb","rubyName":"url_options","digest":"c92b788c503d5614","ref":"v8.0.5.2"},
 {"package":"actioncontroller","rubyFile":"api.rb","rubyName":"without_modules","digest":"5b1c159b1bd351f0","ref":"v8.0.2"},
 {"package":"actioncontroller","rubyFile":"api/api_rendering.rb","rubyName":"process_action","digest":"267e83f1a7f29b00","ref":"v8.0.2"},
