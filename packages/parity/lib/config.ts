@@ -61,12 +61,13 @@ export async function findParityConfig(cwd: string): Promise<string | null> {
   for (;;) {
     for (const name of PARITY_CONFIG_FILES) {
       const candidate = path.join(dir, name);
-      try {
-        await access(candidate);
+      if (
+        await access(candidate).then(
+          () => true,
+          () => false,
+        )
+      )
         return candidate;
-      } catch {
-        // not in this directory
-      }
     }
     const parent = path.dirname(dir);
     if (parent === dir) return null;
