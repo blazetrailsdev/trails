@@ -10,6 +10,7 @@ import {
   type Schema,
 } from "ts-json-schema-generator";
 import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
+import { isPlainObject } from "@blazetrails/activesupport/hash-utils";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
@@ -667,6 +668,8 @@ function jbuilderShape(
         const named = options ? literalOption(options, "partial") : first;
         if (options === undefined && second !== undefined && !ts.isObjectLiteralExpression(second))
           return false;
+        if (options !== undefined && literalOption(options, "collection") !== undefined)
+          return false;
         const found = partial(named);
         if (found === undefined || !("members" in found)) return false;
         for (const [key, member] of found.members) members.set(key, member);
@@ -788,40 +791,57 @@ function globalKeyFormatter(program: ts.Program): KeyFormatter | undefined {
 }
 
 class KeyFormatter {
-  constructor(
-    private _formats: string[],
-    private _formatsWithOptions: [string, string[]][],
-  ) {}
+  private _formats: string[];
+  private _formatsWithOptions: Record<string, string | string[]>;
+
+  constructor(...formats: unknown[]) {
+    const formatsWithOptions = isPlainObject(formats.at(-1))
+      ? (formats.pop() as Record<string, string | string[]>)
+      : {};
+    this._formats = formats as string[];
+    this._formatsWithOptions = formatsWithOptions;
+  }
 
   format(key: string): string {
     let value = key;
-    for (const func of this._formats) value = rbFSend(value, func) as string;
-    for (const [func, params] of this._formatsWithOptions) {
-      value = rbFSend(value, func, ...params) as string;
+
+    this._formats.forEach((func) => {
+      value = rbFSend(value, func) as string;
+    });
+
+    for (const [func, params] of Object.entries(this._formatsWithOptions)) {
+      const args = Array.isArray(params) ? params : [params];
+      value = rbFSend(value, func, ...args) as string;
     }
+
     return value;
   }
 }
 
 function literalKeyFormatter(args: readonly ts.Expression[]): KeyFormatter | undefined {
-  const formats: string[] = [];
-  const formatsWithOptions: [string, string[]][] = [];
+  const formats: unknown[] = [];
   for (const [index, arg] of args.entries()) {
     if (ts.isStringLiteral(arg)) {
       formats.push(arg.text);
       continue;
     }
     if (!ts.isObjectLiteralExpression(arg) || index !== args.length - 1) return undefined;
+    const formatsWithOptions: Record<string, string | string[]> = {};
     for (const prop of arg.properties) {
       const func = ts.isPropertyAssignment(prop) ? propertyName(prop.name) : undefined;
       if (func === undefined) return undefined;
       const value = (prop as ts.PropertyAssignment).initializer;
-      const params = ts.isArrayLiteralExpression(value) ? [...value.elements] : [value];
-      if (!params.every(ts.isStringLiteral)) return undefined;
-      formatsWithOptions.push([func, params.map((param) => param.text)]);
+      if (ts.isStringLiteral(value)) {
+        formatsWithOptions[func] = value.text;
+      } else if (ts.isArrayLiteralExpression(value) && value.elements.every(ts.isStringLiteral)) {
+        formatsWithOptions[func] = value.elements.map((param) => param.text);
+      } else {
+        return undefined;
+      }
     }
+    formats.push(formatsWithOptions);
   }
-  return new KeyFormatter(formats, formatsWithOptions);
+  return new KeyFormatter(...formats);
 }
 
 function settled(checker: ts.TypeChecker, type: ts.Type): ts.Type {

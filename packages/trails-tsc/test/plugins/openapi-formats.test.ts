@@ -19,6 +19,7 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.resources("gadgets", { only: ["show"] });
     this.resources("doodads", { only: ["show"] });
     this.resources("sprockets", { only: ["show"] });
+    this.resources("cogs", { only: ["show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -138,6 +139,10 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       },
     });
     expect(warnings.some((w) => /^jbuilder keys|^SprocketsController/u.test(w))).toBe(false);
+    expect(paths["/cogs/{id}"].get.responses["200"]).toEqual({
+      description: "200",
+      content: { "application/json": {} },
+    });
   });
 
   it("applies a literal global Jbuilder.key_format to jbuilder keys", async () => {
