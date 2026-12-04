@@ -298,12 +298,12 @@ bump inside a line moves only `TINY` / `PRE`.
      it says the line resolves may have changed with it. In
      `vendor/sources.ts`, `vendor/sources.test.ts` and this file each one is
      written `Gemfile.lock:<line> resolves <gem> (<version>)`, or
-     `Gemfile.lock:<line> requires <gem> (<requirement>)` for a requirement
-     line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
+     `Gemfile.lock:<line> requires <gem> (<requirement>) under <parent>` for a
+     requirement line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
      (rails-comparison, since it needs the fetched tree) fails on one whose
-     line is not that entry, naming the line that is. Still re-read by hand:
-     the reason a version was chosen, and which gem a requirement line sits
-     under. The
+     line is not that entry, or whose requirement sits under another gem,
+     naming the line that is. Still re-read by hand: the reason a version was
+     chosen. The
      `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,
