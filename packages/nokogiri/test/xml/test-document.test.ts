@@ -146,7 +146,7 @@ describe("TestDocument", () => {
       expect(text.isText()).toBe(true);
       expect(text.isElement()).toBe(false);
       expect(text.content).toBe("hello");
-      expect(text.name).toBe("#text");
+      expect(text.name).toBe("text");
     });
 
     it("cdata node reports isCdata and content", () => {

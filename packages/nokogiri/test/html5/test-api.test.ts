@@ -392,8 +392,7 @@ describe("TestHtml5API", () => {
         expect(doc).toBeExactInstanceOf(klass);
       });
 
-      // BLOCKED: nokogiri-test-files-assets
-      describe.skip(".parse", () => {
+      describe(".parse", () => {
         const html = () => HTML5.parse(File.read(HTML_FILE));
 
         it("returns an instance of the expected class", () => {
@@ -451,8 +450,7 @@ describe("TestHtml5API", () => {
       });
     });
 
-    // BLOCKED: nokogiri-test-files-assets
-    describe.skip("subclassing", () => {
+    describe("subclassing", () => {
       class Klass extends DocumentFragment {
         initializedWith: unknown[];
         initializedCount: number;

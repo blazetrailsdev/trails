@@ -1065,6 +1065,8 @@ jobs:
       - run: pnpm build
       - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/mini-mime')
         run: pnpm vendor:fetch --source mime-types-data
+      - if: needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/nokogiri')
+        run: pnpm vendor:fetch --source nokogiri
       - if: (needs.changes.outputs.unit_packages == '' || contains(needs.changes.outputs.unit_packages, 'packages/activejob')) && matrix.shard == 1
         env:
           AJ_ADAPTER: test

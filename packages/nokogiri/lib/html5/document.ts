@@ -1,5 +1,6 @@
 import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
@@ -151,10 +152,9 @@ export class Document extends Node {
   }
 
   createElement(name: string, ...contentsOrAttrs: unknown[]): Node {
-    const block =
-      typeof contentsOrAttrs.at(-1) === "function"
-        ? (contentsOrAttrs.pop() as (node: Node) => void)
-        : undefined;
+    const block = rbBlockGivenP(contentsOrAttrs.at(-1))
+      ? (contentsOrAttrs.pop() as (node: Node) => void)
+      : undefined;
     const elm = new Node(defaultTreeAdapter.createElement(name, html.NS.HTML, []), this);
     if (block) block(elm);
     for (const arg of contentsOrAttrs) {

@@ -57,17 +57,13 @@ describe("TestNodeSet", () => {
       const children = doc.css("child");
 
       expect(children.attr("name")).not.toBeNull();
-      expect((children.attr("name") as { value: string }).value).toBe(
-        children.first()!.attribute("name")!.value,
-      );
+      expect(children.attr("name")).toBe(children.first()!.attribute("name"));
     });
 
     it("#attribute with no args gets attribute from first node", () => {
       const { list } = setup();
       list.first()!.set("foo", "bar");
-      expect((list.attribute("foo") as { value: string }).value).toBe(
-        list.first()!.attribute("foo")!.value,
-      );
+      expect(list.attribute("foo")).toBe(list.first()!.attribute("foo"));
     });
 
     it("#attribute with no args on empty set", () => {

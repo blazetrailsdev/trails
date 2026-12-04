@@ -103,3 +103,12 @@ describe("Nokogiri::XML::Node wrapping", () => {
     }
   });
 });
+
+describe("Nokogiri::XML::Node#name", () => {
+  it("answers libxml2's node->name for every node type", () => {
+    const names = XML.fragment("<a/>text<!--c--><b/>")
+      .children.toA()
+      .map((n) => n.name);
+    expect(names).toEqual(["a", "text", "comment", "b"]);
+  });
+});

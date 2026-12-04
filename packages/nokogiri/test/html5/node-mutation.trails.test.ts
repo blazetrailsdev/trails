@@ -1,3 +1,4 @@
+import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 import { XmlTreeNode } from "libxml2-wasm";
 import { HTML5, SaveOptions, XML } from "../../lib/index.js";
@@ -13,8 +14,9 @@ describe("HTML5 node mutation", () => {
   });
 
   it("yields the new element to a block", () => {
-    const node = new Document().createElement("div", (n: { set(k: string, v: string): void }) =>
-      n.set("class", "blue"),
+    const node = new Document().createElement(
+      "div",
+      block((n: { set(k: string, v: string): void }) => n.set("class", "blue")),
     );
     expect(node.toHtml()).toBe('<div class="blue"></div>');
   });
@@ -23,7 +25,7 @@ describe("HTML5 node mutation", () => {
     const node = new Document().createElement(
       "div",
       { class: "attr" },
-      (n: { set(k: string, v: string): void }) => n.set("class", "block"),
+      block((n: { set(k: string, v: string): void }) => n.set("class", "block")),
     );
     expect(node.get("class")).toBe("attr");
   });

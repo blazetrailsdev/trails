@@ -1,17 +1,41 @@
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
-import { XML } from "../namespaces.js";
-import { XmlNode } from "./node.js";
+import { Nokogiri, XML } from "../namespaces.js";
+import type { AttributeDecl } from "./attribute-decl.js";
+import { XmlNode, nokoXmlNodeWrap } from "./node.js";
 
 export class DTD extends XmlNode {
+  // @ts-expect-error TS2416: a DTD's attributes are its AttributeDecls, a Node's its Attrs.
+  override get attributes(): Record<string, AttributeDecl> {
+    const libxml = Nokogiri.LibXml2!;
+    const hash: Record<string, AttributeDecl> = {};
+
+    for (
+      let cNode = libxml.XmlTreeCommonStruct.children(this.pointerId);
+      cNode;
+      cNode = libxml.XmlTreeCommonStruct.next(cNode)
+    ) {
+      if (libxml.XmlTreeCommonStruct.type(cNode) !== XmlNode.ATTRIBUTE_DECL) continue;
+      hash[libxml.XmlTreeCommonStruct.name_(cNode)] = nokoXmlNodeWrap(
+        null,
+        cNode,
+        this.document,
+      ) as AttributeDecl;
+    }
+
+    return hash;
+  }
+
   override keys(): string[] {
     return Object.keys(this.attributes);
   }
 
-  override each(block: (pair: [string, never]) => void): void {
-    for (const [key, value] of Object.entries(this.attributes)) {
+  override each(block: (pair: [string, never]) => void): Record<string, AttributeDecl> {
+    const attributes = this.attributes;
+    for (const [key, value] of Object.entries(attributes)) {
       block([key, value as never]);
     }
+    return attributes;
   }
 
   isHtmlDtd(): boolean {
