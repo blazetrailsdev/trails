@@ -41,6 +41,22 @@ function nodeBuiltinStubs(): Plugin {
   };
 }
 
+function tabActionCable(): Plugin {
+  const tab: Record<string, string> = {
+    "client-socket": resolve("lib/actioncable/client-socket.ts"),
+    "web-socket": resolve("lib/actioncable/web-socket.ts"),
+  };
+  return {
+    name: "tab-action-cable",
+    enforce: "pre",
+    resolveId(id, importer) {
+      if (!importer || !/\/actioncable\/(?:dist|lib)\//.test(importer)) return null;
+      const match = /^\.\/(?:connection\/)?(client-socket|web-socket)\.js$/.exec(id);
+      return match ? tab[match[1]] : null;
+    },
+  };
+}
+
 const PACKAGE_URLS = "\0trails-package-urls";
 
 function trailsPackageUrls(): Plugin {
@@ -153,6 +169,7 @@ export function runtimeConfig(from = ""): UserConfig {
   return {
     plugins: [
       nodeBuiltinStubs(),
+      tabActionCable(),
       trailsPackageUrls(),
       runtimeAssets(),
       importMetaPaths(),

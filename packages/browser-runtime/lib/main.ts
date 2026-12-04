@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
+import { TAB_PORT } from "./actioncable/client-socket.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -13,18 +14,20 @@ const previewPath = `${import.meta.env.BASE_URL}preview/${tab}`;
 const moduleBase = `${import.meta.env.BASE_URL}rt/${tab}/${session}/vfs/`;
 const pkgBase = `${import.meta.env.BASE_URL}rt/${tab}/${session}/pkg/`;
 
-type SwRequest = {
-  type: "sw:request";
-  method: string;
-  url: string;
-  headers: [string, string][];
-  body: ArrayBuffer | null;
-};
+type SwRequest =
+  | {
+      type: "sw:request";
+      method: string;
+      url: string;
+      headers: [string, string][];
+      body: ArrayBuffer | null;
+    }
+  | { type: "sw:socket"; url: string; protocols: string[] };
 
 const waiting: [SwRequest, MessagePort][] = [];
 let answer: ((request: SwRequest, port: MessagePort) => void) | null = null;
 navigator.serviceWorker.addEventListener("message", (event) => {
-  if (event.data?.type !== "sw:request") return;
+  if (event.data?.type !== "sw:request" && event.data?.type !== "sw:socket") return;
   if (answer) answer(event.data as SwRequest, event.ports[0]);
   else waiting.push([event.data as SwRequest, event.ports[0]]);
 });
@@ -355,7 +358,30 @@ type RackResponse = Parameters<typeof rackResult>[0];
 let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
+async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
+  if (!app) {
+    port.postMessage({ type: "close", code: 1006, reason: "trails is not running" });
+    return;
+  }
+  const env = rackEnv(
+    "GET",
+    request.url.replace(/^ws/, "http"),
+    [
+      ["connection", "Upgrade"],
+      ["upgrade", "websocket"],
+      ["sec-websocket-protocol", request.protocols.join(", ")],
+    ],
+    null,
+    previewPath,
+  );
+  const cookie = cookies.header();
+  if (cookie) env.HTTP_COOKIE = cookie;
+  env[TAB_PORT] = port;
+  await app.call(env);
+}
+
 async function handle(request: SwRequest, port: MessagePort): Promise<void> {
+  if (request.type === "sw:socket") return upgrade(request, port);
   const url = new URL(request.url);
   if (url.pathname.startsWith(moduleBase)) {
     const path = `/${decodeURIComponent(url.pathname.slice(moduleBase.length))}`;

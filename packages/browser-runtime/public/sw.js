@@ -24,8 +24,20 @@ self.addEventListener("activate", (event) =>
 self.addEventListener("message", (event) => {
   if (event.data?.type === "sw:precache" && cacheName) {
     event.waitUntil(precache(event.data.except ?? []));
+  } else if (event.data?.type === "sw:socket") {
+    event.waitUntil(socket(event.data, event.ports[0]));
   }
 });
+
+async function socket({ url, protocols }, port) {
+  const tab = tabUnder(previewRoot, new URL(url));
+  const client = tab ? await runtimeFor(tab) : null;
+  if (!client) {
+    port.postMessage({ type: "close", code: 1006, reason: "The trails runtime is not running." });
+    return;
+  }
+  client.postMessage({ type: "sw:socket", url, protocols }, [port]);
+}
 
 async function precache(except) {
   const cache = await caches.open(cacheName);
