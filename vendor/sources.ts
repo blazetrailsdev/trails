@@ -941,6 +941,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [],
   },
   {
+    name: "rails_autolink",
+    origin: {
+      type: "git",
+      url: "https://github.com/tenderlove/rails_autolink.git",
+      ref: "v1.1.8",
+    },
+    packages: [
+      {
+        name: "autolink",
+        libPath: "lib/rails_autolink",
+        testPath: "test",
+        portedBy: "autolink",
+      },
+    ],
+  },
+  {
     name: "libyaml",
     origin: {
       type: "git",

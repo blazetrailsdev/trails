@@ -117,6 +117,8 @@
     { "path": "packages/marcel/tsconfig.test.json" },
     { "path": "packages/jwt" },
     { "path": "packages/jwt/tsconfig.test.json" },
+    { "path": "packages/autolink" },
+    { "path": "packages/autolink/tsconfig.test.json" },
     { "path": "packages/web-push" },
     { "path": "packages/web-push/tsconfig.test.json" },
     { "path": "packages/geared-pagination" },
