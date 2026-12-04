@@ -24,6 +24,7 @@ function withPlugin(
 ): void {
   const host = Minitest as unknown as { reporter?: { reporters: object[] } };
   const originalBacktraceFilter = Minitest.backtraceFilter;
+  const hadReporter = Object.hasOwn(host, "reporter");
   const originalReporter = host.reporter;
   const originalTrailsEnv = env.TRAILS_ENV;
   Minitest.backtraceFilter = initialBacktraceFilter;
@@ -34,7 +35,8 @@ function withPlugin(
     block();
   } finally {
     Minitest.backtraceFilter = originalBacktraceFilter;
-    host.reporter = originalReporter;
+    if (hadReporter) host.reporter = originalReporter;
+    else delete host.reporter;
     setEnv("TRAILS_ENV", originalTrailsEnv);
   }
 }
