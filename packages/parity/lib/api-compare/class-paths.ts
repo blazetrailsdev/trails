@@ -35,6 +35,9 @@ import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-ta
 import { PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 
+export const description =
+  "write the per-package framework constant tables (--check verifies them)";
+
 const run = promisify(execFile);
 const OUTPUT_DIR = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output");
 const GENERATED = "constants.generated.ts";
@@ -1173,14 +1176,14 @@ async function requireRailsManifest(): Promise<void> {
   );
 }
 
-async function main(): Promise<void> {
+export async function main(argv: string[]): Promise<void> {
   await requireRailsManifest();
-  const check = process.argv.includes("--check");
-  const at = process.argv.indexOf("--package");
-  const only = at === -1 ? undefined : process.argv[at + 1];
+  const check = argv.includes("--check");
+  const at = argv.indexOf("--package");
+  const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
   const tables = check ? await collectClassPaths(only) : await walkedTables(only);
-  if (check) await checkConstantResidue(tables, process.argv.includes("--record"), stale, only);
+  if (check) await checkConstantResidue(tables, argv.includes("--record"), stale, only);
   const targets = (
     await Promise.all(
       [...tables]
@@ -1302,7 +1305,7 @@ async function main(): Promise<void> {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((error: unknown) => {
+  main(process.argv.slice(2)).catch((error: unknown) => {
     console.error(error instanceof globalThis.Error ? error.message : error);
     process.exitCode = 1;
   });

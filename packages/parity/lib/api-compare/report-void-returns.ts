@@ -54,6 +54,9 @@ import { scopeOf, scopedMarks } from "./scope.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
 import type { MethodInfo } from "@blazetrails/parity/types";
 
+export const description =
+  "report matched pairs whose port returns void where Rails returns a value";
+
 interface OwnerInfo {
   instanceMethods?: MethodInfo[];
   classMethods?: MethodInfo[];
@@ -316,7 +319,7 @@ async function railsReturnUses(packages: readonly string[]): Promise<ReturnUses>
   );
 }
 
-async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
   const files = ["call-skeletons.json", "ts-api.json", "rails-api.json"].map((f) =>
     path.join(OUTPUT_DIR, f),
   );

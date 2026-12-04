@@ -37,6 +37,9 @@ import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { spliceHelperSkeletons, type SkeletonArtifact, type SkeletonRow } from "./report-arms.js";
 
+export const description =
+  "report matched pairs whose Rails body duck-types where the port uses instanceof";
+
 const DUCK_TESTS: ReadonlySet<string> = new Set(["ref:respond_to?", "ref:acts_like?"]);
 const DUCK_PORT_OF: ReadonlyMap<string, string> = new Map([
   ["ref:respond_to?", "ref:rbObjRespondTo"],
@@ -231,7 +234,7 @@ export function renderReport(rows: readonly SkeletonRow[], compared: number): st
   ].join("\n");
 }
 
-async function main(): Promise<number> {
+export async function main(_argv: string[] = []): Promise<number> {
   const file = path.join(OUTPUT_DIR, "call-skeletons.json");
   let artifact: SkeletonArtifact;
   try {

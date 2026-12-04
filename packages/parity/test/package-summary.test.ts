@@ -476,7 +476,7 @@ describe("package-summary", () => {
   });
 
   it("writes the summary file", async () => {
-    expect(await main(root)).toMatch(/3 packages, 6 tag sites, 4 files, 4 CLAUDE.md sections/);
+    expect(await main([], root)).toMatch(/3 packages, 6 tag sites, 4 files, 4 CLAUDE.md sections/);
     const out = JSON.parse(
       await fs.readFile(
         path.join(root, "packages/parity/lib/output/package-summary.json"),

@@ -94,6 +94,8 @@ import {
   thisTypedFunctionsByPackage,
 } from "./report-call-args.js";
 
+export const description = "gate the call-argument ratchet (--report groups, --write reseeds)";
+
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-arg-mismatches.json");
 const TS_API_PATH = path.join(OUTPUT_DIR, "ts-api.json");
 const AR_CLOSURE_PATH = path.join(OUTPUT_DIR, "ar-closure.json");
@@ -246,7 +248,7 @@ export function renderKey(k: CallArgKey): string {
   return `${k.package}  ${k.tsFile}  ${k.rubyName}  ${k.call}(${k.rubyArgs.join(", ")})`;
 }
 
-export async function main(write: boolean, scope: string | null = null): Promise<number> {
+export async function gate(write: boolean, scope: string | null = null): Promise<number> {
   const ledger = await loadLedgerScope();
   const fullArtifact = await loadArtifact();
   const mismatches = skipLedgered(fullArtifact.mismatches, ledger.pair);
@@ -380,20 +382,16 @@ async function reportMain(top: number): Promise<number> {
   return 0;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
-  if (path.resolve(self) !== invoked) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   if (argv.includes("--report")) {
     let top: number;
     try {
       top = parseTop(argv, 20);
     } catch (e) {
       console.error(`call-args report: ${(e as Error).message}`);
-      process.exit(2);
+      return 2;
     }
-    process.exit(await reportMain(top));
+    return await reportMain(top);
   }
   if (shouldRegenerate(argv, process.env)) {
     console.log("Regenerating output/call-arg-mismatches.json (compare.ts --calls)…");
@@ -404,13 +402,15 @@ async function runAsScript(): Promise<void> {
         `\ncall-args ratchet: could not regenerate the artifact: ${(e as Error).message}\n` +
           `Re-run with ${NO_REGEN_FLAG} to gate against the artifact already on disk.\n`,
       );
-      process.exit(2);
+      return 2;
     }
   } else if (await artifactIsStale(ARTIFACT_PATH)) {
     console.error(staleArtifactMessage("call-args ratchet", ARTIFACT_PATH));
-    process.exit(2);
+    return 2;
   }
-  process.exit(await main(argv.includes("--write"), scopeOf(argv)));
+  return await gate(argv.includes("--write"), scopeOf(argv));
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

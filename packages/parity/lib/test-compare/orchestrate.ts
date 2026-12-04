@@ -1,6 +1,6 @@
 #!/usr/bin/env -S npx tsx
 /**
- * In-process orchestrator for `pnpm parity:test` (driver: run.sh).
+ * In-process orchestrator for `pnpm parity:test`.
  *
  * The pipeline is a small dependency DAG:
  *
@@ -16,7 +16,7 @@
  * used to come from a whole extra fetch process is now just a
  * `testPathsManifest()` call.
  *
- * Args ("$@" forwarded by run.sh — `--package`, `--missing`, `--json`,
+ * Args (`--package`, `--missing`, `--json`,
  * `--incomplete`, `--gates`, `--check`, …) are passed straight through to
  * test-compare's main(); only `--cached` is consumed here.
  *
@@ -48,6 +48,8 @@ import {
   publishShared,
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
+
+export const description = "fetch, extract both sides and compare the Rails and TS test suites";
 
 const execFileAsync = promisify(execFile);
 
@@ -169,8 +171,7 @@ async function cacheHit(cached: boolean): Promise<boolean> {
   return false;
 }
 
-async function main(): Promise<void> {
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<void> {
   const cached = argv.includes("--cached") && !force;
   const forwardArgs = argv.filter((a) => a !== "--cached");
 
@@ -225,7 +226,9 @@ async function prune(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((err) => {
+    console.error(err instanceof Error ? (err.stack ?? err.message) : err);
+    process.exit(1);
+  });
+}

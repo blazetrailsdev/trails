@@ -30,6 +30,9 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 
+export const description =
+  "gate the floating, swallowed and constructor promise marks (--tighten narrows)";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_PATH = path.join(ROOT_DIR, "packages/parity/lib/promise-count-mark.json");
 

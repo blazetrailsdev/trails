@@ -20,6 +20,8 @@ import type { PairSeedRow, RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
 import { ledgerPath, testLedgerPath } from "../api-compare/bump-ledger.js";
 
+export const description = "file one story per unit a source bump touched";
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
 
@@ -70,7 +72,7 @@ function fileMap(c: Comparison, field: "expectedTsFile" | "conventionTsFile") {
   return m;
 }
 
-export async function main(args: readonly string[]): Promise<number> {
+export async function main(args: readonly string[] = []): Promise<number> {
   const [sourceName, from, to, fromTests, rfc, out] = [
     "source",
     "from",

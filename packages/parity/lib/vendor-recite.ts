@@ -7,6 +7,9 @@ import { promisify } from "node:util";
 
 import { activeVersion, SOURCES, versionDir } from "../../../vendor/sources.js";
 
+export const description =
+  "rewrite unversioned or stale vendor citations to each source's active version";
+
 const execFileAsync = promisify(execFile);
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -153,7 +156,7 @@ export async function trackedFiles(root: string): Promise<string[]> {
   return stdout.split("\0").filter(Boolean);
 }
 
-async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
   const check = argv.includes("--check");
   const unknown = argv.filter((a) => a !== "--check");
   if (unknown.length > 0) throw new Error(`unknown flag: ${unknown[0]}`);

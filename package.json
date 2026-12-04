@@ -148,7 +148,7 @@
     "test:compare": "pnpm parity:test",
     "test:assertions:ratchet": "pnpm parity:test:assertions",
     "test:stubs": "pnpm parity:test:stubs",
-    "vendor:fetch": "pnpm tsx vendor/fetch.ts",
+    "vendor:fetch": "parity vendor:fetch",
     "vendor:mirrors": "parity vendor:mirrors",
     "vendor:recite": "parity vendor:recite"
   },

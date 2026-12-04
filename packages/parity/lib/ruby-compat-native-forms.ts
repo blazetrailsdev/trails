@@ -9,6 +9,9 @@
 import ts from "typescript-6";
 import type { NativeRow } from "../../../eslint/ruby-compat-native-required.mjs";
 
+export const description =
+  "write eslint/ruby-compat-native-required.json from the @nativeForm tags";
+
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const INDEX = `${ROOT}packages/ruby-compat/lib/index.ts`;
 const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;

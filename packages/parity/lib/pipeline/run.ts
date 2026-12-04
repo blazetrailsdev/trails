@@ -24,10 +24,14 @@
  */
 
 import { readdirSync, mkdirSync, existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 import { buildGemfile } from "./schema/ruby/build-gemfile.js";
+
+export const description =
+  "run the schema/query dump pipeline on the Rails and trails sides and diff them";
 
 const FIXTURES_DIR = "packages/parity/lib/pipeline/fixtures";
 const GEMFILE = "packages/parity/lib/pipeline/schema/ruby/Gemfile";
@@ -94,10 +98,10 @@ function assertRepoRoot(): void {
   }
 }
 
-function parseArgs(): { type: ParityType; side: Side } {
+function parseArgs(argv: string[]): { type: ParityType; side: Side } {
   let type: ParityType = "schema";
   let side: Side = "all";
-  for (const arg of process.argv.slice(2)) {
+  for (const arg of argv) {
     const typeMatch = arg.match(/^--type=(.+)$/);
     const sideMatch = arg.match(/^--side=(.+)$/);
     if (typeMatch) {
@@ -302,9 +306,9 @@ async function runAllFixturesBestEffort(cfg: TypeConfig, label: "rails" | "trail
   });
 }
 
-async function main(): Promise<void> {
+export async function main(argv: string[] = []): Promise<void> {
   assertRepoRoot();
-  const { type, side } = parseArgs();
+  const { type, side } = parseArgs(argv);
   const cfg = parityTypeConfig(type);
 
   // Schema type keeps fail-fast within each side (its runners are expected to
@@ -331,7 +335,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err: unknown) => {
-  process.stderr.write(`parity run: ${err instanceof Error ? err.message : String(err)}\n`);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((err: unknown) => {
+    process.stderr.write(`parity run: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });
+}

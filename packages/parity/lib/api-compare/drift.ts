@@ -21,6 +21,8 @@ import type { ApiManifest } from "@blazetrails/parity/types";
 import { describeExtractorSkew, detectExtractorSkew } from "./extractor-skew.js";
 import { annotateAgainstTs, diffManifests } from "./version-diff.js";
 
+export const description = "cross-version Rails API drift report for a bump (--ref <tag>)";
+
 const execFileAsync = promisify(execFile);
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -272,8 +274,12 @@ function parseRef(argv: string[]): string {
   return argv[i + 1];
 }
 
+export async function main(argv: string[]): Promise<void> {
+  await runDrift(parseRef(argv));
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  runDrift(parseRef(process.argv.slice(2))).catch((err) => {
+  main(process.argv.slice(2)).catch((err) => {
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   });

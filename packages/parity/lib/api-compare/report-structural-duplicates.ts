@@ -14,9 +14,13 @@
  */
 import * as path from "path";
 import { readFile } from "fs/promises";
+import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { type Decl, type TsApi, declarations, runReport } from "./report-ruby-compat.js";
+
+export const description =
+  "report ruby-compat primitives re-implemented under another name (--report)";
 
 const TS_API_PATH = path.join(OUTPUT_DIR, "ts-api.json");
 
@@ -150,6 +154,12 @@ export function renderReport(api: TsApi, top: number): string {
   return lines.join("\n");
 }
 
-void runReport(import.meta.url, "structural duplicate report", async (top) =>
-  renderReport(JSON.parse(await readFile(TS_API_PATH, "utf8")) as TsApi, top),
-);
+export function main(argv: string[] = []): Promise<number> {
+  return runReport(argv, "structural duplicate report", async (top) =>
+    renderReport(JSON.parse(await readFile(TS_API_PATH, "utf8")) as TsApi, top),
+  );
+}
+
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

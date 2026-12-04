@@ -46,6 +46,9 @@ import {
 } from "./inlined-bodies.js";
 import { TAG } from "./inlined-from-tags.js";
 
+export const description =
+  "gate @inlinedFrom tags for staleness both ways (--fix rewrites citations)";
+
 /**
  * The packages whose missing-tag arm gates. Only-grow: a package joins in the
  * PR that converts its constructors, and none leaves to turn a red run green.
@@ -444,7 +447,8 @@ export function fixCitations(text: string, findings: readonly InlinedFromFinding
   );
 }
 
-async function main(fix: boolean): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const fix = argv.includes("--fix");
   const read = async (name: string) =>
     JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ApiManifest;
   const pairsPath = path.join(OUTPUT_DIR, INLINED_FROM_PAIRS_FILE);
@@ -493,7 +497,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  process.exit(await main(process.argv.includes("--fix")));
+  process.exit(await main(process.argv.slice(2)));
 }
 
 void runAsScript();

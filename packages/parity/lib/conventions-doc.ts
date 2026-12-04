@@ -19,6 +19,8 @@ import { fileURLToPath } from "url";
 import * as prettier from "prettier";
 import { explainConventions } from "./conventions.js";
 
+export const description = "generate (or --check) docs/ruby-ts-conventions.md from the live tables";
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DOC_PATH = path.join(ROOT_DIR, "docs", "ruby-ts-conventions.md");
 
@@ -27,8 +29,8 @@ async function render(): Promise<string> {
   return prettier.format(explainConventions(), { ...config, parser: "markdown" });
 }
 
-async function main(): Promise<void> {
-  const check = process.argv.slice(2).includes("--check");
+export async function main(argv: string[] = []): Promise<void> {
+  const check = argv.includes("--check");
   const expected = await render();
   const rel = path.relative(ROOT_DIR, DOC_PATH);
 
@@ -48,4 +50,6 @@ async function main(): Promise<void> {
   console.log(`Wrote ${rel}`);
 }
 
-void main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2));
+}

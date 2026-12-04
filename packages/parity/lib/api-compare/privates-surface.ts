@@ -42,6 +42,9 @@ import {
   type TaggedEntry,
 } from "./extra-surface.js";
 
+export const description =
+  "gate stale @noRailsEquivalent receipts in the privates lane of extra surface";
+
 export type PopulationKind = "modifier" | "internal" | "fileLocal" | "underscore";
 export type PrivateKind = "credited" | "visibility" | "moved" | "novel" | "allowed";
 
@@ -335,7 +338,7 @@ export function gatePrivatesStale(report: PrivatesReport): string | null {
   );
 }
 
-export async function main(argv: string[]): Promise<{ out: string; failure: string | null }> {
+export async function report(argv: string[]): Promise<{ out: string; failure: string | null }> {
   const args = parsePrivatesArgs(argv);
   if (args.help) return { out: HELP, failure: null };
   const read = async (file: string): Promise<ApiManifest> =>
@@ -349,24 +352,25 @@ export async function main(argv: string[]): Promise<{ out: string; failure: stri
   };
 }
 
+export async function main(argv: string[] = []): Promise<number> {
+  try {
+    const { out, failure } = await report(argv);
+    console.log(out);
+    if (failure === null) return 0;
+    console.error(failure);
+  } catch (error) {
+    const missing = (error as { code?: unknown } | null)?.code === "ENOENT";
+    console.error(
+      missing
+        ? `${(error as Error).message}\nRun \`pnpm parity:api\` first to generate the manifests.`
+        : error,
+    );
+  }
+  return 1;
+}
+
 const host = (globalThis as { process?: { argv?: string[]; exitCode?: number } }).process;
 const argv = host?.argv;
 if (argv !== undefined && path.basename(argv[1] ?? "") === "privates-surface.ts") {
-  void main(argv.slice(2)).then(
-    ({ out, failure }) => {
-      console.log(out);
-      if (failure === null) return;
-      console.error(failure);
-      if (host !== undefined) host.exitCode = 1;
-    },
-    (error: unknown) => {
-      const missing = (error as { code?: unknown } | null)?.code === "ENOENT";
-      console.error(
-        missing
-          ? `${(error as Error).message}\nRun \`pnpm parity:api\` first to generate the manifests.`
-          : error,
-      );
-      if (host !== undefined) host.exitCode = 1;
-    },
-  );
+  if (host !== undefined) host.exitCode = await main(argv.slice(2));
 }

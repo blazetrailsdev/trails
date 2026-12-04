@@ -44,6 +44,8 @@ import {
 } from "./body-pins.js";
 import { loadLedgered, partitionLedgered } from "./bump-ledger.js";
 
+export const description = "gate the source-hash body pins against the current Rails and TS bodies";
+
 /**
  * The `@inlinedFrom <Mod>#<method> <citation>` tags in every package other
  * than `scope`: a pin those credit is seen only by an unscoped compare.
@@ -73,7 +75,8 @@ export async function inlinedFromOutside(
   return tags;
 }
 
-async function main(scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const scope = scopeOf(argv);
   const artifact = await loadArtifact();
   const pins = inScope(await loadManifest(), scope);
 
@@ -178,7 +181,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  const code = await main(scopeOf(process.argv.slice(2)));
+  const code = await main(process.argv.slice(2));
   process.exit(code);
 }
 

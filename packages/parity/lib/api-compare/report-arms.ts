@@ -20,6 +20,8 @@ import type { CallSkeleton } from "./compare.js";
 
 import { parseTop, section, tally } from "./lint-call-mismatches.js";
 
+export const description = "report arm-parity rows off the skeleton artifact (--report, --sample)";
+
 export { parseTop };
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-skeletons.json");
@@ -628,17 +630,13 @@ export function parseFilter(argv: readonly string[]): ArmRowFilter {
   return filter;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
-  if (path.resolve(self) !== invoked) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   let filter: ArmRowFilter;
   try {
     filter = parseFilter(argv);
   } catch (e) {
     console.error(`call-skeleton arms: ${(e as Error).message}`);
-    process.exit(2);
+    return 2;
   }
   const sampleArg = argv.find((a) => a.startsWith("--sample="));
   if (sampleArg !== undefined) {
@@ -647,9 +645,9 @@ async function runAsScript(): Promise<void> {
     const seed = seedArg === undefined ? 0 : Number(seedArg.slice("--seed=".length));
     if (!Number.isInteger(size) || size <= 0 || !Number.isInteger(seed)) {
       console.error("call-skeleton arms sample: --sample=N and --seed=S take integers.");
-      process.exit(2);
+      return 2;
     }
-    process.exit(await sampleMain(size, seed, filter));
+    return await sampleMain(size, seed, filter);
   }
   if (!argv.includes("--report")) {
     console.error(
@@ -658,16 +656,18 @@ async function runAsScript(): Promise<void> {
         "and `--token=<arm>` " +
         "(RFC 0113 Phase 1 is advisory).",
     );
-    process.exit(2);
+    return 2;
   }
   let top: number;
   try {
     top = parseTop(argv, 20);
   } catch (e) {
     console.error(`call-skeleton arms report: ${(e as Error).message}`);
-    process.exit(2);
+    return 2;
   }
-  process.exit(await reportMain(top, filter));
+  return await reportMain(top, filter);
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}
