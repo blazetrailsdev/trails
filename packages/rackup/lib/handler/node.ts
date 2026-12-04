@@ -70,6 +70,9 @@ export interface Options {
 /** @noRailsEquivalent PERMANENT */
 const unhijacked = new Set<HttpSocket>();
 
+/** @noRailsEquivalent PERMANENT */
+let checkIn: (() => void) | null = null;
+
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
   /** @noRailsEquivalent PERMANENT */
@@ -113,6 +116,7 @@ class _ThreadPool {
           try {
             await work();
           } finally {
+            checkIn?.();
             const thread = Thread.current();
             for (const key of thread.keys()) thread.set(key, null);
           }
@@ -227,16 +231,25 @@ export class Node {
         const { workerCheckInterval } = (rbForkPayload() ?? {}) as { workerCheckInterval?: number };
         if (workerCheckInterval != null) {
           const [, io] = rbForkedPipe(0);
-          new Thread(async () => {
-            for (;;) {
-              try {
-                io.write(`p${Process.pid}\n`);
-              } catch (error) {
-                if (error instanceof IOError) break;
-                throw error;
+          let last = Process.clockGettime(Process.CLOCK_MONOTONIC);
+          const ping = (): boolean => {
+            last = Process.clockGettime(Process.CLOCK_MONOTONIC);
+            try {
+              io.write(`p${Process.pid}\n`);
+            } catch (error) {
+              if (error instanceof IOError) {
+                checkIn = null;
+                return false;
               }
-              await rbFSleep(workerCheckInterval);
+              throw error;
             }
+            return true;
+          };
+          checkIn = () => {
+            if (Process.clockGettime(Process.CLOCK_MONOTONIC) - last >= workerCheckInterval) ping();
+          };
+          new Thread(async () => {
+            while (ping()) await rbFSleep(workerCheckInterval);
           });
         }
         resolve(server);

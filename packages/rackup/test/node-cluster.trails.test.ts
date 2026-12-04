@@ -51,6 +51,20 @@ describe("Node.run with workers", () => {
     await exited;
   }, 30_000);
 
+  it("keeps a worker that is still serving requests past one event-loop turn longer than worker_timeout", async () => {
+    const { child, port, exited, output } = await boot({ BUSY: "1" });
+
+    const bodies = await Promise.all(
+      Array.from({ length: 6 }, async () => (await fetch(`http://127.0.0.1:${port}/`)).text()),
+    );
+    expect(bodies).toEqual(Array(6).fill("ts"));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(output()).not.toContain("failed to check in");
+
+    child.kill("SIGTERM");
+    await exited;
+  }, 30_000);
+
   it("removes rackup's pid file when the exec'd master stops", async () => {
     const pidfile = join(mkdtempSync(join(tmpdir(), "rackup-pid-")), "server.pid");
     const { child, exited } = await boot({ PIDFILE: pidfile });
