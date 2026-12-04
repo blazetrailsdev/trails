@@ -3,6 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat";
 
 import { DocumentFragment } from "../../lib/html5/document-fragment.js";
 import { HTML5 } from "../../lib/index.js";
+import { Gumbo } from "../../lib/gumbo.js";
 
 function buffer(): string {
   return `<html>
@@ -30,6 +31,34 @@ function attributes(element: { attributeNodes: { nodeName: string; value: string
 }
 
 describe("TestHtml5Nokogumbo", () => {
+  it("max attributes", () => {
+    const html = '<div id="i" class="c" title="t"><img src="s" alt="a"></div>';
+
+    expect(() => HTML5.parse(html, null, null, { maxAttributes: 2 })).toThrow(ArgumentError);
+    expect(() => HTML5.parse(html, null, null, { maxAttributes: 1 })).toThrow(ArgumentError);
+    expect(() => HTML5.parse(html, null, null, { maxAttributes: 0 })).toThrow(ArgumentError);
+
+    const doc = HTML5.parse(html, null, null, { maxAttributes: -1 });
+    expect(attributes(doc.atCss("div")!)).toEqual({ id: "i", class: "c", title: "t" });
+    expect(attributes(doc.atCss("img")!)).toEqual({ src: "s", alt: "a" });
+  });
+
+  it("default max depth parse", () => {
+    const depth = Gumbo.DEFAULT_MAX_TREE_DEPTH + 1;
+    expect(() => HTML5.parse("<!DOCTYPE html><html><body>" + "<div>".repeat(depth - 2))).toThrow(
+      ArgumentError,
+    );
+  });
+
+  it("max depth parse", () => {
+    const depth = 10;
+    const html = "<!DOCTYPE html><html><body>" + "<div>".repeat(depth - 2);
+    expect(() => HTML5.parse(html, null, null, { maxTreeDepth: depth - 1 })).toThrow(ArgumentError);
+
+    expect(HTML5.parse(html, null, null, { maxTreeDepth: depth })).toBeTruthy();
+    expect(HTML5.parse(html, null, null, { maxTreeDepth: -1 })).toBeTruthy();
+  });
+
   it("fragment max attributes", () => {
     const html = '<div id="i" class="c" title="t"><img src="s" alt="a"></div>';
 

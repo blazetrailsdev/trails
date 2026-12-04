@@ -109,18 +109,25 @@ export class Document extends Node {
     options = { ...options };
     const string = HTML5.readAndEncode(stringOrIo, encoding);
 
-    options.maxAttributes ??= Gumbo.DEFAULT_MAX_ATTRIBUTES;
-    if (options.maxErrors == null) {
+    if (options.maxAttributes == null || options.maxAttributes === false) {
+      options.maxAttributes = Gumbo.DEFAULT_MAX_ATTRIBUTES;
+    }
+    if (options.maxErrors == null || options.maxErrors === false) {
       const maxParseErrors = options.maxParseErrors;
       delete options.maxParseErrors;
-      options.maxErrors = maxParseErrors ?? Gumbo.DEFAULT_MAX_ERRORS;
+      options.maxErrors =
+        maxParseErrors == null || maxParseErrors === false
+          ? Gumbo.DEFAULT_MAX_ERRORS
+          : maxParseErrors;
     }
-    options.maxTreeDepth ??= Gumbo.DEFAULT_MAX_TREE_DEPTH;
+    if (options.maxTreeDepth == null || options.maxTreeDepth === false) {
+      options.maxTreeDepth = Gumbo.DEFAULT_MAX_TREE_DEPTH;
+    }
 
     const noscriptContentAsText =
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false;
 
-    const doc = Gumbo.parse(string, url, this, options);
+    const doc = Gumbo.parse(string, url, this, options as Parameters<typeof Gumbo.parse>[3]);
     doc.encoding = "UTF-8";
     doc.parseNoscriptContentAsText = noscriptContentAsText;
     return doc;
@@ -196,8 +203,10 @@ export class Document extends Node {
   }
 }
 
-/** @internal */
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 let _wrappedCDocument: Parse5Document | null = null;
 
 /** @internal */

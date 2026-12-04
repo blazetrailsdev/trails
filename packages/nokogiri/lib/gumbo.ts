@@ -39,20 +39,22 @@ export function parse(
   url: string | null,
   klass: typeof Document,
   options: {
-    maxAttributes?: number;
-    maxErrors?: number;
-    maxTreeDepth?: number;
-    parseNoscriptContentAsText?: boolean;
-  } = {},
+    maxAttributes: number;
+    maxErrors: number;
+    maxTreeDepth: number;
+    parseNoscriptContentAsText?: unknown;
+  },
 ): Document {
-  const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
+  const maxErrors = options.maxErrors;
   const rerrors: SyntaxError[] = [];
   const output = Parser.parse<DefaultTreeAdapterMap>(input, {
-    scriptingEnabled: options.parseNoscriptContentAsText === true,
+    scriptingEnabled:
+      options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => {
       if (maxErrors < 0 || rerrors.length < maxErrors) {
         const { startLine: line, startCol: column } = err;
         rerrors.push(
+          /** @missingRailsCall gumbo_caret_diagnostic_to_string — CONVERGEABLE nokogiri-gumbo-caret-diagnostic-messages */
           Object.assign(new SyntaxError(err.code), {
             domain: 1,
             code: 1,
@@ -60,12 +62,31 @@ export function parse(
             file: url,
             line,
             str1: err.code,
+            str2: null,
+            str3: null,
+            int1: 0,
             column,
           }),
         );
       }
     },
   });
+  const maxAttributes = options.maxAttributes;
+  const maxTreeDepth = options.maxTreeDepth;
+  const stack: [DefaultTreeAdapterMap["parentNode"], number][] = [[output, 0]];
+  while (stack.length > 0) {
+    const [node, depth] = stack.pop()!;
+    for (const child of defaultTreeAdapter.getChildNodes(node)) {
+      if (!defaultTreeAdapter.isElementNode(child)) continue;
+      if (maxAttributes >= 0 && child.attrs.length > maxAttributes) {
+        throw new ArgumentError("Attributes per element limit exceeded");
+      }
+      if (maxTreeDepth >= 0 && depth + 1 > maxTreeDepth) {
+        throw new ArgumentError("Document tree depth limit exceeded");
+      }
+      stack.push(["content" in child ? child.content : child, depth + 1]);
+    }
+  }
   const rdoc = nokoXmlDocumentWrap(klass, output);
 
   rdoc.url = url;
@@ -86,7 +107,7 @@ export function fragment(
     maxAttributes?: number;
     maxErrors?: number;
     maxTreeDepth?: number;
-    parseNoscriptContentAsText?: boolean;
+    parseNoscriptContentAsText?: unknown;
   } = {},
 ): void {
   let ctxTag: string;
@@ -184,7 +205,8 @@ export function fragment(
   const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
   const rerrors: SyntaxError[] = [];
   const parser = Parser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
-    scriptingEnabled: options.parseNoscriptContentAsText === true,
+    scriptingEnabled:
+      options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => {
       if (maxErrors < 0 || rerrors.length < maxErrors) {
         const { startLine: line, startCol: column } = err;
@@ -203,7 +225,7 @@ export function fragment(
   if (
     ctxNs === html.NS.HTML &&
     ctxTag.toLowerCase() === "noscript" &&
-    options.parseNoscriptContentAsText !== true
+    (options.parseNoscriptContentAsText == null || options.parseNoscriptContentAsText === false)
   ) {
     parser.tokenizer.state = TokenizerMode.DATA;
   }
