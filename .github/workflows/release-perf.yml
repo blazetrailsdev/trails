@@ -1,8 +1,3 @@
-# Release perf check (RFC 0271): the candidate against the last release, paired.
-# alloc: bytes per request on a hosted runner, ABBA, fails past the calibrated threshold.
-# rig: CPU per request and latency on the bench instance (scripts/bench/conduit/rig.sh), only
-# where the operator has set the PERF_RIG_NAME variable and the rig secrets.
-# Thresholds and their A/A calibration: scripts/bench/conduit/README.md, "Paired runs and the release check".
 name: Release perf
 
 on:
@@ -99,7 +94,6 @@ jobs:
             bash "$app/build.sh"
             echo "APP_$side=$PWD/$app" >> "$GITHUB_ENV"
           done
-      # ABBA: a drift across the job's lifetime lands on both sides.
       - name: Alloc pass, old and new
         run: |
           for run in r1-old r1-new r2-new r2-old; do

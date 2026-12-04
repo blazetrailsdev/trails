@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# The release check's CPU and latency half (RFC 0271): starts the stopped bench instance, runs
-# paired.sh there for OLD_REF against NEW_REF, copies the results back, and stops the instance on
-# every exit path, failure included.
-#
-#   RIG_NAME=<instance Name tag> RIG_KEY=~/.ssh/<key> OLD_REF=v0.1.0-alpha0.7 NEW_REF=main \
-#     OUT=/tmp/rig bash scripts/bench/conduit/rig.sh
-#
-# The instance is found by its Name tag at run time; no account, instance or address is kept here.
-# It must already hold the challenge checkout (with seed/make-seed.sh run), k6, node and two trails
-# clones, ~/trails-old and ~/trails-new.
 set -euo pipefail
 RIG_NAME="${RIG_NAME:?set RIG_NAME to the bench instance Name tag}"
 RIG_KEY="${RIG_KEY:?set RIG_KEY to the ssh key for the bench instance}"

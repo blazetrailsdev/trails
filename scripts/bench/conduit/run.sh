@@ -22,7 +22,6 @@ PORT="${PORT:-3000}"
 PASS="${PASS:-plain}"
 BASE_URL="http://127.0.0.1:$PORT"
 SERVER_CPU="${SERVER_CPU:-0}"
-# k6 never shares a physical core with the server: its hyperthread siblings stay idle.
 SIBLINGS="$(cat "/sys/devices/system/cpu/cpu$SERVER_CPU/topology/thread_siblings_list" 2>/dev/null || echo "$SERVER_CPU")"
 K6_CPUS="${K6_CPUS:-$(node -e '
   const [all, sib] = process.argv.slice(1).map((l) => l.split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }));
@@ -148,7 +147,6 @@ taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
 after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat memory.peak)"
-# The largest process in the unit is the server; its smaps_rollup splits anonymous from file-backed RSS.
 if [ "$USE_SYSTEMD" = 1 ]; then
   for p in $(cgroup_stat cgroup.procs); do echo "$(awk '/^VmRSS/{print $2}' "/proc/$p/status" 2>/dev/null || echo 0) $p"; done |
     sort -n | tail -1 | awk '{print $2}' | xargs -I{} cat /proc/{}/smaps_rollup >"$OUT/smaps_rollup" 2>/dev/null || true

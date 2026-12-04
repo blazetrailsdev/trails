@@ -1,11 +1,7 @@
-// Folds paired.sh's rounds (or alloc-check's single pair) into per-metric paired differences.
-// A difference is (new - old) / old per round; the mean across rounds is judged against a threshold.
-// Thresholds come from the A/A calibration in README.md ("Paired runs and the release check").
 import { readFile, readdir } from "node:fs/promises";
 
 const out = process.argv[2];
 const env = (k, d) => (process.env[k] === undefined ? d : Number(process.env[k]));
-// A metric over its fail threshold fails the check; one over its warn threshold only warns.
 const METRICS = {
   cpu_us_per_req: { fail: env("MAX_CPU_PCT", 4) },
   alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", 3) },
