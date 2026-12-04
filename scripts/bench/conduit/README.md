@@ -121,3 +121,30 @@ the profiler's `ITIMER_PROF` running (`setitimer(2)`: "timers are preserved acro
 new image's default `SIGPROF` action terminates it before V8 installs its handler. So the cost is
 attributed by switching the policy, not by a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
 while still serving: `cluster-worker-heartbeat-starves-under-saturation`.
+
+## The bench rig (`rig/`, `rig.sh`)
+
+`rig/` is a Terraform stack for the bench instance: one c7i.4xlarge (eight physical cores) on
+Ubuntu 24.04, a 40 GB gp3 root volume, IMDSv2, and a security group that admits ssh from one CIDR.
+Its first boot installs k6, builds Ruby and the challenge's Rails submission, makes the seed, and
+clones and builds trails twice, as `~/trails-old` and `~/trails-new`; `~/setup.done` marks the end.
+
+```bash
+cd scripts/bench/conduit/rig
+terraform init
+terraform apply -var key_name=<your EC2 key pair> -var ssh_cidr=<your address>/32   # -var spot=true for spot
+aws ec2 stop-instances --instance-ids "$(terraform state show -json aws_instance.bench | jq -r .values.id)"
+```
+
+State stays local and is ignored by git: it holds account and instance ids, and the repo is public.
+`-var spot=true` makes a persistent spot instance that stops on interruption. To adopt an instance
+built by hand, `terraform import` it and its security group; the image and user data are ignored
+after creation, so the plan should show no changes beyond tags.
+
+`rig.sh` starts the stopped instance by its Name tag, runs `paired.sh` there and stops it on every
+exit path:
+
+```bash
+RIG_NAME=tdsc-bench RIG_KEY=~/.ssh/<key> OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig \
+  bash scripts/bench/conduit/rig.sh
+```
