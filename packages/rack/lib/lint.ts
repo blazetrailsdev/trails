@@ -18,7 +18,7 @@ import {
   eachPair,
   hasKey,
   hashAref,
-  keys,
+  hashAset,
   rbToHashType,
 } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -223,7 +223,7 @@ export class Wrapper {
 
     const hijackProc = this.checkHijackResponse(this.headers, this.env);
     if (hijackProc != null) {
-      this.headers[RACK_HIJACK] = hijackProc;
+      hashAset(this.headers, RACK_HIJACK, hijackProc);
     }
 
     this.checkContentTypeHeader(this.status, this.headers);
@@ -601,24 +601,22 @@ export class Wrapper {
   }
 
   checkContentTypeHeader(status: number, headers: RackHeaders): void {
-    for (const key of keys(headers)) {
+    eachPair<unknown>(headers, (key) => {
       if (key === "content-type") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-type header found in ${status} response, not allowed`);
         }
-        return;
       }
-    }
+    });
   }
 
   checkContentLengthHeader(status: number, headers: RackHeaders): void {
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headers may be a Hash, which eachPair dispatches on
-    eachPair(headers as Record<string, any>, (key, value) => {
+    eachPair<unknown>(headers, (key, value) => {
       if (key === "content-length") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-length header found in ${status} response, not allowed`);
         }
-        this._contentLength = value;
+        this._contentLength = value as string | null;
       }
     });
   }
