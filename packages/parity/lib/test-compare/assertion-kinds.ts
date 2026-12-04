@@ -37,6 +37,7 @@ export type CanonicalKind =
   | "kindOf"
   | "respondTo"
   | "hasKey"
+  | "notHasKey"
   | "notRespondTo"
   | "operator"
   | "length"
@@ -67,6 +68,8 @@ const NEGATION: Partial<Record<CanonicalKind, CanonicalKind>> = {
   notEmpty: "empty",
   includes: "excludes",
   excludes: "includes",
+  hasKey: "notHasKey",
+  notHasKey: "hasKey",
   match: "noMatch",
   noMatch: "match",
   same: "notSame",
@@ -242,6 +245,7 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_be_kind_of: "kindOf",
   expect_to_respond_to: "respondTo",
   expect_to_have_key: "hasKey",
+  expect_not_to_have_key: "notHasKey",
   expect_not_to_respond_to: "notRespondTo",
 };
 

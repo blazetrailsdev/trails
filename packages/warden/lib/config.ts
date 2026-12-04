@@ -1,14 +1,12 @@
-import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Warden } from "./namespaces.js";
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export interface Config {
-  /** @noRailsEquivalent PERMANENT */
   failureApp: unknown;
-  /** @noRailsEquivalent PERMANENT */
   defaultScope: unknown;
-  /** @noRailsEquivalent PERMANENT */
   intercept401: unknown;
 }
 
@@ -62,12 +60,13 @@ export class Config extends Hash<string, unknown> {
     const last = strategies.at(-1);
     const opts = (
       last != null && typeof last === "object" && !Array.isArray(last) ? strategies.pop() : {}
-    ) as Record<string, unknown>;
-    const hash = this.get("defaultStrategies") as Record<string, unknown[]>;
-    const scope = (opts.scope != null && opts.scope !== false ? opts.scope : "_all") as string;
+    ) as object;
+    const hash = this.get("defaultStrategies") as object;
+    const optsScope = hashAref(opts, "scope");
+    const scope = optsScope != null && optsScope !== false ? optsScope : "_all";
 
-    if (strategies.length !== 0) hash[scope] = strategies.flat(Infinity);
-    return hash[scope] ?? hash._all ?? [];
+    if (strategies.length !== 0) hashAset(hash, scope, strategies.flat(Infinity));
+    return (hashAref(hash, scope) ?? hashAref(hash, "_all") ?? []) as unknown[];
   }
 
   scopeDefaults(scope: string, opts: Record<string, unknown> = {}): Record<string, unknown> {
@@ -76,12 +75,12 @@ export class Config extends Hash<string, unknown> {
       this.defaultStrategies(strategies, { scope });
     }
 
-    const scopeDefaults = this.get("scopeDefaults") as Record<string, Record<string, unknown>>;
-    if (Object.keys(opts).length === 0) {
-      return scopeDefaults[scope] ?? {};
+    const scopeDefaults = this.get("scopeDefaults") as object;
+    if (isEmpty(opts)) {
+      return (hashAref(scopeDefaults, scope) ?? {}) as Record<string, unknown>;
     } else {
-      scopeDefaults[scope] ??= {};
-      return Object.assign(scopeDefaults[scope], opts);
+      if (hashAref(scopeDefaults, scope) == null) hashAset(scopeDefaults, scope, {});
+      return Object.assign(hashAref(scopeDefaults, scope) as Record<string, unknown>, opts);
     }
   }
 

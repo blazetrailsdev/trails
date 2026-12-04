@@ -1,5 +1,6 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Warden } from "./namespaces.js";
 
 type Callback = (...args: never[]) => unknown;
@@ -12,7 +13,6 @@ type Registrar = (
   block?: Callback,
 ) => Filter[];
 
-/** @noRailsEquivalent PERMANENT */
 export interface HooksHost {
   /** @internal */
   __afterSetUser?: Filter[];
@@ -79,7 +79,7 @@ export const Hooks = {
     else if (typeof method === "function") [method, block] = ["push", method];
     options ??= {};
     method ??= "push";
-    if (!block) throw new Warden.BlockNotGiven!();
+    if (!block) throw new (constGet(Hooks, "BlockNotGiven") as new () => Error)();
 
     if ("only" in options) {
       options.event = hashDelete(options, "only");
@@ -136,7 +136,7 @@ export const Hooks = {
     else if (typeof method === "function") [method, block] = ["push", method];
     options ??= {};
     method ??= "push";
-    if (!block) throw new Warden.BlockNotGiven!();
+    if (!block) throw new (constGet(Hooks, "BlockNotGiven") as new () => Error)();
     const list = this._beforeFailure();
     if (method === "unshift") list.unshift([block, options]);
     else list.push([block, options]);
@@ -159,7 +159,7 @@ export const Hooks = {
     else if (typeof method === "function") [method, block] = ["push", method];
     options ??= {};
     method ??= "push";
-    if (!block) throw new Warden.BlockNotGiven!();
+    if (!block) throw new (constGet(Hooks, "BlockNotGiven") as new () => Error)();
     const list = this._afterFailedFetch();
     if (method === "unshift") list.unshift([block, options]);
     else list.push([block, options]);
@@ -182,7 +182,7 @@ export const Hooks = {
     else if (typeof method === "function") [method, block] = ["push", method];
     options ??= {};
     method ??= "push";
-    if (!block) throw new Warden.BlockNotGiven!();
+    if (!block) throw new (constGet(Hooks, "BlockNotGiven") as new () => Error)();
     const list = this._beforeLogout();
     if (method === "unshift") list.unshift([block, options]);
     else list.push([block, options]);
@@ -205,7 +205,7 @@ export const Hooks = {
     else if (typeof method === "function") [method, block] = ["push", method];
     options ??= {};
     method ??= "push";
-    if (!block) throw new Warden.BlockNotGiven!();
+    if (!block) throw new (constGet(Hooks, "BlockNotGiven") as new () => Error)();
     const list = this._onRequest();
     if (method === "unshift") list.unshift([block, options]);
     else list.push([block, options]);
@@ -216,13 +216,11 @@ export const Hooks = {
     return Object.hasOwn(this, "__onRequest") ? this.__onRequest! : (this.__onRequest = []);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependAfterSetUser(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.afterSetUser(options ?? {}, "unshift", block);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependAfterAuthentication(
     this: HooksHost,
     options?: Options | Callback,
@@ -232,25 +230,21 @@ export const Hooks = {
     return this.afterAuthentication(options ?? {}, "unshift", block);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependAfterFetch(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.afterFetch(options ?? {}, "unshift", block);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependOnRequest(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.onRequest(options ?? {}, "unshift", block);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependBeforeFailure(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.beforeFailure(options ?? {}, "unshift", block);
   },
 
-  /** @noRailsEquivalent PERMANENT */
   prependBeforeLogout(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.beforeLogout(options ?? {}, "unshift", block);

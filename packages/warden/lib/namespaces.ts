@@ -3,7 +3,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 /** @noRailsEquivalent PERMANENT */
 export interface WardenNamespace extends Record<string, unknown> {
   name: string;
-  BlockNotGiven?: new () => Error;
   Strategies?: unknown;
   Manager?: {
     serializeIntoSession(...args: unknown[]): unknown;

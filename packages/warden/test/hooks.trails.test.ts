@@ -37,3 +37,10 @@ describe("Warden::Hooks", () => {
     expect(child._beforeLogout()).toEqual([]);
   });
 });
+
+describe("Warden::Hooks without a block", () => {
+  it("raises NameError for the undefined BlockNotGiven", () => {
+    const h = Object.assign({}, Hooks) as HooksHost & typeof Hooks;
+    expect(() => h.beforeFailure({})).toThrow(/uninitialized constant .*BlockNotGiven/);
+  });
+});

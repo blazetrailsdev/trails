@@ -51,6 +51,11 @@ describe("normalizeRailsKind", () => {
     expect(normalizeRailsKind("assert_edge")).toBe("match");
   });
 
+  it("pairs have_key with its negation on both sides", () => {
+    expect(normalizeRailsKind("expect_not_to_have_key")).toBe("notHasKey");
+    expect(normalizeTrailsKind("not:toHaveKey")).toBe("notHasKey");
+  });
+
   it("maps RSpec expectation chains by matcher", () => {
     const mapped = Object.fromEntries(
       [

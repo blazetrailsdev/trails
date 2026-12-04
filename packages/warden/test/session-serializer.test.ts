@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { MockRequest } from "@blazetrails/rack";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionSerializer } from "../lib/session-serializer.js";
@@ -47,7 +48,7 @@ describe("Warden::SessionSerializer", () => {
     expect(env["rack.session"]).toHaveKey("warden.user.default.key");
     vi.spyOn(session, "deserialize").mockReturnValue(null);
     session.fetch("default");
-    expect(env["rack.session"]).not.toHaveProperty(["warden.user.default.key"]);
+    expect(env["rack.session"]).not.toHaveKey("warden.user.default.key");
   });
 
   it("should support a nil session store", () => {
