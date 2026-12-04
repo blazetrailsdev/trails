@@ -11,7 +11,7 @@
  */
 
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
-import { fetch, type Block, update } from "@blazetrails/ruby-compat/hash";
+import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -346,7 +346,8 @@ export class CookieJar implements Iterable<[string, string | null]> {
 
   write(response: CookieResponse): void {
     for (const [name, value] of this._setCookies) {
-      if (this._upgradedCookies.has(name) && this.request.sessionOptions?.skip) continue;
+      if (this._upgradedCookies.has(name) && hashAref(this.request.sessionOptions!, "skip"))
+        continue;
 
       if (this.isWriteCookie(value)) {
         response.setCookie(name, value);
