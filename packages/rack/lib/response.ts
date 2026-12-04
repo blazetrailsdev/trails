@@ -201,6 +201,7 @@ export abstract class Helpers {
     this.setHeader(ETAG, value);
   }
 
+  /** @internal */
   bufferedBodyBang(): boolean {
     if (this._buffered === null) {
       if (Array.isArray(this._body)) {
@@ -227,6 +228,7 @@ export abstract class Helpers {
     return this._buffered;
   }
 
+  /** @internal */
   append(chunk: string | Uint8Array): string | Uint8Array {
     this._body.push(chunk);
     if (this.length !== null) {

@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -88,8 +89,8 @@ export class Rack {
     resp = rbFArray(resp) as RackResponse;
 
     assertEqual(200, resp[0]);
-    assertMatch("text/html", resp[1]["content-type"]);
-    assertMatch("charset=utf-8", resp[1]["content-type"]);
+    assertMatch("text/html", hashAref(resp[1], "content-type") as string);
+    assertMatch("charset=utf-8", hashAref(resp[1], "content-type") as string);
     assert(/Trails version:/.test(await this.extractBody(resp)));
   }
 }
