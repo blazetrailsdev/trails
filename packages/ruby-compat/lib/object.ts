@@ -1,6 +1,6 @@
 import { classModule } from "./class-module.js";
 import { LocalJumpError } from "./local-jump-error.js";
-import { classpaths, rbClassPath, isModuleObject } from "./classpath.js";
+import { classpaths, rbClassPath, isModuleObject, TopLevel } from "./classpath.js";
 import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
@@ -31,6 +31,8 @@ import {
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
 import { env } from "./process-adapter.js";
+
+export { TopLevel, type TopLevelConstants, type ConstantTable } from "./classpath.js";
 
 type Klass = abstract new (...args: never) => unknown;
 
@@ -172,9 +174,6 @@ export function rbSetClassPathString(
       : (under.name ?? rbAnyToS(under));
   classpaths.set(klass, { path: `${str}::${name}`, permanent });
 }
-
-export { TopLevel, type TopLevelConstants, type ConstantTable } from "./top-level.js";
-import { TopLevel } from "./top-level.js";
 
 Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
 
@@ -1301,7 +1300,7 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
     const method = _methodFor(recv, mid);
     if (method !== null) return method.apply(recv, args);
   }
-  return sendInternal(args.length, [mid, ...args], recv);
+  return sendInternal(args.length + 1, [mid, ...args], recv);
 }
 
 /**
@@ -1352,9 +1351,11 @@ function isComparable(recv: unknown): boolean {
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
 function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
-  const [vid, ...args] = argv;
+  const vid = argv[0];
   const name = rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
+  const args = argv.slice(1);
+  argc--;
   const mid = isSymbol(name) ? symbolToS(name) : name;
   const predicate = mid.endsWith("?") ? camelized(`is_${mid.slice(0, -1)}`) : mid;
   if (argc === 1) {
@@ -1643,7 +1644,7 @@ const _writerEntries = new Map<
  */
 export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): unknown {
   if (!rbObjRespondTo(recv, mid)) return undefined;
-  return sendInternal(args.length, [mid, ...args], recv);
+  return sendInternal(args.length + 1, [mid, ...args], recv);
 }
 
 /**
