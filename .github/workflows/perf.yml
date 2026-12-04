@@ -1,5 +1,5 @@
-# Daily request-path benchmark of examples/twelve-dollar-server (RFC 0241).
-# Runs the slim harness's plain pass from bench/run.sh against main HEAD and
+# Daily request-path benchmark of examples/conduit (RFC 0241).
+# Runs the slim harness's plain pass from scripts/bench/conduit/run.sh against main HEAD and
 # appends one JSON record to perf/history.jsonl on the perf-data branch.
 name: Perf
 
@@ -64,7 +64,7 @@ jobs:
       - if: steps.seed.outputs.cache-hit != 'true'
         run: bash challenge/seed/make-seed.sh
       - name: Bench
-        run: bash examples/twelve-dollar-server/bench/run.sh
+        run: bash scripts/bench/conduit/run.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
