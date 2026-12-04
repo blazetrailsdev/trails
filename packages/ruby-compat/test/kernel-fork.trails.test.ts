@@ -1,6 +1,7 @@
 import cluster from "node:cluster";
 import { describe, expect, it } from "vitest";
 import { getChildProcess } from "../lib/child-process-adapter.js";
+import { env } from "../lib/process-adapter.js";
 import { Errno, IO, Process, rbClusterFork, rbFFork } from "../lib/index.js";
 
 const entry = `${import.meta.dirname}/fixtures/fork-child.mjs`;
@@ -40,7 +41,9 @@ describe("Kernel#fork", () => {
     expect(status.termsig()).toEqual(9);
   });
 
-  it("has cluster workers accept on the inherited listening socket", async () => {
+  it.skipIf(
+    env.NODE_CLUSTER_SCHED_POLICY != null || cluster.schedulingPolicy === cluster.SCHED_NONE,
+  )("has cluster workers accept on the inherited listening socket", async () => {
     getChildProcess();
     expect(cluster.schedulingPolicy).not.toBe(cluster.SCHED_NONE);
     await new Promise<void>((resolve) => {
