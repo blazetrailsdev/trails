@@ -97,16 +97,27 @@ accepted every connection and passed it to the worker over IPC:
 | cluster, 1 worker, NONE | 0 us   | 1,433 us | 1,433 us |
 | single (same boot)      | –      | 1,428 us | 1,428 us |
 
-The Node child-process adapter now sets `SCHED_NONE` once, when it loads `node:cluster`, unless
+The Node child-process adapter now sets `SCHED_NONE` at its first cluster fork, unless
 `NODE_CLUSTER_SCHED_POLICY` is set, so workers accept on the shared listening socket, as a Ruby
 `fork` child accepts on the descriptor it inherited. `NODE_CLUSTER_SCHED_POLICY=rr` restores the
-hand-off. Four workers on four CPUs stayed balanced: 421–424 us per request each without
-keep-alive, 376–382 us with it.
+hand-off. Other child-process calls (`system`, `IO.popen`) leave `node:cluster` alone.
+
+Balance, four workers on four CPUs, 400 connections, CPU-seconds each worker used over the same hold
+(each run took ~16-17 s of wall time per CPU, so a starved worker would show near 0):
+
+| Run                         | Worker 1 | Worker 2 | Worker 3 | Worker 4 | Total req/s |
+| --------------------------- | -------- | -------- | -------- | -------- | ----------- |
+| `SCHED_NONE`, no keep-alive | 16.96 s  | 16.91 s  | 16.84 s  | 16.92 s  | 2,347       |
+| `SCHED_NONE`, keep-alive    | 15.13 s  | 15.24 s  | 15.05 s  | 15.26 s  | 2,606       |
+
+Every worker was saturated, which shows none was left idle; it does not rule out an uneven split
+of connections under a load that does not saturate them all.
 
 At 3,900 keep-alive sockets on one worker the master used 1 tick (10 ms) of CPU over about 45,000
 requests: heartbeats and IPC cost nothing measurable. So the 11 master CPU-seconds the story
 recorded under k6 come from connection churn reaching the round-robin hand-off, which is the cost
-removed here. A `--cpu-prof` of the master is not possible through `trails server`'s `exec`
-(the profiling timer kills the process), so the cost is attributed by switching the policy, not by
-a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
+removed here. A `--cpu-prof` of the master is not taken: `trails server` `exec`s the master, `execve(2)` keeps
+the profiler's `ITIMER_PROF` running (`setitimer(2)`: "timers are preserved across execve"), and the
+new image's default `SIGPROF` action terminates it before V8 installs its handler. So the cost is
+attributed by switching the policy, not by a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
 while still serving: `cluster-worker-heartbeat-starves-under-saturation`.
