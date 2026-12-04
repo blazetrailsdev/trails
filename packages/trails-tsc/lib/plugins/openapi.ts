@@ -588,7 +588,9 @@ function jbuilderShape(
     )
       .map((rel) => `${rel}.json.jbuilder`)
       .find((rel) => templates.has(rel));
-    return found && jbuilderShape(checker, program, found, prefixes, templates, depth + 1);
+    return found === undefined
+      ? undefined
+      : jbuilderShape(checker, program, found, prefixes, templates, depth + 1);
   };
   const extracted = (object: ts.Expression, keys: readonly ts.Expression[]): Shape | undefined => {
     const members = new Map<string, Shape>();
