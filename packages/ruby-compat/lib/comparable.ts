@@ -354,6 +354,7 @@ export function isBetween(this: Comparable, min: unknown, max: unknown): boolean
  * so a `nil` reaching the comparison is an `ArgumentError`, not a skipped
  * element.
  *
+ * @nativeForm `xs.length === 0 ? null : Math.max(...xs)` kinds=array elements=number enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Array#max` (`vendor/ruby/v3.3.11/array.c:5848`).
  */
 export function max<T>(ary: readonly T[], block?: (a: T, b: T) => number | null): T | null {
@@ -380,6 +381,7 @@ export function max<T>(ary: readonly T[], block?: (a: T, b: T) => number | null)
  * (`vendor/ruby/v3.3.11/array.c:5888`), with the same `CMP_OPTIMIZABLE` fast paths
  * omitted.
  *
+ * @nativeForm `xs.length === 0 ? null : Math.min(...xs)` kinds=array elements=number enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Array#min` (`vendor/ruby/v3.3.11/array.c:6016`).
  */
 export function min<T>(ary: readonly T[]): T | null {
