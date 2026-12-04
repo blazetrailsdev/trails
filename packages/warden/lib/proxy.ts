@@ -23,7 +23,7 @@ export interface Proxy extends Included<typeof Common>, CommonHost {}
 export class Proxy {
   static readonly ENV_WARDEN_ERRORS = "warden.errors";
   static readonly ENV_SESSION_OPTIONS = "rack.session.options";
-  static readonly Errors = Errors;
+  declare static Errors: typeof Errors;
 
   winningStrategy: Base | null = null;
   readonly env: Record<string, unknown>;
@@ -188,6 +188,7 @@ export class Proxy {
     return (rawSession[`warden.user.${scope}.session`] ??= {}) as Record<string, unknown>;
   }
 
+  /** @missingRailsName users — PERMANENT */
   logout(...scopes: string[]): void {
     let resetSession = false;
     if (scopes.length === 0) {
@@ -240,7 +241,10 @@ export class Proxy {
     return this.inspect(...args);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs set_user — PERMANENT
+   */
   private _performAuthentication(...args: unknown[]): [unknown, Options] {
     const [scope, opts] = this._retrieveScopeAndOpts(args);
     const user = this.user({ ...opts, scope });
@@ -320,6 +324,8 @@ export class Proxy {
 /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Proxy, Common);
+
+Proxy.Errors = Errors;
 
 Warden.Proxy = Proxy;
 Warden.UserNotSet = UserNotSet;
