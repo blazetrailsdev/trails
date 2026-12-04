@@ -173,11 +173,18 @@ export namespace JSON {
   }
 
   /**
+   * `JSON::JSONError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:141`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class JSONError extends StandardError {}
+
+  /**
    * `JSON::GeneratorError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:161`).
    *
    * @noRailsEquivalent PERMANENT
    */
-  export class GeneratorError extends StandardError {}
+  export class GeneratorError extends JSONError {}
 
   /**
    * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
@@ -187,23 +194,28 @@ export namespace JSON {
    */
   function generateJson(obj: unknown): string {
     if (obj instanceof Hash) obj = obj.toJSON();
-    if (Array.isArray(obj)) return `[${obj.map(generateJson).join(",")}]`;
-    if (typeof obj === "string") return globalJSON.stringify(obj);
-    if (obj == null) return "null";
-    if (typeof obj === "boolean" || typeof obj === "bigint") return String(obj);
-    if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
-      return String(obj);
-    }
-    if (typeof obj === "number" || obj instanceof Number) {
-      const tmp = toS(obj);
-      if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
-      return tmp;
-    }
-    if (Object.getPrototypeOf(obj) === Object.prototype) {
+    if (
+      obj !== null &&
+      typeof obj === "object" &&
+      Object.getPrototypeOf(obj) === Object.prototype
+    ) {
       const members = Object.entries(obj).map(
         ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val)}`,
       );
       return `{${members.join(",")}}`;
+    }
+    if (Array.isArray(obj)) return `[${obj.map(generateJson).join(",")}]`;
+    if (typeof obj === "string") return globalJSON.stringify(obj);
+    if (obj == null) return "null";
+    if (typeof obj === "boolean") return String(obj);
+    if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
+      return String(obj);
+    }
+    if (typeof obj === "bigint") return String(obj);
+    if (typeof obj === "number" || obj instanceof Number) {
+      const tmp = toS(obj);
+      if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
+      return tmp;
     }
     return globalJSON.stringify(obj) ?? "null";
   }
@@ -224,4 +236,5 @@ export namespace JSON {
   }
 }
 
+classpaths.set(JSON.JSONError, { path: "JSON::JSONError", permanent: true });
 classpaths.set(JSON.GeneratorError, { path: "JSON::GeneratorError", permanent: true });
