@@ -395,3 +395,14 @@ raises `SQLite3::ReadOnlyException` before `drop` runs. Rails 8.0.5.1 fails the
 test the same way as a non-root user, and its `Process.uid == 0` guard skips it
 only as root. The test is parked as `it.skip` under a `PERMANENT-SKIP:` line
 citing this section. Ruled by the operator on 2026-11-25.
+
+## A generated file is TypeScript (`assert_file`'s Ruby text)
+
+A trails generator or rake task writes TypeScript where Rails writes Ruby
+(`app/controllers/application-controller.ts`, `db/schema.ts`). A Rails assertion
+on the Ruby text of such a file is ported as the same assertion on the
+TypeScript text: `class ApplicationController < ActionController::Base` is
+`export class ApplicationController extends ActionController.Base {`, and a `#`
+comment is a `//` comment. Its expected-value token can never match the Rails
+one, so the assertion carries a receipt citing this section. Ruled by the
+operator on 2026-12-03.
