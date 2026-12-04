@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -22,6 +23,9 @@ new RuleTester({ languageOptions: { parser, sourceType: "module" } }).run(
       },
       { filename, code: "export class Foo {}\nexport const ONE = 1;" },
       { filename: path.join(__dirname, "elsewhere.ts"), code: "export function g() {}" },
+      { filename, code: "/** @nativeForm none */\nfunction k() {}\nexport { k, k as kk };" },
+      { filename, code: "const ONE = 1;\nexport const one = ONE;\nexport { ONE };" },
+      { filename, code: 'export { k } from "./k.js";' },
     ],
     invalid: [
       {
@@ -30,6 +34,16 @@ new RuleTester({ languageOptions: { parser, sourceType: "module" } }).run(
         errors: [{ messageId: "missing" }],
       },
       { filename, code: "export const h = () => 1;", errors: [{ messageId: "missing" }] },
+      {
+        filename,
+        code: "function k() {}\nexport { k as kk };",
+        errors: [{ messageId: "missing" }],
+      },
+      {
+        filename,
+        code: "/** @nativeForm none */\nexport function k() {}\nexport const kk = k;",
+        errors: [{ messageId: "missing" }],
+      },
     ],
   },
 );
@@ -51,5 +65,36 @@ describe("ruby-compat-native-form-untagged.json", () => {
       return !messages.some((m) => m.ruleId === "b/r");
     });
     expect(done).toEqual([]);
+  });
+});
+
+function atMergeBase(file) {
+  try {
+    const base = execFileSync("git", ["merge-base", "origin/main", "HEAD"], { encoding: "utf8" });
+    return JSON.parse(
+      execFileSync("git", ["show", `${base.trim()}:${file}`], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+describe("the native-form ratchets, against the merge-base with origin/main", () => {
+  it("ruby-compat-native-form-untagged.json only shrinks", (ctx) => {
+    const base = atMergeBase("eslint/ruby-compat-native-form-untagged.json");
+    if (base === undefined) ctx.skip();
+    expect([...UNTAGGED_FILES].filter((rel) => !base.includes(rel))).toEqual([]);
+  });
+
+  it("ruby-compat-native-required.json only grows", (ctx) => {
+    const base = atMergeBase("eslint/ruby-compat-native-required.json");
+    if (base === undefined) ctx.skip();
+    const now = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "ruby-compat-native-required.json"), "utf8"),
+    );
+    expect(Object.keys(base).filter((name) => !(name in now))).toEqual([]);
   });
 });

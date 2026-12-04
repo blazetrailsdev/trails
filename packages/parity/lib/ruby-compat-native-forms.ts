@@ -13,6 +13,8 @@ const ROOT = new URL("../../../", import.meta.url).pathname;
 const INDEX = `${ROOT}packages/ruby-compat/lib/index.ts`;
 const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
 const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
+const HELD = `${ROOT}eslint/ruby-compat-native-form-untagged.json`;
+const LIB = `${ROOT}packages/ruby-compat/lib/`;
 
 export interface NativeForm {
   row: NativeRow | null;
@@ -50,20 +52,30 @@ function tagText(decl: ts.Declaration): string | undefined {
   return typeof tag.comment === "string" ? tag.comment : ts.getTextOfJSDocComment(tag.comment);
 }
 
-/** Every export of the ruby-compat entry, by name, with its `@nativeForm` tag or `undefined`. */
-export function exportedForms(): Map<string, NativeForm | undefined> {
+/**
+ * Every function export of the ruby-compat entry, by name, with its
+ * `@nativeForm` tag, or the `lib/`-relative file of its declaration where it
+ * has none.
+ */
+export function exportedForms(): Map<string, NativeForm | string> {
   const program = ts.createProgram([INDEX], { allowJs: false, noEmit: true });
   const checker = program.getTypeChecker();
   const sf = program.getSourceFile(INDEX)!;
-  const forms = new Map<string, NativeForm | undefined>();
+  const forms = new Map<string, NativeForm | string>();
   for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
     const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
     const decls = (target.declarations ?? []).filter(
       (d) => ts.isFunctionDeclaration(d) || ts.isVariableDeclaration(d),
     );
     if (decls.length === 0) continue;
+    if (checker.getTypeOfSymbol(target).getCallSignatures().length === 0) continue;
     const text = decls.map(tagText).find((t) => t !== undefined);
-    forms.set(sym.name, text === undefined ? undefined : parseNativeForm(sym.name, text));
+    forms.set(
+      sym.name,
+      text === undefined
+        ? decls[0].getSourceFile().fileName.slice(LIB.length)
+        : parseNativeForm(sym.name, text),
+    );
   }
   return forms;
 }
@@ -73,14 +85,21 @@ function render(rows: [string, NativeRow][]): string {
   return `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`;
 }
 
-/** The two files' contents as the tags write them. */
-export function nativeFormFiles(): { required: string; candidates: string } {
+/**
+ * The two files' contents as the tags write them, and the untagged exports
+ * declared outside the held files.
+ */
+export function nativeFormFiles(): { required: string; candidates: string; untagged: string[] } {
+  const held = new Set(JSON.parse(ts.sys.readFile(HELD)!) as string[]);
   const required: [string, NativeRow][] = [];
   const candidates: [string, NativeRow][] = [];
+  const untagged: string[] = [];
   for (const [name, form] of exportedForms()) {
-    if (form?.row) (form.enforced ? required : candidates).push([name, form.row]);
+    if (typeof form === "string") {
+      if (!held.has(form)) untagged.push(`${name} (${form})`);
+    } else if (form.row) (form.enforced ? required : candidates).push([name, form.row]);
   }
-  return { required: render(required), candidates: render(candidates) };
+  return { required: render(required), candidates: render(candidates), untagged };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -99,6 +118,9 @@ export async function main(argv: readonly string[] = []): Promise<string> {
     if (ts.sys.readFile(file) === next) continue;
     if (argv.includes("--check")) stale.push(file.slice(ROOT.length));
     else ts.sys.writeFile(file, next);
+  }
+  if (files.untagged.length > 0) {
+    throw new Error(`Exported with no @nativeForm tag:\n  ${files.untagged.join("\n  ")}`);
   }
   if (stale.length > 0) {
     throw new Error(

@@ -41,7 +41,6 @@
   "method-missing-proxy.ts",
   "method.ts",
   "monitor.ts",
-  "net/http/responses.ts",
   "numeric-class.ts",
   "numeric.ts",
   "object.ts",

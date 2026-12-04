@@ -21,14 +21,14 @@ export const UNTAGGED_FILES = new Set(
   ),
 );
 
-function isFunctionBinding(decl) {
+function isFunctionBinding(decl, functions) {
   if (decl.type === "FunctionDeclaration" || decl.type === "TSDeclareFunction") return true;
   if (decl.type !== "VariableDeclaration" || decl.kind !== "const") return false;
   return decl.declarations.every(
     (d) =>
       d.init?.type === "ArrowFunctionExpression" ||
       d.init?.type === "FunctionExpression" ||
-      d.init?.type === "Identifier",
+      (d.init?.type === "Identifier" && functions.has(d.init.name)),
   );
 }
 
@@ -36,6 +36,10 @@ function names(decl) {
   return decl.type === "VariableDeclaration"
     ? decl.declarations.map((d) => d.id.name)
     : [decl.id.name];
+}
+
+function declarationOf(stmt) {
+  return stmt.type === "ExportNamedDeclaration" ? stmt.declaration : stmt;
 }
 
 /** @type {import("eslint").Rule.RuleModule & { meta: { held?: boolean } }} */
@@ -60,19 +64,38 @@ const rule = {
     const sourceCode = context.sourceCode;
     return {
       Program(program) {
-        const tagged = new Map();
-        for (const stmt of program.body) {
-          if (stmt.type !== "ExportNamedDeclaration" || stmt.declaration == null) continue;
-          if (!isFunctionBinding(stmt.declaration)) continue;
+        const isTagged = (stmt) => {
           const doc = sourceCode
             .getCommentsBefore(stmt)
             .filter((c) => c.type === "Block" && c.value.startsWith("*"))
             .at(-1);
-          const has = doc !== undefined && /(^|\s)@nativeForm\b/u.test(doc.value);
-          for (const name of names(stmt.declaration)) {
-            const seen = tagged.get(name);
-            tagged.set(name, { node: seen?.node ?? stmt, has: (seen?.has ?? false) || has });
+          return doc !== undefined && /(^|\s)@nativeForm\b/u.test(doc.value);
+        };
+        const functions = new Map();
+        for (const stmt of program.body) {
+          const decl = declarationOf(stmt);
+          if (decl == null || !isFunctionBinding(decl, functions)) continue;
+          for (const name of names(decl)) {
+            functions.set(name, (functions.get(name) ?? false) || isTagged(stmt));
           }
+        }
+        const tagged = new Map();
+        const mark = (name, node, has) => {
+          const seen = tagged.get(name);
+          tagged.set(name, { node: seen?.node ?? node, has: (seen?.has ?? false) || has });
+        };
+        for (const stmt of program.body) {
+          if (stmt.type !== "ExportNamedDeclaration") continue;
+          if (stmt.declaration == null) {
+            if (stmt.source != null) continue;
+            for (const spec of stmt.specifiers) {
+              const local = spec.local.name;
+              if (functions.has(local)) mark(spec.exported.name, spec, functions.get(local));
+            }
+            continue;
+          }
+          if (!isFunctionBinding(stmt.declaration, functions)) continue;
+          for (const name of names(stmt.declaration)) mark(name, stmt, isTagged(stmt));
         }
         for (const [name, { node, has }] of tagged) {
           if (!has) context.report({ node, messageId: "missing", data: { name } });

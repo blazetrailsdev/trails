@@ -823,7 +823,7 @@ const binaryTable: MethodTable = (_recv, mid) => Object.hasOwn(BINARY_METHOD_TAB
  * superclasses): `rb_cString` (`vendor/ruby/v3.3.11/string.c:12121`),
  * `rb_cArray` (`array.c:8605`), `rb_cHash` (`hash.c:7140`, a `Map`), `Set`
  * (`lib/set.rb:216`), `rb_cInteger` / `rb_cFloat` (`numeric.c:6190,6259`),
- * `cDate` and `rb_cTime` (`ext/date/date_core.c:9604`, `time.c:5832`), and
+ * `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
  * `rb_cProc` (`proc.c:4290`), whose JS `length` and `name` are no Ruby method.
  * Each answers `true` (bound), `false` (undefined) or `null` (not in the table).
  */
@@ -854,6 +854,7 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
   [Set, (_recv, mid) => SET_METHODS.has(mid) || null],
   [rbCInteger, numericTable],
   [rbCFloat, numericTable],
+  [Date, temporalTable],
   [rbCTime, temporalTable],
   [rbCDate, temporalTable],
   [rbCProc, (_recv, mid) => (mid === "length" || mid === "name" ? false : null)],
@@ -873,7 +874,7 @@ function _coreMethodTable(klass: object): MethodTable | null {
 }
 
 /** @perf 10% — PERMANENT */
-const _resolvedTables = new Map<object, MethodTable | null>();
+const _resolvedTables = new WeakMap<object, MethodTable | null>();
 
 /**
  * `rb_method_entry` (`vendor/ruby/v3.3.11/vm_method.c:1229`) as
