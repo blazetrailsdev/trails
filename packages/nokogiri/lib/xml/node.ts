@@ -668,6 +668,23 @@ export class XmlNode {
     options.saveWith ||= SaveOptions.DEFAULT_XML;
     this.writeTo(io, options);
   }
+  canonicalize(
+    mode: number | null = XML.XML_C14N_1_0,
+    inclusiveNamespaces: string[] | null = null,
+    withComments: boolean | null = false,
+  ): string {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- mirrors `c14n_root = self` (xml/node.rb:1546).
+    const c14nRoot = this;
+    return (this.document as XmlDocument).canonicalize(
+      mode,
+      inclusiveNamespaces,
+      withComments,
+      (node, parent) => {
+        const tn = node instanceof XmlNode ? node : parent!;
+        return tn.equals(c14nRoot) || tn.ancestors().isInclude(c14nRoot);
+      },
+    );
+  }
 
   toXhtml(options: { saveWith?: number } = {}): string {
     return this.toFormat(SaveOptions.DEFAULT_XHTML, options);

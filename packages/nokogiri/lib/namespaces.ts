@@ -9,6 +9,7 @@ import { XML } from "./xml.js";
 import type { Node } from "./html5/node.js";
 import type { Document as Html5Document } from "./html5/document.js";
 import type { DocumentFragment as Html5DocumentFragment } from "./html5/document-fragment.js";
+import type { Builder as Html5Builder } from "./html5/builder.js";
 import type { Node as CssNode } from "./css/node.js";
 import type { Parser as CssParser } from "./css/parser.js";
 import type { SelectorCache } from "./css/selector-cache.js";
@@ -34,6 +35,7 @@ export const HTML5 = {
   parse(...args: Parameters<typeof Html5Document.parse>): Html5Document;
   fragment(...args: Parameters<typeof Html5DocumentFragment.parse>): Html5DocumentFragment;
   Node: typeof Node;
+  Builder: typeof Html5Builder;
   DocumentFragment: typeof Html5DocumentFragment;
   Document: typeof Html5Document;
   QuirksMode: { NO_QUIRKS: number; QUIRKS: number; LIMITED_QUIRKS: number };

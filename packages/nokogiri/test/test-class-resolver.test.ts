@@ -18,7 +18,7 @@ describe("Nokogiri::ClassResolver", () => {
   });
 
   describe("Nokogiri::XML::Builder", () => {
-    // BLOCKED: nokogiri-html4-html5-builder
+    // BLOCKED: nokogiri-html4-builder-and-node-description
     it.skip("finds the right things", () => {
       expect(new XML.Builder().relatedClass("Document")).toBe(XML.Document);
       expect(new HTML4.Builder().relatedClass("Document")).toBe(HTML4.Document);
