@@ -1,7 +1,6 @@
 import { ActionController } from "../../namespaces.js";
 import {
   Concern,
-  Module,
   ToJsonWithActiveSupportEncoder,
   classAttribute,
   extend,
@@ -9,6 +8,7 @@ import {
   removePossibleMethod,
   type ToJsonWithActiveSupportEncoderHost,
 } from "@blazetrails/activesupport";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Mime } from "../../action-dispatch/http/mime-type.js";
 
@@ -45,7 +45,7 @@ export interface RenderersHost {
 export const RENDERERS = new Set<string>();
 
 export function add<H extends object = RenderersHost>(key: string, block: RendererProc<H>): void {
-  Renderers.defineMethod(_renderWithRendererMethodName(key), block);
+  (Renderers as Record<string, unknown>)[_renderWithRendererMethodName(key)] = block;
   RENDERERS.add(key);
 }
 
@@ -68,9 +68,7 @@ export const ClassMethods = { useRenderers, useRenderer: useRenderers };
 
 export function renderToBody(this: RenderersHost, options: Record<string, unknown>): unknown {
   const body = this._renderToBodyWithRenderer(options);
-  return body != null && body !== false
-    ? body
-    : Renderers.superMethod(this, "renderToBody")!(options);
+  return body != null && body !== false ? body : rbCallSuper(this, renderToBody, options);
 }
 
 export function _renderToBodyWithRenderer(
@@ -89,39 +87,39 @@ export function _renderToBodyWithRenderer(
   return null;
 }
 
-type IncludedBlock = { included(base: null, block: (this: any) => void): void };
-
-export const Renderers = new Module((mod) => {
-  extend(mod, Concern);
-
-  Concern.included.call(mod, null, function () {
-    classAttribute.call(this, "_renderers", { default: Object.freeze(new Set<string>()) });
-  });
-
-  mod.defineMethod("renderToBody", renderToBody);
-  mod.defineMethod("_renderToBodyWithRenderer", _renderToBodyWithRenderer);
-}) as Module & {
+export const Renderers = { renderToBody, _renderToBodyWithRenderer } as {
+  renderToBody: typeof renderToBody;
+  _renderToBodyWithRenderer: typeof _renderToBodyWithRenderer;
   RENDERERS: Set<string>;
-  All: Module;
+  All: object;
   ClassMethods: typeof ClassMethods;
   add: typeof add;
   remove: typeof remove;
   _renderWithRendererMethodName: typeof _renderWithRendererMethodName;
 };
+extend(Renderers, Concern);
+Concern.included.call(Renderers, null, function (this: object) {
+  classAttribute.call(this, "_renderers", { default: Object.freeze(new Set<string>()) });
+});
 Renderers.RENDERERS = RENDERERS;
 Renderers.ClassMethods = ClassMethods;
-Renderers.add = add;
-Renderers.remove = remove;
-Renderers._renderWithRendererMethodName = _renderWithRendererMethodName;
+Object.defineProperties(Renderers, {
+  add: { value: add, writable: true, configurable: true, enumerable: false },
+  remove: { value: remove, writable: true, configurable: true, enumerable: false },
+  _renderWithRendererMethodName: {
+    value: _renderWithRendererMethodName,
+    writable: true,
+    configurable: true,
+    enumerable: false,
+  },
+});
 ActionController.Renderers = Renderers;
 
-export const All = new Module((mod) => {
-  extend(mod, Concern);
-  mod.include(Renderers);
-
-  Concern.included.call(mod, null, function () {
-    this._renderers = RENDERERS;
-  });
+export const All = {};
+extend(All, Concern);
+include(All, Renderers);
+Concern.included.call(All, null, function (this: { _renderers: ReadonlySet<string> }) {
+  this._renderers = RENDERERS;
 });
 Renderers.All = All;
 

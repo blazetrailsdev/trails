@@ -1,5 +1,6 @@
 import { ActionController } from "../../namespaces.js";
-import { Concern, extend, include, Module } from "@blazetrails/activesupport";
+import { Concern, extend, include } from "@blazetrails/activesupport";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Rendering } from "../metal/rendering.js";
 
 export function renderToBody(
@@ -7,17 +8,13 @@ export function renderToBody(
   options: Record<string, unknown> = {},
 ): unknown {
   this._processOptions(options);
-  return ApiRendering.superMethod(this, "renderToBody")!(options);
+  return rbCallSuper(this, renderToBody, options);
 }
 
-export const ApiRendering = new Module((mod) => {
-  extend(mod, Concern);
-
-  Concern.included.call(mod, null, function (this: object) {
-    include(this, Rendering);
-  });
-
-  mod.defineMethod("renderToBody", renderToBody);
+export const ApiRendering = { renderToBody };
+extend(ApiRendering, Concern);
+Concern.included.call(ApiRendering, null, function (this: object) {
+  include(this, Rendering);
 });
 
 ActionController.ApiRendering = ApiRendering;
