@@ -94,17 +94,9 @@ const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
 try {
   await page.goto(url);
-  await page.evaluate(() =>
-    Promise.race([
-      globalThis.navigator.serviceWorker.ready.then(() => true),
-      new Promise((_, reject) =>
-        globalThis.setTimeout(
-          () => reject(new Error("the service worker did not become ready")),
-          30_000,
-        ),
-      ),
-    ]),
-  );
+  await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
+    timeout: 30_000,
+  });
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem("trails-browser:hint-seen", "1");
