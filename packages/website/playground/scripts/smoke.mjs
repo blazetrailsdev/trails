@@ -453,9 +453,13 @@ try {
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
   await page.locator("#autorun").uncheck();
+  const restarted = page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), {
+    timeout: 120_000,
+  });
   page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
   await page.locator("#new-file").click();
   await file("/config/cable.ts").waitFor();
+  await restarted;
   await type('export default {\n  development: { adapter: "async" },\n};\n');
   await file("/config/application.ts").click();
   await type(
@@ -478,19 +482,16 @@ try {
   );
   await file("/app/views/notes/index.html.tse").click();
   await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-  await page.locator("#autorun").check();
+  const rerendered = page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), {
+    timeout: 120_000,
+  });
   await page.locator("#run").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  for (let attempt = 0; ; attempt++) {
-    await page.locator("#url").fill("/notes");
-    await page.locator("#url").press("Enter");
-    try {
-      await frame.locator("h1", { hasText: "Notes" }).first().waitFor({ timeout: 10_000 });
-      break;
-    } catch (error) {
-      if (attempt === 2) throw error;
-    }
-  }
+  await rerendered;
+  await page.locator("#autorun").check();
+  await page.locator("#url").fill("/notes");
+  await page.locator("#url").press("Enter");
+  await see("h1", "Notes");
   await frame
     .locator("turbo-cable-stream-source[connected]")
     .waitFor({ state: "attached", timeout: 30_000 });
