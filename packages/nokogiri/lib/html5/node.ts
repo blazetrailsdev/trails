@@ -6,6 +6,7 @@ import { NodeSet } from "../xml/node-set.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import type { Document } from "./document.js";
@@ -176,7 +177,9 @@ export class Node extends XmlNode {
   }
 
   /** @missingRailsArgs join — PERMANENT */
-  override innerHtml(options: { preserveNewline?: boolean; saveWith?: number } = {}): string {
+  override innerHtml(
+    options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
+  ): string {
     if (!(this.document instanceof HTML5.Document)) return super.innerHtml(options);
 
     let result = options.preserveNewline && this.isPrependNewline() ? "\n" : "";
@@ -231,7 +234,7 @@ export class Node extends XmlNode {
       indentText?: string;
       preserveNewline?: boolean;
     };
-    const encoding = opts.encoding || opts[0];
+    let encoding = opts.encoding || opts[0];
     const saveOptions = opts.saveWith || opts[1] || SaveOptions.FORMAT;
     const indentTimes = opts.indent ?? 2;
     const indentString = (opts.indentText || " ").repeat(indentTimes);
@@ -248,7 +251,10 @@ export class Node extends XmlNode {
         (this.document as { parseNoscriptContentAsText?: boolean | null })
           .parseNoscriptContentAsText ?? null,
       );
-      io.write(html);
+      encoding ||= (this.document as { encoding?: string | null }).encoding || "UTF-8";
+      io.write(
+        encode(html, encoding, { fallback: (c) => `&#x${c.codePointAt(0)!.toString(16)};` }),
+      );
     }
   }
 

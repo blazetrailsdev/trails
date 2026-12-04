@@ -1,3 +1,4 @@
+import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 
@@ -141,6 +142,22 @@ export class DocumentFragment extends XmlDocumentFragment {
 
   serialize(...args: unknown[]): string {
     return XmlNode.prototype.serialize.call(this, ...args);
+  }
+
+  override writeTo(io: StringIO, ...options: unknown[]): void {
+    Node.prototype.writeTo.call(this, io, ...options);
+  }
+
+  /** @internal */
+  protected htmlStandardSerialize(
+    preserveNewline: boolean,
+    parseNoscriptContentAsText: boolean | null,
+  ): string {
+    return (
+      Node.prototype as unknown as {
+        htmlStandardSerialize: DocumentFragment["htmlStandardSerialize"];
+      }
+    ).htmlStandardSerialize.call(this, preserveNewline, parseNoscriptContentAsText);
   }
 
   /** @internal */

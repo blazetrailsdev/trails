@@ -73,8 +73,7 @@ describe("TestHtml5API", () => {
   // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
   it.skip("fragment encoding", () => {});
 
-  // BLOCKED: nokogiri-html5-serialize-encoding
-  it.skip("fragment serialization encoding", () => {
+  it("fragment serialization encoding", () => {
     let frag = HTML5.fragment("<span>아는 길도 물어가라</span>");
     const html = frag.serialize({ encoding: "US-ASCII" });
     expect(html).toEqual(
@@ -84,12 +83,12 @@ describe("TestHtml5API", () => {
     expect(frag.serialize()).toEqual("<span>아는 길도 물어가라</span>");
   });
 
-  // BLOCKED: nokogiri-html5-serialize-encoding
+  // BLOCKED: ruby-compat-encode-big5
   it.skip("serialization encoding", () => {
     const html = "<!DOCUMENT html><span>ฉันไม่พูดภาษาไทย</span>";
     const doc = HTML5.parse(html);
     const span = doc.at("/html/body/span")!;
-    const serialized = span.innerHtml({ encoding: "US-ASCII" } as never);
+    const serialized = span.innerHtml({ encoding: "US-ASCII" });
     expect(serialized).toMatch(/^(?:&#(?:\d+|x[0-9a-fA-F]+);)*$/);
     expect(
       [...serialized.matchAll(/&#(\d+|x[0-9a-fA-F]+);/g)].map(([, s]) =>
