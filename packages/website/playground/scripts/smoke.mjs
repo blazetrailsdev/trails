@@ -558,7 +558,7 @@ try {
     await running();
     await see("h1", "Posts");
     const parent = await page
-      .locator("#app-list [aria-checked=true]")
+      .locator("#app-list [aria-current=true]")
       .getAttribute("data-app", { timeout: 30_000 });
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));

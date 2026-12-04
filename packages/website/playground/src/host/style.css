@@ -226,14 +226,14 @@ header nav {
   color: var(--muted);
   font-size: 12px;
 }
-#app-menu [role="menuitemradio"] {
+#app-menu [data-app] {
   padding-left: 1.6rem;
   position: relative;
 }
-#app-menu [aria-checked="true"] {
+#app-menu [aria-current="true"] {
   font-weight: 600;
 }
-#app-menu [aria-checked="true"]::before {
+#app-menu [aria-current="true"]::before {
   content: "✓";
   position: absolute;
   left: 0.55rem;
@@ -711,8 +711,9 @@ body.resizing {
     justify-content: flex-end;
     min-width: 4.5rem;
   }
-  #app-button {
-    pointer-events: none;
+  #app-button:disabled {
+    cursor: default;
+    opacity: 1;
     padding-inline: 0.25rem;
   }
 }

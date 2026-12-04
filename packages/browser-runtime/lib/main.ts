@@ -312,7 +312,10 @@ addEventListener("message", (event: MessageEvent) => {
           starter: id,
         })),
       });
-    } else fail(new Error("this browser cannot save apps; export to keep your work"));
+    } else
+      fail(
+        new Error("this browser cannot save apps; New app, Duplicate, Rename and Delete need OPFS"),
+      );
   } else if (request.type === "host:eval") {
     serially(() => evaluate(request.code)).then(
       (value) => reply({ text: inspect(value) }),

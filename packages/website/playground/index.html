@@ -28,26 +28,24 @@
         <button id="app-button" popovertarget="app-menu" aria-haspopup="menu" title="Apps">
           <span id="app-name"></span><span class="caret" aria-hidden="true">▾</span>
         </button>
-        <div id="app-menu" popover role="menu" aria-label="Apps">
+        <div id="app-menu" popover aria-label="Apps">
           <p class="menu-label">Your apps</p>
-          <div id="app-list" role="group" aria-label="Switch app"></div>
+          <div id="app-list" aria-label="Switch app"></div>
           <hr />
-          <button role="menuitem" id="new-app">
-            New app…<small>Start empty or from an example</small>
-          </button>
-          <button role="menuitem" id="duplicate-app">
+          <button id="new-app">New app…<small>Start empty or from an example</small></button>
+          <button id="duplicate-app">
             Duplicate…<small>Copy this app's code, with or without its data</small>
           </button>
-          <button role="menuitem" id="rename-app">Rename…</button>
+          <button id="rename-app">Rename…</button>
           <hr />
-          <button role="menuitem" id="reset-files">
+          <button id="reset-files">
             Reset files<small>Put back the starter's original code</small>
           </button>
-          <button role="menuitem" id="reset-db">
+          <button id="reset-db">
             Reset database<small>Drop every row and run the seeds again</small>
           </button>
           <hr />
-          <button role="menuitem" id="delete-app" class="danger">Delete app…</button>
+          <button id="delete-app" class="danger">Delete app…</button>
         </div>
         <span class="spacer"></span>
         <nav aria-label="Site">

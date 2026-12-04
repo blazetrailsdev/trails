@@ -11,12 +11,9 @@ import typeCheckUrl from "virtual:trails-type-check-url";
 const EXAMPLE_KEY = "trails-browser:example";
 const requested = new URLSearchParams(location.search).get("example");
 const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
-const example =
-  requested && /^[\w-]+$/.test(requested)
-    ? requested
-    : savedExample && /^[\w-]+$/.test(savedExample)
-      ? savedExample
-      : "blog";
+const appId = (id: string | null): id is string =>
+  id !== null && /^[\w-]+$/.test(id) && EXAMPLES[id]?.listed !== false;
+const example = appId(requested) ? requested : appId(savedExample) ? savedExample : "blog";
 const FILES_KEY = `trails-browser:${example}:files`;
 const COOKIES_KEY = `trails-browser:${example}:cookies`;
 const TMP_KEY = `trails-browser:${example}:tmp`;
@@ -953,10 +950,9 @@ function renderApps(): void {
   appList.replaceChildren(
     ...listed.map((app) => {
       const item = document.createElement("button");
-      item.role = "menuitemradio";
       item.dataset.app = app.id;
       item.textContent = app.name;
-      item.setAttribute("aria-checked", String(app.id === example));
+      if (app.id === example) item.setAttribute("aria-current", "true");
       item.onclick = () => {
         appMenu.hidePopover();
         if (app.id !== example) switchTo(app.id);
@@ -966,6 +962,11 @@ function renderApps(): void {
   );
 }
 renderApps();
+const readOnlyName = (): void => {
+  appButton.disabled = !wide.matches;
+};
+readOnlyName();
+wide.addEventListener("change", readOnlyName);
 
 appMenu.addEventListener("beforetoggle", (event) => {
   const open = event.newState === "open";
@@ -976,7 +977,8 @@ appMenu.addEventListener("beforetoggle", (event) => {
   appMenu.style.left = `${Math.max(8, box.left)}px`;
 });
 appMenu.addEventListener("click", (event) => {
-  if ((event.target as Element).closest("button[role=menuitem]")) appMenu.hidePopover();
+  const item = (event.target as Element).closest("button");
+  if (item && !item.dataset.app) appMenu.hidePopover();
 });
 
 function switchTo(id: string): void {
@@ -1035,6 +1037,7 @@ function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void):
   appDialog.onclose = () => {
     if (appDialog.returnValue === "ok") then(new FormData(appForm));
   };
+  appDialog.returnValue = "";
   appDialog.showModal();
   name.select();
 }
