@@ -457,6 +457,17 @@ class _IntlDataTimezoneInfo extends DataTimezoneInfo {
 }
 
 export class Timezone {
+  /** @internal */
+  private static _defaultDst: boolean | null = null;
+
+  static set defaultDst(value: unknown) {
+    Timezone._defaultDst = value == null ? null : value !== false;
+  }
+
+  static get defaultDst(): boolean | null {
+    return Timezone._defaultDst;
+  }
+
   /** @missingRailsCall get_timezone_info — CONVERGEABLE tzinfo-timezone-reads-the-data-source */
   static get(identifier: string): Timezone {
     if (!loadedTimezoneIdentifiers.has(identifier)) {
@@ -584,7 +595,7 @@ export class Timezone {
 
   periodForLocal(
     localTime: Time | DateTime | Timestamp,
-    dst: boolean | null = null,
+    dst: boolean | null = Timezone.defaultDst,
     block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
   ): TimezonePeriod {
     if (localTime == null) throw new ArgumentError("local_time must be specified");
@@ -635,7 +646,7 @@ export class Timezone {
 
   localToUtc(
     time: Time | DateTime | Temporal.PlainDateTime | Temporal.ZonedDateTime,
-    dst: boolean | null = null,
+    dst: boolean | null = Timezone.defaultDst,
   ): Time {
     if (time instanceof DateTime) time = time.toTime();
     if (time instanceof Temporal.ZonedDateTime) time = time.toPlainDateTime();

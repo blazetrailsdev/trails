@@ -310,10 +310,18 @@ declare module "@blazetrails/date" {
     getutc(): Time;
     getlocal(utcOffset?: number | string | null): Time;
     nsec(): number;
+    readonly utcOffset: number;
   }
 }
 
 Object.assign(RubyDateTime, { current });
+
+Object.defineProperty(RubyDateTime.prototype, "utcOffset", {
+  get(this: RubyDateTime): number {
+    return utcOffset(this);
+  },
+  configurable: true,
+});
 
 Object.assign(RubyDateTime.prototype, {
   change(this: RubyDateTime, options: ChangeOptions): DateTime {

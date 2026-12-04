@@ -28,17 +28,12 @@ import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { ArgumentError } from "./hash-utils.js";
 import { Encoding } from "./json/encoding.js";
 import { DATE_FORMATS } from "./core-ext/time/conversions.js";
-import {
-  change as timeChange,
-  type ChangeOptions as TimeChangeOptions,
-} from "./core-ext/time/calculations.js";
+import type { ChangeOptions as TimeChangeOptions } from "./core-ext/time/calculations.js";
 import { advance as timeAdvance } from "./time-ext.js";
 import {
-  change as datetimeChange,
   since as datetimeSince,
   subsec,
   utc as datetimeUtc,
-  utcOffset as datetimeUtcOffset,
 } from "./core-ext/date-time/calculations.js";
 import { deprecator } from "./deprecator.js";
 import { ActiveSupport } from "./namespaces.js";
@@ -618,16 +613,13 @@ export class TimeWithZone {
     }
 
     const time = this.time;
-    const newTime =
-      time instanceof DateTime ? datetimeChange(time, options) : timeChange.call(time, options);
+    const newTime = time.change(options);
 
     let newZone: TimeZone | Timezone | null | false = null;
     if (options.zone != null && options.zone !== false) {
       newZone = findZone(options.zone);
     } else if (options.offset != null) {
-      newZone = findZone(
-        newTime instanceof DateTime ? datetimeUtcOffset(newTime) : newTime.utcOffset,
-      );
+      newZone = findZone(newTime.utcOffset);
     }
 
     newZone ||= this.timeZone;
