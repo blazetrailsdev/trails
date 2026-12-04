@@ -125,7 +125,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   });
 
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
-    expect(() => verifyWildcard("www", "")).toThrow();
+    expect(() => verifyWildcard("www", "")).toThrow(TypeError);
     expect(verifyWildcard("www", "w*")).toBe(true);
   });
 });

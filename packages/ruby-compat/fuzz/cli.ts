@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
+import { appendFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { coverage } from "./coverage.js";
 import { openDb, DEFAULT_DB } from "./db.js";
 import { generateCases } from "./gen.js";
-import type { Spec } from "./spec.js";
+import type { Outcome, Spec } from "./spec.js";
 import {
   decode,
   encode,
@@ -20,10 +21,6 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPECS = join(HERE, "specs");
 const REPO = resolve(HERE, "../../..");
-
-type Outcome =
-  | { ok: true; inspect: string; wire: Wire }
-  | { ok: false; error_class: string; error_message: string };
 
 const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on the same inputs
 
@@ -44,8 +41,9 @@ const USAGE = `compat-fuzz: run a ruby-compat function and its Ruby method on th
 statuses: match | inspect | wire | both (inspect and/or wire-JSON differ) | error_class |
   error_message | ts_raised | rb_raised | int_float (TS integer where Ruby has an equal
   Float) | encoding (same text, but one side is an ASCII-8BIT String / Uint8Array) | lossy_input (mismatch on an input holding an integral Float or a Symbol, which
-  JS reads as an Integer or a String) | permanent (a mismatch a spec's \`permanent\` receipt matches)
-  \`run\` exits 1 on any status but match, lossy_input, int_float, encoding and permanent.
+  JS reads as an Integer or a String) | symbol (same value, but a String starting with ":" inspects
+  as the Symbol ruby-compat reads it as) | permanent (a mismatch a spec's \`permanent\` receipt matches)
+  \`run\` exits 1 on any status but match, lossy_input, int_float, encoding, symbol and permanent.
   --db PATH            SQLite file (default ${DEFAULT_DB}, or $COMPAT_FUZZ_DB)`;
 
 function specFiles(): string[] {
@@ -151,25 +149,18 @@ function isLossy(w: Wire): boolean {
   return false;
 }
 
-const PASSING = new Set(["match", "lossy_input", "int_float", "encoding", "permanent"]);
+const PASSING = new Set(["match", "lossy_input", "int_float", "encoding", "symbol", "permanent"]);
 
 function classify(spec: Spec, input: Wire[], ts: Outcome, rb: Outcome, hits: Set<number>): string {
   const status = classifyOutcome(ts, rb);
   if (status === "match") return status;
-  const args = input.map(decode);
-  const gap = (spec.permanent ?? []).findIndex((p) =>
-    (p.match as (...a: unknown[]) => boolean)(...args),
-  );
+  const args = input.map(decode) as never[];
+  const gap = (spec.permanent ?? []).findIndex((p) => p.match(args, ts, rb));
   if (gap >= 0) {
     hits.add(gap);
     return "permanent";
   }
   return input.some(isLossy) ? "lossy_input" : status;
-}
-
-function isClosedStory(id: string): boolean {
-  const status = tasksStatus(id);
-  return status === "done" || status === "closed";
 }
 
 function tasksStatus(id: string): string | null {
@@ -184,6 +175,10 @@ function tasksStatus(id: string): string | null {
   }
 }
 
+function asStrings(inspect: string): string {
+  return inspect.replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"');
+}
+
 function asUnicodeEscapes(inspect: string): string {
   return inspect.replace(/(?<!\\)((?:\\\\)*)\\x([0-7][0-9A-F])/g, "$1\\u00$2");
 }
@@ -195,6 +190,7 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
     if (!w && i && wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))) return "encoding";
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
+    if (w && !i && asStrings(ts.inspect) === rb.inspect) return "symbol";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {
@@ -227,6 +223,7 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
   const iterations = Number(o.iterations ?? 200);
   const showN = Number(o.show ?? 10);
   let failed = false;
+  const staleReceipts: string[] = [];
   for (const name of names) {
     const { spec, file } = await loadSpec(name);
     const cases = generateCases(spec.args, Number(o.count ?? spec.count ?? 200), seed);
@@ -296,14 +293,28 @@ async function cmdRun(names: string[], o: Record<string, string | undefined>) {
         `  [${s}] (${inputText(cases[i])})\n      ts: ${show(tsResults[i])}\n      rb: ${show(rb.results[i])}`,
       );
     });
-    (spec.permanent ?? []).forEach(({ receipt }, i) => {
+    for (const [i, { receipt }] of (spec.permanent ?? []).entries()) {
       const id = /^CONVERGEABLE (\S+)$/.exec(receipt)?.[1];
-      if (!hits.has(i)) console.log(`  stale receipt (no case matches it): ${receipt}`);
-      else if (id && isClosedStory(id)) console.log(`  stale receipt (story closed): ${receipt}`);
-    });
+      const status = id ? tasksStatus(id) : undefined;
+      const stale = !hits.has(i)
+        ? "no case matches it"
+        : status === null
+          ? "story status unknown"
+          : status === "done" || status === "closed"
+            ? `story ${status}`
+            : null;
+      if (stale) staleReceipts.push(`${spec.name}: ${receipt} (${stale})`);
+    }
     if (statuses.some((s) => !PASSING.has(s))) failed = true;
   }
   db.close();
+  for (const line of staleReceipts) console.log(`stale receipt: ${line}`);
+  if (staleReceipts.length && process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(
+      process.env.GITHUB_STEP_SUMMARY,
+      `### Stale compat-fuzz receipts (seed ${seed})\n\n${staleReceipts.map((l) => `- ${l}`).join("\n")}\n`,
+    );
+  }
   process.exitCode = failed ? 1 : 0;
 }
 

@@ -14,9 +14,9 @@ export default defineSpec({
   ],
   permanent: [
     {
-      match: (s: string) => /[ #-]/.test(s),
-      receipt:
-        'PERMANENT RFC 0274 "Permanent gaps" (2026-12-03): MRI escapes -, # and space, which a u-flagged JS pattern rejects',
+      match: (_args, ts, rb) =>
+        ts.ok && rb.ok && ts.inspect === rb.inspect.replace(/\\\\([ #-])/g, "$1"),
+      receipt: "CONVERGEABLE regexp-escape-escapes-dash-hash-space",
     },
   ],
 });

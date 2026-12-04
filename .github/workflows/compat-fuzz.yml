@@ -1,6 +1,6 @@
 # Daily differential fuzz of ruby-compat against MRI 3.3.11 (RFC 0274).
 # The fixed-seed run reds the job on any status but match, lossy_input,
-# int_float, encoding and permanent. The date-seeded run only reports: its
+# int_float, encoding, symbol and permanent. The date-seeded run only reports: its
 # seed is printed and logged in the uploaded SQLite file, so a case it finds
 # replays with `pnpm compat:fuzz run <spec> --seed <seed>`.
 name: Compat fuzz

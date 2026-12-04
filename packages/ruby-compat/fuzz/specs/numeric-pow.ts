@@ -12,8 +12,22 @@ export default defineSpec({
   ],
   permanent: [
     {
-      match: (a: unknown, b: unknown) =>
-        typeof a === "number" && a < 0 && typeof b === "number" && !Number.isInteger(b),
+      match: (_args, ts, rb) => {
+        const parts = (o: typeof ts) =>
+          o.ok
+            ? (/^\((.+?)((?<!e)[+-][^+-]*(?:e[+-]\d+)?)i\)$/
+                .exec(o.inspect)
+                ?.slice(1)
+                .map(Number) ?? null)
+            : null;
+        const t = parts(ts);
+        const r = parts(rb);
+        return (
+          t !== null &&
+          r !== null &&
+          t.every((x, i) => Math.abs(x - r[i]) <= Math.abs(r[i]) * 4 * Number.EPSILON)
+        );
+      },
       receipt: "CONVERGEABLE numeric-pow-complex-libm-ulp",
     },
   ],

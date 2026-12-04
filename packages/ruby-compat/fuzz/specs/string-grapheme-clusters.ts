@@ -9,12 +9,13 @@ export default defineSpec({
   args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
   permanent: [
     {
-      match: (s: string) => s.includes(":"),
-      receipt:
-        'PERMANENT CLAUDE.md "A Ruby Symbol is a JS string, never a JS `Symbol`": a String ":" inspects as the Symbol :""',
-    },
-    {
-      match: (s: string) => /[^\0-\x7f]/u.test(s),
+      match: (_args, ts, rb) => {
+        const joined = (o: typeof ts) =>
+          o.ok && o.wire.t === "arr"
+            ? o.wire.v.map((w) => (w.t === "str" ? w.v : "\0")).join("")
+            : null;
+        return joined(ts) !== null && joined(ts) === joined(rb);
+      },
       receipt: "CONVERGEABLE grapheme-clusters-port-mri-grapheme-rules",
     },
   ],

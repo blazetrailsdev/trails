@@ -27,7 +27,9 @@ export default defineSpec({
         this.buf += s;
       },
     };
-    return (PP.pp(x, out, width) as typeof out).buf;
+    const printed = PP.pp(x, out, width);
+    if (printed instanceof Promise) throw new TypeError("PP.pp answered a promise");
+    return printed.buf;
   },
   rb: "->(x, width) { PP.pp(x, +'', width) }",
   rbSetup: 'require "pp"',

@@ -106,7 +106,12 @@ export const gen = {
       "-9223372036854775808",
     ];
     return {
-      edges: opts.edges === false ? [] : edges.map((v) => ({ t: "int", v })),
+      edges:
+        opts.edges === false
+          ? []
+          : edges
+              .filter((v) => BigInt(v) >= BigInt(min) && BigInt(v) <= BigInt(max))
+              .map((v) => ({ t: "int", v })),
       sample: (r) => ({ t: "int", v: String(intBetween(r, min, max)) }),
     };
   },

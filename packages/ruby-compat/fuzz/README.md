@@ -24,14 +24,14 @@ pnpm compat:fuzz coverage --uncovered         # cited exports no spec calls
 ```
 
 `run` exits 1 when any case has a status other than `match`, `lossy_input`,
-`int_float`, `encoding` or `permanent`. The seed is printed, so a run can be
+`int_float`, `encoding`, `symbol` or `permanent`. The seed is printed, so a run can be
 repeated exactly with `--seed`.
 
 ## Coverage
 
-`coverage` lists every `lib/` export whose JSDoc cites `vendor/ruby/` (the set
-`ruby-compat-needs-mri-citation` requires), whether a spec imports it, and
-per-file totals. `coverage-exclude.json` holds the exports that cannot be
+`coverage` lists every top-level `lib/` export (function, class, each variable
+declarator, `export default`) whose JSDoc cites `vendor/ruby/`, whether a spec's
+`ts` call reaches it (a type-only import does not count), and per-file totals. `coverage-exclude.json` holds the exports that cannot be
 fuzzed (I/O, threads, process, sockets), keyed `lib/<file>.ts#<name>`, each with
 a reason. It is only-shrink: `coverage` exits 1 on an entry that is no longer a
 cited export or that a spec now calls, so the entry is deleted.
@@ -55,12 +55,14 @@ export default defineSpec({
 ```
 
 `permanent` lists divergences that cannot converge (RFC 0274, "Permanent
-gaps"): `{ match, receipt }`, where `match` is a predicate over the decoded
-input and `receipt` is `PERMANENT <citation>` (a CLAUDE.md section or a dated
+gaps"): `{ match, receipt }`, where `match(args, ts, rb)` is a predicate over the
+decoded input and both outcomes, narrowed to the one difference the receipt
+names, and `receipt` is `PERMANENT <citation>` (a CLAUDE.md section or a dated
 operator ruling) or `CONVERGEABLE <story-id>`. Any other receipt is refused when
 the spec loads. A mismatching case a predicate matches reports as `permanent`
 and does not fail `run`. A receipt no case matches, or a `CONVERGEABLE` one
-whose story is done or closed, is reported as stale.
+whose story is done, closed or cannot be looked up (`tasks` not on `PATH`), is
+reported as stale, and is added to `$GITHUB_STEP_SUMMARY` in CI.
 
 `rbSetup` runs Ruby code before the lambda is built, for example
 `require "bigdecimal"`. `count` sets the spec's default number of cases.
@@ -87,6 +89,7 @@ the seeded random samples, deduplicated. Pass `edges: false` to turn them off.
 | `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array` |
 | `int_float`             | TS returned an integer where Ruby returned an equal Float                 |
 | `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol) |
+| `symbol`                | same value, but a String starting with `:` inspects as a Symbol           |
 | `permanent`             | mismatch a spec's `permanent` receipt matches                             |
 
 The last two come from JS having one number type and no Symbol type. They are

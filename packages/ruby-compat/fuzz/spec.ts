@@ -1,7 +1,12 @@
 import type { Gen } from "./gen.js";
+import type { Wire } from "./wire.js";
+
+export type Outcome =
+  | { ok: true; inspect: string; wire: Wire }
+  | { ok: false; error_class: string; error_message: string };
 
 export interface PermanentGap {
-  match: (...args: never[]) => boolean;
+  match: (args: never[], ts: Outcome, rb: Outcome) => boolean;
   receipt: string;
 }
 
