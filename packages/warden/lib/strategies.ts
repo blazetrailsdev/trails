@@ -13,9 +13,9 @@ export class Strategies {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
   declare static Base: typeof Base;
-  static #strategies: Record<string, StrategyClass> | undefined;
+  static #strategies: Record<string, typeof Base> | undefined;
 
-  static add(label: string, strategy: StrategyClass | null = null, block?: Block): StrategyClass {
+  static add(label: string, strategy: StrategyClass | null = null, block?: Block): typeof Base {
     strategy ??= class extends this.Base {};
     if (block) block.call(strategy, strategy);
 
@@ -28,25 +28,25 @@ export class Strategies {
       throw new RuntimeError(`${rbInspect(label)} is not a ${rbModName(base)}`);
     }
 
-    return (this._strategies()[label] = strategy);
+    return (this._strategies()[label] = strategy as typeof Base);
   }
 
-  static update(label: string, block?: Block): StrategyClass {
+  static update(label: string, block?: Block): typeof Base {
     const strategy = this._strategies()[label];
     if (strategy == null) throw new RuntimeError(`Unknown strategy ${rbInspect(label)}`);
     return this.add(label, strategy, block);
   }
 
-  static get(label: string): StrategyClass | null {
+  static get(label: string): typeof Base | null {
     return this._strategies()[label] ?? null;
   }
 
-  static clearBang(): Record<string, StrategyClass> {
+  static clearBang(): Record<string, typeof Base> {
     return hashClear(this._strategies());
   }
 
   /** @internal */
-  static _strategies(): Record<string, StrategyClass> {
+  static _strategies(): Record<string, typeof Base> {
     return (Strategies.#strategies ??= {});
   }
 }

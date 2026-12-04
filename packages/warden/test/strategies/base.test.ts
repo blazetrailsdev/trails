@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
+import { Warden } from "../../lib/namespaces.js";
 import { Strategies } from "../../lib/strategies.js";
 import { Base } from "../../lib/strategies/base.js";
 import { envWithParams } from "../helpers/request-helper.js";
@@ -14,23 +15,23 @@ describe("Warden::Strategies::Base", () => {
 
   describe("headers", () => {
     it("should have headers", () => {
-      RAS.add("foo", null, function () {
+      Strategies.add("foo", null, function () {
         rbModDefineMethod(this, "authenticateBang", function (this: Base) {
           this.headers({ foo: "bar" });
         });
       });
-      const strategy = new (RAS.get("foo") as unknown as typeof Base)(envWithParams());
+      const strategy = new (Strategies.get("foo")!)(envWithParams());
       strategy._runBang();
       expect(strategy.headers()["foo"]).toBe("bar");
     });
 
     it("should allow us to clear the headers", () => {
-      RAS.add("foo", null, function () {
+      Strategies.add("foo", null, function () {
         rbModDefineMethod(this, "authenticateBang", function (this: Base) {
           this.headers({ foo: "bar" });
         });
       });
-      const strategy = new (RAS.get("foo") as unknown as typeof Base)(envWithParams());
+      const strategy = new (Strategies.get("foo")!)(envWithParams());
       strategy._runBang();
       expect(strategy.headers()["foo"]).toBe("bar");
       hashClear(strategy.headers());
@@ -44,7 +45,7 @@ describe("Warden::Strategies::Base", () => {
         this.successBang("foo");
       });
     });
-    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+    const strategy = new (RAS.get("foobar")!)(envWithParams());
     strategy._runBang();
     expect(strategy.user).toBe("foo");
   });
@@ -53,7 +54,7 @@ describe("Warden::Strategies::Base", () => {
     RAS.add("foobar", null, function () {
       rbModDefineMethod(this, "authenticateBang", function (this: Base) {});
     });
-    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+    const strategy = new (RAS.get("foobar")!)(envWithParams());
     expect(strategy.isPerformed()).toBe(false);
     strategy._runBang();
     expect(strategy.isPerformed()).toBe(true);
@@ -65,7 +66,7 @@ describe("Warden::Strategies::Base", () => {
     RAS.add("foobar", null, function () {
       rbModDefineMethod(this, "authenticateBang", function (this: Base) {});
     });
-    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams(), "user");
+    const strategy = new (RAS.get("foobar")!)(envWithParams(), "user");
     expect(strategy.scope).toBe("user");
   });
 
@@ -75,12 +76,32 @@ describe("Warden::Strategies::Base", () => {
         this.message = "foo message";
       });
     });
-    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+    const strategy = new (RAS.get("foobar")!)(envWithParams());
     strategy._runBang();
     expect(strategy.message).toBe("foo message");
   });
 
-  it.skip("should provide access to the errors", () => {});
+  // BLOCKED: port-warden-manager
+  it.skip("should provide access to the errors", () => {
+    RAS.add("foobar", null, function () {
+      rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+        (this.errors() as { add(field: string, message: string): void }).add(
+          "foo",
+          "foo has an error",
+        );
+      });
+    });
+    const env = envWithParams();
+    env["warden"] = new (Warden["Proxy"] as new (...args: unknown[]) => unknown)(
+      env,
+      new (Warden["Manager"] as new (...args: unknown[]) => unknown)({}),
+    );
+    const strategy = new (RAS.get("foobar")!)(env);
+    strategy._runBang();
+    expect((strategy.errors() as { on(field: string): unknown }).on("foo")).toEqual([
+      "foo has an error",
+    ]);
+  });
 
   describe("halting", () => {
     it("should allow you to halt a strategy", () => {
@@ -89,7 +110,7 @@ describe("Warden::Strategies::Base", () => {
           this.haltBang();
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(true);
     });
@@ -100,7 +121,7 @@ describe("Warden::Strategies::Base", () => {
           return "foo";
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(false);
     });
@@ -113,7 +134,7 @@ describe("Warden::Strategies::Base", () => {
           this.pass();
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(false);
       expect(str.user).toBeNull();
@@ -127,7 +148,7 @@ describe("Warden::Strategies::Base", () => {
           this.redirectBang("/foo/bar");
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.user).toBeNull();
     });
@@ -138,7 +159,7 @@ describe("Warden::Strategies::Base", () => {
           this.redirectBang("/foo/bar");
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(true);
     });
@@ -149,7 +170,7 @@ describe("Warden::Strategies::Base", () => {
           this.redirectBang("/foo/bar", { foo: "bar" });
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.headers()["Location"]).toBe("/foo/bar?foo=bar");
     });
@@ -164,7 +185,7 @@ describe("Warden::Strategies::Base", () => {
           );
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.headers()["Location"]).toBe("/foo/bar?foo=bar");
       expect(str.message).toBe("You are being redirected foo");
@@ -176,7 +197,7 @@ describe("Warden::Strategies::Base", () => {
           this.redirectBang("/foo/bar", { foo: "bar" }, { message: "foo" });
         });
       });
-      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      const str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
       expect(str.result).toBe("redirect");
     });
@@ -197,8 +218,8 @@ describe("Warden::Strategies::Base", () => {
           this.fail("You are too soft");
         });
       });
-      hard = new (RAS.get("hardFail") as unknown as typeof Base)(envWithParams());
-      soft = new (RAS.get("softFail") as unknown as typeof Base)(envWithParams());
+      hard = new (RAS.get("hardFail")!)(envWithParams());
+      soft = new (RAS.get("softFail")!)(envWithParams());
     });
 
     it("should allow you to fail hard", () => {
@@ -251,7 +272,7 @@ describe("Warden::Strategies::Base", () => {
           this.successBang("Foo User", "Welcome to the club!");
         });
       });
-      str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      str = new (RAS.get("foobar")!)(envWithParams());
     });
 
     it("should allow you to succeed", () => {
@@ -288,7 +309,7 @@ describe("Warden::Strategies::Base", () => {
           this.customBang([521, { foo: "bar" }, ["BAD"]]);
         });
       });
-      str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
+      str = new (RAS.get("foobar")!)(envWithParams());
       str._runBang();
     });
 
