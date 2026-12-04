@@ -1,0 +1,109 @@
+/**
+ * `pnpm parity:ruby-compat:native-forms`: writes
+ * `eslint/ruby-compat-native-required.json` (rows tagged `enforced`) and
+ * `eslint/ruby-compat-native-candidates.json` (the other rows) from the
+ * `@nativeForm` tags on ruby-compat's exports, the shape
+ * `packages/ruby-compat/README.md` documents. `--check` reds where the files
+ * on disk differ from the tags.
+ */
+import ts from "typescript-6";
+import type { NativeRow } from "../../../eslint/ruby-compat-native-required.mjs";
+
+const ROOT = new URL("../../../", import.meta.url).pathname;
+const INDEX = `${ROOT}packages/ruby-compat/lib/index.ts`;
+const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
+const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
+
+export interface NativeForm {
+  row: NativeRow | null;
+  enforced: boolean;
+}
+
+/**
+ * One `@nativeForm` tag's text: `none`, or a backquoted form followed by
+ * `key=value` pairs (`member`, `maxArgs`, `kinds`, `elements`,
+ * `symbolAliases`) and the bare flags `void` and `enforced`.
+ */
+export function parseNativeForm(name: string, text: string): NativeForm {
+  const trimmed = text.trim();
+  if (trimmed === "none") return { row: null, enforced: false };
+  const match = /^`(.+)`((?:\s+\w+(?:=\S+)?)*)$/su.exec(trimmed);
+  if (match === null) throw new Error(`${name}: @nativeForm needs \`none\` or a \`form\``);
+  const row: NativeRow = { member: name, native: match[1], maxArgs: 1 };
+  let enforced = false;
+  for (const word of match[2].trim().split(/\s+/u).filter(Boolean)) {
+    const [key, value] = word.split("=", 2);
+    if (value === undefined && key === "enforced") enforced = true;
+    else if (value === undefined && key === "void") row.void = true;
+    else if (key === "member") row.member = value;
+    else if (key === "maxArgs") row.maxArgs = Number(value);
+    else if (key === "kinds" || key === "elements" || key === "symbolAliases") {
+      row[key] = value.split(",");
+    } else throw new Error(`${name}: unknown @nativeForm argument ${word}`);
+  }
+  return { row, enforced };
+}
+
+function tagText(decl: ts.Declaration): string | undefined {
+  const tag = ts.getJSDocTags(decl).find((t) => t.tagName.text === "nativeForm");
+  if (tag === undefined) return undefined;
+  return typeof tag.comment === "string" ? tag.comment : ts.getTextOfJSDocComment(tag.comment);
+}
+
+/** Every export of the ruby-compat entry, by name, with its `@nativeForm` tag or `undefined`. */
+export function exportedForms(): Map<string, NativeForm | undefined> {
+  const program = ts.createProgram([INDEX], { allowJs: false, noEmit: true });
+  const checker = program.getTypeChecker();
+  const sf = program.getSourceFile(INDEX)!;
+  const forms = new Map<string, NativeForm | undefined>();
+  for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
+    const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+    const decls = (target.declarations ?? []).filter(
+      (d) => ts.isFunctionDeclaration(d) || ts.isVariableDeclaration(d),
+    );
+    if (decls.length === 0) continue;
+    const text = decls.map(tagText).find((t) => t !== undefined);
+    forms.set(sym.name, text === undefined ? undefined : parseNativeForm(sym.name, text));
+  }
+  return forms;
+}
+
+function render(rows: [string, NativeRow][]): string {
+  const sorted = rows.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`;
+}
+
+/** The two files' contents as the tags write them. */
+export function nativeFormFiles(): { required: string; candidates: string } {
+  const required: [string, NativeRow][] = [];
+  const candidates: [string, NativeRow][] = [];
+  for (const [name, form] of exportedForms()) {
+    if (form?.row) (form.enforced ? required : candidates).push([name, form.row]);
+  }
+  return { required: render(required), candidates: render(candidates) };
+}
+
+/** @noRailsEquivalent PERMANENT */
+export async function main(argv: readonly string[] = []): Promise<string> {
+  const prettier = await import("prettier");
+  const files = nativeFormFiles();
+  const stale: string[] = [];
+  for (const [file, raw] of [
+    [REQUIRED, files.required],
+    [CANDIDATES, files.candidates],
+  ] as const) {
+    const next = await prettier.format(raw, {
+      ...(await prettier.resolveConfig(file)),
+      filepath: file,
+    });
+    if (ts.sys.readFile(file) === next) continue;
+    if (argv.includes("--check")) stale.push(file.slice(ROOT.length));
+    else ts.sys.writeFile(file, next);
+  }
+  if (stale.length > 0) {
+    throw new Error(
+      `Stale — run \`pnpm parity:ruby-compat:native-forms\`:\n  ${stale.join("\n  ")}`,
+    );
+  }
+  return "native-form tables match the @nativeForm tags.";
+}

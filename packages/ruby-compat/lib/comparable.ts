@@ -355,6 +355,7 @@ export function isBetween(this: Comparable, min: unknown, max: unknown): boolean
  * element.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#max` (`vendor/ruby/v3.3.11/array.c:5848`).
+ * @nativeForm `xs.length === 0 ? null : Math.max(...xs)` kinds=array elements=number enforced
  */
 export function max<T>(ary: readonly T[], block?: (a: T, b: T) => number | null): T | null {
   const n = ary.length;
@@ -381,6 +382,7 @@ export function max<T>(ary: readonly T[], block?: (a: T, b: T) => number | null)
  * omitted.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#min` (`vendor/ruby/v3.3.11/array.c:6016`).
+ * @nativeForm `xs.length === 0 ? null : Math.min(...xs)` kinds=array elements=number enforced
  */
 export function min<T>(ary: readonly T[]): T | null {
   const n = ary.length;

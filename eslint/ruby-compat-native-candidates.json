@@ -35,8 +35,18 @@
     "maxArgs": 2,
     "kinds": ["array"]
   },
-  "hashAref": { "member": "aref", "native": "h[k]", "maxArgs": 2, "kinds": ["object"] },
-  "hashAset": { "member": "aset", "native": "h[k] = v", "maxArgs": 3, "kinds": ["object"] },
+  "hashAref": {
+    "member": "aref",
+    "native": "h[k]",
+    "maxArgs": 2,
+    "kinds": ["object"]
+  },
+  "hashAset": {
+    "member": "aset",
+    "native": "h[k] = v",
+    "maxArgs": 3,
+    "kinds": ["object"]
+  },
   "isEmpty": {
     "member": "isEmpty",
     "native": "xs.length === 0 / Object.keys(h).length === 0",
@@ -61,7 +71,12 @@
     "maxArgs": 1,
     "kinds": ["string", "number"]
   },
-  "rbPlus": { "member": "plus", "native": "a + b", "maxArgs": 2, "kinds": ["string", "number"] },
+  "rbPlus": {
+    "member": "plus",
+    "native": "a + b",
+    "maxArgs": 2,
+    "kinds": ["string", "number"]
+  },
   "rtest": {
     "member": "rtest",
     "native": "x != null && x !== false",
@@ -74,8 +89,28 @@
     "maxArgs": 64,
     "kinds": ["object"]
   },
-  "symbolToS": { "member": "toS", "native": "sym", "maxArgs": 1, "kinds": ["string"] },
-  "toA": { "member": "toA", "native": "[...xs]", "maxArgs": 1, "kinds": ["array"] },
-  "toF": { "member": "toF", "native": "x", "maxArgs": 1, "kinds": ["number"] },
-  "toS": { "member": "toS", "native": "x", "maxArgs": 1, "kinds": ["string"] }
+  "symbolToS": {
+    "member": "toS",
+    "native": "sym",
+    "maxArgs": 1,
+    "kinds": ["string"]
+  },
+  "toA": {
+    "member": "toA",
+    "native": "[...xs]",
+    "maxArgs": 1,
+    "kinds": ["array"]
+  },
+  "toF": {
+    "member": "toF",
+    "native": "x",
+    "maxArgs": 1,
+    "kinds": ["number"]
+  },
+  "toS": {
+    "member": "toS",
+    "native": "x",
+    "maxArgs": 1,
+    "kinds": ["string"]
+  }
 }

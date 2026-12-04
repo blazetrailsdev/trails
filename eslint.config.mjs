@@ -53,6 +53,7 @@ import {
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
 import noRubyCompatReimplementation from "./packages/parity/eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
+import rubyCompatNativeFormTag from "./eslint/ruby-compat-native-form-tag.mjs";
 import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import {
   noRubyCompatReimplementationFiles,
@@ -419,6 +420,7 @@ export default defineConfig(
           "no-standalone-associations": noStandaloneAssociations,
           "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
           "ruby-compat-native-required": rubyCompatNativeRequired,
+          "ruby-compat-native-form-tag": rubyCompatNativeFormTag,
           "no-bare-ruby-compat-import": noBareRubyCompatImport,
           "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
@@ -1055,6 +1057,14 @@ export default defineConfig(
     files: ["packages/*/{src,lib,test}/**/*.ts"],
     rules: {
       "blazetrails/ruby-compat-native-required": "error",
+    },
+  },
+
+  // ── ruby-compat-native-form-tag: every ruby-compat export names its native form (RFC 0194) ──
+  {
+    files: ["packages/ruby-compat/lib/**/*.ts"],
+    rules: {
+      "blazetrails/ruby-compat-native-form-tag": "error",
     },
   },
 

@@ -149,6 +149,7 @@ function enumToA<T, E = unknown>(obj: Iterable<T> | Each<T, E>): Enumerated<E, T
  * Mirrors: Ruby's Enumerable#partition — `vendor/ruby/v3.3.11/enum.c:1102` `enum_partition`:
  * the elements whose block result `RTEST`s, then the others (`partition_i`, `:1057`).
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function partition<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
@@ -178,6 +179,7 @@ export function partition<T, E = unknown>(
  * Mirrors: Ruby's Enumerable#group_by — `vendor/ruby/v3.3.11/enum.c:1157` `enum_group_by`,
  * pushing each element onto the Array under its block result (`group_by_i`, `:1115`).
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `Map.groupBy(xs, fn)` maxArgs=2 kinds=array
  */
 export function groupBy<T, K, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
@@ -534,6 +536,7 @@ export function drop<T, E = unknown>(obj: Iterable<T> | Each<T, E>, n: number): 
  * `enum_each_with_index`, yielding each element with its count
  * (`each_with_index_i`, `:2930`) and answering the receiver.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.forEach((x, i) => …)` maxArgs=2 kinds=array
  */
 export function eachWithIndex<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
@@ -575,6 +578,7 @@ export function eachWithIndex<T, E = unknown>(
  * `enum_each_with_object`, yielding each element with the memo
  * (`each_with_object_i`) and answering the memo.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `for (const x of xs)` maxArgs=3 kinds=array
  */
 export function eachWithObject<T, M, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
