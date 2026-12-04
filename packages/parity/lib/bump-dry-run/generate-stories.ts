@@ -42,7 +42,7 @@ async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(path.resolve(ROOT, file), "utf8")) as T;
 }
 
-interface Comparison {
+export interface Comparison {
   results: {
     package: string;
     files: {
@@ -55,11 +55,18 @@ interface Comparison {
   }[];
 }
 
-function missingOf(c: Comparison) {
+export function missingOf(c: Comparison) {
   const m = new Map<string, Set<string>>();
   for (const r of c.results)
     for (const f of r.files)
-      if (f.tsFileExists) m.set(`${r.package} ${f.rubyFile}`, new Set(f.missingTests ?? []));
+      if (f.tsFileExists) {
+        if (f.missingTests === undefined)
+          throw new Error(
+            `convention-comparison.json lists no missingTests for ${r.package} ${f.rubyFile}: ` +
+              "rerun `pnpm parity:test -- --missing` so an unmatched added test is not read as matched",
+          );
+        m.set(`${r.package} ${f.rubyFile}`, new Set(f.missingTests));
+      }
   return m;
 }
 

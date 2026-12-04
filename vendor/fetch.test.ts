@@ -270,6 +270,25 @@ describe("vendor/fetch.ts version directories", () => {
     }
   });
 
+  it("--prune removes a pre-versioned flat layout's leftovers", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vendor-fetch-"));
+    try {
+      const source = fakeSource("unused", "v3_3_11");
+      await mkdir(join(root, "v3.3.11", "lib"), { recursive: true });
+      await mkdir(join(root, "bump-ledger"), { recursive: true });
+      await mkdir(join(root, "activerecord"), { recursive: true });
+      for (const file of ["RAILS_VERSION", "Gemfile.lock", ".rubocop.yml"])
+        await writeFile(join(root, file), "8.0.2\n");
+      const removed = await pruneSource(source, root);
+      expect(removed.sort()).toEqual(
+        [".rubocop.yml", "Gemfile.lock", "RAILS_VERSION", "activerecord"].map((f) => join(root, f)),
+      );
+      expect((await readdir(root)).sort()).toEqual(["bump-ledger", "v3.3.11"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("--print-* answer the active version only while a candidate is on disk", async () => {
     const source = SOURCES.find((s) => s.name === "rails")!;
     const versionsDir = dirname(vendoredRoot(source.name));
