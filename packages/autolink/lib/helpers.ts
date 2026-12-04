@@ -47,7 +47,7 @@ export function autoLink(
   if (args.length > 0) {
     options.link =
       args[0] != null && args[0] !== false ? (args[0] as AutoLinkOptions["link"]) : "all";
-    options.html = (args[1] as Record<string, unknown> | null) ?? {};
+    options.html = args[1] != null && args[1] !== false ? (args[1] as Record<string, unknown>) : {};
   }
   if (!("link" in options)) options.link = "all";
   if (!("html" in options)) options.html = {};
