@@ -138,6 +138,53 @@ export function rbSeatSuper(
 }
 
 /**
+ * Symbol key marking a module reopenable: code is ported to define into it
+ * after it has been included, where no load order can put the definition
+ * first (CLAUDE.md, "A Ruby module is a JS object or a JS class"). A
+ * plain-object module carries it as a non-enumerable own member, a class
+ * module as a `static readonly` one. Its includers share its method table, as
+ * vendor/ruby/v3.3.11/class.c:1179 `rb_include_module` makes every module's.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
+
+const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
+
+/**
+ * Records `proto` as an includer of the reopenable `mod`, the subclass list
+ * `rb_include_module` walks (vendor/ruby/v3.3.11/class.c:1189-1215).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _recordReopenableIncluder(mod: object, proto: object): void {
+  if (!Object.hasOwn(mod, reopenable)) return;
+  let includers = reopenableIncluders.get(mod);
+  if (!includers) reopenableIncluders.set(mod, (includers = new Set()));
+  includers.add(new WeakRef(proto));
+}
+
+/**
+ * The live prototypes that included the reopenable `mod`, pruning the
+ * collected ones: the subclass list vendor/ruby/v3.3.11/class.c:1189 walks.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _reopenableIncluders(mod: object): object[] {
+  const live: object[] = [];
+  const includers = reopenableIncluders.get(mod);
+  if (!includers) return live;
+  for (const ref of includers) {
+    const proto = ref.deref();
+    if (proto === undefined) includers.delete(ref);
+    else live.push(proto);
+  }
+  return live;
+}
+
+/**
  * `Module#define_method` on a class receiver (`rb_mod_define_method`,
  * `vendor/ruby/v3.3.11/proc.c:2325`): binds `body` as `mod`'s instance method
  * `mid`. `body` is the block, or the method `define_method(symbol, method)`
@@ -148,28 +195,54 @@ export function rbSeatSuper(
  * class's `singleton_class.define_method` passes `{ prototype: klass }`.
  *
  * It replaces `mod`'s own `mid`, and its `super` reaches the next `mid` in
- * the ancestry ({@link rbCallSuper}).
+ * the ancestry ({@link rbCallSuper}). A plain-object module takes `mid` as an
+ * enumerable own member, its instance method. On a {@link reopenable} module
+ * `mid` is also written to every live includer, as Ruby's includers share
+ * the module's method table (`rb_include_module`,
+ * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
+ * other than the module's previous copy: a class's own method outranks the
+ * module's.
  *
  * @noRailsEquivalent PERMANENT
  */
 export function rbModDefineMethod(
-  mod: { prototype: object },
+  mod: { prototype: object } | object,
   mid: string,
   body: ((...args: never[]) => unknown) | PropertyDescriptor,
 ): string {
+  const isPlainModule = !Object.hasOwn(mod, "prototype");
+  const table = isPlainModule ? mod : (mod as { prototype: object }).prototype;
+  const previous = Object.getOwnPropertyDescriptor(table, mid);
+  const descriptor: PropertyDescriptor =
+    typeof body === "function"
+      ? { value: body, writable: true, configurable: true }
+      : { configurable: true, ...body };
+  const method = typeof body === "function" ? body : body.value;
   const descriptors: PropertyDescriptorMap = {
-    [mid]:
-      typeof body === "function"
-        ? { value: body, writable: true, configurable: true }
-        : { configurable: true, ...body },
+    [mid]: isPlainModule ? { ...descriptor, enumerable: true } : descriptor,
   };
-  rbSeatSuper(
-    Object.getPrototypeOf(mod.prototype) as object,
-    mid,
-    typeof body === "function" ? body : body.value,
-    descriptors,
-  );
-  Object.defineProperties(mod.prototype, descriptors);
+  if (!isPlainModule) {
+    rbSeatSuper(Object.getPrototypeOf(table) as object, mid, method, descriptors);
+  }
+  Object.defineProperties(table, descriptors);
+  for (const proto of _reopenableIncluders(mod)) {
+    const own = Object.getOwnPropertyDescriptor(proto, mid);
+    if (
+      own &&
+      (previous === undefined ||
+        own.value !== previous.value ||
+        own.get !== previous.get ||
+        own.set !== previous.set)
+    ) {
+      continue;
+    }
+    const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+    const above = Object.getPrototypeOf(proto) as object;
+    rbSeatSuper(above, mid, method, seats);
+    rbSeatSuper(above, mid, descriptor.get, seats, "get");
+    rbSeatSuper(above, mid, descriptor.set, seats, "set");
+    Object.defineProperties(proto, seats);
+  }
   rbClearMethodCache();
   return mid;
 }

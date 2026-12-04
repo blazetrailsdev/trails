@@ -20,7 +20,14 @@
  *   include(Relation, QueryMethods);
  */
 
-import { displacedSlotFor, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import {
+  _recordReopenableIncluder,
+  _reopenableIncluders,
+  displacedSlotFor,
+  methodCacheSerial,
+  rbClearMethodCache,
+  reopenable,
+} from "./method-cache.js";
 import {
   getAsyncContext,
   type AsyncContext,
@@ -913,7 +920,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache };
+export { methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -1579,6 +1586,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   const appendFeatures = featureHook(mod, "appendFeatures");
   if (appendFeatures) {
     appendFeatures(klass);
+    if (!isClassReceiver(klass)) _includeIntoIncluders(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     } else {
@@ -1588,6 +1596,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   }
   if (!isClassReceiver(klass)) {
     if (!(klass instanceof Module)) trackIncludedModule(klass, mod, moduleIncludesKey);
+    _includeIntoIncluders(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1604,6 +1613,42 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
     (mod as ModuleHooks)[included]!(klass);
   } else if (!(mod instanceof Module)) {
     featureHook(mod, "included")?.(klass);
+  }
+}
+
+/**
+ * The subclass walk of `rb_include_module` (vendor/ruby/v3.3.11/class.c:1189-1215):
+ * `other`, just included into the reopenable module `mod`, reaches every
+ * includer of `mod` whose ancestry does not already hold it, with no
+ * `included` hook, as `include_modules_at` runs alone there. `mod`'s own
+ * methods still outrank `other`'s.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _includeIntoIncluders(mod: object, other: object): void {
+  const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
+  for (const proto of _reopenableIncluders(mod)) {
+    const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
+      | AnyClass
+      | undefined;
+    if (klass?.prototype !== proto || isModuleMethodTablePresent(klass, other)) continue;
+    const copied = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
+      ([name, desc]) =>
+        name !== "constructor" &&
+        typeof desc.value === "function" &&
+        Object.getOwnPropertyDescriptor(proto, name)?.value === desc.value,
+    );
+    for (const dep of (other as { _dependencies?: object[] })._dependencies ?? []) {
+      if (!isModuleMethodTablePresent(klass, dep)) rbModAppendFeatures(klass, dep);
+    }
+    rbModAppendFeatures(klass, other);
+    const seats: PropertyDescriptorMap = {};
+    for (const [name, desc] of copied) {
+      rbSeatSuper(proto, name, desc.value, seats);
+      Object.defineProperty(proto, name, { ...desc, enumerable: false });
+    }
+    Object.defineProperties(proto, seats);
   }
 }
 
@@ -1634,6 +1679,7 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype);
   if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
   else rbIvarDeclarationsCopy(klass.prototype, mod, true);
   const descriptors: PropertyDescriptorMap = {};
@@ -2417,6 +2463,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};

@@ -3,7 +3,7 @@ import { TextHelper } from "@blazetrails/actionview/helpers/text-helper";
 import { sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { contentTag, type TagHelperHost } from "@blazetrails/actionview/helpers/tag-helper";
 import { mailTo } from "@blazetrails/actionview/helpers/url-helper";
-import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export interface AutoLinkOptions {
   link?: "all" | "email-addresses" | "urls" | null;
@@ -202,24 +202,9 @@ function conditionalHtmlSafe(target: string, condition: boolean): SafeBuffer | s
   return condition ? htmlSafe(target) : target;
 }
 
-const methods = {
-  autoLink,
-  autoLinkUrls,
-  autoLinkEmailAddresses,
-  isAutoLinked,
-  conditionalSanitize,
-  conditionalHtmlSafe,
-};
-const includers = (TextHelper as unknown as { _includers: Set<WeakRef<object>> })._includers;
-for (const ref of includers) {
-  const proto = ref.deref();
-  if (proto === undefined) includers.delete(ref);
-  else
-    for (const [name, method] of Object.entries(methods)) {
-      const previous = (TextHelper as Record<string, unknown>)[name];
-      if (!Object.hasOwn(proto, name) || (proto as Record<string, unknown>)[name] === previous)
-        (proto as Record<string, unknown>)[name] = method;
-    }
-}
-Object.assign(TextHelper, methods);
-rbClearMethodCache();
+rbModDefineMethod(TextHelper, "autoLink", autoLink);
+rbModDefineMethod(TextHelper, "autoLinkUrls", autoLinkUrls);
+rbModDefineMethod(TextHelper, "autoLinkEmailAddresses", autoLinkEmailAddresses);
+rbModDefineMethod(TextHelper, "isAutoLinked", isAutoLinked);
+rbModDefineMethod(TextHelper, "conditionalSanitize", conditionalSanitize);
+rbModDefineMethod(TextHelper, "conditionalHtmlSafe", conditionalHtmlSafe);
