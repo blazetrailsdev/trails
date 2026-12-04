@@ -71,13 +71,17 @@ export abstract class TimeTypesHelper {
 }
 
 export abstract class TimeTypesOutputHelper extends TimeTypesHelper {
+  abstract override time(
+    ...args: [number, number, number, number, number, number, SubSecond?, UtcOffset?]
+  ): Time | DateTime | Timestamp;
+
   static override isSupports(feature: Feature): boolean {
     return feature === "output" || feature === "offset";
   }
 
   outputTime(
     ...args: [number, number, number, number, number, number, SubSecond?, UtcOffset?]
-  ): unknown {
+  ): Time | DateTime | Timestamp {
     return this.time(...args);
   }
 }
@@ -239,9 +243,12 @@ export class TimeTypesTimeLikeWithOffsetHelper extends TimeTypesBaseTimeLikeHelp
 }
 
 export function timeTypesHelpers(
-  ...args: [...requiredFeatures: Feature[], block: (helper: TimeTypesHelper) => void]
+  ...args: [
+    ...requiredFeatures: Feature[],
+    block: (helper: TimeTypesOutputHelper | TimeTypesBaseTimeLikeHelper) => void,
+  ]
 ): void {
-  const block = args.pop() as (helper: TimeTypesHelper) => void;
+  const block = args.pop() as (helper: TimeTypesOutputHelper | TimeTypesBaseTimeLikeHelper) => void;
   const requiredFeatures = args as Feature[];
   for (const helperClass of [
     TimeTypesTimeHelper,

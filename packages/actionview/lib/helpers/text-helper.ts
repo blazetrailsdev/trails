@@ -14,7 +14,7 @@ import { OutputBuffer } from "../buffers.js";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { regexpEscape, rbRegToS } from "@blazetrails/ruby-compat/regexp";
-import { include, included, defineModule } from "@blazetrails/ruby-compat/include";
+import { include, defineModule, reopenable } from "@blazetrails/ruby-compat/include";
 import { TagHelper, contentTag, type TagHelperHost } from "./tag-helper.js";
 import { SanitizeHelper, sanitize } from "./sanitize-helper.js";
 import { OutputSafetyHelper, raw } from "./output-safety-helper.js";
@@ -403,25 +403,9 @@ export const TextHelper = defineModule({
 });
 
 extend(TextHelper, Concern);
-Object.defineProperty(TextHelper, "_includers", {
-  /**
-   * The prototypes that copied this module's members, so a reopen after
-   * `ActionView::Base` includes `Helpers` (rails_autolink's
-   * `rails_autolink/helpers.rb`) reaches them, as `rb_include_module`
-   * (vendor/ruby/v3.3.11/class.c:1179) shares one method table. CLAUDE.md,
-   * "A Ruby module is a JS object or a JS class".
-   *
-   * @internal
-   */
-  value: new Set<WeakRef<object>>(),
-});
-Object.defineProperty(TextHelper, included, {
-  value(base: unknown): void {
-    if (typeof base !== "function" || Object.hasOwn(base, "_dependencies")) return;
-    (TextHelper as typeof TextHelper & { _includers: Set<WeakRef<object>> })._includers.add(
-      new WeakRef(base.prototype as object),
-    );
-  },
+Object.defineProperty(TextHelper, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
 });
 include(TextHelper, SanitizeHelper);
 include(TextHelper, TagHelper);

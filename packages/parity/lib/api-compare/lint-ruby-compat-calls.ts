@@ -53,6 +53,8 @@ import {
   staleArtifactMessage,
 } from "./gate-regen.js";
 
+export const description = "gate the Ruby-core to ruby-compat call ratchet";
+
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 
 /**
@@ -190,7 +192,7 @@ export async function loadBaseline(dir: string = BASELINE_DIR): Promise<ExcludeE
  * The scope check is the RFC 0044 determinism guard the other two gates carry:
  * an artifact covering fewer packages than CI must not pass a gate.
  */
-export async function main(scope: string | null = null): Promise<number> {
+export async function gate(scope: string | null = null): Promise<number> {
   const artifact = JSON.parse(await fs.readFile(ARTIFACT_PATH, "utf-8")) as Artifact;
 
   if (scope !== null) {
@@ -250,10 +252,7 @@ export async function main(scope: string | null = null): Promise<number> {
   return 1;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  if (path.resolve(self) !== (process.argv[1] ? path.resolve(process.argv[1]) : "")) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   if (shouldRegenerate(argv, process.env)) {
     console.log("Regenerating output/call-mismatches.json (compare.ts --calls)…");
     try {
@@ -263,13 +262,15 @@ async function runAsScript(): Promise<void> {
         `\nruby-compat call ratchet: could not regenerate the artifact: ${(e as Error).message}\n` +
           `Re-run with ${NO_REGEN_FLAG} to gate against the artifact already on disk.\n`,
       );
-      process.exit(2);
+      return 2;
     }
   } else if (await artifactIsStale(ARTIFACT_PATH)) {
     console.error(staleArtifactMessage("ruby-compat call ratchet", ARTIFACT_PATH));
-    process.exit(2);
+    return 2;
   }
-  process.exit(await main(scopeOf(argv)));
+  return await gate(scopeOf(argv));
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

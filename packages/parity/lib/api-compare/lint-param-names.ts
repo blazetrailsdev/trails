@@ -44,6 +44,8 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
+export const description = "gate the parameter-name ratchet (--tighten narrows the marks)";
+
 interface ParamNameArtifact {
   packages: string[];
   mismatches: (MeasuredRow & { rubyName: string })[];
@@ -54,7 +56,9 @@ async function readArtifact(): Promise<ParamNameArtifact> {
   return JSON.parse(await fs.readFile(file, "utf-8")) as ParamNameArtifact;
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   const artifact = await readArtifact();
   const gated = scope === null ? GATED_PACKAGES : GATED_PACKAGES.filter((name) => name === scope);
 
@@ -99,7 +103,7 @@ async function main(tighten: boolean, scope: string | null): Promise<number> {
   if (staleSignatures.length > 0) {
     console.error(
       `\nparam-name gate: ${staleSignatures.length} STALE signature ledger row(s): the port's ` +
-        "signature now agrees with Rails. Delete each from packages/parity/lib/bump-ledger/:\n" +
+        "signature now agrees with Rails. Delete each from vendor/<source>/bump-ledger/:\n" +
         staleSignatures.map((r) => `  - ${r.package} ${r.rubyFile}:${r.rubyName}`).join("\n"),
     );
     return 1;
@@ -152,7 +156,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  const code = await main(argv.includes("--tighten"), scopeOf(argv));
+  const code = await main(argv);
   process.exit(code);
 }
 

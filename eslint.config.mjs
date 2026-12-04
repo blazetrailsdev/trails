@@ -53,6 +53,7 @@ import {
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
 import noRubyCompatReimplementation from "./packages/parity/eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
+import rubyCompatNativeFormTag from "./eslint/ruby-compat-native-form-tag.mjs";
 import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
 import {
   noRubyCompatReimplementationFiles,
@@ -426,6 +427,7 @@ export default defineConfig(
           "no-standalone-associations": noStandaloneAssociations,
           "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
           "ruby-compat-native-required": rubyCompatNativeRequired,
+          "ruby-compat-native-form-tag": rubyCompatNativeFormTag,
           "no-bare-ruby-compat-import": noBareRubyCompatImport,
           "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
@@ -684,7 +686,7 @@ export default defineConfig(
   //    `run_callbacks(:event)`) must keep firing them via
   //    `runCallbacks("<event>")` / `runAllCallbacks`. Manifest:
   //    packages/parity/eslint/rails-callback-invocations.json (built by
-  //    `pnpm tsx scripts/build-rails-privates-manifest.ts`, refreshed on
+  //    `pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts`, refreshed on
   //    `pnpm parity:api`). ──
   {
     files: ["packages/activerecord/{lib,test}/**/*.ts"],
@@ -742,7 +744,7 @@ export default defineConfig(
   // (the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`). Enforces that class
   // members + top-level functions match the Rails source order
   // documented in `packages/parity/eslint/rails-file-structure-method-order.json` (built
-  // by `pnpm tsx scripts/build-rails-file-structure-manifest.ts`,
+  // by `pnpm tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts`,
   // invoked by `pnpm parity:api`). Autofixable.
   //
   // Enforcement lives in the Rails API/Test Comparison job, the only job that
@@ -1062,6 +1064,14 @@ export default defineConfig(
     files: ["packages/*/{src,lib,test}/**/*.ts"],
     rules: {
       "blazetrails/ruby-compat-native-required": "error",
+    },
+  },
+
+  // ── ruby-compat-native-form-tag: every ruby-compat export names its native form (RFC 0194) ──
+  {
+    files: ["packages/ruby-compat/lib/**/*.ts"],
+    rules: {
+      "blazetrails/ruby-compat-native-form-tag": "error",
     },
   },
 

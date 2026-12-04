@@ -30,7 +30,7 @@ export const Shellwords = {
     for (const match of line.matchAll(re)) {
       const [matched, word, sq, dq, esc, garbage, sep] = match;
       if (garbage !== undefined) throw new ArgumentError(`Unmatched quote: ${rbInspect(line)}`);
-      field += word ?? sq ?? dq?.replace(/\\([$`"\\\n])/g, "$1") ?? esc.replace(/\\(.)/gs, "$1");
+      field += word ?? sq ?? dq?.replace(/\\([$`"\\\n])/g, "$1") ?? esc.replace(/\\(.)/g, "$1");
       if (sep !== undefined || match.index + matched.length === line.length) {
         words.push(field);
         field = "";
@@ -49,7 +49,7 @@ export const Shellwords = {
 
     if (s === "") return "''";
 
-    s = s.replace(/[^A-Za-z0-9_\-.,:+/@\n]/g, "\\$&");
+    s = s.replace(/[^A-Za-z0-9_\-.,:+/@\n]/gu, "\\$&");
 
     s = s.replace(/\n/g, "'\n'");
 

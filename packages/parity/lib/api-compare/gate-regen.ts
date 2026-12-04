@@ -6,7 +6,7 @@
  * Gating whatever is on disk is what makes a sibling PR's deleted TS method
  * surface as `STALE baseline entr(ies)` on a branch that never touched it, and
  * the fix was always "re-extract, then re-run" — so a local run does the
- * re-extraction itself. Regeneration goes through run.sh (`pnpm parity:api`)
+ * re-extraction itself. Regeneration goes through `pnpm parity:api`
  * rather than compare.ts so the extraction manifests compare.ts reads are
  * refreshed first.
  *

@@ -117,10 +117,12 @@
     { "path": "packages/marcel/tsconfig.test.json" },
     { "path": "packages/lexxy" },
     { "path": "packages/lexxy/tsconfig.test.json" },
-    { "path": "packages/web-push" },
-    { "path": "packages/web-push/tsconfig.test.json" },
     { "path": "packages/jwt" },
     { "path": "packages/jwt/tsconfig.test.json" },
+    { "path": "packages/autolink" },
+    { "path": "packages/autolink/tsconfig.test.json" },
+    { "path": "packages/web-push" },
+    { "path": "packages/web-push/tsconfig.test.json" },
     { "path": "packages/surfguard" },
     { "path": "packages/surfguard/tsconfig.test.json" },
     { "path": "packages/geared-pagination" },
@@ -177,6 +179,7 @@
     { "path": "packages/nokogiri/tsconfig.test.json" },
     { "path": "packages/activerecord-cli" },
     { "path": "packages/activerecord-cli/tsconfig.test.json" },
+    { "path": "packages/parity" },
     { "path": "scripts" }
   ],
   "exclude": ["node_modules", "dist"]

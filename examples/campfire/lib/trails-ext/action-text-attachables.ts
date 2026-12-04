@@ -11,9 +11,9 @@ const ATTACHABLES_PERMITTED_WITH_INVALID_SIGNATURES = ["User"];
 
 function decodeBase64(message: string): string {
   try {
-    return Base64.strictDecode64(message);
+    return new TextDecoder().decode(Base64.strictDecode64(message));
   } catch {
-    return Base64.urlsafeDecode64(message);
+    return new TextDecoder().decode(Base64.urlsafeDecode64(message));
   }
 }
 

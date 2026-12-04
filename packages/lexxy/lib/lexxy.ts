@@ -4,29 +4,17 @@ import {
   FormHelper as ActionViewFormHelper,
 } from "@blazetrails/actionview/helpers/form-helper.js";
 import { Tags } from "@blazetrails/actionview/namespaces.js";
-import { include, rbClearMethodCache } from "@blazetrails/ruby-compat";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { VERSION } from "./lexxy/version.js";
 
 type Proto = Record<string, unknown>;
 
-function alias(
-  target: { prototype: object },
-  pairs: [string, string][],
-  includers?: Set<WeakRef<object>>,
-): void {
+function alias(target: { prototype: object }, pairs: [string, string][]): void {
   const proto = target.prototype as Proto;
-  const members = Object.fromEntries(pairs.map(([newName, oldName]) => [newName, proto[oldName]]));
-  if (includers) {
-    for (const ref of includers) {
-      const copy = ref.deref() as Proto | undefined;
-      if (!copy) {
-        includers.delete(ref);
-        continue;
-      }
-      Object.assign(copy, members);
-    }
+  for (const [newName, oldName] of pairs) {
+    rbModDefineMethod(target, newName, proto[oldName] as (...args: never[]) => unknown);
   }
-  Object.assign(proto, members);
 }
 
 export const Lexxy = {
@@ -43,14 +31,10 @@ export const Lexxy = {
       ["richTextAreaTag", "lexxyRichTextareaTag"],
     ]);
 
-    alias(
-      ActionViewFormHelper,
-      [
-        ["richTextarea", "lexxyRichTextarea"],
-        ["richTextArea", "lexxyRichTextarea"],
-      ],
-      ActionViewFormHelper._includers,
-    );
+    alias(ActionViewFormHelper, [
+      ["richTextarea", "lexxyRichTextarea"],
+      ["richTextArea", "lexxyRichTextarea"],
+    ]);
 
     alias(ActionViewFormBuilder, [
       ["richTextarea", "lexxyRichTextarea"],
@@ -64,21 +48,11 @@ export const Lexxy = {
   },
 
   /** @internal */
-  _reopen(
-    target: { prototype: object },
-    mod: { prototype: object },
-    includers: Set<WeakRef<object>>,
-  ): void {
-    const members = Object.fromEntries(
-      Object.getOwnPropertyNames(mod.prototype)
-        .filter((n) => n !== "constructor")
-        .map((n) => [n, (mod.prototype as Proto)[n]]),
-    );
-    for (const ref of includers) {
-      const copy = ref.deref() as Proto | undefined;
-      if (copy) Object.assign(copy, members);
-      else includers.delete(ref);
+  _reopen(target: { prototype: object }, mod: { prototype: object }): void {
+    for (const n of Object.getOwnPropertyNames(mod.prototype)) {
+      if (n !== "constructor") {
+        rbModDefineMethod(target, n, (mod.prototype as Proto)[n] as (...args: never[]) => unknown);
+      }
     }
-    include(target, mod);
   },
 };

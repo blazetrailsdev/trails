@@ -26,6 +26,8 @@ import { DIR_TO_PACKAGES, ROOT_DIR, packageSrcDir } from "./config.js";
 import { extractPackage } from "./extract-ts-api.js";
 import { labelNamingShapes } from "./naming-shape.js";
 
+export const description = "gate the naming-shape debt per changed file against the merge-base";
+
 /** Package directories the gate holds. Only grows: a package joins at 0. */
 export const ENROLLED: readonly string[] = [
   "activerecord",

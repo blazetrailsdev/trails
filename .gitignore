@@ -26,7 +26,7 @@ packages/parity/lib/api-compare/.rails-source
 *.db-shm
 *.db-wal
 
-# Generated from rails-api.json by scripts/build-rails-privates-manifest.ts
+# Generated from rails-api.json by packages/parity/lib/api-compare/build-rails-privates-manifest.ts
 packages/parity/eslint/rails-private-methods.json
 packages/parity/eslint/rails-file-structure-method-order.json
 packages/parity/eslint/rails-test-names.json

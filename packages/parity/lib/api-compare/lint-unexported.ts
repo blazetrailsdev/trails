@@ -39,6 +39,9 @@ import { serializeBaseline } from "./baseline-json.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 
+export const description =
+  "gate the exports ratchet: top-level TS names a Rails constant backs are exported";
+
 const MARK_PATH = path.join(SCRIPT_DIR, "unexported-mark.json");
 
 /** One source file's export statements, as read from its text. */
@@ -314,7 +317,7 @@ export async function unexported(only: string | null): Promise<Record<string, st
   return out;
 }
 
-async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
   const scope = scopeOf(argv);
   const tighten = argv.includes("--tighten");
   const rows = await unexported(scope);

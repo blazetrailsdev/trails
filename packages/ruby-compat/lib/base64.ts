@@ -43,14 +43,14 @@ export class Base64 {
    * `Base64.decode64` (`vendor/ruby/v3.3.11/lib/base64.rb:241`), which is
    * `str.unpack1("m")` (`base64.rb:242`): the lenient decode of
    * `vendor/ruby/v3.3.11/pack.c:1463`, skipping every character outside
-   * the alphabet and stopping at padding in the third or fourth place of a group. It answers an ASCII-8BIT String, one code
-   * unit per byte; re-encoding it needs its bytes as a `Uint8Array`.
+   * the alphabet and stopping at padding in the third or fourth place of a group. It answers an ASCII-8BIT String, which is a
+   * `Uint8Array` (CLAUDE.md, "A String has no encoding tag either").
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Base64.decode64`
    * (`vendor/ruby/v3.3.11/lib/base64.rb:241`).
    */
-  static decode64(str: string): string {
-    let res = "";
+  static decode64(str: string): Uint8Array {
+    const res: number[] = [];
     let acc = 0;
     let bits = 0;
     let n = 0;
@@ -65,10 +65,10 @@ export class Base64 {
       bits += 6;
       if (bits >= 8) {
         bits -= 8;
-        res += String.fromCharCode((acc >> bits) & 0xff);
+        res.push((acc >> bits) & 0xff);
       }
     }
-    return res;
+    return Uint8Array.from(res);
   }
 
   /**
@@ -77,15 +77,15 @@ export class Base64 {
    * `vendor/ruby/v3.3.11/pack.c:1433-1463`, raising `ArgumentError` for a
    * character outside the alphabet, a group short of four characters,
    * misplaced padding, or non-zero bits under the padding. It answers an
-   * ASCII-8BIT String, one code unit per byte.
+   * ASCII-8BIT String, a `Uint8Array`.
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Base64.strict_decode64`
    * (`vendor/ruby/v3.3.11/lib/base64.rb:297`).
    */
-  static strictDecode64(str: string): string {
+  static strictDecode64(str: string): Uint8Array {
     const send = str.length;
     const xtable = (ch: string | undefined): number => (ch == null ? -1 : B64_TABLE.indexOf(ch));
-    let res = "";
+    const res: number[] = [];
     let s = 0;
     let a = -1;
     let b = -1;
@@ -106,19 +106,19 @@ export class Base64 {
       if (s + 1 === send && str[s] === "=") break;
       d = xtable(str[s++]);
       if (d === -1) throw new ArgumentError("invalid base64");
-      res += String.fromCharCode(((a << 2) | (b >> 4)) & 0xff);
-      res += String.fromCharCode(((b << 4) | (c >> 2)) & 0xff);
-      res += String.fromCharCode(((c << 6) | d) & 0xff);
+      res.push(((a << 2) | (b >> 4)) & 0xff);
+      res.push(((b << 4) | (c >> 2)) & 0xff);
+      res.push(((c << 6) | d) & 0xff);
     }
     if (c === -1) {
-      res += String.fromCharCode(((a << 2) | (b >> 4)) & 0xff);
+      res.push(((a << 2) | (b >> 4)) & 0xff);
       if (b & 0xf) throw new ArgumentError("invalid base64");
     } else if (d === -1) {
-      res += String.fromCharCode(((a << 2) | (b >> 4)) & 0xff);
-      res += String.fromCharCode(((b << 4) | (c >> 2)) & 0xff);
+      res.push(((a << 2) | (b >> 4)) & 0xff);
+      res.push(((b << 4) | (c >> 2)) & 0xff);
       if (c & 0x3) throw new ArgumentError("invalid base64");
     }
-    return res;
+    return Uint8Array.from(res);
   }
 
   /**
@@ -150,7 +150,7 @@ export class Base64 {
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Base64.urlsafe_decode64`
    * (`vendor/ruby/v3.3.11/lib/base64.rb:351`).
    */
-  static urlsafeDecode64(str: string): string {
+  static urlsafeDecode64(str: string): Uint8Array {
     if (!str.endsWith("=") && str.length % 4 !== 0) {
       str = str.padEnd((str.length + 3) & ~3, "=");
       str = trTrans(str, "-_", "+/", false);

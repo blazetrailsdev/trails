@@ -34,6 +34,8 @@ import {
 import { baseOutputs } from "../main-artifact.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "../api-compare/scope.js";
 
+export const description = "gate the assertion-level only-shrink ratchet";
+
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 const ARTIFACT_PATH = path.join(SCRIPT_DIR, "output", "convention-comparison.json");
@@ -88,7 +90,7 @@ export interface Paths {
  * A base package missing from the artifact means a partial-scope run, so the
  * gate bails on it rather than reporting the package as converged.
  */
-export async function main(paths: Paths, scope: string | null = null): Promise<number> {
+export async function gate(paths: Paths, scope: string | null = null): Promise<number> {
   const baseRel = `${path.basename(paths.base)} at the base`;
   const current = countsFromArtifact(await loadArtifact(paths.artifact));
   if (scope !== null) {
@@ -115,11 +117,7 @@ export async function main(paths: Paths, scope: string | null = null): Promise<n
   return 0;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
-  if (path.resolve(self) !== invoked) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   try {
     if (shouldRegenerate(argv, process.env)) {
       console.log("Regenerating output/convention-comparison.json (parity:test --json)…");
@@ -130,7 +128,7 @@ async function runAsScript(): Promise<void> {
           `\nassertion-mismatch ratchet: could not regenerate the artifact: ${(e as Error).message}\n` +
             `Re-run with ${NO_REGEN_FLAG} to gate against the artifact already on disk.\n`,
         );
-        process.exit(2);
+        return 2;
       }
     }
     const scope = scopeOf(argv);
@@ -138,26 +136,23 @@ async function runAsScript(): Promise<void> {
     let code: number;
     try {
       console.log(`assertion-mismatch ratchet: comparing against ${base.sha}.`);
-      const rel = path.relative(ROOT_DIR, ARTIFACT_PATH);
-      const preMove = rel.replace(/^packages\/parity\/lib\//, "scripts/");
-      code = await main(
+      code = await gate(
         {
           artifact: ARTIFACT_PATH,
-          base: await fs.access(path.join(base.dir, preMove)).then(
-            () => path.join(base.dir, preMove),
-            () => path.join(base.dir, rel),
-          ),
+          base: path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH)),
         },
         scope,
       );
     } finally {
       await base.dispose();
     }
-    process.exit(code);
+    return code;
   } catch (e) {
     console.error(`\nassertion-mismatch ratchet: ${(e as Error).message}\n`);
-    process.exit(2);
+    return 2;
   }
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

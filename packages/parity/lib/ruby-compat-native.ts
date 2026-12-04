@@ -17,6 +17,9 @@ import {
   receiverNodeIsNative,
 } from "../../../eslint/ruby-compat-native-required.mjs";
 
+export const description =
+  "report native-form helper calls listed in ruby-compat-native-required.json";
+
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const SOURCE = /^@blazetrails\/ruby-compat(\/|$)/;
 

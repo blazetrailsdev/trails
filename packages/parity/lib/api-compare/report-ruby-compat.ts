@@ -26,6 +26,8 @@ import { type Artifact, type CallMismatchKey, callOf } from "./call-mismatch-bas
 import { parseTop, section, tally } from "./lint-call-mismatches.js";
 import { RUBY_COMPAT_EXPORTS, rubyCompatExport } from "../ruby-compat.js";
 
+export const description = "report how each Ruby-core call resolves to ruby-compat (--report)";
+
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 const TS_API_PATH = path.join(OUTPUT_DIR, "ts-api.json");
 
@@ -204,17 +206,16 @@ export function renderReport(artifact: Artifact, api: TsApi, top: number): strin
  *  missing artifact and exit 2. `moduleUrl` is the caller's own
  *  `import.meta.url`, so the imported copy runs only for ITS module. */
 export async function runReport(
-  moduleUrl: string,
+  argv: string[],
   label: string,
   render: (top: number) => Promise<string>,
-): Promise<void> {
-  if (path.resolve(fileURLToPath(moduleUrl)) !== path.resolve(process.argv[1] ?? "")) return;
+): Promise<number> {
   let top: number;
   try {
-    top = parseTop(process.argv.slice(2), 20);
+    top = parseTop(argv, 20);
   } catch (e) {
     console.error(`${label}: ${(e as Error).message}`);
-    return process.exit(2);
+    return 2;
   }
   try {
     console.log(await render(top));
@@ -223,14 +224,21 @@ export async function runReport(
     console.error(
       `${label}: an api-compare artifact is missing — run \`pnpm parity:api --calls\` first.`,
     );
-    process.exit(2);
+    return 2;
   }
+  return 0;
 }
 
-void runReport(import.meta.url, "ruby-compat call mapping report", async (top) =>
-  renderReport(
-    JSON.parse(await readFile(ARTIFACT_PATH, "utf8")) as Artifact,
-    JSON.parse(await readFile(TS_API_PATH, "utf8")) as TsApi,
-    top,
-  ),
-);
+export function main(argv: string[] = []): Promise<number> {
+  return runReport(argv, "ruby-compat call mapping report", async (top) =>
+    renderReport(
+      JSON.parse(await readFile(ARTIFACT_PATH, "utf8")) as Artifact,
+      JSON.parse(await readFile(TS_API_PATH, "utf8")) as TsApi,
+      top,
+    ),
+  );
+}
+
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

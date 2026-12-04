@@ -111,6 +111,7 @@ export async function recomputeOnWorktree(
   for (const source of await fs.readdir(path.join(rootDir, "vendor"), { withFileTypes: true })) {
     if (!source.isDirectory()) continue;
     for (const version of await fs.readdir(path.join(rootDir, "vendor", source.name))) {
+      if (version === "bump-ledger") continue;
       shared.push(path.join("vendor", source.name, version));
     }
   }

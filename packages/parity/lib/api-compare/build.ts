@@ -108,6 +108,9 @@ const BASELINE_DIR = path.join(
 );
 
 export { TAG, parseJsdoc } from "./missing-rails-call-tags.js";
+
+export const description =
+  "reconcile per-method @missingRailsCall tags with the call-mismatch baselines";
 export type { JsdocOrigin, TagEntry } from "./missing-rails-call-tags.js";
 
 export const DEFAULT_TAG_REASON = DEFAULT_REASON;
@@ -902,7 +905,7 @@ export function migrationSummary(
   return lines;
 }
 
-async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
   const pkgIdx = argv.indexOf("--package");
   const pkg = pkgIdx !== -1 ? argv[pkgIdx + 1] : undefined;
   const fileIdx = argv.indexOf("--file");

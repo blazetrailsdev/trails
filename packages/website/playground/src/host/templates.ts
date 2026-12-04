@@ -1,5 +1,6 @@
 const BLOG = "../../../../../examples/browser-sqlite/";
 const BOOKSHELF = "../../templates/bookshelf/";
+const NEW = "../../templates/new/";
 
 const EXAMPLES: Record<string, [string, Record<string, string>]> = {
   blog: [
@@ -15,6 +16,14 @@ const EXAMPLES: Record<string, [string, Record<string, string>]> = {
   bookshelf: [
     BOOKSHELF,
     import.meta.glob<string>("../../templates/bookshelf/**/*", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ],
+  new: [
+    NEW,
+    import.meta.glob<string>("../../templates/new/**/*", {
       query: "?raw",
       import: "default",
       eager: true,

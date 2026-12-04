@@ -17,7 +17,7 @@
  * flagged.
  *
  * Manifest: packages/parity/eslint/rails-callback-invocations.json, built by
- *   pnpm tsx scripts/build-rails-privates-manifest.ts
+ *   pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
  * (refreshed on every `pnpm parity:api`).
  */
 import fs from "fs";

@@ -24,6 +24,8 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "../conventions.js";
 import { normalize } from "../test-compare/compare.js";
 import { extractTestsFromSource } from "../test-compare/extract-ts-core.js";
 
+export const description = "API and test parity for a ported Rails application";
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 export interface AppEntry {

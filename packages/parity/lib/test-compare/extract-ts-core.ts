@@ -211,7 +211,8 @@ function isTestObject(owner: ts.Expression): boolean {
       owner.text === "testCase" ||
       owner.text === "test" ||
       owner.text === "tc" ||
-      owner.text === "t")
+      owner.text === "t" ||
+      owner.text === "session")
   );
 }
 
@@ -235,6 +236,13 @@ function helperCalleeArguments(call: ts.CallExpression): readonly ts.Expression[
  * vendor/minitest/v6.0.0/lib/minitest/assertions.rb:315-316).
  */
 function predicateFormOf(name: string, args: readonly ts.Expression[]): string | null {
+  if (
+    name === "assertOperator" &&
+    args.length === 3 &&
+    ts.isStringLiteralLike(args[1]) &&
+    /^[A-Za-z_$][\w$]*\??$/.test(args[1].text)
+  )
+    return "assertPredicate";
   if (args.length !== 2) return null;
   const nilPred = ts.isStringLiteralLike(args[1]) && args[1].text === "isNil";
   if (name === "mustBe") return nilPred ? "assertNil" : "assertPredicate";

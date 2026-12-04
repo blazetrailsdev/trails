@@ -1,11 +1,12 @@
-import { htmlSafe, isBlank, type SafeBuffer } from "@blazetrails/activesupport";
+import { htmlSafe, isBlank, stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
 import { TextHelper } from "@blazetrails/actionview/helpers/text-helper";
 import { sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
-import { contentTag } from "@blazetrails/actionview/helpers/tag-helper";
+import { contentTag, type TagHelperHost } from "@blazetrails/actionview/helpers/tag-helper";
 import { mailTo } from "@blazetrails/actionview/helpers/url-helper";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export interface AutoLinkOptions {
-  link?: "all" | "email_addresses" | "urls" | string | null;
+  link?: "all" | "email-addresses" | "urls" | null;
   html?: Record<string, unknown> | null;
   sanitize?: boolean | null;
   sanitizeOptions?: Record<string, unknown> | null;
@@ -13,8 +14,71 @@ export interface AutoLinkOptions {
 
 type LinkBlock = (text: string) => unknown;
 
-/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- the view context that mixes in `TextHelper`. */
-type View = any;
+type View = TagHelperHost & ThisParameterType<typeof sanitize> & ThisParameterType<typeof mailTo>;
+
+export function autoLink(
+  this: View,
+  text: string | SafeBuffer | null | undefined,
+  options?: AutoLinkOptions,
+  block?: LinkBlock,
+): SafeBuffer | string | null;
+export function autoLink(
+  this: View,
+  text: string | SafeBuffer | null | undefined,
+  link?: AutoLinkOptions["link"],
+  htmlOptions?: Record<string, unknown> | null,
+  block?: LinkBlock,
+): SafeBuffer | string | null;
+export function autoLink(
+  this: View,
+  text: string | SafeBuffer | null | undefined,
+  ...args: unknown[]
+): SafeBuffer | string | null {
+  if (isBlank(text)) return htmlSafe("");
+
+  const block = typeof args.at(-1) === "function" ? (args.pop() as LinkBlock) : undefined;
+  const last = args.at(-1);
+  const options: AutoLinkOptions =
+    args.length === 2
+      ? {}
+      : last != null && typeof last === "object" && !Array.isArray(last)
+        ? (args.pop() as AutoLinkOptions)
+        : {};
+  if (args.length > 0) {
+    options.link =
+      args[0] != null && args[0] !== false ? (args[0] as AutoLinkOptions["link"]) : "all";
+    options.html = args[1] != null && args[1] !== false ? (args[1] as Record<string, unknown>) : {};
+  }
+  if (!("link" in options)) options.link = "all";
+  if (!("html" in options)) options.html = {};
+  const sanitize = options.sanitize !== false;
+  const sanitizeOptions = options.sanitizeOptions ?? {};
+  text = String(conditionalSanitize.call(this, text, sanitize, sanitizeOptions));
+  switch (options.link!.toString()) {
+    case "all":
+      return conditionalHtmlSafe(
+        autoLinkEmailAddresses.call(
+          this,
+          autoLinkUrls.call(this, text, options.html!, options, block),
+          options.html!,
+          undefined,
+          block,
+        ),
+        sanitize,
+      );
+    case "email-addresses":
+      return conditionalHtmlSafe(
+        autoLinkEmailAddresses.call(this, text, options.html!, undefined, block),
+        sanitize,
+      );
+    case "urls":
+      return conditionalHtmlSafe(
+        autoLinkUrls.call(this, text, options.html!, options, block),
+        sanitize,
+      );
+  }
+  return null;
+}
 
 const AUTO_LINK_RE =
   /(?:((?:ed2k|ftp|http|https|irc|mailto|news|gopher|nntp|telnet|webcal|xmpp|callto|feed|svn|urn|aim|rsync|tag|ssh|sftp|rtsp|afs|file):)\/\/|www\.\w)[^ \t\r\n\f\v<\u00A0"]+/gi;
@@ -29,61 +93,7 @@ const AUTO_EMAIL_RE = new RegExp(
 
 const BRACKETS: Readonly<Record<string, string>> = { "]": "[", ")": "(", "}": "{" };
 
-const WORD_PATTERN = "\\p{L}\\p{M}\\p{Nd}\\p{Pc}";
-
-function count(s: string, sub: string): number {
-  return s.split(sub).length - 1;
-}
-
-export function autoLink(
-  this: View,
-  text: string | SafeBuffer | null | undefined,
-  ...args: unknown[]
-): SafeBuffer | string | undefined {
-  if (isBlank(text)) return htmlSafe("");
-
-  const block = typeof args.at(-1) === "function" ? (args.pop() as LinkBlock) : undefined;
-  const last = args.at(-1);
-  const options: AutoLinkOptions =
-    args.length === 2
-      ? {}
-      : last != null && typeof last === "object" && !Array.isArray(last)
-        ? (args.pop() as AutoLinkOptions)
-        : {};
-  if (args.length > 0) {
-    options.link = (args[0] as string | null) ?? "all";
-    options.html = (args[1] as Record<string, unknown> | null) ?? {};
-  }
-  if (!("link" in options)) options.link = "all";
-  if (!("html" in options)) options.html = {};
-  const sanitize_ = options.sanitize !== false;
-  const sanitizeOptions = options.sanitizeOptions ?? {};
-  text = String(conditionalSanitize.call(this, text, sanitize_, sanitizeOptions));
-  switch (String(options.link)) {
-    case "all":
-      return conditionalHtmlSafe(
-        autoLinkEmailAddresses.call(
-          this,
-          autoLinkUrls.call(this, text, options.html!, options, block),
-          options.html!,
-          {},
-          block,
-        ),
-        sanitize_,
-      );
-    case "email_addresses":
-      return conditionalHtmlSafe(
-        autoLinkEmailAddresses.call(this, text, options.html!, {}, block),
-        sanitize_,
-      );
-    case "urls":
-      return conditionalHtmlSafe(
-        autoLinkUrls.call(this, text, options.html!, options, block),
-        sanitize_,
-      );
-  }
-  return undefined;
-}
+const WORD_PATTERN = "\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}";
 
 /** @internal */
 function autoLinkUrls(
@@ -93,46 +103,49 @@ function autoLinkUrls(
   options: AutoLinkOptions = {},
   block?: LinkBlock,
 ): string {
-  const linkAttributes = htmlOptions;
-  return text.replace(AUTO_LINK_RE, (match: string, scheme: string | undefined, offset: number) => {
-    let href = match;
-    const punctuation: string[] = [];
-    let trailingGt = "";
+  const linkAttributes = stringifyKeys(htmlOptions);
+  return text.replace(
+    AUTO_LINK_RE,
+    (match: string, scheme: string | undefined, offset: number, string: string) => {
+      let href = match;
+      const punctuation: string[] = [];
+      let trailingGt = "";
 
-    if (isAutoLinked(text.slice(0, offset), text.slice(offset + match.length))) {
-      return href;
-    } else {
-      const trailing = new RegExp(`[^${WORD_PATTERN}/\\-=;]$`, "u");
-      let m: RegExpMatchArray | null;
-      while ((m = href.match(trailing))) {
-        href = href.slice(0, -m[0].length);
-        punctuation.push(m[0]);
-        const opening = BRACKETS[punctuation.at(-1)!];
-        if (opening && count(href, opening) > count(href, punctuation.at(-1)!)) {
-          href += punctuation.pop();
-          break;
+      if (isAutoLinked(string.slice(0, offset), string.slice(offset + match.length))) {
+        return href;
+      } else {
+        const trailing = new RegExp(`[^${WORD_PATTERN}/\\-=;]$`, "u");
+        let m: RegExpMatchArray | null;
+        while ((m = href.match(trailing))) {
+          href = href.slice(0, -m[0].length);
+          punctuation.push(m[0]);
+          const opening = BRACKETS[punctuation.at(-1)!];
+          if (opening && href.split(opening).length > href.split(punctuation.at(-1)!).length) {
+            href += punctuation.pop();
+            break;
+          }
         }
-      }
 
-      if (href.endsWith("&gt;")) {
-        href = href.slice(0, -4);
-        trailingGt = "&gt;";
-      }
+        if (href.endsWith("&gt;")) {
+          href = href.slice(0, -4);
+          trailingGt = "&gt;";
+        }
 
-      let linkText: unknown = block ? block(href) : href;
-      if (scheme == null) href = "http://" + href;
+        let linkText: unknown = block ? block(href) : href;
+        if (scheme == null) href = "http://" + href;
 
-      if (options.sanitize !== false) {
-        linkText = sanitize.call(this, linkText as string);
-        href = String(sanitize.call(this, href));
+        if (options.sanitize !== false) {
+          linkText = sanitize.call(this, linkText as string);
+          href = String(sanitize.call(this, href));
+        }
+        return contentTag
+          .call(this, "a", linkText, { ...linkAttributes, href }, !!options.sanitize)
+          .plus(punctuation.reverse().join(""))
+          .plus(htmlSafe(trailingGt))
+          .toString();
       }
-      return contentTag
-        .call(this, "a", linkText, { ...linkAttributes, href }, !!options.sanitize)
-        .plus(punctuation.reverse().join(""))
-        .plus(htmlSafe(trailingGt))
-        .toString();
-    }
-  });
+    },
+  );
 }
 
 /** @internal */
@@ -143,19 +156,19 @@ function autoLinkEmailAddresses(
   options: AutoLinkOptions = {},
   block?: LinkBlock,
 ): string {
-  return text.replace(AUTO_EMAIL_RE, (match: string, offset: number) => {
-    let text_: string = match;
+  return text.replace(AUTO_EMAIL_RE, (match: string, offset: number, string: string) => {
+    let text: string = match;
 
-    if (isAutoLinked(text.slice(0, offset), text.slice(offset + match.length))) {
-      return htmlSafe(text_).toString();
+    if (isAutoLinked(string.slice(0, offset), string.slice(offset + match.length))) {
+      return htmlSafe(text).toString();
     } else {
-      let displayText: unknown = block ? block(text_) : text_;
+      let displayText: unknown = block ? block(text) : text;
 
       if (options.sanitize !== false) {
-        text_ = String(sanitize.call(this, text_));
-        if (text_ !== String(displayText)) displayText = sanitize.call(this, displayText as string);
+        text = String(sanitize.call(this, text));
+        if (text !== String(displayText)) displayText = sanitize.call(this, displayText as string);
       }
-      return String(mailTo.call(this, text_, displayText, htmlOptions));
+      return String(mailTo.call(this, text, displayText, htmlOptions));
     }
   });
 }
@@ -189,18 +202,9 @@ function conditionalHtmlSafe(target: string, condition: boolean): SafeBuffer | s
   return condition ? htmlSafe(target) : target;
 }
 
-const methods = {
-  autoLink,
-  autoLinkUrls,
-  autoLinkEmailAddresses,
-  isAutoLinked,
-  conditionalSanitize,
-  conditionalHtmlSafe,
-};
-Object.assign(TextHelper, methods);
-const includers = (TextHelper as unknown as { _includers: Set<WeakRef<object>> })._includers;
-for (const ref of includers) {
-  const proto = ref.deref();
-  if (proto === undefined) includers.delete(ref);
-  else Object.assign(proto, methods);
-}
+rbModDefineMethod(TextHelper, "autoLink", autoLink);
+rbModDefineMethod(TextHelper, "autoLinkUrls", autoLinkUrls);
+rbModDefineMethod(TextHelper, "autoLinkEmailAddresses", autoLinkEmailAddresses);
+rbModDefineMethod(TextHelper, "isAutoLinked", isAutoLinked);
+rbModDefineMethod(TextHelper, "conditionalSanitize", conditionalSanitize);
+rbModDefineMethod(TextHelper, "conditionalHtmlSafe", conditionalHtmlSafe);

@@ -6,11 +6,11 @@
  *     digest changed (upstream Rails moved; re-verify the port, then re-pin
  *     with `tsx body-pins.ts --pin <ruby-file>`);
  *   - STALE — a pinned pair no longer resolves (the method was removed/renamed
- *     or the pair stopped matching; drop the entry from body-pins/<package>.json);
+ *     or the pair stopped matching; drop the entry from packages/<pkg>/parity/body-pins.json);
  *   - DUPLICATE — two manifest entries share one (package, rubyFile, rubyName)
  *     key (the manifest must be a clean 1:1 record).
  *
- * A DRIFT or STALE pair with a bump-ledger row (packages/parity/lib/bump-ledger/,
+ * A DRIFT or STALE pair with a bump-ledger row (vendor/<source>/bump-ledger/,
  * RFC 0191 § 3) is reported as a ledger row and does not fail the gate;
  * lint-bump-ledger.ts keeps the ledger honest.
  *
@@ -35,7 +35,6 @@ import { fileURLToPath } from "url";
 import { ROOT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
-  MANIFEST_PATH,
   diffPins,
   findDuplicateKeys,
   keyOf,
@@ -44,6 +43,8 @@ import {
   missingScope,
 } from "./body-pins.js";
 import { loadLedgered, partitionLedgered } from "./bump-ledger.js";
+
+export const description = "gate the source-hash body pins against the current Rails and TS bodies";
 
 /**
  * The `@inlinedFrom <Mod>#<method> <citation>` tags in every package other
@@ -74,7 +75,8 @@ export async function inlinedFromOutside(
   return tags;
 }
 
-async function main(scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const scope = scopeOf(argv);
   const artifact = await loadArtifact();
   const pins = inScope(await loadManifest(), scope);
 
@@ -113,7 +115,7 @@ async function main(scope: string | null): Promise<number> {
   if (ledgered.length > 0) {
     console.log(
       `body-pins gate: ${ledgered.length} ledger row(s) — drifted or removed by a ref bump, ` +
-        "tracked in packages/parity/lib/bump-ledger/:",
+        "tracked in vendor/<source>/bump-ledger/:",
     );
     for (const l of ledgered.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
       console.log(`  ledger  ${l.package}  ${l.rubyFile}:${l.rubyName}`);
@@ -165,7 +167,7 @@ async function main(scope: string | null): Promise<number> {
     );
     console.error(
       `The method was removed/renamed or the pair stopped matching. Remove the ` +
-        `entr(ies) from ${path.relative(ROOT_DIR, MANIFEST_PATH)}:\n`,
+        `entr(ies) from packages/<pkg>/parity/body-pins.json:\n`,
     );
     for (const s of red.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
       console.error(`  - ${s.package}  ${s.rubyFile}:${s.rubyName}`);
@@ -179,7 +181,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  const code = await main(scopeOf(process.argv.slice(2)));
+  const code = await main(process.argv.slice(2));
   process.exit(code);
 }
 

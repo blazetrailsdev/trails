@@ -106,11 +106,20 @@ export const gen = {
       "-9223372036854775808",
     ];
     return {
-      edges: opts.edges === false ? [] : edges.map((v) => ({ t: "int", v })),
+      edges:
+        opts.edges === false
+          ? []
+          : edges
+              .filter(
+                (v) =>
+                  (opts.min === undefined || BigInt(v) >= BigInt(Math.ceil(opts.min))) &&
+                  (opts.max === undefined || BigInt(v) <= BigInt(Math.floor(opts.max))),
+              )
+              .map((v) => ({ t: "int", v })),
       sample: (r) => ({ t: "int", v: String(intBetween(r, min, max)) }),
     };
   },
-  float(opts: { edges?: boolean } = {}): Gen {
+  float(opts: { edges?: boolean; integral?: boolean } = {}): Gen {
     const edges = [
       0,
       -0,
@@ -128,15 +137,26 @@ export const gen = {
       Infinity,
       -Infinity,
     ];
+    const keep = (n: number) => opts.integral !== false || !Number.isInteger(n);
     return {
-      edges: opts.edges === false ? [] : edges.map(floatWire),
+      edges: opts.edges === false ? [] : edges.filter(keep).map(floatWire),
       sample: (r) => {
-        const mode = r();
-        if (mode < 0.3) return floatWire(Math.round((r() - 0.5) * 2000) / 8);
-        if (mode < 0.6) return floatWire((r() - 0.5) * 10 ** intBetween(r, -10, 25));
-        return floatWire((r() - 0.5) * 1000);
+        if (opts.integral === false) {
+          for (let i = 0; i < 8; i++) {
+            const n = sampleFloat(r);
+            if (!Number.isInteger(n)) return floatWire(n);
+          }
+          return floatWire(0.5);
+        }
+        return floatWire(sampleFloat(r));
       },
     };
+    function sampleFloat(r: () => number): number {
+      const mode = r();
+      if (mode < 0.3) return Math.round((r() - 0.5) * 2000) / 8;
+      if (mode < 0.6) return (r() - 0.5) * 10 ** intBetween(r, -10, 25);
+      return (r() - 0.5) * 1000;
+    }
   },
   bool: (): Gen => ({ edges: [], sample: (r) => ({ t: "bool", v: r() < 0.5 }) }),
   nil: (): Gen => ({ edges: [{ t: "nil" }], sample: () => ({ t: "nil" }) }),
@@ -173,6 +193,83 @@ export const gen = {
           () => [key.sample(r), value.sample(r)] as [Wire, Wire],
         ),
       }),
+    };
+  },
+  range(of: Gen): Gen {
+    const nilEnd: Wire = { t: "nil" };
+    return {
+      edges: of.edges.slice(0, 2).flatMap((e) => [
+        { t: "range" as const, b: e, e, x: false },
+        { t: "range" as const, b: e, e, x: true },
+        { t: "range" as const, b: e, e: nilEnd, x: false },
+        { t: "range" as const, b: nilEnd, e, x: true },
+      ]),
+      sample: (r) => ({ t: "range", b: of.sample(r), e: of.sample(r), x: r() < 0.5 }),
+    };
+  },
+  set(of: Gen, maxLen = 5): Gen {
+    const a = gen.array(of, maxLen);
+    return {
+      edges: a.edges.map((e) => ({ t: "set", v: (e as { v: Wire[] }).v })),
+      sample: (r) => ({ t: "set", v: (a.sample(r) as { v: Wire[] }).v }),
+    };
+  },
+  rational(opts: { max?: number } = {}): Gen {
+    const max = opts.max ?? 1000;
+    const rat = (n: number, d: number): Wire => ({ t: "rational", n: String(n), d: String(d) });
+    const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+    return {
+      edges: [rat(0, 1), rat(1, 1), rat(-1, 2), rat(1, 3), rat(22, 7)],
+      sample: (r) => {
+        const n = intBetween(r, -max, max);
+        const d = intBetween(r, 1, max);
+        const g = gcd(n, d) || 1;
+        return rat(n / g, d / g);
+      },
+    };
+  },
+  complex(part: Gen = gen.oneOf(gen.int({ min: -100, max: 100 }), gen.float())): Gen {
+    const zero: Wire = { t: "int", v: "0" };
+    const one: Wire = { t: "int", v: "1" };
+    return {
+      edges: [
+        { t: "complex", re: zero, im: zero },
+        { t: "complex", re: zero, im: one },
+        { t: "complex", re: one, im: floatWire(-0) },
+      ],
+      sample: (r) => ({ t: "complex", re: part.sample(r), im: part.sample(r) }),
+    };
+  },
+  bigDecimal(): Gen {
+    const edges = [
+      "0.0",
+      "-0.0",
+      "0.1e1",
+      "0.1e0",
+      "0.123456789012345678901234567890e10",
+      "NaN",
+      "Infinity",
+      "-Infinity",
+    ];
+    return {
+      edges: edges.map((v) => ({ t: "bigdec", v })),
+      sample: (r) => {
+        const digits = Array.from({ length: intBetween(r, 1, 30) }, () => intBetween(r, 0, 9)).join(
+          "",
+        );
+        const sign = r() < 0.5 ? "-" : "";
+        return {
+          t: "bigdec",
+          v: `${sign}0.${digits.replace(/^0+/, "") || "0"}e${intBetween(r, -20, 20)}`,
+        };
+      },
+    };
+  },
+  struct(members: readonly string[], of: Gen): Gen {
+    const m = [...members];
+    return {
+      edges: [{ t: "struct", m, v: m.map((): Wire => ({ t: "nil" })) }],
+      sample: (r) => ({ t: "struct", m, v: m.map(() => of.sample(r)) }),
     };
   },
   any(): Gen {

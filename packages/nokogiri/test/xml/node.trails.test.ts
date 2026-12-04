@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { XmlDocument } from "../../lib/xml/document.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
 import { nokoXmlNodeWrap } from "../../lib/xml/node.js";
@@ -100,6 +100,30 @@ describe("Nokogiri::XML::Node wrapping", () => {
       expect(doc.root!.toXml()).toBe("<root/>");
     } finally {
       doc.dispose();
+    }
+  });
+});
+
+describe("Nokogiri::XML::Node#name", () => {
+  it("answers libxml2's node->name for every node type", () => {
+    const names = XML.fragment("<a/>text<!--c--><b/>")
+      .children.toA()
+      .map((n) => n.name);
+    expect(names).toEqual(["a", "text", "comment", "b"]);
+  });
+});
+
+describe("Nokogiri::XML::Document#dispose", () => {
+  it("frees an unlinked node with the document, once", () => {
+    const doc = XmlDocument.parse("<root><a/><b/></root>");
+    const a = doc.root!.children.first()!.unlink();
+    const docPtr = doc.pointerId;
+    const addChild = vi.spyOn(Nokogiri.LibXml2!, "xmlAddChild");
+    try {
+      doc.dispose();
+      expect(addChild.mock.calls).toEqual([[docPtr, a.pointerId]]);
+    } finally {
+      addChild.mockRestore();
     }
   });
 });

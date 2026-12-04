@@ -60,10 +60,10 @@ describe("vendor citations", () => {
       }),
       "vendor/sources.ts":
         "// (e.g. `vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch`).\n" +
-        "      // vendor/rails/v8.0.2/Gemfile.lock:465 resolves rake (13.3.0)\n" +
+        "      // vendor/rails/v8.0.1/Gemfile.lock:465 resolves rake (13.3.0)\n" +
         '      ref: "v13.3.0",\n',
       "vendor/README.md":
-        "## `vendor/rake/` — the Rake anchor\n\nResolved to **13.3.0** by\n`vendor/rails/v8.0.2/Gemfile.lock:465`.\n",
+        "## `vendor/rake/` — the Rake anchor\n\nResolved to **13.3.0** by\n`vendor/rails/v8.0.1/Gemfile.lock:465`.\n",
       "vendor/fetch.test.ts": 'const dir = "vendor/rails/v9.9.9";\n',
     };
     try {

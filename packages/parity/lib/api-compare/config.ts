@@ -210,7 +210,7 @@ export function packageSrcDir(pkg: string): string {
 }
 
 /**
- * The api-compare packages `scripts/build-rails-privates-manifest.ts` projects
+ * The api-compare packages `packages/parity/lib/api-compare/build-rails-privates-manifest.ts` projects
  * Rails visibility onto — every api-compared package of a Rails framework,
  * actionpack's four included, plus the four gem ports whose gem source is
  * vendored and extracted (`rack`, `rack-session`, `globalid`, `i18n`,

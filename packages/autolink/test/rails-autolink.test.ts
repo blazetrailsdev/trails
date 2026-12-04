@@ -270,11 +270,11 @@ describe("TestRailsAutolink", () => {
       `${linkResult} ${linkResult} ${linkResult}`,
     );
 
-    expect(String(autoLink(`hello ${emailRaw}`, "email_addresses"))).toEqual(
+    expect(String(autoLink(`hello ${emailRaw}`, "email-addresses"))).toEqual(
       `hello ${emailResult}`,
     );
     expect(String(autoLink(`Go to ${linkRaw}`, "urls"))).toEqual(`Go to ${linkResult}`);
-    expect(String(autoLink(`Go to ${linkRaw}`, "email_addresses"))).toEqual(`Go to ${linkRaw}`);
+    expect(String(autoLink(`Go to ${linkRaw}`, "email-addresses"))).toEqual(`Go to ${linkRaw}`);
     expect(String(autoLink(`Go to ${linkRaw} and say hello to ${emailRaw}`))).toEqual(
       `Go to ${linkResult} and say hello to ${emailResult}`,
     );
@@ -293,12 +293,12 @@ describe("TestRailsAutolink", () => {
     const email2Result = `<a href="mailto:%2Bdavid@loudthinking.com">${email2Raw}</a>`;
     expect(String(autoLink(email2Raw))).toEqual(email2Result);
     expect(String(autoLink(email2Raw, "all"))).toEqual(email2Result);
-    expect(String(autoLink(email2Raw, "email_addresses"))).toEqual(email2Result);
+    expect(String(autoLink(email2Raw, "email-addresses"))).toEqual(email2Result);
 
     const link2Raw = "www.rubyonrails.com";
     const link2Result = generateResult(link2Raw, `http://${link2Raw}`);
     expect(String(autoLink(`Go to ${link2Raw}`, "urls"))).toEqual(`Go to ${link2Result}`);
-    expect(String(autoLink(`Go to ${link2Raw}`, "email_addresses"))).toEqual(`Go to ${link2Raw}`);
+    expect(String(autoLink(`Go to ${link2Raw}`, "email-addresses"))).toEqual(`Go to ${link2Raw}`);
     expect(String(autoLink(`<p>Link ${link2Raw}</p>`))).toEqual(`<p>Link ${link2Result}</p>`);
     expect(String(autoLink(`<p>${link2Raw} Link</p>`))).toEqual(`<p>${link2Result} Link</p>`);
     expect(String(autoLink(`Go to ${link2Raw}.`))).toEqual(`Go to ${link2Result}.`);
@@ -309,7 +309,7 @@ describe("TestRailsAutolink", () => {
     const link3Raw = "http://manuals.ruby-on-rails.com/read/chapter.need_a-period/103#page281";
     const link3Result = generateResult(link3Raw);
     expect(String(autoLink(`Go to ${link3Raw}`, "urls"))).toEqual(`Go to ${link3Result}`);
-    expect(String(autoLink(`Go to ${link3Raw}`, "email_addresses"))).toEqual(`Go to ${link3Raw}`);
+    expect(String(autoLink(`Go to ${link3Raw}`, "email-addresses"))).toEqual(`Go to ${link3Raw}`);
     expect(String(autoLink(`<p>Link ${link3Raw}</p>`))).toEqual(`<p>Link ${link3Result}</p>`);
     expect(String(autoLink(`<p>${link3Raw} Link</p>`))).toEqual(`<p>${link3Result} Link</p>`);
     expect(String(autoLink(`Go to ${link3Raw}.`))).toEqual(`Go to ${link3Result}.`);
@@ -343,7 +343,7 @@ describe("TestRailsAutolink", () => {
     const link8Raw = "http://foo.example.com:3000/controller/action.html";
     const link8Result = generateResult(link8Raw);
     expect(String(autoLink(`Go to ${link8Raw}`, "urls"))).toEqual(`Go to ${link8Result}`);
-    expect(String(autoLink(`Go to ${link8Raw}`, "email_addresses"))).toEqual(`Go to ${link8Raw}`);
+    expect(String(autoLink(`Go to ${link8Raw}`, "email-addresses"))).toEqual(`Go to ${link8Raw}`);
     expect(String(autoLink(`<p>Link ${link8Raw}</p>`))).toEqual(`<p>Link ${link8Result}</p>`);
     expect(String(autoLink(`<p>${link8Raw} Link</p>`))).toEqual(`<p>${link8Result} Link</p>`);
     expect(String(autoLink(`Go to ${link8Raw}.`))).toEqual(`Go to ${link8Result}.`);
@@ -360,7 +360,7 @@ describe("TestRailsAutolink", () => {
     const link9Raw = "http://business.timesonline.co.uk/article/0,,9065-2473189,00.html";
     const link9Result = generateResult(link9Raw);
     expect(String(autoLink(`Go to ${link9Raw}`, "urls"))).toEqual(`Go to ${link9Result}`);
-    expect(String(autoLink(`Go to ${link9Raw}`, "email_addresses"))).toEqual(`Go to ${link9Raw}`);
+    expect(String(autoLink(`Go to ${link9Raw}`, "email-addresses"))).toEqual(`Go to ${link9Raw}`);
     expect(String(autoLink(`<p>Link ${link9Raw}</p>`))).toEqual(`<p>Link ${link9Result}</p>`);
     expect(String(autoLink(`<p>${link9Raw} Link</p>`))).toEqual(`<p>${link9Result} Link</p>`);
     expect(String(autoLink(`Go to ${link9Raw}.`))).toEqual(`Go to ${link9Result}.`);

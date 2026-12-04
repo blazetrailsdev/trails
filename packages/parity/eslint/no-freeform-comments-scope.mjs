@@ -43,7 +43,7 @@ export const sweptFilesInsideUnsweptTrees = [
   "packages/parity/test/api-compare/privates-entities.test.ts",
   "packages/parity/test/api-compare/require-rails-api.test.ts",
   "packages/parity/test/api-compare/ts-file-walk.test.ts",
-  "scripts/deprecated-manifest-diff.test.ts",
+  "packages/parity/test/api-compare/deprecated-manifest-diff.test.ts",
   "packages/parity/test/sync-stats/expired-job-log.test.ts",
   "packages/parity/test/sync-stats/gh-transient-error.test.ts",
   "packages/parity/test/test-compare/extract-ruby-define-method.test.ts",

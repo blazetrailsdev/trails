@@ -13,7 +13,7 @@ describe("ActiveRecord::Encryption::MessageSerializerTest (trails)", () => {
     expect(parsed.h.latin).toBe("w6k=");
     expect(parsed.h.tag).toBe(Buffer.from("café 😀", "utf-8").toString("base64"));
     const loaded = serializer.load(dumped);
-    expect((loaded.headers.get("tag") as Buffer).toString("utf-8")).toBe("café 😀");
+    expect(loaded.headers.get("tag")).toEqual(new TextEncoder().encode("café 😀"));
     expect(JSON.parse(serializer.dump(loaded))).toEqual(parsed);
   });
 

@@ -98,7 +98,7 @@ not in the PR body.
 Convergence is the goal. Every deviation register in this repo — the
 `call-mismatches-exclude` baselines, `@noRailsEquivalent`,
 `@missingRailsCall`, `SKIP_GROUPS`, the bump ledger
-(`packages/parity/lib/bump-ledger/<source>.json`, RFC 0191), and every story in a
+(`vendor/<source>/bump-ledger/<source>.json`, RFC 0191), and every story in a
 `<package>-surfaced-deviations` bucket — is a **burndown ledger**, not a settled
 decision. A row in one of them says "we know this is wrong and haven't fixed it
 yet." It is never a licence to leave it, to copy the pattern into new code, or
@@ -533,7 +533,7 @@ neither is an error.
    red until trails#8316.
 8. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
 9. **Touched a unit in a bump ledger?** A pair or test with a row in
-   `packages/parity/lib/bump-ledger/<source>.json` (or `<source>.tests.json`) is
+   `vendor/<source>/bump-ledger/<source>.json` (or `<source>.tests.json`) is
    not yet re-verified against the new upstream tree. Re-read the port
    against the new body, converge it, and run
    `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which deletes
@@ -653,33 +653,30 @@ module's ancestry, so `mod`'s own methods outrank them and the class reports
 form: Ruby's includers share the module's method table (`rb_include_module`,
 `vendor/ruby/v3.3.11/class.c:1179`), and the operator has ruled out both a
 carrier and a list of a module's includers. Each such site is ported so that
-its definitions exist before the include. That is the remedy, except where a
-ruling below says otherwise — "leave it on a `Module` until its own story
+its definitions exist before the include. That is the remedy, except for a
+reopenable module below — "leave it on a `Module` until its own story
 settles it" is not another one, and reaching
 for the carrier because the ordering is awkward is how the 61 remaining
 instances got there.
 
-One includer-list exception is ratified: `RoutesHelpers.with`
-(`actionpack/lib/abstract_controller/railties/routes_helpers.rb:12-30`).
-A route set draws its routes after controllers include its `url_helpers`, so
-no ordering puts the helpers first. Its `NamedRouteCollection` keeps a weak
-list of the prototypes that copied its helpers, and `add_url_helper` /
-`clear!` write through to them (`_appendIncluder`, `isIncludedMember`). No
-carrier is spliced into the prototype chain. Ruled by the operator on
-2026-10-29. On 2026-11-10 the operator widened it to the route set's other
-late-defined modules: `NamedRouteCollection`'s path / url helper class
-modules record every includer the `url_helpers` module's `included` hook,
-its own singleton and its proxy class reach, and `MountedHelpers` records its
-includers for `define_mounted_helper`. On 2026-11-17 the operator widened it
-to ActionText's reopen of `ActionView::Helpers::FormHelper` and `FormBuilder`
-(`actiontext/app/helpers/action_text/tag_helper.rb`): `ActionView::Base`
-includes `Helpers` when its module is evaluated, before any engine can reopen
-`FormHelper`, so `FormHelper` and `FormBuilder` record the prototypes that
-copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
-On 2026-11-29 the operator widened it to rails_autolink's reopen of
-`ActionView::Helpers::TextHelper` (`vendor/rails_autolink/v1.1.8/lib/rails_autolink/helpers.rb`):
-`TextHelper` records the prototypes that copied it, and `auto_link` writes
-through. It licenses an includer list for no other module.
+**A reopenable module** is the one exception (RFC 0275, ruled by the
+operator on 2026-12-04). A module that code is ported to define into after it
+has been included, where no load order can put the definition first, is
+marked reopenable: `[reopenable]: true` from `@blazetrails/ruby-compat/include`,
+non-enumerable on a plain-object module and `static readonly` on a class
+module, with a `@noRailsEquivalent PERMANENT` receipt citing this section.
+`include()` and `prepend()` record its includers privately to ruby-compat,
+skipping a class whose ancestry already holds it; its later members are
+defined with `rbModDefineMethod`, which writes them through to every live
+includer that has no own method of that name; and a later `include` into it
+reaches those includers, as `rb_include_module` walks a module's subclasses
+(`vendor/ruby/v3.3.11/class.c:1189-1215`). The gems' helper reopens
+(`TextHelper`, `FormHelper`) and `RoutingUrlFor` are marked so. No site keeps
+a hand-written includer list, except the route set: `NamedRouteCollection`'s
+helper modules and `MountedHelpers` keep theirs, because `clear!` removes
+helpers from includers and restores a lower module's copy, and the url-only
+and path-and-url includers are told apart (`_appendIncluder`,
+`isIncludedMember`); neither is `define_method`.
 
 Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
 
@@ -693,10 +690,11 @@ Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
   answers (§ "Generated attribute readers are properties"), with its `super`
   seated by `rbSeatSuper`. The module has one owner, so this is write-through,
   not an includer list.
-- **Many includers: no list.** The includer list above is not widened.
-  `Renderers.add`, `LookupContext.register_detail`, `Collector`'s Mime
-  callback and `Marshalling::Methods`' `format_version=` fix their set before
-  the include; a call after it does not reach an existing includer, and that
+- **Many includers: no list.** Every site where the set can be fixed before
+  the include does so. `Renderers.add`, `LookupContext.register_detail` and
+  `Marshalling::Methods`' `format_version=` fix their set before the include
+  (`Collector` is marked reopenable instead, since Rails' own tests register a
+  Mime type after it); a call after it does not reach an existing includer, and that
   is a permanent limit (`format_version=` needs no later definition where the
   port reads the version at call time). `GeneratedRelationMethods` does not
   generate: a delegated class method answers through the Relation Proxy's
@@ -1538,22 +1536,6 @@ port, and a test asserting a framework constant is undefined in a process that
 imports it (`frameworks_test.rb:212-216`) is parked the same way. Ruled by the
 operator on 2026-11-09.
 
-A TSE template has no import statement, so a template that calls a core
-extension inline (Campfire's `boost.content.all_emoji?`) reaches it through the
-app's `ApplicationHelper`, which re-exports the free function under its trails
-name with a `@noRailsEquivalent PERMANENT` receipt citing this ruling. Ruled
-by the operator on 2026-11-29.
-
-## A branch on Rails::VERSION takes the vendored Rails version's arm
-
-trails mirrors one Rails version, the vendored `vendor/rails/v8.0.5.2`, and has
-no constant for it: `Trails.VERSION` is trails' own version. A gem body or test
-that branches on `Rails::VERSION` (jbuilder's scaffold templates and tests,
-`if Rails::VERSION::MAJOR >= 8`) ports the arm the vendored version takes, and
-drops the others. A Rails assertion in a dropped arm gets a row in
-`scripts/test-compare/assertion-receipts/<package>.ts` citing this section.
-Ruled by the operator on 2026-11-29.
-
 ## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
 
 Ruby's `case`/`in` and rightward `=>` pattern matching
@@ -1743,21 +1725,10 @@ reaches public API; `parity:api:blocks` credits a non-public generator's
 `yield` as its block and still flags a public one. Ruled by the operator on
 trails#9053.
 
-The builder and jbuilder gems are the two exceptions to `block()`: a
-`.builder` template's blocks (`xml.p(() => …)`, `tag!`, `declare!`,
-`XmlEvents`) are plain trailing functions, read off the end of the argument
-list by `typeof`, because a tag's `*args` hold no other function. Ruled by the
-operator on 2026-10-22. Jbuilder's DSL takes its blocks the same way
-(`json.body(() => …)`, `json.arrayBang(people, (person) => …)`), since no
-positional of `set!`, `array!`, `call` or `cache!` holds a function. Its
-`method_missing` is a Proxy spliced into the prototype chain, and the key it
-receives keeps the template's spelling verbatim (`json.created_at(…)` emits
-`"created_at"`), because the name is JSON wire data, not a Ruby identifier.
-Every Jbuilder DSL method is async and every call is awaited, blocks
-included (`await json.author(async () => { await json.name("David") })`),
-because a partial render or an association read inside any block is async;
-`Jbuilder.new`'s yielding `initialize` is `static async new`
-(§ "Every promise has an owner"). Ruled by the operator on 2026-11-29.
+The builder gem is the one exception to `block()`: a `.builder` template's
+blocks (`xml.p(() => …)`, `tag!`, `declare!`, `XmlEvents`) are plain trailing
+functions, read off the end of the argument list by `typeof`, because a tag's
+`*args` hold no other function. Ruled by the operator on 2026-10-22.
 
 ## `inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)
 

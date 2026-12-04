@@ -13,8 +13,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@blazetrails/actioncable": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activejob": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
@@ -23,9 +25,12 @@
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/turbo": "workspace:*",
+    "@hotwired/turbo-rails": "8.0.23",
     "@js-temporal/polyfill": "^0.5.1",
     "@noble/ciphers": "^2.0.0",
     "@noble/hashes": "^2.0.0",
+    "@rails/actioncable": "8.0.200",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "buffer": "^6.0.3",
     "path-browserify": "^1.0.1",

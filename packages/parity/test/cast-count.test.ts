@@ -52,14 +52,14 @@ describe("main", () => {
     await git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
 
     expect(await measureAt("HEAD", dir)).toEqual({ "sub/a.ts": 2 });
-    await expect(main("main", dir)).resolves.toMatch(/OK \(2, 2/);
+    await expect(main(["--base", "main"], dir)).resolves.toMatch(/OK \(2, 2/);
 
     await fs.writeFile(path.join(src, "b.ts"), "z as any\n");
-    await expect(main("main", dir)).rejects.toThrow(/b\.ts: 0 → 1/);
+    await expect(main(["--base", "main"], dir)).rejects.toThrow(/b\.ts: 0 → 1/);
 
     await fs.rm(path.join(src, "b.ts"));
     await fs.writeFile(path.join(src, "sub/a.ts"), "x as any\n");
-    await expect(main("main", dir)).resolves.toMatch(/OK \(1, 2/);
+    await expect(main(["--base", "main"], dir)).resolves.toMatch(/OK \(1, 2/);
     await fs.rm(dir, { recursive: true });
   });
 });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { Logger, with as with_ } from "@blazetrails/activesupport";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
-import { Range } from "@blazetrails/ruby-compat";
+import { Range, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { ActiveStorage } from "../../lib/active-storage.js";
 import {
@@ -13,6 +14,22 @@ import {
 describe("ActiveStorage::Analyzer::VideoAnalyzerTest", () => {
   beforeEach(() => {
     ActiveStorage.verifier = new MessageVerifier("Testing");
+  });
+
+  it("analyzing a video whose format is not allowed", async () => {
+    const blob = await createFileBlob({ filename: "video.mp4", contentType: "video/mp4" });
+    const log = new StringIO();
+
+    await with_(
+      ActiveStorage,
+      { ffmpegAllowedFormats: ["matroska"], logger: new Logger(log) },
+      async () => {
+        const metadata = await extractMetadataFrom(blob);
+
+        expect(metadata.get("width")).toBeUndefined();
+        expect(log.string()).toMatch("Video analysis failed because ffprobe exited with status 1");
+      },
+    );
   });
 
   it("analyzing a video", async () => {

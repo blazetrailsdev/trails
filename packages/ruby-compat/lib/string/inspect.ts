@@ -41,7 +41,7 @@ export function stringInspect(str: string): string {
       result += "\\" + cc;
       continue;
     }
-    if (isPrint(c)) {
+    if (rbEncIsprint(c) && c !== 0x85) {
       result += char;
       continue;
     }
@@ -66,11 +66,16 @@ const ESCAPE_ALIASES: Record<number, string> = {
 };
 
 /**
- * `rb_enc_isprint(c, enc)` (`vendor/ruby/v3.3.11/string.c:6866-6867`) for UTF-8:
- * Onigmo's Unicode 15.0 `print` class, so a character assigned after 15.0 is
- * escaped as MRI escapes it. The class already excludes U+0085.
+ * `rb_enc_isprint` on a Unicode encoding: `onigenc_unicode_is_code_ctype`
+ * (`vendor/ruby/v3.3.11/enc/unicode.c:182-196`) answers a code below 256 from
+ * `EncUNICODE_ISO_8859_1_CtypeTable` (`:39-72`), whose PRINT bit is set for
+ * U+0085 (`0x0288`, `:56`) though `CR_Print` omits it. Above 255 it reads
+ * Onigmo's Unicode 15.0 `print` class.
+ *
+ * @noRailsEquivalent PERMANENT
  */
-function isPrint(c: number): boolean {
+export function rbEncIsprint(c: number): boolean {
+  if (c < 256) return (c >= 0x20 && c <= 0x7e) || c === 0x85 || c >= 0xa0;
   return onigIsInCodeRange(CR_PRINT, c);
 }
 

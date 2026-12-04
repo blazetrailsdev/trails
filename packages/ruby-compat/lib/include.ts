@@ -20,7 +20,16 @@
  *   include(Relation, QueryMethods);
  */
 
-import { displacedSlotFor, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import {
+  _prependedMethods,
+  _recordReopenableIncluder,
+  _reopenableIncluders,
+  _isReopenablePrepender,
+  displacedSlotFor,
+  methodCacheSerial,
+  rbClearMethodCache,
+  reopenable,
+} from "./method-cache.js";
 import {
   getAsyncContext,
   type AsyncContext,
@@ -913,7 +922,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache };
+export { methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -966,7 +975,19 @@ const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
-const extendedOwners = new WeakMap<object, Map<string, object>>();
+const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
+
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+function _extendedOwnersOf(obj: object): Map<string, object> {
+  if (!Object.hasOwn(obj, extendedOwnersKey)) {
+    Object.defineProperty(obj, extendedOwnersKey, {
+      value: new Map(),
+      writable: true,
+      configurable: true,
+    });
+  }
+  return (obj as Record<symbol, Map<string, object>>)[extendedOwnersKey];
+}
 
 const delegateClass = Symbol.for("@blazetrails/ruby-compat:delegateClass");
 
@@ -1382,7 +1403,11 @@ function entryOwner(link: object, mid: string): object {
     if (owner !== undefined) return owner;
   }
   if (Object.hasOwn(link, extendedKeys) && (table[extendedKeys] as Set<string>).has(mid)) {
-    const defined = extendedOwners.get(link)?.get(mid);
+    const defined = (
+      Object.hasOwn(link, extendedOwnersKey)
+        ? (link as Record<symbol, Map<string, object>>)[extendedOwnersKey]
+        : undefined
+    )?.get(mid);
     if (defined !== undefined) return defined;
     for (const m of [...(table[includedModulesKey] as Set<object>)].reverse()) {
       const owner = m instanceof Module ? null : methodEntry(m, mid);
@@ -1587,7 +1612,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
     return;
   }
   if (!isClassReceiver(klass)) {
-    if (!(klass instanceof Module)) trackIncludedModule(klass, mod, moduleIncludesKey);
+    if (!(klass instanceof Module)) rbModAppendFeatures(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1608,6 +1633,61 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
 }
 
 /**
+ * The subclass walk of `rb_include_module` (vendor/ruby/v3.3.11/class.c:1189-1215):
+ * `other`, just included into the reopenable module `mod`, reaches every
+ * includer of `mod` whose ancestry does not already hold it, with no
+ * `included` hook, as `include_modules_at` runs alone there. `mod`'s own
+ * methods still outrank `other`'s.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _includeIntoIncluders(mod: object, other: object): void {
+  const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
+  for (const proto of _reopenableIncluders(mod)) {
+    const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
+      | AnyClass
+      | undefined;
+    if (klass?.prototype !== proto || isModuleMethodTablePresent(klass, other)) continue;
+    const copied = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
+      ([name, desc]) => {
+        const own = Object.getOwnPropertyDescriptor(proto, name);
+        return (
+          name !== "constructor" &&
+          own !== undefined &&
+          (typeof desc.value === "function" || desc.get !== undefined || desc.set !== undefined) &&
+          own.value === desc.value &&
+          own.get === desc.get &&
+          own.set === desc.set
+        );
+      },
+    );
+    if (_isReopenablePrepender(mod, proto)) {
+      for (const [name, desc] of copied) {
+        if (typeof desc.value !== "function") continue;
+        const below = Reflect.get(proto, superSlotFor(desc.value, name).slot) as unknown;
+        if (typeof below === "function") {
+          Object.defineProperty(proto, name, { value: below, writable: true, configurable: true });
+        } else {
+          delete (proto as Record<string, unknown>)[name];
+        }
+      }
+      rbModPrependFeatures(klass, other);
+    } else {
+      rbModAppendFeatures(klass, other);
+    }
+    const seats: PropertyDescriptorMap = {};
+    for (const [name, desc] of copied) {
+      rbSeatSuper(proto, name, desc.value, seats);
+      rbSeatSuper(proto, name, desc.get, seats, "get");
+      rbSeatSuper(proto, name, desc.set, seats, "set");
+      Object.defineProperty(proto, name, { ...desc, enumerable: false });
+    }
+    Object.defineProperties(proto, seats);
+  }
+}
+
+/**
  * Mirrors: Ruby's Module#append_features — vendor/ruby/v3.3.11/eval.c:1110
  * `rb_mod_append_features`, the step `include` runs before `included`, which a
  * module overriding `append_features` (`ActiveSupport::Concern`) calls as
@@ -1624,7 +1704,8 @@ export function rbModAppendFeatures(
 ): void {
   rbClearMethodCache();
   if (!isClassReceiver(klass) && !(klass instanceof Module)) {
-    return trackIncludedModule(klass, mod, moduleIncludesKey);
+    trackIncludedModule(klass, mod, moduleIncludesKey);
+    return _includeIntoIncluders(klass, mod);
   }
   if (mod instanceof Module) return Module.prototype.appendFeatures.call(mod, klass);
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
@@ -1634,6 +1715,7 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype);
   if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
   else rbIvarDeclarationsCopy(klass.prototype, mod, true);
   const descriptors: PropertyDescriptorMap = {};
@@ -1827,8 +1909,6 @@ export function displacedIncludedMembers(klass: AnyClass): Map<string | symbol, 
   return new Map([...(displaced.get(klass.prototype) ?? [])].map(([k, v]) => [k, [...v]]));
 }
 
-const prependedMethods = new WeakMap<object, Set<unknown>>();
-
 /**
  * The super slot of the lowest method prepended over `key` on `proto`, where
  * Ruby's `include` inserts a module (`include_modules_at`,
@@ -1836,7 +1916,7 @@ const prependedMethods = new WeakMap<object, Set<unknown>>();
  * prepended modules). Undefined when no module is prepended over it.
  */
 function prependOrigin(proto: object, key: string): { slot: symbol } | undefined {
-  const methods = prependedMethods.get(proto);
+  const methods = _prependedMethods.get(proto);
   let method = Object.getOwnPropertyDescriptor(proto, key)?.value as unknown;
   if (!methods?.has(method)) return undefined;
   for (;;) {
@@ -2082,8 +2162,13 @@ export function rbObjClone<T>(obj: T): T {
   if (isClassConstructor(obj)) copyMethodTable(obj, alloc, descriptors);
   const clone = Object.defineProperties(alloc, descriptors);
   hiddenIvarsCopy(clone, obj);
-  const defined = extendedOwners.get(obj);
-  if (defined) extendedOwners.set(clone, new Map(defined));
+  if (Object.hasOwn(obj, extendedOwnersKey)) {
+    Object.defineProperty(clone, extendedOwnersKey, {
+      value: new Map((obj as Record<symbol, Map<string, object>>)[extendedOwnersKey]),
+      writable: true,
+      configurable: true,
+    });
+  }
   initCopyHook(clone, "initializeClone", obj);
   if (frozen) Object.freeze(clone);
   return clone as T;
@@ -2106,7 +2191,10 @@ export function rbObjDup<T>(obj: T): T {
   if (temporalTag(obj) !== null) return obj;
   if (!isClassConstructor(obj)) {
     const proto = Object.getPrototypeOf(obj) as object | null;
-    if (proto === null || !Object.hasOwn(proto, FL_SINGLETON)) {
+    if (
+      (proto === null || !Object.hasOwn(proto, FL_SINGLETON)) &&
+      !Object.hasOwn(obj, includedModulesKey)
+    ) {
       const dup = _plainDataClone(obj);
       if (dup !== null) {
         hiddenIvarsCopy(dup, obj);
@@ -2120,7 +2208,12 @@ export function rbObjDup<T>(obj: T): T {
     ? ((obj as Record<symbol, unknown>)[extendedKeys] as Set<string>)
     : undefined;
   if (!isClassConstructor(obj)) {
-    for (const key of [extendedKeys, includedModulesKey, ...(singletonKeys ?? [])]) {
+    for (const key of [
+      extendedKeys,
+      extendedOwnersKey,
+      includedModulesKey,
+      ...(singletonKeys ?? []),
+    ]) {
       delete descriptors[key];
     }
   }
@@ -2279,7 +2372,7 @@ const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unkn
 function _plainDataClone(obj: object): object | null {
   const keys = Object.keys(obj);
   if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (extendedOwners.has(obj)) return null;
+  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
   const values: unknown[] = new Array(keys.length);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
@@ -2417,6 +2510,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
@@ -2427,8 +2521,8 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
-        let methods = prependedMethods.get(klass.prototype);
-        if (!methods) prependedMethods.set(klass.prototype, (methods = new Set()));
+        let methods = _prependedMethods.get(klass.prototype);
+        if (!methods) _prependedMethods.set(klass.prototype, (methods = new Set()));
         methods.add(descriptor.value);
       }
     }
@@ -2552,18 +2646,19 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     }
   }
   const installed = trackedKeys(klass, extendedKeys);
-  let defined = extendedOwners.get(klass);
-  if (!defined) extendedOwners.set(klass, (defined = new Map()));
+  let defined: Map<string, object> | undefined;
 
   for (const [key, owner] of owners) {
     const modDesc = Object.getOwnPropertyDescriptor(owner, key);
-    if (!modDesc || /^[A-Z]/.test(key)) continue;
+    if (!modDesc) continue;
+    const initial = key.charCodeAt(0);
+    if (initial >= 65 && initial <= 90) continue;
     if (!modDesc.get && !modDesc.set && typeof modDesc.value !== "function") continue;
     const own = Object.getOwnPropertyDescriptor(klass, key);
     const existing = key === "name" && own?.writable === false ? undefined : own;
     const writer = `${key}=`;
     const getterIsMixin = installed.has(key);
-    const setterIsMixin = installed.has(writer);
+    const setterIsMixin = existing !== undefined && installed.has(writer);
     const modIsAccessor = modDesc.get != null || modDesc.set != null;
     const descriptor: PropertyDescriptor = modIsAccessor
       ? { get: modDesc.get, set: modDesc.set, configurable: true, enumerable: false }
@@ -2571,11 +2666,11 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
     if (!existing || getterIsMixin) {
       const seated: PropertyDescriptorMap = {};
       rbSeatSuper(klass, key, modDesc.value, seated);
-      Object.defineProperties(klass, seated);
+      if (Object.getOwnPropertySymbols(seated).length > 0) Object.defineProperties(klass, seated);
     }
     if (!existing) {
       Object.defineProperty(klass, key, descriptor);
-      defined.set(key, owner);
+      (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       if (!modIsAccessor || modDesc.get != null) installed.add(key);
       if (modDesc.set != null) installed.add(writer);
       continue;
@@ -2592,18 +2687,21 @@ function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | M
       });
       if (takeGetter) {
         installed.add(key);
-        defined.set(key, owner);
+        (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       }
       if (takeSetter) installed.add(writer);
     } else if (getterIsMixin && (!existingIsAccessor || existing.set == null || setterIsMixin)) {
       Object.defineProperty(klass, key, descriptor);
-      defined.set(key, owner);
+      (defined ??= _extendedOwnersOf(klass)).set(key, owner);
       if (modDesc.set != null) installed.add(writer);
     }
   }
 
   trackIncludedModule(klass, mod);
-  if (typeof klass !== "function") trackIncludedModule(rbObjSingletonClass(klass).prototype, mod);
+  if (typeof klass !== "function") {
+    const proto = Object.getPrototypeOf(klass) as object | null;
+    if (proto !== null && Object.hasOwn(proto, FL_SINGLETON)) trackIncludedModule(proto, mod);
+  }
   if (typeof (mod as ModuleHooks)[extended] === "function") {
     (mod as ModuleHooks)[extended]!(klass);
   }

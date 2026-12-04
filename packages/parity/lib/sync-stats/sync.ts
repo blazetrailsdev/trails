@@ -1,7 +1,8 @@
 import { execSync } from "child_process";
 import { mkdirSync, readdirSync, readFileSync } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
+import { fileURLToPath } from "url";
 import { Base } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 import { parseTestCompareFromLogs } from "./parse-test-compare.js";
@@ -10,6 +11,8 @@ import { parseBumpLedgerSummaries, parseBumpReport } from "./parse-bump-history.
 import { classifyCompareStep } from "./classify-compare-step.js";
 import { isTransientGhError, transientGhFailureLine } from "./gh-transient-error.js";
 import { isExpiredJobLogError } from "./expired-job-log.js";
+
+export const description = "sync the parity outputs and CI history into the stats database";
 
 const REPO = "blazetrailsdev/trails";
 const [REPO_OWNER, REPO_NAME] = REPO.split("/");
@@ -649,6 +652,15 @@ async function createBumpHistoryTables(adapter: SQLite3Adapter) {
       t.integer("rows");
       t.index(["merge_commit_sha", "source", "package", "kind"], { unique: true });
     });
+  }
+  for (const table of [
+    "vendor_bump_gate_results",
+    "vendor_bump_report_packages",
+    "vendor_bump_reports",
+  ]) {
+    await adapter.execute(
+      `DELETE FROM ${table} WHERE file LIKE 'packages/parity/lib/bump-ledger/reports/%'`,
+    );
   }
 }
 
@@ -2484,30 +2496,33 @@ async function syncCompareStats(
 // Summary
 // ---------------------------------------------------------------------------
 
-const BUMP_REPORTS_DIR = "packages/parity/lib/bump-ledger/reports";
-
 /** A `gh api` 404: the path is absent, which is an answer and not a failure. */
 function isGhNotFound(err: unknown): boolean {
   return /HTTP 404|Not Found/.test(err instanceof Error ? err.message : String(err));
 }
 
 /**
- * Bump history from the committed dry-run reports on main (RFC 0191 § 7). A
- * bump's flip PR is the merged PR that added one of its reports; it closed at
- * the first merge after the flip whose ledger summary reads `none`.
+ * Bump history from the committed dry-run reports on main (RFC 0191 § 7), one
+ * `vendor/<source>/bump-ledger/reports/` per source. A bump's flip PR is the
+ * merged PR that added one of its reports; it closed at the first merge after
+ * the flip whose ledger summary reads `none`.
  */
 async function syncBumpHistory(): Promise<number> {
-  let listing: { name: string; path: string; type: string }[];
-  try {
-    listing = ghJson(`api repos/${REPO}/contents/${BUMP_REPORTS_DIR}?ref=main`);
-  } catch (err) {
-    if (!isGhNotFound(err)) throw err;
+  const { tree, truncated } = ghJson<{
+    tree: { path: string; type: string }[];
+    truncated: boolean;
+  }>(`api repos/${REPO}/git/trees/main?recursive=1`);
+  if (truncated) throw new Error("git/trees/main?recursive=1 came back truncated");
+  const listing = tree
+    .filter((e) => /^vendor\/[^/]+\/bump-ledger\/reports\/[^/]+$/.test(e.path))
+    .map((e) => ({ name: e.path.slice(e.path.lastIndexOf("/") + 1), ...e }));
+  if (listing.length === 0) {
     console.log("No bump reports on main yet");
     return 0;
   }
   const conn = await Base.leaseConnection();
   let synced = 0;
-  for (const entry of listing.filter((e) => e.type === "file" && e.name.endsWith(".json"))) {
+  for (const entry of listing.filter((e) => e.type === "blob" && e.name.endsWith(".json"))) {
     const content = gh(`api repos/${REPO}/contents/${entry.path}?ref=main --jq .content`);
     const report = parseBumpReport(Buffer.from(content, "base64").toString("utf8"));
     if (report === null) {
@@ -2581,7 +2596,7 @@ async function syncBumpHistory(): Promise<number> {
          WHERE p.merged_at IS NOT NULL AND f.filename LIKE ?
          ORDER BY p.merged_at LIMIT 1`,
         "SQL",
-        [`${BUMP_REPORTS_DIR}/${report.source}-${report.from.ref}-${report.to.ref}.%`],
+        [`%/bump-ledger/reports/${report.source}-${report.from.ref}-${report.to.ref}.%`],
       )
     ).toArray()[0];
     const mergedAt = (flip?.merged_at as string | undefined) ?? null;
@@ -2789,8 +2804,7 @@ async function printSummary() {
 // Main
 // ---------------------------------------------------------------------------
 
-async function main() {
-  const args = process.argv.slice(2);
+export async function main(args: string[] = []): Promise<void> {
   const knownFlags = [
     "--latest",
     "--refresh",
@@ -2999,9 +3013,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  const transient = transientGhFailureLine(err instanceof Error ? err.message : String(err));
-  if (transient) console.error(transient);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((err) => {
+    console.error(err);
+    const transient = transientGhFailureLine(err instanceof Error ? err.message : String(err));
+    if (transient) console.error(transient);
+    process.exit(1);
+  });
+}

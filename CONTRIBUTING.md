@@ -390,7 +390,7 @@ drifts, so it is always current — never hand-edit it, change the rule in
 
 ### Body pins (source-hash pinning)
 
-`packages/parity/lib/api-compare/body-pins/<package>.json` records, per name-matched pair, the
+`packages/<pkg>/parity/body-pins.json` records, per name-matched pair, the
 normalized digest of the vendored Rails body the TS method was ported against.
 `pnpm parity:api:pins` (CI: `Body-pins gate`) then reports **DRIFT** when a bump to
 `vendor/rails` changes a pinned body, and **STALE** when a pinned method is
@@ -428,12 +428,12 @@ only once the drift worklist is burnt down, never to silence the gate. Pins
 keep their `reason` across a re-pin.
 
 **A drift worklist too large for the bump PR goes in the bump ledger**
-(RFC 0191 § 3): `packages/parity/lib/bump-ledger/<source>.json`, one row per
+(RFC 0191 § 3): `vendor/<source>/bump-ledger/<source>.json`, one row per
 drifted or removed pair, seeded in the PR that moves the source's `ref`. The
 body-pins gate reports a ledgered pair and passes it; `pnpm
 parity:api:pins:ledger` (CI: `Bump-ledger gate`) reds a row that no longer
 names a live DRIFT or STALE pin, a row added without a `ref` move, a bump PR's
-ledger that differs from the recomputed seed, and a `body-pins/<package>.json` edit
+ledger that differs from the recomputed seed, and a `packages/<pkg>/parity/body-pins.json` edit
 forked before a `ref` move. `--pin <ruby-file>` and `--prune` delete the rows
 they clear; the ledger only shrinks.
 

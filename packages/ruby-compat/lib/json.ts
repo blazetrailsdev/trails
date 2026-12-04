@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-namespace -- Ruby's `JSON` module is a
    namespace of module functions; ESM syntax cannot spell `JSON.dump`. */
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Hash } from "./hash.js";
-import { rbObjClassname } from "./object.js";
+import { rbObjClassname, toS } from "./object.js";
+import { StandardError } from "./standard-error.js";
 
 const globalJSON = globalThis.JSON;
 
@@ -146,7 +148,11 @@ export namespace JSON {
         return buffer + arrayNl + indent.repeat(depth - 1) + "]";
       }
       if (value instanceof Hash) value = value.toJSON();
-      if (value !== null && typeof value === "object") {
+      if (
+        value !== null &&
+        typeof value === "object" &&
+        [Object.prototype, null].includes(Object.getPrototypeOf(value))
+      ) {
         depth += 1;
         let buffer = "{";
         Object.entries(value).forEach(([key, val], i) => {
@@ -156,7 +162,7 @@ export namespace JSON {
         });
         return buffer + objectNl + indent.repeat(depth - 1) + "}";
       }
-      return globalJSON.stringify(value) ?? "null";
+      return generateJson(value);
     };
     return generate(obj, 0);
   }
@@ -167,7 +173,59 @@ export namespace JSON {
    * @noRailsEquivalent PERMANENT
    */
   export function generate(obj: unknown): string {
-    return globalJSON.stringify(obj) ?? "null";
+    return generateJson(obj);
+  }
+
+  /**
+   * `JSON::JSONError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:141`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class JSONError extends StandardError {}
+
+  /**
+   * `JSON::GeneratorError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:161`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class GeneratorError extends JSONError {}
+
+  /**
+   * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
+   * under the default state: a Float is its `to_s`, and raises unless finite
+   * (`generate_json_float`, `:1014-1027`); a Bignum is its `to_s`
+   * (`generate_json_bignum`); anything else answers its `to_json` (JS's
+   * `toJSON`), else is written as the String of its `to_s` (`:1054-1062`).
+   */
+  function generateJson(obj: unknown): string {
+    if (obj instanceof Hash) obj = obj.toJSON();
+    if (
+      obj !== null &&
+      typeof obj === "object" &&
+      [Object.prototype, null].includes(Object.getPrototypeOf(obj))
+    ) {
+      const members = Object.entries(obj).map(
+        ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val)}`,
+      );
+      return `{${members.join(",")}}`;
+    }
+    if (Array.isArray(obj)) return `[${obj.map(generateJson).join(",")}]`;
+    if (typeof obj === "string") return globalJSON.stringify(obj);
+    if (obj == null) return "null";
+    if (typeof obj === "boolean") return String(obj);
+    if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
+      return String(obj);
+    }
+    if (typeof obj === "bigint") return String(obj);
+    if (typeof obj === "number" || obj instanceof Number) {
+      const tmp = toS(obj);
+      if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
+      return tmp;
+    }
+    if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
+      return generateJson((obj as { toJSON(): unknown }).toJSON());
+    }
+    return globalJSON.stringify(toS(obj));
   }
 
   export function dump(value: unknown): string {
@@ -185,3 +243,6 @@ export namespace JSON {
     });
   }
 }
+
+classpaths.set(JSON.JSONError, { path: "JSON::JSONError", permanent: true });
+classpaths.set(JSON.GeneratorError, { path: "JSON::GeneratorError", permanent: true });

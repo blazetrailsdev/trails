@@ -6,7 +6,7 @@
  * members and top-level functions appear in the same source order as
  * their Rails counterparts. The manifest is generated from
  * rails-api.json:
- *   pnpm tsx scripts/build-rails-file-structure-manifest.ts
+ *   pnpm tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts
  *
  * Scope per file:
  *   - Class instance + static methods (one container per ClassBody).
@@ -650,7 +650,7 @@ const rule = {
         }
         // A mixin object flattened from `Foo::ClassMethods` lands in
         // `classes[Foo]`; a standalone Ruby module lands in `functions` (see
-        // scripts/build-rails-file-structure-manifest.ts), claimed below.
+        // packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts), claimed below.
         const objectCandidates = collectObjectContainers(programNode);
         for (const cand of objectCandidates) {
           if (!usedBucket.has(cand.name) && (classOrders[cand.name]?.length ?? 0) > 0) {

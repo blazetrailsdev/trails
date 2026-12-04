@@ -9,7 +9,7 @@ export class QrCodeController extends ApplicationController {
   }
 
   async show(): Promise<void> {
-    const url = Base64.urlsafeDecode64(this.params.get("id") as string);
+    const url = new TextDecoder().decode(Base64.urlsafeDecode64(this.params.get("id") as string));
     const qrCode = new QRCode(url).asSvg({ viewbox: true, fill: ":white", color: ":black" });
 
     this.expiresIn(years(1), { public: true });

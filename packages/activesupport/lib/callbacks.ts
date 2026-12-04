@@ -1,7 +1,7 @@
 import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend } from "@blazetrails/ruby-compat/include";
-import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchFrame, kernelCatchFramed } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbClassSuperclass, rbModSingletonP, rbModName } from "@blazetrails/ruby-compat/object";
@@ -780,7 +780,13 @@ export class CallbackSequence {
     return this.callTemplate!.expand(arg.target, arg.value, block);
   }
 
+  /**
+   * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+   * @inventedArm if — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+   */
   invokeBefore(arg: Environment): void | Promise<void> {
+    if (this.beforeList && this.beforeList.length > 1)
+      return kernelCatchFrame(() => this._runFilters(this.beforeList, 0, arg));
     return this._runFilters(this.beforeList, 0, arg);
   }
 
@@ -928,7 +934,7 @@ export class CallbackChain {
   ) => boolean | Promise<boolean> {
     return (target, resultLambda) => {
       let terminate = true;
-      const caught = kernelCatch(":abort", () => {
+      const caught = kernelCatchFramed(":abort", () => {
         const result = resultLambda();
         if (isThenable(result)) {
           return Promise.resolve(result).then(() => {

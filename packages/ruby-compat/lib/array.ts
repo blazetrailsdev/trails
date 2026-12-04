@@ -588,7 +588,7 @@ function packUnpackInternal(
 ): (number | bigint | string | Uint8Array)[] {
   const ary: (number | bigint | string | Uint8Array)[] = [];
   if (offset < 0) throw new ArgumentError("offset can't be negative");
-  const ptr = typeof str === "string" ? Uint8Array.from(str, (c) => c.charCodeAt(0) & 0xff) : str;
+  const ptr = typeof str === "string" ? b(str) : str;
   const send = ptr.length;
   if (offset > send) throw new ArgumentError("offset outside of string");
 
@@ -801,7 +801,7 @@ function packUnpackInternal(
       let src = "";
       for (let i = s; i < send; i++) src += String.fromCharCode(ptr[i]);
       const decoded = len === 0 ? Base64.strictDecode64(src) : Base64.decode64(src);
-      ary.push(Uint8Array.from(decoded, (c) => c.charCodeAt(0)));
+      ary.push(decoded);
       s = send;
       if (mode === UNPACK_1) return ary;
       continue;
@@ -1022,6 +1022,7 @@ export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
  * `vendor/ruby/v3.3.11/vm_eval.c:1080`), a method called or a reader read, or raises `NoMethodError` (`rb_method_missing`,
  * `vendor/ruby/v3.3.11/vm_eval.c:869`).
  *
+ * @nativeForm `xs[0] ?? null / xs.slice(0, n)` maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT
  */
 export function first<T>(ary: Iterable<T>): T | null {
@@ -1049,6 +1050,7 @@ export function first<T>(ary: Iterable<T>): T | null {
  * negative `n` raises (`ary_take_first_or_last_n`, `array.c:1292-1307`). A
  * non-Array receiver answers its own `last` (`rb_funcallv`, `vendor/ruby/v3.3.11/vm_eval.c:1080`).
  *
+ * @nativeForm `xs.at(-1) ?? null / xs.slice(-n)` maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT
  */
 export function last<T>(ary: readonly T[]): T | null;
@@ -1087,6 +1089,7 @@ export function last<T>(ary: readonly T[] | { readonly last: unknown }, n?: numb
  * of elements the block answers truthily for (`RTEST`), or the length with no
  * block. The `count(obj)` arm is not ported: nothing calls it.
  *
+ * @nativeForm `xs.filter(fn).length` maxArgs=2 kinds=array enforced
  * @noRailsEquivalent PERMANENT
  */
 export function aryCount<T>(ary: readonly T[], block?: (item: T) => unknown): number {
@@ -1152,6 +1155,7 @@ export function each<R extends object>(
  * the receiver's `[key, value]` pairs, or of the pairs the block answers for
  * each element.
  *
+ * @nativeForm `Object.fromEntries(xs)` enforced
  * @noRailsEquivalent PERMANENT
  */
 export function toH<K = unknown, V = unknown, T = unknown>(
@@ -1196,6 +1200,7 @@ export function toH(ary: object, block?: (e: unknown) => unknown): unknown {
  * Ruby `Array#to_a` (`vendor/ruby/v3.3.11/array.c:2952` `rb_ary_to_a`): the receiver
  * itself, or a plain-Array copy of an instance of an Array subclass.
  *
+ * @nativeForm `[...xs]` kinds=array
  * @noRailsEquivalent PERMANENT
  */
 export function toA<T>(ary: T[]): T[];
@@ -1234,6 +1239,7 @@ export function take<T>(ary: readonly T[], n: number): T[] {
 /**
  * Ruby `Array#compact` (`vendor/ruby/v3.3.11/array.c:6240` `rb_ary_compact`): a new
  * array with every `nil` element removed.
+ * @nativeForm `xs.filter((x) => x != null)` kinds=array enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Array#compact`
  *   (`vendor/ruby/v3.3.11/array.c:6240`).
  */
@@ -1299,6 +1305,7 @@ function rbCheckToArray(ary: unknown): unknown[] | null {
  * argument's `to_ary`, else its `to_a`, else the argument in a one-element
  * Array.
  *
+ * @nativeForm `Array.isArray(x) ? x : [x]` member=toAry kinds=array
  * @noRailsEquivalent PERMANENT
  */
 export function rbFArray(val: unknown): unknown[] {
@@ -1319,6 +1326,7 @@ export function rbFArray(val: unknown): unknown[] {
  * answers {@link rbCheckArrayType} is replaced by its own flattened elements,
  * and an array reached again on its own path raises.
  *
+ * @nativeForm `xs.flat(Infinity)` maxArgs=2 kinds=array
  * @noRailsEquivalent PERMANENT
  */
 export function flatten(ary: readonly unknown[]): unknown[] {
@@ -1349,6 +1357,7 @@ export function flatten(ary: readonly unknown[]): unknown[] {
  * class defines only `==` stays distinct. With a block, each element is keyed
  * on the block's result (`ary_make_hash_by`, `array.c:5361`) and the first
  * element for each key is kept.
+ * @nativeForm `[...new Set(xs)]` kinds=array elements=string,number,boolean,null enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Array#uniq`
  *   (`vendor/ruby/v3.3.11/array.c:6177`).
  */
@@ -1387,6 +1396,7 @@ export function uniqBang<T>(ary: T[], block?: (element: T) => unknown): T[] | nu
  * `rb_equal` send, so a class's own `==` answers where a JS `includes`
  * compares identity.
  *
+ * @nativeForm `xs.includes(x)` maxArgs=2 kinds=array elements=string,number,boolean,null enforced
  * @noRailsEquivalent PERMANENT
  */
 export function aryIncludes<T>(ary: readonly T[], item: unknown): boolean {
@@ -1404,6 +1414,7 @@ export function aryIncludes<T>(ary: readonly T[], item: unknown): boolean {
  * elements then `ary2`'s, deduplicated across both the way `uniq` is — by
  * `hash`/`eql?` (`rb_ary_union`, `array.c:5562`), so two separately built
  * `eql?` tuples or Hashes collapse where a JS `includes` would keep both.
+ * @nativeForm `[...new Set([...a, ...b])]` maxArgs=2 kinds=array elements=string,number,boolean,null enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Array#|`
  *   (`vendor/ruby/v3.3.11/array.c:5600`).
  */
@@ -1478,6 +1489,7 @@ export function sort<T>(ary: readonly T[]): T[] {
  * `:2760`), and one that contains itself raises `ArgumentError`. Every other
  * element is sent `to_s` (`rb_obj_as_string`), so a Symbol (`":name"`)
  * contributes its name. A nil `sep` is `$,`, which is nil: nothing between.
+ * @nativeForm `xs.join(sep)` maxArgs=2 kinds=array elements=string,number symbolAliases=ExplainOption enforced
  * @noRailsEquivalent PERMANENT
  */
 export function aryJoin(ary: readonly unknown[], sep: string | null = null): string {

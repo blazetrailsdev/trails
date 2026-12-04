@@ -45,6 +45,8 @@ import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR, packageSrcDir } from "./config.js";
 import { normalizeRubyKey } from "./options-keys.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
 
+export const description = "report matched pairs whose Rails body reads a literal Symbol key";
+
 export interface RubyBody {
   owner: string;
   seat: "class" | "instance";
@@ -521,7 +523,7 @@ async function readJson<T>(file: string): Promise<T | undefined> {
   }
 }
 
-async function main(): Promise<number> {
+export async function main(_argv: string[] = []): Promise<number> {
   const file = path.join(OUTPUT_DIR, "call-skeletons.json");
   const artifact = await readJson<SkeletonArtifact>(file);
   if (artifact === undefined) {

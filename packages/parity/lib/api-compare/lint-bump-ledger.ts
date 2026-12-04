@@ -12,7 +12,7 @@
  *     `pairSeed`), less what the PR re-pinned or pruned. The base's pins were
  *     taken at the old ref, so no old tree is fetched;
  *   - a PR forked before the `ref` it is tested against that edits
- *     `packages/parity/lib/api-compare/body-pins/`: its pins were taken at the old ref.
+ *     `packages/<pkg>/parity/body-pins.json`: its pins were taken at the old ref.
  *
  * The artifact, pins and ledger are the tested tree's; which rows and pins the
  * PR adds is read between the revisions `resolveRevisions` names, and a
@@ -28,7 +28,13 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { SOURCES } from "../../../../vendor/sources.js";
 import { ROOT_DIR } from "./config.js";
-import { MANIFEST_PATH, keyOf, loadArtifact, loadManifest, loadManifestAt } from "./body-pins.js";
+import {
+  MANIFEST_PATHSPEC,
+  keyOf,
+  loadArtifact,
+  loadManifest,
+  loadManifestAt,
+} from "./body-pins.js";
 import {
   type LedgerProblem,
   type LedgerRow,
@@ -47,8 +53,10 @@ import {
   summaryLine,
 } from "./bump-ledger.js";
 
+export const description =
+  "gate the bump ledger: a touched unit with a ledger row must be re-pinned";
+
 const LOCK = "vendor/sources.lock.json";
-const PINS = path.relative(ROOT_DIR, MANIFEST_PATH);
 
 async function git(args: string[]): Promise<string | null> {
   try {
@@ -83,7 +91,9 @@ function describe(p: LedgerProblem): string {
   }
 }
 
-async function main(baseBranch: string): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const i = argv.indexOf("--base");
+  const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ledgers = await loadLedgers();
   for (const s of SOURCES) console.log(summaryLine(s.name, ledgers.get(s.name) ?? []));
   const revs = await resolveRevisions(git, baseBranch);
@@ -96,11 +106,18 @@ async function main(baseBranch: string): Promise<number> {
     [revs.fork, revs.base, revs.head].map((rev) => showJson<Lock>(rev, LOCK, empty)),
   );
   const errors: string[] = [];
-  const pinsDiff = await git(["diff", "--name-only", revs.fork, revs.head, "--", PINS]);
+  const pinsDiff = await git([
+    "diff",
+    "--name-only",
+    revs.fork,
+    revs.head,
+    "--",
+    MANIFEST_PATHSPEC,
+  ]);
   const moved = forkedBeforeRef(forkLock, baseLock, (pinsDiff ?? "").trim() !== "");
   if (moved.length > 0) {
     errors.push(
-      `body-pins: this PR edits ${PINS} but forked before ${moved.join(", ")} moved its ref ` +
+      `body-pins: this PR edits packages/*/parity/body-pins.json but forked before ${moved.join(", ")} moved its ref ` +
         `in ${LOCK}. Its pins were taken at the old ref: rebase onto main and re-pin.`,
     );
   }
@@ -130,9 +147,7 @@ async function main(baseBranch: string): Promise<number> {
     }
     const { from, to } = bump;
     const names = new Set(s.packages.map((p) => p.name));
-    const basePins = (await loadManifestAt(git, revs.base, PINS)).filter((p) =>
-      names.has(p.package),
-    );
+    const basePins = (await loadManifestAt(git, revs.base)).filter((p) => names.has(p.package));
     const hashes = artifact.hashes.filter((h) => names.has(h.package));
     const current = new Map(hashes.map((h) => [keyOf(h), h.digest]));
     const seed = liveRows(pairSeed(basePins, hashes, from, to), pins, current);
@@ -144,7 +159,7 @@ async function main(baseBranch: string): Promise<number> {
 
   if (problems.length > 0) {
     errors.push(
-      `bump-ledger gate: ${problems.length} problem row(s) in packages/parity/lib/bump-ledger/:\n` +
+      `bump-ledger gate: ${problems.length} problem row(s) in vendor/<source>/bump-ledger/:\n` +
         problems.map(describe).join("\n"),
     );
   }
@@ -161,9 +176,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  const args = process.argv.slice(2);
-  const i = args.indexOf("--base");
-  process.exit(await main(i >= 0 ? args[i + 1] : "origin/main"));
+  process.exit(await main(process.argv.slice(2)));
 }
 
 runAsScript().catch((err: unknown) => {

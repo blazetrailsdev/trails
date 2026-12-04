@@ -16,6 +16,10 @@ const STARTERS: Record<string, [string, string[]]> = {
     new URL("../templates/bookshelf/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
   ],
+  new: [
+    new URL("../templates/new/", import.meta.url).pathname,
+    ["app", "config", "db", "config.ts", "tsconfig.json"],
+  ],
 };
 
 async function appFiles(root: string, entries: string[]): Promise<Record<string, Uint8Array>> {

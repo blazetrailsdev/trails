@@ -45,6 +45,8 @@ import { fileURLToPath } from "url";
 import ts from "typescript-5";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
+export const description = "gate module-eval import cycles (--list, --tighten)";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_FILE = path.join(ROOT_DIR, "packages/parity/lib/import-cycles-mark.json");
 

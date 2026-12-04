@@ -3,6 +3,7 @@ import { Enumerator } from "../lib/enumerator.js";
 import { TypeError } from "../lib/type-error.js";
 import { describe, expect, it } from "vitest";
 import {
+  hashClear,
   Hash,
   block,
   type ConflictBlock,
@@ -1428,5 +1429,25 @@ describe("Hash#fetch dispatch", () => {
         block(() => 1),
       ),
     ).toBe(1);
+  });
+});
+
+describe("hashClear on a receiver that answers clear", () => {
+  it("sends the receiver its own clear and returns what it returns", () => {
+    class Session {
+      data: Record<string, unknown> = { a: 1 };
+      clear(): Record<string, unknown> {
+        return (this.data = {});
+      }
+    }
+    const session = new Session();
+    expect(hashClear(session)).toBe(session.data);
+    expect(session.data).toEqual({});
+  });
+
+  it("deletes a plain object's keys", () => {
+    const h = { a: 1, clear: 2 };
+    hashClear(h);
+    expect(h).toEqual({});
   });
 });

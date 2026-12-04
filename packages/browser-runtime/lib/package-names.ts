@@ -1,5 +1,8 @@
 export const PACKAGE_NAMES = [
+  "@blazetrails/actioncable",
+  "@blazetrails/actioncable/engine",
   "@blazetrails/actionpack",
+  "@blazetrails/activejob",
   "@blazetrails/actionview",
   "@blazetrails/activemodel",
   "@blazetrails/activerecord",
@@ -10,6 +13,10 @@ export const PACKAGE_NAMES = [
   "@blazetrails/trailties/trailties/active-record",
   "@blazetrails/trailties/trailties/action-controller",
   "@blazetrails/trailties/trailties/action-view",
+  "@blazetrails/trailties/trailties/active-job",
+  "@blazetrails/turbo",
+  "@blazetrails/turbo/engine",
+  "@blazetrails/browser-runtime/preview-cable.ts",
 ] as const;
 
 export const FRAMEWORK_ROOT = "/node_modules/@blazetrails";

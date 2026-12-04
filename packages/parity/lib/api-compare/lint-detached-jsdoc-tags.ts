@@ -62,6 +62,9 @@ import { listSourceFiles } from "./lint-missing-rails-call-reasons.js";
 import { COMMITTED_TS_FILES, walkTsFiles } from "./ts-file-walk.js";
 import { TOOLING_PACKAGES } from "../tooling-packages.js";
 
+export const description =
+  "flag JSDoc blocks whose significant tags are detached from their declaration";
+
 const PACKAGES_DIR = path.join(ROOT_DIR, "packages");
 const SCRIPTS_DIR = path.join(ROOT_DIR, "scripts");
 const SIGNIFICANT_TAGS = new Set(["internal", "noRailsEquivalent"]);
@@ -198,7 +201,8 @@ export function lintFileText(fileName: string, text: string): Detachment[] {
 /** `scope` narrows the pass to one package's src tree: a detachment is a
  *  property of the file it sits in, so the scoped answer is the whole answer
  *  for that package. */
-export async function main(scope: string | null = null): Promise<number> {
+export async function main(argv: string[] = []): Promise<number> {
+  const scope = scopeOf(argv);
   const files =
     scope === null
       ? await listLintedFiles(PACKAGES_DIR, SCRIPTS_DIR)
@@ -227,7 +231,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  process.exit(await main(scopeOf(process.argv.slice(2))));
+  process.exit(await main(process.argv.slice(2)));
 }
 
 void runAsScript();

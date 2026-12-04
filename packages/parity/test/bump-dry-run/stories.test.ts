@@ -6,6 +6,8 @@ import {
   renderStory,
   type StoryInput,
 } from "../../lib/bump-dry-run/stories.js";
+import { missingOf } from "../../lib/bump-dry-run/generate-stories.js";
+import { STEPS } from "../../lib/bump-dry-run/steps.js";
 
 const row = (pkg: string, rubyFile: string, rubyName: string): PairSeedRow => ({
   package: pkg,
@@ -145,6 +147,39 @@ describe("burn-down stories", () => {
     const core = stories.find((s) => s.package === "core")!;
     expect(core.testFiles.get("a/y_test.rb")!.added).toEqual(["T > a"]);
     expect(core.testFiles.get("a/x_test.rb")!.removed).toEqual([]);
+  });
+
+  it("lists a test added to a test file with no lib change", () => {
+    expect(STEPS.find((s) => s.name === "Test comparison")!.args).toContain("--missing");
+    const comparison = {
+      results: [
+        {
+          package: "core",
+          files: [
+            { rubyFile: "a/x_test.rb", tsFileExists: true, missingTests: ["XTest > new"] },
+            { rubyFile: "c/z_test.rb", tsFileExists: true, missingTests: ["ZTest > added"] },
+          ],
+        },
+      ],
+    };
+    const stories = planStories(
+      input({
+        fromTests: tests("core", "c/z_test.rb", ["ZTest > kept"]),
+        toTests: tests("core", "c/z_test.rb", ["ZTest > kept", "ZTest > added"]),
+        missing: missingOf(comparison),
+      }),
+    );
+    const core = stories.find((s) => s.package === "core")!;
+    expect(core.libFiles.has("c/z.rb")).toBe(false);
+    expect(core.testFiles.get("c/z_test.rb")!.added).toEqual(["ZTest > added"]);
+  });
+
+  it("refuses a comparison written without --missing", () => {
+    expect(() =>
+      missingOf({
+        results: [{ package: "core", files: [{ rubyFile: "c/z_test.rb", tsFileExists: true }] }],
+      }),
+    ).toThrow(/--missing/);
   });
 
   it("slugs a ref", () => {

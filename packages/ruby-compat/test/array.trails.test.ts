@@ -260,17 +260,17 @@ describe("String#unpack1", () => {
     expect(unpack1(packed, "@3E")).toBe(1.5);
     expect(unpack1(packed, "@11l<")).toBe(-1);
     expect(unpack1("\x00\x00\x00\x01", "l>")).toBe(1);
-    expect(unpack1("\x00\x00\x00\x80", "l<")).toBe(-2147483648);
+    expect(unpack1(bin("\x00\x00\x00\x80"), "l<")).toBe(-2147483648);
   });
 
   it("reads h as hex digits, low nibble first", () => {
     expect(unpack1("a", "h*")).toBe("16");
-    expect(unpack1("\xc3\xa9(", "h*")).toBe("3c9a82");
+    expect(unpack1(bin("\xc3\xa9("), "h*")).toBe("3c9a82");
     expect(unpack1("ab", "h3")).toBe("162");
   });
 
   it("reads H as hex digits, high nibble first, off a String or its binary seat", () => {
-    expect(unpack1("\xc3\xa9(", "H*")).toBe("c3a928");
+    expect(unpack1(bin("\xc3\xa9("), "H*")).toBe("c3a928");
     expect(unpack1("ab", "H3")).toBe("616");
     expect(unpack1("a", "H")).toBe("6");
     expect(unpack1(new Uint8Array([0xc3, 0xa9, 0x28]), "H*")).toBe("c3a928");

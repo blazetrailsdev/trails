@@ -25,6 +25,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 
+export const description = "gate the ESLint burndown counts against a base ref";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export const RULES = [
@@ -132,7 +134,10 @@ export function exceedances(base: RuleCounts, current: RuleCounts): Exceedance[]
     .map((key) => ({ key, base: base[key] ?? 0, current: current[key] }));
 }
 
-export async function main(baseRef = "origin/main", cwd = ROOT_DIR): Promise<string> {
+export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
+  const i = argv.indexOf("--base");
+  if (i >= 0 && argv[i + 1] === undefined) throw new Error("usage: --base <ref>");
+  const baseRef = i >= 0 ? argv[i + 1] : "origin/main";
   const ref = (await git(["rev-parse", baseRef], cwd)).trim();
   const files = await changedFiles(ref, cwd);
   const base = await measureAt(ref, files, cwd);

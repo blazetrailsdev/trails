@@ -79,6 +79,7 @@ function ownMethod(hash: object, mid: string): ((...args: unknown[]) => unknown)
  * arms: with one argument the stored value or a `KeyError`, with a second the
  * stored value or that default, and with a {@link block} the stored value or
  * what the block returns for the missing key.
+ * @nativeForm `Object.hasOwn(h, "k") ? h.k : default` maxArgs=3 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176`).
  */
 export function fetch<T>(
@@ -205,6 +206,7 @@ export function fetch(
  * bare object only, with `Object.prototype` or no prototype: a class instance
  * and a `Map` answer for the entry they store. `keys`, `eachKey` and the
  * iterating readers still enumerate the property.
+ * @nativeForm `"k" in h / Object.hasOwn(h, k)` member=isKey maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#key?` (`vendor/ruby/v3.3.11/hash.c:3671`).
  */
 export function hasKey(hash: object, key: PropertyKey): boolean {
@@ -224,6 +226,7 @@ export function hasKey(hash: object, key: PropertyKey): boolean {
 /**
  * Ruby `Hash#keys` (`vendor/ruby/v3.3.11/hash.c:3584` `rb_hash_keys`): a new Array
  * of the keys, in insertion order.
+ * @nativeForm `Object.keys(h)` enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#keys` (`vendor/ruby/v3.3.11/hash.c:3584`).
  */
 export function keys<K = string>(
@@ -282,6 +285,7 @@ export type ConflictBlock<T> = ((key: string, oldValue: T, newValue: T) => T) & 
  * `rb_hash_update` over `rb_hash_dup(self)` — a NEW hash, the receiver
  * untouched, and it inherits `rb_hash_update`'s conflict-block arm through
  * that call.
+ * @nativeForm `{ ...h, ...other }` maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge` (`vendor/ruby/v3.3.11/hash.c:4144`).
  */
 export function merge<H extends object, const O extends object>(
@@ -327,6 +331,7 @@ export function rbToHashType<T>(
  * (`vendor/ruby/v3.3.11/hash.c:4012-4022`) yields for a key already in the receiver,
  * storing what it returns. Each argument goes through `rb_to_hash_type`, so a
  * `Hash` (a `Map`) is applied as readily as a plain object.
+ * @nativeForm `Object.assign(h, other)` maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export function update<T>(
@@ -373,6 +378,7 @@ export function update<T>(
 /**
  * Ruby `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:7247`), which MRI defines onto the
  * same `rb_hash_update` body as `update`, conflict-block arm included.
+ * @nativeForm `Object.assign(h, other)` member=update maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export const mergeBang = update;
@@ -406,6 +412,7 @@ export function hashReplace<H extends object>(hash: H, hash2: object): H {
  * Ruby `Hash#delete` (`vendor/ruby/v3.3.11/hash.c:2441` `rb_hash_delete_m`) — removes
  * the entry and returns its stored value, or `nil` when the key is absent,
  * where the block form yields the key instead.
+ * @nativeForm `delete h[k]` member=delete maxArgs=2 void enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete` (`vendor/ruby/v3.3.11/hash.c:2441`).
  */
 export function hashDelete<T, U = null>(
@@ -464,7 +471,24 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
  *
  * @noRailsEquivalent PERMANENT
  */
-export function hashClear<H extends object>(hash: H): H {
+export function hashClear<H extends Map<unknown, unknown> | Record<PropertyKey, unknown>>(
+  hash: H,
+): H;
+/**
+ * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`. A receiver that is not a
+ * Hash is sent its own `clear`, and its result is returned.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function hashClear(hash: object): unknown;
+/**
+ * `rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function hashClear(hash: object): unknown {
+  const own = ownMethod(hash, "clear");
+  if (own) return own.call(hash);
   if (Object.isFrozen(hash)) {
     throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
   }
@@ -480,6 +504,7 @@ export function hashClear<H extends object>(hash: H): H {
  * the conventions table's default spelling for the operator. A miss goes to
  * `rb_hash_default_value` (`vendor/ruby/v3.3.11/hash.c:2068`): a `Hash` answers
  * its `default`, and a plain object, which has no default seat, answers `nil`.
+ * @nativeForm `h[k]` member=aref maxArgs=2 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]` (`vendor/ruby/v3.3.11/hash.c:2121`).
  */
 export function hashAref(hash: object, key: unknown): unknown {
@@ -503,6 +528,7 @@ export function hashAref(hash: object, key: unknown): unknown {
  * Ruby `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018` `rb_hash_aset`) — stores the
  * pair and returns the value, as the assignment expression does. A receiver
  * that is not a Hash is sent its own `[]=`, spelled `set`.
+ * @nativeForm `h[k] = v` member=aset maxArgs=3 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`).
  */
 export function hashAset<T>(hash: object, key: unknown, val: T): T {
@@ -576,6 +602,7 @@ export function reject<T>(hash: Record<string, T>, block: PairBlock<T>): Record<
  * sends one its own `[]`; a lone Array that `each` yields is splatted over the
  * two-parameter block (`vendor/ruby/v3.3.11/vm_insnhelper.c:4807`
  * `vm_callee_setup_block_arg_arg0_splat`).
+ * @nativeForm `for (const [k, v] of Object.entries(h))` member=each maxArgs=2 void enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_pair` (`vendor/ruby/v3.3.11/hash.c:3149`).
  */
 export function eachPair<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T>;
@@ -622,6 +649,7 @@ export function eachPair<T>(
 /**
  * Ruby `Hash#each_value` (`vendor/ruby/v3.3.11/hash.c:3060` `rb_hash_each_value`):
  * yields each value alone and returns the receiver.
+ * @nativeForm `for (const v of Object.values(h))` maxArgs=2 void enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_value` (`vendor/ruby/v3.3.11/hash.c:3060`).
  */
 export function eachValue<T, R = never>(
@@ -768,6 +796,7 @@ export function transformValuesBang<H extends Record<string, unknown> | Map<unkn
 /**
  * The Map arm: `rb_hash_transform_values` answers a bare `Hash`
  * (`rb_hash_new`), whatever the receiver's class and without its default.
+ * @nativeForm `Object.fromEntries(Object.entries(h).map(([k, v]) => [k, f(v)]))` maxArgs=2 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#transform_values` (`vendor/ruby/v3.3.11/hash.c:3366`).
  */
 export function transformValues<K, T, U>(
@@ -827,6 +856,7 @@ export function transformValues(
 /**
  * Ruby `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651` `rb_hash_slice`) — a NEW hash
  * of just the given keys, in ARGUMENT order, keys that are absent ignored.
+ * @nativeForm `Object.fromEntries(ks.map((k) => [k, h[k]]))` maxArgs=64 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651`).
  */
 export function slice<T>(hash: Record<string, T>, ...keys: string[]): Record<string, T>;
@@ -859,6 +889,7 @@ export function slice(
  * The Map arm: `hash_dup_with_compare_by_id` (`vendor/ruby/v3.3.11/hash.c:1563`)
  * answers a bare `Hash` whatever the receiver's class, keeping only its
  * `compare_by_identity` table type.
+ * @nativeForm `const { k, ...rest } = h` maxArgs=64 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#except` (`vendor/ruby/v3.3.11/hash.c:2683`).
  */
 export function except<K, V>(hash: Hash<K, V> | Map<K, V>, ...keys: K[]): Hash<K, V>;
@@ -904,6 +935,7 @@ export function except(
  * Ruby `Hash#values_at` (`vendor/ruby/v3.3.11/hash.c:2713` `rb_hash_values_at`) — an
  * ARRAY of the values for the given keys, in argument order, `nil` for a key
  * the hash does not hold.
+ * @nativeForm `ks.map((k) => h[k] ?? null)` maxArgs=99 enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#values_at` (`vendor/ruby/v3.3.11/hash.c:2713`).
  */
 export function valuesAt<T>(
@@ -954,6 +986,7 @@ export function size(
  * the value lands in, so the port reads the receiver's seat rather than
  * testing the value's type. `hash_copy` (`vendor/ruby/v3.3.11/hash.c:1530`)
  * copies the table with its type, so an identity hash dups into one.
+ * @nativeForm `{ ...h } / [...xs]` enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#dup` (`vendor/ruby/v3.3.11/object.c:591`).
  */
 export function dup<K, V>(hash: Hash<K, V>): Hash<K, V>;

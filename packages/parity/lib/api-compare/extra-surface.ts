@@ -739,6 +739,8 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
 import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
 
+export const description = "list public TS names with no Rails counterpart and gate their receipts";
+
 export { classifyReason, type Permanence };
 
 export function allowKeyOf(e: { package: string; tsFile: string; name: string }): string {

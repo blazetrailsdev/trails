@@ -4,7 +4,7 @@
  *   --from-tests <rails-tests.json> --rfc <rfc-id> --out <stories dir>
  *   [--to-tests <rails-tests.json>] [--config <json>]`
  * (RFC 0191 § 7, item 4): writes the burn-down stories for a bump from its
- * seeded ledger (`packages/parity/lib/bump-ledger/<source>.json`, `.tests.json`).
+ * seeded ledger (`vendor/<source>/bump-ledger/<source>.json`, `.tests.json`).
  * `--from-tests` is test-compare's `rails-tests.json` extracted at `--from`;
  * `--to-tests` defaults to the current one. `--config` holds `order`,
  * `subsystems`, `fileDeps`, `splitThreshold`, `trailsPackage` and `cluster` (`stories.ts`).
@@ -18,6 +18,9 @@ import { fileURLToPath } from "url";
 
 import type { PairSeedRow, RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
+import { ledgerPath, testLedgerPath } from "../api-compare/bump-ledger.js";
+
+export const description = "file one story per unit a source bump touched";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
@@ -41,7 +44,7 @@ async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(path.resolve(ROOT, file), "utf8")) as T;
 }
 
-interface Comparison {
+export interface Comparison {
   results: {
     package: string;
     files: {
@@ -54,11 +57,18 @@ interface Comparison {
   }[];
 }
 
-function missingOf(c: Comparison) {
+export function missingOf(c: Comparison) {
   const m = new Map<string, Set<string>>();
   for (const r of c.results)
     for (const f of r.files)
-      if (f.tsFileExists) m.set(`${r.package} ${f.rubyFile}`, new Set(f.missingTests ?? []));
+      if (f.tsFileExists) {
+        if (f.missingTests === undefined)
+          throw new Error(
+            `convention-comparison.json lists no missingTests for ${r.package} ${f.rubyFile}: ` +
+              "rerun `pnpm parity:test -- --missing` so an unmatched added test is not read as matched",
+          );
+        m.set(`${r.package} ${f.rubyFile}`, new Set(f.missingTests));
+      }
   return m;
 }
 
@@ -69,7 +79,7 @@ function fileMap(c: Comparison, field: "expectedTsFile" | "conventionTsFile") {
   return m;
 }
 
-export async function main(args: readonly string[]): Promise<number> {
+export async function main(args: readonly string[] = []): Promise<number> {
   const [sourceName, from, to, fromTests, rfc, out] = [
     "source",
     "from",
@@ -100,13 +110,13 @@ export async function main(args: readonly string[]): Promise<number> {
     from,
     to,
     rfc,
-    pairRows: await readJson<PairSeedRow[]>(`packages/parity/lib/bump-ledger/${source.name}.json`),
-    testRows: await readJson<TestSeedRow[]>(
-      `packages/parity/lib/bump-ledger/${source.name}.tests.json`,
-    ).catch((e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOENT") return [];
-      throw e;
-    }),
+    pairRows: await readJson<PairSeedRow[]>(ledgerPath(source.name, "vendor")),
+    testRows: await readJson<TestSeedRow[]>(testLedgerPath(source.name, "vendor")).catch(
+      (e: NodeJS.ErrnoException) => {
+        if (e.code === "ENOENT") return [];
+        throw e;
+      },
+    ),
     fromTests: await readJson<RubyTestManifest>(fromTests),
     toTests: await readJson<RubyTestManifest>(
       flag(args, "to-tests") ?? "packages/parity/lib/test-compare/output/rails-tests.json",

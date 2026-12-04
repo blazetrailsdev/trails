@@ -1,3 +1,4 @@
+import { classpaths } from "../classpath.js";
 import { URI } from "./common.js";
 import { HTTP } from "./http.js";
 
@@ -14,3 +15,5 @@ export class HTTPS extends HTTP {
 }
 
 URI.registerScheme("HTTPS", HTTPS);
+
+classpaths.set(HTTPS, { path: "URI::HTTPS", permanent: true });

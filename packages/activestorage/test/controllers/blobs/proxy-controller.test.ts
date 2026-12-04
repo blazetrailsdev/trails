@@ -3,10 +3,16 @@ import { currentTimeInstant, Duration, TopLevel } from "@blazetrails/activesuppo
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
+import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { ActionController } from "@blazetrails/actionpack";
 import { ControllerTestRequest, IntegrationTest } from "@blazetrails/actionpack/testing";
 import { SecureRandom, StandardError } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
+import type { app } from "../../support/database/setup.js";
+import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
+import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
+import { ActionDispatch } from "@blazetrails/actionpack";
+import { Utils as RackUtils } from "@blazetrails/rack";
 import { ActiveStorage } from "../../../lib/active-storage.js";
 import { FileNotFoundError } from "../../../lib/errors.js";
 import { createBlob, createFileBlob } from "../../support/test-helper.js";
@@ -19,15 +25,75 @@ type Session = IntegrationTest & {
 
 function integrationTest(name: string): Session {
   const t = new IntegrationTest(name) as Session;
-  const routes = TopLevel.Trails!.application!.routes() as unknown as {
-    call(env: unknown): unknown;
-  };
-  t.app = { routes: () => routes, call: (env: unknown) => routes.call(env) };
   return t;
+}
+
+async function withEnvConfig(overrides: Record<string, unknown>, block: () => Promise<void>) {
+  const envConfig = (TopLevel.Trails!.application! as unknown as typeof app).envConfig();
+  const original = Object.fromEntries(
+    Object.keys(overrides)
+      .filter((key) => Object.hasOwn(envConfig, key))
+      .map((key) => [key, envConfig[key]]),
+  );
+  Object.assign(envConfig, overrides);
+  try {
+    await block();
+  } finally {
+    for (const key of Object.keys(overrides)) delete envConfig[key];
+    Object.assign(envConfig, original);
+  }
+}
+
+async function withStreamingChunkMaxSize(size: number, block: () => Promise<void>) {
+  const oldSize = ActiveStorage.streamingChunkMaxSize;
+  ActiveStorage.streamingChunkMaxSize = size;
+  try {
+    await block();
+  } finally {
+    ActiveStorage.streamingChunkMaxSize = oldSize;
+  }
 }
 
 describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
   let t: Session;
+
+  async function assertCommittedDownloadFailurePreservesResponse(
+    errorClass: new (message: string) => Error,
+    { protocol }: { protocol: string },
+  ) {
+    const blob = await createFileBlob({ filename: "racecar.jpg" });
+    const mockDownload = async (_key: unknown, block: (chunk: string) => unknown) => {
+      await block("first chunk");
+      throw new errorClass("Something is not cool!");
+    };
+
+    const liveBuffers: { isClosed: boolean }[] = [];
+    const buildBuffer = ActionController.LiveResponse.prototype.buildBuffer;
+    const mockBuildBuffer = async function (this: unknown, ...args: unknown[]) {
+      const buffer = await buildBuffer.apply(this, args as Parameters<typeof buildBuffer>);
+      liveBuffers.push(buffer);
+      return buffer;
+    };
+    await stub(
+      ActionController.LiveResponse.prototype,
+      "buildBuffer",
+      mockBuildBuffer,
+      [],
+      async () => {
+        await stub(blob.service, "download", mockDownload, [], async () => {
+          await t.get(t.integrationSession.trailsStorageProxyUrl(blob), {
+            env: { SERVER_PROTOCOL: protocol },
+          });
+        });
+      },
+    );
+
+    t.assertResponse(":ok");
+    expect(t.response.headers.get("Cache-Control")).toBe("max-age=3155695200, public, immutable");
+    expect(t.response.body).toBe("first chunk");
+    expect(liveBuffers.every((buffer) => buffer.isClosed)).toBe(true);
+    expect(liveBuffers.length).toBe(protocol === "HTTP/1.1" ? 1 : 0);
+  }
 
   beforeEach(({ task }) => {
     ActiveStorage.verifier = new MessageVerifier("Testing");
@@ -73,6 +139,26 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
     });
     t.assertResponse(":internal_server_error");
     expect(t.response.headers.get("Cache-Control")).toBe("no-cache");
+  });
+
+  it("preserves a committed HTTP/1.0 response when the file disappears during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(FileNotFoundError, {
+      protocol: "HTTP/1.0",
+    });
+  });
+
+  it("preserves a committed HTTP/1.1 response when the file disappears during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(FileNotFoundError, {
+      protocol: "HTTP/1.1",
+    });
+  });
+
+  it("preserves a committed HTTP/1.0 response when storage raises during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(StandardError, { protocol: "HTTP/1.0" });
+  });
+
+  it("preserves a committed HTTP/1.1 response when storage raises during download", async () => {
+    await assertCommittedDownloadFailurePreservesResponse(StandardError, { protocol: "HTTP/1.1" });
   });
 
   it("forcing Content-Type to binary", async () => {
@@ -164,6 +250,30 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
     t.assertResponse(":range_not_satisfiable");
   });
 
+  it("Byte Range is too big", async () => {
+    await withStreamingChunkMaxSize(Numeric.kilobytes(1), async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Range: "bytes=0-" } },
+      );
+      t.assertResponse(":range_not_satisfiable");
+    });
+  });
+
+  it("Byte Range is too big overall", async () => {
+    await withStreamingChunkMaxSize(Numeric.bytes(8), async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Range: "bytes=0-5,6-12" } },
+      );
+      t.assertResponse(":range_not_satisfiable");
+    });
+  });
+
   it("multiple Byte Ranges", async () => {
     const previousStreamingMaxRanges = ActiveStorage.streamingMaxRanges();
     ActiveStorage.setStreamingMaxRanges(2);
@@ -212,6 +322,34 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
         ProxyController as unknown as { makeResponseBang(r: unknown): unknown }
       ).makeResponseBang(request),
     ).toBeInstanceOf(ActionController.LiveResponse);
+  });
+
+  it("a session cookie under a rotated secret is not rewritten", async () => {
+    const oldKeyGenerator = new KeyGenerator("old secret key base", { iterations: 1000 });
+    const oldSecret = oldKeyGenerator.generateKey("authenticated encrypted cookie", 32);
+    const application = TopLevel.Trails!.application! as unknown as typeof app;
+    const sessionKey = application.config.sessionOptions.key as string;
+
+    const oldCookieJar = new ActionDispatch.Request({
+      ...application.envConfig(),
+      "action_dispatch.key_generator": oldKeyGenerator,
+    }).cookieJar();
+    oldCookieJar.encrypted.set(sessionKey, { value: { session_id: SecureRandom.hex(16) } });
+
+    const rotations = new RotationConfiguration();
+    rotations.rotate("encrypted", oldSecret);
+
+    await withEnvConfig({ "action_dispatch.cookies_rotations": rotations }, async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Cookie: `${sessionKey}=${RackUtils.escape(oldCookieJar.get(sessionKey))}` } },
+      );
+    });
+
+    t.assertResponse(":success");
+    expect(t.response.headers.get("Set-Cookie")).toBeUndefined();
   });
 });
 

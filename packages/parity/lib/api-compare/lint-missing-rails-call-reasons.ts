@@ -23,6 +23,8 @@ import { ROOT_DIR } from "./config.js";
 import { TAG, parseJsdoc } from "./build.js";
 import { COMMITTED_TS_FILES, walkPackageTsFiles } from "./ts-file-walk.js";
 
+export const description = "enforce the @missingRailsCall empty-reason contract";
+
 const PACKAGES_DIR = path.join(ROOT_DIR, "packages");
 const JSDOC_BLOCK = /\/\*\*[\s\S]*?\*\//g;
 
@@ -83,7 +85,7 @@ export function lintFileText(fileName: string, text: string): string[] {
   return errors;
 }
 
-export async function main(): Promise<number> {
+export async function main(_argv: string[] = []): Promise<number> {
   const files = await listSourceFiles(PACKAGES_DIR);
   // Sequential: the tree is ~3k files, and fanning every read out at once
   // risks EMFILE for no measurable win (the whole pass is ~1s).

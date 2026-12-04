@@ -1204,7 +1204,7 @@
     }
   },
   "nokogiri": {
-    "rows": 42,
+    "rows": 43,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1219,6 +1219,7 @@
       "css/xpath-visitor.ts::DoctypeConfig": "Nokogiri::CSS::XPathVisitor::DoctypeConfig",
       "css/xpath-visitor.ts::XPathVisitor": "Nokogiri::CSS::XPathVisitor",
       "gumbo.ts::Gumbo": "Nokogiri::Gumbo",
+      "html5/builder.ts::Builder": "Nokogiri::HTML5::Builder",
       "html5/document-fragment.ts::DocumentFragment": "Nokogiri::HTML5::DocumentFragment",
       "html5/document.ts::Document": "Nokogiri::HTML5::Document",
       "html5/document.ts::QuirksMode": "Nokogiri::HTML5::QuirksMode",
@@ -1847,7 +1848,15 @@
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
     }
   },
-  "warden": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
+  "warden": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "errors.ts::Errors": "Warden::Proxy::Errors",
+      "mixins/common.ts::Mixins": "Warden::Mixins"
+    }
+  },
   "web-push": {
     "rows": 12,
     "excluded": [],

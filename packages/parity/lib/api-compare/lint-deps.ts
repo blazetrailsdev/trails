@@ -20,6 +20,8 @@ import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./co
 import { rubyFileToTs, rubyMethodToTs } from "@blazetrails/parity/conventions";
 import { isNotImplementedStub } from "./extract-ts-api.js";
 
+export const description = "lint cross-package imports against the Rails gem dependency graph";
+
 // ---------------------------------------------------------------------------
 // Dependency rules — add new entries to extend to other packages
 // ---------------------------------------------------------------------------
@@ -69,8 +71,7 @@ export const RULES: DepRule[] = [
 // CLI
 // ---------------------------------------------------------------------------
 
-function parseArgs() {
-  const args = process.argv.slice(2);
+function parseArgs(args: string[]) {
   const get = (flag: string) => {
     const i = args.indexOf(flag);
     return i !== -1 ? args[i + 1] : undefined;
@@ -917,8 +918,8 @@ function printReport(results: LintResult[], showUnmatched: boolean) {
 // Main
 // ---------------------------------------------------------------------------
 
-function main() {
-  const { filterPkg, filterDep, showUnmatched } = parseArgs();
+export function main(argv: string[] = []): void {
+  const { filterPkg, filterDep, showUnmatched } = parseArgs(argv);
 
   const rubyPath = path.join(OUTPUT_DIR, "rails-api.json");
   if (!fs.existsSync(rubyPath)) {
@@ -1012,5 +1013,5 @@ if (
   process.argv[1] &&
   resolveReal(fileURLToPath(import.meta.url)) === resolveReal(process.argv[1])
 ) {
-  main();
+  main(process.argv.slice(2));
 }

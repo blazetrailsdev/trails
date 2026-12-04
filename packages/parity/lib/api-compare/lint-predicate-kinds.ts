@@ -32,6 +32,8 @@ import {
   type AmbiguousParentCounts as PackageCounts,
 } from "./lint-ambiguous-parents.js";
 
+export const description = "gate the predicate-kind ratchet (--tighten narrows the marks)";
+
 export const PREDICATE_MARK_PATH = path.join(SCRIPT_DIR, "predicate-kind-mark.json");
 
 interface ApiComparison {
@@ -41,7 +43,9 @@ interface ApiComparison {
   }[];
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   const file = path.join(OUTPUT_DIR, "api-comparison.json");
   const { results } = JSON.parse(await fs.readFile(file, "utf-8")) as ApiComparison;
   if (scope !== null) {
@@ -100,7 +104,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  process.exit(await main(argv.includes("--tighten"), scopeOf(argv)));
+  process.exit(await main(argv));
 }
 
 void runAsScript();

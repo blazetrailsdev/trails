@@ -383,6 +383,13 @@ describe("MemCacheStoreTest", () => {
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
+  it("falls back to default value when client raises connection pool timeout error", async () => {
+    const cache = lookupStore();
+    const timeoutError = Object.assign(new Error("test error"), { name: "TimeoutError" });
+    vi.spyOn(client(cache), "get").mockRejectedValue(timeoutError);
+    expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
+  });
+
   it("pool options work", () => {
     const cache = cacheLookupStore(":mem_cache_store", {
       pool: { size: 2, timeout: 1 },

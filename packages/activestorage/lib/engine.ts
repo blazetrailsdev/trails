@@ -60,7 +60,7 @@ export interface ActiveStorageConfig extends OrderedOptions {
   binaryContentType?: string;
   videoPreviewArguments?: string;
   trackVariants?: boolean;
-  ffmpegAllowedFormats?: string[] | null;
+  ffmpegAllowedFormats?: string[] | string | null;
   streamingChunkMaxSize?: number;
   queues?: InheritableOptions;
   precompileAssets?: boolean;

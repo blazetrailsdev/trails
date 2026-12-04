@@ -12,6 +12,8 @@ import { SOURCES } from "../../../../vendor/sources.js";
 import { SCOPED_SKIP_GROUPS, rubyMethodToTsIgnoringSkip } from "@blazetrails/parity/conventions";
 import { unportedSourceEntry } from "@blazetrails/parity/unported-files";
 
+export const description = "report open stories naming a Ruby file the skip list excludes";
+
 export interface StoryText {
   id: string;
   status: string;
@@ -139,7 +141,7 @@ export async function resolveRfcsDir(candidates: readonly string[]): Promise<str
   return undefined;
 }
 
-async function main(): Promise<number> {
+export async function main(_argv: string[] = []): Promise<number> {
   const { TASKS_DIR, RFCS_DIR, HOME } = process.env;
   const rfcsDir = await resolveRfcsDir(
     [

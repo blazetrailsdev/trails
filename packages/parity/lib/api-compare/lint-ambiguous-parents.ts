@@ -23,6 +23,8 @@ import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { staleMarkFailure } from "./param-name-mark.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 
+export const description = "gate the ambiguous-parent ratchet (--tighten narrows the marks)";
+
 export const MARK_PATH = path.join(SCRIPT_DIR, "ambiguous-parent-mark.json");
 
 /** Ambiguous parent names per package, as the artifact carries them. */
@@ -86,7 +88,9 @@ export async function writeMarks(marks: AmbiguousParentCounts): Promise<void> {
   await fs.writeFile(MARK_PATH, serializeBaseline(marks));
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   const artifact = path.join(OUTPUT_DIR, "ambiguous-parents.json");
   const current = JSON.parse(await fs.readFile(artifact, "utf-8")) as AmbiguousParentCounts;
   if (scope !== null) {
@@ -149,7 +153,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  process.exit(await main(argv.includes("--tighten"), scopeOf(argv)));
+  process.exit(await main(argv));
 }
 
 void runAsScript();

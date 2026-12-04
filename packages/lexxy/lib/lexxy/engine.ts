@@ -36,7 +36,7 @@ export class Engine extends TrailsEngine {
     this.initializer("lexxy.initialize", (app: Application) => {
       app.config.toPrepare(() => {
         prepend(ActionText.TagHelper!, TagHelper);
-        Lexxy._reopen(ActionViewFormHelper, FormHelper, ActionViewFormHelper._includers);
+        Lexxy._reopen(ActionViewFormHelper, FormHelper);
         prepend(ActionViewFormBuilder, FormBuilder);
         prepend(
           (Tags as unknown as { ActionText: { prototype: object } }).ActionText,

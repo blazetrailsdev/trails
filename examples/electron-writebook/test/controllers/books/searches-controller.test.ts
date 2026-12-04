@@ -7,7 +7,7 @@ import type { Page } from "../../../app/models/page.ts";
 import { Section } from "../../../app/models/section.ts";
 
 interface Element {
-  name: string;
+  name: string | null;
   content: string;
   attributes: unknown[];
   elements: Element[];

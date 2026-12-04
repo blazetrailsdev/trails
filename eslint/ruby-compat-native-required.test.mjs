@@ -168,3 +168,13 @@ describe("ruby-compat-native-required.json", () => {
     }
   });
 });
+
+describe("@nativeForm tags", () => {
+  it("generate ruby-compat-native-required.json and ruby-compat-native-candidates.json", async () => {
+    const { nativeFormFiles } = await import("../packages/parity/lib/ruby-compat-native-forms.ts");
+    const files = nativeFormFiles();
+    const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, name), "utf8"));
+    expect(JSON.parse(files.required)).toEqual(read("ruby-compat-native-required.json"));
+    expect(JSON.parse(files.candidates)).toEqual(read("ruby-compat-native-candidates.json"));
+  });
+});

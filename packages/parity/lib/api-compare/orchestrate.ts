@@ -1,6 +1,6 @@
 #!/usr/bin/env -S npx tsx
 /**
- * In-process orchestrator for `pnpm parity:api` (driver: run.sh).
+ * In-process orchestrator for `pnpm parity:api`.
  *
  * The pipeline is a small dependency DAG:
  *
@@ -24,8 +24,9 @@
  * so running them sequentially in one process (zero per-step startup) beats
  * spawning three parallel processes that each re-pay the cold start.
  *
- * Args ("$@" forwarded by run.sh — `--package`, `--public-only`, `--files`,
- * etc.) live on process.argv and are read directly by compare's main().
+ * Args (`--package`, `--public-only`, `--files`, etc.) are main's `argv`,
+ * handed on to compare's main(); the two manifest builders, which run at
+ * import, read them off process.argv, which the parity bin sets.
  *
  * `API_COMPARE_FORCE=1` forces full regeneration end-to-end (ts-extract and
  * ruby-extract honor it via their own gates; fetch drops its offline
@@ -39,20 +40,14 @@
  * totals no matter how forced it is. That is build-freshness.ts's job, which
  * aborts the run before any extraction.
  */
-import { execFile } from "node:child_process";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { runFetch } from "../../../../vendor/fetch.js";
-import {
-  libEntryFilesManifest,
-  libExtraPathsManifest,
-  libPathsManifest,
-} from "../../../../vendor/sources.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
+import { runRubyExtract } from "./ruby-extract.js";
 import { labelNamingShapes } from "./naming-shape.js";
 import {
   sharedCacheDir,
@@ -63,28 +58,13 @@ import {
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
 
-const execFileAsync = promisify(execFile);
+export const description = "fetch, extract both sides and compare the Rails and TS APIs";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(DIR, "../../../..");
 
 const force = process.env.API_COMPARE_FORCE === "1";
 const refresh = process.env.API_COMPARE_REFRESH === "1";
-
-async function runRubyExtract(): Promise<void> {
-  const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
-    env: {
-      ...process.env,
-      LIB_PATHS_JSON: JSON.stringify(libPathsManifest()),
-      LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest()),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest()),
-      LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
-    },
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (stdout) process.stdout.write(stdout);
-  if (stderr) process.stderr.write(stderr);
-}
 
 const OUTPUT_DIR = join(DIR, "output");
 
@@ -166,7 +146,7 @@ async function labelTsApiShapes(): Promise<void> {
   await writeFile(tsOut, JSON.stringify(ts, null, 2));
 }
 
-async function main(): Promise<void> {
+export async function main(argv: string[] = []): Promise<void> {
   // Phase A — fetch. On warm runs use the offline fast-path (trust the
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
   // full verifying path. The offline path never rewrites the lockfile, so the
@@ -181,9 +161,9 @@ async function main(): Promise<void> {
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous. The manifest scripts run
   // their work at module load, so importing them executes them.
-  runCompare();
-  await import("../../../../scripts/build-rails-privates-manifest.js");
-  await import("../../../../scripts/build-rails-file-structure-manifest.js");
+  runCompare(argv);
+  await import("./build-rails-privates-manifest.js");
+  await import("./build-rails-file-structure-manifest.js");
 
   // Phase D — prune the shared cache. Best-effort housekeeping: content keys
   // are append-only and CACHE_VERSION bumps orphan whole dirs, so without this
@@ -207,7 +187,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((err) => {
+    console.error(err instanceof Error ? (err.stack ?? err.message) : err);
+    process.exit(1);
+  });
+}

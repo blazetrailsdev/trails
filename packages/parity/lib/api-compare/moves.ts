@@ -15,6 +15,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR } from "./config.js";
 
+export const description = "plan relocations for methods matched through an include chain";
+
 export interface MoveResult {
   tsName: string;
   rubyName: string;
@@ -67,8 +69,7 @@ export function relocationsByRoute(files: readonly FileResult[]): Map<string, Mo
   return movesByRoute;
 }
 
-function main() {
-  const args = process.argv.slice(2);
+export function main(args: string[] = []): void {
   const pkgIndex = args.indexOf("--package");
   let filterPkg: string | null = null;
   if (pkgIndex !== -1) {
@@ -115,4 +116,5 @@ function main() {
   console.log("");
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main(process.argv.slice(2));

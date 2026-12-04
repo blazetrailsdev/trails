@@ -4,6 +4,7 @@ import { HELP_MAPPINGS } from "../lib/base.js";
 import { Command, DynamicCommand, HiddenCommand } from "../lib/command.js";
 import { HashWithIndifferentAccess } from "../lib/core-ext/hash-with-indifferent-access.js";
 import { AmbiguousCommandError, UndefinedCommandError } from "../lib/error.js";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Thor, type ThorClass } from "../lib/thor.js";
 
 function thor(block: (klass: ThorClass) => void, parent: ThorClass = Thor as ThorClass): ThorClass {
@@ -145,6 +146,13 @@ describe("Thor", () => {
       const klass = thor((k) => k.map(new Map([[new Set(["-a", "-b"]), "zoo"]])));
       expect(klass.map()["-a"]).toBe("zoo");
       expect(klass.map()["-b"]).toBe("zoo");
+    });
+
+    it("maps each element of a Range key", () => {
+      const klass = thor((k) => k.map(new Map([[new Range("a", "c"), "zoo"]])));
+      expect(klass.map()["a"]).toBe("zoo");
+      expect(klass.map()["b"]).toBe("zoo");
+      expect(klass.map()["c"]).toBe("zoo");
     });
 
     it("yields each pair of a Hash key", () => {

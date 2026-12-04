@@ -19,7 +19,6 @@ export const NOKOGIRI_UNPORTED_FILES: UnportedFile[] = [
   { pattern: "/html4.rb", package: "nokogiri", reason: NOT_CALLED },
   { pattern: "/html4/builder.rb", package: "nokogiri", reason: NOT_CALLED },
   { pattern: "/html4/entity_lookup.rb", package: "nokogiri", reason: NOT_CALLED },
-  { pattern: "/html5/builder.rb", package: "nokogiri", reason: NOT_CALLED },
   { pattern: "/xml/element_content.rb", package: "nokogiri", reason: NOT_CALLED },
   { pattern: "/xml/notation.rb", package: "nokogiri", reason: NOT_CALLED },
   { pattern: "/xml/reader.rb", package: "nokogiri", reason: NOT_CALLED },

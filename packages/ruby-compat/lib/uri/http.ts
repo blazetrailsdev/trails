@@ -1,3 +1,4 @@
+import { classpaths } from "../classpath.js";
 import { URI } from "./common.js";
 import { Generic } from "./generic.js";
 
@@ -30,3 +31,5 @@ export class HTTP extends Generic {
 }
 
 URI.registerScheme("HTTP", HTTP);
+
+classpaths.set(HTTP, { path: "URI::HTTP", permanent: true });

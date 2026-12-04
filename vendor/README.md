@@ -196,12 +196,14 @@ pnpm parity:bump:dry-run --source <name> --ref <tag>
 It fetches the candidate beside the active version, runs every gating step of
 ci.yml's `rails-comparison` job against the active manifests and then against
 the candidate's, and writes the versioned report to
-`packages/parity/lib/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
+`vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.<date>.json` (commit
 it), plus the ledger seed, the attribution of every new gate row and the size
 tables under `packages/parity/lib/output/bump-dry-run/<source>@<ref>/`. It needs a
 clean tracked tree, restores every tracked file from `HEAD` when it finishes,
 and refuses a run that left one changed. Commit or set aside your work before
-starting it.
+starting it. Run `API_COMPARE_FORCE=1 pnpm parity:api --calls` first: the
+active pass reads the cached Ruby manifest, and a stale one aborts it with
+"`@inlinedFrom` names no Ruby body" (RFC 0191 retrospective).
 
 The dry run supersedes hand-running `parity:api:drift` for scoping. The drift
 report (`pnpm parity:api:drift --ref <tag>`, writing
@@ -271,7 +273,7 @@ bump inside a line moves only `TINY` / `PRE`.
    `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin-all --source <name>`,
    which pins only that source's packages and touches no other source's
    pins or bump ledger. `git diff --stat` should show only
-   `body-pins/<package>.json`, with additions only. **If the bump will need a
+   `packages/<pkg>/parity/body-pins.json`, with additions only. **If the bump will need a
    ledger, the floor merges in its own PR before the flip**:
    `parity:api:pins:ledger` recomputes the seed from the base branch's pins,
    so a floor and a ledger seed in one PR do not agree
@@ -286,9 +288,9 @@ bump inside a line moves only `TINY` / `PRE`.
      `mirrors` names the ref the gates measure against, not a finished
      burn-down.
    - The dry-run report and, if one is needed, the seeded ledger
-     (`packages/parity/lib/bump-ledger/<source>.json` and `<source>.tests.json`).
+     (`vendor/<source>/bump-ledger/<source>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
-     `bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
+     `vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
      `pnpm vendor:recite`, as its own commit, so a reviewer reads it as the
      mechanical rewrite it is.
    - **Re-read every citation in `vendor/sources.ts`, `vendor/sources.test.ts`
@@ -298,12 +300,12 @@ bump inside a line moves only `TINY` / `PRE`.
      it says the line resolves may have changed with it. In
      `vendor/sources.ts`, `vendor/sources.test.ts` and this file each one is
      written `Gemfile.lock:<line> resolves <gem> (<version>)`, or
-     `Gemfile.lock:<line> requires <gem> (<requirement>)` for a requirement
-     line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
+     `Gemfile.lock:<line> requires <gem> (<requirement>) under <parent>` for a
+     requirement line, and `pnpm vitest run packages/parity/test/vendor-lock-citations.test.ts`
      (rails-comparison, since it needs the fetched tree) fails on one whose
-     line is not that entry, naming the line that is. Still re-read by hand:
-     the reason a version was chosen, and which gem a requirement line sits
-     under. The
+     line is not that entry, or whose requirement sits under another gem,
+     naming the line that is. Still re-read by hand: the reason a version was
+     chosen. The
      `v8.0.5.2` flip left 21 of them stale for nine days (trails#10987).
    - `pnpm parity:api:inlined:fix`.
    - Rows the bump makes stale on units outside the ledger, deleted by hand,
@@ -321,7 +323,10 @@ bump inside a line moves only `TINY` / `PRE`.
 6. **Generate** the burn-down stories:
    `pnpm parity:bump:stories --source <name> --from <old> --to <new> --from-tests … --rfc <rfc> --out <dir>`
    writes one story per package, split where a package is too large, into a
-   new burn-down RFC. File each with
+   new burn-down RFC. Run `pnpm parity:test -- --missing` at the new ref
+   first: a story lists an upstream-added test unless the comparison already
+   matches it, and a comparison written without `--missing` has no list to
+   check, so the generator refuses it. File each with
    `pnpm tasks new <rfc> <id> --title "<its frontmatter title>" --body-file <file>`:
    `--body-file` reads only the body, so the title is lost without `--title`.
    Write the story ids into the ledger rows.
@@ -339,8 +344,9 @@ bump inside a line moves only `TINY` / `PRE`.
 8. **Close.** The ledger is empty and deleted, `pnpm parity:api:pins` shows 0
    DRIFT and 0 STALE, and no `vendor/<name>/<old>/` citation is left
    (`git grep 'vendor/<name>/<old>'`). Then
-   `pnpm vendor:fetch --prune --source <name>` deletes the inactive version
-   directory, in the main checkout first and then in every other checkout
+   `pnpm vendor:fetch --prune --source <name>` deletes everything under
+   `vendor/<name>/` but the active version and the tracked `bump-ledger/`,
+   including a pre-versioned flat checkout's files, in the main checkout first and then in every other checkout
    that holds its own clone: nothing prunes on its own, and a worktree made
    by `start-worktree.sh` only links to the main checkout's. A worktree
    branched before the flip still reads the old directory, so rebase or
@@ -379,7 +385,7 @@ The ledger rules:
    to the unit at full strength. A row whose pin already matches is stale,
    and stale is red.
 4. **A straddling PR is refused**: one forked before the `ref` move that
-   edits `body-pins/<package>.json` fails until rebased.
+   edits `packages/<pkg>/parity/body-pins.json` fails until rebased.
 5. **Empty means deleted**, and no trails release is tagged while a ledger
    has rows.
 

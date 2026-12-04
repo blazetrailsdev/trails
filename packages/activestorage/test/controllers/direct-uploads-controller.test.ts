@@ -5,8 +5,10 @@ import { TopLevel, type HashWithIndifferentAccess } from "@blazetrails/activesup
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { Base } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
+import { adapterType } from "../../../activerecord/test/support/test-adapter.js";
 import { ActiveStorage } from "../../lib/active-storage.js";
 import { Blob } from "../../lib/app/models/active-storage/blob.js";
 import { Current } from "../../lib/app/models/active-storage/current.js";
@@ -79,6 +81,35 @@ describe("ActiveStorage::DiskDirectUploadsControllerTest", () => {
       ).toHash(),
     ).toEqual({ "Content-Type": "text/plain" });
   });
+
+  it.skipIf(adapterType !== "sqlite")(
+    "creating a direct upload with a null byte in its filename",
+    async () => {
+      const checksum = OpenSSL.Digest.MD5.base64digest("Hello");
+
+      await session.post(trailsDirectUploadsUrl(), {
+        params: {
+          blob: {
+            filename: "holiday\0.jpg",
+            byte_size: 5,
+            checksum: checksum,
+            content_type: "image/jpeg",
+          },
+        },
+        as: "json",
+      });
+
+      session.assertResponse(":success");
+
+      const details = session.response.parsedBody;
+      const blob = await Blob.find(details.get("id") as number);
+
+      expect(blob.readAttribute("filename")).toBe("holiday\0.jpg");
+      expect(details.get("filename")).toBe("holiday-.jpg");
+      expect(blob.filename.extension()).toBe("jpg");
+      await assertNothingRaised(() => blob.variant({ resizeToLimit: [100, 100] }));
+    },
+  );
 
   it("creating new direct upload does not include root in json", async () => {
     const checksum = OpenSSL.Digest.MD5.base64digest("Hello");

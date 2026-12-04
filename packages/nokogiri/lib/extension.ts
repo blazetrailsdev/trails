@@ -13,7 +13,10 @@ import {
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
   xmlDocSetRootElement,
+  xmlFreeDtd,
+  xmlFreeNode,
   xmlFreeParserCtxt,
+  xmlGetIntSubset,
   xmlGetNodePath,
   xmlHasNsProp,
   xmlNewCDataBlock,
@@ -58,7 +61,22 @@ function xmlNewDoc(version: string): number {
   }
 }
 
+const XmlAttributeStruct = {
+  defaultValue: (ptr: number): string | null =>
+    XmlNodeStruct.nsDef(ptr) ? XmlNsStruct.href(ptr + 40) : null,
+};
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+const XmlDtdStruct = {
+  ExternalID: (ptr: number): string | null =>
+    XmlNsStruct.next(ptr + 52) ? XmlNsStruct.href(ptr + 44) : null,
+  SystemID: (ptr: number): string | null =>
+    XmlNsStruct.next(ptr + 56) ? XmlNsStruct.href(ptr + 48) : null,
+};
+
 Nokogiri.LibXml2 = {
+  XmlAttributeStruct,
+  XmlDtdStruct,
   ...libxml2,
   addFunction,
   allocCStringArray,
@@ -73,7 +91,10 @@ Nokogiri.LibXml2 = {
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
   xmlDocSetRootElement,
+  xmlFreeDtd,
+  xmlFreeNode,
   xmlFreeParserCtxt,
+  xmlGetIntSubset,
   xmlGetNodePath,
   xmlHasNsProp,
   createNode,

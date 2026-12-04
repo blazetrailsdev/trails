@@ -16,8 +16,11 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { fileURLToPath } from "url";
 import type { TestManifest, TestCaseInfo } from "./types.js";
 import { PKG_SRC_DIRS } from "./compare.js";
+
+export const description = "generate it.skip stubs for the Rails tests parity:test reports missing";
 
 const SCRIPT_DIR = import.meta.dirname;
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
@@ -119,8 +122,7 @@ function generateStubContent(testCases: TestCaseInfo[], skipReason: string | nul
   return lines.join("\n");
 }
 
-function main() {
-  const args = process.argv.slice(2);
+export function main(args: string[] = []): void {
   const filterPkg = args.includes("--package") ? args[args.indexOf("--package") + 1] : null;
   const write = args.includes("--write");
   const missingFilesOnly = args.includes("--missing-files-only");
@@ -250,4 +252,6 @@ function main() {
   }
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2));
+}
