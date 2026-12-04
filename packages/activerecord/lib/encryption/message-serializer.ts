@@ -105,14 +105,11 @@ export class MessageSerializer implements MessageSerializerLike {
     }
   }
 
-  /**
-   * @internal
-   * @inventedArm from — PERMANENT
-   */
+  /** @internal */
   private decodeIfNeeded(value: unknown): unknown {
     try {
       if (typeof value === "string") {
-        return Buffer.from(Base64.strictDecode64(value), "latin1");
+        return Base64.strictDecode64(value);
       } else {
         return value;
       }

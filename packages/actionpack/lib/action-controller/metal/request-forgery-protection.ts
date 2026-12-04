@@ -518,7 +518,7 @@ export function encodeCsrfToken(csrfToken: Bytes): string {
 
 /** @internal */
 export function decodeCsrfToken(encodedCsrfToken: string): Bytes {
-  return Buffer.from(Base64.urlsafeDecode64(encodedCsrfToken), "latin1");
+  return Base64.urlsafeDecode64(encodedCsrfToken);
 }
 
 /** @internal */

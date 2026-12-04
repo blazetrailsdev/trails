@@ -21,6 +21,8 @@ export interface StructInstance {
   hash(): number;
   toA(): unknown[];
   toH(block?: (k: string, v: unknown) => [unknown, unknown]): Record<string, unknown>;
+  inspect(): string;
+  toS(): string;
 }
 
 const RSTRUCT = Symbol("RSTRUCT");
@@ -38,10 +40,6 @@ export function isStruct(value: unknown): value is StructInstance & object {
     if (structClasses.has(proto)) return true;
   }
   return false;
-}
-
-function structValues(s: StructInstance): unknown[] {
-  return [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
 }
 
 /**
@@ -68,34 +66,86 @@ export function rbStructInitialize(self: StructInstance, values: unknown[]): voi
   );
 }
 
-const pairedRecursion: [object, object][] = [];
+/** `inspect_struct` (`vendor/ruby/v3.3.11/struct.c:952`). */
+function inspectStruct(s: StructInstance, prefix: string, recur: boolean): string {
+  const cname = rbInspect(s.constructor);
+  let str = prefix;
+  const first = cname[0];
 
-function rbExecRecursivePaired(
-  func: (s: StructInstance, s2: StructInstance, recur: boolean) => boolean,
-  s: StructInstance,
-  s2: StructInstance,
-): boolean {
-  if (pairedRecursion.some(([obj, paired]) => obj === s && paired === s2)) {
-    return func(s, s2, true);
+  if (recur || first !== "#") {
+    str += cname;
   }
-  pairedRecursion.push([s, s2]);
+  if (recur) {
+    return str + ":...>";
+  }
+
+  const members = s.members();
+  const len = members.length;
+
+  for (let i = 0; i < len; i++) {
+    if (i > 0) {
+      str += ", ";
+    } else if (first !== "#") {
+      str += " ";
+    }
+    const slot = members[i];
+    if (/^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*$/u.test(slot)) {
+      str += slot;
+    } else {
+      str += rbInspect(`:${slot}`);
+    }
+    str += "=";
+    str += rbInspect(rstructGet(s, i));
+  }
+  str += ">";
+
+  return str;
+}
+
+const recursion = new Map<string, [object, unknown][]>();
+
+/**
+ * `exec_recursive` (`vendor/ruby/v3.3.11/thread.c:5203`), which both
+ * `rb_exec_recursive` (`:5268`) and `rb_exec_recursive_paired` (`:5279`) call:
+ * a call already on the calling method's stack (`recursive_list_access`,
+ * `:5066`) for `obj` and `pairid` runs `func` with `recur`.
+ */
+function execRecursive<A, R>(
+  mid: string,
+  func: (obj: StructInstance, arg: A, recur: boolean) => R,
+  obj: StructInstance,
+  pairid: unknown,
+  arg: A,
+): R {
+  let list = recursion.get(mid);
+  if (!list) recursion.set(mid, (list = []));
+  if (list.some(([o, paired]) => o === obj && paired === pairid)) {
+    return func(obj, arg, true);
+  }
+  list.push([obj, pairid]);
   try {
-    return func(s, s2, false);
+    return func(obj, arg, false);
   } finally {
-    pairedRecursion.pop();
+    list.pop();
   }
 }
 
 function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = structValues(s2);
-  return structValues(s).every((value, i) => rbEqual(value, values[i]));
+  const len = (s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT].length;
+  for (let i = 0; i < len; i++) {
+    if (!rbEqual(rstructGet(s, i), rstructGet(s2, i))) return false;
+  }
+  return true;
 }
 
 function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
   if (recur) return true;
-  const values = structValues(s2);
-  return structValues(s).every((value, i) => rbEql(value, values[i]));
+  const len = (s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT].length;
+  for (let i = 0; i < len; i++) {
+    if (!rbEql(rstructGet(s, i), rstructGet(s2, i))) return false;
+  }
+  return true;
 }
 
 /**
@@ -163,7 +213,7 @@ export const Struct = {
         if (this.members().length !== s.members().length) {
           throw new TypeError("struct size mismatch");
         }
-        this[RSTRUCT] = structValues(s);
+        this[RSTRUCT] = [...(s as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT]];
         return this;
       }
 
@@ -176,7 +226,7 @@ export const Struct = {
         if (this === other) return true;
         if (!isStruct(other)) return false;
         if (this.constructor !== other.constructor) return false;
-        return rbExecRecursivePaired(recursiveEqual, this, other);
+        return execRecursive("==", recursiveEqual, this, other, other);
       }
 
       /**
@@ -188,7 +238,7 @@ export const Struct = {
         if (this === other) return true;
         if (!isStruct(other)) return false;
         if (this.constructor !== other.constructor) return false;
-        return rbExecRecursivePaired(recursiveEql, this, other);
+        return execRecursive("eql?", recursiveEql, this, other, other);
       }
 
       /**
@@ -197,7 +247,25 @@ export const Struct = {
        * @noRailsEquivalent PERMANENT
        */
       hash(): number {
-        return rbHash([this.constructor, ...structValues(this)]);
+        return rbHash([this.constructor, ...this[RSTRUCT]]);
+      }
+
+      /**
+       * `rb_struct_inspect` (`vendor/ruby/v3.3.11/struct.c:1009`).
+       *
+       * @noRailsEquivalent PERMANENT
+       */
+      inspect(): string {
+        return execRecursive("inspect", inspectStruct, this, null, "#<struct ");
+      }
+
+      /**
+       * `Struct#to_s`, an alias of `inspect` (`vendor/ruby/v3.3.11/struct.c:2194`).
+       *
+       * @noRailsEquivalent PERMANENT
+       */
+      toS(): string {
+        return this.inspect();
       }
 
       /**

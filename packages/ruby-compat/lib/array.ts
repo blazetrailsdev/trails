@@ -588,7 +588,7 @@ function packUnpackInternal(
 ): (number | bigint | string | Uint8Array)[] {
   const ary: (number | bigint | string | Uint8Array)[] = [];
   if (offset < 0) throw new ArgumentError("offset can't be negative");
-  const ptr = typeof str === "string" ? Uint8Array.from(str, (c) => c.charCodeAt(0) & 0xff) : str;
+  const ptr = typeof str === "string" ? b(str) : str;
   const send = ptr.length;
   if (offset > send) throw new ArgumentError("offset outside of string");
 
@@ -801,7 +801,7 @@ function packUnpackInternal(
       let src = "";
       for (let i = s; i < send; i++) src += String.fromCharCode(ptr[i]);
       const decoded = len === 0 ? Base64.strictDecode64(src) : Base64.decode64(src);
-      ary.push(Uint8Array.from(decoded, (c) => c.charCodeAt(0)));
+      ary.push(decoded);
       s = send;
       if (mode === UNPACK_1) return ary;
       continue;
