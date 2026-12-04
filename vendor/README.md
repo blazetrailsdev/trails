@@ -201,7 +201,9 @@ it), plus the ledger seed, the attribution of every new gate row and the size
 tables under `packages/parity/lib/output/bump-dry-run/<source>@<ref>/`. It needs a
 clean tracked tree, restores every tracked file from `HEAD` when it finishes,
 and refuses a run that left one changed. Commit or set aside your work before
-starting it.
+starting it. Run `API_COMPARE_FORCE=1 pnpm parity:api --calls` first: the
+active pass reads the cached Ruby manifest, and a stale one aborts it with
+"`@inlinedFrom` names no Ruby body" (RFC 0191 retrospective).
 
 The dry run supersedes hand-running `parity:api:drift` for scoping. The drift
 report (`pnpm parity:api:drift --ref <tag>`, writing
@@ -321,7 +323,10 @@ bump inside a line moves only `TINY` / `PRE`.
 6. **Generate** the burn-down stories:
    `pnpm parity:bump:stories --source <name> --from <old> --to <new> --from-tests … --rfc <rfc> --out <dir>`
    writes one story per package, split where a package is too large, into a
-   new burn-down RFC. File each with
+   new burn-down RFC. Run `pnpm parity:test -- --missing` at the new ref
+   first: a story lists an upstream-added test unless the comparison already
+   matches it, and a comparison written without `--missing` has no list to
+   check, so the generator refuses it. File each with
    `pnpm tasks new <rfc> <id> --title "<its frontmatter title>" --body-file <file>`:
    `--body-file` reads only the body, so the title is lost without `--title`.
    Write the story ids into the ledger rows.
@@ -339,8 +344,9 @@ bump inside a line moves only `TINY` / `PRE`.
 8. **Close.** The ledger is empty and deleted, `pnpm parity:api:pins` shows 0
    DRIFT and 0 STALE, and no `vendor/<name>/<old>/` citation is left
    (`git grep 'vendor/<name>/<old>'`). Then
-   `pnpm vendor:fetch --prune --source <name>` deletes the inactive version
-   directory, in the main checkout first and then in every other checkout
+   `pnpm vendor:fetch --prune --source <name>` deletes everything under
+   `vendor/<name>/` but the active version and the tracked `bump-ledger/`,
+   including a pre-versioned flat checkout's files, in the main checkout first and then in every other checkout
    that holds its own clone: nothing prunes on its own, and a worktree made
    by `start-worktree.sh` only links to the main checkout's. A worktree
    branched before the flip still reads the old directory, so rebase or
