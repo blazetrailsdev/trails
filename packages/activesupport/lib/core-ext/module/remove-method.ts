@@ -3,10 +3,10 @@ import { rbModMethodDefined, rbModUndefMethod } from "@blazetrails/ruby-compat/o
 
 type Module = { prototype: object };
 
-export function removePossibleMethod(this: Module | RbModule, method: string): void {
+export function removePossibleMethod(this: Module | RbModule | object, method: string): void {
   if (rbModMethodDefined(this, method)) {
-    if ("prototype" in this) rbModUndefMethod(this, method);
-    else this.undefMethod(method);
+    if (this instanceof RbModule) this.undefMethod(method);
+    else rbModUndefMethod(this, method);
   }
 }
 

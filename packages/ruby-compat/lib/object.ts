@@ -21,6 +21,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { Hash } from "./hash.js";
 import { toEnum } from "./enumerator.js";
 import {
+  _reopenableIncluders,
   _superSlot,
   methodCacheSerial,
   rbClearMethodCache,
@@ -1284,14 +1285,39 @@ export function defineAccessorHalf(
  * `vendor/ruby/v3.3.11/vm_method.c:1973`). An undefined name raises `NameError`.
  * `name` and `name=` are one JS descriptor, so `name=` is undefined by a `"name="`
  * entry, which every lookup reads first, and `name` by a reader half that stops
- * the search and keeps the writer.
+ * the search and keeps the writer. On a plain-object module the undef entry
+ * is an enumerable `undefined` member, written through to a reopenable
+ * module's includers as {@link rbModDefineMethod} writes a method.
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModUndefMethod<K extends { prototype: object }>(klass: K, ...names: string[]): K {
-  const proto = klass.prototype;
+export function rbModUndefMethod<K extends object>(klass: K, ...names: string[]): K {
+  if (!("prototype" in klass)) {
+    for (const name of names) {
+      if (!rbModMethodDefined(klass, name)) {
+        throw new NameError(`undefined method '${name}' for module '${rbModName(klass)}'`, name);
+      }
+      const inherited = Object.hasOwn(klass, name) ? undefined : searchMethod(klass, name);
+      UNDEF_METHOD_TABLES.add(klass);
+      rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
+      if (inherited === undefined) continue;
+      for (const proto of _reopenableIncluders(klass)) {
+        const own = Object.getOwnPropertyDescriptor(proto, name);
+        if (own && own.value === inherited.value && own.get === inherited.get) {
+          Object.defineProperty(proto, name, {
+            value: undefined,
+            writable: true,
+            configurable: true,
+          });
+        }
+      }
+    }
+    return klass;
+  }
+  const mod = klass as K & { prototype: object };
+  const proto = mod.prototype;
   for (const name of names) {
-    if (!checkDefinition(klass, name)) {
+    if (!checkDefinition(mod, name)) {
       throw new NameError(`undefined method '${name}' for class '${rbModName(klass)}'`, name);
     }
     UNDEF_METHOD_TABLES.add(proto);
@@ -1317,6 +1343,85 @@ export function rbModUndefMethod<K extends { prototype: object }>(klass: K, ...n
   }
   rbClearMethodCache();
   return klass;
+}
+
+/**
+ * `search_method` (`vendor/ruby/v3.3.11/vm_method.c:1329`) over a plain-object
+ * module's included modules: the entry `mid` resolves to below `mod`.
+ */
+function searchMethod(mod: object, mid: string): PropertyDescriptor | undefined {
+  for (const nested of (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey] ?? []) {
+    const table =
+      typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
+    const me = Object.getOwnPropertyDescriptor(table, mid) ?? searchMethod(nested, mid);
+    if (me !== undefined) return me;
+  }
+  return undefined;
+}
+
+/**
+ * Mirrors: Ruby's Module#remove_method — vendor/ruby/v3.3.11/vm_method.c:1728
+ * `rb_mod_remove_method`, on a plain-object or class module. On a
+ * {@link reopenable} module `mid` also leaves every live includer whose own
+ * `mid` is still the module's copy, and the method that copy displaced, a
+ * lower module's or a prepender's own, is restored, as Ruby's includers share
+ * the module's method table (`rb_include_module`, vendor/ruby/v3.3.11/class.c:1179).
+ *
+ * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
+ */
+export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): M {
+  const table = (
+    typeof mod === "function" ? (mod as { prototype: object }).prototype : mod
+  ) as Record<string, unknown>;
+  for (const mid of mids) {
+    const removed = Object.getOwnPropertyDescriptor(table, mid);
+    if (
+      removed === undefined ||
+      mid === "constructor" ||
+      !(
+        typeof removed.value === "function" ||
+        removed.get !== undefined ||
+        removed.set !== undefined
+      ) ||
+      (table === mod && !removed.enumerable)
+    ) {
+      throw new NameError(`method '${mid}' not defined in ${rbModName(mod) ?? "#<Module>"}`, mid);
+    }
+    rbClearMethodCache();
+    delete table[mid];
+    for (const proto of _reopenableIncluders(mod)) {
+      const own = Object.getOwnPropertyDescriptor(proto, mid);
+      if (
+        own === undefined ||
+        own.value !== removed.value ||
+        own.get !== removed.get ||
+        own.set !== removed.set
+      ) {
+        continue;
+      }
+      const below = (half: "value" | "get" | "set"): unknown => {
+        const fn = removed[half] as unknown;
+        if (typeof fn !== "function") return undefined;
+        const slot = superSlotFor(fn as (...args: never[]) => unknown, mid).slot;
+        return Object.hasOwn(proto, slot) ? Reflect.get(proto, slot) : undefined;
+      };
+      const value = below("value");
+      const get = below("get");
+      const set = below("set");
+      if (typeof value === "function") {
+        Object.defineProperty(proto, mid, { value, writable: true, configurable: true });
+      } else if (typeof get === "function" || typeof set === "function") {
+        Object.defineProperty(proto, mid, {
+          get: get as (() => unknown) | undefined,
+          set: set as ((v: unknown) => void) | undefined,
+          configurable: true,
+        });
+      } else {
+        delete (proto as Record<string, unknown>)[mid];
+      }
+    }
+  }
+  return mod;
 }
 
 /**
