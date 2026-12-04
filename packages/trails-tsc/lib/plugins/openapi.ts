@@ -431,7 +431,7 @@ export function openapiDocument(
       };
       const shape = formatted
         ? undefined
-        : jbuilderShape(checker, program, view, prefixes, templates, keyFormatter);
+        : jbuilderShape(checker, program, view, prefixes, templates, { keyFormatter });
       const leaves: Body[] = [];
       const collect = (at: Shape): boolean => {
         if ("members" in at) return [...at.members.values()].every(collect);
@@ -572,10 +572,19 @@ function jbuilderShape(
   view: string,
   prefixes: readonly string[],
   templates: ReadonlySet<string>,
-  keyFormatter: KeyFormatter | undefined,
+  builder: { keyFormatter: KeyFormatter | undefined },
   depth = 0,
 ): Shape | undefined {
-  const _key = (key: string): string => (keyFormatter ? keyFormatter.format(key) : key);
+  const _key = (key: string): string =>
+    builder.keyFormatter ? builder.keyFormatter.format(key) : key;
+  const _scope = <T>(yieldBlock: () => T): T => {
+    const parentFormatter = builder.keyFormatter;
+    try {
+      return yieldBlock();
+    } finally {
+      builder.keyFormatter = parentFormatter;
+    }
+  };
   const file = program
     .getSourceFiles()
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
@@ -593,7 +602,7 @@ function jbuilderShape(
       .find((rel) => templates.has(rel));
     return found === undefined
       ? undefined
-      : jbuilderShape(checker, program, found, prefixes, templates, keyFormatter, depth + 1);
+      : jbuilderShape(checker, program, found, prefixes, templates, builder, depth + 1);
   };
   const extracted = (object: ts.Expression, keys: readonly ts.Expression[]): Shape | undefined => {
     const members = new Map<string, Shape>();
@@ -637,12 +646,14 @@ function jbuilderShape(
         if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) return undefined;
         const nested = new Map<string, Shape>();
         const body = ts.isBlock(fn.body) ? fn.body.statements : [fn.body];
-        return scope(body, nested) ? (nested.get("") ?? { members: nested }) : undefined;
+        return _scope(() => scope(body, nested))
+          ? (nested.get("") ?? { members: nested })
+          : undefined;
       };
       let shape: Shape | undefined;
       if (name === "keyFormatBang") {
-        keyFormatter = literalKeyFormatter(args);
-        if (keyFormatter === undefined) return false;
+        builder.keyFormatter = literalKeyFormatter(args);
+        if (builder.keyFormatter === undefined) return false;
         continue;
       } else if (name === "extractBang") {
         const [object, ...keys] = args;
@@ -677,7 +688,7 @@ function jbuilderShape(
           if (named.includes(undefined) || !named.includes("partial") || !named.includes("as")) {
             return false;
           }
-          const element = partial(literalOption(second, "partial"));
+          const element = _scope(() => partial(literalOption(second, "partial")));
           shape = element && { items: element };
         } else if (ts.isStringLiteral(second)) {
           shape = extracted(collection, [second, ...keys]);
@@ -729,13 +740,28 @@ function literalOption(
 
 function keyFormatted(program: ts.Program): boolean {
   const formats = new Set(["keyFormat", "keyFormatBang", "deepFormatKeys", "deepFormatKeysBang"]);
-  const visit = (node: ts.Node): boolean =>
-    (ts.isCallExpression(node) &&
+  let globals = 0;
+  const literal = (node: ts.CallExpression, receiver: string, name: string): boolean => {
+    const callee = node.expression as ts.PropertyAccessExpression;
+    return (
+      callee.name.text === name &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === receiver &&
+      literalKeyFormatter(node.arguments) !== undefined
+    );
+  };
+  const visit = (node: ts.Node): boolean => {
+    if (
+      ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      formats.has(node.expression.name.text) &&
-      (!node.expression.name.text.startsWith("keyFormat") ||
-        literalKeyFormatter(node.arguments) === undefined)) ||
-    ts.forEachChild(node, visit) === true;
+      formats.has(node.expression.name.text)
+    ) {
+      if (literal(node, "Jbuilder", "keyFormat")) globals += 1;
+      else if (!literal(node, "json", "keyFormatBang")) return true;
+      if (globals > 1) return true;
+    }
+    return ts.forEachChild(node, visit) === true;
+  };
   return program
     .getSourceFiles()
     .some((f) => !f.isDeclarationFile && !f.fileName.includes("/node_modules/") && visit(f));

@@ -120,8 +120,19 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
         "application/json": {
           schema: {
             type: "object",
-            properties: { id: { type: "number" }, createdAt: { type: "string" } },
-            required: ["id", "createdAt"],
+            properties: {
+              id: { type: "number" },
+              createdAt: { type: "string" },
+              maker: {
+                type: "object",
+                properties: { NAME: { type: "string" } },
+                required: ["NAME"],
+              },
+              serialNumber: { type: "number" },
+              KIND: { type: "number" },
+              LABEL: { type: "string" },
+            },
+            required: ["id", "createdAt", "maker", "serialNumber", "KIND", "LABEL"],
           },
         },
       },
@@ -129,19 +140,47 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     expect(warnings.some((w) => /^jbuilder keys|^SprocketsController/u.test(w))).toBe(false);
   });
 
-  it("leaves jbuilder bodies untyped under a non-literal key_format!", async () => {
-    const dynamic = getPath().resolve(
+  it("applies a literal global Jbuilder.key_format to jbuilder keys", async () => {
+    const global = getPath().resolve(
       import.meta.dirname,
-      "fixtures/openapi-key-format-dynamic/key-format.ts",
+      "fixtures/openapi-key-format-global/key-format.ts",
     );
-    const { document, warnings } = await generate([dynamic]);
+    const { document } = await generate([global]);
     const paths = document.paths as Paths;
-    expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
+    expect(paths["/gizmos"].get.responses["200"]).toEqual({
       description: "200",
-      content: { "application/json": {} },
+      content: {
+        "application/json": {
+          schema: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ID: { type: "number" }, NAME: { type: "string" } },
+              required: ["ID", "NAME"],
+            },
+          },
+        },
+      },
     });
-    expect(warnings).toContain(
-      "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
-    );
   });
+
+  it.each(["key-format.ts", "subclass.ts", "twice.ts"])(
+    "leaves jbuilder bodies untyped under a non-literal key_format! (%s)",
+    async (file) => {
+      const dynamic = getPath().resolve(
+        import.meta.dirname,
+        "fixtures/openapi-key-format-dynamic",
+        file,
+      );
+      const { document, warnings } = await generate([dynamic]);
+      const paths = document.paths as Paths;
+      expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
+        description: "200",
+        content: { "application/json": {} },
+      });
+      expect(warnings).toContain(
+        "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
+      );
+    },
+  );
 });
