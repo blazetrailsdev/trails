@@ -70,9 +70,6 @@ export interface Options {
 /** @noRailsEquivalent PERMANENT */
 const unhijacked = new Set<HttpSocket>();
 
-/** @noRailsEquivalent PERMANENT */
-let checkIn: (() => void) | null = null;
-
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
   /** @noRailsEquivalent PERMANENT */
@@ -83,6 +80,8 @@ class _ThreadPool {
   min: number;
   /** @noRailsEquivalent PERMANENT */
   max: number;
+  /** @noRailsEquivalent PERMANENT */
+  checkIn: (() => void) | null = null;
   readonly #todo = new Queue<() => Promise<void>>();
   readonly #name: string;
   readonly #processors: Thread<Promise<void>>[] = [];
@@ -116,9 +115,15 @@ class _ThreadPool {
           try {
             await work();
           } finally {
-            checkIn?.();
             const thread = Thread.current();
             for (const key of thread.keys()) thread.set(key, null);
+          }
+          try {
+            this.checkIn?.();
+          } catch (error) {
+            STDERR.write(
+              `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+            );
           }
         }
       },
@@ -238,14 +243,14 @@ export class Node {
               io.write(`p${Process.pid}\n`);
             } catch (error) {
               if (error instanceof IOError) {
-                checkIn = null;
+                handler.threadPool.checkIn = null;
                 return false;
               }
               throw error;
             }
             return true;
           };
-          checkIn = () => {
+          handler.threadPool.checkIn = () => {
             if (Process.clockGettime(Process.CLOCK_MONOTONIC) - last >= workerCheckInterval) ping();
           };
           new Thread(async () => {
