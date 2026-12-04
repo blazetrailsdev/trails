@@ -1,6 +1,6 @@
 const BLOG = "../../../../../examples/browser-sqlite/";
 const BOOKSHELF = "../../templates/bookshelf/";
-const EMPTY = "../../templates/empty/";
+const NEW = "../../templates/new/";
 
 const EXAMPLES: Record<string, [string, Record<string, string>]> = {
   blog: [
@@ -21,9 +21,9 @@ const EXAMPLES: Record<string, [string, Record<string, string>]> = {
       eager: true,
     }),
   ],
-  empty: [
-    EMPTY,
-    import.meta.glob<string>("../../templates/empty/**/*", {
+  new: [
+    NEW,
+    import.meta.glob<string>("../../templates/new/**/*", {
       query: "?raw",
       import: "default",
       eager: true,

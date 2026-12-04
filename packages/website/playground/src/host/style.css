@@ -134,6 +134,9 @@ header {
   border-bottom: 1px solid var(--border);
 }
 header h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
   margin: 0;
   font: inherit;
   color: var(--muted);

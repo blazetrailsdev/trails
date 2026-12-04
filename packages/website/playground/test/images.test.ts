@@ -10,7 +10,7 @@ describe("starterImages", () => {
     expect(Object.keys(images)).toEqual([
       "images/blog.sqlite",
       "images/bookshelf.sqlite",
-      "images/empty.sqlite",
+      "images/new.sqlite",
     ]);
     const fs = getFs();
     const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-test-`);
@@ -18,7 +18,7 @@ describe("starterImages", () => {
       for (const [name, open] of [
         ["blog", "app/controllers/posts-controller.ts"],
         ["bookshelf", "app/models/book.ts"],
-        ["empty", "config/routes.ts"],
+        ["new", "config/routes.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);
@@ -37,7 +37,7 @@ describe("starterImages", () => {
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",
         )) as unknown[][];
         const text = new TextDecoder().decode(schema as Uint8Array);
-        if (name !== "empty") expect(text).toContain("createTable");
+        if (name !== "new") expect(text).toContain("createTable");
         expect(text).not.toMatch(/sqlar|trails_meta/);
         db.close();
       }

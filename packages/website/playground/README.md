@@ -36,7 +36,7 @@ BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop ste
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
 The app menu, the open app's name in the header, lists your apps and holds every per-app action:
-**New app…** starts one from the Empty starter (`templates/empty/`, one route and one page) or
+**New app…** starts one from the New starter (`templates/new/`, one route and one page) or
 from an example, **Duplicate…** copies the open app with its data or with a freshly seeded
 database, and **Reset files** and **Reset database** put back the starter's code or its seed rows.
 The bar under the header shows whether the app is running and restarts it.

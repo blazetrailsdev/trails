@@ -7,8 +7,8 @@ export const EXAMPLES: Record<
   string,
   { title: string; blurb: string; open: string; path: string; listed?: false }
 > = {
-  empty: {
-    title: "Empty app",
+  new: {
+    title: "New",
     blurb: "One route and one page, no models. Grow it with Generate.",
     open: "/config/routes.ts",
     path: "/",

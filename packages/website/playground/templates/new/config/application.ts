@@ -4,7 +4,7 @@ import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/action-view";
 
-export class EmptyApp extends Application {
+export class NewApp extends Application {
   static {
     Application.register(this, import.meta.dirname);
     this.config.loadDefaults("8.0");
@@ -16,6 +16,6 @@ export class EmptyApp extends Application {
 
 declare module "@blazetrails/trailties" {
   interface ApplicationRegistry {
-    application: EmptyApp;
+    application: NewApp;
   }
 }

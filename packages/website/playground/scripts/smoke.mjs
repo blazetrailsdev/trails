@@ -594,12 +594,12 @@ try {
     console.log("Delete removes the app from the list");
 
     await menu("#new-app");
-    await reloading(() => appDialog("Blank slate", "empty"));
+    await reloading(() => appDialog("Blank slate", "new"));
     await running();
     await see("h1", "Your new trails app");
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
-      throw new Error("an empty app holds the blog's files");
-    console.log("New app from the Empty starter holds one route and one page");
+      throw new Error("a new app holds the blog's files");
+    console.log("New app from the New starter holds one route and one page");
     page.once("dialog", (d) => d.accept());
     await reloading(() => menu("#delete-app"));
     await running();

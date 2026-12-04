@@ -16,8 +16,8 @@ const STARTERS: Record<string, [string, string[]]> = {
     new URL("../templates/bookshelf/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
   ],
-  empty: [
-    new URL("../templates/empty/", import.meta.url).pathname,
+  new: [
+    new URL("../templates/new/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
   ],
 };
