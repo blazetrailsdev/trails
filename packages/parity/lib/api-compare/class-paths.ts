@@ -961,9 +961,7 @@ async function baseRecord(): Promise<Record<string, ConstantResidue>> {
   const file = path.relative(ROOT_DIR, RECORD);
   const show = (at: string) =>
     run("git", ["show", `${revs.fork}:${at}`], { cwd: ROOT_DIR, maxBuffer: 1 << 26 });
-  const { stdout } = await show(file)
-    .catch(() => show(file.replace(/^packages\/parity\/lib\//, "scripts/")))
-    .catch(() => ({ stdout: "{}" }));
+  const { stdout } = await show(file).catch(() => ({ stdout: "{}" }));
   return JSON.parse(stdout) as Record<string, ConstantResidue>;
 }
 

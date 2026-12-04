@@ -6,7 +6,7 @@
  *     digest changed (upstream Rails moved; re-verify the port, then re-pin
  *     with `tsx body-pins.ts --pin <ruby-file>`);
  *   - STALE — a pinned pair no longer resolves (the method was removed/renamed
- *     or the pair stopped matching; drop the entry from body-pins/<package>.json);
+ *     or the pair stopped matching; drop the entry from packages/<pkg>/parity/body-pins.json);
  *   - DUPLICATE — two manifest entries share one (package, rubyFile, rubyName)
  *     key (the manifest must be a clean 1:1 record).
  *
@@ -35,7 +35,6 @@ import { fileURLToPath } from "url";
 import { ROOT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
-  MANIFEST_PATH,
   diffPins,
   findDuplicateKeys,
   keyOf,
@@ -165,7 +164,7 @@ async function main(scope: string | null): Promise<number> {
     );
     console.error(
       `The method was removed/renamed or the pair stopped matching. Remove the ` +
-        `entr(ies) from ${path.relative(ROOT_DIR, MANIFEST_PATH)}:\n`,
+        `entr(ies) from packages/<pkg>/parity/body-pins.json:\n`,
     );
     for (const s of red.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
       console.error(`  - ${s.package}  ${s.rubyFile}:${s.rubyName}`);

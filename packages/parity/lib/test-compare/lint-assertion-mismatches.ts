@@ -138,15 +138,10 @@ async function runAsScript(): Promise<void> {
     let code: number;
     try {
       console.log(`assertion-mismatch ratchet: comparing against ${base.sha}.`);
-      const rel = path.relative(ROOT_DIR, ARTIFACT_PATH);
-      const preMove = rel.replace(/^packages\/parity\/lib\//, "scripts/");
       code = await main(
         {
           artifact: ARTIFACT_PATH,
-          base: await fs.access(path.join(base.dir, preMove)).then(
-            () => path.join(base.dir, preMove),
-            () => path.join(base.dir, rel),
-          ),
+          base: path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH)),
         },
         scope,
       );
