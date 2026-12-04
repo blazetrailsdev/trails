@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist",
+    "allowImportingTsExtensions": true,
+    "rootDir": "../.."
+  },
+  "include": ["lib/**/*.ts", "test/**/*.ts", "../../vendor/*.ts"],
+  "references": [
+    { "path": "../activesupport" },
+    { "path": "../ruby-compat" },
+    { "path": "../arel" },
+    { "path": "../activemodel" },
+    { "path": "../activerecord/tsconfig.test.json" },
+    { "path": "../zeitwerk" }
+  ]
+}

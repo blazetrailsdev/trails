@@ -4,7 +4,7 @@
  *   --from-tests <rails-tests.json> --rfc <rfc-id> --out <stories dir>
  *   [--to-tests <rails-tests.json>] [--config <json>]`
  * (RFC 0191 § 7, item 4): writes the burn-down stories for a bump from its
- * seeded ledger (`packages/parity/lib/bump-ledger/<source>.json`, `.tests.json`).
+ * seeded ledger (`vendor/<source>/bump-ledger/<source>.json`, `.tests.json`).
  * `--from-tests` is test-compare's `rails-tests.json` extracted at `--from`;
  * `--to-tests` defaults to the current one. `--config` holds `order`,
  * `subsystems`, `fileDeps`, `splitThreshold`, `trailsPackage` and `cluster` (`stories.ts`).
@@ -100,9 +100,11 @@ export async function main(args: readonly string[]): Promise<number> {
     from,
     to,
     rfc,
-    pairRows: await readJson<PairSeedRow[]>(`packages/parity/lib/bump-ledger/${source.name}.json`),
+    pairRows: await readJson<PairSeedRow[]>(
+      `vendor/${source.name}/bump-ledger/${source.name}.json`,
+    ),
     testRows: await readJson<TestSeedRow[]>(
-      `packages/parity/lib/bump-ledger/${source.name}.tests.json`,
+      `vendor/${source.name}/bump-ledger/${source.name}.tests.json`,
     ).catch((e: NodeJS.ErrnoException) => {
       if (e.code === "ENOENT") return [];
       throw e;

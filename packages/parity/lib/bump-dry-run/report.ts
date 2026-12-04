@@ -1,7 +1,7 @@
 /**
  * The committed half of a bump dry run (RFC 0191 § 7, "History in the stats
  * DB"): one versioned JSON report per run, at
- * `packages/parity/lib/bump-ledger/reports/<source>-<from>-<to>.<date>.json`, which
+ * `vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.<date>.json`, which
  * `packages/parity/lib/sync-stats/sync.ts` reads back into `vendor_bump_reports`. A report
  * transcribed from an RFC table instead of a run carries `"method": "manual"`.
  *
@@ -68,7 +68,9 @@ export interface BumpReport {
   seed: BumpReportSeed[];
 }
 
-export const REPORTS_DIR = "packages/parity/lib/bump-ledger/reports";
+export function reportsDir(source: string): string {
+  return `vendor/${source}/bump-ledger/reports`;
+}
 
 export function reportFileName(r: Pick<BumpReport, "source" | "from" | "to" | "date">): string {
   return `${r.source}-${r.from.ref}-${r.to.ref}.${r.date}.json`;

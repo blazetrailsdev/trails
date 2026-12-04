@@ -428,7 +428,7 @@ only once the drift worklist is burnt down, never to silence the gate. Pins
 keep their `reason` across a re-pin.
 
 **A drift worklist too large for the bump PR goes in the bump ledger**
-(RFC 0191 § 3): `packages/parity/lib/bump-ledger/<source>.json`, one row per
+(RFC 0191 § 3): `vendor/<source>/bump-ledger/<source>.json`, one row per
 drifted or removed pair, seeded in the PR that moves the source's `ref`. The
 body-pins gate reports a ledgered pair and passes it; `pnpm
 parity:api:pins:ledger` (CI: `Bump-ledger gate`) reds a row that no longer

@@ -39,7 +39,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await writeJson("packages/parity/lib/bump-ledger/rails.json", [
+  await writeJson("vendor/rails/bump-ledger/rails.json", [
     {
       package: "activerecord",
       rubyFile: RUBY_FILE,

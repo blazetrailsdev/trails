@@ -8,15 +8,12 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": [
-    "**/*.ts",
-    "**/*.mts",
-    "../vendor/*.ts",
-    "../packages/parity/lib/**/*.ts",
-    "../packages/parity/test/**/*.ts"
-  ],
+  "include": ["**/*.ts", "**/*.mts", "../vendor/*.ts"],
   "exclude": ["standalone-ar-install-smoke/fixture"],
   "references": [
+    {
+      "path": "../packages/parity"
+    },
     {
       "path": "../packages/activesupport"
     },

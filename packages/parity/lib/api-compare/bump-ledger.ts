@@ -1,5 +1,5 @@
 /**
- * The bump ledger (RFC 0191 § 3): one `packages/parity/lib/bump-ledger/<source>.json`
+ * The bump ledger (RFC 0191 § 3): one `vendor/<source>/bump-ledger/<source>.json`
  * per vendored source, each row a (package, rubyFile, rubyName) pair that a
  * `ref` bump drifted or removed and whose port has not been re-verified yet.
  * The ledger only shrinks: `body-pins.ts --pin <ruby-file>` deletes the rows it
@@ -16,7 +16,7 @@ import { ROOT_DIR } from "./config.js";
 import { rubyFileToTs, rubyMethodToTs } from "../conventions.js";
 import { type BodyPin, type PinKey, comparePinKeys, currentDigests, keyOf } from "./body-pins.js";
 
-export const LEDGER_DIR = path.join(ROOT_DIR, "packages/parity/lib/bump-ledger");
+export const LEDGER_DIR = path.join(ROOT_DIR, "vendor");
 
 export interface LedgerRow extends PinKey {
   kind: "drift" | "removed" | "signature" | "constant";
@@ -26,7 +26,7 @@ export interface LedgerRow extends PinKey {
 }
 
 export function ledgerPath(source: string, dir = LEDGER_DIR): string {
-  return path.join(dir, `${source}.json`);
+  return path.join(dir, source, "bump-ledger", `${source}.json`);
 }
 
 /** The vendored source a package is compared from. */
@@ -69,6 +69,7 @@ export async function saveLedgerFile(file: string, rows: LedgerRow[]): Promise<v
     await fs.rm(file, { force: true });
     return;
   }
+  await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, serializeLedger([...rows].sort(comparePinKeys)));
 }
 
@@ -415,7 +416,7 @@ export interface TestLedgerRow {
 }
 
 export function testLedgerPath(source: string, dir = LEDGER_DIR): string {
-  return path.join(dir, `${source}.tests.json`);
+  return path.join(dir, source, "bump-ledger", `${source}.tests.json`);
 }
 
 export function testLedgerKey(pkg: string, rubyFile: string, testPath: string): string {

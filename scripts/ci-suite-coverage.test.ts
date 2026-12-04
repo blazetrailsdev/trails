@@ -552,7 +552,8 @@ const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
   "packages/parity/lib/api-compare/lint-bump-ledger.ts":
     "reads the ledger against the whole surface and the PR's git history",
   "packages/parity/lib/api-compare/receipt-audit.ts": "runs for --package activerecord only",
-  "scripts/build-rails-file-structure-manifest.ts": "method order: arel and activemodel only",
+  "packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts":
+    "method order: arel and activemodel only",
   "scripts/build-rails-test-names-manifest.ts": "test names: no scoped package path is enrolled",
   "packages/parity/lib/conventions-doc.ts": "generated from conventions.ts",
   "scripts/test-deps/rails-test-deps.ts": "reads packages/activerecord only",

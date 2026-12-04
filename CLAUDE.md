@@ -98,7 +98,7 @@ not in the PR body.
 Convergence is the goal. Every deviation register in this repo — the
 `call-mismatches-exclude` baselines, `@noRailsEquivalent`,
 `@missingRailsCall`, `SKIP_GROUPS`, the bump ledger
-(`packages/parity/lib/bump-ledger/<source>.json`, RFC 0191), and every story in a
+(`vendor/<source>/bump-ledger/<source>.json`, RFC 0191), and every story in a
 `<package>-surfaced-deviations` bucket — is a **burndown ledger**, not a settled
 decision. A row in one of them says "we know this is wrong and haven't fixed it
 yet." It is never a licence to leave it, to copy the pattern into new code, or
@@ -533,7 +533,7 @@ neither is an error.
    red until trails#8316.
 8. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
 9. **Touched a unit in a bump ledger?** A pair or test with a row in
-   `packages/parity/lib/bump-ledger/<source>.json` (or `<source>.tests.json`) is
+   `vendor/<source>/bump-ledger/<source>.json` (or `<source>.tests.json`) is
    not yet re-verified against the new upstream tree. Re-read the port
    against the new body, converge it, and run
    `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which deletes

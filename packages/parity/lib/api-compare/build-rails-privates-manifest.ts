@@ -81,21 +81,21 @@ import * as path from "path";
 import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
-import { libPathsManifest } from "../vendor/sources.js";
+import { libPathsManifest } from "../../../../vendor/sources.js";
 import {
   writeJsonManifest,
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { PACKAGE_DIRS } from "../packages/parity/lib/api-compare/config.js";
-import { railsApiAvailable } from "../packages/parity/lib/api-compare/require-rails-api.js";
-import { scopeOf } from "../packages/parity/lib/api-compare/scope.js";
-import { entitiesByTsFile } from "../packages/parity/lib/api-compare/privates-entities.js";
-import { projectPrivateNames } from "../packages/parity/lib/api-compare/privates-projection.js";
+import { PACKAGE_DIRS } from "./config.js";
+import { railsApiAvailable } from "./require-rails-api.js";
+import { scopeOf } from "./scope.js";
+import { entitiesByTsFile } from "./privates-entities.js";
+import { projectPrivateNames } from "./privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(__dirname, "../../../..");
 
 const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
 const OUT = path.join(ROOT, "packages/parity/eslint/rails-private-methods.json");
@@ -640,7 +640,7 @@ function emitDeprecatedManifest(): void {
 }
 
 // Compares the committed manifest against a full recompute (see
-// scripts/deprecated-manifest-diff.ts for the comparison itself).
+// packages/parity/lib/api-compare/deprecated-manifest-diff.ts for the comparison itself).
 function checkDeprecatedManifest(): void {
   const rel = path.relative(ROOT, DEPRECATED_OUT);
   const expected = buildDeprecatedManifest();

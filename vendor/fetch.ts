@@ -222,7 +222,8 @@ export async function pruneSource(
   const active = activeVersion(source);
   const removed: string[] = [];
   for (const entry of await readdir(versionsDir, { withFileTypes: true })) {
-    if (entry.name === active || !(entry.isDirectory() || entry.isSymbolicLink())) continue;
+    if (entry.name === active || entry.name === "bump-ledger") continue;
+    if (!(entry.isDirectory() || entry.isSymbolicLink())) continue;
     const path = join(versionsDir, entry.name);
     await rm(path, { recursive: true, force: true });
     removed.push(path);

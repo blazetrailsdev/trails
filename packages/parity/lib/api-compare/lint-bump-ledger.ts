@@ -144,7 +144,7 @@ async function main(baseBranch: string): Promise<number> {
 
   if (problems.length > 0) {
     errors.push(
-      `bump-ledger gate: ${problems.length} problem row(s) in packages/parity/lib/bump-ledger/:\n` +
+      `bump-ledger gate: ${problems.length} problem row(s) in vendor/<source>/bump-ledger/:\n` +
         problems.map(describe).join("\n"),
     );
   }
