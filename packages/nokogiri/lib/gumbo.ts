@@ -9,12 +9,14 @@ import {
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
-import { HTML5, Nokogiri } from "./namespaces.js";
+import { HTML5, Nokogiri, XML } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
 import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
+import type { Document } from "./html5/document.js";
 import type { Node } from "./html5/node.js";
+import type { Namespace } from "./xml/namespace.js";
 
 export const DEFAULT_MAX_ATTRIBUTES = 400;
 
@@ -31,6 +33,62 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   if (href === "http://www.w3.org/2000/svg") return html.NS.SVG;
   if (requireKnownNs) throw new ArgumentError(`Unexpected namespace URI "${href}"`);
   return null;
+}
+
+type Parse5Element = DefaultTreeAdapterMap["element"] & { nsDef?: Namespace[] };
+
+function lookupOrAddNs(
+  doc: Document,
+  root: Parse5Element,
+  href: string,
+  prefix: string,
+): Namespace {
+  const ns = new HTML5.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+  if (ns) {
+    return ns;
+  }
+  const xmlNewNs = new XML.Namespace({ owner: root, prefix, href }, doc);
+  (root.nsDef ??= []).push(xmlNewNs);
+  return xmlNewNs;
+}
+
+/** @internal */
+export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["parentNode"]): void {
+  const walk = (node: DefaultTreeAdapterMap["parentNode"], xmlRoot: Parse5Element | null): void => {
+    for (const gumboChild of defaultTreeAdapter.getChildNodes(node)) {
+      if (!defaultTreeAdapter.isElementNode(gumboChild)) continue;
+      const xmlChild = gumboChild as Parse5Element;
+      const root = node === xmlOutputNode ? xmlChild : (xmlRoot ?? xmlChild);
+      switch (xmlChild.namespaceURI) {
+        case html.NS.SVG:
+          lookupOrAddNs(doc, root, "http://www.w3.org/2000/svg", "svg");
+          break;
+        case html.NS.MATHML:
+          lookupOrAddNs(doc, root, "http://www.w3.org/1998/Math/MathML", "math");
+          break;
+      }
+      for (const attr of xmlChild.attrs) {
+        switch (attr.namespace) {
+          case html.NS.XLINK:
+            lookupOrAddNs(doc, root, "http://www.w3.org/1999/xlink", "xlink");
+            break;
+          case html.NS.XML:
+            lookupOrAddNs(doc, root, "http://www.w3.org/XML/1998/namespace", "xml");
+            break;
+          case html.NS.XMLNS:
+            lookupOrAddNs(doc, root, "http://www.w3.org/2000/xmlns/", "xmlns");
+            break;
+        }
+      }
+      walk(
+        "content" in xmlChild
+          ? (xmlChild.content as DefaultTreeAdapterMap["parentNode"])
+          : xmlChild,
+        root,
+      );
+    }
+  };
+  walk(xmlOutputNode, null);
 }
 
 /**
@@ -100,6 +158,7 @@ export function parse(
   });
   performParse(output, options.maxAttributes, options.maxTreeDepth);
   const rdoc = nokoXmlDocumentWrap(klass, output);
+  buildTree(rdoc, output);
 
   rdoc.url = url;
   rdoc.quirksMode = {
@@ -249,6 +308,7 @@ export function fragment(
     options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH,
   );
 
+  buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;
   if (rerrors.length > 0) docFragment.errors = rerrors;
 }

@@ -23,7 +23,6 @@ type Parse5Attr = DefaultTreeAdapterMap["element"]["attrs"][number];
 
 const pointerIds = new WeakMap<object, number>();
 const FOREIGN_PREFIXES: Record<string, string> = { [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" };
-const foreignNamespaces = new WeakMap<object, Record<string, Namespace>>();
 let lastPointerId = 0;
 
 /** @noRailsEquivalent PERMANENT */
@@ -353,20 +352,13 @@ export class Node extends XmlNode {
     const n = this._node as { tagName?: string; namespaceURI?: string };
     if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
     const colon = n.tagName?.indexOf(":") ?? -1;
-    const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
+    const prefix =
+      colon > 0 ? n.tagName!.slice(0, colon) : (FOREIGN_PREFIXES[n.namespaceURI] ?? null);
     const declared = this.namespaceScopes.find(
       (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
     );
     if (declared !== undefined) return declared;
-    const foreign = FOREIGN_PREFIXES[n.namespaceURI];
-    if (foreign === undefined) return null;
-    const doc = this.document as object;
-    let seated = foreignNamespaces.get(doc);
-    if (seated === undefined) foreignNamespaces.set(doc, (seated = {}));
-    return (seated[foreign] ??= new Namespace(
-      { prefix: foreign, href: n.namespaceURI },
-      this.document,
-    ));
+    return null;
   }
 
   set namespace(ns: Namespace | null) {
@@ -402,14 +394,17 @@ export class Node extends XmlNode {
 
   get namespaceDefinitions(): Namespace[] {
     const attrs = (this._node as { attrs?: Parse5Attr[] }).attrs ?? [];
-    return attrs.flatMap((attr) => {
-      const key = attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
-      const match = HTML5.Document.NCNAME_RE.exec(key);
-      if (match === null) return [];
-      return [
-        new Namespace({ owner: this, prefix: match[1] ?? null, href: attr.value }, this.document),
-      ];
-    });
+    const nsDef = (this._node as { nsDef?: Namespace[] }).nsDef ?? [];
+    return nsDef.concat(
+      attrs.flatMap((attr) => {
+        const key = attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
+        const match = HTML5.Document.NCNAME_RE.exec(key);
+        if (match === null) return [];
+        return [
+          new Namespace({ owner: this, prefix: match[1] ?? null, href: attr.value }, this.document),
+        ];
+      }),
+    );
   }
 
   get nextSibling(): Node | null {
