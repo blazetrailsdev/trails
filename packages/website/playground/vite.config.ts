@@ -46,10 +46,6 @@ const EDITOR_ONLY = [
   "/activerecord-cli/",
 ];
 
-/**
- * A starter's sources load only when an app needs them, so each one's chunks
- * are named `assets/starter-<starter>-*`, which the smoke test can tell apart.
- */
 const STARTER_SOURCES: [string, string][] = [
   ["/examples/browser-sqlite/", "blog"],
   ["/playground/templates/bookshelf/", "bookshelf"],
