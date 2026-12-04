@@ -448,8 +448,8 @@ try {
   await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Note");
   await dialog.locator("[data-arg=attributes]").fill("body:string");
-  const rerender = () =>
-    page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), { timeout: 240_000 });
+  const rerender = (timeout = 120_000) =>
+    page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), { timeout });
   const scaffolded = rerender();
   await dialog.locator("button[value=run]").click();
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
@@ -483,7 +483,7 @@ try {
   );
   await file("/app/views/notes/index.html.tse").click();
   await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-  const rerendered = rerender();
+  const rerendered = rerender(180_000);
   await page.locator("#run").click();
   await page.locator("#status:not(:text-is('Running'))").waitFor({ timeout: 30_000 });
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
