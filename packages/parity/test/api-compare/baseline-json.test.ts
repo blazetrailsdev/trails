@@ -141,11 +141,18 @@ describe("committed api-compare baselines", () => {
   });
 
   it("body-pins shards are one pin per line, in pin order", async () => {
-    const dir = path.join(HERE, "../../lib/api-compare/body-pins");
-    for (const name of await fs.readdir(dir)) {
-      const text = await fs.readFile(path.join(dir, name), "utf-8");
-      expect(text, name).toBe(serializeShard(JSON.parse(text) as BodyPin[]));
+    const packages = path.join(HERE, "../../..");
+    const files = (await fs.readdir(packages)).map((pkg) =>
+      path.join(packages, pkg, "parity", "body-pins.json"),
+    );
+    let shards = 0;
+    for (const file of files) {
+      const text = await fs.readFile(file, "utf-8").catch(() => null);
+      if (text === null) continue;
+      shards++;
+      expect(text, file).toBe(serializeShard(JSON.parse(text) as BodyPin[]));
     }
+    expect(shards).toBeGreaterThan(0);
   });
 
   it("bump-ledger files are one row per line, pair rows in pin order", async () => {
