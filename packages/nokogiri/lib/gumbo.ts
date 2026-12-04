@@ -1,10 +1,19 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { Parser, defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
+import {
+  Parser,
+  TokenizerMode,
+  defaultTreeAdapter,
+  html,
+  type DefaultTreeAdapterMap,
+} from "parse5";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
 
 import { HTML5, Nokogiri } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
+import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
 import type { Node } from "./html5/node.js";
 
@@ -25,6 +34,71 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   return null;
 }
 
+export function parse(
+  input: string,
+  url: string | null,
+  klass: typeof Document,
+  options: {
+    maxAttributes: number;
+    maxErrors: number;
+    maxTreeDepth: number;
+    parseNoscriptContentAsText?: unknown;
+  },
+): Document {
+  const maxErrors = options.maxErrors;
+  const rerrors: SyntaxError[] = [];
+  const output = Parser.parse<DefaultTreeAdapterMap>(input, {
+    scriptingEnabled:
+      options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
+    onParseError: (err) => {
+      if (maxErrors < 0 || rerrors.length < maxErrors) {
+        const { startLine: line, startCol: column } = err;
+        rerrors.push(
+          /** @missingRailsCall gumbo_caret_diagnostic_to_string — CONVERGEABLE nokogiri-gumbo-caret-diagnostic-messages */
+          Object.assign(new SyntaxError(err.code), {
+            domain: 1,
+            code: 1,
+            level: 2,
+            file: url,
+            line,
+            str1: err.code,
+            str2: null,
+            str3: null,
+            int1: 0,
+            column,
+          }),
+        );
+      }
+    },
+  });
+  const maxAttributes = options.maxAttributes;
+  const maxTreeDepth = options.maxTreeDepth;
+  const stack: [DefaultTreeAdapterMap["parentNode"], number][] = [[output, 0]];
+  while (stack.length > 0) {
+    const [node, depth] = stack.pop()!;
+    for (const child of defaultTreeAdapter.getChildNodes(node)) {
+      if (!defaultTreeAdapter.isElementNode(child)) continue;
+      if (maxAttributes >= 0 && child.attrs.length > maxAttributes) {
+        throw new ArgumentError("Attributes per element limit exceeded");
+      }
+      if (maxTreeDepth >= 0 && depth + 1 > maxTreeDepth) {
+        throw new ArgumentError("Document tree depth limit exceeded");
+      }
+      stack.push(["content" in child ? child.content : child, depth + 1]);
+    }
+  }
+  const rdoc = nokoXmlDocumentWrap(klass, output);
+
+  rdoc.url = url;
+  rdoc.quirksMode = {
+    [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
+    [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
+    [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
+  }[defaultTreeAdapter.getDocumentMode(output)];
+  if (rerrors.length > 0) rdoc.errors = rerrors;
+  return rdoc;
+}
+
 export function fragment(
   docFragment: DocumentFragment,
   tags: string,
@@ -33,7 +107,7 @@ export function fragment(
     maxAttributes?: number;
     maxErrors?: number;
     maxTreeDepth?: number;
-    parseNoscriptContentAsText?: boolean;
+    parseNoscriptContentAsText?: unknown;
   } = {},
 ): void {
   let ctxTag: string;
@@ -61,7 +135,10 @@ export function fragment(
     }
     form = ctxNs === html.NS.HTML && ctxTag.toLowerCase() === "form";
   } else {
-    const tagName = ctx.name;
+    const tagName: unknown = ctx.name;
+    if (typeof tagName !== "string") {
+      throw new TypeError(`wrong argument type ${rbBuiltinClassName(tagName)} (expected String)`);
+    }
     ctxTag = tagName;
     ctxNs = lookupNamespace(ctx, true)!;
     for (
@@ -70,7 +147,12 @@ export function fragment(
       node = rbObjRespondTo(node, "parent") ? node.parent : null
     ) {
       if (!node.isElement()) continue;
-      const elementName = node.name;
+      const elementName: unknown = node.name;
+      if (typeof elementName !== "string") {
+        throw new TypeError(
+          `wrong argument type ${rbBuiltinClassName(elementName)} (expected String)`,
+        );
+      }
       if (
         elementName.length === 4 &&
         elementName.toLowerCase() === "form" &&
@@ -123,7 +205,8 @@ export function fragment(
   const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
   const rerrors: SyntaxError[] = [];
   const parser = Parser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
-    scriptingEnabled: options.parseNoscriptContentAsText === true,
+    scriptingEnabled:
+      options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => {
       if (maxErrors < 0 || rerrors.length < maxErrors) {
         const { startLine: line, startCol: column } = err;
@@ -139,6 +222,13 @@ export function fragment(
       quirksMode
     ],
   );
+  if (
+    ctxNs === html.NS.HTML &&
+    ctxTag.toLowerCase() === "noscript" &&
+    (options.parseNoscriptContentAsText == null || options.parseNoscriptContentAsText === false)
+  ) {
+    parser.tokenizer.state = TokenizerMode.DATA;
+  }
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
   const maxAttributes = options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES;
@@ -167,6 +257,7 @@ export const Gumbo = {
   DEFAULT_MAX_ATTRIBUTES,
   DEFAULT_MAX_ERRORS,
   DEFAULT_MAX_TREE_DEPTH,
+  parse,
   fragment,
 };
 
