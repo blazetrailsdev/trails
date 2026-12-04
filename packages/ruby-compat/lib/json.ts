@@ -202,7 +202,7 @@ export namespace JSON {
     if (
       obj !== null &&
       typeof obj === "object" &&
-      Object.getPrototypeOf(obj) === Object.prototype
+      [Object.prototype, null].includes(Object.getPrototypeOf(obj))
     ) {
       const members = Object.entries(obj).map(
         ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val)}`,

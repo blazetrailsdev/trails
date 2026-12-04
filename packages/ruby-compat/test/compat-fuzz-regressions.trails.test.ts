@@ -161,6 +161,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(JSON.generate([new Rational(1, 2)])).toBe('["1/2"]');
     expect(JSON.prettyGenerate([1e-7])).toBe("[\n  1.0e-07\n]");
     expect(JSON.prettyGenerate([new Rational(1, 2)])).toBe('[\n  "1/2"\n]');
+    expect(JSON.generate(Object.assign(Object.create(null), { a: 1 }))).toBe('{"a":1}');
   });
 
   it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
