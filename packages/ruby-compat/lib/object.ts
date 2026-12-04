@@ -191,7 +191,7 @@ export function reopened(klass: object): object {
   return path === undefined ? klass : ((TopLevel as Record<string, object>)[path] ?? klass);
 }
 
-/** @perf 9x — PERMANENT */
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
 const EXTENDED_MODULES = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const EXTENDED_KEYS = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
