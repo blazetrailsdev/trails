@@ -257,12 +257,21 @@ export function rbModDefineMethod(
   for (const proto of _reopenableIncluders(mod)) {
     const own = Object.getOwnPropertyDescriptor(proto, mid);
     if (_isReopenablePrepender(mod, proto)) {
+      const carried = (half: "get" | "set"): unknown => {
+        const ownHalf = own?.[half] as unknown;
+        if (typeof ownHalf !== "function" || ownHalf !== previous?.[half]) return ownHalf;
+        const below = Reflect.get(
+          proto,
+          superSlotFor(ownHalf as (...args: never[]) => unknown, mid).slot,
+        ) as unknown;
+        return typeof below === "function" ? below : undefined;
+      };
       const isAccessor = descriptor.get !== undefined || descriptor.set !== undefined;
       const seats: PropertyDescriptorMap = {
         [mid]: isAccessor
           ? {
-              get: descriptor.get ?? (own?.get === previous?.get ? undefined : own?.get),
-              set: descriptor.set ?? (own?.set === previous?.set ? undefined : own?.set),
+              get: (descriptor.get ?? carried("get")) as (() => unknown) | undefined,
+              set: (descriptor.set ?? carried("set")) as ((v: unknown) => void) | undefined,
               configurable: true,
               enumerable: false,
             }

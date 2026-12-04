@@ -3505,6 +3505,26 @@ describe("include() of a reopenable module", () => {
     expect(klass.written).toBe("set");
   });
 
+  it("reaches a prepender's own setter after the module redefines only its getter", () => {
+    const mod = reopened();
+    class Klass {
+      written = "";
+      get label(): string {
+        return "own";
+      }
+      set label(value: string) {
+        this.written = value;
+      }
+    }
+    prepend(Klass, mod);
+    rbModDefineMethod(mod, "label", { get: () => "mod", set: () => undefined });
+    rbModDefineMethod(mod, "label", { get: () => "again" });
+    const klass = new Klass();
+    expect(klass.label).toBe("again");
+    klass.label = "set";
+    expect(klass.written).toBe("set");
+  });
+
   it("keeps the module's accessor over a later included module's member", () => {
     const mod = reopened();
     Object.defineProperty(mod, "label", { get: () => "mod", enumerable: true, configurable: true });
