@@ -810,7 +810,13 @@ try {
   }
   console.log("a browser without working service workers is told so");
 } finally {
-  console.log("--- console ---\n" + (await page.locator("#console").innerText()));
+  console.log(
+    "--- console ---\n" +
+      (await page
+        .locator("#console")
+        .innerText({ timeout: 5000 })
+        .catch(() => "")),
+  );
   await browser.close();
   await server?.close();
 }

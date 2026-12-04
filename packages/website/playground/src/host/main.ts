@@ -1,6 +1,7 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/fira-code";
+import "../../../src/lib/brand.css";
 import type { Editor } from "./editor.ts";
 import { EXAMPLES } from "./examples.ts";
 import { installGenerate } from "./generate.ts";
