@@ -7,17 +7,6 @@ import { envWithParams } from "../helpers/request-helper.js";
 
 const RAS = Strategies;
 
-function add(label: string, authenticateBang: (this: Base) => unknown): void {
-  RAS.add(label, null, function () {
-    rbModDefineMethod(this, "authenticateBang", authenticateBang);
-  });
-}
-
-function build(label: string, env = envWithParams(), scope: string | null = null): Base {
-  const klass = RAS.get(label) as unknown as typeof Base;
-  return new klass(env, scope);
-}
-
 describe("Warden::Strategies::Base", () => {
   beforeEach(() => {
     Strategies.clearBang();
@@ -25,19 +14,23 @@ describe("Warden::Strategies::Base", () => {
 
   describe("headers", () => {
     it("should have headers", () => {
-      add("foo", function () {
-        this.headers({ foo: "bar" });
+      RAS.add("foo", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.headers({ foo: "bar" });
+        });
       });
-      const strategy = build("foo");
+      const strategy = new (RAS.get("foo") as unknown as typeof Base)(envWithParams());
       strategy._runBang();
       expect(strategy.headers()["foo"]).toBe("bar");
     });
 
     it("should allow us to clear the headers", () => {
-      add("foo", function () {
-        this.headers({ foo: "bar" });
+      RAS.add("foo", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.headers({ foo: "bar" });
+        });
       });
-      const strategy = build("foo");
+      const strategy = new (RAS.get("foo") as unknown as typeof Base)(envWithParams());
       strategy._runBang();
       expect(strategy.headers()["foo"]).toBe("bar");
       hashClear(strategy.headers());
@@ -46,17 +39,21 @@ describe("Warden::Strategies::Base", () => {
   });
 
   it("should have a user object", () => {
-    add("foobar", function () {
-      this.successBang("foo");
+    RAS.add("foobar", null, function () {
+      rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+        this.successBang("foo");
+      });
     });
-    const strategy = build("foobar");
+    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
     strategy._runBang();
     expect(strategy.user).toBe("foo");
   });
 
   it("should be performed after run", () => {
-    add("foobar", function () {});
-    const strategy = build("foobar");
+    RAS.add("foobar", null, function () {
+      rbModDefineMethod(this, "authenticateBang", function (this: Base) {});
+    });
+    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
     expect(strategy.isPerformed()).toBe(false);
     strategy._runBang();
     expect(strategy.isPerformed()).toBe(true);
@@ -65,16 +62,20 @@ describe("Warden::Strategies::Base", () => {
   });
 
   it("should set the scope when initialized with one", () => {
-    add("foobar", function () {});
-    const strategy = build("foobar", envWithParams(), "user");
+    RAS.add("foobar", null, function () {
+      rbModDefineMethod(this, "authenticateBang", function (this: Base) {});
+    });
+    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams(), "user");
     expect(strategy.scope).toBe("user");
   });
 
   it("should allow you to set a message", () => {
-    add("foobar", function () {
-      this.message = "foo message";
+    RAS.add("foobar", null, function () {
+      rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+        this.message = "foo message";
+      });
     });
-    const strategy = build("foobar");
+    const strategy = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
     strategy._runBang();
     expect(strategy.message).toBe("foo message");
   });
@@ -83,19 +84,23 @@ describe("Warden::Strategies::Base", () => {
 
   describe("halting", () => {
     it("should allow you to halt a strategy", () => {
-      add("foobar", function () {
-        this.haltBang();
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.haltBang();
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(true);
     });
 
     it("should not be halted if halt was not called", () => {
-      add("foobar", function () {
-        return "foo";
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          return "foo";
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(false);
     });
@@ -103,10 +108,12 @@ describe("Warden::Strategies::Base", () => {
 
   describe("pass", () => {
     it("should allow you to pass", () => {
-      add("foobar", function () {
-        this.pass();
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.pass();
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(false);
       expect(str.user).toBeNull();
@@ -115,47 +122,61 @@ describe("Warden::Strategies::Base", () => {
 
   describe("redirect", () => {
     it("should allow you to set a redirection", () => {
-      add("foobar", function () {
-        this.redirectBang("/foo/bar");
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.redirectBang("/foo/bar");
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.user).toBeNull();
     });
 
     it("should mark the strategy as halted when redirecting", () => {
-      add("foobar", function () {
-        this.redirectBang("/foo/bar");
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.redirectBang("/foo/bar");
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.isHalted()).toBe(true);
     });
 
     it("should escape redirected url parameters", () => {
-      add("foobar", function () {
-        this.redirectBang("/foo/bar", { foo: "bar" });
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.redirectBang("/foo/bar", { foo: "bar" });
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.headers()["Location"]).toBe("/foo/bar?foo=bar");
     });
 
     it("should allow you to set a message", () => {
-      add("foobar", function () {
-        this.redirectBang("/foo/bar", { foo: "bar" }, { message: "You are being redirected foo" });
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.redirectBang(
+            "/foo/bar",
+            { foo: "bar" },
+            { message: "You are being redirected foo" },
+          );
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.headers()["Location"]).toBe("/foo/bar?foo=bar");
       expect(str.message).toBe("You are being redirected foo");
     });
 
     it("should set the action as :redirect", () => {
-      add("foobar", function () {
-        this.redirectBang("/foo/bar", { foo: "bar" }, { message: "foo" });
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.redirectBang("/foo/bar", { foo: "bar" }, { message: "foo" });
+        });
       });
-      const str = build("foobar");
+      const str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
       expect(str.result).toBe("redirect");
     });
@@ -166,14 +187,18 @@ describe("Warden::Strategies::Base", () => {
     let soft: Base;
 
     beforeEach(() => {
-      add("hardFail", function () {
-        this.failBang("You are not cool enough");
+      RAS.add("hardFail", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.failBang("You are not cool enough");
+        });
       });
-      add("softFail", function () {
-        this.fail("You are too soft");
+      RAS.add("softFail", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.fail("You are too soft");
+        });
       });
-      hard = build("hardFail");
-      soft = build("softFail");
+      hard = new (RAS.get("hardFail") as unknown as typeof Base)(envWithParams());
+      soft = new (RAS.get("softFail") as unknown as typeof Base)(envWithParams());
     });
 
     it("should allow you to fail hard", () => {
@@ -221,10 +246,12 @@ describe("Warden::Strategies::Base", () => {
     let str: Base;
 
     beforeEach(() => {
-      add("foobar", function () {
-        this.successBang("Foo User", "Welcome to the club!");
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.successBang("Foo User", "Welcome to the club!");
+        });
       });
-      str = build("foobar");
+      str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
     });
 
     it("should allow you to succeed", () => {
@@ -256,10 +283,12 @@ describe("Warden::Strategies::Base", () => {
     let str: Base;
 
     beforeEach(() => {
-      add("foobar", function () {
-        this.customBang([521, { foo: "bar" }, ["BAD"]]);
+      RAS.add("foobar", null, function () {
+        rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+          this.customBang([521, { foo: "bar" }, ["BAD"]]);
+        });
       });
-      str = build("foobar");
+      str = new (RAS.get("foobar") as unknown as typeof Base)(envWithParams());
       str._runBang();
     });
 
