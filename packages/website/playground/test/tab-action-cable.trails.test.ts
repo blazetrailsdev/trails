@@ -110,7 +110,8 @@ describe("tab Action Cable transport", () => {
   });
 
   it("fails the client's handshake when the app refuses the upgrade", async () => {
-    const target = { onOpen() {}, onMessage() {}, onError() {}, onClose() {} };
+    const closes: unknown[] = [];
+    const target = { onOpen() {}, onMessage() {}, onError() {}, onClose: () => closes.push(1) };
     let id = "";
     const client = new TabSocket("ws://localhost/preview/0/cable", [], (port) => {
       id = seatPort(port);
@@ -123,6 +124,7 @@ describe("tab Action Cable transport", () => {
     await tick();
     expect(client.readyState).toBe(TabSocket.CLOSED);
     expect(seen).toEqual(["error", "close 1006"]);
+    expect(closes).toEqual([]);
   });
 
   it("delivers a message transmitted before the driver starts once it opens", async () => {

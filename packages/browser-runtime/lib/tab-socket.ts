@@ -27,7 +27,9 @@ export class TabSocket {
     this.port = channel.port1;
     this.port.onmessage = (event: MessageEvent<TabFrame>) => this.receive(event.data);
     connect(channel.port2, this.url, [protocols].flat());
-    this.port.addEventListener("close", () => this.finish(1006, ""));
+    this.port.addEventListener("close", () => {
+      setTimeout(() => this.finish(1006, ""));
+    });
     globalThis.addEventListener?.("pagehide", this.goAway);
   }
 
@@ -68,7 +70,7 @@ export class TabSocket {
   }
 
   private goAway = (): void => {
-    if (this.readyState === TabSocket.OPEN) {
+    if (this.readyState <= TabSocket.OPEN) {
       this.port.postMessage({ type: "close", code: 1001, reason: "" } satisfies TabFrame);
     }
     this.finish(1001, "");

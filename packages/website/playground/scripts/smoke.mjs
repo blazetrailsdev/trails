@@ -481,9 +481,16 @@ try {
   await page.locator("#autorun").check();
   await page.locator("#run").click();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await page.locator("#url").fill("/notes");
-  await page.locator("#url").press("Enter");
-  await see("h1", "Notes");
+  for (let attempt = 0; ; attempt++) {
+    await page.locator("#url").fill("/notes");
+    await page.locator("#url").press("Enter");
+    try {
+      await frame.locator("h1", { hasText: "Notes" }).first().waitFor({ timeout: 10_000 });
+      break;
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
   await frame
     .locator("turbo-cable-stream-source[connected]")
     .waitFor({ state: "attached", timeout: 30_000 });

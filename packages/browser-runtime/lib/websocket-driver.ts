@@ -57,7 +57,10 @@ class TabDriver {
     this.port.onmessage = (event: MessageEvent<TabFrame>) => this.receive(event.data);
     this.port.onmessageerror = () =>
       this.emit("error", { message: "could not read a message from the tab" });
-    this.port.addEventListener("close", () => this.finish("", 1006));
+    this.port.addEventListener("close", () => {
+      if (this.state === CONNECTING) this.abandon();
+      else setTimeout(() => this.finish("", 1006));
+    });
   }
 
   on(event: string, listener: Listener): this {
@@ -99,7 +102,13 @@ class TabDriver {
   refuse(): void {
     if (this.state !== CONNECTING) return;
     this.port.postMessage({ type: "close", code: 1006, reason: "" } satisfies TabFrame);
-    this.finish("", 1006);
+    this.abandon();
+  }
+
+  private abandon(): void {
+    this.state = CLOSED;
+    unstarted.delete(this.id);
+    this.port.close();
   }
 
   private send(data: Data): boolean {
@@ -116,6 +125,7 @@ class TabDriver {
     if (frame.type === "message") {
       if (this.state === OPEN) this.emit("message", { data: frame.data });
     } else if (frame.type === "close") {
+      if (this.state === CONNECTING) return this.abandon();
       if (this.state === OPEN) {
         this.port.postMessage({
           type: "close",
