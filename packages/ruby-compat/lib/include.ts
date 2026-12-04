@@ -21,8 +21,10 @@
  */
 
 import {
+  _prependedMethods,
   _recordReopenableIncluder,
   _reopenableIncluders,
+  _isReopenablePrepender,
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
@@ -1644,7 +1646,20 @@ function _includeIntoIncluders(mod: object, other: object): void {
         );
       },
     );
-    rbModAppendFeatures(klass, other);
+    if (_isReopenablePrepender(mod, proto)) {
+      for (const [name, desc] of copied) {
+        if (typeof desc.value !== "function") continue;
+        const below = Reflect.get(proto, superSlotFor(desc.value, name).slot) as unknown;
+        if (typeof below === "function") {
+          Object.defineProperty(proto, name, { value: below, writable: true, configurable: true });
+        } else {
+          delete (proto as Record<string, unknown>)[name];
+        }
+      }
+      rbModPrependFeatures(klass, other);
+    } else {
+      rbModAppendFeatures(klass, other);
+    }
     const seats: PropertyDescriptorMap = {};
     for (const [name, desc] of copied) {
       rbSeatSuper(proto, name, desc.value, seats);
@@ -1878,8 +1893,6 @@ export function displacedIncludedMembers(klass: AnyClass): Map<string | symbol, 
   return new Map([...(displaced.get(klass.prototype) ?? [])].map(([k, v]) => [k, [...v]]));
 }
 
-const prependedMethods = new WeakMap<object, Set<unknown>>();
-
 /**
  * The super slot of the lowest method prepended over `key` on `proto`, where
  * Ruby's `include` inserts a module (`include_modules_at`,
@@ -1887,7 +1900,7 @@ const prependedMethods = new WeakMap<object, Set<unknown>>();
  * prepended modules). Undefined when no module is prepended over it.
  */
 function prependOrigin(proto: object, key: string): { slot: symbol } | undefined {
-  const methods = prependedMethods.get(proto);
+  const methods = _prependedMethods.get(proto);
   let method = Object.getOwnPropertyDescriptor(proto, key)?.value as unknown;
   if (!methods?.has(method)) return undefined;
   for (;;) {
@@ -2479,8 +2492,8 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
-        let methods = prependedMethods.get(klass.prototype);
-        if (!methods) prependedMethods.set(klass.prototype, (methods = new Set()));
+        let methods = _prependedMethods.get(klass.prototype);
+        if (!methods) _prependedMethods.set(klass.prototype, (methods = new Set()));
         methods.add(descriptor.value);
       }
     }

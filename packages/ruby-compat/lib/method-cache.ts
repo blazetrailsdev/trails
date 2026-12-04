@@ -150,7 +150,17 @@ export function rbSeatSuper(
 export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
 
 const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
-const prependers = new WeakSet<object>();
+const prependers = new WeakMap<object, WeakSet<object>>();
+
+/**
+ * Each prototype's prepended method copies, read by `include()` to place a
+ * later include at the prepender's origin, below them, as
+ * vendor/ruby/v3.3.11/class.c:1430 `rb_prepend_module` places the origin.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const _prependedMethods = new WeakMap<object, Set<unknown>>();
 
 /**
  * Records `proto` as an includer of the reopenable `mod`, the subclass list
@@ -161,10 +171,25 @@ const prependers = new WeakSet<object>();
  */
 export function _recordReopenableIncluder(mod: object, proto: object, isPrepend = false): void {
   if (!Object.hasOwn(mod, reopenable)) return;
-  if (isPrepend) prependers.add(proto);
+  if (isPrepend) {
+    let protos = prependers.get(mod);
+    if (!protos) prependers.set(mod, (protos = new WeakSet()));
+    protos.add(proto);
+  }
   let includers = reopenableIncluders.get(mod);
   if (!includers) reopenableIncluders.set(mod, (includers = new Set()));
   includers.add(new WeakRef(proto));
+}
+
+/**
+ * Whether `proto` prepended the reopenable `mod`, so the subclass walk at
+ * vendor/ruby/v3.3.11/class.c:1189 inserts above its origin.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _isReopenablePrepender(mod: object, proto: object): boolean {
+  return prependers.get(mod)?.has(proto) === true;
 }
 
 /**
@@ -231,18 +256,26 @@ export function rbModDefineMethod(
   Object.defineProperties(table, descriptors);
   for (const proto of _reopenableIncluders(mod)) {
     const own = Object.getOwnPropertyDescriptor(proto, mid);
-    if (prependers.has(proto) && typeof method === "function") {
-      const wasCopy = typeof own?.value === "function" && own.value === previous?.value;
-      const below = wasCopy
-        ? Reflect.get(proto, superSlotFor(own.value as (...args: never[]) => unknown, mid).slot)
-        : own?.value;
+    if (_isReopenablePrepender(mod, proto)) {
       const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
-      if (typeof below === "function" && below !== method) {
-        const entry = superSlotFor(method as (...args: never[]) => unknown, mid);
-        seats[entry.slot] = { value: below, configurable: true };
-        entry.seats = (entry.seats ?? 0) + 1;
-      } else {
-        rbSeatSuper(Object.getPrototypeOf(proto) as object, mid, method, seats);
+      for (const half of ["value", "get", "set"] as const) {
+        const fn = descriptor[half] as unknown;
+        if (typeof fn !== "function") continue;
+        const ownHalf = own?.[half] as unknown;
+        const wasCopy = typeof ownHalf === "function" && ownHalf === previous?.[half];
+        const below = wasCopy
+          ? Reflect.get(proto, superSlotFor(ownHalf as (...args: never[]) => unknown, mid).slot)
+          : ownHalf;
+        if (typeof below === "function" && below !== fn) {
+          const entry = superSlotFor(fn as (...args: never[]) => unknown, mid);
+          seats[entry.slot] = { value: below, configurable: true };
+          entry.seats = (entry.seats ?? 0) + 1;
+        } else {
+          rbSeatSuper(Object.getPrototypeOf(proto) as object, mid, fn, seats, half);
+        }
+        let methods = _prependedMethods.get(proto);
+        if (!methods) _prependedMethods.set(proto, (methods = new Set()));
+        methods.add(fn);
       }
       Object.defineProperties(proto, seats);
       continue;
