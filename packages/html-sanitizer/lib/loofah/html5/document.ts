@@ -12,6 +12,8 @@ export class Document extends HTML5.Document {
   declare toText: (options?: TextBehaviorOptions) => string;
   declare serializeRoot: Included<typeof HtmlDocumentBehavior>["serializeRoot"];
   declare static parse: (...args: Parameters<typeof HTML5.Document.parse>) => Document;
+  /** @internal */
+  declare static removeCommentsBeforeHtmlElement: (typeof HtmlDocumentBehavior.ClassMethods)["removeCommentsBeforeHtmlElement"];
 
   /** @inlinedFrom Loofah::DocumentDecorator#initialize loofah/v2.25.3/lib/loofah/concerns.rb:126-130 */
   constructor(...args: ConstructorParameters<typeof HTML5.Document>) {
