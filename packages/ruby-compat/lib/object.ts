@@ -1271,8 +1271,8 @@ export function toSym(obj: unknown): string {
  * {@link symbolToS} is `rb_sym_to_s` on a known Symbol, as `toSym` is to
  * `stringToSym`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm `x` kinds=string
+ * @noRailsEquivalent PERMANENT
  */
 export function toS(obj: string): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_str_to_s` (`vendor/ruby/v3.3.11/string.c:6648`). */
@@ -1697,9 +1697,9 @@ export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): 
  * overridden `respond_to?` is spelled `isRespondTo`, never `respondTo`, which
  * is a Rails method of its own (`MimeResponds#respond_to`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_respond_to`
  * (`vendor/ruby/v3.3.11/vm_method.c:2934`).
- * @nativeForm none
  */
 export function rbObjRespondTo(obj: unknown, mid: string): boolean {
   const isRespondTo = _chainEntry(obj, "isRespondTo");
@@ -2077,8 +2077,8 @@ export function isPlainHash(value: unknown): value is Record<string, unknown> {
  * false only for `nil` and `false`, where a JS truthiness test is also false
  * for `0`, `""` and `NaN`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm `x != null && x !== false` kinds=string,number,array,object
+ * @noRailsEquivalent PERMANENT
  */
 export function rtest<T>(obj: T): obj is Exclude<T, null | undefined | false> {
   return obj !== null && obj !== undefined && obj !== false;
@@ -2119,11 +2119,11 @@ export function isNil(obj: unknown): boolean {
  * the port returns its contents, since a Ruby String is a JS string primitive
  * (CLAUDE.md, "Ruby Strings are JS string primitives").
  *
+ * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string`
  * (`vendor/ruby/v3.3.11/string.c:1653`); JS `String(x)` is not the same function, since
  * it gives the comma-joined form for a nested Array and `[object Object]` for a
  * Hash.
- * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  */
 export function rbObjAsString(value: Uint8Array | { toString(): Uint8Array }): Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string` (`vendor/ruby/v3.3.11/string.c:1653`). */

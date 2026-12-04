@@ -28,8 +28,8 @@ import { isSymbol } from "./symbol.js";
  * `1.005.round(2)` answer `1.01` although `1.005 * 100` is
  * `100.49999999999999`.
  * Any other receiver answers its own `round`, as the Ruby send would.
- * @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`).
  * @nativeForm `Math.round(x)` kinds=number enforced
+ * @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`).
  */
 export function round(x: number, ndigits?: number): number;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
@@ -153,9 +153,9 @@ export function anybits(x: number | bigint, mask: number | bigint): boolean {
  * receiver's own `toI`. A Symbol has no `to_i` (`vendor/ruby/v3.3.11/string.c`
  * defines none on `rb_cSymbol`), so a colon-prefixed string raises.
  *
+ * @nativeForm `Math.trunc(x)` kinds=number enforced
  * @noRailsEquivalent PERMANENT — a Ruby method send, which JS has no receiver
  * for on a primitive.
- * @nativeForm `Math.trunc(x)` kinds=number enforced
  */
 export function toI(obj: unknown): number | bigint {
   if (obj == null) return NilClass.toI() as number;
@@ -182,8 +182,8 @@ export function toI(obj: unknown): number | bigint {
  * receiver's own `toF`. The answer is a Float, so it is seated by
  * {@link rbDbl2num}.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm `x` kinds=number
+ * @noRailsEquivalent PERMANENT
  */
 export function toF(obj: unknown): number {
   if (obj == null) return rbDbl2num(NilClass.toF() as number);
@@ -711,8 +711,8 @@ function rbNumCoerceBit(x: unknown, y: unknown): unknown {
 /**
  * The `+` send (`rb_funcallv(v, idPLUS, 1, &i)`, `vendor/ruby/v3.3.11/enum.c:4583`),
  * over `vm_opt_plus`'s String and Array arms (`vendor/ruby/v3.3.11/vm_insnhelper.c:6010`).
- * @noRailsEquivalent PERMANENT
  * @nativeForm `a + b` member=plus maxArgs=2 kinds=string,number
+ * @noRailsEquivalent PERMANENT
  */
 export function rbPlus(v: unknown, i: unknown): unknown {
   if (rbIntegerTypeP(v) || rbFloatTypeP(v) || v instanceof Rational) return numericPlus(v, i);

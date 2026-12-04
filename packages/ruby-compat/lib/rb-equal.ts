@@ -14,11 +14,11 @@ import { temporalTag, widenPlainDate } from "./temporal-tag.js";
  * `rb_str_comparable` (`string.c:3671`) allows it, which is when one of them is
  * 7-bit, and then by their bytes.
  *
+ * @nativeForm `a === b` maxArgs=2 kinds=string,number
  * @noRailsEquivalent PERMANENT — `rb_equal` is a C primitive
  *   (`vendor/ruby/v3.3.11/object.c:147`), not a
  *   Ruby method, so it has no counterpart file; JS has no `==` send at all, so
  *   one copy serves every ported `==`.
- * @nativeForm `a === b` maxArgs=2 kinds=string,number
  */
 export function rbEqual(a: unknown, b: unknown): boolean {
   return equalOrEql(a, b, false);
