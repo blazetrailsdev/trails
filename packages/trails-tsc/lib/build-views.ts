@@ -1131,6 +1131,11 @@ function jbuilderRenderSite(call: ts.CallExpression): RenderSite | "unknown" | u
   if (args.length === 1 && !ts.isStringLiteral(last) && !ts.isObjectLiteralExpression(last)) {
     return { object: last };
   }
+  if (args.length === 2 && !ts.isObjectLiteralExpression(last)) {
+    const [first] = args;
+    if (!ts.isStringLiteral(first)) return "unknown";
+    return { name: first.text, locals: last, except: ["partial", "as", "collection", "cached"] };
+  }
   const options = ts.isObjectLiteralExpression(last) ? last : undefined;
   const first = options === last && args.length === 1 ? undefined : args[0];
   if (options?.properties.map(propertyName).includes(undefined)) return "unknown";
