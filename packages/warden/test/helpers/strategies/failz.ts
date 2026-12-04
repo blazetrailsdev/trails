@@ -1,7 +1,8 @@
+import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { Strategies } from "../../../lib/strategies.js";
 import type { Base } from "../../../lib/strategies/base.js";
-import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+
 export function load(): void {
   Strategies.add("failz", null, function () {
     rbModDefineMethod(this, "authenticateBang", function (this: Base) {
