@@ -25,6 +25,10 @@ export class Config extends Hash<string, unknown> {
     }
   }
 
+  static {
+    this.hashAccessor("failureApp", "defaultScope", "intercept401");
+  }
+
   constructor(other: Record<string, unknown> | Map<string, unknown> = {}) {
     super();
     this.mergeBang(other);
@@ -104,7 +108,5 @@ export class Config extends Hash<string, unknown> {
   }
 }
 /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
-
-Config.hashAccessor("failureApp", "defaultScope", "intercept401");
 
 Warden.Config = Config;

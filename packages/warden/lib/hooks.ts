@@ -9,7 +9,7 @@ type Filter = [Callback, Options];
 type Kind = "afterSetUser" | "beforeFailure" | "afterFailedFetch" | "beforeLogout" | "onRequest";
 type Registrar = (
   options?: Options | Callback,
-  method?: string | Callback,
+  method?: "push" | "unshift" | Callback,
   block?: Callback,
 ) => Filter[];
 
@@ -72,7 +72,7 @@ export const Hooks = {
   afterSetUser(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -103,7 +103,7 @@ export const Hooks = {
   afterAuthentication(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -116,7 +116,7 @@ export const Hooks = {
   afterFetch(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -129,7 +129,7 @@ export const Hooks = {
   beforeFailure(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -152,7 +152,7 @@ export const Hooks = {
   afterFailedFetch(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -175,7 +175,7 @@ export const Hooks = {
   beforeLogout(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
@@ -198,7 +198,7 @@ export const Hooks = {
   onRequest(
     this: HooksHost,
     options?: Options | Callback,
-    method?: string | Callback,
+    method?: "push" | "unshift" | Callback,
     block?: Callback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
