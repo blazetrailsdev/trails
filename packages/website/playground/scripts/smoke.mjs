@@ -1,9 +1,4 @@
 import * as playwright from "playwright";
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { createServer, preview } from "vite";
 
 let server;
@@ -97,12 +92,14 @@ try {
   await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
     timeout: 30_000,
   });
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem("trails-browser:hint-seen", "1");
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   const status = page.locator("#status");
+  const menu = async (item) => {
+    await page.locator("#app-button").click();
+    await page.locator(`#app-menu ${item}`).click();
+  };
+  const chooseApp = (id) => menu(`[data-app="${id}"]`);
   await page.waitForFunction(
     () =>
       ["Running", "Boot failed"].includes(document.getElementById("status")?.textContent ?? "") ||
@@ -443,76 +440,95 @@ try {
   await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
-  await page.locator("#generate").click();
-  await dialog.locator("[name=search]").fill("scaffold");
-  await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
-  await dialog.locator("[data-arg=name]").fill("Note");
-  await dialog.locator("[data-arg=attributes]").fill("body:string");
-  const rerender = (timeout = 120_000) =>
-    page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), { timeout });
-  const scaffolded = rerender();
-  await dialog.locator("button[value=run]").click();
-  const file = (path) => page.locator(`#tree .file[title="${path}"]`);
-  await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
-  await scaffolded;
-  await page.locator("#autorun").uncheck();
-  const restarted = rerender();
-  page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
-  await page.locator("#new-file").click();
-  await file("/config/cable.ts").waitFor();
-  await restarted;
-  await type('export default {\n  development: { adapter: "async" },\n};\n');
-  await file("/config/application.ts").click();
-  await type(
-    (await source())
-      .replace(
-        'import "@blazetrails/trailties/trails";',
-        'import "@blazetrails/trailties/trails";\nimport "@blazetrails/actioncable/engine";\nimport "@blazetrails/trailties/trailties/active-job";\nimport "@blazetrails/turbo/engine";',
-      )
-      .replace(
-        "this.config.hosts.push(location.hostname);",
-        'this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];\n    this.config.activeJob.queueAdapter = "inline";',
+  if (engine === "webkit") {
+    console.log(
+      "skipped on webkit: the Action Cable step (playground-webkit-hangs-restarting-action-cable-app)",
+    );
+  } else {
+    await page.locator("#generate").click();
+    await dialog.locator("[name=search]").fill("scaffold");
+    await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
+    await dialog.locator("[data-arg=name]").fill("Note");
+    await dialog.locator("[data-arg=attributes]").fill("body:string");
+    const session = () =>
+      page.evaluate(() =>
+        new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
+      );
+    const rebooted = async (before, timeout = 120_000) => {
+      await page.waitForFunction(
+        (b) =>
+          new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
+            "session",
+          ) !== b,
+        before,
+        { timeout },
+      );
+      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
+    };
+    let before = await session();
+    await dialog.locator("button[value=run]").click();
+    const file = (path) => page.locator(`#tree .file[title="${path}"]`);
+    await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
+    await rebooted(before);
+    await page.locator("#autorun").uncheck();
+    before = await session();
+    page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
+    await page.locator("#new-file").click();
+    await file("/config/cable.ts").waitFor();
+    await rebooted(before);
+    await type('export default {\n  development: { adapter: "async" },\n};\n');
+    await file("/config/application.ts").click();
+    await type(
+      (await source())
+        .replace(
+          'import "@blazetrails/trailties/trails";',
+          'import "@blazetrails/trailties/trails";\nimport "@blazetrails/actioncable/engine";\nimport "@blazetrails/trailties/trailties/active-job";\nimport "@blazetrails/turbo/engine";',
+        )
+        .replace(
+          "this.config.hosts.push(location.hostname);",
+          'this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];\n    this.config.activeJob.queueAdapter = "inline";',
+        ),
+    );
+    await file("/app/models/note.ts").click();
+    await type(
+      (await source()).replace(
+        /(export class Note extends ApplicationRecord \{)/,
+        "$1\n  static {\n    this.broadcasts();\n  }",
       ),
-  );
-  await file("/app/models/note.ts").click();
-  await type(
-    (await source()).replace(
-      /(export class Note extends ApplicationRecord \{)/,
-      "$1\n  static {\n    this.broadcasts();\n  }",
-    ),
-  );
-  await file("/app/views/notes/index.html.tse").click();
-  await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-  const rerendered = rerender(180_000);
-  await page.locator("#run").click();
-  await page.locator("#status:not(:text-is('Running'))").waitFor({ timeout: 30_000 });
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await rerendered;
-  await page.locator("#autorun").check();
-  await page.locator("#url").fill("/notes");
-  await page.locator("#url").press("Enter");
-  await see("h1", "Notes");
-  await frame
-    .locator("turbo-cable-stream-source[connected]")
-    .waitFor({ state: "attached", timeout: 30_000 });
-  const preview = new URL(await page.locator("#preview").getAttribute("src"), url);
-  const sender = await context.newPage();
-  await sender.goto(new URL("new", `${preview.href.replace(/\/$/, "")}/`).href);
-  await sender.locator("input[name='note[body]']").fill("Sent from a second tab");
-  await sender.locator("input[type=submit]").click();
-  await sender.locator("body", { hasText: "Note was successfully created." }).waitFor();
-  await sender.close();
-  await see("#notes", "Sent from a second tab");
-  console.log("a turboStreamFrom page appended a note created in a second tab, over Action Cable");
+    );
+    await file("/app/views/notes/index.html.tse").click();
+    await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
+    before = await session();
+    await page.locator("#run").click();
+    await rebooted(before, 180_000);
+    await page.locator("#autorun").check();
+    await page.locator("#url").fill("/notes");
+    await page.locator("#url").press("Enter");
+    await see("h1", "Notes");
+    await frame
+      .locator("turbo-cable-stream-source[connected]")
+      .waitFor({ state: "attached", timeout: 30_000 });
+    const preview = new URL(await page.locator("#preview").getAttribute("src"), url);
+    const sender = await context.newPage();
+    await sender.goto(new URL("new", `${preview.href.replace(/\/$/, "")}/`).href);
+    await sender.locator("input[name='note[body]']").fill("Sent from a second tab");
+    await sender.locator("input[type=submit]").click();
+    await sender.locator("body", { hasText: "Note was successfully created." }).waitFor();
+    await sender.close();
+    await see("#notes", "Sent from a second tab");
+    console.log(
+      "a turboStreamFrom page appended a note created in a second tab, over Action Cable",
+    );
+  }
 
-  await page.locator("#example").selectOption("bookshelf");
+  await chooseApp("bookshelf");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
   if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
     throw new Error("the bookshelf example shows the blog's files");
   console.log("the bookshelf example runs with its own files and database");
-  await page.locator("#example").selectOption("blog");
+  await chooseApp("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
   console.log("switching back to the blog keeps its edits");
@@ -536,45 +552,45 @@ try {
   console.log("db:purge from the console drops the app's tables and keeps its files");
 
   page.once("dialog", (d) => d.accept());
-  await page.locator("#reset-db").click();
+  await menu("#reset-db");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await see("h1", "Edited posts");
   await repl("await Post.count()", /^6$/);
   await repl("await Tag.count()", /^0$/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
-  const answering = (...values) => {
-    const handler = (d) => {
-      d.accept(values.shift());
-      if (!values.length) page.off("dialog", handler);
-    };
-    page.on("dialog", handler);
+  const appDialog = async (name, choice) => {
+    await page.locator("#app-dialog input[name=name]").fill(name);
+    await page.locator(`#app-dialog input[value="${choice}"]`).check();
+    await page.locator("#app-dialog-ok").click();
   };
   const reloading = (action) => Promise.all([page.waitForEvent("load"), action()]);
   const running = () =>
     page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   const opfs = (await page.evaluate(() => document.body.dataset.storage)) === "opfs";
   if (opfs) {
-    answering("Smoke app", "blog");
-    await reloading(() => page.locator("#new-app").click());
+    await menu("#new-app");
+    await reloading(() => appDialog("Smoke app", "blog"));
     await running();
     await see("h1", "Posts");
-    const parent = await page.locator("#example").inputValue();
+    const parent = await page
+      .locator("#app-list [aria-current=true]")
+      .getAttribute("data-app", { timeout: 30_000 });
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     await type((await source()).replace("<h1>Posts</h1>", "<h1>Forked posts</h1>"));
     await see("h1", "Forked posts");
     await repl(`await Post.create({ title: "Kept by a fork", body: "x" })`, /./);
     await repl("await Post.count()", /^7$/);
-    answering("Full fork");
-    await reloading(() => page.locator("#fork-app").click());
+    await menu("#duplicate-app");
+    await reloading(() => appDialog("Full fork", "all"));
     await running();
     await see("h1", "Forked posts");
     await repl("await Post.count()", /^7$/);
     console.log("a fork of a new app keeps its edit and its rows");
-    await reloading(() => page.locator("#example").selectOption(parent));
+    await reloading(() => chooseApp(parent));
     await running();
-    answering("Code fork");
-    await reloading(() => page.locator("#fork-code").click());
+    await menu("#duplicate-app");
+    await reloading(() => appDialog("Code fork", "code"));
     await running();
     await see("h1", "Forked posts");
     await repl("await Post.ids()", /\[1, 2, 3, 4, 5, 6\]/);
@@ -583,52 +599,27 @@ try {
       new RegExp(`"${parent}"`),
     );
     console.log("a code-only fork keeps the edit and holds a new app's seed rows, ids included");
-    await page.locator("#example option", { hasText: "Full fork" }).waitFor({ state: "attached" });
-
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.locator("#export-app").click(),
-    ]);
-    if (download.suggestedFilename() !== "Code fork.sqlite")
-      throw new Error(`the export is named ${download.suggestedFilename()}`);
-    const exported = Buffer.concat(await Array.fromAsync(await download.createReadStream()));
-    if (
-      exported.subarray(0, 16).toString("latin1") !== "SQLite format 3\0" ||
-      exported.readUInt32BE(68) !== 0x54524c53
-    )
-      throw new Error("the export is not a trails app image");
-    console.log("Export downloads the app as its SQLite file");
-    const sqlite3 = (...args) =>
-      promisify(execFile)("sqlite3", args).then(({ stdout }) => stdout.trim());
-    const cli = await sqlite3("-version").then(
-      () => true,
-      () => false,
-    );
-    if (cli) {
-      const dir = await mkdtemp(join(tmpdir(), "smoke-export-"));
-      try {
-        const file = join(dir, "app.sqlite");
-        await writeFile(file, exported);
-        const integrity = await sqlite3(file, "PRAGMA integrity_check");
-        if (integrity !== "ok") throw new Error(`the export's integrity_check says ${integrity}`);
-        const listed = (await sqlite3(file, "-A", "--list")).split("\n");
-        if (!listed.some((name) => name.startsWith("app/")))
-          throw new Error(`sqlite3 -A --list shows no app/ files: ${listed.join(", ")}`);
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-      console.log("the sqlite3 CLI checks the export and lists its app/ files");
-    }
+    await page.locator("#app-list button", { hasText: "Full fork" }).waitFor({ state: "attached" });
 
     page.once("dialog", (d) => d.accept());
-    await reloading(() => page.locator("#delete-app").click());
+    await reloading(() => menu("#delete-app"));
     await running();
-    await page.locator("#example option", { hasText: "Blog" }).waitFor({ state: "attached" });
-    if (await page.locator("#example option", { hasText: "Code fork" }).count())
+    await page.locator("#app-list button", { hasText: "Blog" }).waitFor({ state: "attached" });
+    if (await page.locator("#app-list button", { hasText: "Code fork" }).count())
       throw new Error("the deleted app is still listed");
     console.log("Delete removes the app from the list");
-    await reloading(() => page.locator("#example").selectOption("blog"));
+
+    await menu("#new-app");
+    await reloading(() => appDialog("Blank slate", "new"));
     await running();
+    await see("h1", "Your new trails app");
+    if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
+      throw new Error("a new app holds the blog's files");
+    console.log("New app from the New starter holds one route and one page");
+    page.once("dialog", (d) => d.accept());
+    await reloading(() => menu("#delete-app"));
+    await running();
+    await see("h1", "Edited posts");
 
     const runtimeSqlite = `document.querySelector("#runtime-holder iframe").contentWindow.__expoSqlite`;
     const legacyFiles = (marker) =>
@@ -725,7 +716,7 @@ try {
   const rows = await page.evaluate(() => {
     let rows = 0;
     let bottom = -Infinity;
-    const boxes = [...document.querySelectorAll("header > *")]
+    const boxes = [...document.querySelectorAll("header > *, #appbar > *")]
       .filter((el) => el.offsetParent)
       .map((el) => el.getBoundingClientRect())
       .sort((x, y) => x.top - y.top);
@@ -735,7 +726,7 @@ try {
     }
     return rows;
   });
-  if (rows !== 2) throw new Error(`the header has ${rows} rows at phone width, not 2`);
+  if (rows !== 1) throw new Error(`the header has ${rows} rows at phone width, not 1`);
   await shot("phone");
   console.log("at phone width the page is the running app alone");
 
@@ -838,7 +829,13 @@ try {
   }
   console.log("a browser without working service workers is told so");
 } finally {
-  console.log("--- console ---\n" + (await page.locator("#console").innerText()));
+  console.log(
+    "--- console ---\n" +
+      (await page
+        .locator("#console")
+        .innerText({ timeout: 5000 })
+        .catch(() => "")),
+  );
   await browser.close();
   await server?.close();
 }

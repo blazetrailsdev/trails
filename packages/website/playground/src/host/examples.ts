@@ -1,5 +1,29 @@
-/** The playground's examples: the title it shows, the file it opens first, and the page it previews first. */
-export const EXAMPLES: Record<string, { title: string; open: string; path: string }> = {
-  blog: { title: "Blog", open: "/app/controllers/posts-controller.ts", path: "/" },
-  bookshelf: { title: "Bookshelf", open: "/app/models/book.ts", path: "/" },
+/**
+ * The playground's starters: the title it shows, what it holds, the file it
+ * opens first, and the page it previews first. The New app dialog lists them
+ * in this order.
+ */
+export const EXAMPLES: Record<
+  string,
+  { title: string; blurb: string; open: string; path: string; listed?: false }
+> = {
+  new: {
+    title: "New",
+    blurb: "One route and one page, no models. Grow it with Generate.",
+    open: "/config/routes.ts",
+    path: "/",
+    listed: false,
+  },
+  blog: {
+    title: "Blog",
+    blurb: "Posts and comments, with seed data.",
+    open: "/app/controllers/posts-controller.ts",
+    path: "/",
+  },
+  bookshelf: {
+    title: "Bookshelf",
+    blurb: "Books, authors, genres, readers and reviews, with seed data.",
+    open: "/app/models/book.ts",
+    path: "/",
+  },
 };
