@@ -25,9 +25,9 @@ import { block as rbBlock, Hash, fetch, hashDelete, slice } from "@blazetrails/r
 import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import {
   classModule,
-  included,
   include,
   rbClearMethodCache,
+  reopenable,
 } from "@blazetrails/ruby-compat/include";
 
 import { ModelNaming, convertToModel, modelNameFromRecordOrClass } from "../model-naming.js";
@@ -1118,25 +1118,12 @@ onLoad("action_view", (base: object) => {
 export class FormHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
-
-  /**
-   * The prototypes that copied this module's members, so a reopen after
-   * `ActionView::Base` includes `Helpers` reaches them, as
-   * `rb_include_module` (vendor/ruby/v3.3.11/class.c:1179) shares one method
-   * table. CLAUDE.md, "A Ruby module is a JS object or a JS class".
-   *
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  static readonly _includers = new Set<WeakRef<object>>();
 }
 
 extend(FormHelper, Concern);
-Object.defineProperty(FormHelper, included, {
-  value(base: unknown): void {
-    if (typeof base !== "function" || Object.hasOwn(base, "_dependencies")) return;
-    FormHelper._includers.add(new WeakRef(base.prototype as object));
-  },
+Object.defineProperty(FormHelper, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
 });
 
 include(FormHelper, FormTagHelper);

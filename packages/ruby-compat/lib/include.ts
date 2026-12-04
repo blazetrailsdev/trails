@@ -20,7 +20,16 @@
  *   include(Relation, QueryMethods);
  */
 
-import { displacedSlotFor, methodCacheSerial, rbClearMethodCache } from "./method-cache.js";
+import {
+  _prependedMethods,
+  _recordReopenableIncluder,
+  _reopenableIncluders,
+  _isReopenablePrepender,
+  displacedSlotFor,
+  methodCacheSerial,
+  rbClearMethodCache,
+  reopenable,
+} from "./method-cache.js";
 import {
   getAsyncContext,
   type AsyncContext,
@@ -913,7 +922,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache };
+export { methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -1587,7 +1596,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
     return;
   }
   if (!isClassReceiver(klass)) {
-    if (!(klass instanceof Module)) trackIncludedModule(klass, mod, moduleIncludesKey);
+    if (!(klass instanceof Module)) rbModAppendFeatures(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1608,6 +1617,61 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
 }
 
 /**
+ * The subclass walk of `rb_include_module` (vendor/ruby/v3.3.11/class.c:1189-1215):
+ * `other`, just included into the reopenable module `mod`, reaches every
+ * includer of `mod` whose ancestry does not already hold it, with no
+ * `included` hook, as `include_modules_at` runs alone there. `mod`'s own
+ * methods still outrank `other`'s.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _includeIntoIncluders(mod: object, other: object): void {
+  const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
+  for (const proto of _reopenableIncluders(mod)) {
+    const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
+      | AnyClass
+      | undefined;
+    if (klass?.prototype !== proto || isModuleMethodTablePresent(klass, other)) continue;
+    const copied = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
+      ([name, desc]) => {
+        const own = Object.getOwnPropertyDescriptor(proto, name);
+        return (
+          name !== "constructor" &&
+          own !== undefined &&
+          (typeof desc.value === "function" || desc.get !== undefined || desc.set !== undefined) &&
+          own.value === desc.value &&
+          own.get === desc.get &&
+          own.set === desc.set
+        );
+      },
+    );
+    if (_isReopenablePrepender(mod, proto)) {
+      for (const [name, desc] of copied) {
+        if (typeof desc.value !== "function") continue;
+        const below = Reflect.get(proto, superSlotFor(desc.value, name).slot) as unknown;
+        if (typeof below === "function") {
+          Object.defineProperty(proto, name, { value: below, writable: true, configurable: true });
+        } else {
+          delete (proto as Record<string, unknown>)[name];
+        }
+      }
+      rbModPrependFeatures(klass, other);
+    } else {
+      rbModAppendFeatures(klass, other);
+    }
+    const seats: PropertyDescriptorMap = {};
+    for (const [name, desc] of copied) {
+      rbSeatSuper(proto, name, desc.value, seats);
+      rbSeatSuper(proto, name, desc.get, seats, "get");
+      rbSeatSuper(proto, name, desc.set, seats, "set");
+      Object.defineProperty(proto, name, { ...desc, enumerable: false });
+    }
+    Object.defineProperties(proto, seats);
+  }
+}
+
+/**
  * Mirrors: Ruby's Module#append_features — vendor/ruby/v3.3.11/eval.c:1110
  * `rb_mod_append_features`, the step `include` runs before `included`, which a
  * module overriding `append_features` (`ActiveSupport::Concern`) calls as
@@ -1624,7 +1688,8 @@ export function rbModAppendFeatures(
 ): void {
   rbClearMethodCache();
   if (!isClassReceiver(klass) && !(klass instanceof Module)) {
-    return trackIncludedModule(klass, mod, moduleIncludesKey);
+    trackIncludedModule(klass, mod, moduleIncludesKey);
+    return _includeIntoIncluders(klass, mod);
   }
   if (mod instanceof Module) return Module.prototype.appendFeatures.call(mod, klass);
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
@@ -1634,6 +1699,7 @@ export function rbModAppendFeatures(
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype);
   if (typeof mod === "function") rbIvarDeclarationsCopy(klass.prototype, mod.prototype as object);
   else rbIvarDeclarationsCopy(klass.prototype, mod, true);
   const descriptors: PropertyDescriptorMap = {};
@@ -1827,8 +1893,6 @@ export function displacedIncludedMembers(klass: AnyClass): Map<string | symbol, 
   return new Map([...(displaced.get(klass.prototype) ?? [])].map(([k, v]) => [k, [...v]]));
 }
 
-const prependedMethods = new WeakMap<object, Set<unknown>>();
-
 /**
  * The super slot of the lowest method prepended over `key` on `proto`, where
  * Ruby's `include` inserts a module (`include_modules_at`,
@@ -1836,7 +1900,7 @@ const prependedMethods = new WeakMap<object, Set<unknown>>();
  * prepended modules). Undefined when no module is prepended over it.
  */
 function prependOrigin(proto: object, key: string): { slot: symbol } | undefined {
-  const methods = prependedMethods.get(proto);
+  const methods = _prependedMethods.get(proto);
   let method = Object.getOwnPropertyDescriptor(proto, key)?.value as unknown;
   if (!methods?.has(method)) return undefined;
   for (;;) {
@@ -2417,6 +2481,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   trackIncludedModule(klass.prototype, mod);
+  _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
@@ -2427,8 +2492,8 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
-        let methods = prependedMethods.get(klass.prototype);
-        if (!methods) prependedMethods.set(klass.prototype, (methods = new Set()));
+        let methods = _prependedMethods.get(klass.prototype);
+        if (!methods) _prependedMethods.set(klass.prototype, (methods = new Set()));
         methods.add(descriptor.value);
       }
     }
