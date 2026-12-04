@@ -10,6 +10,7 @@ export type TabFrame =
 export const TAB_PORT_HEADER = "x-trails-tab-port";
 
 const seated = new Map<string, MessagePort>();
+const unstarted = new Map<string, TabDriver>();
 let nextPort = 0;
 
 export function seatPort(port: MessagePort): string {
@@ -18,10 +19,16 @@ export function seatPort(port: MessagePort): string {
   return id;
 }
 
-export function unseatPort(id: string): MessagePort | undefined {
+export function refuseUpgrade(id: string): void {
   const port = seated.get(id);
   seated.delete(id);
-  return port;
+  const driver = unstarted.get(id);
+  unstarted.delete(id);
+  if (driver) driver.refuse();
+  else if (port) {
+    port.postMessage({ type: "close", code: 1006, reason: "" } satisfies TabFrame);
+    port.close();
+  }
 }
 
 const CONNECTING = 0;
@@ -35,9 +42,14 @@ class TabDriver {
   private listeners = new Map<string, Listener[]>();
   private port: MessagePort;
   private state = CONNECTING;
+  private queue: Data[] = [];
+  private id: string;
 
   constructor(request: Request, { protocols = [] }: { protocols?: readonly string[] } = {}) {
-    this.port = unseatPort(request.headers[TAB_PORT_HEADER])!;
+    this.id = request.headers[TAB_PORT_HEADER];
+    this.port = seated.get(this.id)!;
+    seated.delete(this.id);
+    unstarted.set(this.id, this);
     const offered = (request.headers["sec-websocket-protocol"] ?? "")
       .split(/\s*,\s*/)
       .filter((p) => p);
@@ -55,8 +67,10 @@ class TabDriver {
 
   start(): boolean {
     if (this.state !== CONNECTING) return false;
+    unstarted.delete(this.id);
     this.state = OPEN;
     this.port.postMessage({ type: "open", protocol: this.protocol } satisfies TabFrame);
+    for (const data of this.queue.splice(0)) this.send(data);
     this.emit("open", {});
     return true;
   }
@@ -82,8 +96,18 @@ class TabDriver {
 
   parse(): void {}
 
+  refuse(): void {
+    if (this.state !== CONNECTING) return;
+    this.port.postMessage({ type: "close", code: 1006, reason: "" } satisfies TabFrame);
+    this.finish("", 1006);
+  }
+
   private send(data: Data): boolean {
     if (this.state > OPEN) return false;
+    if (this.state === CONNECTING) {
+      this.queue.push(data);
+      return true;
+    }
     this.port.postMessage({ type: "message", data } satisfies TabFrame);
     return true;
   }
@@ -106,6 +130,7 @@ class TabDriver {
   private finish(reason: string, code: number): void {
     if (this.state === CLOSED) return;
     this.state = CLOSED;
+    unstarted.delete(this.id);
     this.port.close();
     this.emit("close", { reason, code });
   }

@@ -27,7 +27,8 @@ export class TabSocket {
     this.port = channel.port1;
     this.port.onmessage = (event: MessageEvent<TabFrame>) => this.receive(event.data);
     connect(channel.port2, this.url, [protocols].flat());
-    globalThis.addEventListener?.("pagehide", () => this.goAway(), { once: true });
+    this.port.addEventListener("close", () => this.finish(1006, ""));
+    globalThis.addEventListener?.("pagehide", this.goAway);
   }
 
   static connect(port: MessagePort, url: string, protocols: string[]): void {
@@ -66,12 +67,12 @@ export class TabSocket {
     this.port.postMessage({ type: "close", code: code ?? 1005, reason } satisfies TabFrame);
   }
 
-  private goAway(): void {
-    if (this.readyState >= TabSocket.CLOSING) return;
-    this.port.postMessage({ type: "close", code: 1001, reason: "" } satisfies TabFrame);
-    this.readyState = TabSocket.CLOSED;
-    this.port.close();
-  }
+  private goAway = (): void => {
+    if (this.readyState === TabSocket.OPEN) {
+      this.port.postMessage({ type: "close", code: 1001, reason: "" } satisfies TabFrame);
+    }
+    this.finish(1001, "");
+  };
 
   private receive(frame: TabFrame): void {
     if (frame.type === "open") {
@@ -97,6 +98,7 @@ export class TabSocket {
   private finish(code: number, reason: string): void {
     if (this.readyState === TabSocket.CLOSED) return;
     this.readyState = TabSocket.CLOSED;
+    globalThis.removeEventListener?.("pagehide", this.goAway);
     this.port.close();
     setTimeout(() => {
       if (code === 1006) this.onerror?.(new Event("error"));

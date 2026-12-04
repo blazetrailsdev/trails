@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
-import { TAB_PORT_HEADER, seatPort, unseatPort } from "./websocket-driver.ts";
+import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -388,10 +388,10 @@ async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port:
   if (cookie) env.HTTP_COOKIE = cookie;
   try {
     const [status] = (await app.call(env)) as RackResponse;
-    if (status !== -1 && unseatPort(id)) refuse();
+    if (status !== -1) refuseUpgrade(id);
   } catch (e) {
     console.error(e);
-    if (unseatPort(id)) refuse();
+    refuseUpgrade(id);
   }
 }
 

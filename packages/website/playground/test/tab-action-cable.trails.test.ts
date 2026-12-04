@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { ClientSocket } from "@blazetrails/actioncable/connection/client-socket.js";
 import { WebSocket } from "@blazetrails/actioncable/connection/web-socket.js";
-import { TAB_PORT_HEADER, seatPort } from "@blazetrails/browser-runtime/websocket-driver.ts";
+import {
+  TAB_PORT_HEADER,
+  refuseUpgrade,
+  seatPort,
+} from "@blazetrails/browser-runtime/websocket-driver.ts";
 import { TabSocket } from "@blazetrails/browser-runtime/tab-socket.ts";
 
 vi.mock(
@@ -11,7 +15,7 @@ vi.mock(
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-function upgradeEnv(port: MessagePort, protocols: string[]) {
+function upgradeEnv(port: MessagePort, protocols: string[], id = seatPort(port)) {
   return {
     REQUEST_METHOD: "GET",
     HTTP_HOST: "localhost",
@@ -19,7 +23,7 @@ function upgradeEnv(port: MessagePort, protocols: string[]) {
     HTTP_CONNECTION: "Upgrade",
     HTTP_UPGRADE: "websocket",
     HTTP_SEC_WEBSOCKET_PROTOCOL: protocols.join(", "),
-    [`HTTP_${TAB_PORT_HEADER.toUpperCase().replaceAll("-", "_")}`]: seatPort(port),
+    [`HTTP_${TAB_PORT_HEADER.toUpperCase().replaceAll("-", "_")}`]: id,
   };
 }
 
@@ -103,5 +107,31 @@ describe("tab Action Cable transport", () => {
     expect(server.isAlive()).toBe(false);
     expect(events.at(-1)).toEqual(["close", "leaving", 1000]);
     expect(closed).toBe(true);
+  });
+
+  it("fails the client's handshake when the app refuses the upgrade", async () => {
+    const target = { onOpen() {}, onMessage() {}, onError() {}, onClose() {} };
+    let id = "";
+    const client = new TabSocket("ws://localhost/preview/0/cable", [], (port) => {
+      id = seatPort(port);
+      new WebSocket(upgradeEnv(port, [], id), target, null);
+    });
+    const seen: string[] = [];
+    client.onerror = () => seen.push("error");
+    client.onclose = (e) => seen.push(`close ${(e as CloseEvent).code}`);
+    refuseUpgrade(id);
+    await tick();
+    expect(client.readyState).toBe(TabSocket.CLOSED);
+    expect(seen).toEqual(["error", "close 1006"]);
+  });
+
+  it("delivers a message transmitted before the driver starts once it opens", async () => {
+    const { client, server } = pair();
+    const received: unknown[] = [];
+    client.onmessage = (e) => received.push((e as MessageEvent).data);
+    expect(server.transmit("early")).toBe(true);
+    server.rackResponse();
+    await tick();
+    expect(received).toEqual(["early"]);
   });
 });
