@@ -10,12 +10,14 @@ cat > /etc/security/limits.d/bench.conf <<'LIMITS'
 ubuntu soft nofile 65536
 ubuntu hard nofile 65536
 LIMITS
+echo 'export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"' > /etc/profile.d/bench.sh
+
+su - ubuntu -c "git clone -q ${trails_repo} trails-new"
+bash /home/ubuntu/trails-new/examples/conduit/install.sh
 
 su - ubuntu -c "git clone -q ${challenge_repo} tdsc && git -C tdsc checkout -q ${challenge_ref}"
 bash /home/ubuntu/tdsc/submissions/ruby-rails-gambitboy/install.sh
 su - ubuntu -c "bash tdsc/submissions/ruby-rails-gambitboy/build.sh && bash tdsc/seed/make-seed.sh"
 
-su - ubuntu -c "git clone -q ${trails_repo} trails-new"
-bash /home/ubuntu/trails-new/examples/conduit/install.sh
 su - ubuntu -c "git clone -q trails-new trails-old && bash trails-new/examples/conduit/build.sh && bash trails-old/examples/conduit/build.sh"
 touch /home/ubuntu/setup.done
