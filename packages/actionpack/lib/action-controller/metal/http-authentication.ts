@@ -2,6 +2,7 @@ import { ActionController } from "../../namespaces.js";
 /* eslint-disable @typescript-eslint/no-namespace -- `HttpAuthentication::Basic`, `Digest` and `Token` each nest a `ControllerMethods` and share `authenticate` / `encode_credentials` / `authentication_request` (`action_controller/metal/http_authentication.rb:69,189,425`); nested namespaces keep every one at its Rails name. */
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { binaryString } from "@blazetrails/ruby-compat/io";
 import { rbFSend, rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
@@ -129,7 +130,9 @@ export namespace HttpAuthentication {
 
     export function decodeCredentials(request: Request): string {
       const decoded = Base64.decode64(authParam(request) ?? "");
-      return isValidEncoding(decoded, "UTF-8") ? forceEncoding(decoded, "UTF-8") : decoded;
+      return isValidEncoding(decoded, "UTF-8")
+        ? (forceEncoding(decoded, "UTF-8") as string)
+        : binaryString(decoded);
     }
 
     export function authScheme(request: Request): string {
@@ -346,7 +349,7 @@ export namespace HttpAuthentication {
       secondsToTimeout = 5 * 60,
     ): boolean {
       if (value == null) return false;
-      const t = Number(rbStrToI(stringSplit(Base64.decode64(value), ":")[0] ?? ""));
+      const t = Number(rbStrToI(stringSplit(binaryString(Base64.decode64(value)), ":")[0] ?? ""));
       return (
         nonce(secretKey, t) === value &&
         Math.abs(t - Math.floor(Date.now() / 1000)) <= secondsToTimeout

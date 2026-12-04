@@ -21,6 +21,7 @@ export interface StructInstance {
   hash(): number;
   toA(): unknown[];
   toH(block?: (k: string, v: unknown) => [unknown, unknown]): Record<string, unknown>;
+  inspect(): string;
 }
 
 const RSTRUCT = Symbol("RSTRUCT");
@@ -90,6 +91,61 @@ function recursiveEqual(s: StructInstance, s2: StructInstance, recur: boolean): 
   if (recur) return true;
   const values = structValues(s2);
   return structValues(s).every((value, i) => rbEqual(value, values[i]));
+}
+
+const recursion = new Set<object>();
+
+/** `rb_exec_recursive` (`vendor/ruby/v3.3.11/thread.c:5268`). */
+function rbExecRecursive(
+  func: (s: StructInstance, prefix: string, recur: boolean) => string,
+  s: StructInstance,
+  prefix: string,
+): string {
+  if (recursion.has(s)) return func(s, prefix, true);
+  recursion.add(s);
+  try {
+    return func(s, prefix, false);
+  } finally {
+    recursion.delete(s);
+  }
+}
+
+const LOCAL_OR_CONST_ID = /^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*$/u;
+
+/** `inspect_struct` (`vendor/ruby/v3.3.11/struct.c:952`). */
+function inspectStruct(s: StructInstance, prefix: string, recur: boolean): string {
+  const cname = rbInspect(s.constructor);
+  let str = prefix;
+  const first = cname[0];
+
+  if (recur || first !== "#") {
+    str += cname;
+  }
+  if (recur) {
+    return str + ":...>";
+  }
+
+  const members = s.members();
+  const len = members.length;
+
+  for (let i = 0; i < len; i++) {
+    if (i > 0) {
+      str += ", ";
+    } else if (first !== "#") {
+      str += " ";
+    }
+    const slot = members[i];
+    if (LOCAL_OR_CONST_ID.test(slot)) {
+      str += slot;
+    } else {
+      str += rbInspect(`:${slot}`);
+    }
+    str += "=";
+    str += rbInspect(rstructGet(s, i));
+  }
+  str += ">";
+
+  return str;
 }
 
 function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): boolean {
@@ -198,6 +254,15 @@ export const Struct = {
        */
       hash(): number {
         return rbHash([this.constructor, ...structValues(this)]);
+      }
+
+      /**
+       * `rb_struct_inspect` (`vendor/ruby/v3.3.11/struct.c:1009`).
+       *
+       * @noRailsEquivalent PERMANENT
+       */
+      inspect(): string {
+        return rbExecRecursive(inspectStruct, this, "#<struct ");
       }
 
       /**

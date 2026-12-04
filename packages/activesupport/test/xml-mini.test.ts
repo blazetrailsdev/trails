@@ -154,11 +154,15 @@ describe("ParsingTest", () => {
       "vehemence of any carnal pleasure.\n";
 
     let parser = parsing["base64Binary"];
-    expect(parser(base64)).toBe(expectedBase64.replace(/\n/g, " ").trim());
+    expect(parser(base64)).toEqual(
+      new TextEncoder().encode(expectedBase64.replace(/\n/g, " ").trim()),
+    );
     parser("NON BASE64 INPUT");
 
     parser = parsing["binary"];
-    expect(parser(base64, { encoding: "base64" })).toBe(expectedBase64.replace(/\n/g, " ").trim());
+    expect(parser(base64, { encoding: "base64" })).toEqual(
+      new TextEncoder().encode(expectedBase64.replace(/\n/g, " ").trim()),
+    );
     expect(parser("IGNORED INPUT", {})).toBe("IGNORED INPUT");
   });
 });

@@ -32,18 +32,6 @@ export default defineSpec({
   ts: (m: keyof typeof METHODS, s: string) => METHODS[m](s),
   rb: "->(m, s) { Base64.public_send(m, s) }",
   rbSetup: 'require "base64"',
-  permanent: [
-    {
-      match: (_args, ts, rb) =>
-        ts.ok &&
-        rb.ok &&
-        ts.wire.t === "str" &&
-        rb.wire.t === "bytes" &&
-        /[^\p{ASCII}]/u.test(ts.wire.v) &&
-        Buffer.from(ts.wire.v, "latin1").equals(Buffer.from(rb.wire.v, "base64")),
-      receipt: "CONVERGEABLE base64-decode-answers-uint8array",
-    },
-  ],
   args: [
     gen.constant(...(Object.keys(METHODS) as (keyof typeof METHODS)[]).map(sym)),
     gen.oneOf(encoded, gen.string({ charset: "any", maxLen: 40 })),
