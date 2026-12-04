@@ -21,7 +21,6 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
-const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -773,12 +772,6 @@ for (const handle of document.querySelectorAll<HTMLElement>(".resizer")) {
     store(LAYOUT_KEY, JSON.stringify(layout));
   });
 }
-
-if (!localStorage.getItem(HINT_KEY)) $("hint").hidden = false;
-$("hint-close").onclick = () => {
-  $("hint").hidden = true;
-  store(HINT_KEY, "1");
-};
 
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;

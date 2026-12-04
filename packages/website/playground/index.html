@@ -21,7 +21,11 @@
     <div id="bars">
       <header>
         <h1>
-          <a id="home" href="../" title="blazetrails home"><strong>blazetrails</strong></a>
+          <a id="home" href="../" title="blazetrails home"
+            ><strong class="wordmark"
+              ><span class="blaze">blaze</span><span class="trails">trails</span></strong
+            ></a
+          >
           <span>playground</span>
         </h1>
         <span class="divider" aria-hidden="true"></span>
@@ -63,14 +67,6 @@
         >
         <button id="run" title="Restart the app (Ctrl+S)">▶ Restart</button>
       </div>
-    </div>
-    <div id="hint" hidden>
-      <span
-        >This is a real trails app running in your tab. Open
-        <code>app/views/posts/index.html.tse</code>, change a heading, and the preview restarts with
-        it. Try <code>await Post.count()</code> in the console.</span
-      >
-      <button id="hint-close" aria-label="Dismiss this hint">Got it</button>
     </div>
     <p id="phone-note">
       This is a trails app running entirely in this tab, on SQLite. Open the page on a wider screen

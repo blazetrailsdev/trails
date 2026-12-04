@@ -92,10 +92,7 @@ try {
   await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
     timeout: 30_000,
   });
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem("trails-browser:hint-seen", "1");
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   const status = page.locator("#status");
   const menu = async (item) => {
