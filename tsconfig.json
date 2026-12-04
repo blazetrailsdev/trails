@@ -167,6 +167,7 @@
     { "path": "packages/nokogiri/tsconfig.test.json" },
     { "path": "packages/activerecord-cli" },
     { "path": "packages/activerecord-cli/tsconfig.test.json" },
+    { "path": "packages/parity" },
     { "path": "scripts" }
   ],
   "exclude": ["node_modules", "dist"]

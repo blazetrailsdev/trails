@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
-import type { DeprecatedManifest } from "./deprecated-manifest-diff.js";
+import { diffDeprecatedManifest } from "../../lib/api-compare/deprecated-manifest-diff.js";
+import type { DeprecatedManifest } from "../../lib/api-compare/deprecated-manifest-diff.js";
 
 const expected: DeprecatedManifest = {
   files: {

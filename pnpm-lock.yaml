@@ -1687,6 +1687,9 @@ importers:
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../arel
+      '@blazetrails/zeitwerk':
+        specifier: workspace:*
+        version: link:../zeitwerk
 
   packages/pg:
     dependencies:

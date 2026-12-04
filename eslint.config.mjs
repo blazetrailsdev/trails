@@ -677,7 +677,7 @@ export default defineConfig(
   //    `run_callbacks(:event)`) must keep firing them via
   //    `runCallbacks("<event>")` / `runAllCallbacks`. Manifest:
   //    packages/parity/eslint/rails-callback-invocations.json (built by
-  //    `pnpm tsx scripts/build-rails-privates-manifest.ts`, refreshed on
+  //    `pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts`, refreshed on
   //    `pnpm parity:api`). ──
   {
     files: ["packages/activerecord/{lib,test}/**/*.ts"],
@@ -735,7 +735,7 @@ export default defineConfig(
   // (the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`). Enforces that class
   // members + top-level functions match the Rails source order
   // documented in `packages/parity/eslint/rails-file-structure-method-order.json` (built
-  // by `pnpm tsx scripts/build-rails-file-structure-manifest.ts`,
+  // by `pnpm tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts`,
   // invoked by `pnpm parity:api`). Autofixable.
   //
   // Enforcement lives in the Rails API/Test Comparison job, the only job that

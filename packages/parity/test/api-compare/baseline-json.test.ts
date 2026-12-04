@@ -149,12 +149,16 @@ describe("committed api-compare baselines", () => {
   });
 
   it("bump-ledger files are one row per line, pair rows in pin order", async () => {
-    for (const name of await fs.readdir(LEDGER_DIR)) {
-      if (!name.endsWith(".json") || name.endsWith(".stories.json")) continue;
-      const text = await fs.readFile(path.join(LEDGER_DIR, name), "utf-8");
-      const rows = JSON.parse(text) as LedgerRow[];
-      const ordered = name.endsWith(".tests.json") ? rows : [...rows].sort(comparePinKeys);
-      expect(text, name).toBe(serializeLedger(ordered));
+    for (const source of await fs.readdir(LEDGER_DIR)) {
+      const dir = path.join(LEDGER_DIR, source, "bump-ledger");
+      const names = await fs.readdir(dir).catch(() => [] as string[]);
+      for (const name of names) {
+        if (!name.endsWith(".json") || name.endsWith(".stories.json")) continue;
+        const text = await fs.readFile(path.join(dir, name), "utf-8");
+        const rows = JSON.parse(text) as LedgerRow[];
+        const ordered = name.endsWith(".tests.json") ? rows : [...rows].sort(comparePinKeys);
+        expect(text, name).toBe(serializeLedger(ordered));
+      }
     }
   });
 

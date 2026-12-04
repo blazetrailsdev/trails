@@ -1,6 +1,6 @@
 /**
  * Last-segment collision resolution for
- * scripts/build-rails-file-structure-manifest.ts.
+ * packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts.
  *
  * The method-order manifest is keyed by the TS class NAME, which is the Ruby
  * fqn's last segment (`Arel::Nodes::Casted` → `Casted`). Two Ruby class
