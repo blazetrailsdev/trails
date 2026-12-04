@@ -42,10 +42,7 @@ export class Document extends Node {
     let doc = _wrappedCDocument;
     _wrappedCDocument = null;
     if (doc === null) {
-      doc = htmlNewDoc(
-        uri != null && uri !== "" ? uri : null,
-        externalId != null && externalId !== "" ? externalId : null,
-      );
+      doc = htmlNewDoc(uri ?? null, externalId ?? null);
     }
     super(doc as never);
     this.document = this;

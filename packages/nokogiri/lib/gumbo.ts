@@ -34,12 +34,6 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   return null;
 }
 
-function checkTypeString(x: unknown): asserts x is string {
-  if (typeof x !== "string") {
-    throw new TypeError(`wrong argument type ${rbBuiltinClassName(x)} (expected String)`);
-  }
-}
-
 export function parse(
   input: string,
   url: string | null,
@@ -121,7 +115,9 @@ export function fragment(
     form = ctxNs === html.NS.HTML && ctxTag.toLowerCase() === "form";
   } else {
     const tagName: unknown = ctx.name;
-    checkTypeString(tagName);
+    if (typeof tagName !== "string") {
+      throw new TypeError(`wrong argument type ${rbBuiltinClassName(tagName)} (expected String)`);
+    }
     ctxTag = tagName;
     ctxNs = lookupNamespace(ctx, true)!;
     for (
@@ -131,7 +127,11 @@ export function fragment(
     ) {
       if (!node.isElement()) continue;
       const elementName: unknown = node.name;
-      checkTypeString(elementName);
+      if (typeof elementName !== "string") {
+        throw new TypeError(
+          `wrong argument type ${rbBuiltinClassName(elementName)} (expected String)`,
+        );
+      }
       if (
         elementName.length === 4 &&
         elementName.toLowerCase() === "form" &&
