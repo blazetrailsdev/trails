@@ -1,2 +1,2 @@
-await json.partialBang({ partial: "sprockets/shouting", collection: this.sprockets, as: "sprocket" });
+await json.partialBang("sprockets/shouting", { collection: this.sprockets, as: "sprocket" });
 json.label("cog");

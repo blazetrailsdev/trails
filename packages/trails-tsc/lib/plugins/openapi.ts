@@ -668,8 +668,7 @@ function jbuilderShape(
         const named = options ? literalOption(options, "partial") : first;
         if (options === undefined && second !== undefined && !ts.isObjectLiteralExpression(second))
           return false;
-        if (options !== undefined && literalOption(options, "collection") !== undefined)
-          return false;
+        if (literalOption(options ?? second, "collection") !== undefined) return false;
         const found = partial(named);
         if (found === undefined || !("members" in found)) return false;
         for (const [key, member] of found.members) members.set(key, member);
