@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -12,3 +12,4 @@ import { StandardError } from "./standard-error.js";
 export class LocalJumpError extends StandardError {}
 
 classpaths.set(LocalJumpError, { path: "LocalJumpError", permanent: true });
+TopLevel.LocalJumpError = LocalJumpError;

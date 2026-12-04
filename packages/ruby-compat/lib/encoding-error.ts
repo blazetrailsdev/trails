@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -18,3 +18,4 @@ export class EncodingError extends StandardError {
 }
 
 classpaths.set(EncodingError, { path: "EncodingError", permanent: true });
+TopLevel.EncodingError = EncodingError;

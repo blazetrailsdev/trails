@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { RangeError } from "./range-error.js";
 
 /**
@@ -17,3 +17,4 @@ import { RangeError } from "./range-error.js";
 export class FloatDomainError extends RangeError {}
 
 classpaths.set(FloatDomainError, { path: "FloatDomainError", permanent: true });
+TopLevel.FloatDomainError = FloatDomainError;

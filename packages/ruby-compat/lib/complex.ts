@@ -1,3 +1,4 @@
+import { classpaths, TopLevel } from "./classpath.js";
 import {
   numericPlus,
   rbBigNorm,
@@ -208,3 +209,6 @@ function fFormat(self: Complex, func: (x: unknown) => string): string {
 export function complex(a1: unknown, a2: unknown = 0): Complex {
   return new Complex(a1, a2);
 }
+
+classpaths.set(Complex, { path: "Complex", permanent: true });
+TopLevel.Complex = Complex;

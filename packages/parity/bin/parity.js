@@ -64,6 +64,8 @@ const COMMANDS = {
     "tsx -e \"import('$LIB_URL/module-count.ts').then((m) => m.main()).then(console.log)\"",
   "parity:modules:tighten":
     "tsx -e \"import('$LIB_URL/module-count.ts').then((m) => m.main(['--tighten'])).then(console.log)\"",
+  "parity:ruby-compat:native":
+    "tsx -e \"import('$LIB_URL/ruby-compat-native.ts').then((m) => m.main(process.argv.slice(1))).then(console.log)\" --",
   "parity:import-cycles":
     "tsx -e \"import('$LIB_URL/import-cycles.ts').then((m) => m.main()).then(console.log)\"",
   "parity:import-cycles:list":

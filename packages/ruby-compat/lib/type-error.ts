@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -14,3 +14,4 @@ import { StandardError } from "./standard-error.js";
 export class TypeError extends StandardError {}
 
 classpaths.set(TypeError, { path: "TypeError", permanent: true });
+TopLevel.TypeError = TypeError;

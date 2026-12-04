@@ -240,7 +240,7 @@ export namespace Psych {
     options: YAMLTreeOptions = {},
   ): string | PsychIO {
     if (isPlainHash(io)) {
-      options = io as YAMLTreeOptions;
+      options = io;
       io = null;
     }
 
@@ -266,7 +266,7 @@ export namespace Psych {
     options: YAMLTreeOptions = {},
   ): string | PsychIO {
     if (isPlainHash(io)) {
-      options = io as YAMLTreeOptions;
+      options = io;
       io = null;
     }
 
@@ -284,7 +284,7 @@ export namespace Psych {
     yamlString: string | Uint8Array | IO,
     {
       filename = null as string | null,
-      fallback = false as unknown,
+      fallback = false,
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
@@ -361,7 +361,7 @@ export namespace Psych {
       permittedSymbols = [] as string[],
       aliases = false,
       filename = null as string | null,
-      fallback = null as unknown,
+      fallback = null,
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
@@ -397,7 +397,7 @@ export namespace Psych {
       permittedSymbols = [] as string[],
       aliases = false,
       filename = null as string | null,
-      fallback = null as unknown,
+      fallback = null,
       symbolizeNames = false,
       freeze = false,
       strictInteger = false,
