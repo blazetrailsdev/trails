@@ -149,7 +149,6 @@ describe("Thor", () => {
     });
 
     it("maps each element of a Range key", () => {
-      // vendor/thor/v1.3.2/lib/thor.rb:110-116; vendor/ruby/v3.3.11/range.c:934 range_each.
       const klass = thor((k) => k.map(new Map([[new Range("a", "c"), "zoo"]])));
       expect(klass.map()["a"]).toBe("zoo");
       expect(klass.map()["b"]).toBe("zoo");

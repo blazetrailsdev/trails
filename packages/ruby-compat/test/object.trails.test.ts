@@ -378,7 +378,6 @@ describe("Object#respond_to?", () => {
   });
 
   it("answers each for a Range and sends it to Range#each", () => {
-    // vendor/ruby/v3.3.11/range.c:934 range_each.
     const range = new Range(1, 3);
     const yielded: unknown[] = [];
     expect(rbObjRespondTo(range, "each")).toBe(true);
