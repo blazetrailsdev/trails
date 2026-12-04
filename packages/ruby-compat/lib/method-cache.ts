@@ -261,8 +261,8 @@ export function rbModDefineMethod(
       const seats: PropertyDescriptorMap = {
         [mid]: isAccessor
           ? {
-              get: descriptor.get ?? own?.get,
-              set: descriptor.set ?? own?.set,
+              get: descriptor.get ?? (own?.get === previous?.get ? undefined : own?.get),
+              set: descriptor.set ?? (own?.set === previous?.set ? undefined : own?.set),
               configurable: true,
               enumerable: false,
             }
