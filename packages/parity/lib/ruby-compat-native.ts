@@ -51,22 +51,23 @@ function bindings(sf: ts.SourceFile, rows: Record<string, NativeRow>): Map<strin
 
 function disabled(sf: ts.SourceFile, node: ts.Node): boolean {
   const RULE = "ruby-compat-native-required";
+  const names = (rules: string) => rules.split(" -- ")[0].trim();
+  const directive = (text: string | undefined, kind: string) => {
+    const match = text?.match(new RegExp(`eslint-${kind}(?![-\\w])([^*\\n]*)`));
+    return match === null || match === undefined ? null : names(match[1].replace(/\*\/.*$/, ""));
+  };
   const start = node.getStart(sf);
   const line = sf.getLineAndCharacterOfPosition(start).line;
   const lines = sf.text.split("\n");
-  if (lines[line]?.includes(`eslint-disable-line`) && lines[line].includes(RULE)) return true;
-  if (
-    line > 0 &&
-    /eslint-disable-next-line/.test(lines[line - 1]) &&
-    lines[line - 1].includes(RULE)
-  ) {
-    return true;
-  }
+  const same = directive(lines[line], "disable-line");
+  if (same !== null && (same === "" || same.includes(RULE))) return true;
+  const prev = line > 0 ? directive(lines[line - 1], "disable-next-line") : null;
+  if (prev !== null && (prev === "" || prev.includes(RULE))) return true;
   let off = false;
   for (const match of sf.text
     .slice(0, start)
     .matchAll(/\/\*\s*eslint-(disable|enable)(?![-\w])([^*]*)\*\//g)) {
-    const rules = match[2].trim();
+    const rules = names(match[2]);
     if (rules === "" || rules.includes(RULE)) off = match[1] === "disable";
   }
   return off;
