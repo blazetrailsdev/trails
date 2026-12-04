@@ -583,6 +583,18 @@ describe("Ruby extractor define_method loops (tzinfo forms)", () => {
     expect(unexpandedLoops).toEqual([]);
   });
 
+  it("reports a + over integer cells instead of concatenating them", () => {
+    const { cases, unexpandedLoops } = extract(`
+  [[1, 2], [10, 20]].each do |(i, j)|
+    x = i + j
+    define_method "test_n_#{x}" do
+      assert(true)
+    end
+  end`);
+    expect(cases).toEqual([]);
+    expect(unexpandedLoops).toHaveLength(1);
+  });
+
   it("expands a name built by a same-file single-expression helper", () => {
     const { cases, unexpandedLoops } = extract(`
   class << self

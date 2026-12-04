@@ -1694,9 +1694,14 @@ class TestExtractor
     when :binary
       _, left, op, right = node
       if @define_method_loop && op == :+
-        left = eval_loop_expr(left, bindings)
-        right = eval_loop_expr(right, bindings)
-        return left && right ? left + right : nil
+        operands = [left, right].map do |operand|
+          literal = operand.is_a?(Array) && operand[0] == :string_literal
+          value = eval_loop_expr(operand, bindings)
+          next nil if value.nil?
+          next nil if !literal && value.match?(/\A[-+]?\d+(\.\d+)?\z/)
+          value
+        end
+        return operands.all? ? operands.join : nil
       end
       return nil unless op == :"||"
       if left.is_a?(Array) && %i[var_ref vcall].include?(left[0]) && LOOP_FALSY.value?(bindings[ident_name(left[1])])

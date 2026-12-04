@@ -28,7 +28,7 @@ import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { ArgumentError } from "./hash-utils.js";
 import { Encoding } from "./json/encoding.js";
 import { DATE_FORMATS } from "./core-ext/time/conversions.js";
-import { type ChangeOptions as TimeChangeOptions } from "./core-ext/time/calculations.js";
+import type { ChangeOptions as TimeChangeOptions } from "./core-ext/time/calculations.js";
 import { advance as timeAdvance } from "./time-ext.js";
 import {
   since as datetimeSince,
