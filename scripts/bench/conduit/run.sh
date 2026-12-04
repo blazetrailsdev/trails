@@ -21,8 +21,11 @@ RAMP_UP="${RAMP_UP:-10s}"
 PORT="${PORT:-3000}"
 PASS="${PASS:-plain}"
 BASE_URL="http://127.0.0.1:$PORT"
-NCPU="$(nproc)"
-K6_CPUS="1-$((NCPU - 1))"
+SERVER_CPU="${SERVER_CPU:-0}"
+SIBLINGS="$(cat "/sys/devices/system/cpu/cpu$SERVER_CPU/topology/thread_siblings_list" 2>/dev/null || echo "$SERVER_CPU")"
+K6_CPUS="${K6_CPUS:-$(node -e '
+  const [all, sib] = process.argv.slice(1).map((l) => l.split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }));
+  console.log(all.filter((c) => !sib.includes(c)).join(","));' "$(cat /sys/devices/system/cpu/online)" "$SIBLINGS")}"
 case "$APP_NAME" in
   trails) START="$APP/start.sh" ;;
   rails) START="$CHALLENGE_DIR/submissions/ruby-rails-gambitboy/start.sh" ;;
@@ -39,7 +42,7 @@ if [ "$APP_NAME" = rails ] && [ "$PASS" != plain ]; then
   exit 2
 fi
 mkdir -p "$OUT/run" "$OUT/prof"
-UNIT=sut-$$
+UNIT="${UNIT:-sut-$$}"
 USE_SYSTEMD=0
 if command -v systemd-run >/dev/null && sudo -n true 2>/dev/null; then USE_SYSTEMD=1; fi
 
@@ -47,18 +50,18 @@ start_server() {
   trap stop_server EXIT
   rm -f "$OUT/run/feed.db"*
   cp "$CHALLENGE_DIR/seed/feed.db" "$OUT/run/feed.db"
-  local no="${1:-$NODE_HOOKS}"
+  local no="${1:-$NODE_HOOKS} ${NODE_EXTRA:-}"
   if [ "$USE_SYSTEMD" = 1 ]; then
-    sudo systemd-run --unit "$UNIT" --uid "$(id -u)" -p AllowedCPUs=0 -p MemoryMax=2G \
+    sudo systemd-run --unit "$UNIT" --uid "$(id -u)" -p AllowedCPUs="$SERVER_CPU" -p MemoryMax=2G \
       -p LimitNOFILE=65536 -E HOME="$HOME" \
       -E JWT_SECRET=twelve-dollar-challenge -E HOST=127.0.0.1 -E PORT="$PORT" \
       -E SQLITE_PATH="$OUT/run/feed.db" -E PROF_DIR="$OUT/prof" -E "NODE_OPTIONS=$no" \
-      -E PATH="$PATH" bash -c "$START"
+      -E PATH="$PATH" ${MALLOC_ARENA_MAX:+-E MALLOC_ARENA_MAX="$MALLOC_ARENA_MAX"} bash -c "$START"
   else
     (ulimit -n 65536 2>/dev/null || true
       JWT_SECRET=twelve-dollar-challenge HOST=127.0.0.1 PORT="$PORT" \
         SQLITE_PATH="$OUT/run/feed.db" PROF_DIR="$OUT/prof" NODE_OPTIONS="$no" \
-        exec taskset -c 0 bash "$START") >"$OUT/server.log" 2>&1 &
+        exec taskset -c "$SERVER_CPU" bash "$START") >"$OUT/server.log" 2>&1 &
     SERVER_PID=$!
   fi
   for _ in $(seq 1 120); do
@@ -144,6 +147,10 @@ taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
 after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat memory.peak)"
+if [ "$USE_SYSTEMD" = 1 ]; then
+  for p in $(cgroup_stat cgroup.procs); do echo "$(awk '/^VmRSS/{print $2}' "/proc/$p/status" 2>/dev/null || echo 0) $p"; done |
+    sort -n | tail -1 | awk '{print $2}' | xargs -I{} cat /proc/{}/smaps_rollup >"$OUT/smaps_rollup" 2>/dev/null || true
+fi
 if [ "$PASS" = alloc ]; then
   if ! ls "$OUT"/prof/*.sampling >/dev/null 2>&1; then
     echo "no process started allocation sampling" >&2
@@ -164,7 +171,7 @@ trap - EXIT
 
 BENCH_APP="$APP_NAME" BENCH_PASS="$PASS" BENCH_THRESHOLDS_OK="$([ "$k6_status" = 0 ] && echo true || echo false)" node "$HERE/summarize.mjs" "$OUT" \
   "${before:-}" "${after:-}" "${peak:-}" "$wall_ms" "$VUS" \
-  "$(git -C "$TRAILS" rev-parse HEAD)" "$(git -C "$CHALLENGE_DIR" rev-parse HEAD)" \
+  "$(git -C "$APP" rev-parse HEAD)" "$(git -C "$CHALLENGE_DIR" rev-parse HEAD)" \
   >"$OUT/record.json"
 node "$HERE/report.mjs" "$OUT" >"$OUT/report.md"
 cat "$OUT/record.json"
