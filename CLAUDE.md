@@ -676,6 +676,13 @@ to ActionText's reopen of `ActionView::Helpers::FormHelper` and `FormBuilder`
 includes `Helpers` when its module is evaluated, before any engine can reopen
 `FormHelper`, so `FormHelper` and `FormBuilder` record the prototypes that
 copied them and ActionText's `rich_textarea` / `rich_text_area` write through.
+On 2026-12-04 the operator widened it, as a one-off, to rails_autolink's
+reopen of `ActionView::Helpers::TextHelper` (`rails_autolink/helpers.rb`): the
+gem depends on actionview, so `TextHelper` is included before the gem loads.
+`TextHelper` records the prototypes that copied it, skipping one whose
+superclass already includes it, and autolink's `auto_link` writes through. RFC
+`reopenable-modules` (tasks#398) is to replace these per-module lists with one
+rule (story `text-helper-autolink-reopen-uses-reopenable`).
 It licenses an includer list for no other module.
 
 Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):

@@ -483,6 +483,7 @@ const alias = {
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
+  "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",

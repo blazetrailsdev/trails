@@ -120,6 +120,7 @@ export const ENROLLED_PACKAGES: readonly string[] = [
   "web-push",
   "geared-pagination",
   "addressable",
+  "autolink",
   "chunky-png",
   "rqrcode-core",
   "jbuilder",
