@@ -258,6 +258,7 @@ class TestExtractor
     # journey/route/definition/scanner_test.rb:70) resolves the same way an
     # inline array literal does.
     @const_arrays = {}
+    @const_array_nodes = {}
     collect_const_arrays(sexp)
     required_relative_paths(sexp).each do |required|
       path = File.expand_path("#{required}.rb", File.dirname(filepath))
@@ -269,6 +270,12 @@ class TestExtractor
       collect_const_arrays(required_sexp)
       @const_arrays = @const_arrays.merge(own)
     end
+
+    # Same-file single-expression helpers (`append_time_to_rule`,
+    # tzinfo/test/data_sources/tc_posix_time_zone_parser.rb:19-21), which a
+    # define_method loop may call to build a generated name.
+    @loop_helpers = {}
+    collect_loop_helpers(sexp)
 
     @module_defs = Set.new
     collect_module_defs(sexp, [])
@@ -1202,7 +1209,49 @@ class TestExtractor
 
     path = const_path(receiver)
     return nil unless path && path[:segments].length == 1
-    @const_arrays[path[:segments].first]
+    name = path[:segments].first
+    # A row with a computed cell (`['West1', 'West', -HOUR]`,
+    # tc_posix_time_zone_parser.rb:47-60) resolves only as a define_method
+    # table, whose rows keep such a cell opaque.
+    return array_literal_values(@const_array_nodes[name]) if @const_arrays[name].nil? && @define_method_loop && @const_array_nodes.key?(name)
+    @const_arrays[name]
+  end
+
+  # The elements a nested define_method loop iterates for the outer bindings: a
+  # bound table cell (`days.each_with_index`, tzinfo/test/tc_transition_rule.rb:397),
+  # an integer Range (`(1..4).each`, :398), or any receiver `loop_elements` reads.
+  def nested_loop_elements(receiver, bindings)
+    if receiver.is_a?(Array) && %i[var_ref vcall].include?(receiver[0]) && bindings.key?(ident_name(receiver[1]))
+      bound = bindings[ident_name(receiver[1])]
+      return bound.is_a?(Array) ? bound : nil
+    end
+    if receiver.is_a?(Array) && receiver[0] == :paren && receiver[1].is_a?(Array) && receiver[1].length == 1
+      range = receiver[1][0]
+      if range.is_a?(Array) && %i[dot2 dot3].include?(range[0]) && [range[1], range[2]].all? { |bound| bound.is_a?(Array) && bound[0] == :@int }
+        last = Integer(range[2][1])
+        last -= 1 if range[0] == :dot3
+        return (Integer(range[1][1])..last).map(&:to_s)
+      end
+    end
+    loop_elements(receiver)
+  end
+
+  def collect_loop_helpers(node)
+    return unless node.is_a?(Array)
+
+    if node[0] == :def
+      name = ident_name(node[1])
+      params = node[2].is_a?(Array) && node[2][0] == :paren ? node[2][1] : node[2]
+      required = params.is_a?(Array) && params[0] == :params ? params[1] : nil
+      body = node[3].is_a?(Array) && node[3][0] == :bodystmt ? node[3][1] : nil
+      names = required.is_a?(Array) ? required.map { |param| ident_name(param) } : nil
+      if name && names && names.none?(&:nil?) && params[2..].all? { |rest| rest.nil? || rest == [] } &&
+         body.is_a?(Array) && body.length == 1
+        @loop_helpers[name] = [names, body[0]]
+      end
+    end
+
+    node.each { |child| collect_loop_helpers(child) if child.is_a?(Array) }
   end
 
   def upto_elements(from, inner)
@@ -1316,6 +1365,7 @@ class TestExtractor
       value = node[2]
       name = target.is_a?(Array) && target[0] == :var_field ? const_name(target[1]) : nil
       if name && value.is_a?(Array) && value[0] == :array
+        @const_array_nodes[name] ||= value[1]
         values = array_literal_values(value[1])
         @const_arrays[name] = values if values
       elsif name && value.is_a?(Array) && value[0] == :hash
@@ -1402,21 +1452,42 @@ class TestExtractor
 
       block = node[2]
       iterator = inner if inner.is_a?(Array) && inner[0] == :call
-      if iterator && ident_name(iterator[3]) == "each" &&
+      if iterator && %w[each each_with_index].include?(ident_name(iterator[3])) &&
          block.is_a?(Array) && %i[do_block brace_block].include?(block[0])
-        each_loop = [block_var_names(block[1]), loop_elements(iterator[1])]
+        each_loop = [:each, block_var_names(block[1]), iterator[1], ident_name(iterator[3]) == "each_with_index"]
         collect_define_methods(block[2], out, nested + [each_loop], guards)
         return
       end
+    end
+
+    # A local the loop body assigns before a define_method that interpolates it
+    # (`tz_string = abbrev_and_offset + dst_suffix`,
+    # tc_posix_time_zone_parser.rb:104-106) binds for the statements after it.
+    if node.all? { |child| child.is_a?(Array) }
+      node.each do |child|
+        collect_define_methods(child, out, nested, guards)
+        target = child[0] == :assign && child[1].is_a?(Array) && child[1][0] == :var_field ? ident_name(child[1][1]) : nil
+        nested += [[:assign, target, child[2]]] if target
+      end
+      return
     end
 
     node.each { |child| collect_define_methods(child, out, nested, guards) if child.is_a?(Array) }
   end
 
   def nested_bindings(bindings, nested)
-    nested.reduce([bindings]) do |acc, (vars, elements)|
-      return [nil] if vars.nil? || elements.nil?
+    nested.reduce([bindings]) do |acc, (kind, vars, receiver, with_index)|
+      if kind == :assign
+        next acc.map do |outer|
+          value = eval_loop_expr(receiver, outer)
+          value.nil? ? outer.except(vars) : outer.merge(vars => value)
+        end
+      end
+      return [nil] if vars.nil?
       acc.flat_map do |outer|
+        elements = nested_loop_elements(receiver, outer)
+        return [nil] if elements.nil?
+        elements = elements.each_with_index.map { |value, index| [value, index.to_s] } if with_index
         elements.map do |value|
           inner = loop_bindings(vars, value)
           return [nil] if inner.nil?
@@ -1634,6 +1705,11 @@ class TestExtractor
       interpolated_name(node, bindings)
     when :binary
       _, left, op, right = node
+      if @define_method_loop && op == :+
+        left = eval_loop_expr(left, bindings)
+        right = eval_loop_expr(right, bindings)
+        return left && right ? left + right : nil
+      end
       return nil unless op == :"||"
       if left.is_a?(Array) && %i[var_ref vcall].include?(left[0]) && LOOP_FALSY.value?(bindings[ident_name(left[1])])
         eval_loop_expr(right, bindings)
@@ -1660,6 +1736,22 @@ class TestExtractor
       end
     when :method_add_arg
       inner = node[1]
+      if @define_method_loop && inner.is_a?(Array) && inner[0] == :fcall && @loop_helpers.key?(ident_name(inner[1]))
+        params, body = @loop_helpers[ident_name(inner[1])]
+        args = positional_args(node[2])
+        return nil unless args && args.length == params.length
+        helper_bindings = {}
+        params.zip(args) do |param, arg|
+          if arg.is_a?(Array) && %i[var_ref vcall].include?(arg[0]) && bindings.key?(ident_name(arg[1]))
+            helper_bindings[param] = bindings[ident_name(arg[1])]
+          else
+            value = eval_loop_expr(arg, bindings)
+            return nil if value.nil?
+            helper_bindings[param] = value
+          end
+        end
+        return eval_loop_expr(body, helper_bindings)
+      end
       return nil unless inner.is_a?(Array) && inner[0] == :call
       args = positional_args(node[2])
       case ident_name(inner[3])
@@ -3018,20 +3110,6 @@ def select_package_test_files!(pkg_name, pkg_dir, test_files)
 end
 
 UNEXPANDED_LOOP_REASONS = {
-  "tzinfo" => {
-    "data_sources/tc_posix_time_zone_parser.rb:61" =>
-      "its table is a constant (`ABBREVIATIONS_WITH_OFFSETS`) with computed cells (`-HOUR`)",
-    "data_sources/tc_posix_time_zone_parser.rb:69" =>
-      "its table is a constant (`ABBREVIATIONS_WITH_OFFSETS`) with computed cells (`-HOUR`)",
-    "data_sources/tc_posix_time_zone_parser.rb:104" =>
-      "the name interpolates a local the loop body assigns (`tz_string = abbrev_and_offset + dst_suffix`)",
-    "data_sources/tc_posix_time_zone_parser.rb:119" =>
-      "the name interpolates `append_time_to_rule(...)`, a helper the loop body calls",
-    "tc_transition_rule.rb:375" =>
-      "an `each_with_index` over a bound row cell nests a Range loop (`(1..4).each`)",
-    "tc_transition_rule.rb:475" =>
-      "an `each_with_index` loop over a bound row cell (`days`) generates the names",
-  },
 }.freeze
 
 def package_test_files(pkg_name, pkg_dir)

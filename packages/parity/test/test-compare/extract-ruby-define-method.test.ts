@@ -546,6 +546,82 @@ describe("Ruby extractor class_eval heredoc loop expansion", () => {
   });
 });
 
+describe("Ruby extractor define_method loops (tzinfo forms)", () => {
+  it("expands a constant table with computed cells", () => {
+    const { cases, unexpandedLoops } = extract(`
+  HOUR = 3600
+  ROWS = [
+    ['West1', 'West', -HOUR],
+    ['East-1', 'East', HOUR]
+  ]
+
+  ROWS.each do |(tz_string, abbrev, offset)|
+    define_method "test_std_#{tz_string}" do
+      assert_equal(offset, 1)
+    end
+  end`);
+    expect(cases.map((c) => c.description)).toEqual(["std West1", "std East-1"]);
+    expect(unexpandedLoops).toEqual([]);
+  });
+
+  it("expands a name interpolating a local the loop body assigns", () => {
+    const { cases, unexpandedLoops } = extract(`
+  ['A1', 'B2'].each do |abbrev|
+    ['', 'DST'].each do |suffix|
+      tz_string = abbrev + suffix
+      define_method "test_invalid_#{tz_string}" do
+        assert(true)
+      end
+    end
+  end`);
+    expect(cases.map((c) => c.description)).toEqual([
+      "invalid A1",
+      "invalid A1DST",
+      "invalid B2",
+      "invalid B2DST",
+    ]);
+    expect(unexpandedLoops).toEqual([]);
+  });
+
+  it("expands a name built by a same-file single-expression helper", () => {
+    const { cases, unexpandedLoops } = extract(`
+  class << self
+    def append_time(rule, time)
+      time ? "#{rule}/#{time}" : rule
+    end
+  end
+
+  [[nil, 1], ['2', 2]].each do |(time, expected)|
+    rule = append_time('J1', time)
+    define_method "test_rule_#{rule}" do
+      assert_equal(expected, 1)
+    end
+  end`);
+    expect(cases.map((c) => c.description)).toEqual(["rule J1", "rule J1/2"]);
+    expect(unexpandedLoops).toEqual([]);
+  });
+
+  it("expands each_with_index over a bound cell and a nested Range", () => {
+    const { cases, unexpandedLoops } = extract(`
+  [[2020, [1, 2]]].each do |(year, days)|
+    days.each_with_index do |expected_day, day_of_week|
+      (1..2).each do |week|
+        define_method "test_week_#{week}_dow_#{day_of_week}_year_#{year}" do
+          assert_equal(expected_day, 1)
+        end
+      end
+    end
+  end`);
+    expect(cases.map((c) => c.description)).toEqual([
+      "week 1 dow 0 year 2020",
+      "week 2 dow 0 year 2020",
+      "week 1 dow 1 year 2020",
+      "week 2 dow 1 year 2020",
+    ]);
+    expect(unexpandedLoops).toEqual([]);
+  });
+});
+
 describe("Ruby extractor package test files", () => {
   it("does not count tzinfo's ts_all suite runners", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tzinfo-test-files-"));
