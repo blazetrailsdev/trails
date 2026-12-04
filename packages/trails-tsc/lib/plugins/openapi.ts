@@ -9,7 +9,7 @@ import {
   type CompletedConfig,
   type Schema,
 } from "ts-json-schema-generator";
-import { camelize } from "@blazetrails/activesupport";
+import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
@@ -189,13 +189,16 @@ export function openapiDocument(
       : new Map<string, Render[]>();
     if (renders.size === 0 && bare.size === 0 && views.length === 0)
       views.push({ view: action, status: "200" });
-    const jbuilder = views
-      .map(({ view, status, at }) => ({
-        view: `${view.includes("/") ? view : `${controller}/${view}`}.json.jbuilder`,
-        status,
-        at,
-      }))
-      .filter(({ view }) => templates.has(view));
+    const prefixes =
+      method && ts.isClassDeclaration(method.parent)
+        ? _prefixes(checker, method.parent)
+        : [dasherize(controller)];
+    const jbuilder = views.flatMap(({ view, status, at }) => {
+      const found = (view.includes("/") ? [view] : prefixes.map((prefix) => `${prefix}/${view}`))
+        .map((name) => `${name}.json.jbuilder`)
+        .find((name) => templates.has(name));
+      return found === undefined ? [] : [{ view: found, status, at }];
+    });
     for (const { status, at } of jbuilder) {
       if (at) sites.set(status, [...(sites.get(status) ?? []), at]);
     }
@@ -1137,6 +1140,53 @@ function findAction(
   return undefined;
 }
 
+const CONTROLLER_FILE = /\/app\/controllers\/(.+)-controller\.[cm]?[jt]s$/u;
+
+function _prefixes(checker: ts.TypeChecker, klass: ts.ClassDeclaration): string[] {
+  const localPrefixes = [controllerPath(klass)];
+  const heritage = klass.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword);
+  let symbol = heritage && checker.getSymbolAtLocation(heritage.types[0].expression);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  const superclass = symbol?.valueDeclaration;
+  if (superclass === undefined || !ts.isClassDeclaration(superclass)) return localPrefixes;
+  if (isAbstract(superclass)) return localPrefixes;
+  return [...localPrefixes, ..._prefixes(checker, superclass)];
+}
+
+function isAbstract(klass: ts.ClassDeclaration): boolean {
+  const frameworkBase = !CONTROLLER_FILE.test(klass.getSourceFile().fileName);
+  if (frameworkBase) return true;
+  const isAbstractBang = (statement: ts.Statement, receiver: (node: ts.Expression) => boolean) =>
+    ts.isExpressionStatement(statement) &&
+    ts.isCallExpression(statement.expression) &&
+    ts.isPropertyAccessExpression(statement.expression.expression) &&
+    statement.expression.expression.name.text === "abstractBang" &&
+    receiver(statement.expression.expression.expression);
+  const inStaticBlock = klass.members.some(
+    (member) =>
+      ts.isClassStaticBlockDeclaration(member) &&
+      member.body.statements.some((statement) =>
+        isAbstractBang(statement, (node) => node.kind === ts.SyntaxKind.ThisKeyword),
+      ),
+  );
+  return (
+    inStaticBlock ||
+    klass
+      .getSourceFile()
+      .statements.some((statement) =>
+        isAbstractBang(
+          statement,
+          (node) => ts.isIdentifier(node) && node.text === klass.name?.text,
+        ),
+      )
+  );
+}
+
+function controllerPath(klass: ts.ClassDeclaration): string {
+  const file = CONTROLLER_FILE.exec(klass.getSourceFile().fileName)?.[1];
+  return file ?? dasherize(underscore(klass.name!.text.replace(/Controller$/u, "")));
+}
+
 function findRenders(
   checker: ts.TypeChecker,
   method: ts.FunctionLikeDeclaration,
@@ -1972,14 +2022,7 @@ export async function buildOpenapi(
     options: parsed.options,
     plugins,
   });
-  const templates = new Set<string>();
-  for (const controller of new Set(routes.map((route) => route.reqs.split("#")[0]))) {
-    const dir = path.join(cwd, "app/views", controller);
-    if (!(await fs.exists(dir))) continue;
-    for (const name of await fs.readdir!(dir)) {
-      if (name.endsWith(".json.jbuilder")) templates.add(`${controller}/${name}`);
-    }
-  }
+  const templates = await jbuilderTemplates(path.join(cwd, "app/views"));
   const result = openapiDocument(program, routes, undefined, plugins, templates);
   const output = path.resolve(cwd, opts.output ?? "tmp/openapi.json");
   const text = JSON.stringify(result.document, null, 2) + "\n";
@@ -2012,4 +2055,23 @@ export async function buildOpenapi(
     await fs.writeFile!(client, clientText);
   }
   return { ...result, output };
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export async function jbuilderTemplates(viewsDir: string, prefix = ""): Promise<Set<string>> {
+  const fs = getFs();
+  const templates = new Set<string>();
+  const dir = getPath().join(viewsDir, prefix);
+  if (!(await fs.exists(dir))) return templates;
+  for (const name of await fs.readdir!(dir)) {
+    const rel = prefix === "" ? name : `${prefix}/${name}`;
+    if (name.endsWith(".json.jbuilder")) templates.add(rel);
+    else if ((await fs.stat!(getPath().join(dir, name))).isDirectory()) {
+      for (const nested of await jbuilderTemplates(viewsDir, rel)) templates.add(nested);
+    }
+  }
+  return templates;
 }

@@ -105,6 +105,28 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     if (!(template.handler instanceof TseHandler)) {
       const code = template.handler.call(template, source);
       if (/\p{Surrogate}/u.test(code)) throw new WrongEncodingError(code, Encoding.defaultInternal);
+      if (rel.endsWith(".jbuilder")) {
+        views.push({
+          rel,
+          src: source,
+          outBase,
+          code,
+          handlerScope: {},
+          strictLocals: false,
+          typesAnnotation: null,
+          resolved: false,
+          ...(await templateScope(
+            appDir,
+            rel,
+            path.dirname(outBase),
+            helpers,
+            controllers,
+            mailers,
+          )),
+        });
+        await writeShim(views[views.length - 1], viewsDir);
+        continue;
+      }
       const shim = { rel, src: source, outBase };
       handled.push(shim);
       await writeHandlerShim(shim, code, viewsDir);
@@ -141,7 +163,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
   }
   const shimPaths = [...views, ...handled].map((v) => v.outBase + ".ts");
   if (shimPaths.length > 0) {
-    const host = cachingHost();
+    const host = cachingHost(outViews);
     const helperFiles = helpers.map((file) => path.join(appDir, "helpers", file));
     const roots = [
       ...shimPaths,
@@ -432,6 +454,7 @@ interface HandlerShim {
 }
 
 interface ViewShim extends HandlerShim {
+  code?: string;
   handlerScope: Partial<TseScope>;
   strictLocals: boolean;
   typesAnnotation: string | null;
@@ -464,7 +487,10 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
     resolved: shim.resolved,
     ...shim.handlerScope,
   };
-  const { ts: code, mappings } = virtualizeTseWithDeltas(shim.src, scope);
+  const { ts: code, mappings } =
+    shim.code === undefined
+      ? virtualizeTseWithDeltas(shim.src, scope)
+      : virtualizeHandler(shim.code, shim.src, scope, ["@blazetrails/jbuilder/jbuilder-template"]);
   const base = path.basename(shim.rel);
   await fs.writeFile(shim.outBase + ".ts", code + `//# sourceMappingURL=${base}.ts.map\n`);
   const sourceFileName = path
@@ -551,12 +577,13 @@ const EMIT_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ESNext,
 };
 
-function cachingHost(): ts.CompilerHost {
+function cachingHost(outViews: string): ts.CompilerHost {
   const host = ts.createCompilerHost(EMIT_OPTIONS, true);
   const getSourceFile = host.getSourceFile.bind(host);
   const parsed = new Map<string, ts.SourceFile | undefined>();
   host.getSourceFile = (fileName, ...rest) => {
-    if (fileName.endsWith(".tse.ts")) return getSourceFile(fileName, ...rest);
+    if (path.resolve(fileName).startsWith(outViews + path.sep))
+      return getSourceFile(fileName, ...rest);
     if (!parsed.has(fileName)) parsed.set(fileName, getSourceFile(fileName, ...rest));
     return parsed.get(fileName);
   };
@@ -578,7 +605,7 @@ function bindCheckedTypes(
     );
   const baseText = (type: ts.Type): string => typeText(checker.getBaseTypeOfLiteralType(type));
   const before = views.map(scopeSignature);
-  const partials = new Map<string, ViewShim>();
+  const partials = new Map<string, ViewShim[]>();
   const renders = new Map<ViewShim, { calls: number; keys: Map<string, number> }>();
   const unresolved = new Set<ViewShim>();
   let unknownTarget = false;
@@ -588,15 +615,17 @@ function bindCheckedTypes(
     view.locals = new Map([...view.base.locals].map(([k, v]) => [k, new Set(v)]));
     view.resolved = true;
     const key = partialRegistryKey(view.rel);
-    if (key !== null && !view.strictLocals) partials.set(key, view);
+    if (key !== null && !view.strictLocals) partials.set(key, [...(partials.get(key) ?? []), view]);
   }
-  const modelPartial = (type: ts.Type): ViewShim | undefined => {
+  const modelPartial = (type: ts.Type): ViewShim[] => {
     const symbol = type.getSymbol();
     const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
-    if (symbol === undefined || file === undefined) return undefined;
-    return [...partials.values()].find(
-      (p) => p.model?.klass === symbol.name && path.resolve(p.model.file) === path.resolve(file),
-    );
+    if (symbol === undefined || file === undefined) return [];
+    return [...partials.values()]
+      .flat()
+      .filter(
+        (p) => p.model?.klass === symbol.name && path.resolve(p.model.file) === path.resolve(file),
+      );
   };
   const objectTypes = (type: ts.Type): ts.Type[] => {
     const nonNull = checker.getNonNullableType(type);
@@ -612,11 +641,13 @@ function bindCheckedTypes(
     prefix?: string;
     inController: boolean;
     controller?: Controller;
+    format?: string;
   }[] = [
     ...views.map((v) => ({
       file: v.outBase + ".ts",
       prefix: path.posix.dirname(v.rel),
       inController: false,
+      format: templateFormat(v.rel),
     })),
     ...controllers.map((c) => ({
       file: c.file,
@@ -626,7 +657,7 @@ function bindCheckedTypes(
     })),
     ...helperFiles.map((file) => ({ file, inController: false })),
   ];
-  for (const { file, prefix, inController, controller } of sources) {
+  for (const { file, prefix, inController, controller, format } of sources) {
     const sf = program.getSourceFile(file);
     if (sf === undefined) continue;
     const named = (key: string | null, name: string): boolean =>
@@ -655,15 +686,17 @@ function bindCheckedTypes(
       } else if (site !== undefined && "object" in site) {
         for (const type of objectTypes(checker.getTypeAtLocation(site.object))) {
           const reached = modelPartial(type);
-          if (reached === undefined) unknownTarget = true;
+          if (reached.length === 0) unknownTarget = true;
           else {
-            targets.push(reached);
-            const name = path.basename(reached.rel).replace(/^_/u, "").replace(/\..*$/u, "");
-            bound.set(name, baseText(type));
+            targets.push(...reached);
+            for (const partial of reached) {
+              const name = path.basename(partial.rel).replace(/^_/u, "").replace(/\..*$/u, "");
+              bound.set(name, baseText(type));
+            }
           }
         }
       } else if (site !== undefined) {
-        targets.push(...[...partials].flatMap(([key, p]) => (named(key, site.name) ? [p] : [])));
+        targets.push(...[...partials].flatMap(([key, p]) => (named(key, site.name) ? p : [])));
         const { options } = site;
         const as = options && option(options, "as");
         const variable = as ? (ts.isStringLiteral(as) ? as.text : undefined) : localVariable(site);
@@ -696,6 +729,15 @@ function bindCheckedTypes(
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
       for (const target of targets) {
+        const targetFormat = templateFormat(target.rel);
+        if (
+          format !== undefined &&
+          targetFormat !== undefined &&
+          targetFormat !== format &&
+          !(format === "turbo_stream" && targetFormat === "html")
+        ) {
+          continue;
+        }
         if (controller !== undefined) {
           renderedBy.set(target, (renderedBy.get(target) ?? new Set()).add(controller));
         }
@@ -1251,8 +1293,12 @@ async function templateScope(
   };
 }
 
+function templateFormat(rel: string): string | undefined {
+  return /\.([^./+]+)(?:\+[^./]*)?\.[^./]+$/u.exec(path.posix.basename(rel))?.[1];
+}
+
 function partialRegistryKey(rel: string): string | null {
-  const parts = rel.replace(/\.tse$/u, "").split("/");
+  const parts = rel.replace(/\.(?:tse|jbuilder)$/u, "").split("/");
   const filename = parts[parts.length - 1];
   if (!filename.startsWith("_")) return null;
   const nameWithoutUnderscore = filename.slice(1).replace(/\.[^.]+$/u, "");

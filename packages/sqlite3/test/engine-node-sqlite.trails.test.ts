@@ -9,6 +9,11 @@ describe("SQLite3::Database over the node-sqlite engine", () => {
     for (const p of paths.splice(0)) if (File.isExist(p)) File.delete(p);
   });
 
+  it("binds a zero-padded ?NNN placeholder by its index", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    expect(await db.execute("SELECT ?01", ["a"])).toEqual([["a"]]);
+  });
+
   it("runs a batch, then reads rows and changes back through a prepared statement", async () => {
     const db = new SQLite3.Database(":memory:", { engine });
     await db.executeBatch2("CREATE TABLE t (a INTEGER, b TEXT); INSERT INTO t VALUES (1, 'x');");

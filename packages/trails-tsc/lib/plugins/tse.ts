@@ -327,29 +327,56 @@ function scopeLines(
   ];
 }
 
-export function virtualizeHandler(code: string, source: string): VirtualizeTseResult {
+export function virtualizeHandler(
+  code: string,
+  source: string,
+  scope?: TseScope,
+  typeImports: readonly string[] = [],
+): VirtualizeTseResult {
   const body = code.split("\n").map((line) => `  ${line}`);
   const header = [
     "/* virtualized from a template handler's call output */",
+    ...typeImports.map((specifier) => `import type {} from ${JSON.stringify(specifier)};`),
     'import { OutputBuffer, TopLevel } from "@blazetrails/actionview";',
+  ];
+  if (scope !== undefined) {
+    header.push(
+      'import type { ConstantTable } from "@blazetrails/actionview";',
+      "type RenderContext = { render: (...args: any[]) => unknown };",
+      ...scopeTypes(scope, scope.resolved === true),
+    );
+  }
+  header.push(
     "export default async function render(",
-    "  this: any,",
+    `  this: ${scope === undefined ? "any" : "View"},`,
     "  context: any,",
     "  localAssigns: Record<string, unknown>,",
     "  _?: unknown,",
     "): Promise<any> {",
     "  const outputBuffer = context.outputBuffer; void outputBuffer; void OutputBuffer;",
-  ];
+  );
   const declared = new Set(["outputBuffer", "OutputBuffer", "_"]);
-  header.push(...scopeLines(body, declared, "[localAssigns, this, TopLevel]", () => "any", header));
+  const type = scope === undefined ? () => "any" : (key: string) => `Scope<${key}>`;
+  header.push(...scopeLines(body, declared, "[localAssigns, this, TopLevel]", type, header));
   const ts = [...header, ...body, "}", ""].join("\n");
   const lastLine = Math.max(0, source.split("\n").length - 1);
-  const mappings = body.map((_, i) => ({
+  const mappings: LineMapping[] = body.map((_, i) => ({
     genLine: header.length + i,
     srcLine: Math.min(i, lastLine),
-    genCol: 0,
+    genCol: 2,
     srcCol: 0,
   }));
+  const firstLine = source.split("\n")[0];
+  const firstCol =
+    firstLine === ""
+      ? -1
+      : body[0].endsWith(firstLine)
+        ? body[0].length - firstLine.length
+        : body[0].endsWith(`${firstLine};`)
+          ? body[0].length - firstLine.length - 1
+          : -1;
+  if (firstCol > 0)
+    mappings.splice(1, 0, { genLine: header.length, srcLine: 0, genCol: firstCol, srcCol: 0 });
   return { ts, deltas: [{ insertedAtLine: -1, lineCount: header.length }], mappings };
 }
 
