@@ -57,8 +57,8 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
-  rbModRemoveMethod,
 } from "../lib/include.js";
+import { rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -3570,6 +3570,27 @@ describe("include() of a reopenable module", () => {
     include(Own, mod);
     rbModRemoveMethod(mod, "greet");
     expect(new Own().greet()).toBe("own");
+  });
+
+  it("does not remove a module's singleton member", () => {
+    const mod = reopened();
+    Object.defineProperty(mod, "add", { value: () => "add" });
+    expect(() => rbModRemoveMethod(mod, "add")).toThrow(NameError);
+    expect(Object.hasOwn(mod, "add")).toBe(true);
+  });
+
+  it("undefines a method on an includer, hiding its superclass's", () => {
+    const mod = reopened();
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    include(Klass, mod);
+    rbModUndefMethod(mod, "greet");
+    expect(new Klass().greet).toBeUndefined();
+    expect(rbModMethodDefined(mod, "greet")).toBe(false);
   });
 
   it("restores a lower module's copy on removal", () => {

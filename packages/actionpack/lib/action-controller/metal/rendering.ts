@@ -197,11 +197,13 @@ export const ClassMethods = {
   render(this: RenderingClassHost, ...args: unknown[]): unknown {
     return this.renderer.render(...args);
   },
-  get renderer(): Renderer {
-    return renderer.call(this as unknown as RenderingClassHost);
-  },
   setupRendererBang,
 };
+Object.defineProperty(ClassMethods, "renderer", {
+  configurable: true,
+  enumerable: true,
+  get: renderer,
+});
 
 export const Rendering = {
   ClassMethods,

@@ -1643,26 +1643,6 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
  * @noRailsEquivalent PERMANENT
  */
 function _includeIntoIncluders(mod: object, other: object): void {
-  const walking = _walkingIncluders;
-  _walkingIncluders = true;
-  try {
-    _includeModulesAt(mod, other);
-  } finally {
-    _walkingIncluders = walking;
-  }
-}
-
-/**
- * Set while `_includeIntoIncluders` runs, so a nested module is attached with
- * no hook and no `append_features`, as `include_modules_at`
- * (vendor/ruby/v3.3.11/class.c:1253) attaches it.
- *
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-let _walkingIncluders = false;
-
-function _includeModulesAt(mod: object, other: object): void {
   const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   for (const proto of _reopenableIncluders(mod)) {
     const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
@@ -1708,54 +1688,6 @@ function _includeModulesAt(mod: object, other: object): void {
 }
 
 /**
- * Mirrors: Ruby's Module#remove_method — vendor/ruby/v3.3.11/vm_method.c:1728
- * `rb_mod_remove_method`, on a plain-object or class module. On a
- * {@link reopenable} module `mid` also leaves every live includer whose own
- * `mid` is still the module's copy, and the method that copy displaced, a
- * lower module's or a prepender's own, is restored, as Ruby's includers share
- * the module's method table (`rb_include_module`, vendor/ruby/v3.3.11/class.c:1179).
- *
- * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
- */
-export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): M {
-  const table = (typeof mod === "function" ? (mod as AnyClass).prototype : mod) as Record<
-    string,
-    unknown
-  >;
-  for (const mid of mids) {
-    const removed = Object.getOwnPropertyDescriptor(table, mid);
-    if (removed === undefined) {
-      throw new NameError(`method '${mid}' not defined in ${rbModName(mod) ?? "#<Module>"}`, mid);
-    }
-    rbClearMethodCache();
-    delete table[mid];
-    for (const proto of _reopenableIncluders(mod)) {
-      const own = Object.getOwnPropertyDescriptor(proto, mid);
-      if (
-        own === undefined ||
-        own.value !== removed.value ||
-        own.get !== removed.get ||
-        own.set !== removed.set
-      ) {
-        continue;
-      }
-      const slot =
-        typeof removed.value === "function"
-          ? superSlotFor(removed.value as AnyFunction, mid).slot
-          : undefined;
-      const below =
-        slot !== undefined && Object.hasOwn(proto, slot) ? Reflect.get(proto, slot) : undefined;
-      if (typeof below === "function") {
-        Object.defineProperty(proto, mid, { value: below, writable: true, configurable: true });
-      } else {
-        delete (proto as Record<string, unknown>)[mid];
-      }
-    }
-  }
-  return mod;
-}
-
-/**
  * Mirrors: Ruby's Module#append_features — vendor/ruby/v3.3.11/eval.c:1110
  * `rb_mod_append_features`, the step `include` runs before `included`, which a
  * module overriding `append_features` (`ActiveSupport::Concern`) calls as
@@ -1779,9 +1711,7 @@ export function rbModAppendFeatures(
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (isModuleMethodTablePresent(klass, nested)) continue;
-      if (_walkingIncluders) rbModAppendFeatures(klass, nested);
-      else include(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModAppendFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);
@@ -2576,9 +2506,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   if (mod instanceof Module) return Module.prototype.prependFeatures.call(mod, klass);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (isModuleMethodTablePresent(klass, nested)) continue;
-      if (_walkingIncluders) rbModPrependFeatures(klass, nested);
-      else prepend(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModPrependFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);

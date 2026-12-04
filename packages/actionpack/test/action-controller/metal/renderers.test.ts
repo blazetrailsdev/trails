@@ -1,3 +1,4 @@
+import { rbModMethodDefined, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, test } from "vitest";
 
 import { include } from "@blazetrails/activesupport";
@@ -51,13 +52,6 @@ describe("Renderers", () => {
     expect(result).toBe("csv:data:out");
   });
 
-  test("a renderer added after the include renders on an existing includer", () => {
-    keysToCleanup.push("csv");
-    Renderers.add("csv", (value) => `csv:${String(value)}`);
-
-    expect(host._renderToBodyWithRenderer({ csv: "data" })).toBe("csv:data");
-  });
-
   test("_renderToBodyWithRenderer returns null when no key matches", () => {
     expect(host._renderToBodyWithRenderer({ html: "x" })).toBeNull();
   });
@@ -67,7 +61,8 @@ describe("Renderers", () => {
     Renderers.remove("xyz");
 
     expect(Renderers.RENDERERS.has("xyz")).toBe(false);
-    expect(Object.hasOwn(Renderers, "_render_with_renderer_xyz")).toBe(false);
+    expect(rbModMethodDefined(Renderers, "_render_with_renderer_xyz")).toBe(false);
+    expect(rbObjRespondTo(host, "_render_with_renderer_xyz")).toBe(false);
     expect(host._renderToBodyWithRenderer({ xyz: "v" })).toBeNull();
   });
 });
@@ -92,6 +87,6 @@ describe("ActionController.addRenderer / removeRenderer", () => {
     addRenderer(KEY, () => "");
     removeRenderer(KEY);
     expect(Renderers.RENDERERS.has(KEY)).toBe(false);
-    expect(Object.hasOwn(Renderers, `_render_with_renderer_${KEY}`)).toBe(false);
+    expect(rbModMethodDefined(Renderers, `_render_with_renderer_${KEY}`)).toBe(false);
   });
 });

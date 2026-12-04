@@ -1,4 +1,5 @@
-import { include, rbModRemoveMethod } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbModMethodDefined, rbModRemoveMethod } from "@blazetrails/ruby-compat/object";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { describe, expect, it } from "vitest";
@@ -38,7 +39,7 @@ describe("TestCollector", () => {
       collector.js();
       assertRespondTo(collector, "js");
     } finally {
-      if (!Object.hasOwn(Collector, "js")) {
+      if (!rbModMethodDefined(Collector, "js")) {
         Collector.generateMethodForMime(":js");
       }
     }

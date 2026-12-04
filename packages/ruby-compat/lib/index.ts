@@ -139,6 +139,7 @@ export {
   type ConstantTable,
   type TopLevelConstants,
   rbModUndefMethod,
+  rbModRemoveMethod,
 } from "./object.js";
 export {
   Hash,
@@ -295,7 +296,6 @@ export {
   prepend,
   rbCallSuper,
   rbModAppendFeatures,
-  rbModRemoveMethod,
   included,
   inherited,
   prepended,
