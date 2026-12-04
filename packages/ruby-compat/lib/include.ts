@@ -1711,7 +1711,7 @@ export function rbModAppendFeatures(
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (!isModuleMethodTablePresent(klass, nested)) include(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModAppendFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);
@@ -2506,7 +2506,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   if (mod instanceof Module) return Module.prototype.prependFeatures.call(mod, klass);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (!isModuleMethodTablePresent(klass, nested)) prepend(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModPrependFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);
