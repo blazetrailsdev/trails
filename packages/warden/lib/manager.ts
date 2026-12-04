@@ -10,6 +10,7 @@ import { Config } from "./config.js";
 import { Hooks } from "./hooks.js";
 import { Warden } from "./namespaces.js";
 import { Proxy } from "./proxy.js";
+import { SessionSerializer } from "./session-serializer.js";
 
 type Options = Record<string, unknown>;
 type RackApp = unknown;
@@ -66,7 +67,7 @@ export class Manager {
   ): string {
     if (typeof scope === "function") [scope, block] = [null, scope];
     const methodName = scope == null ? "serialize" : `${scope}_serialize`;
-    return rbModDefineMethod(Warden.SessionSerializer!, methodName, block!);
+    return rbModDefineMethod(SessionSerializer, methodName, block!);
   }
 
   static serializeFromSession(
@@ -76,11 +77,11 @@ export class Manager {
     if (typeof scope === "function") [scope, block] = [null, scope];
     const methodName = scope == null ? "deserialize" : `${scope}_deserialize`;
 
-    if (rbModMethodDefined(Warden.SessionSerializer!, methodName)) {
-      delete (Warden.SessionSerializer!.prototype as unknown as Options)[methodName];
+    if (rbModMethodDefined(SessionSerializer, methodName)) {
+      delete (SessionSerializer.prototype as unknown as Options)[methodName];
     }
 
-    return rbModDefineMethod(Warden.SessionSerializer!, methodName, block!);
+    return rbModDefineMethod(SessionSerializer, methodName, block!);
   }
 
   /** @internal */
@@ -137,7 +138,10 @@ export class Manager {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm isArray — PERMANENT
+   */
   private async callFailureApp(
     env: Record<string, unknown>,
     options: Options = {},

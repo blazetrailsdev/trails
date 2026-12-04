@@ -10,6 +10,7 @@ import { Common, type CommonHost } from "./mixins/common.js";
 import { Warden } from "./namespaces.js";
 import { SessionSerializer } from "./session-serializer.js";
 import { Strategies } from "./strategies.js";
+import { NotAuthenticated } from "./warden.js";
 import type { Base } from "./strategies/base.js";
 
 type Options = Record<string, unknown>;
@@ -41,12 +42,6 @@ export class Proxy {
   /** @internal */
   declare private _customFailure: boolean;
 
-  constructor(env: Record<string, unknown>, manager: Manager) {
-    [this.env, this._users, this.winningStrategies, this._locked] = [env, {}, {}, false];
-    [this.manager, this.config] = [manager, rbObjDup(manager.config)];
-    this._strategies = new Hash((h, k) => hashAset(h, k, {}));
-  }
-
   headers(...args: [Record<string, string>?]): Record<string, string> {
     return this.winningStrategy!.headers(...args);
   }
@@ -63,6 +58,12 @@ export class Proxy {
     return this.config.defaultStrategies(...args);
   }
 
+  constructor(env: Record<string, unknown>, manager: Manager) {
+    [this.env, this._users, this.winningStrategies, this._locked] = [env, {}, {}, false];
+    [this.manager, this.config] = [manager, rbObjDup(manager.config)];
+    this._strategies = new Hash((h, k) => hashAset(h, k, {}));
+  }
+
   onRequest(): void {
     this.manager._runCallbacks("onRequest", this);
   }
@@ -77,7 +78,7 @@ export class Proxy {
   }
 
   sessionSerializer(): SessionSerializer {
-    return (this._sessionSerializer ??= new Warden.SessionSerializer!(this.env));
+    return (this._sessionSerializer ??= new SessionSerializer(this.env));
   }
 
   clearStrategiesCacheBang(...args: unknown[]): void {
@@ -130,7 +131,7 @@ export class Proxy {
     const scope = opts.scope as string;
 
     opts = {
-      ...((hashAref(this.config.get("scopeDefaults") as object, scope) ?? {}) as Options),
+      ...(((this.config.get("scopeDefaults") as Record<string, unknown>)[scope] ?? {}) as Options),
       ...opts,
     };
     if (opts.event == null || opts.event === false) opts.event = "setUser";
@@ -182,10 +183,15 @@ export class Proxy {
 
   session(scope: unknown = this.config.defaultScope): Record<string, unknown> {
     if (!this.isAuthenticated(scope)) {
-      throw new Warden.NotAuthenticated!(`${rbInspect(scope)} user is not logged in`);
+      throw new NotAuthenticated(`${rbInspect(scope)} user is not logged in`);
     }
     const rawSession = this.rawSession() as Record<string, unknown>;
-    return (rawSession[`warden.user.${scope}.session`] ??= {}) as Record<string, unknown>;
+    const key = `warden.user.${scope}.session`;
+    const value = rawSession[key];
+    return (value != null && value !== false ? value : (rawSession[key] = {})) as Record<
+      string,
+      unknown
+    >;
   }
 
   /** @missingRailsName users — PERMANENT */
@@ -269,7 +275,7 @@ export class Proxy {
       opts.scope != null && opts.scope !== false ? opts.scope : this.config.defaultScope
     ) as string;
     opts = {
-      ...((hashAref(this.config.get("scopeDefaults") as object, scope) ?? {}) as Options),
+      ...(((this.config.get("scopeDefaults") as Record<string, unknown>)[scope] ?? {}) as Options),
       ...opts,
     };
     return [scope, opts];
@@ -284,8 +290,8 @@ export class Proxy {
 
     let strategies: unknown[] | null = null;
     if (args.length === 0) {
-      const defaults = this.config.get("defaultStrategies") as object;
-      strategies = (hashAref(defaults, scope) ?? hashAref(defaults, "_all")) as unknown[] | null;
+      const defaults = this.config.get("defaultStrategies") as Record<string, unknown[]>;
+      strategies = defaults[scope] ?? defaults["_all"] ?? null;
     }
 
     for (const name of strategies ?? args) {

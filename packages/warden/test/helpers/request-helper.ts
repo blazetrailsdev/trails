@@ -20,12 +20,17 @@ export function envWithParams(
 }
 
 export function setupRack(app: App | null = null, opts: Record<string, unknown> = {}, block?: App) {
-  if (block) app ??= block;
+  if (block && (app == null || (app as unknown) === false)) app = block;
 
-  opts.failureApp ??= failureApp();
-  opts.defaultStrategies ??= ["password"];
-  opts.defaultSerializers ??= ["session"];
-  const blk = opts.configurator ?? (() => {});
+  if (opts.failureApp == null || opts.failureApp === false) opts.failureApp = failureApp();
+  if (opts.defaultStrategies == null || opts.defaultStrategies === false) {
+    opts.defaultStrategies = ["password"];
+  }
+  if (opts.defaultSerializers == null || opts.defaultSerializers === false) {
+    opts.defaultSerializers = ["session"];
+  }
+  const blk =
+    opts.configurator != null && opts.configurator !== false ? opts.configurator : () => {};
 
   return new Builder(null, {}, (builder) => {
     if (!opts.nilSession) builder.use(opts.session ?? Session);
