@@ -30,10 +30,6 @@ const BRACKETS: Readonly<Record<string, string>> = { "]": "[", ")": "(", "}": "{
 
 const WORD_PATTERN = "\\p{L}\\p{M}\\p{Nd}\\p{Pc}";
 
-function count(s: string, sub: string): number {
-  return s.split(sub).length - 1;
-}
-
 export function autoLink(
   this: View,
   text: string | SafeBuffer | null | undefined,
@@ -68,9 +64,9 @@ export function autoLink(
   }
   if (!("link" in options)) options.link = "all";
   if (!("html" in options)) options.html = {};
-  const sanitize_ = options.sanitize !== false;
+  const sanitize = options.sanitize !== false;
   const sanitizeOptions = options.sanitizeOptions ?? {};
-  text = String(conditionalSanitize.call(this, text, sanitize_, sanitizeOptions));
+  text = String(conditionalSanitize.call(this, text, sanitize, sanitizeOptions));
   switch (String(options.link)) {
     case "all":
       return conditionalHtmlSafe(
@@ -81,17 +77,17 @@ export function autoLink(
           {},
           block,
         ),
-        sanitize_,
+        sanitize,
       );
     case "email-addresses":
       return conditionalHtmlSafe(
         autoLinkEmailAddresses.call(this, text, options.html!, {}, block),
-        sanitize_,
+        sanitize,
       );
     case "urls":
       return conditionalHtmlSafe(
         autoLinkUrls.call(this, text, options.html!, options, block),
-        sanitize_,
+        sanitize,
       );
   }
   return undefined;
@@ -106,45 +102,48 @@ function autoLinkUrls(
   block?: LinkBlock,
 ): string {
   const linkAttributes = htmlOptions;
-  return text.replace(AUTO_LINK_RE, (match: string, scheme: string | undefined, offset: number) => {
-    let href = match;
-    const punctuation: string[] = [];
-    let trailingGt = "";
+  return text.replace(
+    AUTO_LINK_RE,
+    (match: string, scheme: string | undefined, offset: number, string: string) => {
+      let href = match;
+      const punctuation: string[] = [];
+      let trailingGt = "";
 
-    if (isAutoLinked(text.slice(0, offset), text.slice(offset + match.length))) {
-      return href;
-    } else {
-      const trailing = new RegExp(`[^${WORD_PATTERN}/\\-=;]$`, "u");
-      let m: RegExpMatchArray | null;
-      while ((m = href.match(trailing))) {
-        href = href.slice(0, -m[0].length);
-        punctuation.push(m[0]);
-        const opening = BRACKETS[punctuation.at(-1)!];
-        if (opening && count(href, opening) > count(href, punctuation.at(-1)!)) {
-          href += punctuation.pop();
-          break;
+      if (isAutoLinked(string.slice(0, offset), string.slice(offset + match.length))) {
+        return href;
+      } else {
+        const trailing = new RegExp(`[^${WORD_PATTERN}/\\-=;]$`, "u");
+        let m: RegExpMatchArray | null;
+        while ((m = href.match(trailing))) {
+          href = href.slice(0, -m[0].length);
+          punctuation.push(m[0]);
+          const opening = BRACKETS[punctuation.at(-1)!];
+          if (opening && href.split(opening).length > href.split(punctuation.at(-1)!).length) {
+            href += punctuation.pop();
+            break;
+          }
         }
-      }
 
-      if (href.endsWith("&gt;")) {
-        href = href.slice(0, -4);
-        trailingGt = "&gt;";
-      }
+        if (href.endsWith("&gt;")) {
+          href = href.slice(0, -4);
+          trailingGt = "&gt;";
+        }
 
-      let linkText: unknown = block ? block(href) : href;
-      if (scheme == null) href = "http://" + href;
+        let linkText: unknown = block ? block(href) : href;
+        if (scheme == null) href = "http://" + href;
 
-      if (options.sanitize !== false) {
-        linkText = sanitize.call(this, linkText as string);
-        href = String(sanitize.call(this, href));
+        if (options.sanitize !== false) {
+          linkText = sanitize.call(this, linkText as string);
+          href = String(sanitize.call(this, href));
+        }
+        return contentTag
+          .call(this, "a", linkText, { ...linkAttributes, href }, !!options.sanitize)
+          .plus(punctuation.reverse().join(""))
+          .plus(htmlSafe(trailingGt))
+          .toString();
       }
-      return contentTag
-        .call(this, "a", linkText, { ...linkAttributes, href }, !!options.sanitize)
-        .plus(punctuation.reverse().join(""))
-        .plus(htmlSafe(trailingGt))
-        .toString();
-    }
-  });
+    },
+  );
 }
 
 /** @internal */
@@ -155,19 +154,19 @@ function autoLinkEmailAddresses(
   options: AutoLinkOptions = {},
   block?: LinkBlock,
 ): string {
-  return text.replace(AUTO_EMAIL_RE, (match: string, offset: number) => {
-    let text_: string = match;
+  return text.replace(AUTO_EMAIL_RE, (match: string, offset: number, string: string) => {
+    let text: string = match;
 
-    if (isAutoLinked(text.slice(0, offset), text.slice(offset + match.length))) {
-      return htmlSafe(text_).toString();
+    if (isAutoLinked(string.slice(0, offset), string.slice(offset + match.length))) {
+      return htmlSafe(text).toString();
     } else {
-      let displayText: unknown = block ? block(text_) : text_;
+      let displayText: unknown = block ? block(text) : text;
 
       if (options.sanitize !== false) {
-        text_ = String(sanitize.call(this, text_));
-        if (text_ !== String(displayText)) displayText = sanitize.call(this, displayText as string);
+        text = String(sanitize.call(this, text));
+        if (text !== String(displayText)) displayText = sanitize.call(this, displayText as string);
       }
-      return String(mailTo.call(this, text_, displayText, htmlOptions));
+      return String(mailTo.call(this, text, displayText, htmlOptions));
     }
   });
 }
