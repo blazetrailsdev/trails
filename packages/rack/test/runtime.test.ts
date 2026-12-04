@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { it, expect } from "vitest";
 import { Runtime } from "../lib/runtime.js";
 import { MockRequest } from "../lib/mock-request.js";
@@ -8,7 +9,7 @@ it("sets x-runtime is none is set", async () => {
   const app = async () => [200, { "content-type": "text/plain" }, "Hello, World!"] as any;
   const runtime = new Runtime(app);
   const [, headers] = await runtime.call(request());
-  expect(headers["x-runtime"]).toMatch(/[\d.]+/);
+  expect(hashAref(headers, "x-runtime")).toMatch(/[\d.]+/);
 });
 
 it("doesn't set the x-runtime if it is already set", async () => {
@@ -16,14 +17,14 @@ it("doesn't set the x-runtime if it is already set", async () => {
     [200, { "content-type": "text/plain", "x-runtime": "foobar" }, "Hello, World!"] as any;
   const runtime = new Runtime(app);
   const [, headers] = await runtime.call(request());
-  expect(headers["x-runtime"]).toBe("foobar");
+  expect(hashAref(headers, "x-runtime")).toBe("foobar");
 });
 
 it("allow a suffix to be set", async () => {
   const app = async () => [200, { "content-type": "text/plain" }, "Hello, World!"] as any;
   const runtime = new Runtime(app, "Test");
   const [, headers] = await runtime.call(request());
-  expect(headers["x-runtime-test"]).toMatch(/[\d.]+/);
+  expect(hashAref(headers, "x-runtime-test")).toMatch(/[\d.]+/);
 });
 
 it("allow multiple timers to be set", async () => {
@@ -38,9 +39,9 @@ it("allow multiple timers to be set", async () => {
   }
   const outer = new Runtime(app, "All");
   const [, headers] = await outer.call(request());
-  expect(headers["x-runtime-app"]).toMatch(/[\d.]+/);
-  expect(headers["x-runtime-all"]).toMatch(/[\d.]+/);
-  expect(parseFloat(String(headers["x-runtime-all"]))).toBeGreaterThan(
-    parseFloat(String(headers["x-runtime-app"])),
+  expect(hashAref(headers, "x-runtime-app")).toMatch(/[\d.]+/);
+  expect(hashAref(headers, "x-runtime-all")).toMatch(/[\d.]+/);
+  expect(parseFloat(String(hashAref(headers, "x-runtime-all")))).toBeGreaterThan(
+    parseFloat(String(hashAref(headers, "x-runtime-app"))),
   );
 });

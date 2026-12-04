@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import {
   Notifications,
@@ -81,11 +82,11 @@ export class ServerTiming {
       headerInfo.push(`${name};dur=${duration.toFixed(2)}`);
     }
 
-    const existing = headers[SERVER_TIMING] as string | string[];
+    const existing = hashAref(headers, SERVER_TIMING) as string | string[];
     if (isPresent(existing)) {
       headerInfo.unshift(existing);
     }
-    headers[SERVER_TIMING] = headerInfo.flat(Infinity).join(", ");
+    hashAset(headers, SERVER_TIMING, headerInfo.flat(Infinity).join(", "));
 
     return response!;
   }

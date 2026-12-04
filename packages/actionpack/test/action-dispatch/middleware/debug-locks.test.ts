@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Dependencies, type ShareLockThreadInfo } from "@blazetrails/activesupport";
@@ -52,7 +53,7 @@ describe("DebugLocks", () => {
     const mw = new DebugLocks(passthrough);
     const res = await mw.call({ REQUEST_METHOD: "GET", PATH_INFO: "/trails/locks" });
     expect(res[0]).toBe(200);
-    expect(res[1]["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(hashAref(res[1], "content-type")).toBe("text/plain; charset=utf-8");
     const body = [...(res[2] as Iterable<string>)].join("");
     expect(body).toContain("Thread 0 [0x1a sleep]  Exclusive");
     expect(body).toContain("Thread 1 [0x2b run]  Sharing x2");
@@ -63,7 +64,7 @@ describe("DebugLocks", () => {
     const mw = new DebugLocks(passthrough);
     const res = await mw.call({ REQUEST_METHOD: "GET", PATH_INFO: "/trails/locks/" });
     expect(res[0]).toBe(200);
-    expect(res[1]["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(hashAref(res[1], "content-type")).toBe("text/plain; charset=utf-8");
   });
 
   it("reports blockers for a start_exclusive sleeper", async () => {
@@ -83,7 +84,7 @@ describe("DebugLocks", () => {
     const mw = new DebugLocks(passthrough, "/admin/locks");
     const res = await mw.call({ REQUEST_METHOD: "GET", PATH_INFO: "/admin/locks" });
     expect(res[0]).toBe(200);
-    expect(res[1]["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(hashAref(res[1], "content-type")).toBe("text/plain; charset=utf-8");
   });
 
   it("blocks a start_sharing sleeper when blocker holds exclusive", async () => {
@@ -145,7 +146,7 @@ describe("DebugLocks", () => {
         REQUEST_METHOD: "GET",
         PATH_INFO: "/trails/locks",
       });
-      expect(res[1]["content-type"]).toBe("text/plain; charset=iso-8859-1");
+      expect(hashAref(res[1], "content-type")).toBe("text/plain; charset=iso-8859-1");
     } finally {
       Response.defaultCharset = prior;
     }

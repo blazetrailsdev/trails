@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
 import { describe, expect, it } from "vitest";
@@ -53,7 +54,7 @@ describe("CookieStore in a real stack", () => {
     const first = await app(env());
     expect(await read(first[2])).toBe("0");
 
-    const setCookie = String(first[1]["set-cookie"] ?? "");
+    const setCookie = String(hashAref(first[1], "set-cookie") ?? "");
     expect(setCookie).toContain("_session=");
 
     const second = await app(env(setCookie.split(";")[0]));

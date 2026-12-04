@@ -591,12 +591,12 @@ export class Response {
   declare parameterFilteredLocation: () => string;
 
   /** @missingRailsName status — PERMANENT */
-  toA(): [number, Record<string, string>, unknown] {
+  toA(): [number, Headers, unknown] {
     this.commitBang();
-    return this.rackResponse(this._status, this._headers.toH() as Record<string, string>);
+    return this.rackResponse(this._status, this._headers.toHash() as Headers);
   }
 
-  prepareBang(): [number, Record<string, string>, unknown] {
+  prepareBang(): [number, Headers, unknown] {
     return this.toA();
   }
 
@@ -753,10 +753,7 @@ export class Response {
   }
 
   /** @internal */
-  rackResponse(
-    status: number,
-    headers: Record<string, string>,
-  ): [number, Record<string, string>, unknown] {
+  rackResponse(status: number, headers: Headers): [number, Headers, unknown] {
     if ((NO_CONTENT_CODES as readonly number[]).includes(status)) return [status, headers, []];
     return [status, headers, new RackBody(this)];
   }

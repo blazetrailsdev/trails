@@ -1,3 +1,5 @@
+import { hashAref, hashAset, hashDelete, hasKey } from "@blazetrails/ruby-compat/hash";
+import type { RackHeaders } from "./index.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { GzipWriter } from "@blazetrails/ruby-compat/zlib-adapter";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -15,12 +17,7 @@ import { Rack } from "./namespaces.js";
 
 export interface DeflaterOptions {
   include?: string[];
-  if?: (
-    env: Record<string, any>,
-    status: number,
-    headers: Record<string, any>,
-    body: any,
-  ) => boolean;
+  if?: (env: Record<string, any>, status: number, headers: RackHeaders, body: any) => boolean;
   sync?: boolean | null;
 }
 
@@ -28,12 +25,7 @@ export class Deflater {
   private app: any;
   private compressibleTypes: string[] | null;
   private condition:
-    | ((
-        env: Record<string, any>,
-        status: number,
-        headers: Record<string, any>,
-        body: any,
-      ) => boolean)
+    | ((env: Record<string, any>, status: number, headers: RackHeaders, body: any) => boolean)
     | null;
   private sync: boolean | null;
 
@@ -47,7 +39,7 @@ export class Deflater {
   async call(env: Record<string, any>): Promise<[number, Record<string, any>, any]> {
     const response = (await (rbProcCall(this.app, env) as ReturnType<typeof this.app>)) as [
       number,
-      Record<string, any>,
+      RackHeaders,
       any,
     ];
     const [status, headers, body] = response;
@@ -60,18 +52,18 @@ export class Deflater {
 
     const encoding = Utils.selectBestEncoding(["gzip", "identity"], request.acceptEncoding);
 
-    const varyHeader = String(headers["vary"] ?? "");
+    const varyHeader = String(hashAref(headers, "vary") ?? "");
     const vary = varyHeader === "" ? [] : varyHeader.split(",").map((v) => v.trim());
     if (!vary.includes("*") && !vary.some((v) => v.toLowerCase() === "accept-encoding")) {
       vary.push("Accept-Encoding");
-      headers["vary"] = vary.join(",");
+      hashAset(headers, "vary", vary.join(","));
     }
 
     switch (encoding) {
       case "gzip": {
-        headers["content-encoding"] = "gzip";
-        delete headers[CONTENT_LENGTH];
-        let mtime = headers["last-modified"];
+        hashAset(headers, "content-encoding", "gzip");
+        hashDelete(headers, CONTENT_LENGTH);
+        let mtime = hashAref(headers, "last-modified") as any;
         if (mtime) mtime = Time.httpdate(mtime).toI();
         response[2] = new GzipStream(body, mtime, this.sync);
         return response;
@@ -95,13 +87,14 @@ export class Deflater {
   private shouldDeflate(
     env: Record<string, any>,
     status: number,
-    headers: Record<string, any>,
+    headers: RackHeaders,
     body: any,
   ): boolean {
     if (
       Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status) ||
-      /\bno-transform\b/.test(String(headers[CACHE_CONTROL] ?? "")) ||
-      (headers["content-encoding"] != null && !/\bidentity\b/.test(headers["content-encoding"]))
+      /\bno-transform\b/.test(String(hashAref(headers, CACHE_CONTROL) ?? "")) ||
+      (hashAref(headers, "content-encoding") != null &&
+        !/\bidentity\b/.test(hashAref(headers, "content-encoding") as string))
     ) {
       return false;
     }
@@ -109,14 +102,14 @@ export class Deflater {
     if (
       this.compressibleTypes &&
       !(
-        Object.hasOwn(headers, CONTENT_TYPE) &&
-        this.compressibleTypes.includes(/[^;]*/.exec(headers[CONTENT_TYPE])![0])
+        hasKey(headers, CONTENT_TYPE) &&
+        this.compressibleTypes.includes(/[^;]*/.exec(hashAref(headers, CONTENT_TYPE) as string)![0])
       )
     ) {
       return false;
     }
     if (this.condition && !this.condition.call(undefined, env, status, headers, body)) return false;
-    if (headers[CONTENT_LENGTH] === "0") return false;
+    if (hashAref(headers, CONTENT_LENGTH) === "0") return false;
     return true;
   }
 }

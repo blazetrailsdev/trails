@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { RACK_SESSION, RACK_SESSION_OPTIONS, Raw } from "@blazetrails/rack";
 import { StringIO } from "@blazetrails/ruby-compat";
@@ -182,7 +183,7 @@ describe("Rack::Session::Abstract::Persisted#call", () => {
 
     expect(status).toBe(200);
     expect(store.written).toEqual([["sid", { counter: 2 }]]);
-    expect(String(headers["set-cookie"])).toMatch(/rack\.session=sid/);
+    expect(String(hashAref(headers, "set-cookie"))).toMatch(/rack\.session=sid/);
   });
 
   it("merges the options through to_hash, the way cookie.merge! converts", async () => {

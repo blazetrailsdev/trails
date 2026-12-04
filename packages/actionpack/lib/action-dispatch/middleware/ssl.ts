@@ -1,7 +1,7 @@
 import type { RackEnv, RackHeaders, RackResponse } from "@blazetrails/rack";
 import { CONTENT_TYPE, RELEASE, SET_COOKIE } from "@blazetrails/rack";
 import { Gem } from "@blazetrails/ruby-compat/gem";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { fetch, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { LOCATION, STRICT_TRANSPORT_SECURITY } from "../constants.js";
@@ -87,7 +87,9 @@ export class SSL {
 
   /** @internal */
   private setHstsHeaderBang(headers: RackHeaders): void {
-    headers[STRICT_TRANSPORT_SECURITY] ??= this.hstsHeader;
+    if (hashAref(headers, STRICT_TRANSPORT_SECURITY) == null) {
+      hashAset(headers, STRICT_TRANSPORT_SECURITY, this.hstsHeader);
+    }
   }
 
   /** @internal */
@@ -114,28 +116,36 @@ export class SSL {
 
   /** @internal */
   private flagCookiesAsSecureBang(headers: RackHeaders): void {
-    let cookies = headers[SET_COOKIE] as string | string[] | undefined;
+    let cookies = hashAref(headers, SET_COOKIE) as string | string[] | null;
     if (cookies == null) return;
 
     if (new Gem.Version(RELEASE).compare(new Gem.Version("3"))! < 0) {
       cookies = (cookies as string).split("\n");
-      headers[SET_COOKIE] = cookies
-        .map((cookie) => {
+      hashAset(
+        headers,
+        SET_COOKIE,
+        cookies
+          .map((cookie) => {
+            if (!/;\s*secure\s*(;|$)/i.test(cookie)) {
+              return `${cookie}; secure`;
+            } else {
+              return cookie;
+            }
+          })
+          .join("\n"),
+      );
+    } else {
+      hashAset(
+        headers,
+        SET_COOKIE,
+        [cookies].flat().map((cookie) => {
           if (!/;\s*secure\s*(;|$)/i.test(cookie)) {
             return `${cookie}; secure`;
           } else {
             return cookie;
           }
-        })
-        .join("\n");
-    } else {
-      headers[SET_COOKIE] = [cookies].flat().map((cookie) => {
-        if (!/;\s*secure\s*(;|$)/i.test(cookie)) {
-          return `${cookie}; secure`;
-        } else {
-          return cookie;
-        }
-      });
+        }),
+      );
     }
   }
 

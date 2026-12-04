@@ -1,6 +1,6 @@
 import type { RackHeaders } from "./index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Hash, hashDelete, eachPair } from "@blazetrails/ruby-compat/hash";
+import { Hash, eachPair, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbFSend, toS } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
@@ -201,7 +201,6 @@ export abstract class Helpers {
     this.setHeader(ETAG, value);
   }
 
-  /** @internal */
   bufferedBodyBang(): boolean {
     if (this._buffered === null) {
       if (Array.isArray(this._body)) {
@@ -228,7 +227,6 @@ export abstract class Helpers {
     return this._buffered;
   }
 
-  /** @internal */
   append(chunk: string | Uint8Array): string | Uint8Array {
     this._body.push(chunk);
     if (this.length !== null) {
@@ -247,7 +245,7 @@ export class Response {
   }
 
   status: number;
-  headers: Record<string, RackHeaders[string]>;
+  headers: Record<string, string | string[]>;
   protected _body: any;
   length: number | null;
   private _buffered: boolean | null;

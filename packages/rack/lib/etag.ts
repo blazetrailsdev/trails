@@ -1,3 +1,4 @@
+import { hashAref, hashAset, hasKey } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { ETAG, CACHE_CONTROL } from "./constants.js";
 import { Digest } from "@blazetrails/ruby-compat/digest";
@@ -33,16 +34,16 @@ export class ETag {
     if (this.etagStatus(status) && rbObjRespondTo(body, "toAry") && !this.skipCaching(headers)) {
       body = rbCheckArrayType(body) as Array<string | Uint8Array>;
       digest = this.digestBody(body);
-      if (digest) headers[ETAG] = `W/"${digest}"`;
+      if (digest) hashAset(headers, ETAG, `W/"${digest}"`);
 
       response[2] = body;
     }
 
-    if (!headers[CACHE_CONTROL]) {
+    if (!hashAref(headers, CACHE_CONTROL)) {
       if (digest) {
-        if (this.cacheControl) headers[CACHE_CONTROL] = this.cacheControl;
+        if (this.cacheControl) hashAset(headers, CACHE_CONTROL, this.cacheControl);
       } else {
-        if (this.noCacheControl) headers[CACHE_CONTROL] = this.noCacheControl;
+        if (this.noCacheControl) hashAset(headers, CACHE_CONTROL, this.noCacheControl);
       }
     }
 
@@ -56,7 +57,7 @@ export class ETag {
 
   /** @internal */
   private skipCaching(headers: RackHeaders): boolean {
-    return ETAG in headers || "last-modified" in headers;
+    return hasKey(headers, ETAG) || hasKey(headers, "last-modified");
   }
 
   /** @internal */
