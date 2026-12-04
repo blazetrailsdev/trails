@@ -5,6 +5,7 @@ import {
   type BodyHashRecord,
   type BodyPin,
   loadManifestAt,
+  manifestFile,
 } from "../../lib/api-compare/body-pins.js";
 import {
   type LedgerRow,
@@ -581,22 +582,31 @@ describe("loadManifestAt", () => {
       digest: "d",
     });
     const blobs: Record<string, BodyPin[]> = {
-      "rev:pins/b.json": [pin("b", "y")],
-      "rev:pins/a.json": [pin("a", "z"), pin("a", "x")],
+      "rev:packages/b/parity/body-pins.json": [pin("b", "y")],
+      "rev:packages/a/parity/body-pins.json": [pin("a", "z"), pin("a", "x")],
     };
     const git = async (args: string[]): Promise<string | null> => {
-      if (args[0] === "ls-tree") return "pins/b.json\npins/a.json\n";
+      if (args[0] === "ls-tree") {
+        expect(args).toEqual(["ls-tree", "-r", "--name-only", "rev", "--", "packages/"]);
+        return "packages/b/parity/body-pins.json\npackages/b/src/x.json\npackages/a/parity/body-pins.json\n";
+      }
       const blob = blobs[args[1]];
       return blob ? JSON.stringify(blob) : null;
     };
-    expect(await loadManifestAt(git, "rev", "pins")).toEqual([
-      pin("a", "x"),
-      pin("a", "z"),
-      pin("b", "y"),
-    ]);
+    expect(await loadManifestAt(git, "rev")).toEqual([pin("a", "x"), pin("a", "z"), pin("b", "y")]);
   });
 
   it("answers no pins where the revision has no shards", async () => {
-    expect(await loadManifestAt(async () => null, "rev", "pins")).toEqual([]);
+    expect(await loadManifestAt(async () => null, "rev")).toEqual([]);
+  });
+});
+
+describe("manifestFile", () => {
+  it("shards a namespace into the trails package that ports it", () => {
+    expect(manifestFile("actiondispatch")).toMatch(
+      /packages\/actionpack\/parity\/body-pins\.json$/,
+    );
+    expect(manifestFile("loofah")).toMatch(/packages\/html-sanitizer\/parity\/body-pins\.json$/);
+    expect(manifestFile("rake")).toMatch(/packages\/rake\/parity\/body-pins\.json$/);
   });
 });

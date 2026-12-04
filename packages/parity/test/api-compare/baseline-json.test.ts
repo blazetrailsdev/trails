@@ -3,7 +3,12 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { type BodyPin, comparePinKeys, serializeShard } from "../../lib/api-compare/body-pins.js";
+import {
+  type BodyPin,
+  comparePinKeys,
+  manifestFiles,
+  serializeShard,
+} from "../../lib/api-compare/body-pins.js";
 import { type LedgerRow, LEDGER_DIR, serializeLedger } from "../../lib/api-compare/bump-ledger.js";
 import {
   findEmptyBaselines,
@@ -141,10 +146,11 @@ describe("committed api-compare baselines", () => {
   });
 
   it("body-pins shards are one pin per line, in pin order", async () => {
-    const dir = path.join(HERE, "../../lib/api-compare/body-pins");
-    for (const name of await fs.readdir(dir)) {
-      const text = await fs.readFile(path.join(dir, name), "utf-8");
-      expect(text, name).toBe(serializeShard(JSON.parse(text) as BodyPin[]));
+    const files = manifestFiles();
+    expect(files.length).toBeGreaterThanOrEqual(30);
+    for (const file of files) {
+      const text = await fs.readFile(file, "utf-8");
+      expect(text, file).toBe(serializeShard(JSON.parse(text) as BodyPin[]));
     }
   });
 
