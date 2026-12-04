@@ -76,16 +76,16 @@ class TestTimezone extends BaseTestTimezone {
   }
 }
 
+function assertRaisesAmbiguousTime(time: unknown, block: () => unknown): void {
+  const error = assertRaises(AmbiguousTime, block);
+  expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`);
+}
+
 function strftime(time: unknown, format: string): string {
   if (time instanceof Object && "strftime" in time) {
     return (time as { strftime(format: string): string }).strftime(format);
   }
   return (Timestamp.for(time) as Timestamp).strftime(format);
-}
-
-function assertRaisesAmbiguousTime(time: unknown, block: () => unknown): void {
-  const error = assertRaises(AmbiguousTime, block);
-  expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`);
 }
 
 describe("TCTimezone", () => {
