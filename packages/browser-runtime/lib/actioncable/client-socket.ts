@@ -17,7 +17,7 @@ export type TabFrame =
 
 export const TAB_PORT = "trails.tab_port";
 
-/** @noRailsEquivalent CONVERGEABLE tab-action-cable-transport */
+/** @noRailsEquivalent PERMANENT */
 export class ClientSocket {
   static determineUrl(env: Env): string {
     const scheme = ClientSocket.isSecureRequest(env) ? "wss:" : "ws:";
