@@ -780,7 +780,10 @@ export class CallbackSequence {
     return this.callTemplate!.expand(arg.target, arg.value, block);
   }
 
-  /** @perf 2x — PERMANENT */
+  /**
+   * @perf 2x — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   invokeBefore(arg: Environment): void | Promise<void> {
     if (this.beforeList) return rbCatchFrame(() => this._runFilters(this.beforeList, 0, arg));
     return this._runFilters(this.beforeList, 0, arg);
