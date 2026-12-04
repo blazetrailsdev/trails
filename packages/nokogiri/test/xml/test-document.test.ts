@@ -1043,8 +1043,8 @@ describe("TestDocument", () => {
       const doc = XmlDocument.parse("<root/>");
       extend(doc, m);
 
-      expect(typeof (doc as unknown as { foo: unknown }).foo).toBe("function");
-      expect(typeof (rbObjDup(doc) as unknown as { foo: unknown }).foo).not.toBe("function");
+      expect(doc).toRespondTo("foo");
+      expect(rbObjDup(doc)).not.toRespondTo("foo");
     });
 
     it("clone should copy singleton class", () => {
@@ -1053,8 +1053,8 @@ describe("TestDocument", () => {
       const doc = XmlDocument.parse("<root/>");
       extend(doc, m);
 
-      expect(typeof (doc as unknown as { foo: unknown }).foo).toBe("function");
-      expect(typeof (rbObjClone(doc) as unknown as { foo: unknown }).foo).toBe("function");
+      expect(doc).toRespondTo("foo");
+      expect(rbObjClone(doc)).toRespondTo("foo");
     });
 
     it("document should not have default ns", () => {
