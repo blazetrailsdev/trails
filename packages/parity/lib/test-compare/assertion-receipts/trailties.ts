@@ -288,7 +288,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:  include Authentication\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:39 asserts the Ruby `include` line; the TypeScript include is `include(this, Authentication)` in a static block, after the `declare static` surface line (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
+          "authentication_generator_test.rb:39 asserts the Ruby `include` line; the port asserts the TypeScript include line, `    include(this, Authentication);`, the first statement of the class's static block (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:generators/authentication_generator_test.rb › AuthenticationGeneratorTest › authentication generator with api flag":
@@ -305,7 +305,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:  include Authentication\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:84 asserts the Ruby `include` line; the TypeScript include is `include(this, Authentication)` in a static block, after the `declare static` surface line (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
+          "authentication_generator_test.rb:84 asserts the Ruby `include` line; the port asserts the TypeScript include line, `    include(this, Authentication);`, the first statement of the class's static block (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:generators/benchmark_generator_test.rb › BenchmarkGeneratorTest › generate benchmark":

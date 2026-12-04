@@ -83,13 +83,14 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
     await t.assertFile("app/controllers/application-controller.ts", (content) => {
       const lines = content.split("\n");
       const classIndex = lines.findIndex((line) => line.startsWith("export class "));
-      const [classLine, includesLine] = lines.slice(classIndex, classIndex + 2);
+      const classLine = lines[classIndex];
+      const includesLine = lines[lines.indexOf("  static {", classIndex) + 1];
 
       expect(classLine, "does not affect class definition").toBe(
         "export class ApplicationController extends ActionController.Base {",
       );
       expect(includesLine, "includes module on first line of class definition").toBe(
-        '  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];',
+        "    include(this, Authentication);",
       );
     });
 
@@ -137,13 +138,14 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
     await t.assertFile("app/controllers/application-controller.ts", (content) => {
       const lines = content.split("\n");
       const classIndex = lines.findIndex((line) => line.startsWith("export class "));
-      const [classLine, includesLine] = lines.slice(classIndex, classIndex + 2);
+      const classLine = lines[classIndex];
+      const includesLine = lines[lines.indexOf("  static {", classIndex) + 1];
 
       expect(classLine, "does not affect class definition").toBe(
         "export class ApplicationController extends ActionController.Base {",
       );
       expect(includesLine, "includes module on first line of class definition").toBe(
-        '  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];',
+        "    include(this, Authentication);",
       );
     });
 
