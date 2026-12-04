@@ -2057,3 +2057,52 @@ describe("rbObjRespondTo method cache", () => {
     expect(rbObjRespondTo(ghost, "boo")).toBe(true);
   });
 });
+
+describe("rbFSend reaches what rbObjRespondTo answers", () => {
+  it("dispatches a CLASS_METHOD_TABLE entry on a class", () => {
+    const table = CLASS_METHOD_TABLE as Record<string, (self: unknown, x: string) => string>;
+    table.classProbe = (_self, x) => `probed ${x}`;
+    try {
+      class Klass {}
+      expect(rbObjRespondTo(Klass, "classProbe")).toBe(true);
+      expect(rbFSend(Klass, "classProbe", "x")).toBe("probed x");
+    } finally {
+      delete CLASS_METHOD_TABLE.classProbe;
+    }
+  });
+
+  it("answers an OBJECT_METHOD_TABLE entry on any receiver", () => {
+    expect(rbObjRespondTo(3, "instanceExec")).toBe(true);
+    expect(
+      rbFSend(3, "instanceExec", 2, function (this: number, n: number) {
+        return this + n;
+      }),
+    ).toBe(5);
+  });
+
+  it("sends the core names respond_to? binds on a String and an Array", () => {
+    for (const mid of ["toSym", "toStr", "isEmpty"]) {
+      expect(rbObjRespondTo("posts", mid)).toBe(true);
+      expect(() => rbFSend("posts", mid)).not.toThrow();
+    }
+    expect(rbFSend("posts", "toStr")).toBe("posts");
+    expect(rbFSend([1, 2], "toAry")).toEqual([1, 2]);
+    expect(rbFSend([1, 2], "isEmpty")).toBe(false);
+    expect(rbFSend([1, 2], "isInclude", 2)).toBe(true);
+    expect(rbFSend([1, 2], "get", 1)).toBe(2);
+    expect(rbFSend({ a: 1 }, "eachPair", () => null)).toEqual({ a: 1 });
+  });
+
+  it("answers Integer#odd? and #even? as send dispatches them", () => {
+    expect(rbObjRespondTo(3, "isOdd")).toBe(true);
+    expect(rbFSend(3, "isOdd")).toBe(true);
+    expect(rbObjRespondTo(1.5, "isOdd")).toBe(false);
+  });
+
+  it("dispatches Range#each, which respond_to? answers", () => {
+    const seen: unknown[] = [];
+    expect(rbObjRespondTo(new Range(1, 3), "each")).toBe(true);
+    rbFSend(new Range(1, 3), "each", (i: unknown) => seen.push(i));
+    expect(seen).toEqual([1, 2, 3]);
+  });
+});
