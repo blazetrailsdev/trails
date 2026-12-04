@@ -1356,12 +1356,11 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
   const vid = argv[0];
   const name = rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
-  const args = argv.slice(1);
   argc--;
   const mid = isSymbol(name) ? symbolToS(name) : name;
   const predicate = mid.endsWith("?") ? camelized(`is_${mid.slice(0, -1)}`) : mid;
   if (argc === 1) {
-    const other = args[0];
+    const other = argv[1];
     if (mid === "==") return rbEqual(recv, other);
     if (mid === "!=") return !rbEqual(recv, other);
     if (mid === "+" && (isNumeric(recv) || typeof recv === "string" || Array.isArray(recv))) {
@@ -1388,29 +1387,30 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
     return (BigInt(recv as number | bigint) % 2n !== 0n) === (predicate === "isOdd");
   }
   const bound = temporalMethod(recv, mid);
-  if (bound !== undefined) return bound(recv, ...args);
+  if (bound !== undefined) return bound(recv, ...argv.slice(1));
   if (typeof recv === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) {
-    return rbStrSend(recv, mid, ...args)[0];
+    return rbStrSend(recv, mid, ...argv.slice(1))[0];
   }
   if (
     recv instanceof String &&
     mid === "actsLikeString" &&
     Object.hasOwn(STRING_METHOD_TABLE, mid)
   ) {
-    return rbStrSend(recv.valueOf(), mid, ...args)[0];
+    return rbStrSend(recv.valueOf(), mid, ...argv.slice(1))[0];
   }
   if (recv instanceof Uint8Array && Object.hasOwn(BINARY_METHOD_TABLE, mid)) {
-    return rbStrSend(recv, mid, ...args)[0];
+    return rbStrSend(recv, mid, ...argv.slice(1))[0];
   }
-  if (mid === "call" && rbObjIsProc(recv)) return rbProcCall(recv, ...args);
+  if (mid === "call" && rbObjIsProc(recv)) return rbProcCall(recv, ...argv.slice(1));
   const ary = _aryMethod(recv, mid);
-  if (ary !== undefined) return ary(recv, ...args);
+  if (ary !== undefined) return ary(recv, ...argv.slice(1));
   const obj = Object(recv) as Record<string, unknown>;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
   const writer = writerSpelling(attr);
   for (let o: object | null = obj; o; o = Object.getPrototypeOf(o) as object | null) {
     const desc = Object.getOwnPropertyDescriptor(o, mid);
-    if (typeof desc?.value === "function") return (desc.value as AnyFunction).apply(recv, args);
+    if (typeof desc?.value === "function")
+      return (desc.value as AnyFunction).apply(recv, argv.slice(1));
     if (UNDEF_METHOD_TABLES.has(o) && desc && "value" in desc && desc.value === undefined) break;
     if (UNDEF_HALVES.has(desc?.get as object)) break;
     if (desc && argc === 0 && !isAbsentHalf(desc.get)) {
@@ -1418,9 +1418,10 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
     }
     if (desc?.get && !isAbsentHalf(desc.get)) rbErrorArity(argc, 0, 0);
     const setter = attr === undefined ? undefined : Object.getOwnPropertyDescriptor(o, attr)?.set;
-    if (setter && !isAbsentHalf(setter)) return setter.call(recv, args[0]);
+    if (setter && !isAbsentHalf(setter)) return setter.call(recv, argv[1]);
     const set = writer === undefined ? undefined : Object.getOwnPropertyDescriptor(o, writer);
-    if (typeof set?.value === "function") return (set.value as AnyFunction).apply(recv, args);
+    if (typeof set?.value === "function")
+      return (set.value as AnyFunction).apply(recv, argv.slice(1));
   }
   for (
     let o = classSeatMethodTable(recv);
@@ -1428,36 +1429,37 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
     o = Object.getPrototypeOf(o) as object | null
   ) {
     const desc = Object.getOwnPropertyDescriptor(o, mid);
-    if (typeof desc?.value === "function") return (desc.value as AnyFunction).apply(recv, args);
+    if (typeof desc?.value === "function")
+      return (desc.value as AnyFunction).apply(recv, argv.slice(1));
   }
   if (
     typeof recv === "function" &&
     Object.getOwnPropertyDescriptor(recv, "prototype")?.writable === false &&
     Object.hasOwn(CLASS_METHOD_TABLE, mid)
   ) {
-    return (CLASS_METHOD_TABLE[mid] as AnyFunction)(recv, ...args);
+    return (CLASS_METHOD_TABLE[mid] as AnyFunction)(recv, ...argv.slice(1));
   }
   if (mid === "isInclude") {
-    if (typeof recv === "string") return recv.includes(stringValue(args[0]));
-    if (Array.isArray(recv)) return aryIncludes(recv, args[0]);
+    if (typeof recv === "string") return recv.includes(stringValue(argv[1]));
+    if (Array.isArray(recv)) return aryIncludes(recv, argv[1]);
     if (recv instanceof Set || recv instanceof Map) {
-      if (recv.has(args[0]) || args[0] === null || typeof args[0] !== "object") {
-        return recv.has(args[0]);
+      if (recv.has(argv[1]) || argv[1] === null || typeof argv[1] !== "object") {
+        return recv.has(argv[1]);
       }
-      return [...recv.keys()].some((key) => rbEql(key, args[0]));
+      return [...recv.keys()].some((key) => rbEql(key, argv[1]));
     }
-    if (isPlainHash(recv)) return hasKey(recv, args[0] as PropertyKey);
+    if (isPlainHash(recv)) return hasKey(recv, argv[1] as PropertyKey);
     if (recv == null) throw new NoMethodError("undefined method 'include?' for nil", "include?");
   }
   if (
     mid === "each" &&
-    args[0] == null &&
+    argv[1] == null &&
     (Array.isArray(recv) || recv instanceof Set || recv instanceof Map || isPlainHash(recv))
   ) {
     return toEnum(recv, "each");
   }
-  if (mid === "each" && typeof args[0] === "function") {
-    const block = args[0] as AnyFunction;
+  if (mid === "each" && typeof argv[1] === "function") {
+    const block = argv[1] as AnyFunction;
     if (Array.isArray(recv) || recv instanceof Set || recv instanceof Map || isPlainHash(recv)) {
       return aryEach(recv as object, block);
     }
@@ -1465,28 +1467,28 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
   if (mid === "toHash" && (recv instanceof Map || isPlainHash(recv))) return recv;
   if (recv instanceof Map || isPlainHash(recv)) {
     const hash = recv as object;
-    if (mid === "get") return hashAref(hash, args[0]);
-    if (mid === "store" || mid === "set") return hashAset(hash, args[0], args[1]);
-    if (mid === "fetch") return (fetch as AnyFunction)(hash, ...args);
-    if (mid === "delete") return (hashDelete as AnyFunction)(hash, ...args);
+    if (mid === "get") return hashAref(hash, argv[1]);
+    if (mid === "store" || mid === "set") return hashAset(hash, argv[1], argv[2]);
+    if (mid === "fetch") return (fetch as AnyFunction)(hash, ...argv.slice(1));
+    if (mid === "delete") return (hashDelete as AnyFunction)(hash, ...argv.slice(1));
     if (mid === "clear") return hashClear(hash);
   }
   if (Array.isArray(recv) && Object.hasOwn(ARRAY_METHOD_TABLE, mid)) {
-    return (ARRAY_METHOD_TABLE[mid] as AnyFunction)(recv, ...args);
+    return (ARRAY_METHOD_TABLE[mid] as AnyFunction)(recv, ...argv.slice(1));
   }
   if (Array.isArray(recv) && Object.hasOwn(enumerableModule(), mid)) {
     const each = (block: (i: unknown) => void): void => recv.forEach((i) => block(i));
-    return enumerableModule()[mid].call({ each }, ...args);
+    return enumerableModule()[mid].call({ each }, ...argv.slice(1));
   }
   const enumerable = enumerableMethod(recv, mid);
-  if (enumerable !== undefined) return enumerable(recv, ...args);
+  if (enumerable !== undefined) return enumerable(recv, ...argv.slice(1));
   if (Object.hasOwn(OBJECT_METHOD_TABLE, predicate)) {
-    return (OBJECT_METHOD_TABLE[predicate] as AnyFunction)(recv, ...args);
+    return (OBJECT_METHOD_TABLE[predicate] as AnyFunction)(recv, ...argv.slice(1));
   }
   const seated = reopenedSeatMethod(recv, mid);
-  if (seated !== undefined) return seated.apply(recv, args);
+  if (seated !== undefined) return seated.apply(recv, argv.slice(1));
   if (typeof obj.methodMissing === "function") {
-    return (obj.methodMissing as AnyFunction).call(recv, mid, ...args);
+    return (obj.methodMissing as AnyFunction).call(recv, mid, ...argv.slice(1));
   }
   const d =
     recv == null
@@ -1496,7 +1498,7 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
         : recv === false
           ? "false"
           : `an instance of ${rbObjClassname(recv)}`;
-  throw new NoMethodError(`undefined method '${mid}' for ${d}`, mid, args, false, {
+  throw new NoMethodError(`undefined method '${mid}' for ${d}`, mid, argv.slice(1), false, {
     receiver: recv,
   });
 }
