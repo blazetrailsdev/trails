@@ -1412,6 +1412,15 @@ ratified here so no port re-derives them.
   loop turns, so a read at `start!` and `finish!` of a synchronous block always
   differs by 0. `nowGc` answers 0, the arm Rails takes without
   `GC.total_time`. Ruled by the operator on 2026-12-01.
+- **A regex match timeout.** Ruby 3.2's `Regexp.timeout` bounds every match,
+  and Rails sets it to 1s by default
+  (`vendor/rails/v8.0.5.2/railties/test/application/configuration_test.rb:4967-4976`).
+  V8 has no match timeout, so `Regexp.timeout` is not ported and both tests are
+  permanently unportable. Ruled by the operator on 2026-12-04.
+- **Ruby's parser warnings.** `ruby -w` reports source-level warnings such as
+  "assigned but unused variable" (`test_runner_test.rb:1120`). V8 emits no
+  parser warnings, so the `-w` test is permanently unportable. Ruled by the
+  operator on 2026-12-04.
 - **Arity -1.** `Function.length` cannot express a method that takes any number
   of arguments, so an assertion on `arity == -1` is dropped.
 - **The errno behind a failed `IO#noecho`.** Node exposes termios only as
