@@ -1,5 +1,6 @@
 import type { ActionController } from "@blazetrails/actionpack";
 import { Concern, extend } from "@blazetrails/activesupport";
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 
 type ControllerClass = typeof ActionController.Base;
 
@@ -11,6 +12,6 @@ extend(DisableSession, Concern);
   }
 ).included(null, function (this: ControllerClass) {
   this.beforeAction(function (this: InstanceType<ControllerClass>) {
-    this.request.sessionOptions["skip"] = true;
+    hashAset(this.request.sessionOptions, "skip", true);
   });
 });
