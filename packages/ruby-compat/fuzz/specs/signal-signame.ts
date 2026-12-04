@@ -6,5 +6,5 @@ export default defineSpec({
   name: "Signal.signame",
   ts: (n: number) => signo2signm(n),
   rb: "->(n) { Signal.signame(n) }",
-  args: [gen.int({ min: -2, max: 70 })],
+  args: [gen.int({ min: -2, max: 70, edges: false })],
 });

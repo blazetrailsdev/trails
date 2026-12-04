@@ -1,0 +1,58 @@
+# Daily differential fuzz of ruby-compat against MRI 3.3.11 (RFC 0274).
+# The fixed-seed run reds the job on any status but match, lossy_input,
+# int_float, encoding and permanent. The date-seeded run only reports: its
+# seed is printed and logged in the uploaded SQLite file, so a case it finds
+# replays with `pnpm compat:fuzz run <spec> --seed <seed>`.
+name: Compat fuzz
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: compat-fuzz
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMPAT_FUZZ_DB: ${{ github.workspace }}/compat-fuzz.db
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3.11"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Fixed seed
+        run: pnpm compat:fuzz run --seed 1 --count 2000 --iterations 0
+      - name: Date seed (reports only)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          seed=$(date -u +%Y%m%d)
+          echo "date seed: $seed"
+          echo "Date-seeded compat-fuzz run: \`--seed $seed\`" >> "$GITHUB_STEP_SUMMARY"
+          pnpm compat:fuzz run --seed "$seed" --count 2000 --iterations 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: compat-fuzz-db
+          path: compat-fuzz.db
+      - name: Open an issue for a red scheduled run
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh issue create -R "$GITHUB_REPOSITORY"
+          --title "Scheduled compat-fuzz failed"
+          --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

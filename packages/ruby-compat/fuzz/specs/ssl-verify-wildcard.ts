@@ -19,4 +19,11 @@ export default defineSpec({
       ),
     ),
   ],
+  permanent: [
+    {
+      match: (_d: string, san: string) => san === "",
+      receipt:
+        'PERMANENT CLAUDE.md "Ruby protocol methods with a different JS mechanism": a method read off nil is a TypeError where Ruby raises NoMethodError',
+    },
+  ],
 });

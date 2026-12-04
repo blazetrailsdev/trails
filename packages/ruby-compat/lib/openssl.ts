@@ -387,7 +387,7 @@ export function verifyHostname(hostname: string, san: string): boolean {
  * @noRailsEquivalent PERMANENT
  */
 export function verifyWildcard(domainComponent: string, sanComponent: string): boolean {
-  const parts = sanComponent.split("*");
+  const parts = stringSplit(sanComponent, "*", -1);
 
   if (parts.length > 2) return false;
   if (parts.length === 1) return sanComponent === domainComponent;
