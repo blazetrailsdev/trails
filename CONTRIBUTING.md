@@ -390,7 +390,7 @@ drifts, so it is always current — never hand-edit it, change the rule in
 
 ### Body pins (source-hash pinning)
 
-`packages/parity/lib/api-compare/body-pins/<package>.json` records, per name-matched pair, the
+`packages/<pkg>/parity/body-pins.json` records, per name-matched pair, the
 normalized digest of the vendored Rails body the TS method was ported against.
 `pnpm parity:api:pins` (CI: `Body-pins gate`) then reports **DRIFT** when a bump to
 `vendor/rails` changes a pinned body, and **STALE** when a pinned method is

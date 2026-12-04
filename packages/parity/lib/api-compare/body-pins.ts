@@ -297,8 +297,10 @@ export async function loadManifestAt(
   git: (args: string[]) => Promise<string | null>,
   rev: string,
 ): Promise<BodyPin[]> {
-  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", MANIFEST_PATHSPEC]);
-  const files = (listing ?? "").split("\n").filter((f) => f.endsWith(".json"));
+  const listing = await git(["ls-tree", "-r", "--name-only", rev, "--", "packages/"]);
+  const files = (listing ?? "")
+    .split("\n")
+    .filter((f) => /^packages\/[^/]+\/parity\/body-pins\.json$/.test(f));
   const shards = await Promise.all(files.map((f) => git(["show", `${rev}:${f}`])));
   return sortPins(shards.flatMap((t) => (t === null ? [] : (JSON.parse(t) as BodyPin[]))));
 }
