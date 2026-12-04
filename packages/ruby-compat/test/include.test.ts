@@ -3593,6 +3593,52 @@ describe("include() of a reopenable module", () => {
     expect(rbModMethodDefined(mod, "greet")).toBe(false);
   });
 
+  it("undefines a method for a class that includes the module afterwards", () => {
+    const mod = reopened();
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    rbModUndefMethod(mod, "greet");
+    class Klass extends Root {}
+    include(Klass, mod);
+    expect(new Klass().greet).toBeUndefined();
+  });
+
+  it("undefines a method the module takes from a nested module", () => {
+    const mod = reopened();
+    const nested = { wave: () => "nested" };
+    include(mod, nested);
+    class Klass {}
+    include(Klass, mod);
+    expect((new Klass() as unknown as { wave(): string }).wave()).toBe("nested");
+    rbModUndefMethod(mod, "wave");
+    expect((new Klass() as unknown as { wave?: unknown }).wave).toBeUndefined();
+  });
+
+  it("restores a lower module's getter on removal", () => {
+    const lower = {};
+    Object.defineProperty(lower, "label", {
+      get: () => "lower",
+      enumerable: true,
+      configurable: true,
+    });
+    const mod = reopened();
+    Object.defineProperty(mod, "label", { get: () => "mod", enumerable: true, configurable: true });
+    class Klass {}
+    include(Klass, lower);
+    include(Klass, mod);
+    expect((new Klass() as unknown as { label: string }).label).toBe("mod");
+    rbModRemoveMethod(mod, "label");
+    expect((new Klass() as unknown as { label: string }).label).toBe("lower");
+  });
+
+  it("does not remove a class module's constructor", () => {
+    class Mod {}
+    expect(() => rbModRemoveMethod(Mod, "constructor")).toThrow(NameError);
+  });
+
   it("restores a lower module's copy on removal", () => {
     const lower = { greet: () => "lower" };
     const mod = reopened();

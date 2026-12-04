@@ -1846,7 +1846,13 @@ export function rbModAppendFeatures(
         }
         if (modDesc === undefined || (typeof key === "string" && !modDesc.enumerable)) continue;
         if (key === "constructor" || (typeof key === "string" && /^[A-Z]/.test(key))) continue;
-        if ("value" in modDesc && typeof modDesc.value !== "function") continue;
+        if (
+          "value" in modDesc &&
+          typeof modDesc.value !== "function" &&
+          !(modDesc.value === undefined && modDesc.writable)
+        ) {
+          continue;
+        }
         if (Object.hasOwn(descriptors, key)) continue;
         const origin =
           typeof key === "string" && typeof modDesc.value === "function"

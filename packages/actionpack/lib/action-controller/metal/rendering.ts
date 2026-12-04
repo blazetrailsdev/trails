@@ -206,7 +206,6 @@ Object.defineProperty(ClassMethods, "renderer", {
 });
 
 export const Rendering = {
-  ClassMethods,
   render,
   renderToString,
   renderToBody,
@@ -219,7 +218,22 @@ export const Rendering = {
   _normalizeOptions,
   _normalizeText,
   _processOptions,
+} as {
+  ClassMethods: typeof ClassMethods;
+  render: typeof render;
+  renderToString: typeof renderToString;
+  renderToBody: typeof renderToBody;
+  processAction: typeof processAction;
+  _processVariant: typeof _processVariant;
+  _renderInPriorities: typeof _renderInPriorities;
+  _setHtmlContentType: typeof _setHtmlContentType;
+  _setRenderedContentType: typeof _setRenderedContentType;
+  _setVaryHeader: typeof _setVaryHeader;
+  _normalizeOptions: typeof _normalizeOptions;
+  _normalizeText: typeof _normalizeText;
+  _processOptions: typeof _processOptions;
 };
+Rendering.ClassMethods = ClassMethods;
 extend(Rendering, Concern);
 
 ActionController.Rendering = Rendering;
