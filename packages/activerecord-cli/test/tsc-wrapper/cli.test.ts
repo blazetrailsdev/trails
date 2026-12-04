@@ -4,7 +4,7 @@ import type { Diagnostic } from "typescript/unstable/sync";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import * as os from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildViews, decodeLineMappings } from "@blazetrails/trails-tsc";
 import {
   createArSolutionBuilder,
@@ -13,7 +13,7 @@ import {
   getPreEmitDiagnostics,
   remapDiagnostics,
 } from "../../lib/tsc-wrapper/ar-program.js";
-import { loadTimeZoneAwareAttributes } from "../../lib/tsc-wrapper/cli.js";
+import { loadTimeZoneAwareAttributes, typecheck } from "../../lib/tsc-wrapper/cli.js";
 
 const createProgramWithArPlugin = createArTrailsProgram;
 const createBuilderWithArPlugin = createArSolutionBuilder;
@@ -334,6 +334,73 @@ describe("trails-tsc .tse views", () => {
     },
     30_000,
   );
+});
+
+describe("trails-tsc .jbuilder views", () => {
+  it("reports a jbuilder template's type error at the template's line", async () => {
+    const actionview = "@blazetrails/actionview";
+    const { Template } = (await import(actionview)) as {
+      Template: {
+        registerTemplateHandler(extension: string, handler: never): void;
+        unregisterTemplateHandler(extension: string): void;
+      };
+    };
+    const jbuilder = path.resolve(CURRENT_DIR, "../../../jbuilder/lib/jbuilder-template.ts");
+    const { JbuilderHandler } = (await import(pathToFileURL(jbuilder).href)) as {
+      JbuilderHandler: object;
+    };
+    Template.registerTemplateHandler("jbuilder", JbuilderHandler as never);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trails-tsc-jbuilder-"));
+    const write = (rel: string, body: string): void => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    try {
+      write(
+        "stubs/ruby-compat.d.ts",
+        "export declare function hashAref(hash: object, key: unknown): unknown;\nexport declare function keys(hash: object): string[];\n",
+      );
+      write(
+        "stubs/object.d.ts",
+        "export interface TopLevelConstants {}\nexport declare const TopLevel: TopLevelConstants;\n",
+      );
+      write(
+        "stubs/actionview.d.ts",
+        'export { TopLevel } from "@blazetrails/ruby-compat/object";\nexport declare class Base {}\nexport declare class OutputBuffer {}\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;\n',
+      );
+      write(
+        "stubs/jbuilder-template.d.ts",
+        'export declare class JbuilderTemplate { static new(context: unknown): Promise<JbuilderTemplate>; set(key: string, value: unknown): void; targetBang(): string | null; }\ndeclare module "@blazetrails/ruby-compat/object" { interface TopLevelConstants { JbuilderTemplate: typeof JbuilderTemplate } }\n',
+      );
+      write("app/views/posts/index.json.jbuilder", 'json.set("a", 1);\njson.missing(2);\n');
+      write(
+        "tsconfig.json",
+        JSON.stringify({
+          compilerOptions: {
+            target: "ES2022",
+            module: "ESNext",
+            moduleResolution: "Bundler",
+            strict: true,
+            noEmit: true,
+            types: [],
+            paths: {
+              "@blazetrails/ruby-compat": ["./stubs/ruby-compat.d.ts"],
+              "@blazetrails/ruby-compat/object": ["./stubs/object.d.ts"],
+              "@blazetrails/actionview": ["./stubs/actionview.d.ts"],
+              "@blazetrails/jbuilder/jbuilder-template": ["./stubs/jbuilder-template.d.ts"],
+            },
+          },
+          include: [".trails/views"],
+        }),
+      );
+      await buildViews({ cwd: root, viewsDir: "app/views" });
+      const { output } = await typecheck({ configPath: path.join(root, "tsconfig.json") });
+      expect(output).toContain("app/views/posts/index.json.jbuilder(2,6): error TS2339");
+    } finally {
+      Template.unregisterTemplateHandler("jbuilder");
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
 
 describe("trails-tsc transitive extends — Phase 1b.3", () => {
