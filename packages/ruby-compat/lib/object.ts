@@ -1305,7 +1305,8 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
           const table =
             typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
           const me = Object.getOwnPropertyDescriptor(table, name);
-          if (me !== undefined) inherited.add(me.value ?? me.get);
+          const copy: unknown = me?.value ?? me?.get;
+          if (copy !== undefined) inherited.add(copy);
           ancestors.push(nested);
         }
       }
