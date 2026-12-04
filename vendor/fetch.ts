@@ -14,7 +14,7 @@
 //                         --print-* manifest ever answers it (RFC 0159).
 //   --refresh:            rm -rf the version directory being fetched and
 //                         re-clone (hard reset). Never the whole vendor/<name>/.
-//   --prune:              remove every inactive version directory.
+//   --prune:              remove everything but the active version and bump-ledger/.
 //   --print-paths:        no fetch; print absolute path of every source,
 //                         one per line. With <name>: print just that one.
 //   --print-test-paths:   no fetch; print JSON map {package: absolute_test_dir}
@@ -210,8 +210,10 @@ export async function fetchCandidate(
 }
 
 /**
- * Remove every version directory of `source` other than the active one, and
- * return the paths removed. Pruning is only ever explicit (RFC 0159, Open
+ * Remove every top-level entry under `vendor/<source>/` other than the active
+ * version directory and the tracked `bump-ledger/` (RFC 0191's ledger and dry-run
+ * reports, written there by `body-pins.ts` and `dry-run.ts`), and return the
+ * paths removed: an inactive version, and a pre-versioned flat checkout's files. Pruning is only ever explicit (RFC 0159, Open
  * question 5): a candidate is the tree an upgrade is diffing against.
  */
 export async function pruneSource(
@@ -223,7 +225,6 @@ export async function pruneSource(
   const removed: string[] = [];
   for (const entry of await readdir(versionsDir, { withFileTypes: true })) {
     if (entry.name === active || entry.name === "bump-ledger") continue;
-    if (!(entry.isDirectory() || entry.isSymbolicLink())) continue;
     const path = join(versionsDir, entry.name);
     await rm(path, { recursive: true, force: true });
     removed.push(path);
@@ -361,7 +362,8 @@ export async function runFetch(
   if (opts.prune) {
     const removed = (await Promise.all(targets.map((source) => pruneSource(source)))).flat();
     for (const path of removed) console.log(`--prune: removed ${path}`);
-    if (removed.length === 0) console.log("--prune: no inactive version directories");
+    if (removed.length === 0)
+      console.log("--prune: nothing besides the active version and bump-ledger/");
     return;
   }
 
