@@ -211,8 +211,27 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
                 required: ["unitPrice", "extraFee"],
               },
               prices: { type: "array", items: money },
+              maybe: {
+                anyOf: [
+                  { type: "object", properties: { unitPrice: money }, required: ["unitPrice"] },
+                  { type: "null" },
+                ],
+              },
+              pair: {
+                type: "array",
+                items: [
+                  money,
+                  {
+                    type: "object",
+                    properties: { innerKey: { type: "number" } },
+                    required: ["innerKey"],
+                  },
+                ],
+                minItems: 2,
+                maxItems: 2,
+              },
             },
-            required: ["settings", "scoped", "afterScope", "priced", "prices"],
+            required: ["settings", "scoped", "afterScope", "priced", "prices", "maybe", "pair"],
           },
         },
       },

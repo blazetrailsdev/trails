@@ -13,6 +13,8 @@ export class SprocketsController {
 
   declare priced: { unit_price: Money; extra_fee: number };
   declare prices: Money[];
+  declare maybe: { unit_price: Money } | null;
+  declare pair: [Money, { inner_key: number }];
   declare settings_list: { some_value: string }[];
 
   index(): void {}

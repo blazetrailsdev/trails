@@ -8,3 +8,5 @@ json.scoped(() => {
 json.after_scope(this.settings);
 json.priced(this.priced);
 json.prices(this.prices);
+json.maybe(this.maybe);
+json.pair(this.pair);

@@ -848,9 +848,8 @@ function formatKeys(
   type: ts.Type | undefined,
   schema: unknown,
   keyFormatter: KeyFormatter | undefined,
-  depth = 0,
 ): unknown {
-  if (schema === null || typeof schema !== "object" || depth > 8) return schema;
+  if (schema === null || typeof schema !== "object") return schema;
   const node = schema as Record<string, unknown>;
   if (Array.isArray(schema) || node.$ref !== undefined) return schema;
   const body = type && checker.getNonNullableType(settled(checker, type));
@@ -858,8 +857,8 @@ function formatKeys(
   const arms = body?.isUnion() ? body.types : undefined;
   const inner = (at: ts.Type | undefined, value: unknown): unknown =>
     Array.isArray(value)
-      ? value.map((arm) => formatKeys(checker, at, arm, keyFormatter, depth + 1))
-      : formatKeys(checker, at, value, keyFormatter, depth + 1);
+      ? value.map((arm) => formatKeys(checker, at, arm, keyFormatter))
+      : formatKeys(checker, at, value, keyFormatter);
   const _key = (key: string): string => (keyFormatter ? keyFormatter.format(key) : key);
   const element =
     body && checker.isArrayType(body)
@@ -876,6 +875,10 @@ function formatKeys(
       );
     } else if (key === "required" && Array.isArray(value)) {
       formatted[key] = value.map((k) => _key(String(k)));
+    } else if ((key === "items" || key === "prefixItems") && Array.isArray(value)) {
+      const members =
+        body && checker.isTupleType(body) ? checker.getTypeArguments(body as ts.TypeReference) : [];
+      formatted[key] = value.map((member, index) => inner(members[index], member));
     } else if (key === "items") {
       formatted[key] = inner(element, value);
     } else if (key === "additionalProperties") {
@@ -887,7 +890,10 @@ function formatKeys(
       const real = arms?.filter(
         (arm) => !(arm.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
       );
-      formatted[key] = inner(real?.length === 1 ? real[0] : undefined, value);
+      formatted[key] = inner(
+        arms === undefined ? body : real?.length === 1 ? real[0] : undefined,
+        value,
+      );
     } else if (key === "prefixItems" || key === "allOf") {
       formatted[key] = inner(undefined, value);
     } else {
