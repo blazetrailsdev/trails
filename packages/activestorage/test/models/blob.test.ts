@@ -13,14 +13,14 @@ import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { ContentDisposition } from "@blazetrails/actionpack";
 import { RecordInvalid, RecordNotSaved, RecordNotUnique } from "@blazetrails/activerecord";
-import { ArgumentError, Dir, File, IO, OpenSSL } from "@blazetrails/ruby-compat";
+import { ArgumentError, Dir, File, IO, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
 import { TestCase } from "@blazetrails/activejob/test-case";
 import type { TestHelper } from "@blazetrails/activejob/test-helper";
 import "../support/database/setup.js";
 import { ActiveStorage } from "../../lib/active-storage.js";
 import { Blob } from "../../lib/app/models/active-storage/blob.js";
 import { Current } from "../../lib/app/models/active-storage/current.js";
-import { IntegrityError } from "../../lib/errors.js";
+import { IntegrityError, InvalidKeyError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
 import { PurgeJob } from "../../lib/app/jobs/active-storage/purge-job.js";
 import type { VariantWithRecord } from "../../lib/app/models/active-storage/variant-with-record.js";
@@ -28,6 +28,7 @@ import { DiskService } from "../../lib/service/disk-service.js";
 import {
   buildBlobAfterUnfurling,
   createBlob,
+  createBlobBeforeDirectUpload,
   createFileBlob,
   directlyUploadFileBlob,
   fileFixture,
@@ -358,6 +359,97 @@ describe("ActiveStorage::BlobTest", () => {
       expect(file.path()).toMatch(/\.jpg$/);
       expect(file.path()!.startsWith(tmpdir)).toBeTruthy();
       expect(binary(file.read())).toBe(binary(fixture));
+    });
+  });
+
+  it("create_and_upload! with a path traversal key raises on Disk service", async () => {
+    await expect(
+      Blob.createAndUploadBang({
+        key: "../../etc/passwd",
+        io: new StringIO("malicious content"),
+        filename: "exploit.txt",
+        contentType: "text/plain",
+      }),
+    ).rejects.toThrow(InvalidKeyError);
+  });
+
+  it("blob type methods return false for nil content type", async () => {
+    const blob = await createBlobBeforeDirectUpload({
+      filename: "unknown_file",
+      byteSize: 100,
+      checksum: "test_checksum",
+      contentType: null,
+    });
+
+    expect(blob.contentType).toBeNull();
+    expect(blob.isImage()).toBeFalsy();
+    expect(blob.isVideo()).toBeFalsy();
+    expect(blob.isAudio()).toBeFalsy();
+    expect(blob.isText()).toBeFalsy();
+  });
+
+  it("open drops a filename extension the content type does not account for", async () => {
+    const blob = await createBlob({
+      data: 'Import("/etc/passwd")',
+      filename: "attack.avs",
+      contentType: "video/mp4",
+    });
+
+    expect(blob.contentType).toBe("video/mp4");
+
+    await blob.open({}, (file) => {
+      expect(File.basename(file.path()!).startsWith(`ActiveStorage-${blob.id}-`)).toBeTruthy();
+      expect(File.extname(file.path()!)).toBe("");
+    });
+  });
+
+  it("open drops a filename extension Marcel does not recognize", async () => {
+    const blob = await createBlob({
+      data: 'Import("/etc/passwd")',
+      filename: "attack.avs",
+      contentType: "application/octet-stream",
+    });
+
+    await blob.open({}, (file) => expect(File.extname(file.path()!)).toBe(""));
+  });
+
+  it("open drops a filename extension that denotes a different content type", async () => {
+    const blob = await createBlob({
+      data: "Hello world!",
+      filename: "hello.jpg",
+      contentType: "video/mp4",
+      identify: false,
+    });
+
+    await blob.open({}, (file) => expect(File.extname(file.path()!)).toBe(""));
+  });
+
+  it("open drops a video extension from an image blob before ImageMagick can delegate it to ffmpeg", async () => {
+    const blob = await createBlob({
+      data: "#EXTM3U\n#EXTINF:1,\nfile:///etc/hostname\n",
+      filename: "evil.mp4",
+      contentType: "image/png",
+      identify: false,
+    });
+
+    await blob.open({}, (file) => expect(File.extname(file.path()!)).toBe(""));
+  });
+
+  it("open compares the filename extension against the media type alone", async () => {
+    const blob = await createFileBlob({
+      filename: "icon.svg",
+      contentType: "image/SVG+XML; charset=utf-8",
+      identify: false,
+    });
+
+    await blob.open({}, (file) => expect(File.extname(file.path()!)).toBe(".svg"));
+  });
+
+  it("open keeps a filename extension the content type accounts for", async () => {
+    await (
+      await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" })
+    ).open({}, (file) => {
+      expect(file.path()!.endsWith(".jpg")).toBeTruthy();
     });
   });
 

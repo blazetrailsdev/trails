@@ -13,7 +13,9 @@ import { UploadedFile } from "@blazetrails/rack-test";
 import { ArgumentError, RuntimeError, StringIO } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
 import { ActiveStorage } from "../../../lib/active-storage.js";
+import { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
 import { Blob } from "../../../lib/app/models/active-storage/blob.js";
+import { InvalidKeyError } from "../../../lib/errors.js";
 import type { Preview } from "../../../lib/app/models/active-storage/preview.js";
 import type { Variant } from "../../../lib/app/models/active-storage/variant.js";
 import type { VariantWithRecord } from "../../../lib/app/models/active-storage/variant-with-record.js";
@@ -133,6 +135,22 @@ describe("ActiveStorage::OneAttachedTest", () => {
   it("attaching a new blob from a Hash to an existing record", async () => {
     await user.avatar.attach(townHash());
     expect(await filename(user.avatar)).toBe("town.jpg");
+  });
+
+  it("attaching a new blob from a Hash with a path traversal key raises on Disk service", async () => {
+    try {
+      await expect(
+        user.avatar.attach({
+          key: "../../etc/passwd",
+          io: new StringIO("malicious"),
+          filename: "exploit.txt",
+          contentType: "text/plain",
+        }),
+      ).rejects.toThrow(InvalidKeyError);
+    } finally {
+      await Attachment.where({ blob: Blob.where({ key: "../../etc/passwd" }) }).deleteAll();
+      await Blob.where({ key: "../../etc/passwd" }).deleteAll();
+    }
   });
 
   it("attaching a new blob from a Hash to an existing record passes record", async () => {

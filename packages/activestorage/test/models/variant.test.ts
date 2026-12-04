@@ -79,6 +79,16 @@ describe("ActiveStorage::VariantTest", { timeout: 30_000 }, () => {
     expect(await image.height()).toBe(67);
   });
 
+  it("resized variation of JPEG blob with a null byte in its filename", async () => {
+    const blob = await createFileBlob({ filename: "race\0car.jpg", fixture: "racecar.jpg" });
+    const variant = await variantOf(blob, { resizeToLimit: [100, 100] }).processed();
+    expect(await variant.url()).toMatch(/race-car\.jpg/);
+
+    const image = await readImage(variant);
+    expect(await image.width()).toBe(100);
+    expect(await image.height()).toBe(67);
+  });
+
   it("resized and monochrome variation of JPEG blob", async () => {
     const blob = await createFileBlob({ filename: "racecar.jpg" });
     const variant = await variantOf(blob, {

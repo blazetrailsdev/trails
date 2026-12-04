@@ -8,6 +8,7 @@ import {
   type Logger,
 } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -118,7 +119,7 @@ export const ActiveStorage = {
   setStreamingMaxRanges(streamingMaxRanges: number): void;
   checksumImplementation(): unknown;
   setChecksumImplementation(checksumImplementation: unknown): void;
-  ffmpegAllowedFormats: string[] | null;
+  ffmpegAllowedFormats: string[] | string | null;
   ffmpegFormatWhitelistArguments(): string[] | null;
   ImageMagick?: typeof import("./image-magick.js").ImageMagick;
   MINIMAGICK_AVAILABLE?: boolean;
@@ -492,7 +493,7 @@ mattrAccessor.call(ActiveStorage, "ffmpegAllowedFormats", {
 
 export function ffmpegFormatWhitelistArguments(this: typeof ActiveStorage): string[] | null {
   return this.ffmpegAllowedFormats != null
-    ? ["-format_whitelist", Array.from(this.ffmpegAllowedFormats).join(",")]
+    ? ["-format_whitelist", rbFArray(this.ffmpegAllowedFormats).join(",")]
     : null;
 }
 ActiveStorage.ffmpegFormatWhitelistArguments = ffmpegFormatWhitelistArguments;

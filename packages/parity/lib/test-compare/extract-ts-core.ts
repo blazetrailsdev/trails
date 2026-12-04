@@ -211,7 +211,8 @@ function isTestObject(owner: ts.Expression): boolean {
       owner.text === "testCase" ||
       owner.text === "test" ||
       owner.text === "tc" ||
-      owner.text === "t")
+      owner.text === "t" ||
+      owner.text === "session")
   );
 }
 

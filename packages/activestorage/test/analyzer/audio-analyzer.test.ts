@@ -1,4 +1,5 @@
-import { Range } from "@blazetrails/ruby-compat";
+import { Range, StringIO } from "@blazetrails/ruby-compat";
+import { Logger, with as with_ } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import "../support/database/setup.js";
@@ -13,6 +14,22 @@ import {
 describe("ActiveStorage::Analyzer::AudioAnalyzerTest", () => {
   beforeEach(() => {
     ActiveStorage.verifier = new MessageVerifier("Testing");
+  });
+
+  it("analyzing an audio file whose format is not allowed", async () => {
+    const blob = await createFileBlob({ filename: "audio.mp3", contentType: "audio/mp3" });
+    const log = new StringIO();
+
+    await with_(
+      ActiveStorage,
+      { ffmpegAllowedFormats: ["wav"], logger: new Logger(log) },
+      async () => {
+        const metadata = await extractMetadataFrom(blob);
+
+        expect(metadata.get("duration")).toBeUndefined();
+        expect(log.string).toMatch("Audio analysis failed because ffprobe exited with status 1");
+      },
+    );
   });
 
   it("analyzing an audio", async () => {
