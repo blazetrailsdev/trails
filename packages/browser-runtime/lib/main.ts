@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Buffer } from "buffer";
+import { TAB_PORT_HEADER, refuseUpgrade, seatPort } from "./websocket-driver.ts";
 import { installRegExpModifiers } from "./regexp-modifiers.ts";
 
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -13,18 +14,20 @@ const previewPath = `${import.meta.env.BASE_URL}preview/${tab}`;
 const moduleBase = `${import.meta.env.BASE_URL}rt/${tab}/${session}/vfs/`;
 const pkgBase = `${import.meta.env.BASE_URL}rt/${tab}/${session}/pkg/`;
 
-type SwRequest = {
-  type: "sw:request";
-  method: string;
-  url: string;
-  headers: [string, string][];
-  body: ArrayBuffer | null;
-};
+type SwRequest =
+  | {
+      type: "sw:request";
+      method: string;
+      url: string;
+      headers: [string, string][];
+      body: ArrayBuffer | null;
+    }
+  | { type: "sw:socket"; url: string; protocols: string[] };
 
 const waiting: [SwRequest, MessagePort][] = [];
 let answer: ((request: SwRequest, port: MessagePort) => void) | null = null;
 navigator.serviceWorker.addEventListener("message", (event) => {
-  if (event.data?.type !== "sw:request") return;
+  if (event.data?.type !== "sw:request" && event.data?.type !== "sw:socket") return;
   if (answer) answer(event.data as SwRequest, event.ports[0]);
   else waiting.push([event.data as SwRequest, event.ports[0]]);
 });
@@ -227,6 +230,15 @@ for (const [p, source] of Object.entries(info)) {
   const relative = p.slice(p.indexOf("/templates/"));
   vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
 }
+const engineHelpers = import.meta.glob("../../turbo/lib/app/helpers/**/*-helper.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+for (const p of Object.keys(engineHelpers)) {
+  const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
+  vfs.write(`${FRAMEWORK_ROOT}/turbo/dist${relative}`, "", false);
+}
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
 
@@ -355,7 +367,36 @@ type RackResponse = Parameters<typeof rackResult>[0];
 let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
+async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
+  const refuse = () => port.postMessage({ type: "close", code: 1006, reason: "" });
+  if (!app) return refuse();
+  const id = seatPort(port);
+  const env = rackEnv(
+    "GET",
+    request.url.replace(/^ws/, "http"),
+    [
+      ["connection", "Upgrade"],
+      ["upgrade", "websocket"],
+      ["sec-websocket-protocol", request.protocols.join(", ")],
+      ["origin", new URL(request.url).origin.replace(/^ws/, "http")],
+      [TAB_PORT_HEADER, id],
+    ],
+    null,
+    previewPath,
+  );
+  const cookie = cookies.header();
+  if (cookie) env.HTTP_COOKIE = cookie;
+  try {
+    const [status] = (await app.call(env)) as RackResponse;
+    if (status !== -1) refuseUpgrade(id);
+  } catch (e) {
+    console.error(e);
+    refuseUpgrade(id);
+  }
+}
+
 async function handle(request: SwRequest, port: MessagePort): Promise<void> {
+  if (request.type === "sw:socket") return upgrade(request, port);
   const url = new URL(request.url);
   if (url.pathname.startsWith(moduleBase)) {
     const path = `/${decodeURIComponent(url.pathname.slice(moduleBase.length))}`;
@@ -406,7 +447,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         for (const [, line] of setCookies) cookies.store(line);
         post({ type: "cookies", cookies: cookies.entries() });
       }
-      respond(port, response.status, response.headers, response.body);
+      const html = response.headers.some(
+        ([name, value]) => name.toLowerCase() === "content-type" && /^text\/html\b/i.test(value),
+      );
+      const body = html ? withCable(response.body) : response.body;
+      const headers =
+        body === response.body
+          ? response.headers
+          : response.headers.filter(([name]) => name.toLowerCase() !== "content-length");
+      respond(port, response.status, headers, body);
       logRequest(response.status);
     } catch (e) {
       console.error(e);
@@ -419,6 +468,16 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       logRequest(500);
     }
   });
+}
+
+const CABLE_SCRIPT = `<script type="module" src="${pkgBase}${encodeURIComponent("@blazetrails/browser-runtime/preview-cable.ts")}"></script>`;
+
+function withCable(body: Uint8Array | null): Uint8Array | null {
+  if (!body) return body;
+  const html = new TextDecoder().decode(body);
+  if (!html.includes("<turbo-cable-stream-source")) return body;
+  const at = html.includes("</head>") ? html.indexOf("</head>") : html.length;
+  return new TextEncoder().encode(`${html.slice(0, at)}${CABLE_SCRIPT}${html.slice(at)}`);
 }
 
 function escapeHtml(s: string): string {

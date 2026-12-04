@@ -24,8 +24,25 @@ self.addEventListener("activate", (event) =>
 self.addEventListener("message", (event) => {
   if (event.data?.type === "sw:precache" && cacheName) {
     event.waitUntil(precache(event.data.except ?? []));
+  } else if (event.data?.type === "sw:socket") {
+    event.waitUntil(socket(event.data, event.ports[0]));
   }
 });
+
+async function socket({ url, page, protocols }, port) {
+  const target = new URL(url);
+  let tab = tabUnder(previewRoot, target);
+  if (!tab) {
+    tab = tabUnder(previewRoot, new URL(page));
+    if (tab) target.pathname = `${previewRoot}${tab}${target.pathname}`;
+  }
+  const client = tab ? await runtimeFor(tab) : null;
+  if (!client) {
+    port.postMessage({ type: "close", code: 1006, reason: "The trails runtime is not running." });
+    return;
+  }
+  client.postMessage({ type: "sw:socket", url: target.href, protocols }, [port]);
+}
 
 async function precache(except) {
   const cache = await caches.open(cacheName);
@@ -85,7 +102,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const referrer = event.request.referrer ? new URL(event.request.referrer) : null;
-  const from = referrer && referrer.origin === url.origin ? tabUnder(previewRoot, referrer) : null;
+  const bundled = [`${base}assets/`, "/@fs/", "/@id/", "/@vite/", "/node_modules/"].some((p) =>
+    url.pathname.startsWith(p),
+  );
+  const from =
+    referrer && referrer.origin === url.origin && !bundled ? tabUnder(previewRoot, referrer) : null;
   if (from) {
     const moved = new URL(`${previewRoot}${from}${url.pathname}${url.search}`, url.origin);
     event.respondWith(
