@@ -128,7 +128,7 @@ dialog .primary:hover {
 }
 header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 0.75rem;
   padding: 0.45rem 0.75rem;
   background: var(--raised);
