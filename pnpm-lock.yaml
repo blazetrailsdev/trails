@@ -2659,6 +2659,9 @@ importers:
       '@blazetrails/arel':
         specifier: workspace:*
         version: link:../../packages/arel
+      '@blazetrails/autolink':
+        specifier: workspace:*
+        version: link:../../packages/autolink
       '@blazetrails/bcrypt':
         specifier: workspace:*
         version: link:../../packages/bcrypt

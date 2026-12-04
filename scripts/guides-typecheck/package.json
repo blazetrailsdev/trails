@@ -18,6 +18,7 @@
     "@blazetrails/arel": "workspace:*",
     "@blazetrails/bcrypt": "workspace:*",
     "@blazetrails/browser-runtime": "workspace:*",
+    "@blazetrails/autolink": "workspace:*",
     "@blazetrails/builder": "workspace:*",
     "@blazetrails/chronic": "workspace:*",
     "@blazetrails/date": "workspace:*",
