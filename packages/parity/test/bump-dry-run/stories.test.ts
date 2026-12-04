@@ -7,6 +7,7 @@ import {
   type StoryInput,
 } from "../../lib/bump-dry-run/stories.js";
 import { missingOf } from "../../lib/bump-dry-run/generate-stories.js";
+import { STEPS } from "../../lib/bump-dry-run/steps.js";
 
 const row = (pkg: string, rubyFile: string, rubyName: string): PairSeedRow => ({
   package: pkg,
@@ -149,6 +150,7 @@ describe("burn-down stories", () => {
   });
 
   it("lists a test added to a test file with no lib change", () => {
+    expect(STEPS.find((s) => s.name === "Test comparison")!.args).toContain("--missing");
     const comparison = {
       results: [
         {

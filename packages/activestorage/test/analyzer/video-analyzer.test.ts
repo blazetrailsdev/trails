@@ -27,7 +27,7 @@ describe("ActiveStorage::Analyzer::VideoAnalyzerTest", () => {
         const metadata = await extractMetadataFrom(blob);
 
         expect(metadata.get("width")).toBeUndefined();
-        expect(log.string).toMatch("Video analysis failed because ffprobe exited with status 1");
+        expect(log.string()).toMatch("Video analysis failed because ffprobe exited with status 1");
       },
     );
   });

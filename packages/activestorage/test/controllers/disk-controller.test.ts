@@ -97,26 +97,6 @@ describe("ActiveStorage::DiskControllerTest", () => {
     t.assertResponse(":not_found");
   });
 
-  it("showing blob with path traversal key returns not found", async () => {
-    const encodedKey = ActiveStorage.verifier.generate(
-      {
-        key: "../../etc/passwd",
-        disposition: "inline",
-        content_type: "text/plain",
-        service_name: "local",
-      },
-      { purpose: "blob_key" },
-    );
-    await t.get(
-      urlHelpers().trailsDiskServiceUrl({
-        encoded_key: encodedKey,
-        filename: "hello.txt",
-        host: "example.com",
-      }),
-    );
-    t.assertResponse(":not_found");
-  });
-
   it("showing public blob", async () => {
     await withService("local_public", async () => {
       const blob = await createBlob({ contentType: "image/jpeg" });
@@ -142,19 +122,24 @@ describe("ActiveStorage::DiskControllerTest", () => {
     });
   });
 
-  it("directly uploading blob with integrity", async () => {
-    const data = "Something else entirely!";
-    const blob = await createBlobBeforeDirectUpload({
-      byteSize: data.length,
-      checksum: OpenSSL.Digest.MD5.base64digest(data),
-    });
-
-    await t.put(await blob.serviceUrlForDirectUpload(), {
-      params: data,
-      headers: { "Content-Type": "text/plain" },
-    });
-    t.assertResponse(":no_content");
-    expect(new TextDecoder().decode(await blob.download())).toBe(data);
+  it("showing blob with path traversal key returns not found", async () => {
+    const encodedKey = ActiveStorage.verifier.generate(
+      {
+        key: "../../etc/passwd",
+        disposition: "inline",
+        content_type: "text/plain",
+        service_name: "local",
+      },
+      { purpose: "blob_key" },
+    );
+    await t.get(
+      urlHelpers().trailsDiskServiceUrl({
+        encoded_key: encodedKey,
+        filename: "hello.txt",
+        host: "example.com",
+      }),
+    );
+    t.assertResponse(":not_found");
   });
 
   it("directly uploading blob with path traversal key returns unprocessable content", async () => {
@@ -174,6 +159,21 @@ describe("ActiveStorage::DiskControllerTest", () => {
       { params: data, headers: { "Content-Type": "text/plain" } },
     );
     t.assertResponse(ActionDispatch.Constants.UNPROCESSABLE_CONTENT);
+  });
+
+  it("directly uploading blob with integrity", async () => {
+    const data = "Something else entirely!";
+    const blob = await createBlobBeforeDirectUpload({
+      byteSize: data.length,
+      checksum: OpenSSL.Digest.MD5.base64digest(data),
+    });
+
+    await t.put(await blob.serviceUrlForDirectUpload(), {
+      params: data,
+      headers: { "Content-Type": "text/plain" },
+    });
+    t.assertResponse(":no_content");
+    expect(new TextDecoder().decode(await blob.download())).toBe(data);
   });
 
   it("directly uploading blob without integrity", async () => {

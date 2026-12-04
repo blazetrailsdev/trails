@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { currentTimeInstant, Duration, TopLevel } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
@@ -52,22 +52,24 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
 
     const liveBuffers: { isClosed: boolean }[] = [];
     const buildBuffer = ActionController.LiveResponse.prototype.buildBuffer;
-    const spy = vi
-      .spyOn(ActionController.LiveResponse.prototype, "buildBuffer")
-      .mockImplementation(async function (this: unknown, ...args) {
-        const buffer = await buildBuffer.apply(this, args);
-        liveBuffers.push(buffer);
-        return buffer;
-      });
-    try {
-      await stub(blob.service, "download", mockDownload, [], async () => {
-        await t.get(t.integrationSession.trailsStorageProxyUrl(blob), {
-          env: { SERVER_PROTOCOL: protocol },
+    const mockBuildBuffer = async function (this: unknown, ...args: unknown[]) {
+      const buffer = await buildBuffer.apply(this, args as Parameters<typeof buildBuffer>);
+      liveBuffers.push(buffer);
+      return buffer;
+    };
+    await stub(
+      ActionController.LiveResponse.prototype,
+      "buildBuffer",
+      mockBuildBuffer,
+      [],
+      async () => {
+        await stub(blob.service, "download", mockDownload, [], async () => {
+          await t.get(t.integrationSession.trailsStorageProxyUrl(blob), {
+            env: { SERVER_PROTOCOL: protocol },
+          });
         });
-      });
-    } finally {
-      spy.mockRestore();
-    }
+      },
+    );
 
     t.assertResponse(":ok");
     expect(t.response.headers.get("Cache-Control")).toBe("max-age=3155695200, public, immutable");

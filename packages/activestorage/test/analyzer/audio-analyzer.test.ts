@@ -27,7 +27,7 @@ describe("ActiveStorage::Analyzer::AudioAnalyzerTest", () => {
         const metadata = await extractMetadataFrom(blob);
 
         expect(metadata.get("duration")).toBeUndefined();
-        expect(log.string).toMatch("Audio analysis failed because ffprobe exited with status 1");
+        expect(log.string()).toMatch("Audio analysis failed because ffprobe exited with status 1");
       },
     );
   });

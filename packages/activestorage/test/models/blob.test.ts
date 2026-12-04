@@ -196,6 +196,17 @@ describe("ActiveStorage::BlobTest", () => {
     expect(decode(await blob.download())).toBe(data);
   });
 
+  it("create_and_upload! with a path traversal key raises on Disk service", async () => {
+    await expect(
+      Blob.createAndUploadBang({
+        key: "../../etc/passwd",
+        io: new StringIO("malicious content"),
+        filename: "exploit.txt",
+        contentType: "text/plain",
+      }),
+    ).rejects.toThrow(InvalidKeyError);
+  });
+
   it("create_and_upload accepts a record for overrides", async () => {
     await assertNothingRaised(() => createBlob({ record: new User() }));
   });
@@ -360,17 +371,6 @@ describe("ActiveStorage::BlobTest", () => {
       expect(file.path()!.startsWith(tmpdir)).toBeTruthy();
       expect(binary(file.read())).toBe(binary(fixture));
     });
-  });
-
-  it("create_and_upload! with a path traversal key raises on Disk service", async () => {
-    await expect(
-      Blob.createAndUploadBang({
-        key: "../../etc/passwd",
-        io: new StringIO("malicious content"),
-        filename: "exploit.txt",
-        contentType: "text/plain",
-      }),
-    ).rejects.toThrow(InvalidKeyError);
   });
 
   it("blob type methods return false for nil content type", async () => {
