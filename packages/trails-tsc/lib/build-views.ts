@@ -680,14 +680,17 @@ function bindCheckedTypes(
         const as = options && option(options, "as");
         const variable = as ? (ts.isStringLiteral(as) ? as.text : undefined) : localVariable(site);
         const object = options && option(options, "object");
-        const collection = options && option(options, "collection");
+        const collection = site.collection ?? (options && option(options, "collection"));
         const each =
           collection &&
           checker.getIndexTypeOfType(
             checker.getNonNullableType(checker.getTypeAtLocation(collection)),
             ts.IndexKind.Number,
           );
-        if (options && (variable === undefined || (collection && each === undefined))) {
+        if (
+          site.untyped === true ||
+          (options && (variable === undefined || (collection && each === undefined)))
+        ) {
           untyped = true;
         } else if (collection) {
           bound.set(variable!, baseText(each!));
@@ -1030,7 +1033,13 @@ function sourceDeclaration(
 }
 
 type RenderSite =
-  | { name: string; locals?: ts.Expression; options?: ts.ObjectLiteralExpression }
+  | {
+      name: string;
+      locals?: ts.Expression;
+      options?: ts.ObjectLiteralExpression;
+      collection?: ts.Expression;
+      untyped?: boolean;
+    }
   | { object: ts.Expression; locals?: ts.Expression }
   | { template: string | undefined; locals?: ts.Expression; untyped?: boolean }
   | { assigns: string };
@@ -1045,7 +1054,7 @@ function renderSite(
     : ts.isPropertyAccessExpression(callee) &&
       callee.expression.kind === ts.SyntaxKind.ThisKeyword &&
       callee.name.text === "render";
-  if (!isRender) return turboStreamRenderSite(call);
+  if (!isRender) return jbuilderRenderSite(call) ?? turboStreamRenderSite(call);
   const [first, second] = call.arguments;
   if (!first) return undefined;
   if (ts.isStringLiteral(first)) {
@@ -1097,6 +1106,48 @@ function renderSite(
     };
   }
   return "unknown";
+}
+
+function jbuilderRenderSite(call: ts.CallExpression): RenderSite | "unknown" | undefined {
+  const callee = call.expression;
+  if (
+    !ts.isPropertyAccessExpression(callee) ||
+    !ts.isIdentifier(callee.expression) ||
+    callee.expression.text !== "json"
+  ) {
+    return undefined;
+  }
+  const args = call.arguments;
+  if (callee.name.text === "arrayBang") {
+    const [collection, options] = args;
+    if (args.length !== 2 || !ts.isObjectLiteralExpression(options)) return undefined;
+    const keys = options.properties.map(propertyName);
+    if (!keys.includes("partial") || !keys.includes("as")) return undefined;
+    const partial = option(options, "partial");
+    if (!partial || !ts.isStringLiteral(partial)) return "unknown";
+    return { name: partial.text, locals: option(options, "locals"), options, collection };
+  }
+  if (callee.name.text !== "partialBang" || args.length === 0) return undefined;
+  const last = args.at(-1)!;
+  if (args.length === 1 && !ts.isStringLiteral(last) && !ts.isObjectLiteralExpression(last)) {
+    return { object: last };
+  }
+  const options = ts.isObjectLiteralExpression(last) ? last : undefined;
+  const first = options === last && args.length === 1 ? undefined : args[0];
+  const keys = options?.properties.map(propertyName) ?? [];
+  if (keys.includes(undefined)) return "unknown";
+  const partial = first ?? (options && option(options, "partial"));
+  if (!partial || !ts.isStringLiteral(partial)) return "unknown";
+  if (options === undefined || keys.includes("locals")) {
+    return { name: partial.text, locals: options && option(options, "locals") };
+  }
+  const reserved = ["partial", "as", "collection", "cached"];
+  if (!keys.some((k) => reserved.includes(k!))) return { name: partial.text, locals: options };
+  return {
+    name: partial.text,
+    options: keys.includes("as") ? options : undefined,
+    untyped: keys.some((k) => !reserved.includes(k!)),
+  };
 }
 
 function turboStreamRenderSite(call: ts.CallExpression): RenderSite | undefined {
