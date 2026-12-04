@@ -1,5 +1,5 @@
 import { format } from "./kernel-format.js";
-import { TopLevel } from "./object.js";
+import { TopLevel, rbObjSingletonClass } from "./object.js";
 import { rbAutoloadLoad } from "./variable.js";
 import { env, exit } from "./process-adapter.js";
 import { extend } from "./include.js";
@@ -263,7 +263,7 @@ export class Tsrepl {
     extend(main, HelpersContainer);
     const top = TopLevel as Record<string, unknown>;
     Object.setPrototypeOf(
-      Object.getPrototypeOf(main),
+      rbObjSingletonClass(main).prototype,
       new Proxy(Object.prototype, {
         get: (target, key, receiver) =>
           typeof key === "string" && Object.hasOwn(top, key)

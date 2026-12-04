@@ -14,6 +14,17 @@ describe("TestDTD", () => {
     expect((dtd = xml.internalSubset!)).toBeTruthy();
   });
 
+  it("system_id", () => {
+    expect(dtd.systemId).toBe("staff.dtd");
+  });
+
+  it("external_id", () => {
+    const xml = XmlDocument.parse('<!DOCTYPE foo PUBLIC "bar" ""><foo />');
+    const dtd = xml.internalSubset;
+    expect(dtd).toBeTruthy();
+    expect(dtd!.externalId).toBe("bar");
+  });
+
   it("attributes", () => {
     expect(Object.keys(dtd.attributes)).toEqual(["width"]);
     expect(dtd.attributes["width"].default).toBe("0");
