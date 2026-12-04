@@ -15,5 +15,6 @@ Trails.application!.routes().draw(function () {
   this.get("/legacy", { to: "legacy#index", as: "legacy" });
   this.get("/ping", { to: "pings#show" });
   this.get("/setting", { to: "pings#setting" });
+  this.get("/warden", { to: "pings#warden" });
   this.get("/posts/likes", { to: "posts/likes#show" });
 });

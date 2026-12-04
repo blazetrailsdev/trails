@@ -1,5 +1,6 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { Trails } from "@blazetrails/trailties";
+import { Proxy } from "@blazetrails/warden";
 
 export class PingsController extends ActionController.API {
   async show(): Promise<void> {
@@ -8,5 +9,15 @@ export class PingsController extends ActionController.API {
 
   async setting(): Promise<void> {
     await this.render({ plain: String(Trails.application!.config.x.boot.setting) });
+  }
+
+  async warden(): Promise<void> {
+    const warden = this.request.env["warden"];
+    await this.render({
+      json: {
+        proxy: warden instanceof Proxy,
+        session: warden instanceof Proxy && warden.session() != null,
+      },
+    });
   }
 }

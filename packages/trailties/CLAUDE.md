@@ -363,6 +363,28 @@ Ruled by the operator on 2026-11-19.
   (`web-console-railtie-and-app-generator-entry`); RFC 0248 neither ports nor
   waits for them.
 
+## Ruby version managers are not ported (`version_manager_ruby_version`)
+
+`AppBase#version_manager_ruby_version` reads rbenv's `RBENV_VERSION`, rvm's
+`rvm_ruby_string`, `RUBY_ENGINE` and `Gem.ruby_version`
+(`vendor/rails/v8.0.5.2/railties/test/generators/generator_test.rb:47-112`).
+None has a Node source, and the generated version file is already
+`.node-version` (§ "A Gemfile is a package.json"), so the method is not ported
+and its five tests are parked `PERMANENT-SKIP:` citing this section. Ruled by
+the operator on 2026-12-04.
+
+## Tests run through package.json scripts, not `bin/rake test`
+
+A generated trails app runs its tests with `bin/trails test` and its
+`package.json` scripts. It has no `bin/rake` and no `test` rake task, so a test
+of the rake front-end (`TEST=`, `TESTOPTS=`, `rake test:*` chaining, rake's
+exit status, `DEFAULT_TEST_EXCLUDE` through rake,
+`vendor/rails/v8.0.5.2/railties/test/application/test_runner_test.rb:1000-1280`)
+is parked `PERMANENT-SKIP:` citing this section. A test file runs only under
+Vitest, so a test that runs one with a bare interpreter
+(`running with ruby …`, `test_runner_test.rb:1041`, `:1058`) is parked the
+same way. Ruled by the operator on 2026-12-04.
+
 ## Config files are TypeScript modules (`config_for`, `ActiveSupport::ConfigurationFile`)
 
 Rails' `Application#config_for` (`vendor/rails/v8.0.5.2/railties/lib/rails/application.rb:292-316`)

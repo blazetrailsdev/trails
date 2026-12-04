@@ -4307,6 +4307,17 @@ Trails.application.config.middleware.delete(CustomMiddlewareThree);
       ) ?? null,
     ).toBeNull();
   });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  it.skip("Regexp.timeout is set to 1s by default", async () => {
+    await app("development");
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  it.skip("Regexp.timeout can be configured", async () => {
+    await t.addToConfig("Regexp.timeout = 5");
+    await app("development");
+  });
 });
 
 const I18N_HANDLER = `import { I18n } from "@blazetrails/activesupport";
