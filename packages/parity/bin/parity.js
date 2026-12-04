@@ -21,7 +21,7 @@ async function description(command) {
 
 async function help() {
   const names = Object.keys(COMMANDS).sort();
-  const width = Math.max(...names.map((n) => n.length));
+  const width = Math.max(...names.map((n) => n.replace(/^parity:/, "").length));
   const lines = await Promise.all(
     names.map(
       async (n) =>
@@ -68,34 +68,40 @@ async function run(name, args) {
   return typeof result === "number" ? result : (process.exitCode ?? 0);
 }
 
+function exit(code) {
+  process.stdout.write("", () => process.stderr.write("", () => process.exit(code)));
+}
+
+async function dispatch(name, args) {
+  if (name === undefined || name === "--help" || name === "-h") {
+    console.log(await help());
+    return name === undefined ? 1 : 0;
+  }
+  const key = Object.hasOwn(COMMANDS, `parity:${name}`) ? `parity:${name}` : name;
+  if (!Object.hasOwn(COMMANDS, key)) {
+    console.error(`parity: unknown gate "${name}" (run \`parity --help\` for the list)`);
+    return 1;
+  }
+  if (needsHeap(COMMANDS[key].heap)) {
+    const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name, ...args], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        NODE_OPTIONS:
+          `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=${COMMANDS[key].heap}`.trim(),
+      },
+    });
+    if (result.error) throw result.error;
+    return result.status ?? 1;
+  }
+  process.chdir(ROOT);
+  return run(key, args);
+}
+
 const [name, ...args] = process.argv.slice(2);
-if (name === undefined || name === "--help" || name === "-h") {
-  console.log(await help());
-  process.exit(name === undefined ? 1 : 0);
-}
-const key = Object.hasOwn(COMMANDS, `parity:${name}`) ? `parity:${name}` : name;
-if (!Object.hasOwn(COMMANDS, key)) {
-  console.error(`parity: unknown gate "${name}" (run \`parity --help\` for the list)`);
-  process.exit(1);
-}
-if (needsHeap(COMMANDS[key].heap)) {
-  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name, ...args], {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      NODE_OPTIONS:
-        `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=${COMMANDS[key].heap}`.trim(),
-    },
-  });
-  if (result.error) throw result.error;
-  process.exit(result.status ?? 1);
-}
-process.chdir(ROOT);
-let code;
 try {
-  code = await run(key, args);
+  exit(await dispatch(name, args));
 } catch (err) {
   console.error(err instanceof Error ? (err.stack ?? err.message) : err);
-  code = 1;
+  exit(1);
 }
-process.stdout.write("", () => process.stderr.write("", () => process.exit(code)));
