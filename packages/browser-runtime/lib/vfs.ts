@@ -277,3 +277,12 @@ export class VirtualFs {
     return fs;
   }
 }
+
+const MODULE_SUFFIXES = ["", ".ts", ".js", "/index.ts", "/index.js"];
+
+export function moduleFile(vfs: VirtualFs, p: string): string | null {
+  for (const suffix of MODULE_SUFFIXES) {
+    if (vfs.get(`${p}${suffix}`)?.kind === "file") return vfs.norm(`${p}${suffix}`);
+  }
+  return null;
+}

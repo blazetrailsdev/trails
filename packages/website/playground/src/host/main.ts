@@ -1027,6 +1027,11 @@ async function start(): Promise<void> {
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000)),
   ]);
   if (!ready) {
+    if (!sessionStorage.getItem("trails-browser:sw-retried")) {
+      sessionStorage.setItem("trails-browser:sw-retried", "1");
+      location.reload();
+      return;
+    }
     throw new Error(
       "the playground's service worker did not install; close this tab and open the playground in a new one",
     );
@@ -1043,6 +1048,7 @@ async function start(): Promise<void> {
       return;
     }
   }
+  sessionStorage.removeItem("trails-browser:sw-retried");
   precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
