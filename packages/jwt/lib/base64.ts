@@ -8,7 +8,7 @@ export class Base64 {
     return RbBase64.urlsafeEncode64(str, { padding: false });
   }
 
-  static urlDecode(str: string): string {
+  static urlDecode(str: string): Uint8Array {
     try {
       return RbBase64.urlsafeDecode64(str);
     } catch (e) {

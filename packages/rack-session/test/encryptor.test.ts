@@ -50,7 +50,7 @@ describe("Rack::Session::Encryptor", () => {
 
     const m = Base64.urlsafeDecode64(message);
     const tamperedMessage = Base64.urlsafeEncode64(
-      m.slice(0, m.length - 1) + String.fromCharCode(m.charCodeAt(m.length - 1) ^ 1),
+      Uint8Array.of(...m.slice(0, m.length - 1), m[m.length - 1] ^ 1),
     );
 
     expect(() => encryptor.decrypt(tamperedMessage)).toThrow(Encryptor.InvalidSignature);
@@ -139,12 +139,11 @@ describe("Rack::Session::Encryptor", () => {
     rawMessage = rawMessage.slice(16);
 
     cipher.decrypt();
-    cipher.key = Buffer.from(key, "latin1");
-    cipher.iv = Buffer.from(iv, "latin1");
+    cipher.key = Buffer.from(key);
+    cipher.iv = Buffer.from(iv);
 
     const data =
-      cipher.update(Buffer.from(rawMessage, "latin1")).toString("latin1") +
-      cipher.final().toString("latin1");
+      cipher.update(Buffer.from(rawMessage)).toString("latin1") + cipher.final().toString("latin1");
 
     const [paddingBytes] = unpack(data, "v") as number[];
     const start = 2 + paddingBytes;
@@ -163,7 +162,7 @@ describe("Rack::Session::Encryptor", () => {
       expect(key).not.toEqual(Buffer.from(secret).toString("latin1"));
       expect(key).not.toEqual(messageKey);
 
-      cipher.key = Buffer.from(key, "latin1");
+      cipher.key = Buffer.from(key);
     };
 
     (encryptor as unknown as { setCipherKey: typeof callable }).setCipherKey = callable;

@@ -1,5 +1,5 @@
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
-import { binaryString } from "@blazetrails/ruby-compat/io";
+import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { strCount } from "@blazetrails/ruby-compat/string/tr";
 import { Encodings } from "../encodings.js";
@@ -21,9 +21,11 @@ export class QuotedPrintable extends SevenBit {
     const crlf = Utilities.toCrlf(str);
     return Utilities.toLf(
       unpack(
-        (crlf instanceof Uint8Array ? binaryString(crlf) : crlf).replace(
-          /(?:=0D=0A|=0D|=0A)\r\n/g,
-          "\r\n",
+        binaryBytes(
+          (crlf instanceof Uint8Array ? binaryString(crlf) : binaryString(b(crlf))).replace(
+            /(?:=0D=0A|=0D|=0A)\r\n/g,
+            "\r\n",
+          ),
         ),
         "M*",
       )[0] as Uint8Array,

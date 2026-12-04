@@ -1,4 +1,5 @@
 {
+  "lib/array.ts#aryReject": "async: answers a Promise, and a spec's ts call is read synchronously",
   "lib/concurrent/atomic-boolean.ts#AtomicBoolean": "threads: concurrent-ruby primitive",
   "lib/concurrent/atomic-fixnum.ts#AtomicFixnum": "threads: concurrent-ruby primitive",
   "lib/concurrent/count-down-latch.ts#CountDownLatch": "threads: concurrent-ruby primitive",
@@ -197,6 +198,7 @@
   "lib/socket.ts#Socket": "sockets: network I/O",
   "lib/socket.ts#SocketError": "sockets: network I/O",
   "lib/socket.ts#TCPSocket": "sockets: network I/O",
+  "lib/struct.ts#isStruct": "type check: RB_TYPE_P(obj, T_STRUCT), no Ruby method to call",
   "lib/tempfile.ts#Tempfile": "I/O: reads or writes the file system",
   "lib/thread-pool-executor.ts#CachedThreadPool": "threads: scheduling and concurrency, no pure input/output",
   "lib/thread-pool-executor.ts#FixedThreadPool": "threads: scheduling and concurrency, no pure input/output",
