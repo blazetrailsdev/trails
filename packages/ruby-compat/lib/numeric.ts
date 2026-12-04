@@ -386,6 +386,154 @@ export function numericModulo(x: unknown, y: unknown): unknown {
   throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _P = 400;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _ONE = 1n << BigInt(_P);
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let _piBits = 0;
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+let _piFixed = 0n;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _pi(bits: number): bigint {
+  if (bits > _piBits) {
+    const n = bits + 64;
+    const scale = 1n << BigInt(n);
+    const atanInv = (q: bigint): bigint => {
+      let sum = 0n;
+      let term = scale / q;
+      const q2 = q * q;
+      for (let k = 1n; term !== 0n; k += 2n) {
+        sum += ((k / 2n) % 2n === 0n ? 1n : -1n) * (term / k);
+        term /= q2;
+      }
+      return sum;
+    };
+    _piFixed = 16n * atanInv(5n) - 4n * atanInv(239n);
+    _piBits = n;
+  }
+  return _piFixed >> BigInt(_piBits - bits);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _frexpExact(x: number): [bigint, number] {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, x);
+  const hi = view.getUint32(0);
+  const lo = view.getUint32(4);
+  const biased = (hi >>> 20) & 0x7ff;
+  let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  if (biased !== 0) m |= 1n << 52n;
+  const e = (biased === 0 ? 1 : biased) - 1075;
+  return [hi >>> 31 ? -m : m, e];
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _fixedToDouble(v: bigint): number {
+  if (v === 0n) return 0;
+  const neg = v < 0n;
+  if (neg) v = -v;
+  const len = v.toString(2).length;
+  const shift = len - 53;
+  let mant = v >> BigInt(shift);
+  const rest = v - (mant << BigInt(shift));
+  const half = 1n << BigInt(shift - 1);
+  if (rest > half || (rest === half && (mant & 1n) === 1n)) mant += 1n;
+  const r = Number(mant) * 2 ** (shift - _P);
+  return neg ? -r : r;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _sinCosFixed(r: bigint): [bigint, bigint] {
+  let s = 0n;
+  let c = 0n;
+  let term = _ONE;
+  for (let k = 0n; term !== 0n; k += 1n) {
+    const signed = (k / 2n) % 2n === 0n ? term : -term;
+    if (k % 2n === 0n) c += signed;
+    else s += signed;
+    term = (term * r) / _ONE / (k + 1n);
+  }
+  return [s, c];
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _reduce(x: number): [bigint, number] {
+  const [m, e] = _frexpExact(x);
+  const extra = Math.max(0, e + 53) + 64;
+  const xs = m << BigInt(e + _P + extra);
+  const halfPi = _pi(_P + extra) >> 1n;
+  let k = xs / halfPi;
+  let r = xs - k * halfPi;
+  if (2n * (r < 0n ? -r : r) > halfPi) {
+    const step = r < 0n ? -1n : 1n;
+    k += step;
+    r -= step * halfPi;
+  }
+  return [r >> BigInt(extra), Number(((k % 4n) + 4n) % 4n)];
+}
+
+/**
+ * The C library's `sin` and `cos`, correctly rounded. MRI calls glibc's
+ * (`vendor/ruby/v3.3.11/complex.c:690-698`, `math.c`), whose results
+ * (`sysdeps/ieee754/dbl-64/s_sin.c`) are within 0.55 ulp and round as the
+ * exact value does, where V8's fdlibm-derived `Math.sin` / `Math.cos` differ
+ * from them in the last digit on some inputs. The argument is reduced against
+ * π to as many bits as its exponent needs (Payne–Hanek, as `branred.c` does),
+ * and the series is summed in fixed point before one final rounding.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _sin(x: number): number {
+  if (!Number.isFinite(x)) return NaN;
+  if (Math.abs(x) < 2 ** -26) return x;
+  const [r, q] = _reduce(x);
+  const [s, c] = _sinCosFixed(r);
+  return _fixedToDouble([s, c, -s, -c][q]);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _cos(x: number): number {
+  if (!Number.isFinite(x)) return NaN;
+  if (Math.abs(x) < 2 ** -27) return 1;
+  const [r, q] = _reduce(x);
+  const [s, c] = _sinCosFixed(r);
+  return _fixedToDouble([c, -s, -c, s][q]);
+}
+
 /** `rb_dbl_complex_new_polar_pi` (`vendor/ruby/v3.3.11/complex.c:702`). */
 function rbDblComplexNewPolarPi(abs: number, ang: number): unknown {
   let fi = Math.trunc(ang);
@@ -401,8 +549,8 @@ function rbDblComplexNewPolarPi(abs: number, ang: number): unknown {
     if (fi - Math.trunc(fi) !== 0.0) abs = -abs;
     return rbDbl2num(abs);
   } else {
-    const real = abs * Math.cos(Math.PI * ang);
-    const imag = abs * Math.sin(Math.PI * ang);
+    const real = abs * _cos(Math.PI * ang);
+    const imag = abs * _sin(Math.PI * ang);
     return new Complex(rbDbl2num(real), rbDbl2num(imag));
   }
 }
