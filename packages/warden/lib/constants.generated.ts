@@ -9,6 +9,7 @@ import * as m5 from "./strategies/base.js";
 defineConstants([
   [() => m0, "Config", "Warden::Config"],
   [() => m1, "Hooks", "Warden::Hooks"],
+  [() => m2, "Mixins", "Warden::Mixins"],
   [() => m2, "Common", "Warden::Mixins::Common"],
   [() => m3, "SessionSerializer", "Warden::SessionSerializer"],
   [() => m4, "Strategies", "Warden::Strategies"],

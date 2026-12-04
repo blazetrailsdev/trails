@@ -1829,7 +1829,12 @@
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
     }
   },
-  "warden": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
+  "warden": {
+    "rows": 7,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "mixins/common.ts::Mixins": "Warden::Mixins" }
+  },
   "web-push": {
     "rows": 12,
     "excluded": [],

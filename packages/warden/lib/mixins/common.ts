@@ -10,34 +10,31 @@ export interface CommonHost {
   _request?: Request;
 }
 
-function session(this: CommonHost): unknown {
-  return this.env["rack.session"];
-}
-
-function request(this: CommonHost): Request {
-  return (this._request ??= new Request(this.env));
-}
-
-function wardenCookies(this: CommonHost): Record<string, unknown> {
-  warn("warden_cookies was never functional and is going to be removed in next versions");
-  return (this.env["warden.cookies"] ??= {}) as Record<string, unknown>;
-}
-
-function params(this: CommonHost & { request(): Request }): Record<string, unknown> {
-  return this.request().params;
-}
-
-function resetSessionBang(this: CommonHost & { rawSession(): object }): unknown {
-  return hashClear(this.rawSession());
-}
-
 export const Common = {
-  session,
-  rawSession: session,
-  request,
-  wardenCookies,
-  params,
-  resetSessionBang,
+  session(this: CommonHost): unknown {
+    return this.env["rack.session"];
+  },
+
+  rawSession(this: CommonHost): unknown {
+    return this.env["rack.session"];
+  },
+
+  request(this: CommonHost): Request {
+    return (this._request ??= new Request(this.env));
+  },
+
+  wardenCookies(this: CommonHost): Record<string, unknown> {
+    warn("warden_cookies was never functional and is going to be removed in next versions");
+    return (this.env["warden.cookies"] ??= {}) as Record<string, unknown>;
+  },
+
+  params(this: CommonHost & { request(): Request }): Record<string, unknown> {
+    return this.request().params;
+  },
+
+  resetSessionBang(this: CommonHost & { rawSession(): object }): unknown {
+    return hashClear(this.rawSession());
+  },
 };
 
 export const Mixins = { Common };

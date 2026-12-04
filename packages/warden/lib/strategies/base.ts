@@ -4,17 +4,13 @@ import { Common, type CommonHost } from "../mixins/common.js";
 import { Strategies } from "../strategies.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface Base extends Included<typeof Common>, CommonHost {
-  authenticateBang(): unknown;
-}
+export interface Base extends Included<typeof Common>, CommonHost {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base {
   user: unknown = null;
   message: unknown = null;
-  /** @internal */
   result: string | null;
-  /** @internal */
   customResponse: unknown = null;
   readonly env: Record<string, unknown>;
   readonly scope: string | null;
@@ -26,7 +22,6 @@ export class Base {
   /** @internal */
   protected _performed: boolean;
 
-  /** @internal */
   constructor(env: Record<string, unknown>, scope: string | null = null) {
     [this.env, this.scope] = [env, scope];
     [this.status, this._headers] = [null, {}];
@@ -37,16 +32,14 @@ export class Base {
   /** @internal */
   _runBang(): this {
     this._performed = true;
-    this.authenticateBang();
+    (this as unknown as { authenticateBang(): unknown }).authenticateBang();
     return this;
   }
 
-  /** @internal */
   isPerformed(): boolean {
     return this._performed;
   }
 
-  /** @internal */
   clearBang(): boolean {
     return (this._performed = false);
   }
