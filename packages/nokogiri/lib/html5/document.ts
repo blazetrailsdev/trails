@@ -1,4 +1,4 @@
-import { defaultTreeAdapter, html, parse, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
@@ -8,6 +8,8 @@ import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
 import { XmlDocument } from "../xml/document.js";
+import type { SyntaxError } from "../xml/syntax-error.js";
+import { Gumbo } from "../gumbo.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
@@ -29,14 +31,23 @@ export class Document extends Node {
     `^xmlns(?::([${Document.NCNAME_START_CHAR}][${Document.NCNAME_CHAR}]*))?$`,
   );
 
+  errors: SyntaxError[] = [];
   url: string | null = null;
   encoding: string | null = null;
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
 
-  constructor(_node: Parse5Document = defaultTreeAdapter.createDocument()) {
-    super(_node as never);
+  constructor(uri: string | null = null, externalId: string | null = null) {
+    let doc = _wrappedCDocument;
+    _wrappedCDocument = null;
+    if (doc === null) {
+      doc = htmlNewDoc(
+        uri != null && uri !== "" ? uri : null,
+        externalId != null && externalId !== "" ? externalId : null,
+      );
+    }
+    super(doc as never);
     this.document = this;
   }
 
@@ -98,13 +109,21 @@ export class Document extends Node {
     encoding: string | null,
     options: Record<string, unknown>,
   ): Document {
+    options = { ...options };
     const string = HTML5.readAndEncode(stringOrIo, encoding);
+
+    options.maxAttributes ??= Gumbo.DEFAULT_MAX_ATTRIBUTES;
+    if (options.maxErrors == null) {
+      const maxParseErrors = options.maxParseErrors;
+      delete options.maxParseErrors;
+      options.maxErrors = maxParseErrors ?? Gumbo.DEFAULT_MAX_ERRORS;
+    }
+    options.maxTreeDepth ??= Gumbo.DEFAULT_MAX_TREE_DEPTH;
 
     const noscriptContentAsText =
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false;
 
-    const doc = new this(parse(string, { scriptingEnabled: noscriptContentAsText }));
-    doc.url = url;
+    const doc = Gumbo.parse(string, url, this, options);
     doc.encoding = "UTF-8";
     doc.parseNoscriptContentAsText = noscriptContentAsText;
     return doc;
@@ -118,7 +137,10 @@ export class Document extends Node {
   }
 
   dup(level = 1): Document {
-    const copy = new (this.constructor as typeof Document)(super.dup(level)._node as never);
+    const copy = nokoXmlDocumentWrap(
+      this.constructor as typeof Document,
+      super.dup(level)._node as unknown as Parse5Document,
+    );
     copy.url = this.url;
     copy.encoding = this.encoding;
     return copy;
@@ -175,6 +197,40 @@ export class Document extends Node {
   xpathDoctype(): XPathVisitor["doctype"] {
     return XPathVisitor.DoctypeConfig.HTML5;
   }
+}
+
+/** @internal */
+/** @noRailsEquivalent PERMANENT */
+let _wrappedCDocument: Parse5Document | null = null;
+
+/** @internal */
+export function nokoXmlDocumentWrap(klass: typeof Document, cDocument: Parse5Document): Document {
+  _wrappedCDocument = cDocument;
+  try {
+    return new klass();
+  } finally {
+    _wrappedCDocument = null;
+  }
+}
+
+/** @internal */
+function htmlNewDoc(uri: string | null, externalId: string | null): Parse5Document {
+  if (uri === null && externalId === null) {
+    return htmlNewDocNoDtD(
+      "http://www.w3.org/TR/REC-html40/loose.dtd",
+      "-//W3C//DTD HTML 4.0 Transitional//EN",
+    );
+  }
+  return htmlNewDocNoDtD(uri, externalId);
+}
+
+/** @internal */
+function htmlNewDocNoDtD(uri: string | null, externalId: string | null): Parse5Document {
+  const cur = defaultTreeAdapter.createDocument();
+  if (externalId !== null || uri !== null) {
+    defaultTreeAdapter.setDocumentType(cur, "html", externalId ?? "", uri ?? "");
+  }
+  return cur;
 }
 
 Document.prototype.decorators = XmlDocument.prototype.decorators;

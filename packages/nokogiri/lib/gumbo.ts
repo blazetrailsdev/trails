@@ -1,10 +1,19 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { Parser, defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
+import {
+  Parser,
+  TokenizerMode,
+  defaultTreeAdapter,
+  html,
+  type DefaultTreeAdapterMap,
+} from "parse5";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
 
 import { HTML5, Nokogiri } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
+import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
 import type { Node } from "./html5/node.js";
 
@@ -23,6 +32,56 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   if (href === "http://www.w3.org/2000/svg") return html.NS.SVG;
   if (requireKnownNs) throw new ArgumentError(`Unexpected namespace URI "${href}"`);
   return null;
+}
+
+function checkTypeString(x: unknown): asserts x is string {
+  if (typeof x !== "string") {
+    throw new TypeError(`wrong argument type ${rbBuiltinClassName(x)} (expected String)`);
+  }
+}
+
+export function parse(
+  input: string,
+  url: string | null,
+  klass: typeof Document,
+  options: {
+    maxAttributes?: number;
+    maxErrors?: number;
+    maxTreeDepth?: number;
+    parseNoscriptContentAsText?: boolean;
+  } = {},
+): Document {
+  const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
+  const rerrors: SyntaxError[] = [];
+  const output = Parser.parse<DefaultTreeAdapterMap>(input, {
+    scriptingEnabled: options.parseNoscriptContentAsText === true,
+    onParseError: (err) => {
+      if (maxErrors < 0 || rerrors.length < maxErrors) {
+        const { startLine: line, startCol: column } = err;
+        rerrors.push(
+          Object.assign(new SyntaxError(err.code), {
+            domain: 1,
+            code: 1,
+            level: 2,
+            file: url,
+            line,
+            str1: err.code,
+            column,
+          }),
+        );
+      }
+    },
+  });
+  const rdoc = nokoXmlDocumentWrap(klass, output);
+
+  rdoc.url = url;
+  rdoc.quirksMode = {
+    [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
+    [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
+    [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
+  }[defaultTreeAdapter.getDocumentMode(output)];
+  if (rerrors.length > 0) rdoc.errors = rerrors;
+  return rdoc;
 }
 
 export function fragment(
@@ -61,7 +120,8 @@ export function fragment(
     }
     form = ctxNs === html.NS.HTML && ctxTag.toLowerCase() === "form";
   } else {
-    const tagName = ctx.name;
+    const tagName: unknown = ctx.name;
+    checkTypeString(tagName);
     ctxTag = tagName;
     ctxNs = lookupNamespace(ctx, true)!;
     for (
@@ -70,7 +130,8 @@ export function fragment(
       node = rbObjRespondTo(node, "parent") ? node.parent : null
     ) {
       if (!node.isElement()) continue;
-      const elementName = node.name;
+      const elementName: unknown = node.name;
+      checkTypeString(elementName);
       if (
         elementName.length === 4 &&
         elementName.toLowerCase() === "form" &&
@@ -139,6 +200,13 @@ export function fragment(
       quirksMode
     ],
   );
+  if (
+    ctxNs === html.NS.HTML &&
+    ctxTag.toLowerCase() === "noscript" &&
+    options.parseNoscriptContentAsText !== true
+  ) {
+    parser.tokenizer.state = TokenizerMode.DATA;
+  }
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
   const maxAttributes = options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES;
@@ -167,6 +235,7 @@ export const Gumbo = {
   DEFAULT_MAX_ATTRIBUTES,
   DEFAULT_MAX_ERRORS,
   DEFAULT_MAX_TREE_DEPTH,
+  parse,
   fragment,
 };
 
