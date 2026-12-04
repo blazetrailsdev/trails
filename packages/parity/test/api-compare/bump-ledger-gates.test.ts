@@ -111,7 +111,7 @@ describe("lint-call-mismatches main", () => {
     await lint.writeSplitBaseline([kept], lint.BASELINE_DIR);
     await output("call-mismatches.json", mismatchArtifact([LEDGERED, UNLEDGERED]));
 
-    expect(await lint.main(true, false, false)).toBe(0);
+    expect(await lint.gate(true, false, false)).toBe(0);
 
     expect(await lint.loadBaseline()).toEqual([callRow(UNLEDGERED, lint.DEFAULT_REASON), kept]);
     const marks = await loadMarks(lint.MARK_DIR);
@@ -125,14 +125,14 @@ describe("lint-call-mismatches main", () => {
     it(`gates a NEW row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-mismatches.js");
       await output("call-mismatches.json", mismatchArtifact([rubyName]));
-      expect(await lint.main(false, false, false)).toBe(code);
+      expect(await lint.gate(false, false, false)).toBe(code);
     });
 
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-mismatches.js");
       await lint.writeSplitBaseline([callRow(rubyName, "reviewed")], lint.BASELINE_DIR);
       await output("call-mismatches.json", mismatchArtifact([]));
-      expect(await lint.main(false, false, false)).toBe(code);
+      expect(await lint.gate(false, false, false)).toBe(code);
     });
 
     it(`gates a STALE tag on ${rubyName} with exit ${code}`, async () => {
@@ -141,7 +141,7 @@ describe("lint-call-mismatches main", () => {
         ...mismatchArtifact([]),
         staleTags: [{ package: "activerecord", tsFile: TS_FILE, tsName: rubyName, call: "spawn" }],
       });
-      expect(await lint.main(false, false, false)).toBe(code);
+      expect(await lint.gate(false, false, false)).toBe(code);
     });
   }
 });
@@ -181,7 +181,7 @@ describe("lint-call-args main", () => {
     await writeSplitBaseline([kept], BASELINE_DIR);
     await output("call-arg-mismatches.json", argArtifact([LEDGERED, UNLEDGERED]));
 
-    expect(await lint.main(true)).toBe(0);
+    expect(await lint.gate(true)).toBe(0);
 
     expect(await lint.loadBaseline()).toEqual([
       { ...argRow(UNLEDGERED), reason: lint.DEFAULT_REASON },
@@ -200,27 +200,27 @@ describe("lint-call-args main", () => {
         ...argArtifact([]),
         mismatches: [{ ...row, class: "naming" }],
       });
-      expect(await lint.main(false)).toBe(code);
+      expect(await lint.gate(false)).toBe(code);
     });
 
     it(`gates a STALE name tag on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-args.js");
       const tag = { package: "activerecord", tsFile: TS_FILE, tsName: rubyName, call: "spawn" };
       await output("call-arg-mismatches.json", { ...argArtifact([]), staleNameTags: [tag] });
-      expect(await lint.main(false)).toBe(code);
+      expect(await lint.gate(false)).toBe(code);
     });
 
     it(`gates a STALE tag on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-args.js");
       const tag = { package: "activerecord", tsFile: TS_FILE, tsName: rubyName, call: "spawn" };
       await output("call-arg-mismatches.json", { ...argArtifact([]), staleTags: [tag] });
-      expect(await lint.main(false)).toBe(code);
+      expect(await lint.gate(false)).toBe(code);
     });
 
     it(`gates a NEW row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-args.js");
       await output("call-arg-mismatches.json", argArtifact([rubyName]));
-      expect(await lint.main(false)).toBe(code);
+      expect(await lint.gate(false)).toBe(code);
     });
 
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
@@ -229,7 +229,7 @@ describe("lint-call-args main", () => {
         await import("../../lib/api-compare/lint-call-mismatches.js");
       await writeSplitBaseline([{ ...argRow(rubyName), reason: "reviewed" }], BASELINE_DIR);
       await output("call-arg-mismatches.json", argArtifact([]));
-      expect(await lint.main(false)).toBe(code);
+      expect(await lint.gate(false)).toBe(code);
     });
   }
 });
@@ -252,7 +252,7 @@ describe("lint-ruby-compat-calls main", () => {
     it(`gates a NEW row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-ruby-compat-calls.js");
       await output("call-mismatches.json", compatArtifact([rubyName]));
-      expect(await lint.main()).toBe(code);
+      expect(await lint.gate()).toBe(code);
     });
 
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
@@ -263,7 +263,7 @@ describe("lint-ruby-compat-calls main", () => {
       const [{ tsExport: _tsExport, ...row }] = reverseRows(compatArtifact([rubyName]));
       await writeSplitBaseline([{ ...row, reason: "reviewed" }], BASELINE_DIR);
       await output("call-mismatches.json", compatArtifact([]));
-      expect(await lint.main()).toBe(code);
+      expect(await lint.gate()).toBe(code);
     });
   }
 });

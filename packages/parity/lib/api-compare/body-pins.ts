@@ -67,6 +67,8 @@ import { fileURLToPath } from "url";
 import { SOURCES } from "../../../../vendor/sources.js";
 import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR } from "./config.js";
 
+export const description = "pin each matched pair's Rails and TS body digests (--pin, --pin-all)";
+
 export const ARTIFACT_PATH = path.join(OUTPUT_DIR, "body-hashes.json");
 /**
  * One shard per trails package, `packages/<dir>/parity/body-pins.json`, one pin
@@ -374,7 +376,7 @@ async function clearLedgerRows(
   }
 }
 
-async function main(args: string[]): Promise<number> {
+export async function main(args: string[]): Promise<number> {
   const artifact = await loadArtifact();
   const pins = await loadManifest();
 

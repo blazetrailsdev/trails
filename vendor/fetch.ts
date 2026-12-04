@@ -48,6 +48,8 @@ import {
 } from "./sources.js";
 import { SpellChecker } from "../packages/did-you-mean/lib/spell-checker.js";
 
+export const description = "clone or update every vendored source at its pinned ref";
+
 const VENDOR_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(VENDOR_DIR, "..");
 const LOCKFILE_PATH = join(VENDOR_DIR, "sources.lock.json");
@@ -399,7 +401,7 @@ export async function runFetch(
   await writeLockfile(lock);
 }
 
-async function main(argv: string[]): Promise<void> {
+export async function main(argv: string[]): Promise<void> {
   const args = parseArgs(argv);
 
   if (args.printPaths.active) {

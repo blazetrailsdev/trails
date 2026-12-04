@@ -79,11 +79,15 @@ import {
   writeInternalMarks,
 } from "./extra-surface-mark.js";
 
+export const description = "gate the extra-surface ratchet (--tighten narrows the marks)";
+
 async function readManifest(name: string): Promise<ApiManifest> {
   return JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ApiManifest;
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   if (
     process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1" &&
     (await manifestIsStale(path.join(OUTPUT_DIR, "ts-api.json"), apiComparePackageRoots()))
@@ -294,7 +298,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  const code = await main(argv.includes("--tighten"), scopeOf(argv));
+  const code = await main(argv);
   process.exit(code);
 }
 

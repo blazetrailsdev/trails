@@ -53,6 +53,9 @@ import {
   summaryLine,
 } from "./bump-ledger.js";
 
+export const description =
+  "gate the bump ledger: a touched unit with a ledger row must be re-pinned";
+
 const LOCK = "vendor/sources.lock.json";
 
 async function git(args: string[]): Promise<string | null> {
@@ -88,7 +91,9 @@ function describe(p: LedgerProblem): string {
   }
 }
 
-async function main(baseBranch: string): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const i = argv.indexOf("--base");
+  const baseBranch = i >= 0 ? argv[i + 1] : "origin/main";
   const ledgers = await loadLedgers();
   for (const s of SOURCES) console.log(summaryLine(s.name, ledgers.get(s.name) ?? []));
   const revs = await resolveRevisions(git, baseBranch);
@@ -171,9 +176,7 @@ async function runAsScript(): Promise<void> {
   const self = fileURLToPath(import.meta.url);
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
-  const args = process.argv.slice(2);
-  const i = args.indexOf("--base");
-  process.exit(await main(i >= 0 ? args[i + 1] : "origin/main"));
+  process.exit(await main(process.argv.slice(2)));
 }
 
 runAsScript().catch((err: unknown) => {

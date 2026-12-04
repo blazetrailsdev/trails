@@ -3,7 +3,7 @@ import * as os from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  main,
+  gate,
   NO_REGEN_FLAG,
   REGEN_SKIP_ENV,
   shouldRegenerate,
@@ -50,12 +50,12 @@ afterEach(async () => {
 describe("main", () => {
   it("passes when every counter sits at or under its base count", async () => {
     await writeFixtures({ activerecord: [9, 20, 3] }, { activerecord: [10, 20, 3] });
-    expect(await main(paths)).toBe(0);
+    expect(await gate(paths)).toBe(0);
   });
 
   it("fails when a counter grew past its base count", async () => {
     await writeFixtures({ activerecord: [10, 23, 3] }, { activerecord: [10, 20, 3] });
-    expect(await main(paths)).toBe(1);
+    expect(await gate(paths)).toBe(1);
     expect(vi.mocked(console.error).mock.calls.join("\n")).toContain(
       "assertion-kind-mismatch: 23 (base 20, +3)",
     );
@@ -63,30 +63,30 @@ describe("main", () => {
 
   it("admits a package the base does not carry when it has no debt", async () => {
     await writeFixtures({ activerecord: [1, 1, 1], arel: [0, 0, 0] }, { activerecord: [1, 1, 1] });
-    expect(await main(paths)).toBe(0);
+    expect(await gate(paths)).toBe(0);
   });
 
   it("fails when the artifact carries a package the base does not", async () => {
     await writeFixtures({ activerecord: [1, 1, 1], arel: [0, 1, 0] }, { activerecord: [1, 1, 1] });
-    expect(await main(paths)).toBe(1);
+    expect(await gate(paths)).toBe(1);
     expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("absent from");
   });
 
   it("refuses a partial-scope run rather than reading a base package as converged", async () => {
     await writeFixtures({ activerecord: [1, 1, 1] }, { activerecord: [1, 1, 1], arel: [0, 0, 0] });
-    expect(await main(paths)).toBe(1);
+    expect(await gate(paths)).toBe(1);
     expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("partial-scope");
   });
 
   it("gates a scoped run against the scope's own base counts", async () => {
     await writeFixtures({ thor: [2, 0, 0] }, { activerecord: [9, 9, 9], thor: [2, 0, 0] });
-    expect(await main(paths, "thor")).toBe(0);
+    expect(await gate(paths, "thor")).toBe(0);
   });
 
   it("names the missing artifact rather than surfacing a bare ENOENT", async () => {
     await writeFixtures({}, {});
     await fs.rm(paths.artifact);
-    await expect(main(paths)).rejects.toThrow(/pnpm parity:test --json/);
+    await expect(gate(paths)).rejects.toThrow(/pnpm parity:test --json/);
   });
 });
 

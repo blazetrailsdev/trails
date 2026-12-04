@@ -20,6 +20,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
+export const description = "gate the per-package ruby-compat Module counts (--tighten narrows)";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_FILE = path.join(ROOT_DIR, "packages/parity/lib/module-count-mark.json");
 

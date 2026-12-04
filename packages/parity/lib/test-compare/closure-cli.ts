@@ -26,6 +26,9 @@ import {
   tableProblems,
 } from "./closure-manifest.js";
 
+export const description =
+  "classify a Rails activesupport test file against the AR closure (--check gates)";
+
 const DIR = dirname(fileURLToPath(import.meta.url));
 const RAILS_TESTS_JSON = resolve(DIR, "output/rails-tests.json");
 
@@ -58,8 +61,7 @@ async function railsTestCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
+export async function main(args: string[] = []): Promise<void> {
   const check = args.includes("--check");
   const target = args.find((arg) => !arg.startsWith("--"));
 
@@ -105,7 +107,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(`${String(error)}\n`);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((error: unknown) => {
+    process.stderr.write(`${String(error)}\n`);
+    process.exit(1);
+  });
+}

@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import * as apiCompareConfigModule from "./api-compare/config.js";
 import { SOURCES } from "../../../vendor/sources.js";
 
+export const description =
+  "write (or --check) each package's mirrors field from the vendored lockfile";
+
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export interface Mirror {

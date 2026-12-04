@@ -42,6 +42,8 @@ import {
 import { classifyReason } from "./missing-rails-call-tags.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 
+export const description = "audit the receipts no gate examines (--gate fails on findings)";
+
 /** The manifest with every `@noRailsEquivalent` receipt removed. */
 export function stripReceipts(ts: ApiManifest): ApiManifest {
   const out = structuredClone(ts);

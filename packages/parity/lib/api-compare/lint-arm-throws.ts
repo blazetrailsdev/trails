@@ -49,12 +49,16 @@ import {
   writeMarks,
 } from "./arm-throw-mark.js";
 
+export const description = "gate the missing-throw arm ratchet (--tighten narrows the marks)";
+
 async function readArtifact(): Promise<SkeletonArtifact> {
   const file = path.join(OUTPUT_DIR, "call-skeletons.json");
   return JSON.parse(await fs.readFile(file, "utf-8")) as SkeletonArtifact;
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   const artifact = await readArtifact();
 
   if (scope !== null) {
@@ -163,7 +167,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  const code = await main(argv.includes("--tighten"), scopeOf(argv));
+  const code = await main(argv);
   process.exit(code);
 }
 

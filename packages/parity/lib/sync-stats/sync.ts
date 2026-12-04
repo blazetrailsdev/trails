@@ -1,7 +1,8 @@
 import { execSync } from "child_process";
 import { mkdirSync, readdirSync, readFileSync } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
+import { fileURLToPath } from "url";
 import { Base } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 import { parseTestCompareFromLogs } from "./parse-test-compare.js";
@@ -10,6 +11,8 @@ import { parseBumpLedgerSummaries, parseBumpReport } from "./parse-bump-history.
 import { classifyCompareStep } from "./classify-compare-step.js";
 import { isTransientGhError, transientGhFailureLine } from "./gh-transient-error.js";
 import { isExpiredJobLogError } from "./expired-job-log.js";
+
+export const description = "sync the parity outputs and CI history into the stats database";
 
 const REPO = "blazetrailsdev/trails";
 const [REPO_OWNER, REPO_NAME] = REPO.split("/");
@@ -2801,8 +2804,7 @@ async function printSummary() {
 // Main
 // ---------------------------------------------------------------------------
 
-async function main() {
-  const args = process.argv.slice(2);
+export async function main(args: string[] = []): Promise<void> {
   const knownFlags = [
     "--latest",
     "--refresh",
@@ -3011,9 +3013,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  const transient = transientGhFailureLine(err instanceof Error ? err.message : String(err));
-  if (transient) console.error(transient);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2)).catch((err) => {
+    console.error(err);
+    const transient = transientGhFailureLine(err instanceof Error ? err.message : String(err));
+    if (transient) console.error(transient);
+    process.exit(1);
+  });
+}

@@ -85,7 +85,7 @@
  * by shelling out to `pnpm parity:api --calls` (RFC 0083). Gating a stale
  * artifact is what makes a sibling PR's deleted TS method surface here as
  * `STALE baseline entr(ies)` on a branch that never touched it, and the fix was
- * always "re-extract, then re-run". It goes through run.sh rather than
+ * always "re-extract, then re-run". It goes through `pnpm parity:api` rather than
  * compare.ts so the extraction manifests compare.ts reads are refreshed first.
  * `--write` regenerates first too, unless API_COMPARE_FORCE is set, which is
  * how parity:api:calls:reseed signals it already ran the forced regeneration.
@@ -221,6 +221,8 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 export const MARK_DIR = path.join(SCRIPT_DIR, "call-mismatches-unreviewed");
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
+
+export const description = "gate the call-set ratchet (--report, --unreviewed, --write, --tighten)";
 
 async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(file, "utf-8")) as T;
@@ -722,7 +724,7 @@ async function gitChangedPaths(): Promise<string[]> {
  * a write there would pass the gate over a stale COMMITTED mark and hand the
  * failure to whoever touches that shard next.
  */
-export async function main(
+export async function gate(
   write: boolean,
   showSeededKeys: boolean,
   autoTighten: boolean,
@@ -1027,18 +1029,12 @@ export function parseTop(argv: string[], fallback: number): number {
   return n;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
-  if (path.resolve(self) !== invoked) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   const unreviewed = argv.includes("--unreviewed");
-  if (argv.includes(TIGHTEN_ARG)) process.exit(await tightenMain(parseTighten(argv)));
+  if (argv.includes(TIGHTEN_ARG)) return await tightenMain(parseTighten(argv));
   const setReason = parseSetReason(argv);
   if (setReason !== undefined) {
-    process.exit(
-      await setReasonMain(setReason, argv.includes("--dry-run"), argv.includes("--force")),
-    );
+    return await setReasonMain(setReason, argv.includes("--dry-run"), argv.includes("--force"));
   }
   if (!argv.includes("--report") && !unreviewed) {
     if (shouldRegenerate(argv, process.env)) {
@@ -1051,19 +1047,17 @@ async function runAsScript(): Promise<void> {
             (e as Error).message
           }\n` + `Re-run with ${NO_REGEN_FLAG} to gate against the artifact already on disk.\n`,
         );
-        process.exit(2);
+        return 2;
       }
     } else if (await artifactIsStale(ARTIFACT_PATH)) {
       console.error(staleArtifactMessage("call-mismatches ratchet", ARTIFACT_PATH));
-      process.exit(2);
+      return 2;
     }
-    process.exit(
-      await main(
-        argv.includes("--write"),
-        argv.includes(DROPPED_SEEDED_KEYS_ARG),
-        !process.env.CI,
-        scopeOf(argv),
-      ),
+    return await gate(
+      argv.includes("--write"),
+      argv.includes(DROPPED_SEEDED_KEYS_ARG),
+      !process.env.CI,
+      scopeOf(argv),
     );
   }
   let top: number;
@@ -1071,9 +1065,11 @@ async function runAsScript(): Promise<void> {
     top = parseTop(argv, 20);
   } catch (e) {
     console.error(`call-mismatches report: ${(e as Error).message}`);
-    process.exit(2);
+    return 2;
   }
-  process.exit(await reportMain(top, unreviewed));
+  return await reportMain(top, unreviewed);
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}

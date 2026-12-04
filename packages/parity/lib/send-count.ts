@@ -35,6 +35,8 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
+export const description = "gate the per-file count of literal-name sends against the merge-base";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const SRC = "packages";
 
@@ -148,7 +150,8 @@ export function exceedances(base: SendCounts, current: SendCounts): Exceedance[]
     .map((file) => ({ file, base: base[file] ?? 0, current: current[file] }));
 }
 
-export async function main(baseBranch = "origin/main", cwd = ROOT_DIR): Promise<string> {
+export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
+  const baseBranch = argv[0] ?? "origin/main";
   const ref = (await git(["merge-base", baseBranch, "HEAD"], cwd)).trim();
   const current = await measure(path.join(cwd, SRC));
   const base = await measureAt(ref, cwd);

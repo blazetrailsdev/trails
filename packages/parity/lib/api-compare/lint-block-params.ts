@@ -39,6 +39,8 @@ import {
   type MeasuredRow,
 } from "./param-name-mark.js";
 
+export const description = "gate the block-parameter ratchet (--tighten narrows the marks)";
+
 export const BLOCK_MARK_PATH = path.join(SCRIPT_DIR, "block-param-mark.json");
 
 interface BlockParamArtifact {
@@ -46,7 +48,9 @@ interface BlockParamArtifact {
   mismatches: (MeasuredRow & { rubyName: string; tsName: string })[];
 }
 
-async function main(tighten: boolean, scope: string | null): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const tighten = argv.includes("--tighten");
+  const scope = scopeOf(argv);
   const gated = scope === null ? GATED_PACKAGES : GATED_PACKAGES.filter((name) => name === scope);
   const file = path.join(OUTPUT_DIR, "block-param-mismatches.json");
   const artifact = JSON.parse(await fs.readFile(file, "utf-8")) as BlockParamArtifact;
@@ -117,7 +121,7 @@ async function runAsScript(): Promise<void> {
   const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
   if (path.resolve(self) !== invoked) return;
   const argv = process.argv.slice(2);
-  process.exit(await main(argv.includes("--tighten"), scopeOf(argv)));
+  process.exit(await main(argv));
 }
 
 void runAsScript();

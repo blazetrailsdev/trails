@@ -13,6 +13,9 @@ import { execFileSync, spawnSync } from "child_process";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
+export const description =
+  "run the comparison gate stack scoped to each changed package (--full adds parity:api)";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export const SHARED_PACKAGES = ["ruby-compat", "activesupport"];

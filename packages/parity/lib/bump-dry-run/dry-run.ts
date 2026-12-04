@@ -67,6 +67,9 @@ import {
 import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, parseArgs } from "./steps.js";
 import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
 
+export const description =
+  "dry-run a vendored source bump: every gate against the new upstream tree";
+
 /** Every parameter-name and block-parameter row of an api output directory. */
 async function signatureRows(dir: string): Promise<PairKey[]> {
   const rows: PairKey[] = [];
@@ -284,7 +287,7 @@ async function schemaParity(active: string, candidate: string, ref: string, env:
   return { gemfile, gemVersion: version, delta };
 }
 
-async function main(argv: string[], env: Env): Promise<number> {
+export async function main(argv: string[], env: Env = process.env): Promise<number> {
   const { source: sourceName, ref } = parseArgs(argv);
   const source = SOURCES.find((s) => s.name === sourceName);
   if (!source || !ref) {

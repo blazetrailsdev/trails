@@ -40,6 +40,8 @@ import { measure as measureSends } from "./send-count.js";
 import { measure as measureModules, KINDS as MODULE_KINDS } from "./module-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
+export const description = "write the per-package summary trailmap's package pages read";
+
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const OUTPUT_PATH = "packages/parity/lib/output/package-summary.json";
 
@@ -626,7 +628,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
   return { packages, tagSites, files: fileRows(comparison, testComparison), claudeSections };
 }
 
-export async function main(root = ROOT_DIR): Promise<string> {
+export async function main(_argv: readonly string[] = [], root = ROOT_DIR): Promise<string> {
   const summary = await summarize(root);
   const out = path.join(root, OUTPUT_PATH);
   await fs.mkdir(path.dirname(out), { recursive: true });

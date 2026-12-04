@@ -21,6 +21,8 @@ import type { CallArgArtifact } from "./call-args-baseline.js";
 import { parseTop, receiptsSection, section, tally } from "./lint-call-mismatches.js";
 import { classifyRow, NAMING_CLASSES } from "./naming-taxonomy.js";
 
+export const description = "group the call-argument artifact's rows by call (--report)";
+
 export { parseTop };
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-arg-mismatches.json");
@@ -123,23 +125,21 @@ async function reportMain(top: number): Promise<number> {
   return 0;
 }
 
-async function runAsScript(): Promise<void> {
-  const self = fileURLToPath(import.meta.url);
-  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
-  if (path.resolve(self) !== invoked) return;
-  const argv = process.argv.slice(2);
+export async function main(argv: string[] = []): Promise<number> {
   if (!argv.includes("--report")) {
     console.error("call-arg-mismatches: the only mode is `--report` (RFC 0095 is advisory).");
-    process.exit(2);
+    return 2;
   }
   let top: number;
   try {
     top = parseTop(argv, 20);
   } catch (e) {
     console.error(`call-arg-mismatches report: ${(e as Error).message}`);
-    process.exit(2);
+    return 2;
   }
-  process.exit(await reportMain(top));
+  return await reportMain(top);
 }
 
-void runAsScript();
+if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {
+  process.exit(await main(process.argv.slice(2)));
+}
