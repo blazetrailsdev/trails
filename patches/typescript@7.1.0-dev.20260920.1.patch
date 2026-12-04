@@ -1,5 +1,5 @@
 diff --git a/dist/api/syncChannel.js b/dist/api/syncChannel.js
-index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..643958ceb751d2d64198b5d17a19b1573553d5f7 100644
+index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..0d1d8bf679d53c66b459fdb4a42eafbed8f66f60 100644
 --- a/dist/api/syncChannel.js
 +++ b/dist/api/syncChannel.js
 @@ -9,8 +9,10 @@
@@ -23,12 +23,13 @@ index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..643958ceb751d2d64198b5d17a19b157
      callbacks = new Map();
      methodBufCache = new Map();
      // When true, the payload byte lengths of each request/response are recorded
-@@ -121,6 +124,31 @@ export class SyncRpcChannel {
+@@ -121,6 +124,46 @@ export class SyncRpcChannel {
              this.writeFd = fd;
              this.pipeFd = fd;
          }
 +        else if (process.versions.bun !== undefined) {
 +            const fifoDir = mkdtempSync(join(tmpdir(), "tsgo-sync-"));
++            const fds = [];
 +            try {
 +                const inPath = join(fifoDir, "in");
 +                const outPath = join(fifoDir, "out");
@@ -37,16 +38,30 @@ index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..643958ceb751d2d64198b5d17a19b157
 +                    throw new Error(`SyncRpcChannel: mkfifo failed: ${mk.error ?? mk.stderr?.toString().trim()}`);
 +                }
 +                const inRw = openSync(inPath, "r+");
++                fds.push(inRw);
 +                const outRw = openSync(outPath, "r+");
++                fds.push(outRw);
 +                this.child = spawn(exe, args, {
 +                    stdio: [inRw, outRw, "inherit"],
 +                });
 +                this.writeFd = openSync(inPath, "w");
++                fds.push(this.writeFd);
 +                this.readFd = openSync(outPath, "r");
++                fds.push(this.readFd);
 +                closeSync(inRw);
 +                closeSync(outRw);
 +                this.pipeFd = this.readFd;
 +                this.bunWriteFd = this.writeFd;
++            }
++            catch (e) {
++                for (const fd of fds) {
++                    try {
++                        closeSync(fd);
++                    }
++                    catch { }
++                }
++                this.child?.kill();
++                throw e;
 +            }
 +            finally {
 +                rmSync(fifoDir, { recursive: true, force: true });
@@ -55,7 +70,7 @@ index 7b9cf99d6b052ca506d3b6c11f97911416c7949f..643958ceb751d2d64198b5d17a19b157
          else {
              // POSIX: use stdio pipe file descriptors directly.
              this.child = spawn(exe, args, {
-@@ -184,6 +212,10 @@ export class SyncRpcChannel {
+@@ -184,6 +227,10 @@ export class SyncRpcChannel {
                  closeSync(this.pipeFd);
                  this.pipeFd = undefined;
              }
