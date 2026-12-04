@@ -84,6 +84,7 @@ export function reciteText(
     (_match, name: string, segment: string, slash: string) => {
       const version = versions[name];
       if (version === undefined) throw new Error(`no active version for vendor source "${name}"`);
+      if (segment === "bump-ledger") return `vendor/${name}/${segment}${slash}`;
       if (VERSION_SEGMENT.test(segment)) return `vendor/${name}/${version}${slash}`;
       return `vendor/${name}/${version}/${segment}${slash}`;
     },

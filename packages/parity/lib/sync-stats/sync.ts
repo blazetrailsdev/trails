@@ -10,8 +10,6 @@ import { parseBumpLedgerSummaries, parseBumpReport } from "./parse-bump-history.
 import { classifyCompareStep } from "./classify-compare-step.js";
 import { isTransientGhError, transientGhFailureLine } from "./gh-transient-error.js";
 import { isExpiredJobLogError } from "./expired-job-log.js";
-import { SOURCES } from "../../../../vendor/sources.js";
-import { reportsDir } from "../bump-dry-run/report.js";
 
 const REPO = "blazetrailsdev/trails";
 const [REPO_OWNER, REPO_NAME] = REPO.split("/");
@@ -2498,21 +2496,26 @@ function isGhNotFound(err: unknown): boolean {
  * the flip whose ledger summary reads `none`.
  */
 async function syncBumpHistory(): Promise<number> {
-  const listing: { name: string; path: string; type: string }[] = [];
-  for (const source of SOURCES) {
-    try {
-      listing.push(
-        ...ghJson<typeof listing>(`api repos/${REPO}/contents/${reportsDir(source.name)}?ref=main`),
-      );
-    } catch (err) {
-      if (!isGhNotFound(err)) throw err;
-    }
-  }
+  const tree = ghJson<{ tree: { path: string; type: string }[] }>(
+    `api repos/${REPO}/git/trees/main?recursive=1`,
+  ).tree;
+  const listing = tree
+    .filter((e) => /^vendor\/[^/]+\/bump-ledger\/reports\/[^/]+$/.test(e.path))
+    .map((e) => ({ name: e.path.slice(e.path.lastIndexOf("/") + 1), path: e.path, type: "file" }));
   if (listing.length === 0) {
     console.log("No bump reports on main yet");
     return 0;
   }
   const conn = await Base.leaseConnection();
+  for (const table of [
+    "vendor_bump_gate_results",
+    "vendor_bump_report_packages",
+    "vendor_bump_reports",
+  ]) {
+    await conn.execQuery(`DELETE FROM ${table} WHERE file LIKE ?`, "SQL", [
+      "packages/parity/lib/bump-ledger/reports/%",
+    ]);
+  }
   let synced = 0;
   for (const entry of listing.filter((e) => e.type === "file" && e.name.endsWith(".json"))) {
     const content = gh(`api repos/${REPO}/contents/${entry.path}?ref=main --jq .content`);

@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 
 import type { PairSeedRow, RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
+import { ledgerPath, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const { SOURCES, versionDir } = await import("../../../../vendor/sources.js");
@@ -100,15 +101,13 @@ export async function main(args: readonly string[]): Promise<number> {
     from,
     to,
     rfc,
-    pairRows: await readJson<PairSeedRow[]>(
-      `vendor/${source.name}/bump-ledger/${source.name}.json`,
+    pairRows: await readJson<PairSeedRow[]>(ledgerPath(source.name, "vendor")),
+    testRows: await readJson<TestSeedRow[]>(testLedgerPath(source.name, "vendor")).catch(
+      (e: NodeJS.ErrnoException) => {
+        if (e.code === "ENOENT") return [];
+        throw e;
+      },
     ),
-    testRows: await readJson<TestSeedRow[]>(
-      `vendor/${source.name}/bump-ledger/${source.name}.tests.json`,
-    ).catch((e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOENT") return [];
-      throw e;
-    }),
     fromTests: await readJson<RubyTestManifest>(fromTests),
     toTests: await readJson<RubyTestManifest>(
       flag(args, "to-tests") ?? "packages/parity/lib/test-compare/output/rails-tests.json",

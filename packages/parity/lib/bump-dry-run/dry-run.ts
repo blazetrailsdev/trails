@@ -65,7 +65,7 @@ import {
   type BumpReport,
 } from "./report.js";
 import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, parseArgs } from "./steps.js";
-import { ledgerPath, serializeLedger } from "../api-compare/bump-ledger.js";
+import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 /** Every parameter-name and block-parameter row of an api output directory. */
 async function signatureRows(dir: string): Promise<PairKey[]> {
@@ -324,7 +324,7 @@ async function main(argv: string[], env: Env): Promise<number> {
   let ledgeredSteps: StepResult[];
   const ledgerFile = ledgerPath(source.name, path.join(ROOT, "vendor"));
   const priorLedger = await fs.readFile(ledgerFile, "utf8").catch(() => null);
-  const testLedgerFile = path.join(path.dirname(ledgerFile), `${source.name}.tests.json`);
+  const testLedgerFile = testLedgerPath(source.name, path.join(ROOT, "vendor"));
   const priorTestLedger = await fs.readFile(testLedgerFile, "utf8").catch(() => null);
   const testRows: ReturnType<typeof testSeed> = [];
   const pairRows: PairSeedRow[] = [];

@@ -143,7 +143,7 @@ jobs:
           # never ran — #6980 closed a story cited in
           # connection-adapters/column.ts, and the red surfaced a push later
           # on main against an unrelated diff (#6989).
-          UNIT_TESTS_PKGS_RE='^(packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/(sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$)'
+          UNIT_TESTS_PKGS_RE='^(packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/(sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts$|[^/]+/bump-ledger/))'
           WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
           # Files that make a scoped ESLint run unsound, so the whole tree is
           # linted instead. Three classes, all "the changed file is an INPUT to
@@ -2454,7 +2454,9 @@ jobs:
           # restore stale versions of vendor/README.md / fetch.ts / sources.ts
           # on top of the checkout when a PR changes one of those without
           # bumping the cache key.
-          path: vendor/*/*/
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
           # Invalidates when sources.ts (declared refs) or sources.lock.json
           # (resolved SHAs) change. fetch.ts checksum keeps the cache fresh
           # if the fetcher logic itself changes.

@@ -8,7 +8,7 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": ["**/*.ts", "**/*.mts", "../vendor/*.ts"],
+  "include": ["**/*.ts", "**/*.mts"],
   "exclude": ["standalone-ar-install-smoke/fixture"],
   "references": [
     {

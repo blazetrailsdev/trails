@@ -260,9 +260,10 @@ describe("vendor/fetch.ts version directories", () => {
       for (const dir of ["v3.3.11", "v3.4.10", "v3.3.12"]) {
         await mkdir(join(root, dir, "lib"), { recursive: true });
       }
+      await mkdir(join(root, "bump-ledger", "reports"), { recursive: true });
       const removed = await pruneSource(source, root);
       expect(removed.sort()).toEqual([join(root, "v3.3.12"), join(root, "v3.4.10")]);
-      expect(await readdir(root)).toEqual(["v3.3.11"]);
+      expect((await readdir(root)).sort()).toEqual(["bump-ledger", "v3.3.11"]);
       expect(await pruneSource(source, root)).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
