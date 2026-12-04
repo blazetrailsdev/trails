@@ -31,7 +31,10 @@ export function unresolvedLockCitations(path: string, text: string, lock: string
     const at = `${path}:${text.slice(0, match.index).split("\n").length}`;
     if (lockLines[Number(cited) - 1] === entry) {
       if (verb === "resolves") continue;
-      const owner = lockLines.slice(0, Number(cited) - 1).findLast((line) => /^ {4}\S/.test(line));
+      const owner = lockLines
+        .slice(0, Number(cited) - 1)
+        .reverse()
+        .find((line) => /^ {4}\S/.test(line));
       if (parent !== undefined && owner?.startsWith(`    ${parent} (`)) continue;
       found.push(
         `${at} cites Gemfile.lock:${cited} for ${gem} (${version}) under ${parent ?? "no gem"}; it sits under "${owner?.trim()}"`,
