@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { IndexError } from "./index-error.js";
 
@@ -61,3 +61,4 @@ export class KeyError extends IndexError {
 }
 
 classpaths.set(KeyError, { path: "KeyError", permanent: true });
+TopLevel.KeyError = KeyError;

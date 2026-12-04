@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Exception } from "./exception.js";
 import { NSIG, signo2signm, trapSignm } from "./process-adapter.js";
@@ -87,4 +87,6 @@ export class Interrupt extends SignalException {
 }
 
 classpaths.set(Interrupt, { path: "Interrupt", permanent: true });
+TopLevel.Interrupt = Interrupt;
 classpaths.set(SignalException, { path: "SignalException", permanent: true });
+TopLevel.SignalException = SignalException;

@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -13,3 +13,4 @@ import { StandardError } from "./standard-error.js";
 export class ThreadError extends StandardError {}
 
 classpaths.set(ThreadError, { path: "ThreadError", permanent: true });
+TopLevel.ThreadError = ThreadError;

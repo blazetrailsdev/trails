@@ -311,6 +311,7 @@ export { _superSlot, rbModDefineMethod, rbSeatSuper, superSlotFor, superSlots };
  */
 export const rbCBasicObject = rbDefineClass("BasicObject");
 Object.setPrototypeOf(rbCBasicObject.prototype, null);
+TopLevel.BasicObject = rbCBasicObject;
 
 /**
  * `rb_cClass` (`vendor/ruby/v3.3.11/object.c:4203`), a `Module` once include.ts loads.
@@ -329,6 +330,7 @@ export const rbCString = rbDefineClass("String");
  * @noRailsEquivalent PERMANENT
  */
 export const rbCSymbol = rbDefineClass("Symbol");
+TopLevel.Symbol = rbCSymbol;
 
 /**
  * `rb_cTime` (`vendor/ruby/v3.3.11/time.c:5832`).

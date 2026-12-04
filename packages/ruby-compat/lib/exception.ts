@@ -1,4 +1,4 @@
-import { rbClassPath, classpaths } from "./classpath.js";
+import { rbClassPath, classpaths, TopLevel } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
@@ -130,3 +130,4 @@ export function excSetupMessage<T>(mesg: T, errinfo: unknown): T {
 }
 
 classpaths.set(Exception, { path: "Exception", permanent: true });
+TopLevel.Exception = Exception;

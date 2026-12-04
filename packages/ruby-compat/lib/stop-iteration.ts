@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { IndexError } from "./index-error.js";
 
 /**
@@ -10,3 +10,4 @@ import { IndexError } from "./index-error.js";
 export class StopIteration extends IndexError {}
 
 classpaths.set(StopIteration, { path: "StopIteration", permanent: true });
+TopLevel.StopIteration = StopIteration;

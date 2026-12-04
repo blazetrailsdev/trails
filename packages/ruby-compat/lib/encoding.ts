@@ -1,3 +1,4 @@
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { TypeError } from "./type-error.js";
 
@@ -326,3 +327,6 @@ export class Encoding {
   /** @noRailsEquivalent PERMANENT */
   static readonly SHIFT_JIS = Encoding.find("Shift_JIS")!;
 }
+
+classpaths.set(Encoding, { path: "Encoding", permanent: true });
+TopLevel.Encoding = Encoding;

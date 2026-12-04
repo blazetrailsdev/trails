@@ -368,6 +368,53 @@ describe("TopLevel", () => {
     }
   });
 
+  it("resetConstants restores every core class its defining module seats", () => {
+    const core = [
+      "BasicObject",
+      "Object",
+      "Array",
+      "Hash",
+      "Exception",
+      "SignalException",
+      "Interrupt",
+      "StandardError",
+      "TypeError",
+      "ArgumentError",
+      "IndexError",
+      "KeyError",
+      "RangeError",
+      "LoadError",
+      "NotImplementedError",
+      "NameError",
+      "NoMethodError",
+      "RuntimeError",
+      "FrozenError",
+      "EncodingError",
+      "SystemCallError",
+      "Errno",
+      "ZeroDivisionError",
+      "FloatDomainError",
+      "IOError",
+      "EOFError",
+      "StopIteration",
+      "LocalJumpError",
+      "ThreadError",
+      "FiberError",
+      "Range",
+      "Regexp",
+      "Struct",
+      "Symbol",
+      "Rational",
+      "Complex",
+      "Encoding",
+      "BigDecimal",
+    ];
+    const tbl = TopLevel as Record<string, unknown>;
+    for (const name of core) delete tbl[name];
+    resetConstants();
+    expect(core.filter((name) => tbl[name] === undefined)).toEqual([]);
+  });
+
   it("resetConstants leaves a top-level module object seated", () => {
     const tbl = TopLevel as Record<string, unknown>;
     const mod = {};

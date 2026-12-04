@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { Exception } from "./exception.js";
 
 /**
@@ -13,3 +13,4 @@ import { Exception } from "./exception.js";
 export class NotImplementedError extends Exception {}
 
 classpaths.set(NotImplementedError, { path: "NotImplementedError", permanent: true });
+TopLevel.NotImplementedError = NotImplementedError;

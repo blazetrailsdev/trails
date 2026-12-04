@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { NameError } from "./name-error.js";
 
@@ -53,3 +53,4 @@ export class NoMethodError extends NameError {
 }
 
 classpaths.set(NoMethodError, { path: "NoMethodError", permanent: true });
+TopLevel.NoMethodError = NoMethodError;
