@@ -5,6 +5,7 @@ import {
   type BodyHashRecord,
   type BodyPin,
   loadManifestAt,
+  manifestFile,
 } from "../../lib/api-compare/body-pins.js";
 import {
   type LedgerRow,
@@ -594,5 +595,15 @@ describe("loadManifestAt", () => {
 
   it("answers no pins where the revision has no shards", async () => {
     expect(await loadManifestAt(async () => null, "rev")).toEqual([]);
+  });
+});
+
+describe("manifestFile", () => {
+  it("shards a namespace into the trails package that ports it", () => {
+    expect(manifestFile("actiondispatch")).toMatch(
+      /packages\/actionpack\/parity\/body-pins\.json$/,
+    );
+    expect(manifestFile("loofah")).toMatch(/packages\/html-sanitizer\/parity\/body-pins\.json$/);
+    expect(manifestFile("rake")).toMatch(/packages\/rake\/parity\/body-pins\.json$/);
   });
 });
