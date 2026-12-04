@@ -18,7 +18,7 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.resources("widgets", { only: ["show"] });
     this.resources("gadgets", { only: ["show"] });
     this.resources("doodads", { only: ["show"] });
-    this.resources("sprockets", { only: ["show"] });
+    this.resources("sprockets", { only: ["index", "show"] });
     this.resources("cogs", { only: ["index", "show"] });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
@@ -173,7 +173,57 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     });
   });
 
-  it.each(["key-format.ts", "subclass.ts", "twice.ts"])(
+  it("applies a literal deep_format_keys! to jbuilder hash values", async () => {
+    const { document, warnings } = await generate();
+    const paths = document.paths as Paths;
+    const settings = (some: string, inner: string, deep: string) => ({
+      type: "object",
+      properties: {
+        [some]: { type: "string" },
+        [inner]: { type: "object", properties: { [deep]: { type: "number" } }, required: [deep] },
+      },
+      required: [some, inner],
+    });
+    expect(paths["/sprockets"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              settings: settings("someValue", "innerHash", "deepKey"),
+              scoped: {
+                type: "object",
+                properties: { rawSettings: settings("some_value", "inner_hash", "deep_key") },
+                required: ["rawSettings"],
+              },
+              afterScope: settings("someValue", "innerHash", "deepKey"),
+            },
+            required: ["settings", "scoped", "afterScope"],
+          },
+        },
+      },
+    });
+    expect(warnings.some((w) => /^SprocketsController#index/u.test(w))).toBe(false);
+  });
+
+  it("applies a literal global Jbuilder.deep_format_keys to jbuilder hash values", async () => {
+    const global = getPath().resolve(
+      import.meta.dirname,
+      "fixtures/openapi-key-format-global/deep-format-keys.ts",
+    );
+    const { document } = await generate([global]);
+    const paths = document.paths as Paths;
+    const schema = (
+      paths["/sprockets"].get.responses["200"] as {
+        content: Record<string, { schema: { properties: Record<string, { properties: object }> } }>;
+      }
+    ).content["application/json"].schema;
+    expect(Object.keys(schema.properties.scoped.properties)).toEqual(["rawSettings"]);
+    expect(Object.keys(schema.properties.settings.properties)).toEqual(["innerHash", "someValue"]);
+  });
+
+  it.each(["key-format.ts", "subclass.ts", "twice.ts", "deep-format-keys.ts"])(
     "leaves jbuilder bodies untyped under a non-literal key_format! (%s)",
     async (file) => {
       const dynamic = getPath().resolve(

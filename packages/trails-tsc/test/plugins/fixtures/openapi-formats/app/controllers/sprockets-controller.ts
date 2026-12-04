@@ -7,6 +7,9 @@ export interface Sprocket {
 
 export class SprocketsController {
   declare sprocket: Sprocket;
+  declare settings: { some_value: string; inner_hash: { deep_key: number } };
+
+  index(): void {}
 
   show(): void {}
 }
