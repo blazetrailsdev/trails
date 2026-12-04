@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { beforeEach, describe, expect, it } from "vitest";
 import { underscore } from "@blazetrails/activesupport";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -17,7 +18,7 @@ describe("ActionController::TestRequestTest", () => {
   });
 
   it("mutating session options does not affect default options", () => {
-    request.sessionOptions["myparam"] = 123;
+    hashAset(request.sessionOptions, "myparam", 123);
     expect(TestSession.DEFAULT_OPTIONS["myparam"]).toBeUndefined();
   });
 
@@ -41,13 +42,13 @@ describe("ActionController::TestRequestTest", () => {
       if (value == null) {
         // eslint-disable-next-line vitest/no-conditional-expect
         expect(
-          request.sessionOptions[key],
+          hashAref(request.sessionOptions, key),
           `Missing rack session default option ${key} in request.session_options`,
         ).toBeNull();
       } else {
         // eslint-disable-next-line vitest/no-conditional-expect
         expect(
-          request.sessionOptions[key],
+          hashAref(request.sessionOptions, key),
           `Missing rack session default option ${key} in request.session_options`,
         ).toBe(value);
       }

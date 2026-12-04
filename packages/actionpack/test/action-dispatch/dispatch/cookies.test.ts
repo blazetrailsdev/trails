@@ -1413,32 +1413,32 @@ describe("CookiesTest", () => {
     }
 
     async getSignedCookieWithSessionSkipped(): Promise<void> {
-      this.request.sessionOptions.skip = true;
+      hashAset(this.request.sessionOptions, "skip", true);
       this.cookies().signed.get("user_id");
       await this.head(":ok");
     }
 
     async getEncryptedCookieWithSessionSkipped(): Promise<void> {
-      this.request.sessionOptions.skip = true;
+      hashAset(this.request.sessionOptions, "skip", true);
       this.cookies().encrypted.get("foo");
       await this.head(":ok");
     }
 
     async getSignedCookieBeforeSkippingSession(): Promise<void> {
       this.cookies().signed.get("user_id");
-      this.request.sessionOptions.skip = true;
+      hashAset(this.request.sessionOptions, "skip", true);
       await this.head(":ok");
     }
 
     async resetSignedCookieWithSessionSkipped(): Promise<void> {
-      this.request.sessionOptions.skip = true;
+      hashAset(this.request.sessionOptions, "skip", true);
       this.cookies().signed.get("user_id");
       this.cookies().signed.set("user_id", 46);
       await this.head(":ok");
     }
 
     async setSignedCookieWithSessionSkipped(): Promise<void> {
-      this.request.sessionOptions.skip = true;
+      hashAset(this.request.sessionOptions, "skip", true);
       this.cookies().signed.set("user_id", 45);
       await this.head(":ok");
     }

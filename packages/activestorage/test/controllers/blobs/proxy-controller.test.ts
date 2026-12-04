@@ -25,7 +25,6 @@ type Session = IntegrationTest & {
 
 function integrationTest(name: string): Session {
   const t = new IntegrationTest(name) as Session;
-  t.app = TopLevel.Trails!.application!;
   return t;
 }
 
