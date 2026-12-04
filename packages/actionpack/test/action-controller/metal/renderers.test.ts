@@ -8,13 +8,17 @@ import {
   type RenderersHost,
 } from "../../../lib/action-controller/metal/renderers.js";
 
-class Host {
-  contentType = null;
-  mediaType = undefined;
-  declare _renderToBodyWithRenderer: RenderersHost["_renderToBodyWithRenderer"];
-  _processOptions() {}
+function hostClass() {
+  class Host {
+    contentType = null;
+    mediaType = undefined;
+    declare _renderToBodyWithRenderer: RenderersHost["_renderToBodyWithRenderer"];
+    _processOptions() {}
+  }
+  include(Host, Renderers.All);
+  return Host;
 }
-include(Host, Renderers.All);
+const Host = hostClass();
 
 describe("Renderers", () => {
   const host = new Host();
@@ -40,15 +44,25 @@ describe("Renderers", () => {
     Renderers.add("csv", (value) => `csv:${String(value)}`);
 
     expect(Renderers.RENDERERS.has("csv")).toBe(true);
-    expect(Renderers.isMethodDefined("_render_with_renderer_csv")).toBe(true);
+    expect(Object.hasOwn(Renderers, "_render_with_renderer_csv")).toBe(true);
   });
 
   test("_renderToBodyWithRenderer dispatches to the matching renderer", () => {
     keysToCleanup.push("csv");
     Renderers.add("csv", (value, opts) => `csv:${String(value)}:${String(opts.filename)}`);
 
-    const result = host._renderToBodyWithRenderer({ csv: "data", filename: "out" });
+    const result = new (hostClass())()._renderToBodyWithRenderer({
+      csv: "data",
+      filename: "out",
+    });
     expect(result).toBe("csv:data:out");
+  });
+
+  test("a renderer added after the include does not reach an existing includer", () => {
+    keysToCleanup.push("csv");
+    Renderers.add("csv", () => "csv");
+
+    expect(() => host._renderToBodyWithRenderer({ csv: "data" })).toThrow();
   });
 
   test("_renderToBodyWithRenderer returns null when no key matches", () => {
@@ -60,7 +74,7 @@ describe("Renderers", () => {
     Renderers.remove("xyz");
 
     expect(Renderers.RENDERERS.has("xyz")).toBe(false);
-    expect(Renderers.isMethodDefined("_render_with_renderer_xyz")).toBe(false);
+    expect(Object.hasOwn(Renderers, "_render_with_renderer_xyz")).toBe(false);
     expect(host._renderToBodyWithRenderer({ xyz: "v" })).toBeNull();
   });
 });
@@ -78,13 +92,13 @@ describe("ActionController.addRenderer / removeRenderer", () => {
     const block = (value: unknown) => String(value);
     addRenderer(KEY, block);
     expect(Renderers.RENDERERS.has(KEY)).toBe(true);
-    expect(Renderers.instanceMethod(`_render_with_renderer_${KEY}`)!.value).toBe(block);
+    expect((Renderers as Record<string, unknown>)[`_render_with_renderer_${KEY}`]).toBe(block);
   });
 
   it("removeRenderer deregisters via Renderers.remove", () => {
     addRenderer(KEY, () => "");
     removeRenderer(KEY);
     expect(Renderers.RENDERERS.has(KEY)).toBe(false);
-    expect(Renderers.isMethodDefined(`_render_with_renderer_${KEY}`)).toBe(false);
+    expect(Object.hasOwn(Renderers, `_render_with_renderer_${KEY}`)).toBe(false);
   });
 });
