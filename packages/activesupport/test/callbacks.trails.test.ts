@@ -550,6 +550,46 @@ describe("Callbacks", () => {
       expect(target.log).toEqual(["before1"]);
     });
 
+    it("halts when a before callback awaits and then throws the abort sentinel", async () => {
+      class Target extends Model {}
+      const target = new Target();
+      Target.defineCallbacks("save");
+      Target.setCallback("save", "before", (t: any) => t.log.push("before0"));
+      Target.setCallback("save", "before", async (t: any) => {
+        await new Promise((r) => setTimeout(r, 1));
+        t.log.push("before1");
+        kernelThrow(":abort");
+      });
+      Target.setCallback("save", "before", (t: any) => t.log.push("should-not-run"));
+
+      const result = await target.runCallbacks("save", () => target.log.push("block"));
+
+      expect(result).toBe(false);
+      expect(target.log).toEqual(["before0", "before1"]);
+    });
+
+    it("isolates the abort tags of concurrent sibling chains", async () => {
+      class Target extends Model {}
+      Target.defineCallbacks("save");
+      Target.setCallback("save", "before", async (t: any) => {
+        await new Promise((r) => setTimeout(r, t.delay));
+        t.log.push("before");
+        if (t.abort) kernelThrow(":abort");
+      });
+      const halting = Object.assign(new Target(), { delay: 10, abort: true });
+      const passing = Object.assign(new Target(), { delay: 1, abort: false });
+
+      const [halted, passed] = await Promise.all([
+        halting.runCallbacks("save", () => halting.log.push("block")),
+        passing.runCallbacks("save", () => passing.log.push("block")),
+      ]);
+
+      expect(halted).toBe(false);
+      expect(halting.log).toEqual(["before"]);
+      expect(passed).not.toBe(false);
+      expect(passing.log).toEqual(["before", "block"]);
+    });
+
     it("propagates a non-sentinel rejection from an async before callback", async () => {
       class Target extends Model {}
       const target = new Target();

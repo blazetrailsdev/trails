@@ -61,6 +61,8 @@ interface RbVmTag {
   retval: unknown;
   prev: RbVmTag | undefined;
   popped: boolean;
+  frame?: true;
+  top?: RbVmTag | undefined;
 }
 
 class VmThrowData {
@@ -110,6 +112,10 @@ function rbThrowObj(tag: unknown, value: unknown): never {
   let tt = _syncTag ?? ecTagSlot().getStore();
 
   while (tt) {
+    if (tt.frame) {
+      tt = tt.top;
+      continue;
+    }
     if (!tt.popped && tt.tag === tag) {
       tt.retval = value;
       break;
@@ -213,4 +219,74 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
     tt.popped = true;
     _syncTag = outer;
   }
+}
+
+/**
+ * The execution context's tag stack (`ec->tag`, pushed by `EC_PUSH_TAG`,
+ * `vendor/ruby/v3.3.11/eval_intern.h:106`) as one async-context frame for
+ * `block`, holding a mutable top-of-stack that `kernelCatchFramed` pushes
+ * `catch` tags onto, so a run of sequential catches inside the block costs one
+ * `AsyncContext#run` instead of one each. Concurrent blocks each need their
+ * own frame.
+ *
+ * @noRailsEquivalent PERMANENT
+ * @perf 2x — PERMANENT
+ */
+export function rbCatchFrame<T>(block: () => T): T {
+  const context = ecTagSlot();
+  const prev = _syncTag ?? context.getStore();
+  const frame: RbVmTag = {
+    tag: undefined,
+    retval: null,
+    prev,
+    popped: true,
+    frame: true,
+    top: prev,
+  };
+  const outer = _syncTag;
+  _syncTag = undefined;
+  try {
+    return context.run(frame, block);
+  } finally {
+    _syncTag = outer;
+  }
+}
+
+/**
+ * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`) for a
+ * block run sequentially with its siblings inside one `rbCatchFrame`: the tag
+ * is pushed on the frame's top, without an `AsyncContext#run`, and popped when
+ * the block returns or its thenable settles. Outside a frame it is
+ * `kernelCatch`.
+ *
+ * @noRailsEquivalent PERMANENT
+ * @perf 2x — PERMANENT
+ */
+export function kernelCatchFramed(tag: unknown, block: (tag: unknown) => unknown): unknown {
+  const frame = _syncTag === undefined ? ecTagSlot().getStore() : undefined;
+  if (!frame?.frame) return rbCatchObj(tag, block);
+  const tt: RbVmTag = { tag, retval: null, prev: frame.top, popped: false };
+  frame.top = tt;
+  const pop = (): void => {
+    tt.popped = true;
+    if (frame.top === tt) frame.top = tt.prev;
+  };
+  const rescue = (errinfo: unknown): unknown => {
+    if (errinfo instanceof VmThrowData && errinfo.tag === tag) return tt.retval;
+    throw errinfo;
+  };
+  let val: unknown;
+  try {
+    val = block(tag);
+  } catch (errinfo) {
+    pop();
+    return rescue(errinfo);
+  }
+  if (val !== null && typeof (val as PromiseLike<unknown>)?.then === "function") {
+    return Promise.resolve(val as PromiseLike<unknown>)
+      .finally(pop)
+      .then(undefined, rescue);
+  }
+  pop();
+  return val;
 }
