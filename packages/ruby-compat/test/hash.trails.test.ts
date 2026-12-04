@@ -1433,15 +1433,15 @@ describe("Hash#fetch dispatch", () => {
 });
 
 describe("hashClear on a receiver that answers clear", () => {
-  it("sends the receiver its own clear and returns the receiver", () => {
+  it("sends the receiver its own clear and returns what it returns", () => {
     class Session {
       data: Record<string, unknown> = { a: 1 };
-      clear(): void {
-        this.data = {};
+      clear(): Record<string, unknown> {
+        return (this.data = {});
       }
     }
     const session = new Session();
-    expect(hashClear(session)).toBe(session);
+    expect(hashClear(session)).toBe(session.data);
     expect(session.data).toEqual({});
   });
 
