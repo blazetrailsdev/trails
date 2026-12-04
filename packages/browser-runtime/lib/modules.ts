@@ -34,12 +34,13 @@ export function transpile(
       const [bare, query = ""] = spec.split("?", 2);
       const raw = path.resolve(path.dirname(fileName), bare);
       const file = resolveFile(raw);
+      const target = file === null ? bare : `${bare.replace(/\/$/, "")}${file.slice(raw.length)}`;
       const generation = generationOf?.(file ?? raw);
-      if (generation === undefined) continue;
       const params = new URLSearchParams(query);
-      params.set("zeitwerk", String(generation));
-      const target = file === null ? bare : `${bare}${file.slice(raw.length)}`;
-      out = `${out.slice(0, start)}${target}?${params}${out.slice(start + spec.length)}`;
+      if (generation !== undefined) params.set("zeitwerk", String(generation));
+      if (target === bare && generation === undefined) continue;
+      const search = params.size ? `?${params}` : "";
+      out = `${out.slice(0, start)}${target}${search}${out.slice(start + spec.length)}`;
       continue;
     }
     out = `${out.slice(0, start)}${pkgBase}${encodeURIComponent(spec)}${out.slice(start + spec.length)}`;

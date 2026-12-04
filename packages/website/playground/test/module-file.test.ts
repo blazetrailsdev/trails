@@ -41,4 +41,18 @@ describe("transpile", () => {
     );
     expect(out).toContain('"./post.ts?zeitwerk=3"');
   });
+
+  it("points an extensionless import at its file before any reload", async () => {
+    const { transpile } = await import("@blazetrails/browser-runtime/modules.ts");
+    const vfs = new VirtualFs({ "/app/models/concerns/index.ts": "", "/app/models/post.ts": "" });
+    const out = transpile(
+      'import "./post";\nimport "./concerns/";\n',
+      "/app/models/comment.ts",
+      "/pkg/",
+      () => undefined,
+      (p) => moduleFile(vfs, p),
+    );
+    expect(out).toContain('"./post.ts"');
+    expect(out).toContain('"./concerns/index.ts"');
+  });
 });
