@@ -64,12 +64,12 @@ type Klass = abstract new (...args: never) => unknown;
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjClass(obj: unknown): Klass {
+  if (typeof obj === "string") return rbCString;
   if (obj === null || obj === undefined) return rbCNilClass;
   if (typeof obj === "boolean") return obj ? rbCTrueClass : rbCFalseClass;
   if (typeof obj === "bigint") return rbCInteger;
   if (typeof obj === "number") return Number.isInteger(obj) ? rbCInteger : rbCFloat;
   if (obj instanceof Number) return rbCFloat;
-  if (typeof obj === "string") return rbCString;
   if (typeof obj === "function") {
     if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
@@ -779,50 +779,14 @@ function _ownBound(obj: object, mid: string): boolean | null {
 /** @perf 3.7x — PERMANENT */
 const _boundEntries = new WeakMap<object, { serial: number; bound: Map<string, boolean | null> }>();
 
-const HASH_METHODS: ReadonlySet<string> = new Set([
-  "each",
-  "eachPair",
-  "toHash",
-  "store",
-  "set",
-  "fetch",
-  "delete",
-  "clear",
-  "get",
-  "isEmpty",
-  "isInclude",
-]);
-const ARRAY_METHODS: ReadonlySet<string> = new Set([
-  "toAry",
-  "each",
-  "get",
-  "isEmpty",
-  "isInclude",
-]);
-const STRING_METHODS: ReadonlySet<string> = new Set([
-  "toStr",
-  "toSym",
-  "get",
-  "isEmpty",
-  "isInclude",
-]);
-const SET_METHODS: ReadonlySet<string> = new Set(["each", "isEmpty", "isInclude"]);
-const NUMERIC_METHODS: ReadonlySet<string> = new Set(["isInfinite", "isFinite"]);
-
 type MethodTable = (recv: unknown, mid: string) => boolean | null;
-
-const hashTable: MethodTable = (_recv, mid) => HASH_METHODS.has(mid) || null;
-const numericTable: MethodTable = (recv, mid) =>
-  ((typeof recv === "number" || typeof recv === "bigint") && NUMERIC_METHODS.has(mid)) || null;
-const temporalTable: MethodTable = (recv, mid) => temporalMethod(recv, mid) !== undefined || null;
-const binaryTable: MethodTable = (_recv, mid) => Object.hasOwn(BINARY_METHOD_TABLE, mid) || null;
 
 /**
  * The method tables of the core classes whose JS values carry none of their
  * Ruby methods, keyed by the class {@link rbObjClass} answers (or one of its
  * superclasses): `rb_cString` (`vendor/ruby/v3.3.11/string.c:12121`),
  * `rb_cArray` (`array.c:8605`), `rb_cHash` (`hash.c:7140`, a `Map`), `Set`
- * (`lib/set.rb:216`), `rb_cInteger` / `rb_cFloat` (`numeric.c:6190,6259`),
+ * (`lib/set.rb:216`), `rb_cNumeric` (`numeric.c:6156`),
  * `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
  * `rb_cProc` (`proc.c:4290`), whose JS `length` and `name` are no Ruby method.
  * Each answers `true` (bound), `false` (undefined) or `null` (not in the table).
@@ -832,7 +796,12 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
     rbCString,
     (recv, mid) =>
       (typeof recv === "string"
-        ? STRING_METHODS.has(mid) || Object.hasOwn(STRING_METHOD_TABLE, mid)
+        ? Object.hasOwn(STRING_METHOD_TABLE, mid) ||
+          mid === "toStr" ||
+          mid === "toSym" ||
+          mid === "get" ||
+          mid === "isEmpty" ||
+          mid === "isInclude"
         : recv instanceof Uint8Array
           ? Object.hasOwn(BINARY_METHOD_TABLE, mid)
           : mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
@@ -841,22 +810,46 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
     String,
     (_recv, mid) => (mid === "actsLikeString" && Object.hasOwn(STRING_METHOD_TABLE, mid)) || null,
   ],
-  [Uint8Array, binaryTable],
+  [Uint8Array, (_recv, mid) => Object.hasOwn(BINARY_METHOD_TABLE, mid) || null],
   [
     Array,
     (_recv, mid) =>
-      ARRAY_METHODS.has(mid) ||
+      mid === "toAry" ||
+      mid === "each" ||
+      mid === "get" ||
+      mid === "isEmpty" ||
+      mid === "isInclude" ||
       Object.hasOwn(ARRAY_METHOD_TABLE, mid) ||
       Object.hasOwn(enumerableModule(), mid) ||
       null,
   ],
-  [Map, hashTable],
-  [Set, (_recv, mid) => SET_METHODS.has(mid) || null],
-  [rbCInteger, numericTable],
-  [rbCFloat, numericTable],
-  [Date, temporalTable],
-  [rbCTime, temporalTable],
-  [rbCDate, temporalTable],
+  [
+    Map,
+    (_recv, mid) =>
+      mid === "each" ||
+      mid === "eachPair" ||
+      mid === "toHash" ||
+      mid === "store" ||
+      mid === "set" ||
+      mid === "fetch" ||
+      mid === "delete" ||
+      mid === "clear" ||
+      mid === "get" ||
+      mid === "isEmpty" ||
+      mid === "isInclude" ||
+      null,
+  ],
+  [Set, (_recv, mid) => mid === "each" || mid === "isEmpty" || mid === "isInclude" || null],
+  [
+    rbCNumeric,
+    (recv, mid) =>
+      ((typeof recv === "number" || typeof recv === "bigint") &&
+        (mid === "isInfinite" || mid === "isFinite")) ||
+      null,
+  ],
+  [Date, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
+  [rbCTime, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
+  [rbCDate, (recv, mid) => temporalMethod(recv, mid) !== undefined || null],
   [rbCProc, (_recv, mid) => (mid === "length" || mid === "name" ? false : null)],
 ]);
 
@@ -888,7 +881,7 @@ const _resolvedTables = new WeakMap<object, MethodTable | null>();
  */
 function methodBoundp(obj: unknown, mid: string): boolean | null {
   const rbClass = rbObjClass(obj);
-  const found = _coreMethodTable(rbClass)?.(obj, mid) ?? null;
+  const found = (CORE_METHOD_TABLES.get(rbClass) ?? _coreMethodTable(rbClass))?.(obj, mid) ?? null;
   if (found !== null) return found;
   if (enumerableMethod(obj, mid) !== undefined) return true;
   const klass = typeof obj === "function" && rbClass !== rbCProc;
