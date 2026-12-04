@@ -71,6 +71,10 @@ export abstract class TimeTypesHelper {
 }
 
 export abstract class TimeTypesOutputHelper extends TimeTypesHelper {
+  abstract override time(
+    ...args: [number, number, number, number, number, number, SubSecond?, UtcOffset?]
+  ): Time | DateTime | Timestamp;
+
   static override isSupports(feature: Feature): boolean {
     return feature === "output" || feature === "offset";
   }
@@ -78,7 +82,7 @@ export abstract class TimeTypesOutputHelper extends TimeTypesHelper {
   outputTime(
     ...args: [number, number, number, number, number, number, SubSecond?, UtcOffset?]
   ): Time | DateTime | Timestamp {
-    return this.time(...args) as Time | DateTime | Timestamp;
+    return this.time(...args);
   }
 }
 
