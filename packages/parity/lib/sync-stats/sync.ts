@@ -650,6 +650,15 @@ async function createBumpHistoryTables(adapter: SQLite3Adapter) {
       t.index(["merge_commit_sha", "source", "package", "kind"], { unique: true });
     });
   }
+  for (const table of [
+    "vendor_bump_gate_results",
+    "vendor_bump_report_packages",
+    "vendor_bump_reports",
+  ]) {
+    await adapter.execute(
+      `DELETE FROM ${table} WHERE file LIKE 'packages/parity/lib/bump-ledger/reports/%'`,
+    );
+  }
 }
 
 async function migrateDb(adapter: SQLite3Adapter) {
@@ -1135,15 +1144,6 @@ async function migrateDb(adapter: SQLite3Adapter) {
     throw err;
   }
   await createBumpHistoryTables(adapter);
-  for (const table of [
-    "vendor_bump_gate_results",
-    "vendor_bump_report_packages",
-    "vendor_bump_reports",
-  ]) {
-    await adapter.execute(
-      `DELETE FROM ${table} WHERE file LIKE 'packages/parity/lib/bump-ledger/reports/%'`,
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
