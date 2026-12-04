@@ -37,10 +37,6 @@ function needsHeap(heap) {
   return !flags.some((f) => f.startsWith("--max-old-space-size"));
 }
 
-// A gate module reads its arguments off `process.argv` below `main` as well
-// (compare.ts, the manifest builders orchestrate.ts imports), as it did when it
-// ran as its own script; so `process.argv` is set to that script's shape, after
-// the import so the module's own run-as-script guard stays false.
 async function run(name, args) {
   const command = COMMANDS[name];
   if ("exec" in command) {
