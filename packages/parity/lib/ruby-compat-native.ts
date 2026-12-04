@@ -54,7 +54,7 @@ function disabled(sf: ts.SourceFile, node: ts.Node): boolean {
   const names = (rules: string) => rules.split(" -- ")[0].trim();
   const directive = (text: string | undefined, kind: string) => {
     const match = text?.match(new RegExp(`eslint-${kind}(?![-\\w])([^*\\n]*)`));
-    return match === null || match === undefined ? null : names(match[1].replace(/\*\/.*$/, ""));
+    return match === null || match === undefined ? null : names(match[1]);
   };
   const start = node.getStart(sf);
   const line = sf.getLineAndCharacterOfPosition(start).line;
