@@ -197,7 +197,7 @@ describe("ActionView::RoutingUrlFor including ActionDispatch::Routing::UrlFor", 
       controller = null;
     }
     include(Bare, RoutingUrlFor);
-    RoutingUrlFor.include(UrlFor);
+    include(RoutingUrlFor, UrlFor);
     expect(Object.hasOwn(Bare, "defaultUrlOptions")).toBe(false);
     expect(Object.hasOwn(Bare.prototype, "defaultUrlOptions")).toBe(false);
     expect(typeof (new Bare() as unknown as { routeFor: unknown }).routeFor).toBe("function");
@@ -211,14 +211,14 @@ describe("ActionView::RoutingUrlFor including ActionDispatch::Routing::UrlFor", 
       }
     }
     include(Early, RoutingUrlFor);
-    RoutingUrlFor.include(UrlFor);
+    include(RoutingUrlFor, UrlFor);
     const early = new Early() as unknown as RoutingUrlFor;
     expect(early.urlOptions()).toEqual({ host: "example.net" });
     expect(typeof (early as unknown as { routeFor: unknown }).routeFor).toBe("function");
   });
 
   it("reaches UrlFor#url_options through super in a class that includes RoutingUrlFor after it", () => {
-    RoutingUrlFor.include(UrlFor);
+    include(RoutingUrlFor, UrlFor);
     class Late {
       controller = null;
       get defaultUrlOptions(): Record<string, unknown> {

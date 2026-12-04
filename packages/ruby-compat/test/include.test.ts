@@ -12,6 +12,7 @@ import {
   rbModName,
   rbModToS,
   rbObjSingletonClass,
+  rbModDefineMethod,
   rbModMethodDefined,
   rbObjRespondTo,
   rbFSend,
@@ -42,6 +43,7 @@ import {
   Kernel,
   Module,
   isModuleIncluded,
+  reopenable,
   includedModules,
   methodOwner,
   rbModAncestors,
@@ -3319,5 +3321,107 @@ describe("Module#include of a module whose member the class defines itself", () 
     include(Sub, mod);
     expect(new Sub().greet()).toBe("own+mod+root");
     expect(Object.getOwnPropertySymbols(Sub.prototype.greet)).toEqual([]);
+  });
+});
+
+describe("include() of a reopenable module", () => {
+  const reopened = () =>
+    Object.defineProperty({ greet: () => "mod" }, reopenable, { value: true }) as Record<
+      string,
+      () => string
+    >;
+
+  it("writes a later define_method through to an existing includer", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect((new Klass() as unknown as { wave(): string }).wave()).toBe("wave");
+    expect(Object.keys(mod)).toContain("wave");
+  });
+
+  it("keeps an includer's own method and replaces the module's previous copy", () => {
+    const mod = reopened();
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    class Copied {}
+    include(Own, mod);
+    include(Copied, mod);
+    rbModDefineMethod(mod, "greet", () => "new");
+    expect(new Own().greet()).toBe("own");
+    expect((new Copied() as unknown as { greet(): string }).greet()).toBe("new");
+  });
+
+  it("does not record a subclass that re-includes it", () => {
+    const mod = reopened();
+    class Parent {}
+    include(Parent, mod);
+    class Child extends Parent {
+      wave(): string {
+        return "child";
+      }
+    }
+    include(Child, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(Object.hasOwn(Child.prototype, "wave")).toBe(true);
+    expect(new Child().wave()).toBe("child");
+    expect((new Parent() as unknown as { wave(): string }).wave()).toBe("wave");
+  });
+
+  it("records the class, not a module, that includes it through another module", () => {
+    const mod = reopened();
+    const outer = {};
+    include(outer, mod);
+    class Klass {}
+    include(Klass, outer);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect((new Klass() as unknown as { wave(): string }).wave()).toBe("wave");
+    expect(Object.hasOwn(outer, "wave")).toBe(false);
+  });
+
+  it("copies a member defined after the include to a later includer", () => {
+    const mod = reopened();
+    rbModDefineMethod(mod, "wave", () => "wave");
+    class Later {}
+    include(Later, mod);
+    expect((new Later() as unknown as { wave(): string }).wave()).toBe("wave");
+  });
+
+  it("seats super under a member written through to an includer", () => {
+    const mod = reopened();
+    class Root {
+      wave(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", function wave(this: object): string {
+      return `mod+${rbCallSuper(this, wave) as string}`;
+    });
+    expect(new Klass().wave()).toBe("mod+root");
+  });
+
+  it("reaches an existing includer with a module later included into it", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    const other = { greet: () => "other", other: () => "other" };
+    include(mod, other);
+    const klass = new Klass() as unknown as { greet(): string; other(): string };
+    expect(klass.other()).toBe("other");
+    expect(klass.greet()).toBe("mod");
+    expect(isModuleIncluded(Klass, other)).toBe(true);
+  });
+
+  it("does not record or write through for a module without the mark", () => {
+    const mod: Record<string, () => string> = {};
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
   });
 });

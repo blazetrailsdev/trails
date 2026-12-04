@@ -510,3 +510,19 @@ operator ruled on 2026-12-03:
   answer through the Relation Proxy's miss path, measured by
   `scripts/bench/activerecord-relation-delegation.mts` (trails#11000) at about
   1.7 µs per delegated call, about 0.12% of a `/feed` request.
+
+## Reopenable modules replace the per-module includer lists (RFC 0275)
+
+On 2026-12-04 the operator adopted RFC 0275's opt-in rule (question 1,
+option A). It replaced the dated includer-list paragraphs in "A Ruby module is
+a JS object or a JS class": `RoutesHelpers.with` (2026-10-29), its widening to
+`NamedRouteCollection`'s helper modules and `MountedHelpers` (2026-11-10), to
+ActionText's reopen of `FormHelper` / `FormBuilder` (2026-11-17), and the
+one-off for rails_autolink's reopen of `TextHelper` (2026-12-04). Each site had
+its own `_includers` set and loop, and they drifted: the `FormHelper` hook
+recorded a re-including subclass, so its write-through could shadow a
+superclass override. The same day the operator marked
+`AbstractController::Collector` reopenable, reversing RFC 0266 question 2's
+fixed set for that one site (`respond_to_test.rb:334-337`). The route set keeps
+its list for `clear!`'s removal and the `supportsPath` split, which the generic
+record does not cover.

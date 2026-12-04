@@ -22,6 +22,7 @@ import {
   ViewReloader,
 } from "@blazetrails/actionview";
 import { Nokogiri } from "@blazetrails/nokogiri";
+import { include } from "@blazetrails/ruby-compat/include";
 import { Engine } from "../engine.js";
 
 export interface ActionViewConfig {
@@ -202,7 +203,7 @@ export class Trailtie extends Engine {
 
     this.initializer("action_view.setup_action_pack", () => {
       onLoad("action_controller", () => {
-        RoutingUrlFor.include(UrlFor);
+        include(RoutingUrlFor, UrlFor);
       });
     });
     this.initializer(

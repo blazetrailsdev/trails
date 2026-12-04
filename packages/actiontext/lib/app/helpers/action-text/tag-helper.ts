@@ -16,7 +16,8 @@ import { Translator } from "@blazetrails/actionview/helpers/tags/translator.js";
 import { Tags } from "@blazetrails/actionview/namespaces.js";
 import { ActionText as ActionTextNamespace } from "../../../action-text.js";
 import { block, except, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { classModule, include, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { classModule, include } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 type Options = Record<string, unknown>;
 
@@ -172,23 +173,8 @@ export class FormHelper {
 }
 
 FormHelper.prototype.richTextArea = FormHelper.prototype.richTextarea;
-const formHelperMembers: Record<string, unknown> = {
-  richTextarea: FormHelper.prototype.richTextarea,
-  richTextArea: FormHelper.prototype.richTextArea,
-};
-for (const ref of ActionViewFormHelper._includers) {
-  const proto = ref.deref() as Record<string, unknown> | undefined;
-  if (!proto) {
-    ActionViewFormHelper._includers.delete(ref);
-    continue;
-  }
-  for (const [name, method] of Object.entries(formHelperMembers)) {
-    const previous = Object.getOwnPropertyDescriptor(ActionViewFormHelper.prototype, name)?.value;
-    if (!Object.hasOwn(proto, name) || proto[name] === previous) proto[name] = method;
-  }
-}
-Object.assign(ActionViewFormHelper.prototype, formHelperMembers);
-rbClearMethodCache();
+rbModDefineMethod(ActionViewFormHelper, "richTextarea", FormHelper.prototype.richTextarea);
+rbModDefineMethod(ActionViewFormHelper, "richTextArea", FormHelper.prototype.richTextArea);
 
 export class FormBuilder {
   /** @noRailsEquivalent PERMANENT */
@@ -202,8 +188,5 @@ export class FormBuilder {
 }
 
 FormBuilder.prototype.richTextArea = FormBuilder.prototype.richTextarea;
-Object.assign(ActionViewFormBuilder.prototype, {
-  richTextarea: FormBuilder.prototype.richTextarea,
-  richTextArea: FormBuilder.prototype.richTextArea,
-});
-rbClearMethodCache();
+rbModDefineMethod(ActionViewFormBuilder, "richTextarea", FormBuilder.prototype.richTextarea);
+rbModDefineMethod(ActionViewFormBuilder, "richTextArea", FormBuilder.prototype.richTextArea);
