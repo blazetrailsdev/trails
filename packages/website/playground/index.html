@@ -156,8 +156,9 @@
         </div>
       </section>
     </main>
-    <dialog id="generate-dialog" aria-label="bin/trails generate">
+    <dialog id="generate-dialog" class="modal" aria-labelledby="generate-dialog-title">
       <form method="dialog">
+        <h2 id="generate-dialog-title">Generate</h2>
         <input
           name="search"
           type="search"
@@ -171,11 +172,11 @@
           <code id="generator-command"></code>
           <button type="button" id="generator-copy" aria-label="Copy command" disabled>Copy</button>
           <button value="cancel" formnovalidate>Cancel</button>
-          <button value="run">Generate</button>
+          <button value="run" class="primary">Generate</button>
         </menu>
       </form>
     </dialog>
-    <dialog id="app-dialog" aria-labelledby="app-dialog-title">
+    <dialog id="app-dialog" class="modal" aria-labelledby="app-dialog-title">
       <form method="dialog">
         <h2 id="app-dialog-title"></h2>
         <label class="field"

@@ -115,14 +115,14 @@ a:hover {
   flex: 1;
 }
 #run,
-dialog .primary {
+.modal .primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
 #run:hover,
-dialog .primary:hover {
+.modal .primary:hover {
   background: var(--accent-hover);
 }
 header {
@@ -296,22 +296,52 @@ header nav {
   color: var(--console-error);
   font-weight: 600;
 }
-#app-dialog {
-  width: min(32rem, 95vw);
+.modal {
+  max-width: none;
   padding: 0;
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.modal form {
+  padding: 1.1rem 1.25rem;
+}
+.modal h2 {
+  margin: 0;
+  font: 700 18px var(--display);
+}
+.modal input[type="text"],
+.modal input[type="search"],
+.modal input:not([type]) {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+}
+.modal menu {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+.modal menu button {
+  padding: 0.3rem 0.9rem;
+}
+#app-dialog {
+  width: min(32rem, 95vw);
 }
 #app-dialog form {
   display: grid;
   gap: 1rem;
-  padding: 1.1rem 1.25rem;
-}
-#app-dialog h2 {
-  margin: 0;
-  font: 700 18px var(--display);
 }
 #app-dialog .field {
   display: grid;
@@ -319,13 +349,7 @@ header nav {
   font-weight: 600;
 }
 #app-dialog input[name="name"] {
-  font: inherit;
   font-weight: 400;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.4rem 0.5rem;
 }
 #app-dialog fieldset {
   display: grid;
@@ -357,16 +381,6 @@ header nav {
 }
 #app-dialog .choice small {
   color: var(--muted);
-}
-#app-dialog menu {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-}
-#app-dialog menu button {
-  padding: 0.3rem 0.9rem;
 }
 #overlay pre {
   font-family: var(--mono);
@@ -735,22 +749,16 @@ body.resizing {
 }
 #generate-dialog {
   width: min(72rem, 95vw);
-  max-width: none;
   max-height: 92vh;
-  padding: 0;
-  color: inherit;
-  background: var(--code-bg);
-  border: 1px solid var(--code-border);
-  border-radius: 8px;
 }
 #generate-dialog form {
   display: grid;
   grid-template-columns: 18rem minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 0.75rem;
   height: min(52rem, 88vh);
-  padding: 0.75rem;
 }
+#generate-dialog h2,
 #generate-dialog [name="search"] {
   grid-column: 1 / -1;
 }
@@ -775,8 +783,16 @@ body.resizing {
   color: var(--muted);
   font-size: 13px;
 }
+#generator-list button {
+  border-radius: 4px;
+}
+#generator-list button:hover {
+  background: var(--raised);
+}
 #generator-list button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--raised);
+  box-shadow: inset 2px 0 var(--accent);
+  font-weight: 600;
 }
 #generator-form {
   overflow: auto;
@@ -803,10 +819,6 @@ body.resizing {
 }
 #generate-dialog menu {
   grid-column: 1 / -1;
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
 }
 #generate-dialog menu code {
   flex: 1;
@@ -817,7 +829,7 @@ body.resizing {
 @media (max-width: 40rem) {
   #generate-dialog form {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 12rem) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 12rem) minmax(0, 1fr) auto;
   }
   #generate-dialog menu {
     flex-wrap: wrap;
