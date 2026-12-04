@@ -47,7 +47,7 @@ describe("Warden::SessionSerializer", () => {
     expect(env["rack.session"]).toHaveKey("warden.user.default.key");
     vi.spyOn(session, "deserialize").mockReturnValue(null);
     session.fetch("default");
-    expect(env["rack.session"]).not.toHaveKey("warden.user.default.key");
+    expect(env["rack.session"]).not.toHaveProperty(["warden.user.default.key"]);
   });
 
   it("should support a nil session store", () => {
