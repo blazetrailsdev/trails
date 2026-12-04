@@ -968,29 +968,16 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
 const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
 
-const extendedOwners = {
-  get(obj: object): Map<string, object> | undefined {
-    return Object.hasOwn(obj, extendedOwnersKey)
-      ? (obj as Record<symbol, Map<string, object>>)[extendedOwnersKey]
-      : undefined;
-  },
-  has(obj: object): boolean {
-    return Object.hasOwn(obj, extendedOwnersKey);
-  },
-  set(obj: object, defined: Map<string, object>): void {
+/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+function _extendedOwnersOf(obj: object): Map<string, object> {
+  if (!Object.hasOwn(obj, extendedOwnersKey)) {
     Object.defineProperty(obj, extendedOwnersKey, {
-      value: defined,
+      value: new Map(),
       writable: true,
       configurable: true,
     });
-  },
-};
-
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
-function _extendedOwnersOf(obj: object): Map<string, object> {
-  let defined = extendedOwners.get(obj);
-  if (!defined) extendedOwners.set(obj, (defined = new Map()));
-  return defined;
+  }
+  return (obj as Record<symbol, Map<string, object>>)[extendedOwnersKey];
 }
 
 const delegateClass = Symbol.for("@blazetrails/ruby-compat:delegateClass");
@@ -1407,7 +1394,11 @@ function entryOwner(link: object, mid: string): object {
     if (owner !== undefined) return owner;
   }
   if (Object.hasOwn(link, extendedKeys) && (table[extendedKeys] as Set<string>).has(mid)) {
-    const defined = extendedOwners.get(link)?.get(mid);
+    const defined = (
+      Object.hasOwn(link, extendedOwnersKey)
+        ? (link as Record<symbol, Map<string, object>>)[extendedOwnersKey]
+        : undefined
+    )?.get(mid);
     if (defined !== undefined) return defined;
     for (const m of [...(table[includedModulesKey] as Set<object>)].reverse()) {
       const owner = m instanceof Module ? null : methodEntry(m, mid);
@@ -2107,8 +2098,13 @@ export function rbObjClone<T>(obj: T): T {
   if (isClassConstructor(obj)) copyMethodTable(obj, alloc, descriptors);
   const clone = Object.defineProperties(alloc, descriptors);
   hiddenIvarsCopy(clone, obj);
-  const defined = extendedOwners.get(obj);
-  if (defined) extendedOwners.set(clone, new Map(defined));
+  if (Object.hasOwn(obj, extendedOwnersKey)) {
+    Object.defineProperty(clone, extendedOwnersKey, {
+      value: new Map((obj as Record<symbol, Map<string, object>>)[extendedOwnersKey]),
+      writable: true,
+      configurable: true,
+    });
+  }
   initCopyHook(clone, "initializeClone", obj);
   if (frozen) Object.freeze(clone);
   return clone as T;
@@ -2312,7 +2308,7 @@ const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unkn
 function _plainDataClone(obj: object): object | null {
   const keys = Object.keys(obj);
   if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (extendedOwners.has(obj)) return null;
+  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
   const values: unknown[] = new Array(keys.length);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];

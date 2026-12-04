@@ -191,13 +191,12 @@ export function reopened(klass: object): object {
   return path === undefined ? klass : ((TopLevel as Record<string, object>)[path] ?? klass);
 }
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
-const EXTENDED_MODULES = Symbol.for("@blazetrails/ruby-compat:includedModules");
-const EXTENDED_KEYS = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
+const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
+const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
 /** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
 function _isExtended(obj: object): boolean {
-  return Object.hasOwn(obj, EXTENDED_KEYS) && Object.hasOwn(obj, EXTENDED_MODULES);
+  return Object.hasOwn(obj, extendedKeys) && Object.hasOwn(obj, includedModulesKey);
 }
 
 /**
@@ -241,8 +240,8 @@ export function rbObjSingletonClass(obj: object): abstract new (...args: never) 
   });
   Object.setPrototypeOf(klass.prototype, proto);
   if (_isExtended(obj)) {
-    Object.defineProperty(klass.prototype, EXTENDED_MODULES, {
-      value: new Set((obj as Record<symbol, Set<unknown>>)[EXTENDED_MODULES]),
+    Object.defineProperty(klass.prototype, includedModulesKey, {
+      value: new Set((obj as Record<symbol, Set<unknown>>)[includedModulesKey]),
       writable: true,
       configurable: true,
     });
