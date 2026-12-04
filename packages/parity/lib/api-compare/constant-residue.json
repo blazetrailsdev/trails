@@ -1829,6 +1829,7 @@
       "tag-helpers.ts::TagHelpers": "ViteTrails::TagHelpers"
     }
   },
+  "warden": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
   "web-push": {
     "rows": 12,
     "excluded": [],

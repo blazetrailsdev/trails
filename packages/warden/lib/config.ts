@@ -4,8 +4,11 @@ import { Warden } from "./namespaces.js";
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export interface Config {
+  /** @noRailsEquivalent PERMANENT */
   failureApp: unknown;
+  /** @noRailsEquivalent PERMANENT */
   defaultScope: unknown;
+  /** @noRailsEquivalent PERMANENT */
   intercept401: unknown;
 }
 

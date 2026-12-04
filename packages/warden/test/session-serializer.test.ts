@@ -18,9 +18,9 @@ describe("Warden::SessionSerializer", () => {
   });
 
   it("should check if a data is stored or not", () => {
-    expect(session.isStored("default")).toBe(false);
+    expect(session.isStored("default")).toBeFalsy();
     session.store("user", "default");
-    expect(session.isStored("default")).toBe(true);
+    expect(session.isStored("default")).toBeTruthy();
   });
 
   it("should load an user from store", () => {
@@ -44,10 +44,10 @@ describe("Warden::SessionSerializer", () => {
 
   it("should delete information from store if user cannot be retrieved", () => {
     session.store("user", "default");
-    expect(env["rack.session"]).toHaveProperty(["warden.user.default.key"]);
+    expect(env["rack.session"]).toHaveKey("warden.user.default.key");
     vi.spyOn(session, "deserialize").mockReturnValue(null);
     session.fetch("default");
-    expect(env["rack.session"]).not.toHaveProperty(["warden.user.default.key"]);
+    expect(env["rack.session"]).not.toHaveKey("warden.user.default.key");
   });
 
   it("should support a nil session store", () => {
