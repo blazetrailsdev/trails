@@ -19,7 +19,14 @@ import type { DocumentFragment } from "./document-fragment.js";
 import type { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
-import { XmlNode, nodeCaches, nokoXmlNamespaceWrap, nokoXmlNodeWrap } from "./node.js";
+import {
+  XmlNode,
+  nodeCaches,
+  nokoXmlDocumentPinNode,
+  nokoXmlNamespaceWrap,
+  nokoXmlNodeWrap,
+  unlinkedNodes,
+} from "./node.js";
 import { Element } from "./element.js";
 import { Text } from "./text.js";
 import { Comment } from "./comment.js";
@@ -217,10 +224,7 @@ export class XmlDocument extends XmlNode {
     return nokoXmlNodeWrap(null, root, this);
   }
 
-  /**
-   * @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
-   * @missingRailsCall noko_xml_document_pin_node — CONVERGEABLE nokogiri-document-pins-unlinked-nodes
-   */
+  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set root(rbNewRoot: XmlNode | null) {
     const libxml = Nokogiri.LibXml2!;
     const cDocument = this.pointerId;
@@ -247,6 +251,7 @@ export class XmlDocument extends XmlNode {
     const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
     if (cCurrentRoot) {
       libxml.xmlUnlinkNode(cCurrentRoot);
+      nokoXmlDocumentPinNode(cCurrentRoot, this);
     }
 
     libxml.xmlDocSetRootElement(cDocument, cNewRoot);
@@ -443,6 +448,12 @@ export class XmlDocument extends XmlNode {
   }
 
   dispose(): void {
+    if (this._doc !== null) {
+      const doc = this.pointerId;
+      const nodeHash = unlinkedNodes.get(this);
+      nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
+      unlinkedNodes.delete(this);
+    }
     this._doc?.dispose();
     this._doc = null;
     nodeCaches.delete(this);
@@ -466,6 +477,30 @@ include(XmlDocument, Searchable);
 XML.Document = XmlDocument;
 
 type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
+
+/**
+ * @internal
+ * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+ * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+ */
+function deallocNodeI2(key: number, node: number, doc: number): void {
+  const libxml = Nokogiri.LibXml2!;
+  switch (libxml.XmlTreeCommonStruct.type(node)) {
+    case XmlNode.ATTRIBUTE_NODE:
+      libxml.xmlFreeNode(node);
+      break;
+    case XmlNode.NAMESPACE_DECL:
+      break;
+    case XmlNode.DTD_NODE:
+      libxml.xmlFreeDtd(node);
+      break;
+    default:
+      if (!libxml.XmlTreeCommonStruct.parent(node)) {
+        libxml.xmlUnlinkNode(node);
+        libxml.xmlAddChild(doc, node);
+      }
+  }
+}
 
 /**
  * @internal

@@ -15,6 +15,7 @@ import { XML, Nokogiri } from "../namespaces.js";
 
 import type { Node } from "../html5/node.js";
 import type { Attr } from "./attr.js";
+import type { DTD } from "./dtd.js";
 import type { XmlDocument } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { Namespace } from "./namespace.js";
@@ -397,6 +398,20 @@ export class XmlNode {
     return nokoXmlNodeWrap(null, prop, this.document) as Attr;
   }
 
+  get internalSubset(): DTD | null {
+    const libxml = Nokogiri.LibXml2!;
+    const node = this.pointerId;
+
+    if (!libxml.XmlTreeCommonStruct.doc(node)) return null;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(node);
+    const dtd = libxml.xmlGetIntSubset(doc);
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
+  }
+
   get path(): string {
     return Nokogiri.LibXml2!.xmlGetNodePath(this.pointerId) ?? "?";
   }
@@ -425,11 +440,8 @@ export class XmlNode {
     return this.type === XmlNode.DOCUMENT_FRAG_NODE;
   }
 
-  get name(): string {
-    if (this._node instanceof Nokogiri.LibXml2!.XmlElement) return this._node.name;
-    if (this._node instanceof Nokogiri.LibXml2!.XmlText) return "#text";
-    if (this._node instanceof Nokogiri.LibXml2!.XmlCData) return "#cdata-section";
-    return "#node";
+  get name(): string | null {
+    return Nokogiri.LibXml2!.XmlTreeCommonStruct.name_(this.pointerId) || null;
   }
 
   isElement(): boolean {
@@ -518,7 +530,9 @@ export class XmlNode {
   }
 
   unlink(): this {
-    Nokogiri.LibXml2!.xmlUnlinkNode(this.pointerId);
+    const node = this.pointerId;
+    Nokogiri.LibXml2!.xmlUnlinkNode(node);
+    nokoXmlDocumentPinNode(node, this.document);
     return this;
   }
 
@@ -537,14 +551,14 @@ export class XmlNode {
 
   get attributeNodes(): AttrNode[] {
     if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
-    return this._node.attrs.map((a: LibXmlAttribute) => ({
-      nodeName: a.name,
-      value: a.value,
-      remove() {
-        a.remove();
-        return this;
-      },
-    }));
+    return this._node.attrs.map(
+      (a: LibXmlAttribute) =>
+        nokoXmlNodeWrap(
+          null,
+          (a as unknown as { _nodePtr: number })._nodePtr,
+          this.document,
+        ) as Attr,
+    );
   }
 
   get attributes(): Record<string, this["attributeNodes"][number]> {
@@ -555,10 +569,12 @@ export class XmlNode {
     return this.attributeNodes.map((node) => node.nodeName);
   }
 
-  each(block: (pair: [string, string]) => void): void {
-    for (const node of this.attributeNodes) {
+  each(block: (pair: [string, string]) => void): object {
+    const attributeNodes = this.attributeNodes;
+    for (const node of attributeNodes) {
       block([node.nodeName, node.value]);
     }
+    return attributeNodes;
   }
 
   isKey(attribute: string): boolean {
@@ -651,6 +667,23 @@ export class XmlNode {
   ): void {
     options.saveWith ||= SaveOptions.DEFAULT_XML;
     this.writeTo(io, options);
+  }
+
+  canonicalize(
+    mode: number | null = XML.XML_C14N_1_0,
+    inclusiveNamespaces: string[] | null = null,
+    withComments: boolean | null = false,
+  ): string {
+    const c14nRoot = this as XmlNode;
+    return (this.document as XmlDocument).canonicalize(
+      mode,
+      inclusiveNamespaces,
+      withComments,
+      (node, parent) => {
+        const tn = node instanceof XmlNode ? node : parent!;
+        return tn.equals(c14nRoot) || tn.ancestors().isInclude(c14nRoot);
+      },
+    );
   }
 
   toXhtml(options: { saveWith?: number } = {}): string {
@@ -830,7 +863,7 @@ function relinkNamespace(reparented: XmlNode): void {
 
   const cNs = libxml.XmlNodeStruct.namespace(cReparented);
   if (!cNs || !libxml.XmlNsStruct.prefix(cNs)) {
-    if (!reparented.name.includes(":")) {
+    if (!reparented.name!.includes(":")) {
       const ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(cReparented), cReparented, null);
 
       if (ns) libxml.xmlSetNs(cReparented, ns);
@@ -851,11 +884,21 @@ function relinkNamespace(reparented: XmlNode): void {
 }
 
 /** @internal */
+export const unlinkedNodes = new WeakMap<object, Set<number>>();
+
+/** @internal */
+export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void {
+  let tuple = unlinkedNodes.get(rbDocument as object);
+  if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
+  tuple.add(node);
+}
+
+/** @internal */
 export const nodeCaches = new WeakMap<object, Map<number, XmlNode>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
-  rbClass: { prototype: XmlNode } | null,
+  rbClass: { prototype: object } | null,
   cNode: number,
   rbDocument: unknown,
 ): XmlNode {
@@ -913,7 +956,7 @@ export function nokoXmlNodeWrap(
     }
   }
 
-  const rbNewNode: XmlNode = Object.create(rbClass.prototype);
+  const rbNewNode: XmlNode = Object.create(rbClass.prototype) as XmlNode;
   Object.assign(rbNewNode, { _node: libxml.createNode(cNode), document: rbDocument });
 
   if (nodeHasADocument) {
