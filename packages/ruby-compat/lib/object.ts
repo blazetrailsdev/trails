@@ -783,35 +783,9 @@ type MethodEntry = AnyFunction | false | null;
 
 type MethodTable = (recv: unknown, mid: string) => MethodEntry;
 
-/** @perf 100ns — PERMANENT */
-const _strEntries = new Map<string, AnyFunction>();
-
-/** @perf 100ns — PERMANENT */
-function _strEntry(mid: string): AnyFunction {
-  let entry = _strEntries.get(mid);
-  if (entry === undefined) {
-    entry = (self: unknown, ...args: unknown[]) =>
-      rbStrSend(self instanceof String ? self.valueOf() : (self as string), mid, ...args)[0];
-    _strEntries.set(mid, entry);
-  }
-  return entry;
-}
-
-/** @perf 100ns — PERMANENT */
-const _aryEnumEntries = new Map<string, AnyFunction>();
-
-/** @perf 100ns — PERMANENT */
-function _aryEnumEntry(mid: string): AnyFunction {
-  let entry = _aryEnumEntries.get(mid);
-  if (entry === undefined) {
-    entry = (self: unknown, ...args: unknown[]) => {
-      const each = (block: (i: unknown) => void): void =>
-        (self as unknown[]).forEach((i) => block(i));
-      return enumerableModule()[mid].call({ each }, ...args);
-    };
-    _aryEnumEntries.set(mid, entry);
-  }
-  return entry;
+function strEntry(mid: string): AnyFunction {
+  return (self: unknown, ...args: unknown[]) =>
+    rbStrSend(self instanceof String ? self.valueOf() : (self as string), mid, ...args)[0];
 }
 
 const eachEntry = (self: unknown, block?: unknown): unknown =>
@@ -819,15 +793,17 @@ const eachEntry = (self: unknown, block?: unknown): unknown =>
     ? (aryEach as AnyFunction)(self, block)
     : toEnum(self as object, "each");
 
-const COLLECTION_INCLUDE = (self: unknown, item: unknown): unknown => {
-  if (Array.isArray(self)) return aryIncludes(self, item);
-  const coll = self as Set<unknown> | Map<unknown, unknown>;
-  if (isPlainHash(self) && !(self instanceof Map)) return hasKey(self, item as PropertyKey);
-  if (coll.has(item) || item === null || typeof item !== "object") return coll.has(item);
-  return [...coll.keys()].some((key) => rbEql(key, item));
-};
-
-const EMPTY_ENTRY = (self: unknown): unknown => isEmpty(self as object);
+/**
+ * `rb_hash_has_key` (`vendor/ruby/v3.3.11/hash.c:3671`), which `Set#include?`
+ * reaches through its `@hash` (`lib/set.rb:393`): a key `has` misses by
+ * identity is compared with `rb_eql` against each key.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function rbHashHasKey(hash: Map<unknown, unknown> | Set<unknown>, key: unknown): boolean {
+  if (hash.has(key) || key === null || typeof key !== "object") return hash.has(key);
+  return [...hash.keys()].some((k) => rbEql(k, key));
+}
 
 const HASH_ENTRIES: Record<string, AnyFunction> = {
   each: eachEntry,
@@ -839,24 +815,23 @@ const HASH_ENTRIES: Record<string, AnyFunction> = {
   delete: (self, ...args) => (hashDelete as AnyFunction)(self, ...args),
   clear: (self) => hashClear(self as object),
   get: (self, key) => hashAref(self as object, key),
-  isEmpty: EMPTY_ENTRY,
-  isInclude: COLLECTION_INCLUDE,
+  isEmpty: isEmpty as AnyFunction,
+  isInclude: (self, key) =>
+    self instanceof Map ? rbHashHasKey(self, key) : hasKey(self as object, key as PropertyKey),
 };
 
 const ARRAY_ENTRIES: Record<string, AnyFunction> = {
   each: eachEntry,
   get: (self, ...args) => (arySlice as AnyFunction)(self, ...args),
-  isEmpty: EMPTY_ENTRY,
-  isInclude: COLLECTION_INCLUDE,
+  isEmpty: isEmpty as AnyFunction,
+  isInclude: aryIncludes as AnyFunction,
 };
 
 const SET_ENTRIES: Record<string, AnyFunction> = {
   each: eachEntry,
-  isEmpty: EMPTY_ENTRY,
-  isInclude: COLLECTION_INCLUDE,
+  isEmpty: isEmpty as AnyFunction,
+  isInclude: (self, item) => rbHashHasKey(self as Set<unknown>, item),
 };
-
-const isInteger = (recv: unknown): boolean => typeof recv === "bigint" || Number.isInteger(recv);
 
 const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
   isInfinite: (self) => (self === Infinity ? 1 : self === -Infinity ? -1 : null),
@@ -881,7 +856,7 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
     (recv, mid) =>
       typeof recv === "string" || (recv instanceof String && mid === "actsLikeString")
         ? Object.hasOwn(STRING_METHOD_TABLE, mid)
-          ? _strEntry(mid)
+          ? strEntry(mid)
           : null
         : recv instanceof Uint8Array && Object.hasOwn(BINARY_METHOD_TABLE, mid)
           ? (BINARY_METHOD_TABLE[mid] as AnyFunction)
@@ -900,7 +875,14 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
         : Object.hasOwn(ARRAY_ENTRIES, mid)
           ? ARRAY_ENTRIES[mid]
           : Object.hasOwn(enumerableModule(), mid)
-            ? _aryEnumEntry(mid)
+            ? (self: unknown, ...args: unknown[]) =>
+                enumerableModule()[mid].call(
+                  {
+                    each: (block: (i: unknown) => void) =>
+                      (self as unknown[]).forEach((i) => block(i)),
+                  },
+                  ...args,
+                )
             : null,
   ],
   [Map, (_recv, mid) => (Object.hasOwn(HASH_ENTRIES, mid) ? HASH_ENTRIES[mid] : null)],
@@ -910,7 +892,7 @@ const CORE_METHOD_TABLES = new Map<unknown, MethodTable>([
     (recv, mid) =>
       (typeof recv === "number" || typeof recv === "bigint") &&
       Object.hasOwn(NUMERIC_ENTRIES, mid) &&
-      (isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
+      (typeof recv === "bigint" || Number.isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
         ? NUMERIC_ENTRIES[mid]
         : null,
   ],
@@ -968,7 +950,7 @@ const CORE_PROTOTYPES: ReadonlySet<unknown> = new Set([
  * @noRailsEquivalent PERMANENT — Ruby core `rb_method_entry`.
  */
 function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
-  if (typeof obj === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) return _strEntry(mid);
+  if (typeof obj === "string" && Object.hasOwn(STRING_METHOD_TABLE, mid)) return strEntry(mid);
   const rbClass = rbObjClass(obj);
   const table = CORE_METHOD_TABLES.get(rbClass) ?? _coreMethodTable(rbClass);
   let tabled = table === null;
