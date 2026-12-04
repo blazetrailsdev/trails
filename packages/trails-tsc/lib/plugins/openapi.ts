@@ -13,7 +13,7 @@ import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbFSend } from "@blazetrails/ruby-compat/object";
 import { openapiClient } from "./openapi-client.js";
 
 export interface OpenapiRoute {
@@ -115,6 +115,7 @@ export function openapiDocument(
   const components = new Map<string, { alias: string; type: ts.Type; key: string }>();
   const named = new Map<ts.Type, string>();
   const formatted = templates.size > 0 && keyFormatted(program);
+  const keyFormatter = formatted ? undefined : globalKeyFormatter(program);
   if (formatted) {
     warnings.push(
       "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
@@ -430,7 +431,7 @@ export function openapiDocument(
       };
       const shape = formatted
         ? undefined
-        : jbuilderShape(checker, program, view, prefixes, templates);
+        : jbuilderShape(checker, program, view, prefixes, templates, keyFormatter);
       const leaves: Body[] = [];
       const collect = (at: Shape): boolean => {
         if ("members" in at) return [...at.members.values()].every(collect);
@@ -571,8 +572,10 @@ function jbuilderShape(
   view: string,
   prefixes: readonly string[],
   templates: ReadonlySet<string>,
+  keyFormatter: KeyFormatter | undefined,
   depth = 0,
 ): Shape | undefined {
+  const _key = (key: string): string => (keyFormatter ? keyFormatter.format(key) : key);
   const file = program
     .getSourceFiles()
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
@@ -590,7 +593,7 @@ function jbuilderShape(
       .find((rel) => templates.has(rel));
     return found === undefined
       ? undefined
-      : jbuilderShape(checker, program, found, prefixes, templates, depth + 1);
+      : jbuilderShape(checker, program, found, prefixes, templates, keyFormatter, depth + 1);
   };
   const extracted = (object: ts.Expression, keys: readonly ts.Expression[]): Shape | undefined => {
     const members = new Map<string, Shape>();
@@ -602,7 +605,7 @@ function jbuilderShape(
       if (!ts.isStringLiteral(key)) return undefined;
       const prop = element.getProperty(key.text);
       if (prop === undefined) return undefined;
-      members.set(key.text, { type: checker.getTypeOfSymbol(prop), node: key });
+      members.set(_key(key.text), { type: checker.getTypeOfSymbol(prop), node: key });
     }
     return checker.isArrayType(type) ? { items: { members } } : { members };
   };
@@ -637,7 +640,11 @@ function jbuilderShape(
         return scope(body, nested) ? (nested.get("") ?? { members: nested }) : undefined;
       };
       let shape: Shape | undefined;
-      if (name === "extractBang") {
+      if (name === "keyFormatBang") {
+        keyFormatter = literalKeyFormatter(args);
+        if (keyFormatter === undefined) return false;
+        continue;
+      } else if (name === "extractBang") {
         const [object, ...keys] = args;
         const found = object && extracted(object, keys);
         if (found === undefined || !("members" in found)) return false;
@@ -694,7 +701,7 @@ function jbuilderShape(
         shape = element && { items: element };
       }
       if (shape === undefined) return false;
-      members.set(name, shape);
+      members.set(_key(name), shape);
     }
     return true;
   };
@@ -725,11 +732,70 @@ function keyFormatted(program: ts.Program): boolean {
   const visit = (node: ts.Node): boolean =>
     (ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      formats.has(node.expression.name.text)) ||
+      formats.has(node.expression.name.text) &&
+      (!node.expression.name.text.startsWith("keyFormat") ||
+        literalKeyFormatter(node.arguments) === undefined)) ||
     ts.forEachChild(node, visit) === true;
   return program
     .getSourceFiles()
     .some((f) => !f.isDeclarationFile && !f.fileName.includes("/node_modules/") && visit(f));
+}
+
+function globalKeyFormatter(program: ts.Program): KeyFormatter | undefined {
+  let found: KeyFormatter | undefined;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === "Jbuilder" &&
+      node.expression.name.text === "keyFormat"
+    ) {
+      found = literalKeyFormatter(node.arguments);
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const f of program.getSourceFiles()) {
+    if (!f.isDeclarationFile && !f.fileName.includes("/node_modules/")) visit(f);
+  }
+  return found;
+}
+
+class KeyFormatter {
+  constructor(
+    private _formats: string[],
+    private _formatsWithOptions: [string, string[]][],
+  ) {}
+
+  format(key: string): string {
+    let value = key;
+    for (const func of this._formats) value = rbFSend(value, func) as string;
+    for (const [func, params] of this._formatsWithOptions) {
+      value = rbFSend(value, func, ...params) as string;
+    }
+    return value;
+  }
+}
+
+function literalKeyFormatter(args: readonly ts.Expression[]): KeyFormatter | undefined {
+  const formats: string[] = [];
+  const formatsWithOptions: [string, string[]][] = [];
+  for (const [index, arg] of args.entries()) {
+    if (ts.isStringLiteral(arg)) {
+      formats.push(arg.text);
+      continue;
+    }
+    if (!ts.isObjectLiteralExpression(arg) || index !== args.length - 1) return undefined;
+    for (const prop of arg.properties) {
+      const func = ts.isPropertyAssignment(prop) ? propertyName(prop.name) : undefined;
+      if (func === undefined) return undefined;
+      const value = (prop as ts.PropertyAssignment).initializer;
+      const params = ts.isArrayLiteralExpression(value) ? [...value.elements] : [value];
+      if (!params.every(ts.isStringLiteral)) return undefined;
+      formatsWithOptions.push([func, params.map((param) => param.text)]);
+    }
+  }
+  return new KeyFormatter(formats, formatsWithOptions);
 }
 
 function settled(checker: ts.TypeChecker, type: ts.Type): ts.Type {
