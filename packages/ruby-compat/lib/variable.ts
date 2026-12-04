@@ -31,8 +31,8 @@ import { warn } from "./kernel-warn.js";
 import { verbose } from "./verbose.js";
 import { Kernel, rbModAncestors } from "./include.js";
 import { NameError } from "./name-error.js";
-import { rbModName, rbModToS } from "./object.js";
-import { TopLevel, classpaths, rbConstTableGet } from "./classpath.js";
+import { TopLevel, classpaths, rbModName, rbModToS } from "./object.js";
+import { rbConstTableGet } from "./classpath.js";
 import { TypeError } from "./type-error.js";
 
 const tbl = TopLevel as Record<string, unknown>;
