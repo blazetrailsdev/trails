@@ -612,15 +612,15 @@ export class Wrapper {
   }
 
   checkContentLengthHeader(status: number, headers: RackHeaders): void {
-    for (const key of keys(headers)) {
-      const value = hashAref(headers, key);
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headers may be a Hash, which eachPair dispatches on
+    eachPair(headers as Record<string, any>, (key, value) => {
       if (key === "content-length") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-length header found in ${status} response, not allowed`);
         }
-        this._contentLength = value as string | null;
+        this._contentLength = value;
       }
-    }
+    });
   }
 
   verifyContentLength(size: number): void {
