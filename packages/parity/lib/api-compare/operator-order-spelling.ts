@@ -106,7 +106,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // rackup/handler.rb:30 `def self.[](name)` → handler.ts `static aref`; the
   // `get` spelling is taken by `self.get` (:40).
   "Rackup::Handler": { "self.[]": ["aref"] },
-  "Warden::Strategies": { "self.[]": ["aref"] },
+  "Warden::Strategies": { "self.[]": ["get"] },
   "I18n::Locale::Fallbacks": { "[]": ["get"] },
   "I18n::Backend::KeyValue::SubtreeProxy": { "[]": ["get"] },
   "DidYouMean::DeprecatedMapping": { "[]=": ["set"] },

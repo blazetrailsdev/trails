@@ -1,5 +1,4 @@
 import { Request } from "@blazetrails/rack";
-import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Warden } from "../namespaces.js";
 
@@ -32,8 +31,8 @@ export const Common = {
     return this.request().params;
   },
 
-  resetSessionBang(this: CommonHost & { rawSession(): object }): unknown {
-    return hashClear(this.rawSession());
+  resetSessionBang(this: CommonHost & { rawSession(): { clear(): unknown } }): unknown {
+    return this.rawSession().clear();
   },
 };
 

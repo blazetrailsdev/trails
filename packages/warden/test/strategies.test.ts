@@ -13,7 +13,7 @@ describe("Warden::Strategies", () => {
         this.successBang("foo");
       });
     });
-    expect(rbModAncestors(Strategies.aref("strategy1")!)).toContain(Base);
+    expect(rbModAncestors(Strategies.get("strategy1")!)).toContain(Base);
   });
 
   it("should raise an error if I add a strategy via a block, that does not have an authenticate! method", () => {
@@ -35,7 +35,7 @@ describe("Warden::Strategies", () => {
     Strategies.add("strategy3", null, function () {
       rbModDefineMethod(this, "authenticateBang", function () {});
     });
-    const strategy = Strategies.aref("strategy3");
+    const strategy = Strategies.get("strategy3");
     expect(strategy).not.toBeNull();
     expect(rbModAncestors(strategy!)).toContain(Base);
   });
@@ -64,7 +64,7 @@ describe("Warden::Strategies", () => {
       rbModDefineMethod(this, "authenticateBang", function () {});
     });
 
-    expect(rbModAncestors(Strategies.aref("foo")!)).toContain(MyStrategy);
+    expect(rbModAncestors(Strategies.get("foo")!)).toContain(MyStrategy);
   });
 
   it("should allow me to update a previously given strategy", () => {
@@ -79,7 +79,7 @@ describe("Warden::Strategies", () => {
       include(this, newModule);
     });
 
-    expect(rbModAncestors(Strategies.aref("strategy6")!)).toContain(newModule);
+    expect(rbModAncestors(Strategies.get("strategy6")!)).toContain(newModule);
   });
 
   it("should allow me to clear the strategies", () => {
@@ -88,8 +88,8 @@ describe("Warden::Strategies", () => {
         return "foo";
       });
     });
-    expect(Strategies.aref("foobar")).not.toBeNull();
+    expect(Strategies.get("foobar")).not.toBeNull();
     Strategies.clearBang();
-    expect(Strategies.aref("foobar")).toBeNull();
+    expect(Strategies.get("foobar")).toBeNull();
   });
 });
