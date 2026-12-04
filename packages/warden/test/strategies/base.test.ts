@@ -2,7 +2,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
-import { Warden } from "../../lib/namespaces.js";
+import { Warden } from "../../lib/index.js";
 import { Strategies } from "../../lib/strategies.js";
 import { Base } from "../../lib/strategies/base.js";
 import { envWithParams } from "../helpers/request-helper.js";
@@ -82,26 +82,17 @@ describe("Warden::Strategies::Base", () => {
     expect(strategy.message).toBe("foo message");
   });
 
-  // BLOCKED: port-warden-manager
-  it.skip("should provide access to the errors", () => {
+  it("should provide access to the errors", () => {
     RAS.add("foobar", null, function () {
       rbModDefineMethod(this, "authenticateBang", function (this: Base) {
-        (this.errors() as { add(field: string, message: string): void }).add(
-          "foo",
-          "foo has an error",
-        );
+        this.errors().add("foo", "foo has an error");
       });
     });
     const env = envWithParams();
-    env["warden"] = new (Warden["Proxy"] as new (...args: unknown[]) => unknown)(
-      env,
-      new (Warden["Manager"] as unknown as new (...args: unknown[]) => unknown)({}),
-    );
+    env["warden"] = new Warden.Proxy!(env, new Warden.Manager!({}));
     const strategy = new (RAS.get("foobar")!)(env);
     strategy._runBang();
-    expect((strategy.errors() as { on(field: string): unknown }).on("foo")).toEqual([
-      "foo has an error",
-    ]);
+    expect(strategy.errors().on("foo")).toEqual(["foo has an error"]);
   });
 
   describe("halting", () => {

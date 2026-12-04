@@ -7,3 +7,7 @@ export { Strategies } from "./strategies.js";
 export { Base as StrategiesBase } from "./strategies/base.js";
 export { SessionSerializer } from "./session-serializer.js";
 import "./constants.generated.js";
+export { NotAuthenticated } from "./warden.js";
+export { Proxy, UserNotSet } from "./proxy.js";
+export { Errors } from "./errors.js";
+export { Manager } from "./manager.js";

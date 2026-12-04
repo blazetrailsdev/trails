@@ -1,6 +1,7 @@
 import { Hash, hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Manager } from "./manager.js";
 import { Warden } from "./namespaces.js";
 
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
@@ -92,12 +93,12 @@ export class Config extends Hash<string, unknown> {
     return Warden.Strategies;
   }
 
-  serializeIntoSession(...args: unknown[]): unknown {
-    return Warden.Manager!.serializeIntoSession(...args);
+  serializeIntoSession(...args: Parameters<typeof Manager.serializeIntoSession>): unknown {
+    return Manager.serializeIntoSession(...args);
   }
 
-  serializeFromSession(...args: unknown[]): unknown {
-    return Warden.Manager!.serializeFromSession(...args);
+  serializeFromSession(...args: Parameters<typeof Manager.serializeFromSession>): unknown {
+    return Manager.serializeFromSession(...args);
   }
 
   /** @internal */

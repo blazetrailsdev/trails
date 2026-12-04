@@ -1831,10 +1831,13 @@
     }
   },
   "warden": {
-    "rows": 7,
+    "rows": 12,
     "excluded": [],
     "unwalked": [],
-    "residue": { "mixins/common.ts::Mixins": "Warden::Mixins" }
+    "residue": {
+      "errors.ts::Errors": "Warden::Proxy::Errors",
+      "mixins/common.ts::Mixins": "Warden::Mixins"
+    }
   },
   "web-push": {
     "rows": 12,
