@@ -72,7 +72,7 @@ export class ClientSocket {
     this._port = env[TAB_PORT] as MessagePort;
     this._port.onmessage = (event: MessageEvent<TabFrame>) => {
       const frame = event.data;
-      if (frame.type === "message") this.receiveMessage(frame.data);
+      if (frame.type === "message") this.parse(frame.data);
       else if (frame.type === "close") this.beginClose(frame.reason, frame.code);
     };
     this._port.onmessageerror = () => this.emitError("could not read a message from the tab");
@@ -89,6 +89,11 @@ export class ClientSocket {
   rackResponse(): [number, Record<string, string>, unknown[]] {
     this.startDriver();
     return [-1, {}, []];
+  }
+
+  write(data: Data): boolean {
+    this._port.postMessage({ type: "message", data } satisfies TabFrame);
+    return true;
   }
 
   transmit(message: unknown): boolean {
@@ -122,18 +127,16 @@ export class ClientSocket {
     return true;
   }
 
+  parse(data: Data): void {
+    this.receiveMessage(data);
+  }
+
   clientGone(): void {
     this.finalizeClose();
   }
 
   isAlive(): boolean {
     return this._readyState === ClientSocket.OPEN;
-  }
-
-  /** @internal */
-  private write(data: Data): boolean {
-    this._port.postMessage({ type: "message", data } satisfies TabFrame);
-    return true;
   }
 
   /** @internal */
