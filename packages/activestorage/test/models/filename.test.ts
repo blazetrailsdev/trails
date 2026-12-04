@@ -55,7 +55,11 @@ describe("ActiveStorage::FilenameTest", () => {
   });
 
   it("sanitize transcodes to valid UTF-8", () => {
-    for (const [actual, expected] of Object.entries({ "\x00": "" })) {
+    for (const [actual, expected] of Object.entries({
+      "\uDCAD": "\uFFFD",
+      "\uDCCF": "\uFFFD",
+      "\x00": "",
+    })) {
       expect(new Filename(actual).sanitized()).toBe(expected);
     }
   });
