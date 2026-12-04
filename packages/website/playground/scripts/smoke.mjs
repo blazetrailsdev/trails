@@ -445,19 +445,32 @@ try {
   await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Note");
   await dialog.locator("[data-arg=attributes]").fill("body:string");
-  const rerender = (timeout = 120_000) =>
-    page.waitForResponse((r) => /\/preview\/[^/]+\/posts$/.test(r.url()), { timeout });
-  const scaffolded = rerender();
+  const session = () =>
+    page.evaluate(() =>
+      new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
+    );
+  const rebooted = async (before, timeout = 120_000) => {
+    await page.waitForFunction(
+      (b) =>
+        new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
+          "session",
+        ) !== b,
+      before,
+      { timeout },
+    );
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
+  };
+  let before = await session();
   await dialog.locator("button[value=run]").click();
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
-  await scaffolded;
+  await rebooted(before);
   await page.locator("#autorun").uncheck();
-  const restarted = rerender();
+  before = await session();
   page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
   await page.locator("#new-file").click();
   await file("/config/cable.ts").waitFor();
-  await restarted;
+  await rebooted(before);
   await type('export default {\n  development: { adapter: "async" },\n};\n');
   await file("/config/application.ts").click();
   await type(
@@ -480,11 +493,9 @@ try {
   );
   await file("/app/views/notes/index.html.tse").click();
   await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-  const rerendered = rerender(180_000);
+  before = await session();
   await page.locator("#run").click();
-  await page.locator("#status:not(:text-is('Running'))").waitFor({ timeout: 30_000 });
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
-  await rerendered;
+  await rebooted(before, 180_000);
   await page.locator("#autorun").check();
   await page.locator("#url").fill("/notes");
   await page.locator("#url").press("Enter");
