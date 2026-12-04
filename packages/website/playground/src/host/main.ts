@@ -1024,7 +1024,6 @@ starterChoices.append(
   }),
 );
 
-/** Opens the app dialog for a new app or a duplicate, and answers its fields once it is submitted. */
 function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void): void {
   appForm.reset();
   $("app-dialog-title").textContent = kind === "new" ? "New app" : `Duplicate ${appName()}`;
