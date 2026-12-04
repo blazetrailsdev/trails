@@ -45,3 +45,53 @@ node scripts/bench/conduit/heap-profile.mjs /tmp/alloc/prof "$(jq .http_reqs /tm
 
 Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` also writes one for the
 `trails server` launcher, which is almost all `node:internal`.
+
+## Worker memory and the cluster master (2026-12-04)
+
+Measured locally with `ab` against a synthetic seed (300,000 posts, 40 MB database), the server pinned
+to one CPU, CPU read from `/proc/<pid>/stat` per process, memory from `process.memoryUsage()`,
+`v8.getHeapSpaceStatistics()` and `/proc/self/status` on `SIGUSR2` after a forced full GC. Figures
+are one run each; treat CPU as good to about ±3%.
+
+**One worker's RSS** (single mode, 1,000 keep-alive connections, `--max-semi-space-size=32`):
+
+| Contributor                                         | MB   |
+| --------------------------------------------------- | ---- |
+| Peak RSS (`VmHWM`)                                  | ~700 |
+| Live JS heap after a full GC (`heapUsed`)           | 103  |
+| JS heap used before that GC                         | 434  |
+| `old_space` reserved                                | 181  |
+| `new_space` reserved (two semi-spaces)              | 64   |
+| code + trusted + large-object spaces                | 35   |
+| `external` / `arrayBuffers`                         | 11/2 |
+| file-backed RSS (`RssFile`, mmap'd db + binaries)   | 72   |
+| SQLite page cache: one connection, `cache_size` cap | ≤64  |
+
+The live heap is about 100 MB. The rest is V8 letting garbage accumulate in old space between major
+GCs, the new-space reservation, and anonymous native memory outside the V8 heap (RSS not returned
+after the GC shrinks the heap, malloc, socket buffers) that these counters do not separate.
+
+**`--max-semi-space-size`** (single mode, keep-alive):
+
+| Semi-space | CPU per request (c=200 / c=1000) | Peak RSS (c=200 / c=1000) | `new_space` |
+| ---------- | -------------------------------- | ------------------------- | ----------- |
+| 16         | 1,574 / 1,321 us                 | 630 / 651 MB              | 32 MB       |
+| 32         | 1,326 / 1,311 us                 | 651 / 703 MB              | 64 MB       |
+| 64         | 1,312 / 1,298 us                 | 736 / 764 MB              | 128 MB      |
+
+32 is within 1% of 64 on CPU and holds 64 MB less new space, so `examples/conduit/start.sh` uses 32.
+
+**The cluster master.** With keep-alive connections the master costs nothing per request and one
+worker matches single mode. Without keep-alive, under `node:cluster`'s default `SCHED_RR` the master
+accepted every connection and passed it to the worker over IPC:
+
+| c=200, no keep-alive    | Master | Worker   | Total    |
+| ----------------------- | ------ | -------- | -------- |
+| single                  | –      | 1,441 us | 1,441 us |
+| cluster, 1 worker, RR   | 118 us | 1,510 us | 1,628 us |
+| cluster, 1 worker, NONE | 0 us   | 1,433 us | 1,433 us |
+| single (same boot)      | –      | 1,428 us | 1,428 us |
+
+`rbClusterFork` now sets `SCHED_NONE`, so workers accept on the shared listening socket, as a Ruby
+`fork` child accepts on the descriptor it inherited. Four workers on four CPUs stayed balanced:
+421–424 us per request each without keep-alive, 376–382 us with it.
