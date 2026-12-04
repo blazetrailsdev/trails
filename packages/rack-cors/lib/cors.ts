@@ -135,7 +135,6 @@ export class Cors {
     let headers: RackResponse[1] = appHeaders;
 
     if (addHeaders != null) {
-      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- the app's headers may be a Rack::Headers, which a spread drops
       headers = merge(addHeaders, headers);
       this.debug(env, null, () => {
         for (const [key, value] of Object.entries(addHeaders)) {

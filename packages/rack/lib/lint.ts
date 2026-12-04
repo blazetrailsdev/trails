@@ -19,6 +19,7 @@ import {
   hasKey,
   hashAref,
   hashAset,
+  keys,
   rbToHashType,
 } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -601,13 +602,14 @@ export class Wrapper {
   }
 
   checkContentTypeHeader(status: number, headers: RackHeaders): void {
-    eachPair<unknown>(headers, (key) => {
+    for (const key of keys(headers)) {
       if (key === "content-type") {
         if (Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
           throw new LintError(`content-type header found in ${status} response, not allowed`);
         }
+        return;
       }
-    });
+    }
   }
 
   checkContentLengthHeader(status: number, headers: RackHeaders): void {

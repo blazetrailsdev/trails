@@ -1,6 +1,5 @@
-import type { RackHeaders } from "@blazetrails/rack";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import { Rack, type RackEnv } from "@blazetrails/rack";
+import { Rack, type RackEnv, type RackHeaders } from "@blazetrails/rack";
 
 export class Result {
   static readonly HEADER_KEY = "x-rack-cors";

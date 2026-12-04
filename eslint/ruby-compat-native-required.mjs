@@ -161,6 +161,14 @@ export function receiverNodeIsNative(program, tsNode, entry) {
   );
 }
 
+/** Whether every argument after the receiver is native too, for an entry whose helper also dispatches on them. */
+export function argumentNodesAreNative(program, tsArgs, entry) {
+  if (entry.argumentsDispatch !== true) return true;
+  return tsArgs
+    .slice(1)
+    .every((arg) => !ts.isSpreadElement(arg) && receiverNodeIsNative(program, arg, entry));
+}
+
 const rule = {
   meta: {
     type: "problem",
@@ -202,6 +210,15 @@ const rule = {
           return;
         }
         if (!receiverIsNative(services, receiver, entry)) return;
+        if (
+          !argumentNodesAreNative(
+            services.program,
+            node.arguments.map((arg) => services.esTreeNodeToTSNodeMap.get(arg)),
+            entry,
+          )
+        ) {
+          return;
+        }
         context.report({
           node,
           messageId: "nativeRequired",
