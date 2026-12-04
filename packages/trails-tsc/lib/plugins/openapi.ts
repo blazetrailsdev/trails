@@ -114,6 +114,12 @@ export function openapiDocument(
   const paths: Record<string, Record<string, unknown>> = {};
   const components = new Map<string, { alias: string; type: ts.Type; key: string }>();
   const named = new Map<ts.Type, string>();
+  const formatted = templates.size > 0 && keyFormatted(program);
+  if (formatted) {
+    warnings.push(
+      "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
+    );
+  }
   const print = (type: ts.Type, node: ts.Node, depth = 0): string => {
     const body = settled(checker, type);
     if (!shaped(checker, body)) return checker.typeToString(body, node, SCOPED);
@@ -422,7 +428,9 @@ export function openapiDocument(
         ...located(status, headersFor(sites.get(status))),
         content: { "application/json": {} },
       };
-      const shape = jbuilderShape(checker, program, view);
+      const shape = formatted
+        ? undefined
+        : jbuilderShape(checker, program, view, prefixes, templates);
       const leaves: Body[] = [];
       const collect = (at: Shape): boolean => {
         if ("members" in at) return [...at.members.values()].every(collect);
@@ -561,6 +569,8 @@ function jbuilderShape(
   checker: ts.TypeChecker,
   program: ts.Program,
   view: string,
+  prefixes: readonly string[],
+  templates: ReadonlySet<string>,
   depth = 0,
 ): Shape | undefined {
   const file = program
@@ -568,15 +578,17 @@ function jbuilderShape(
     .find((f) => f.fileName.endsWith(`/.trails/views/${view}.ts`));
   const render = file?.statements.find(ts.isFunctionDeclaration);
   if (render?.body === undefined || depth > 8) return undefined;
-  const dir = view.includes("/") ? view.slice(0, view.lastIndexOf("/")) : "";
   const partial = (name: ts.Expression | undefined): Shape | undefined => {
     if (name === undefined || !ts.isStringLiteral(name)) return undefined;
     const slash = name.text.lastIndexOf("/");
-    const rel =
+    const found = (
       slash === -1
-        ? `${dir === "" ? "" : `${dir}/`}_${name.text}`
-        : `${name.text.slice(0, slash)}/_${name.text.slice(slash + 1)}`;
-    return jbuilderShape(checker, program, `${rel}.json.jbuilder`, depth + 1);
+        ? prefixes.map((prefix) => `${prefix}/_${name.text}`)
+        : [`${name.text.slice(0, slash)}/_${name.text.slice(slash + 1)}`]
+    )
+      .map((rel) => `${rel}.json.jbuilder`)
+      .find((rel) => templates.has(rel));
+    return found && jbuilderShape(checker, program, found, prefixes, templates, depth + 1);
   };
   const extracted = (object: ts.Expression, keys: readonly ts.Expression[]): Shape | undefined => {
     const members = new Map<string, Shape>();
@@ -592,29 +604,35 @@ function jbuilderShape(
     }
     return checker.isArrayType(type) ? { items: { members } } : { members };
   };
-  const calls = (statements: readonly ts.Statement[]): ts.Expression[] =>
-    statements.flatMap((statement) =>
-      ts.isExpressionStatement(statement) ? [statement.expression] : [],
-    );
-  const scope = (expressions: readonly ts.Expression[], members: Map<string, Shape>): boolean => {
-    for (const statement of expressions) {
-      const expression = ts.isAwaitExpression(statement) ? statement.expression : statement;
-      if (!ts.isCallExpression(expression)) continue;
-      const callee = expression.expression;
+  const mentionsJson = (node: ts.Node): boolean =>
+    (ts.isIdentifier(node) &&
+      node.text === "json" &&
+      !(ts.isVariableDeclaration(node.parent) && node.parent.name === node) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name.text === "targetBang")) ||
+    ts.forEachChild(node, mentionsJson) === true;
+  const scope = (statements: readonly ts.Node[], members: Map<string, Shape>): boolean => {
+    for (const statement of statements) {
+      const outer = ts.isExpressionStatement(statement) ? statement.expression : statement;
+      const expression = ts.isAwaitExpression(outer) ? outer.expression : outer;
+      const callee = ts.isCallExpression(expression) ? expression.expression : undefined;
       if (
+        callee === undefined ||
         !ts.isPropertyAccessExpression(callee) ||
         !ts.isIdentifier(callee.expression) ||
         callee.expression.text !== "json"
       ) {
+        if (mentionsJson(statement)) return false;
         continue;
       }
-      const args = expression.arguments;
+      if (members.has("")) return false;
+      const args = (expression as ts.CallExpression).arguments;
       const name = callee.name.text;
       const block = (fn: ts.Expression): Shape | undefined => {
         if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) return undefined;
         const nested = new Map<string, Shape>();
-        const expressions = ts.isBlock(fn.body) ? calls(fn.body.statements) : [fn.body];
-        return scope(expressions, nested) ? { members: nested } : undefined;
+        const body = ts.isBlock(fn.body) ? fn.body.statements : [fn.body];
+        return scope(body, nested) ? (nested.get("") ?? { members: nested }) : undefined;
       };
       let shape: Shape | undefined;
       if (name === "extractBang") {
@@ -626,7 +644,7 @@ function jbuilderShape(
       } else if (name === "partialBang") {
         const [first, second] = args;
         const options = first && ts.isObjectLiteralExpression(first) ? first : undefined;
-        const named = options ? jbuilderOption(options, "partial") : first;
+        const named = options ? literalOption(options, "partial") : first;
         if (options === undefined && second !== undefined && !ts.isObjectLiteralExpression(second))
           return false;
         const found = partial(named);
@@ -646,7 +664,11 @@ function jbuilderShape(
             },
           };
         } else if (ts.isObjectLiteralExpression(second) && keys.length === 0) {
-          const element = partial(jbuilderOption(second, "partial"));
+          const named = second.properties.map((p) => propertyName(p.name));
+          if (named.includes(undefined) || !named.includes("partial") || !named.includes("as")) {
+            return false;
+          }
+          const element = partial(literalOption(second, "partial"));
           shape = element && { items: element };
         } else if (ts.isStringLiteral(second)) {
           shape = extracted(collection, [second, ...keys]);
@@ -669,21 +691,43 @@ function jbuilderShape(
         const element = block(args[1]);
         shape = element && { items: element };
       }
-      if (shape === undefined || members.has("")) return false;
+      if (shape === undefined) return false;
       members.set(name, shape);
     }
     return true;
   };
   const members = new Map<string, Shape>();
-  if (!scope(calls(render.body.statements), members)) return undefined;
+  if (!scope(render.body.statements, members)) return undefined;
   return members.get("") ?? { members };
 }
 
-function jbuilderOption(hash: ts.ObjectLiteralExpression, key: string): ts.Expression | undefined {
-  const property = hash.properties.find(
-    (p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && propertyName(p.name) === key,
+function literalOption(
+  options: ts.Expression | undefined,
+  name: string,
+): ts.Expression | undefined {
+  if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
+  const prop = options.properties.find(
+    (member) =>
+      (ts.isPropertyAssignment(member) || ts.isShorthandPropertyAssignment(member)) &&
+      propertyName(member.name) === name,
   );
-  return property?.initializer;
+  return prop && ts.isPropertyAssignment(prop)
+    ? prop.initializer
+    : prop && ts.isShorthandPropertyAssignment(prop)
+      ? prop.name
+      : undefined;
+}
+
+function keyFormatted(program: ts.Program): boolean {
+  const formats = new Set(["keyFormat", "keyFormatBang", "deepFormatKeys", "deepFormatKeysBang"]);
+  const visit = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      formats.has(node.expression.name.text)) ||
+    ts.forEachChild(node, visit) === true;
+  return program
+    .getSourceFiles()
+    .some((f) => !f.isDeclarationFile && !f.fileName.includes("/node_modules/") && visit(f));
 }
 
 function settled(checker: ts.TypeChecker, type: ts.Type): ts.Type {
@@ -1397,19 +1441,6 @@ function findRenders(
     }
     return [...new Set(codes.map((code) => (code === INVALID ? "default" : code)))];
   };
-  const option = (options: ts.Expression | undefined, name: string): ts.Expression | undefined => {
-    if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
-    const prop = options.properties.find(
-      (member) =>
-        (ts.isPropertyAssignment(member) || ts.isShorthandPropertyAssignment(member)) &&
-        propertyName(member.name) === name,
-    );
-    return prop && ts.isPropertyAssignment(prop)
-      ? prop.initializer
-      : prop && ts.isShorthandPropertyAssignment(prop)
-        ? prop.name
-        : undefined;
-  };
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) && !ts.isArrowFunction(node)) return;
     if (
@@ -1458,10 +1489,10 @@ function findRenders(
       const [first, second] = node.arguments;
       const view = ts.isStringLiteralLike(first)
         ? first
-        : (option(first, "template") ?? option(first, "action"));
+        : (literalOption(first, "template") ?? literalOption(first, "action"));
       const given = ts.isStringLiteralLike(first)
-        ? option(second, "status")
-        : option(first, "status");
+        ? literalOption(second, "status")
+        : literalOption(first, "status");
       if (view && ts.isStringLiteralLike(view)) {
         for (const status of given === undefined ? ["200"] : statuses(given)) {
           views.push({ view: view.text.replace(/^:/, ""), status, at: site ?? node });
@@ -1476,9 +1507,11 @@ function findRenders(
     ) {
       const [first, second] = node.arguments;
       const head = node.expression.name.text === "head";
-      const given = head ? first : (option(first, "status") ?? option(second, "status"));
+      const given = head
+        ? first
+        : (literalOption(first, "status") ?? literalOption(second, "status"));
       const codes = given === undefined ? [head ? "200" : "302"] : statuses(given);
-      const location = !head || option(second, "location") !== undefined;
+      const location = !head || literalOption(second, "location") !== undefined;
       for (const status of codes) {
         sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
         bare.set(status, bare.get(status) === true || location);
@@ -1535,8 +1568,8 @@ function findRenders(
         const shadowed = new Map<ts.Symbol, ts.Expression | undefined>();
         helper.parameters.forEach((parameter, i) => {
           const symbol = checker.getSymbolAtLocation(parameter.name);
-          const argument = node.arguments[i];
-          if (symbol === undefined || argument === undefined) return;
+          const argument = node.arguments[i] ?? parameter.initializer;
+          if (symbol === undefined || argument === undefined || parameter.dotDotDotToken) return;
           shadowed.set(symbol, bound.get(symbol));
           bound.set(symbol, argument);
         });

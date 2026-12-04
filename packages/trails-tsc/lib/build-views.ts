@@ -687,10 +687,7 @@ function bindCheckedTypes(
             checker.getNonNullableType(checker.getTypeAtLocation(collection)),
             ts.IndexKind.Number,
           );
-        if (
-          site.untyped === true ||
-          (options && (variable === undefined || (collection && each === undefined)))
-        ) {
+        if (options && (variable === undefined || (collection && each === undefined))) {
           untyped = true;
         } else if (collection) {
           bound.set(variable!, baseText(each!));
@@ -700,6 +697,8 @@ function bindCheckedTypes(
       }
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
+      const except =
+        site !== undefined && site !== "unknown" && "except" in site ? site.except : undefined;
       for (const target of targets) {
         const targetFormat = templateFormat(target.rel);
         if (
@@ -729,6 +728,7 @@ function bindCheckedTypes(
             [...bound].map(([name, type]) => [name, { type, optional: false }]),
           );
           for (const prop of each ? checker.getPropertiesOfType(each) : []) {
+            if (except?.includes(prop.name)) continue;
             const type = checker.getTypeOfSymbolAtLocation(prop, locals!);
             passed.set(prop.name, {
               type: typeText(checker.getBaseTypeOfLiteralType(type)),
@@ -1038,7 +1038,7 @@ type RenderSite =
       locals?: ts.Expression;
       options?: ts.ObjectLiteralExpression;
       collection?: ts.Expression;
-      untyped?: boolean;
+      except?: string[];
     }
   | { object: ts.Expression; locals?: ts.Expression }
   | { template: string | undefined; locals?: ts.Expression; untyped?: boolean }
@@ -1122,10 +1122,9 @@ function jbuilderRenderSite(call: ts.CallExpression): RenderSite | "unknown" | u
     const [collection, options] = args;
     if (args.length !== 2 || !ts.isObjectLiteralExpression(options)) return undefined;
     const keys = options.properties.map(propertyName);
+    if (keys.includes(undefined)) return "unknown";
     if (!keys.includes("partial") || !keys.includes("as")) return undefined;
-    const partial = option(options, "partial");
-    if (!partial || !ts.isStringLiteral(partial)) return "unknown";
-    return { name: partial.text, locals: option(options, "locals"), options, collection };
+    return renderPartialWithOptions(option(options, "partial"), options, collection);
   }
   if (callee.name.text !== "partialBang" || args.length === 0) return undefined;
   const last = args.at(-1)!;
@@ -1134,19 +1133,27 @@ function jbuilderRenderSite(call: ts.CallExpression): RenderSite | "unknown" | u
   }
   const options = ts.isObjectLiteralExpression(last) ? last : undefined;
   const first = options === last && args.length === 1 ? undefined : args[0];
-  const keys = options?.properties.map(propertyName) ?? [];
-  if (keys.includes(undefined)) return "unknown";
-  const partial = first ?? (options && option(options, "partial"));
+  if (options?.properties.map(propertyName).includes(undefined)) return "unknown";
+  return renderPartialWithOptions(first ?? (options && option(options, "partial")), options);
+}
+
+function renderPartialWithOptions(
+  partial: ts.Expression | undefined,
+  options: ts.ObjectLiteralExpression | undefined,
+  collection?: ts.Expression,
+): RenderSite | "unknown" {
   if (!partial || !ts.isStringLiteral(partial)) return "unknown";
-  if (options === undefined || keys.includes("locals")) {
-    return { name: partial.text, locals: options && option(options, "locals") };
-  }
-  const reserved = ["partial", "as", "collection", "cached"];
-  if (!keys.some((k) => reserved.includes(k!))) return { name: partial.text, locals: options };
+  const keys = options?.properties.map(propertyName) ?? [];
+  const explicit = keys.includes("locals");
+  const implicitLocals =
+    collection !== undefined ||
+    keys.some((k) => k === "collection" || k === "object" || k === "as");
   return {
     name: partial.text,
-    options: keys.includes("as") ? options : undefined,
-    untyped: keys.some((k) => !reserved.includes(k!)),
+    locals: options && (explicit ? option(options, "locals") : options),
+    except: explicit ? undefined : ["partial", "as", "collection", "cached"],
+    options: implicitLocals ? options : undefined,
+    collection,
   };
 }
 

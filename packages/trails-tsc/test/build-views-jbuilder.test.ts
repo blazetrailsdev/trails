@@ -307,4 +307,30 @@ describe("buildViews jbuilder", { timeout: 30_000 }, () => {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
   });
+  it("binds a partialBang site's extra option keys as the partial's locals", async () => {
+    const cwd = scratch();
+    try {
+      write(
+        cwd,
+        "app/views/posts/show.json.jbuilder",
+        [
+          'await json.partialBang({ partial: "posts/item", count: 1 });',
+          'await json.arrayBang([1], { partial: "posts/note", as: "note", size: 2 });',
+          'await json.partialBang({ partial: "posts/post", collection: ["a"] });',
+        ].join("\n"),
+      );
+      write(cwd, "app/views/posts/_item.json.jbuilder", 'json.set("n", count);\n');
+      write(cwd, "app/views/posts/_note.json.jbuilder", 'json.set("n", size + note);\n');
+      write(cwd, "app/views/posts/_post.json.jbuilder", 'json.set("n", post);\n');
+      await buildViews({ cwd });
+      const shim = (rel: string) =>
+        fs.readFileSync(path.join(cwd, ".trails/views/posts", `${rel}.ts`), "utf8");
+      expect(shim("_item.json.jbuilder")).toMatch(/type ObjectLocals = \{ count: number \};/u);
+      expect(shim("_note.json.jbuilder")).toMatch(/type ObjectLocals = \{[^}]*note: number;/u);
+      expect(shim("_note.json.jbuilder")).toMatch(/type ObjectLocals = \{[^}]*size: number/u);
+      expect(shim("_post.json.jbuilder")).toMatch(/type ObjectLocals = \{[^}]*post: [^;]*string;/u);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

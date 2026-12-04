@@ -17,7 +17,7 @@ export class PushTestsController {
     if (problem !== null) return this._answer(false, problem, 422);
     if (gone) return this._answer(false, "gone", 410);
     if (!endpoint || !p256dh || !auth) return this._answer(false, "upstream", 502);
-    await this._answer(true, "sent", 200);
+    await this._answer(true, "sent");
   }
 
   async retry(): Promise<void> {
@@ -25,7 +25,7 @@ export class PushTestsController {
     await this._answer(false, "upstream", upstream);
   }
 
-  private async _answer(ok: boolean, message: string, status: number): Promise<void> {
+  private async _answer(ok: boolean, message: string, status: number = 200): Promise<void> {
     await this.render({ json: { ok, message }, status });
   }
 }

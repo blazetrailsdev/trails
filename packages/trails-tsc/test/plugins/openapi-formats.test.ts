@@ -78,13 +78,16 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
         },
       }),
     );
-    expect(paths["/gizmos/{id}"].delete.responses["200"]).toEqual(
-      json({ type: "object", properties: { deleted: { type: "boolean" } }, required: ["deleted"] }),
-    );
+    expect(paths["/gizmos/{id}"].delete.responses["200"]).toEqual({
+      description: "200",
+      content: { "application/json": {} },
+    });
     expect(paths["/gizmos/{id}"].delete.responses).toHaveProperty("302");
     expect(Object.keys(paths["/gizmos/edit"].get.responses)).toEqual(["422"]);
     expect(Object.keys(paths["/gizmos/new"].get.responses)).toEqual(["201"]);
-    expect(warnings.filter((w) => w.startsWith("GizmosController"))).toEqual([]);
+    expect(warnings.filter((w) => w.startsWith("GizmosController"))).toEqual([
+      "GizmosController#destroy: json body is untyped (app/views/gizmos/destroy.json.jbuilder)",
+    ]);
   });
 
   it("finds a jbuilder template only an inherited controller prefix supplies", async () => {
