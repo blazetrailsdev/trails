@@ -1,4 +1,4 @@
-import { htmlSafe, isBlank, type SafeBuffer } from "@blazetrails/activesupport";
+import { htmlSafe, isBlank, stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
 import { TextHelper } from "@blazetrails/actionview/helpers/text-helper";
 import { sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { contentTag, type TagHelperHost } from "@blazetrails/actionview/helpers/tag-helper";
@@ -45,7 +45,8 @@ export function autoLink(
         ? (args.pop() as AutoLinkOptions)
         : {};
   if (args.length > 0) {
-    options.link = (args[0] as AutoLinkOptions["link"]) ?? "all";
+    options.link =
+      args[0] != null && args[0] !== false ? (args[0] as AutoLinkOptions["link"]) : "all";
     options.html = (args[1] as Record<string, unknown> | null) ?? {};
   }
   if (!("link" in options)) options.link = "all";
@@ -53,7 +54,7 @@ export function autoLink(
   const sanitize = options.sanitize !== false;
   const sanitizeOptions = options.sanitizeOptions ?? {};
   text = String(conditionalSanitize.call(this, text, sanitize, sanitizeOptions));
-  switch (String(options.link)) {
+  switch (options.link!.toString()) {
     case "all":
       return conditionalHtmlSafe(
         autoLinkEmailAddresses.call(
@@ -102,7 +103,7 @@ function autoLinkUrls(
   options: AutoLinkOptions = {},
   block?: LinkBlock,
 ): string {
-  const linkAttributes = htmlOptions;
+  const linkAttributes = stringifyKeys(htmlOptions);
   return text.replace(
     AUTO_LINK_RE,
     (match: string, scheme: string | undefined, offset: number, string: string) => {

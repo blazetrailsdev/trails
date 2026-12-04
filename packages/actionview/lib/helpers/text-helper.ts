@@ -14,7 +14,12 @@ import { OutputBuffer } from "../buffers.js";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { regexpEscape, rbRegToS } from "@blazetrails/ruby-compat/regexp";
-import { include, included, defineModule } from "@blazetrails/ruby-compat/include";
+import {
+  include,
+  included,
+  defineModule,
+  isModuleIncluded,
+} from "@blazetrails/ruby-compat/include";
 import { TagHelper, contentTag, type TagHelperHost } from "./tag-helper.js";
 import { SanitizeHelper, sanitize } from "./sanitize-helper.js";
 import { OutputSafetyHelper, raw } from "./output-safety-helper.js";
@@ -419,6 +424,8 @@ Object.defineProperty(TextHelper, "_includers", {
 Object.defineProperty(TextHelper, included, {
   value(base: unknown): void {
     if (typeof base !== "function" || Object.hasOwn(base, "_dependencies")) return;
+    const superclass = Object.getPrototypeOf(base) as { prototype?: object };
+    if (superclass.prototype !== undefined && isModuleIncluded(superclass, TextHelper)) return;
     (TextHelper as typeof TextHelper & { _includers: Set<WeakRef<object>> })._includers.add(
       new WeakRef(base.prototype as object),
     );
