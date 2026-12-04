@@ -622,6 +622,39 @@ describe("Callbacks", () => {
       expect(parent.log).toEqual(["parent-before", "block"]);
     });
 
+    it("keeps a one-before child chain's abort from its sibling and its parent", async () => {
+      class Child extends Model {}
+      Child.defineCallbacks("save");
+      Child.setCallback("save", "before", async (t: any) => {
+        await new Promise((r) => setTimeout(r, t.delay));
+        t.log.push("child-before");
+        if (t.abort) kernelThrow(":abort", "halting");
+      });
+      const halting = Object.assign(new Child(), { delay: 10, abort: true });
+      const passing = Object.assign(new Child(), { delay: 1, abort: false });
+      let children: unknown[] = [];
+
+      class Parent extends Model {}
+      Parent.defineCallbacks("save");
+      Parent.setCallback("save", "before", (t: any) => t.log.push("parent-before"));
+      Parent.setCallback("save", "before", async () => {
+        children = await Promise.all([
+          halting.runCallbacks("save", () => halting.log.push("block")),
+          passing.runCallbacks("save", () => passing.log.push("block")),
+        ]);
+      });
+      const parent = new Parent();
+
+      const result = await parent.runCallbacks("save", () => parent.log.push("block"));
+
+      expect(children[0]).toBe(false);
+      expect(halting.log).toEqual(["child-before"]);
+      expect(children[1]).not.toBe(false);
+      expect(passing.log).toEqual(["child-before", "block"]);
+      expect(result).not.toBe(false);
+      expect(parent.log).toEqual(["parent-before", "block"]);
+    });
+
     it("lets a nested chain's block throw abort to the parent terminator", async () => {
       class Child extends Model {}
       Child.defineCallbacks("save");

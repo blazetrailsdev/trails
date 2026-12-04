@@ -256,15 +256,16 @@ export function kernelCatchFrame<T>(block: () => T): T {
  * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`) for a
  * block run sequentially with its siblings inside one `kernelCatchFrame`: the tag
  * is pushed on the frame's top, without an `AsyncContext#run`, and popped when
- * the block returns or its thenable settles. Outside a frame it is
- * `kernelCatch`.
+ * the block returns or its thenable settles. Outside a frame, or while the
+ * frame already holds a tag (a concurrent or nested catch), it is
+ * `kernelCatch`, so a frame never holds two tags.
  *
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
  */
 export function kernelCatchFramed(tag: unknown, block: (tag: unknown) => unknown): unknown {
   const frame = _syncTag === undefined ? ecTagSlot().getStore() : undefined;
-  if (!frame?.frame) return rbCatchObj(tag, block);
+  if (!frame?.frame || frame.top !== frame.prev) return rbCatchObj(tag, block);
   const tt: RbVmTag = { tag, retval: null, prev: frame.top, popped: false };
   frame.top = tt;
   const pop = (): void => {

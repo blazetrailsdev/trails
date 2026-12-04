@@ -174,6 +174,11 @@ describe("kernelCatchFrame (trails)", () => {
       );
       expect(caught).toEqual([1, 2, 3]);
       expect(runs).toBe(1);
+      const nested = kernelCatchFrame(() =>
+        kernelCatchFramed("outer", () => kernelCatchFramed("inner", () => kernelThrow("outer", 2))),
+      );
+      expect(nested).toBe(2);
+      expect(runs).toBe(3);
     } finally {
       asyncContextAdapterConfig.adapter = previous;
     }
