@@ -1,5 +1,4 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import {
   Parser,
   TokenizerMode,
@@ -8,7 +7,7 @@ import {
   type DefaultTreeAdapterMap,
 } from "parse5";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
+import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { HTML5, Nokogiri } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
@@ -32,6 +31,34 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   if (href === "http://www.w3.org/2000/svg") return html.NS.SVG;
   if (requireKnownNs) throw new ArgumentError(`Unexpected namespace URI "${href}"`);
   return null;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-max-attributes-counts-before-dedup
+ */
+function performParse(
+  root: DefaultTreeAdapterMap["parentNode"],
+  maxAttributes: number,
+  maxTreeDepth: number,
+): void {
+  const stack: [DefaultTreeAdapterMap["childNode"], number][] = [];
+  const pushChildren = (parent: DefaultTreeAdapterMap["parentNode"], depth: number) => {
+    const children = defaultTreeAdapter.getChildNodes(parent);
+    for (let i = children.length - 1; i >= 0; i--) stack.push([children[i], depth]);
+  };
+  pushChildren(root, 1);
+  while (stack.length > 0) {
+    const [node, depth] = stack.pop()!;
+    if (!defaultTreeAdapter.isElementNode(node)) continue;
+    if (maxAttributes >= 0 && node.attrs.length > maxAttributes) {
+      throw new ArgumentError("Attributes per element limit exceeded");
+    }
+    if (maxTreeDepth >= 0 && depth > maxTreeDepth) {
+      throw new ArgumentError("Document tree depth limit exceeded");
+    }
+    pushChildren("content" in node ? node.content : node, depth + 1);
+  }
 }
 
 export function parse(
@@ -71,22 +98,7 @@ export function parse(
       }
     },
   });
-  const maxAttributes = options.maxAttributes;
-  const maxTreeDepth = options.maxTreeDepth;
-  const stack: [DefaultTreeAdapterMap["parentNode"], number][] = [[output, 0]];
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!;
-    for (const child of defaultTreeAdapter.getChildNodes(node)) {
-      if (!defaultTreeAdapter.isElementNode(child)) continue;
-      if (maxAttributes >= 0 && child.attrs.length > maxAttributes) {
-        throw new ArgumentError("Attributes per element limit exceeded");
-      }
-      if (maxTreeDepth >= 0 && depth + 1 > maxTreeDepth) {
-        throw new ArgumentError("Document tree depth limit exceeded");
-      }
-      stack.push(["content" in child ? child.content : child, depth + 1]);
-    }
-  }
+  performParse(output, options.maxAttributes, options.maxTreeDepth);
   const rdoc = nokoXmlDocumentWrap(klass, output);
 
   rdoc.url = url;
@@ -231,22 +243,11 @@ export function fragment(
   }
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
-  const maxAttributes = options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES;
-  const maxTreeDepth = options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH;
-  const stack: [DefaultTreeAdapterMap["parentNode"], number][] = [[docFragment._node, 0]];
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!;
-    for (const child of defaultTreeAdapter.getChildNodes(node)) {
-      if (!defaultTreeAdapter.isElementNode(child)) continue;
-      if (maxAttributes >= 0 && child.attrs.length > maxAttributes) {
-        throw new ArgumentError("Attributes per element limit exceeded");
-      }
-      if (maxTreeDepth >= 0 && depth + 1 > maxTreeDepth) {
-        throw new ArgumentError("Document tree depth limit exceeded");
-      }
-      stack.push(["content" in child ? child.content : child, depth + 1]);
-    }
-  }
+  performParse(
+    docFragment._node,
+    options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
+    options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH,
+  );
 
   docFragment.quirksMode = quirksMode;
   if (rerrors.length > 0) docFragment.errors = rerrors;
