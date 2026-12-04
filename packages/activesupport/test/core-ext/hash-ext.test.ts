@@ -1049,7 +1049,7 @@ function hashToXmlTests(engine: string): void {
         image: { type: "ProductImage", filename: "image.gif" },
       });
 
-      expect(((await fromXml(productXml)) as any)["product"]).toEqualRuby(expectedProductHash);
+      expect(((await fromXml(productXml)) as any)["product"]).toEqual(expectedProductHash);
     });
 
     it("from xml raises on disallowed type attributes", async () => {
