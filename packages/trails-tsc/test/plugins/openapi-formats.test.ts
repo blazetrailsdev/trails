@@ -1,5 +1,7 @@
 import ts from "typescript-5";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Template } from "@blazetrails/actionview";
+import { buildViews } from "../../lib/build-views.js";
 import { Mapper, RouteSet, RoutesInspector } from "@blazetrails/actionpack";
 import { getPath } from "@blazetrails/ruby-compat";
 import { OpenapiFormatter, jbuilderTemplates, openapiDocument } from "../../lib/plugins/openapi.js";
@@ -26,6 +28,19 @@ async function generate(): Promise<ReturnType<typeof openapiDocument>> {
 }
 
 describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
+  beforeAll(async () => {
+    const jbuilder = getPath().resolve(
+      import.meta.dirname,
+      "../../../jbuilder/lib/jbuilder-template.ts",
+    );
+    const { JbuilderHandler } = (await import(getPath().pathToFileURL!(jbuilder).href)) as {
+      JbuilderHandler: object;
+    };
+    Template.registerTemplateHandler("jbuilder", JbuilderHandler as never);
+    await buildViews({ cwd: fixture });
+  });
+  afterAll(() => Template.unregisterTemplateHandler("jbuilder"));
+
   it("splits a respond_to block's format arms and documents jbuilder renders", async () => {
     const { document, warnings } = await generate();
     const paths = document.paths as Paths;
@@ -36,29 +51,40 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
 
     const update = paths["/gizmos/{id}"].patch.responses;
     expect(update["422"]).toEqual({ description: "422" });
-    expect(update["200"]).toEqual({ description: "200", content: { "application/json": {} } });
+    const show = {
+      type: "object",
+      properties: {
+        id: { type: "number" },
+        details: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+        owner: { type: "string" },
+        gizmo: { $ref: "#/components/schemas/Gizmo" },
+      },
+      required: ["id", "details", "owner", "gizmo"],
+    };
+    const json = (schema: unknown) => ({
+      description: "200",
+      content: { "application/json": { schema } },
+    });
+    expect(update["200"]).toEqual(json(show));
 
-    expect(paths["/gizmos/{id}"].get.responses["200"]).toEqual({
-      description: "200",
-      content: { "application/json": {} },
-    });
-    expect(paths["/gizmos"].get.responses["200"]).toEqual({
-      description: "200",
-      content: { "application/json": {} },
-    });
-    expect(paths["/gizmos/{id}"].delete.responses["200"]).toEqual({
-      description: "200",
-      content: { "application/json": {} },
-    });
+    expect(paths["/gizmos/{id}"].get.responses["200"]).toEqual(json(show));
+    expect(paths["/gizmos"].get.responses["200"]).toEqual(
+      json({
+        type: "array",
+        items: {
+          type: "object",
+          properties: { id: { type: "number" }, name: { type: "string" } },
+          required: ["id", "name"],
+        },
+      }),
+    );
+    expect(paths["/gizmos/{id}"].delete.responses["200"]).toEqual(
+      json({ type: "object", properties: { deleted: { type: "boolean" } }, required: ["deleted"] }),
+    );
     expect(paths["/gizmos/{id}"].delete.responses).toHaveProperty("302");
     expect(Object.keys(paths["/gizmos/edit"].get.responses)).toEqual(["422"]);
     expect(Object.keys(paths["/gizmos/new"].get.responses)).toEqual(["201"]);
-    expect(warnings).toContain(
-      "GizmosController#index: json body is untyped (app/views/gizmos/index.json.jbuilder)",
-    );
-    expect(warnings).toContain(
-      "GizmosController#update: json body is untyped (app/views/gizmos/show.json.jbuilder)",
-    );
+    expect(warnings.filter((w) => w.startsWith("GizmosController"))).toEqual([]);
   });
 
   it("finds a jbuilder template only an inherited controller prefix supplies", async () => {

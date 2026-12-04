@@ -1,1 +1,1 @@
-json.array(this.gizmos, "id", "name");
+json.arrayBang(this.gizmos, "id", "name");

@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "strict": true, "target": "es2022", "module": "nodenext", "noEmit": true },
-  "include": ["app"]
+  "include": ["app", ".trails/views"]
 }
