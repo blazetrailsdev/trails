@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { IOError } from "./io-error.js";
 
 /**
@@ -14,3 +14,4 @@ import { IOError } from "./io-error.js";
 export class EOFError extends IOError {}
 
 classpaths.set(EOFError, { path: "EOFError", permanent: true });
+TopLevel.EOFError = EOFError;

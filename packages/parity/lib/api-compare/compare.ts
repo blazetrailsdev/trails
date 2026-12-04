@@ -2529,7 +2529,8 @@ export function declarationOnlyInFile(
   if (
     rubyNotes === "register_detail" ||
     rubyNotes === "define_model_callbacks" ||
-    rubyNotes === "define_method_macro"
+    rubyNotes === "define_method_macro" ||
+    rubyNotes === "class_eval_macro"
   )
     return false;
   return bodiedOwnersByFile.get(tsFile)?.has(name) !== true;

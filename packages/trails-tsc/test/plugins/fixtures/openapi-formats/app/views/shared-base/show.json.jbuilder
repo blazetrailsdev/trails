@@ -1,1 +1,1 @@
-json.id(2);
+json.mergeBang({ id: 2 });

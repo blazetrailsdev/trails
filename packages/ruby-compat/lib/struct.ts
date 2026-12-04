@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { rbInspect, rbObjClassname } from "./object.js";
@@ -256,3 +256,4 @@ export const Struct = {
 };
 
 classpaths.set(Struct, { path: "Struct", permanent: true });
+TopLevel.Struct = Struct;

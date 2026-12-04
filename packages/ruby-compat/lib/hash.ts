@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { aryDelete } from "./array.js";
 import { Enumerator } from "./enumerator.js";
@@ -2070,3 +2070,4 @@ function isObjectKey(key: unknown): key is object {
 }
 
 classpaths.set(Hash, { path: "Hash", permanent: true });
+TopLevel.Hash = Hash;

@@ -39,6 +39,11 @@ export const NATIVE_REQUIRED = JSON.parse(
   readFileSync(new URL("./ruby-compat-native-required.json", import.meta.url), "utf8"),
 );
 
+/** Rows of the same shape that `parity:ruby-compat:native` reports and this rule does not enforce. */
+export const NATIVE_CANDIDATES = JSON.parse(
+  readFileSync(new URL("./ruby-compat-native-candidates.json", import.meta.url), "utf8"),
+);
+
 const DISPATCHING = new Set([
   "Map",
   "ReadonlyMap",
@@ -123,10 +128,20 @@ function declaresSymbolElements(checker, tsNode, aliases) {
 }
 
 function receiverIsNative(services, node, entry) {
-  const program = services.program;
-  const checker = program.getTypeChecker();
   const tsNode = services.esTreeNodeToTSNodeMap.get(node);
   if (tsNode === undefined) return false;
+  return receiverNodeIsNative(services.program, tsNode, entry);
+}
+
+/** Whether a call to a listed helper is one the rule judges, before its receiver is read. */
+export function isCountedCall(entry, argumentCount, isStatement) {
+  if (argumentCount > entry.maxArgs) return false;
+  return entry.void !== true || isStatement;
+}
+
+/** {@link receiverIsNative} on a TypeScript node, for `parity:ruby-compat:native`. */
+export function receiverNodeIsNative(program, tsNode, entry) {
+  const checker = program.getTypeChecker();
   if (
     entry.symbolAliases !== undefined &&
     declaresSymbolElements(checker, tsNode, entry.symbolAliases)
@@ -181,8 +196,11 @@ const rule = {
           return;
         }
         const entry = NATIVE_REQUIRED[helper];
-        if (node.arguments.length > entry.maxArgs) return;
-        if (entry.void === true && node.parent.type !== "ExpressionStatement") return;
+        if (
+          !isCountedCall(entry, node.arguments.length, node.parent.type === "ExpressionStatement")
+        ) {
+          return;
+        }
         if (!receiverIsNative(services, receiver, entry)) return;
         context.report({
           node,

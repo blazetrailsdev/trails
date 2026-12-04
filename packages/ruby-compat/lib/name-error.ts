@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { ArgumentError } from "./argument-error.js";
 import { StandardError } from "./standard-error.js";
@@ -62,3 +62,4 @@ export class NameError extends StandardError {
 }
 
 classpaths.set(NameError, { path: "NameError", permanent: true });
+TopLevel.NameError = NameError;

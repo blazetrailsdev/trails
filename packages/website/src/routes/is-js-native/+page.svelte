@@ -71,7 +71,7 @@
     { tag: "Mobile", title: "React Native", body: "Active Record models and migrations on the device, over expo-sqlite.", href: `${tree}/examples/react-native-notes` },
     { tag: "Desktop", title: "Electron", body: "A full trails app, a port of 37signals' Writebook, in a desktop window.", href: `${tree}/examples/electron-writebook` },
     { tag: "Browser", title: "A browser tab", body: "The whole stack on sql.js, with no server at all.", href: `${tree}/examples/browser-sqlite` },
-    { tag: "Server", title: "Any server", body: "Plain Node with native type stripping, served by node:http.", href: `${tree}/examples/twelve-dollar-server` },
+    { tag: "Server", title: "Any server", body: "Plain Node with native type stripping, served by node:http.", href: `${tree}/examples/conduit` },
   ];
 
   let engine = $state(0);

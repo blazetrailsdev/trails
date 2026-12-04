@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { RuntimeError } from "./runtime-error.js";
 
@@ -43,3 +43,4 @@ export class FrozenError extends RuntimeError {
 }
 
 classpaths.set(FrozenError, { path: "FrozenError", permanent: true });
+TopLevel.FrozenError = FrozenError;

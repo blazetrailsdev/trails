@@ -1,3 +1,4 @@
+import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
@@ -628,3 +629,6 @@ const INTERPRET_LOOSELY_REGEX =
 export function toD(str: string): BigDecimal {
   return BigDecimal.interpretLoosely(str);
 }
+
+classpaths.set(BigDecimal, { path: "BigDecimal", permanent: true });
+TopLevel.BigDecimal = BigDecimal;

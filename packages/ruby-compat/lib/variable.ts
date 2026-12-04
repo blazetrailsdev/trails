@@ -1,38 +1,38 @@
+import "./exception.js";
+import "./encoding-error.js";
+import "./eof-error.js";
+import "./fiber-error.js";
+import "./float-domain-error.js";
+import "./io-error.js";
+import "./local-jump-error.js";
+import "./stop-iteration.js";
+import "./thread-error.js";
+import "./errno.js";
+import "./frozen-error.js";
+import "./index-error.js";
+import "./key-error.js";
+import "./load-error.js";
+import "./no-method-error.js";
+import "./not-implemented-error.js";
+import "./range-error.js";
+import "./runtime-error.js";
+import "./signal-exception.js";
+import "./standard-error.js";
+import "./hash.js";
+import "./range.js";
+import "./rational.js";
+import "./complex.js";
+import "./encoding.js";
+import "./big-decimal.js";
+import "./struct.js";
 import { ArgumentError } from "./argument-error.js";
-import { Exception } from "./exception.js";
-import { EncodingError } from "./encoding-error.js";
-import { EOFError } from "./eof-error.js";
-import { FiberError } from "./fiber-error.js";
-import { FloatDomainError } from "./float-domain-error.js";
-import { IOError } from "./io-error.js";
-import { LocalJumpError } from "./local-jump-error.js";
-import { StopIteration } from "./stop-iteration.js";
-import { ThreadError } from "./thread-error.js";
-import { Errno, SystemCallError } from "./errno.js";
-import { FrozenError } from "./frozen-error.js";
-import { IndexError } from "./index-error.js";
-import { KeyError } from "./key-error.js";
-import { LoadError } from "./load-error.js";
 import { rbFeatureProvided } from "./loaded-features.js";
-import { NoMethodError } from "./no-method-error.js";
-import { NotImplementedError } from "./not-implemented-error.js";
-import { RangeError } from "./range-error.js";
-import { RuntimeError } from "./runtime-error.js";
-import { Interrupt, SignalException } from "./signal-exception.js";
-import { StandardError } from "./standard-error.js";
-import { Hash } from "./hash.js";
 import { warn } from "./kernel-warn.js";
 import { verbose } from "./verbose.js";
 import { Kernel, rbModAncestors } from "./include.js";
 import { NameError } from "./name-error.js";
-import { TopLevel, classpaths, rbCBasicObject, rbCSymbol, rbModName, rbModToS } from "./object.js";
-import { Range } from "./range.js";
+import { TopLevel, classpaths, rbModName, rbModToS } from "./object.js";
 import { rbConstTableGet } from "./classpath.js";
-import { Rational, ZeroDivisionError } from "./rational.js";
-import { Complex } from "./complex.js";
-import { Encoding } from "./encoding.js";
-import { BigDecimal } from "./big-decimal.js";
-import { Struct } from "./struct.js";
 import { TypeError } from "./type-error.js";
 
 const tbl = TopLevel as Record<string, unknown>;
@@ -371,55 +371,18 @@ export function constGet(mod: object, name: string): unknown {
 
 /**
  * The core classes `Init_Object` (`vendor/ruby/v3.3.11/object.c:4527`) and its
- * siblings define on `rb_cObject` with `rb_define_class`, each named by the
- * constant it is bound to.
+ * siblings define on `rb_cObject` with `rb_define_class`. Each defining module
+ * seats its own constant, as MRI's `rb_define_class` does; the imports above
+ * have run every one of them, so this is the table as it stands at boot.
  */
-const _coreConstants: Record<string, unknown> = {
-  BasicObject: rbCBasicObject,
-  Object,
-  Array,
-  Hash,
-  Exception,
-  SignalException,
-  Interrupt,
-  StandardError,
-  TypeError,
-  ArgumentError,
-  IndexError,
-  KeyError,
-  RangeError,
-  LoadError,
-  NotImplementedError,
-  NameError,
-  NoMethodError,
-  RuntimeError,
-  FrozenError,
-  EncodingError,
-  SystemCallError,
-  Errno,
-  ZeroDivisionError,
-  FloatDomainError,
-  IOError,
-  EOFError,
-  StopIteration,
-  LocalJumpError,
-  ThreadError,
-  FiberError,
-  Range,
-  Regexp: RegExp,
-  Struct,
-  Symbol: rbCSymbol,
-  Rational,
-  Complex,
-  Encoding,
-  BigDecimal,
-};
-for (const [name, value] of Object.entries(_coreConstants)) {
-  tbl[name] = value;
-  if (classpaths.get(value as object)?.permanent !== true) {
-    classpaths.set(value as object, { path: name, permanent: true });
-  }
-}
+const _coreConstants: Record<string, unknown> = Object.fromEntries(
+  Object.entries(tbl).filter(
+    ([name, value]) =>
+      (typeof value === "function" || (typeof value === "object" && value !== null)) &&
+      classpaths.get(value)?.permanent === true &&
+      classpaths.get(value)?.path === name,
+  ),
+);
 
 const autoloadTbl = new WeakMap<object, Map<string, string>>();
 

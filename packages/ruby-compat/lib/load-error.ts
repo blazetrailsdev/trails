@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { Exception } from "./exception.js";
 
 /**
@@ -20,3 +20,4 @@ export class LoadError extends Exception {
 }
 
 classpaths.set(LoadError, { path: "LoadError", permanent: true });
+TopLevel.LoadError = LoadError;

@@ -1,4 +1,4 @@
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { StandardError, syserrTbl } from "./standard-error.js";
 
 /**
@@ -736,7 +736,9 @@ export const Errno = {
 };
 
 classpaths.set(SystemCallError, { path: "SystemCallError", permanent: true });
+TopLevel.SystemCallError = SystemCallError;
 classpaths.set(Errno, { path: "Errno", permanent: true });
+TopLevel.Errno = Errno;
 for (const [name, error] of Object.entries(Errno)) {
   classpaths.set(error, { path: `Errno::${name}`, permanent: true });
 }

@@ -9,18 +9,19 @@ import { createServer, preview } from "vite";
 let server;
 let url = process.argv[2];
 const dist = process.env.DIST;
+const port = Number(process.env.PORT ?? 4179);
 if (dist) {
   const base = process.env.BASE ?? "/";
   server = await preview({
     base,
     build: { outDir: dist },
-    preview: { port: 4179, strictPort: true },
+    preview: { port, strictPort: true },
   });
-  url = `http://localhost:4179${base}`;
+  url = `http://localhost:${port}${base}`;
 } else if (!url) {
-  server = await createServer({ server: { port: 4179, strictPort: true } });
+  server = await createServer({ server: { port, strictPort: true } });
   await server.listen();
-  url = "http://localhost:4179/";
+  url = `http://localhost:${port}/`;
 }
 const shots = process.env.SCREENSHOTS;
 const engine = process.env.BROWSER ?? "chromium";
@@ -93,6 +94,9 @@ const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
 try {
   await page.goto(url);
+  await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
+    timeout: 30_000,
+  });
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem("trails-browser:hint-seen", "1");

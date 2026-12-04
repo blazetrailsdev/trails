@@ -225,3 +225,68 @@ export function isModuleObject(obj: object): boolean {
 classpaths.set(Array, { path: "Array", permanent: true });
 classpaths.set(Object, { path: "Object", permanent: true });
 classpaths.set(RegExp, { path: "Regexp", permanent: true });
+
+/** @noRailsEquivalent PERMANENT */
+export interface TopLevelConstants {
+  ENV?: typeof import("./process-adapter.js").env;
+  Net?: import("./net/protocol.js").NetModule;
+  Object?: ObjectConstructor;
+  Psych?: typeof import("./psych.js").Psych;
+  URI?: typeof import("./uri/common.js").URI;
+  TSREPL?: typeof import("./repl-adapter.js").TSREPL;
+  ArgumentError?: typeof import("./argument-error.js").ArgumentError;
+  RuntimeError?: typeof import("./runtime-error.js").RuntimeError;
+  BasicObject?: typeof import("./object.js").rbCBasicObject;
+  Array?: ArrayConstructor;
+  Regexp?: RegExpConstructor;
+  Symbol?: typeof import("./object.js").rbCSymbol;
+  Hash?: typeof import("./hash.js").Hash;
+  Exception?: typeof import("./exception.js").Exception;
+  SignalException?: typeof import("./signal-exception.js").SignalException;
+  Interrupt?: typeof import("./signal-exception.js").Interrupt;
+  StandardError?: typeof import("./standard-error.js").StandardError;
+  TypeError?: typeof import("./type-error.js").TypeError;
+  IndexError?: typeof import("./index-error.js").IndexError;
+  KeyError?: typeof import("./key-error.js").KeyError;
+  RangeError?: typeof import("./range-error.js").RangeError;
+  LoadError?: typeof import("./load-error.js").LoadError;
+  NotImplementedError?: typeof import("./not-implemented-error.js").NotImplementedError;
+  NameError?: typeof import("./name-error.js").NameError;
+  NoMethodError?: typeof import("./no-method-error.js").NoMethodError;
+  FrozenError?: typeof import("./frozen-error.js").FrozenError;
+  EncodingError?: typeof import("./encoding-error.js").EncodingError;
+  SystemCallError?: typeof import("./errno.js").SystemCallError;
+  Errno?: typeof import("./errno.js").Errno;
+  ZeroDivisionError?: typeof import("./rational.js").ZeroDivisionError;
+  FloatDomainError?: typeof import("./float-domain-error.js").FloatDomainError;
+  IOError?: typeof import("./io-error.js").IOError;
+  EOFError?: typeof import("./eof-error.js").EOFError;
+  StopIteration?: typeof import("./stop-iteration.js").StopIteration;
+  LocalJumpError?: typeof import("./local-jump-error.js").LocalJumpError;
+  ThreadError?: typeof import("./thread-error.js").ThreadError;
+  FiberError?: typeof import("./fiber-error.js").FiberError;
+  Range?: typeof import("./range.js").Range;
+  Struct?: typeof import("./struct.js").Struct;
+  Rational?: typeof import("./rational.js").Rational;
+  Complex?: typeof import("./complex.js").Complex;
+  Encoding?: typeof import("./encoding.js").Encoding;
+  BigDecimal?: typeof import("./big-decimal.js").BigDecimal;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface ConstantTable {} // eslint-disable-line @typescript-eslint/no-empty-object-type
+
+/**
+ * Ruby's top-level `Object`, whose constant table is
+ * `RCLASS_CONST_TBL(rb_cObject)` (`vendor/ruby/v3.3.11/internal/class.h:95`). It
+ * lives beside `classpaths` in a module with no runtime imports, so any module
+ * (`exception.ts` among them) reads a seat at call time without joining a
+ * load-order cycle.
+ * It has no prototype, so a name such as `constructor` is not a constant.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const TopLevel = Object.create(null) as TopLevelConstants;
+TopLevel.Object = Object;
+TopLevel.Array = Array;
+TopLevel.Regexp = RegExp;

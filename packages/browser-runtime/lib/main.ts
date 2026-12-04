@@ -139,7 +139,7 @@ if (starter === null && !files.legacy && storage === "memory") {
 if (starter === null) await load(image.createImage(imageDb));
 await load(image.checkImage(imageDb));
 
-const { VirtualFs } = await load(import("./vfs.ts"));
+const { VirtualFs, moduleFile } = await load(import("./vfs.ts"));
 const vfs = new VirtualFs();
 await load(image.readImage(imageDb, vfs));
 const appPaths = new Set(Object.keys(vfs.files()));
@@ -362,7 +362,7 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
     try {
       const js =
         (await generatorModule(path)) ??
-        transpile(vfs.readText(path), path, pkgBase, host.generationOf);
+        transpile(vfs.readText(path), path, pkgBase, host.generationOf, (p) => moduleFile(vfs, p));
       respond(port, 200, [["content-type", "text/javascript; charset=utf-8"]], js);
     } catch (e) {
       respond(port, 404, [["content-type", "text/plain"]], String(e));

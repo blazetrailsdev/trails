@@ -858,6 +858,15 @@ describe("rbFSend to an accessor reader", () => {
 });
 
 describe("rbProcCall", () => {
+  it("reads a zero-argument call reader through send_internal", () => {
+    class Reader {
+      get call(): number {
+        return 5;
+      }
+    }
+    expect(rbProcCall(new Reader())).toBe(5);
+  });
+
   it("applies a proc to the arguments", () => {
     expect(rbProcCall((a: number, b: number) => a + b, 1, 2)).toBe(3);
   });

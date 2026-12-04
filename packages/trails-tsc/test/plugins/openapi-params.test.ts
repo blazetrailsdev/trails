@@ -22,6 +22,8 @@ function generate(): ReturnType<typeof openapiDocument> {
     this.get("posts/tally", { to: "posts#tally" });
     this.put("posts/:id/replace", { to: "posts#replace" });
     this.resources("posts", { only: ["index", "show", "create", "update", "destroy"] });
+    this.post("push_tests/deliver", { to: "push_tests#deliver" });
+    this.post("push_tests/retry", { to: "push_tests#retry" });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -115,5 +117,33 @@ describe("openapi params", { timeout: 60_000 }, () => {
       properties: { summary: { $ref: "#/components/schemas/Check" } },
       additionalProperties: { $ref: "#/components/schemas/Check" },
     });
+  });
+
+  it("documents each status a private render helper is called with", () => {
+    const deliver = paths()["/push_tests/deliver"].post.responses;
+    expect(Object.keys(deliver).sort()).toEqual(["200", "410", "422", "502", "503"]);
+    for (const response of Object.values(deliver)) {
+      expect(response).toMatchObject({
+        content: {
+          "application/json": {
+            schema: { properties: { ok: { type: "boolean" }, message: { type: "string" } } },
+          },
+        },
+      });
+    }
+    const retry = paths()["/push_tests/retry"].post.responses;
+    expect(Object.keys(retry).sort()).toEqual(["410", "default"]);
+    expect(generate().warnings.filter((w) => w.startsWith("PushTestsController"))).toEqual([]);
+  });
+
+  it("documents each params name read over a literal list", () => {
+    const body = paths()["/push_tests/deliver"].post.requestBody as {
+      content: { "application/json": { schema: { properties: Record<string, unknown> } } };
+    };
+    expect(Object.keys(body.content["application/json"].schema.properties).sort()).toEqual([
+      "auth",
+      "endpoint",
+      "p256dh",
+    ]);
   });
 });

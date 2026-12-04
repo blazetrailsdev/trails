@@ -18,7 +18,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:# Not touched",
         as: "assert_equal",
         reason:
-          "dbs_test.rb:828 writes a Ruby comment as db/schema.rb; db:prepare loads that file into the new test database, and a TypeScript db/schema.ts cannot hold a `#` comment",
+          "dbs_test.rb:828 writes a Ruby comment as db/schema.rb; db:prepare loads that file into the new test database, and a TypeScript db/schema.ts cannot hold a `#` comment (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:schema:cache:dump ignores expired version":
@@ -281,14 +281,14 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:class ApplicationController < ActionController::Base\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:38 asserts the generated Ruby class line; the generator emits TypeScript, so the line is `export class ApplicationController extends ActionController.Base {`",
+          "authentication_generator_test.rb:38 asserts the generated Ruby class line; the generator emits TypeScript, so the line is `export class ApplicationController extends ActionController.Base {` (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
       {
         kind: "assert_equal",
         value: "s:  include Authentication\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:39 asserts the Ruby `include` line; the TypeScript include is `include(this, Authentication)` in a static block, after the `declare static` surface line",
+          "authentication_generator_test.rb:39 asserts the Ruby `include` line; the port asserts the TypeScript include line, `    include(this, Authentication);`, the first statement of the class's static block (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:generators/authentication_generator_test.rb › AuthenticationGeneratorTest › authentication generator with api flag":
@@ -298,14 +298,14 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:class ApplicationController < ActionController::Base\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:83 asserts the generated Ruby class line; the generator emits TypeScript, so the line is `export class ApplicationController extends ActionController.Base {`",
+          "authentication_generator_test.rb:83 asserts the generated Ruby class line; the generator emits TypeScript, so the line is `export class ApplicationController extends ActionController.Base {` (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
       {
         kind: "assert_equal",
         value: "s:  include Authentication\n",
         as: "assert_equal",
         reason:
-          "authentication_generator_test.rb:84 asserts the Ruby `include` line; the TypeScript include is `include(this, Authentication)` in a static block, after the `declare static` surface line",
+          "authentication_generator_test.rb:84 asserts the Ruby `include` line; the port asserts the TypeScript include line, `    include(this, Authentication);`, the first statement of the class's static block (packages/trailties/CLAUDE.md, A generated file is TypeScript)",
       },
     ],
   "trailties:generators/benchmark_generator_test.rb › BenchmarkGeneratorTest › generate benchmark":

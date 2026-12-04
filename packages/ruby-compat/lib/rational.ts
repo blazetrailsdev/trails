@@ -5,7 +5,7 @@
  * and Rails calls the function, so both ship here.
  */
 import { ArgumentError } from "./argument-error.js";
-import { classpaths } from "./classpath.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { warn } from "./kernel-warn.js";
@@ -607,6 +607,7 @@ function stringToRStrict(self: string): Rational | number {
 }
 
 classpaths.set(Rational, { path: "Rational", permanent: true });
+TopLevel.Rational = Rational;
 
 /**
  * `Integer#to_r` (`vendor/ruby/v3.3.11/rational.c:2148`).
@@ -624,3 +625,4 @@ rbModDefineMethod(rbCFloat, "toR", function (this: unknown) {
 });
 
 classpaths.set(ZeroDivisionError, { path: "ZeroDivisionError", permanent: true });
+TopLevel.ZeroDivisionError = ZeroDivisionError;

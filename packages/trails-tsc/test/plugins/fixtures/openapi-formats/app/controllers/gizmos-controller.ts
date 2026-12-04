@@ -1,4 +1,4 @@
-interface Gizmo {
+export interface Gizmo {
   id: number;
   name: string;
 }
@@ -9,6 +9,8 @@ interface Collector {
 }
 
 export class GizmosController {
+  declare gizmo: Gizmo;
+  declare gizmos: Gizmo[];
   declare render: {
     <J>(options: { json?: J; html?: string; status?: string | number }): void;
     (template: string): void;

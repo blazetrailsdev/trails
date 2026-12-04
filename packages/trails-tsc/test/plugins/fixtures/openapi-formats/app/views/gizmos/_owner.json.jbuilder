@@ -1,0 +1,1 @@
+json.owner(gizmo.name);
