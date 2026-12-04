@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import {
+  asyncContextAdapterConfig,
+  getAsyncContext,
+  registerAsyncContextAdapter,
+} from "../lib/async-context-adapter.js";
+import {
   kernelCatch,
+  kernelCatchFrame,
+  kernelCatchFramed,
   kernelCatchSync,
   kernelThrow,
   throwDataP,
@@ -40,7 +47,7 @@ describe("kernelCatch", () => {
   });
 
   it("raises ArgumentError when throw is given no tag", () => {
-    const throw0 = kernelThrow as (...args: unknown[]) => never;
+    const throw0 = kernelThrow;
     expect(() => throw0()).toThrow("wrong number of arguments (given 0, expected 1..2)");
   });
 
@@ -143,5 +150,32 @@ describe("kernelCatch", () => {
       kernelThrow(":abort");
     }) as Promise<unknown>;
     await expect(later).rejects.toBeInstanceOf(UncaughtThrowError);
+  });
+});
+
+describe("kernelCatchFrame (trails)", () => {
+  it("runs sequential framed catches in one async-context frame", () => {
+    const base = getAsyncContext();
+    let runs = 0;
+    registerAsyncContextAdapter("counting", {
+      create<T>() {
+        const context = base.create<T>();
+        return {
+          run: <R>(store: T, fn: () => R): R => (runs++, context.run(store, fn)),
+          getStore: () => context.getStore(),
+        };
+      },
+    });
+    const previous = asyncContextAdapterConfig.adapter;
+    asyncContextAdapterConfig.adapter = "counting";
+    try {
+      const caught = kernelCatchFrame(() =>
+        [1, 2, 3].map((i) => kernelCatchFramed("abort", () => kernelThrow("abort", i))),
+      );
+      expect(caught).toEqual([1, 2, 3]);
+      expect(runs).toBe(1);
+    } finally {
+      asyncContextAdapterConfig.adapter = previous;
+    }
   });
 });

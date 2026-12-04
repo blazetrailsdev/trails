@@ -1,7 +1,7 @@
 import { aryDeleteIf } from "@blazetrails/ruby-compat/array";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend } from "@blazetrails/ruby-compat/include";
-import { kernelCatchFramed, rbCatchFrame } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchFrame, kernelCatchFramed } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbClassSuperclass, rbModSingletonP, rbModName } from "@blazetrails/ruby-compat/object";
@@ -781,11 +781,12 @@ export class CallbackSequence {
   }
 
   /**
-   * @perf 2x — PERMANENT
-   * @inventedArm if — PERMANENT
+   * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+   * @inventedArm if — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
    */
   invokeBefore(arg: Environment): void | Promise<void> {
-    if (this.beforeList) return rbCatchFrame(() => this._runFilters(this.beforeList, 0, arg));
+    if (this.beforeList && this.beforeList.length > 1)
+      return kernelCatchFrame(() => this._runFilters(this.beforeList, 0, arg));
     return this._runFilters(this.beforeList, 0, arg);
   }
 

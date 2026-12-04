@@ -230,9 +230,9 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
  * own frame.
  *
  * @noRailsEquivalent PERMANENT
- * @perf 2x — PERMANENT
+ * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
  */
-export function rbCatchFrame<T>(block: () => T): T {
+export function kernelCatchFrame<T>(block: () => T): T {
   const context = ecTagSlot();
   const prev = _syncTag ?? context.getStore();
   const frame: RbVmTag = {
@@ -254,13 +254,13 @@ export function rbCatchFrame<T>(block: () => T): T {
 
 /**
  * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`) for a
- * block run sequentially with its siblings inside one `rbCatchFrame`: the tag
+ * block run sequentially with its siblings inside one `kernelCatchFrame`: the tag
  * is pushed on the frame's top, without an `AsyncContext#run`, and popped when
  * the block returns or its thenable settles. Outside a frame it is
  * `kernelCatch`.
  *
  * @noRailsEquivalent PERMANENT
- * @perf 2x — PERMANENT
+ * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
  */
 export function kernelCatchFramed(tag: unknown, block: (tag: unknown) => unknown): unknown {
   const frame = _syncTag === undefined ? ecTagSlot().getStore() : undefined;
