@@ -440,8 +440,8 @@ export class XmlNode {
     return this.type === XmlNode.DOCUMENT_FRAG_NODE;
   }
 
-  get name(): string {
-    return Nokogiri.LibXml2!.XmlTreeCommonStruct.name_(this.pointerId);
+  get name(): string | null {
+    return Nokogiri.LibXml2!.XmlTreeCommonStruct.name_(this.pointerId) || null;
   }
 
   isElement(): boolean {
@@ -532,7 +532,7 @@ export class XmlNode {
   unlink(): this {
     const node = this.pointerId;
     Nokogiri.LibXml2!.xmlUnlinkNode(node);
-    nokoXmlDocumentPinNode(node);
+    nokoXmlDocumentPinNode(node, this.document);
     return this;
   }
 
@@ -668,18 +668,20 @@ export class XmlNode {
     options.saveWith ||= SaveOptions.DEFAULT_XML;
     this.writeTo(io, options);
   }
+
   canonicalize(
     mode: number | null = XML.XML_C14N_1_0,
     inclusiveNamespaces: string[] | null = null,
     withComments: boolean | null = false,
   ): string {
+    const c14nRoot = this as XmlNode;
     return (this.document as XmlDocument).canonicalize(
       mode,
       inclusiveNamespaces,
       withComments,
       (node, parent) => {
         const tn = node instanceof XmlNode ? node : parent!;
-        return tn.equals(this) || tn.ancestors().isInclude(this);
+        return tn.equals(c14nRoot) || tn.ancestors().isInclude(c14nRoot);
       },
     );
   }
@@ -861,7 +863,7 @@ function relinkNamespace(reparented: XmlNode): void {
 
   const cNs = libxml.XmlNodeStruct.namespace(cReparented);
   if (!cNs || !libxml.XmlNsStruct.prefix(cNs)) {
-    if (!reparented.name.includes(":")) {
+    if (!reparented.name!.includes(":")) {
       const ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(cReparented), cReparented, null);
 
       if (ns) libxml.xmlSetNs(cReparented, ns);
@@ -882,13 +884,12 @@ function relinkNamespace(reparented: XmlNode): void {
 }
 
 /** @internal */
-export const unlinkedNodes = new Map<number, Set<number>>();
+export const unlinkedNodes = new WeakMap<object, Set<number>>();
 
 /** @internal */
-export function nokoXmlDocumentPinNode(node: number): void {
-  const doc = Nokogiri.LibXml2!.XmlTreeCommonStruct.doc(node);
-  let tuple = unlinkedNodes.get(doc);
-  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
+export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void {
+  let tuple = unlinkedNodes.get(rbDocument as object);
+  if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
   tuple.add(node);
 }
 

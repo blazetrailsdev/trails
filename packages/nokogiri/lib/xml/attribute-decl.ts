@@ -7,7 +7,8 @@ export class AttributeDecl extends XmlNode {
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
 
-    if (libxml.XmlNodeStruct.nsDef(node)) return libxml.XmlNsStruct.href(node + 40);
+    const defaultValue = libxml.XmlAttributeStruct.defaultValue(node);
+    if (defaultValue != null) return defaultValue;
     return null;
   }
 

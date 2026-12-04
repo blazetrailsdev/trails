@@ -1,4 +1,4 @@
-import { defaultTreeAdapter, html, parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 import { Attr } from "../xml/attr.js";
 import { Namespace } from "../xml/namespace.js";
@@ -22,7 +22,6 @@ type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
 type Parse5Attr = DefaultTreeAdapterMap["element"]["attrs"][number];
 
 const pointerIds = new WeakMap<object, number>();
-const FOREIGN_PREFIXES: Record<string, string> = { [html.NS.SVG]: "svg", [html.NS.MATHML]: "math" };
 let lastPointerId = 0;
 
 /** @noRailsEquivalent PERMANENT */
@@ -349,11 +348,11 @@ export class Node extends XmlNode {
   }
 
   get namespace(): Namespace | null {
-    const n = this._node as { tagName?: string; namespaceURI?: string };
+    const n = this._node as { tagName?: string; namespaceURI?: string; ns?: Namespace };
+    if (n.ns !== undefined) return n.ns;
     if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
     const colon = n.tagName?.indexOf(":") ?? -1;
-    const prefix =
-      colon > 0 ? n.tagName!.slice(0, colon) : (FOREIGN_PREFIXES[n.namespaceURI] ?? null);
+    const prefix = colon > 0 ? n.tagName!.slice(0, colon) : null;
     const declared = this.namespaceScopes.find(
       (ns) => ns.prefix === prefix && ns.href === n.namespaceURI,
     );

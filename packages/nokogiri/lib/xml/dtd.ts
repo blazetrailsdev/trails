@@ -5,6 +5,7 @@ import type { AttributeDecl } from "./attribute-decl.js";
 import { XmlNode, nokoXmlNodeWrap } from "./node.js";
 
 export class DTD extends XmlNode {
+  /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   // @ts-expect-error TS2416
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
@@ -39,7 +40,7 @@ export class DTD extends XmlNode {
   }
 
   isHtmlDtd(): boolean {
-    return casecmp(this.name, "html") === 0;
+    return casecmp(this.name!, "html") === 0;
   }
 }
 

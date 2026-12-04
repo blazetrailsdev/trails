@@ -469,7 +469,7 @@ describe("TestDocument", () => {
       const doc = XmlDocument.parse("<root>");
 
       const nodeSet = doc.root!.prependChild("<branch/>") as unknown as {
-        map(f: (n: XmlNode) => string): string[];
+        map(f: (n: XmlNode) => string | null): (string | null)[];
       };
       expect(nodeSet.map((n) => n.name)).toEqual(["branch"]);
 

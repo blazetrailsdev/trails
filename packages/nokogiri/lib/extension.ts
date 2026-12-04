@@ -13,6 +13,7 @@ import {
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
   xmlDocSetRootElement,
+  xmlFreeDtd,
   xmlFreeNode,
   xmlFreeParserCtxt,
   xmlGetIntSubset,
@@ -60,7 +61,13 @@ function xmlNewDoc(version: string): number {
   }
 }
 
+const XmlAttributeStruct = {
+  defaultValue: (ptr: number): string | null =>
+    XmlNodeStruct.nsDef(ptr) ? XmlNsStruct.href(ptr + 40) : null,
+};
+
 Nokogiri.LibXml2 = {
+  XmlAttributeStruct,
   ...libxml2,
   addFunction,
   allocCStringArray,
@@ -75,6 +82,7 @@ Nokogiri.LibXml2 = {
   xmlCtxtSetErrorHandler,
   xmlDocGetRootElement,
   xmlDocSetRootElement,
+  xmlFreeDtd,
   xmlFreeNode,
   xmlFreeParserCtxt,
   xmlGetIntSubset,

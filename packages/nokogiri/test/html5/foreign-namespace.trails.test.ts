@@ -17,4 +17,20 @@ describe("HTML5 foreign namespaces", () => {
       "xmlns:math": "http://www.w3.org/1998/Math/MathML",
     });
   });
+
+  it("finds the predefined xml namespace rather than declaring it", () => {
+    const doc = HTML5.parse(
+      '<svg xml:lang="en" xlink:href="x"><a xmlns:svg="http://other"><svg/></a></svg>',
+    );
+    expect(doc.root!.namespaceDefinitions.map((ns) => [ns.prefix, ns.href])).toEqual([
+      ["svg", "http://www.w3.org/2000/svg"],
+      ["xlink", "http://www.w3.org/1999/xlink"],
+    ]);
+    for (const svg of doc.css("svg").toA()) {
+      expect([svg.namespace!.prefix, svg.namespace!.href]).toEqual([
+        "svg",
+        "http://www.w3.org/2000/svg",
+      ]);
+    }
+  });
 });

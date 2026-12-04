@@ -35,7 +35,7 @@ function lookupNamespace(node: Node, requireKnownNs: boolean): html.NS | null {
   return null;
 }
 
-type Parse5Element = DefaultTreeAdapterMap["element"] & { nsDef?: Namespace[] };
+type Parse5Element = DefaultTreeAdapterMap["element"] & { nsDef?: Namespace[]; ns?: Namespace };
 
 function lookupOrAddNs(
   doc: Document,
@@ -43,7 +43,10 @@ function lookupOrAddNs(
   href: string,
   prefix: string,
 ): Namespace {
-  const ns = new HTML5.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+  const ns =
+    prefix === "xml"
+      ? new XML.Namespace({ prefix, href }, doc)
+      : new HTML5.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
   if (ns) {
     return ns;
   }
@@ -59,13 +62,17 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
       if (!defaultTreeAdapter.isElementNode(gumboChild)) continue;
       const xmlChild = gumboChild as Parse5Element;
       const root = node === xmlOutputNode ? xmlChild : (xmlRoot ?? xmlChild);
+      let ns: Namespace | null = null;
       switch (xmlChild.namespaceURI) {
         case html.NS.SVG:
-          lookupOrAddNs(doc, root, "http://www.w3.org/2000/svg", "svg");
+          ns = lookupOrAddNs(doc, root, "http://www.w3.org/2000/svg", "svg");
           break;
         case html.NS.MATHML:
-          lookupOrAddNs(doc, root, "http://www.w3.org/1998/Math/MathML", "math");
+          ns = lookupOrAddNs(doc, root, "http://www.w3.org/1998/Math/MathML", "math");
           break;
+      }
+      if (ns != null) {
+        xmlChild.ns = ns;
       }
       for (const attr of xmlChild.attrs) {
         switch (attr.namespace) {

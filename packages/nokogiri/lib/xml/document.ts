@@ -251,7 +251,7 @@ export class XmlDocument extends XmlNode {
     const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
     if (cCurrentRoot) {
       libxml.xmlUnlinkNode(cCurrentRoot);
-      nokoXmlDocumentPinNode(cCurrentRoot);
+      nokoXmlDocumentPinNode(cCurrentRoot, this);
     }
 
     libxml.xmlDocSetRootElement(cDocument, cNewRoot);
@@ -450,9 +450,9 @@ export class XmlDocument extends XmlNode {
   dispose(): void {
     if (this._doc !== null) {
       const doc = this.pointerId;
-      const nodeHash = unlinkedNodes.get(doc);
+      const nodeHash = unlinkedNodes.get(this);
       nodeHash?.forEach((node) => deallocNodeI2(node, node, doc));
-      unlinkedNodes.delete(doc);
+      unlinkedNodes.delete(this);
     }
     this._doc?.dispose();
     this._doc = null;
@@ -480,7 +480,8 @@ type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT
+ * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+ * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
  */
 function deallocNodeI2(key: number, node: number, doc: number): void {
   const libxml = Nokogiri.LibXml2!;
@@ -488,8 +489,10 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
     case XmlNode.ATTRIBUTE_NODE:
       libxml.xmlFreeNode(node);
       break;
+    case XmlNode.NAMESPACE_DECL:
+      break;
     case XmlNode.DTD_NODE:
-      libxml.xmlFreeNode(node);
+      libxml.xmlFreeDtd(node);
       break;
     default:
       if (!libxml.XmlTreeCommonStruct.parent(node)) {
@@ -498,6 +501,10 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
   }
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 const c14nBlocks = new Map<number, [C14nBlock, XmlDocument]>();
 /**
  * @internal
