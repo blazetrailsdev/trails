@@ -244,7 +244,7 @@ export function renderStory(input: StoryInput, s: Story, cluster: string): strin
         `- [ ] \`${f}\` re-verified against ${input.to}, then ` +
         `\`pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin ${f} --package ${s.package}\`.`,
     ),
-    `- [ ] \`packages/parity/lib/bump-ledger/${input.source}.json\` and \`${input.source}.tests.json\` ` +
+    `- [ ] \`vendor/${input.source}/bump-ledger/${input.source}.json\` and \`${input.source}.tests.json\` ` +
       `hold no row for ${s.package} in this story's files.`,
     ...(s.testFiles.size > 0
       ? [

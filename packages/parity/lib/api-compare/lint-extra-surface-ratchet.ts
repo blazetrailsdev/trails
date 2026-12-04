@@ -124,7 +124,7 @@ async function main(tighten: boolean, scope: string | null): Promise<number> {
   if (staleConstants.length > 0) {
     console.error(
       `\nextra-surface gate: ${staleConstants.length} STALE constant ledger row(s): the port ` +
-        "no longer carries the removed constant. Delete each from packages/parity/lib/bump-ledger/:\n" +
+        "no longer carries the removed constant. Delete each from vendor/<source>/bump-ledger/:\n" +
         staleConstants.map((r) => `  - ${r.package} ${r.rubyFile}:${r.rubyName}`).join("\n"),
     );
     return 1;
