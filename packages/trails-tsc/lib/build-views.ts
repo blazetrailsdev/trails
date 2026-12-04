@@ -727,6 +727,13 @@ function bindCheckedTypes(
           const passed = new Map(
             [...bound].map(([name, type]) => [name, { type, optional: false }]),
           );
+          if (
+            except !== undefined &&
+            !ts.isObjectLiteralExpression(locals!) &&
+            ["collection", "as", "object"].some((key) => each?.getProperty(key) !== undefined)
+          ) {
+            unresolved.add(target);
+          }
           for (const prop of each ? checker.getPropertiesOfType(each) : []) {
             if (except?.includes(prop.name)) continue;
             const type = checker.getTypeOfSymbolAtLocation(prop, locals!);
