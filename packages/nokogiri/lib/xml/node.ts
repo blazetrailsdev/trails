@@ -530,7 +530,9 @@ export class XmlNode {
   }
 
   unlink(): this {
-    Nokogiri.LibXml2!.xmlUnlinkNode(this.pointerId);
+    const node = this.pointerId;
+    Nokogiri.LibXml2!.xmlUnlinkNode(node);
+    nokoXmlDocumentPinNode(node);
     return this;
   }
 
@@ -862,6 +864,17 @@ function relinkNamespace(reparented: XmlNode): void {
   ) {
     libxml.xmlSetNs(cReparented, libxml.XmlNodeStruct.namespace(cParent));
   }
+}
+
+/** @internal */
+export const unlinkedNodes = new Map<number, Set<number>>();
+
+/** @internal */
+export function nokoXmlDocumentPinNode(node: number): void {
+  const doc = Nokogiri.LibXml2!.XmlTreeCommonStruct.doc(node);
+  let tuple = unlinkedNodes.get(doc);
+  if (tuple === undefined) unlinkedNodes.set(doc, (tuple = new Set()));
+  tuple.add(node);
 }
 
 /** @internal */
