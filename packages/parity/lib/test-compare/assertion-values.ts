@@ -256,6 +256,7 @@ function foldRenamedExtensionToken(token: string): string {
   const folded = foldCell(text);
   if (folded === text || !text.includes("\n")) return `s:${folded}`;
   const lines = text.split("\n");
+  if (!lines.some((line) => /^ | {2}/.test(line))) return `s:${folded}`;
   if (repadTable(lines, (cell) => cell) !== text) return `s:${folded}`;
   return `s:${repadTable(
     lines.filter((line) => !PROPSHAFT_ROUTE_RE.test(line)),

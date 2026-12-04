@@ -315,6 +315,16 @@ describe("assertionValueMismatch", () => {
     ).toBe(null);
   });
 
+  it("renames multi-line prose without re-padding it as a table", () => {
+    const rails =
+      "Can't initialize a new Rails application within the directory of another, please change to a non-Rails directory first.\nType 'rails' for help.\n";
+    const trails =
+      "Can't initialize a new Trails application within the directory of another, please change to a non-Trails directory first.\nType 'trails' for help.\n";
+    expect(
+      assertionValueMismatch(["assert_equal"], [`s:${rails}`], ["toBe"], [`s:${trails}`], false),
+    ).toBe(null);
+  });
+
   it("drops Propshaft's assets row from a Rails routes table", () => {
     const rails =
       "Prefix Verb URI      Controller#Action\n            /assets  Propshaft::Server\n rails GET  /rails/x rails#show\n";
