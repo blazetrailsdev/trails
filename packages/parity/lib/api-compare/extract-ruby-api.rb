@@ -1246,12 +1246,52 @@ class ApiExtractor
     when "module_function"
       process_module_function(args)
     else
-      process_define_method_macro(cmd_name, args)
+      process_define_method_macro(cmd_name, args) unless process_class_eval_macro(cmd_name, args)
     end
+  end
+
+  # `def self.hash_accessor(*names); names.each { |n| class_eval "def #{n}…" }; end`
+  # (warden config.rb:21-33): a later `hash_accessor :a, :b` generates the
+  # template's defs per symbol, as process_each_codegen does for a literal loop.
+  def record_class_eval_macro(fqn, name, params, body)
+    rest = params.is_a?(Array) && params[0] == :params ? params[3] : nil
+    rest_name = rest.is_a?(Array) && rest[0] == :rest_param ? ident_name(rest[1]) : nil
+    return unless rest_name
+    visit = lambda do |n|
+      return unless n.is_a?(Array)
+      if n[0] == :method_add_block && n[1].is_a?(Array) && n[1][0] == :call &&
+         ident_name(n[1][3]) == "each" && n[1][1].is_a?(Array) && n[1][1][0] == :var_ref &&
+         ident_name(n[1][1][1]) == rest_name
+        loop_var = block_param_name(n[2])
+        template = loop_var && codegen_template(n[2][2], loop_var)
+        ((@class_eval_macros ||= {})[fqn] ||= {})[name] = template if template
+        return
+      end
+      n.each { |c| visit.call(c) }
+    end
+    visit.call(body)
+  end
+
+  def process_class_eval_macro(cmd_name, args)
+    fqn = current_fqn
+    template = @class_eval_macros&.dig(fqn, cmd_name)
+    target = @classes[fqn] || @modules[fqn]
+    return false unless template && target
+    leading_symbol_args(args).each do |member|
+      codegen_template_defs(template, member).each do |def_name, generated|
+        record_metaprogrammed_method(fqn, target, def_name,
+                                     extract_params(generated[:params], method(:string_opener_at)),
+                                     "class_eval_macro", body: generated[:body],
+                                     params_node: generated[:params])
+      end
+    end
+    maybe_update_module_file(fqn, target)
+    true
   end
 
   def record_define_method_macro(fqn, name, params_node, body)
     params = params_node.is_a?(Array) && params_node[0] == :paren ? params_node[1] : params_node
+    record_class_eval_macro(fqn, name, params, body)
     first = params.is_a?(Array) && params[0] == :params && params[1].is_a?(Array) ? params[1][0] : nil
     param = first && ident_name(first)
     return unless param
@@ -3183,8 +3223,8 @@ class ApiExtractor
       members.each do |member|
         base = "#{member}#{suffix}"
         defs = codegen_template_defs(template, base)
-        forms.each do |suffix_in_def, form|
-          name = "#{base}#{suffix_in_def}"
+        forms.each do |prefix_in_def, suffix_in_def, form|
+          name = "#{prefix_in_def}#{base}#{suffix_in_def}"
           method_name = form == :writer ? "#{name}=" : name
           generated = defs[method_name]
           params =
@@ -3319,8 +3359,8 @@ class ApiExtractor
     template = codegen_template(body, name_local)
     return [] unless template
     forms = []
-    template.scan(/\bdef\s+#{SENTINEL}(\w*[?!]?)(=?)/) do |suffix, writer|
-      forms << [suffix, writer == "=" ? :writer : :reader]
+    template.scan(/\bdef\s+(\w*)#{SENTINEL}(\w*[?!]?)(=?)/) do |prefix, suffix, writer|
+      forms << [prefix, suffix, writer == "=" ? :writer : :reader]
     end
     forms.uniq
   end

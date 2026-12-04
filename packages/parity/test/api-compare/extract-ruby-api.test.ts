@@ -654,6 +654,46 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(s["Foo#interpolated"]).toEqual(["ref:class_eval"]);
   });
 
+  it("unrolls a prefixed class_eval template and a splat-param class_eval macro", () => {
+    const notes = rubyField(
+      {
+        "config.rb": `
+          class Config < Hash
+            def self.hash_accessor(*names)
+              names.each do |name|
+                class_eval <<-METHOD, __FILE__, __LINE__ + 1
+                  def #{name}
+                    self[:#{name}]
+                  end
+
+                  def #{name}=(value)
+                    self[:#{name}] = value
+                  end
+                METHOD
+              end
+            end
+
+            hash_accessor :failure_app, :default_scope
+
+            %w(after_fetch on_request).each do |filter|
+              class_eval <<-METHOD, __FILE__, __LINE__ + 1
+                def prepend_#{filter}(options={}, &block)
+                  #{filter}(options, :unshift, &block)
+                end
+              METHOD
+            end
+          end
+        `,
+      },
+      "notes",
+    );
+    expect(notes["Config#failure_app"]).toBe("class_eval_macro");
+    expect(notes["Config#failure_app="]).toBe("class_eval_macro");
+    expect(notes["Config#default_scope="]).toBe("class_eval_macro");
+    expect(notes["Config#prepend_after_fetch"]).toBe("class_eval");
+    expect(notes["Config#prepend_on_request"]).toBe("class_eval");
+  });
+
   it("emits an ordered control + call skeleton, with duplicates, alongside calls", () => {
     const s = rubySkeletons({
       "foo.rb": `
