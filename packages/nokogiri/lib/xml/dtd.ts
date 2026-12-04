@@ -5,7 +5,7 @@ import type { AttributeDecl } from "./attribute-decl.js";
 import { XmlNode, nokoXmlNodeWrap } from "./node.js";
 
 export class DTD extends XmlNode {
-  // @ts-expect-error TS2416: a DTD's attributes are its AttributeDecls, a Node's its Attrs.
+  // @ts-expect-error TS2416
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
     const hash: Record<string, AttributeDecl> = {};

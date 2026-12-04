@@ -673,15 +673,13 @@ export class XmlNode {
     inclusiveNamespaces: string[] | null = null,
     withComments: boolean | null = false,
   ): string {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- mirrors `c14n_root = self` (xml/node.rb:1546).
-    const c14nRoot = this;
     return (this.document as XmlDocument).canonicalize(
       mode,
       inclusiveNamespaces,
       withComments,
       (node, parent) => {
         const tn = node instanceof XmlNode ? node : parent!;
-        return tn.equals(c14nRoot) || tn.ancestors().isInclude(c14nRoot);
+        return tn.equals(this) || tn.ancestors().isInclude(this);
       },
     );
   }
