@@ -178,7 +178,10 @@ function tasksStatus(id: string): string | null {
 function asStrings(inspect: string): string {
   return inspect
     .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
-    .replace(/(?<![\w":]):([A-Za-z_]\w*[?!=]?)(?=[,\]}=\s]|$)/g, '":$1"');
+    .replace(
+      /(?<![\p{L}\p{N}_":]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|]=?|<<|>>|[@$]{0,2}[\p{L}_][\p{L}\p{N}_]*[?!=]?)(?=[,\]}=\s]|$)/gu,
+      '":$1"',
+    );
 }
 
 function asUnicodeEscapes(inspect: string): string {
