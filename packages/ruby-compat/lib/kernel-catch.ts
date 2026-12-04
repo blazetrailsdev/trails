@@ -257,8 +257,10 @@ export function kernelCatchFrame<T>(block: () => T): T {
  * block run sequentially with its siblings inside one `kernelCatchFrame`: the tag
  * is pushed on the frame's top, without an `AsyncContext#run`, and popped when
  * the block returns or its thenable settles. Outside a frame, or while the
- * frame already holds a tag (a concurrent or nested catch), it is
- * `kernelCatch`, so a frame never holds two tags.
+ * frame already holds a tag, it is `kernelCatch`, so a frame never holds two
+ * tags. Every catch made while the frame holds a tag must be nested in that
+ * tag's block: the walk from it reaches the frame's tag, so a sibling running
+ * concurrently in the same frame would see it.
  *
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
