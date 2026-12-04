@@ -589,14 +589,10 @@ describe("loadManifestAt", () => {
       const blob = blobs[args[1]];
       return blob ? JSON.stringify(blob) : null;
     };
-    expect(await loadManifestAt(git, "rev", "pins")).toEqual([
-      pin("a", "x"),
-      pin("a", "z"),
-      pin("b", "y"),
-    ]);
+    expect(await loadManifestAt(git, "rev")).toEqual([pin("a", "x"), pin("a", "z"), pin("b", "y")]);
   });
 
   it("answers no pins where the revision has no shards", async () => {
-    expect(await loadManifestAt(async () => null, "rev", "pins")).toEqual([]);
+    expect(await loadManifestAt(async () => null, "rev")).toEqual([]);
   });
 });

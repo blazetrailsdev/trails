@@ -29,7 +29,7 @@ packages/activerecord/test/support/yaml_compatibility_fixtures/
 # line, which that serializer never emits, so the two formatters fight.
 packages/parity/lib/api-compare/call-mismatches-exclude/
 # One pin per line (body-pins.ts#serializeShard), which Prettier would expand.
-packages/parity/lib/api-compare/body-pins/
+packages/*/parity/body-pins.json
 # One ledger row per line (bump-ledger.ts#serializeLedger).
 vendor/*/bump-ledger/*.json
 !vendor/*/bump-ledger/*.stories.json
