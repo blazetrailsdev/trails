@@ -16,7 +16,8 @@ export class PingsController extends ActionController.API {
     await this.render({
       json: {
         proxy: warden instanceof Proxy,
-        session: warden instanceof Proxy && warden.session() != null,
+        session:
+          warden instanceof Proxy && warden.rawSession() === this.request.env["rack.session"],
       },
     });
   }

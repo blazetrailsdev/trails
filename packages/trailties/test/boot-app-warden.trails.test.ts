@@ -30,7 +30,7 @@ describe("a booted app mounts Warden::Manager through config.middleware.use", ()
     expect(yielded).toBeInstanceOf(Config);
   });
 
-  it("hands a controller request.env['warden'] as a Warden::Proxy with a session", async () => {
+  it("hands a controller request.env['warden'] as a Warden::Proxy over the request's rack.session", async () => {
     const [status, , body] = await Trails.application!.call({
       REQUEST_METHOD: "GET",
       PATH_INFO: "/warden",

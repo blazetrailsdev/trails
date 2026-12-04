@@ -367,13 +367,14 @@ Ruled by the operator on 2026-11-19.
 
 `AppBase#version_manager_ruby_version` reads rbenv's `RBENV_VERSION`, rvm's
 `rvm_ruby_string`, `RUBY_ENGINE` and `Gem.ruby_version`
-(`vendor/rails/v8.0.5.2/railties/test/generators/generator_test.rb:47-112`).
+(`vendor/rails/v8.0.5.2/railties/lib/rails/generators/app_base.rb:751-761`;
+`vendor/rails/v8.0.5.2/railties/test/generators/generator_test.rb:47-112`).
 None has a Node source, and the generated version file is already
 `.node-version` (§ "A Gemfile is a package.json"), so the method is not ported
 and its five tests are parked `PERMANENT-SKIP:` citing this section. Ruled by
 the operator on 2026-12-04.
 
-## Tests run through package.json scripts, not `bin/rake test`
+## Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter
 
 A generated trails app runs its tests with `bin/trails test` and its
 `package.json` scripts. It has no `bin/rake` and no `test` rake task, so a test
