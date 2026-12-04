@@ -1,11 +1,10 @@
 import { classModule } from "./class-module.js";
-import { CR_PRINT, onigIsInCodeRange } from "./onigmo-ctype.js";
 import { LocalJumpError } from "./local-jump-error.js";
 import { classpaths, rbClassPath, isModuleObject, TopLevel } from "./classpath.js";
 import { ARRAY_METHOD_TABLE, aryIncludes, each as aryEach } from "./array.js";
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
-import { stringInspect } from "./string/inspect.js";
+import { rbEncIsprint, stringInspect } from "./string/inspect.js";
 import { rbCheckStringType, rbErrorArity, stringValue } from "./string/support.js";
 import { rbPlus } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
@@ -1949,17 +1948,6 @@ const SYM_IDENT = /^[\p{L}_\P{ASCII}][\p{L}\p{N}_\P{ASCII}]*[?!=]?$/u;
 function symPrintable(name: string): boolean {
   for (const ch of name) if (!rbEncIsprint(ch.codePointAt(0)!)) return false;
   return true;
-}
-
-/**
- * `rb_enc_isprint` on a Unicode encoding: `onigenc_unicode_is_code_ctype`
- * (`vendor/ruby/v3.3.11/enc/unicode.c:182-196`) answers a code below 256 from
- * `EncUNICODE_ISO_8859_1_CtypeTable` (`:39-72`), whose PRINT bit is set for
- * U+0085 (`0x0288`, `:56`) though `CR_Print` omits it.
- */
-function rbEncIsprint(c: number): boolean {
-  if (c < 256) return (c >= 0x20 && c <= 0x7e) || c === 0x85 || c >= 0xa0;
-  return onigIsInCodeRange(CR_PRINT, c);
 }
 
 function strSymnameP(name: string): boolean {

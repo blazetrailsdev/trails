@@ -2,7 +2,8 @@ import { rbModName } from "../../lib/object.js";
 import { URI } from "../../lib/uri.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";
-import type { Wire } from "../wire.js";
+import type { Outcome } from "../spec.js";
+import { wireEqual, type Wire } from "../wire.js";
 
 const URIS = [
   "http://example.com/a?b=c#d",
@@ -26,6 +27,20 @@ const URIS = [
   "",
 ];
 
+const fields = (o: Outcome) =>
+  o.ok && o.wire.t === "arr" ? (o.wire.v as (Wire & { v: unknown })[]) : null;
+
+const sameExcept = (ts: Outcome, rb: Outcome, skip: number[]): boolean => {
+  const t = fields(ts);
+  const r = fields(rb);
+  return (
+    t !== null &&
+    r !== null &&
+    t.length === r.length &&
+    t.every((w, i) => skip.includes(i) || wireEqual(w, r[i]))
+  );
+};
+
 export default defineSpec({
   name: "URI.parse",
   ts: (u: string) => {
@@ -48,15 +63,16 @@ export default defineSpec({
   permanent: [
     {
       match: (_args, ts, rb) =>
-        ts.ok &&
-        rb.ok &&
-        ts.inspect.startsWith('["URI::Generic"') &&
-        /^\["URI::(?:FTP|File|MailTo|WS|WSS|LDAP|LDAPS)"/.test(rb.inspect),
+        sameExcept(ts, rb, [0, 4, 5]) &&
+        fields(ts)?.[0].v === "URI::Generic" &&
+        /^URI::(?:FTP|File|MailTo|WS|WSS|LDAP|LDAPS)$/.test(String(fields(rb)?.[0].v)),
       receipt: "CONVERGEABLE uri-scheme-classes-ftp-file-mailto-ws-ldap",
     },
     {
       match: (_args, ts, rb) =>
-        ts.ok && rb.ok && /, (\d{16,}), /.test(rb.inspect) && ts.inspect !== rb.inspect,
+        sameExcept(ts, rb, [4, 9]) &&
+        fields(rb)?.[4].t === "int" &&
+        !Number.isSafeInteger(Number(fields(rb)?.[4].v)),
       receipt: "CONVERGEABLE uri-port-bignum",
     },
   ],

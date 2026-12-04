@@ -158,7 +158,7 @@ export namespace JSON {
         });
         return buffer + objectNl + indent.repeat(depth - 1) + "}";
       }
-      return globalJSON.stringify(value) ?? "null";
+      return generateJson(value);
     };
     return generate(obj, 0);
   }
@@ -190,7 +190,8 @@ export namespace JSON {
    * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
    * under the default state: a Float is its `to_s`, and raises unless finite
    * (`generate_json_float`, `:1014-1027`); a Bignum is its `to_s`
-   * (`generate_json_bignum`); anything else answers its `to_json`.
+   * (`generate_json_bignum`); anything else answers its `to_json` (JS's
+   * `toJSON`), else is written as the String of its `to_s` (`:1054-1062`).
    */
   function generateJson(obj: unknown): string {
     if (obj instanceof Hash) obj = obj.toJSON();
@@ -217,7 +218,10 @@ export namespace JSON {
       if (!Number.isFinite(obj.valueOf())) throw new GeneratorError(`${tmp} not allowed in JSON`);
       return tmp;
     }
-    return globalJSON.stringify(obj) ?? "null";
+    if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
+      return generateJson((obj as { toJSON(): unknown }).toJSON());
+    }
+    return globalJSON.stringify(toS(obj));
   }
 
   export function dump(value: unknown): string {

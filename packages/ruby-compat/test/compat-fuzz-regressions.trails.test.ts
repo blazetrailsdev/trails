@@ -158,6 +158,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(JSON.generate([1e-7, 2n ** 64n, 1.5])).toBe("[1.0e-07,18446744073709551616,1.5]");
     expect(() => JSON.generate(NaN)).toThrow(new JSON.GeneratorError("NaN not allowed in JSON"));
     expect(rbModName(JSON.GeneratorError)).toBe("JSON::GeneratorError");
+    expect(JSON.generate([new Rational(1, 2)])).toBe('["1/2"]');
+    expect(JSON.prettyGenerate([1e-7])).toBe("[\n  1.0e-07\n]");
   });
 
   it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
