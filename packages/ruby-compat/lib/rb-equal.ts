@@ -18,6 +18,7 @@ import { temporalTag, widenPlainDate } from "./temporal-tag.js";
  *   (`vendor/ruby/v3.3.11/object.c:147`), not a
  *   Ruby method, so it has no counterpart file; JS has no `==` send at all, so
  *   one copy serves every ported `==`.
+ * @nativeForm `a === b` maxArgs=2 kinds=string,number
  */
 export function rbEqual(a: unknown, b: unknown): boolean {
   return equalOrEql(a, b, false);

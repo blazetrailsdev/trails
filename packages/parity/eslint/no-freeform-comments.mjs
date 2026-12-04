@@ -105,7 +105,7 @@ const DIRECTIVE_RE =
  * them and they are English by construction.
  */
 const KEPT_TAG_NAMES =
-  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|inventedArm|inlinedFrom|perf|empty|deprecated";
+  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|inventedArm|inlinedFrom|perf|empty|deprecated|nativeForm";
 
 const KEPT_TAG_NAME_SET = new Set(KEPT_TAG_NAMES.split("|"));
 
@@ -275,6 +275,7 @@ function keptLines(comment) {
  * directly. Everything after the permanence claim is the English reason.
  */
 function renderTag({ name, text }) {
+  if (name === "nativeForm") return `@${name} ${text.trim()}`;
   if (name === "inlinedFrom") {
     return [`@${name}`, ...text.trim().split(/\s+/u).slice(0, 2)].filter(Boolean).join(" ");
   }

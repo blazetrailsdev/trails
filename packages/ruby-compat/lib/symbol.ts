@@ -22,6 +22,7 @@
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol`, which Rails inherits
  * rather than defines.
+ * @nativeForm none
  */
 export function isSymbol(value: unknown): value is string {
   return typeof value === "string" && value.startsWith(":");
@@ -36,6 +37,7 @@ export function isSymbol(value: unknown): value is string {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol#to_s`, which Rails inherits
  * rather than defines.
+ * @nativeForm `sym` member=toS kinds=string
  */
 export function symbolToS(sym: string): string {
   return sym.slice(1);

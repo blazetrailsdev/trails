@@ -535,6 +535,7 @@ export function rbObjNotMatch(obj1: unknown, obj2: unknown): boolean {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#strip`, which Thor calls on
  * a prompt's answer (`vendor/thor/v1.4.0/lib/thor/shell/basic.rb:339`).
+ * @nativeForm none
  */
 export function strip(str: string): string {
   return str.replace(LSTRIP, "").replace(RSTRIP, "");

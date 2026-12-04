@@ -1238,6 +1238,7 @@ export function toSym(obj: unknown): string {
  * `stringToSym`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `x` kinds=string
  */
 export function toS(obj: string): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_str_to_s` (`vendor/ruby/v3.3.11/string.c:6648`). */
@@ -1664,6 +1665,7 @@ export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): 
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_respond_to`
  * (`vendor/ruby/v3.3.11/vm_method.c:2934`).
+ * @nativeForm none
  */
 export function rbObjRespondTo(obj: unknown, mid: string): boolean {
   const isRespondTo = _chainEntry(obj, "isRespondTo");
@@ -2042,6 +2044,7 @@ export function isPlainHash(value: unknown): value is Record<string, unknown> {
  * for `0`, `""` and `NaN`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `x != null && x !== false` kinds=string,number,array,object
  */
 export function rtest<T>(obj: T): obj is Exclude<T, null | undefined | false> {
   return obj !== null && obj !== undefined && obj !== false;
@@ -2086,6 +2089,7 @@ export function isNil(obj: unknown): boolean {
  * (`vendor/ruby/v3.3.11/string.c:1653`); JS `String(x)` is not the same function, since
  * it gives the comma-joined form for a nested Array and `[object Object]` for a
  * Hash.
+ * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  */
 export function rbObjAsString(value: Uint8Array | { toString(): Uint8Array }): Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string` (`vendor/ruby/v3.3.11/string.c:1653`). */

@@ -1023,6 +1023,7 @@ export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
  * `vendor/ruby/v3.3.11/vm_eval.c:869`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs[0] ?? null / xs.slice(0, n)` maxArgs=2 enforced
  */
 export function first<T>(ary: Iterable<T>): T | null {
   if (Array.isArray(ary)) return ary.length === 0 ? null : ary[0];
@@ -1050,6 +1051,7 @@ export function first<T>(ary: Iterable<T>): T | null {
  * non-Array receiver answers its own `last` (`rb_funcallv`, `vendor/ruby/v3.3.11/vm_eval.c:1080`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.at(-1) ?? null / xs.slice(-n)` maxArgs=2 enforced
  */
 export function last<T>(ary: readonly T[]): T | null;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#last` (`vendor/ruby/v3.3.11/array.c:1914`). */
@@ -1088,6 +1090,7 @@ export function last<T>(ary: readonly T[] | { readonly last: unknown }, n?: numb
  * block. The `count(obj)` arm is not ported: nothing calls it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.filter(fn).length` maxArgs=2 kinds=array enforced
  */
 export function aryCount<T>(ary: readonly T[], block?: (item: T) => unknown): number {
   if (!block) return ary.length;
@@ -1153,6 +1156,7 @@ export function each<R extends object>(
  * each element.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `Object.fromEntries(xs)` enforced
  */
 export function toH<K = unknown, V = unknown, T = unknown>(
   ary: readonly T[],
@@ -1197,6 +1201,7 @@ export function toH(ary: object, block?: (e: unknown) => unknown): unknown {
  * itself, or a plain-Array copy of an instance of an Array subclass.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `[...xs]` kinds=array
  */
 export function toA<T>(ary: T[]): T[];
 /**
@@ -1236,6 +1241,7 @@ export function take<T>(ary: readonly T[], n: number): T[] {
  * array with every `nil` element removed.
  * @noRailsEquivalent PERMANENT — Ruby core `Array#compact`
  *   (`vendor/ruby/v3.3.11/array.c:6240`).
+ * @nativeForm `xs.filter((x) => x != null)` kinds=array enforced
  */
 export function compact<T>(ary: readonly T[]): Array<NonNullable<T>> {
   return ary.filter((element) => element != null);
@@ -1300,6 +1306,7 @@ function rbCheckToArray(ary: unknown): unknown[] | null {
  * Array.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `Array.isArray(x) ? x : [x]` member=toAry kinds=array
  */
 export function rbFArray(val: unknown): unknown[] {
   let tmp = rbCheckArrayType(val);
@@ -1320,6 +1327,7 @@ export function rbFArray(val: unknown): unknown[] {
  * and an array reached again on its own path raises.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.flat(Infinity)` maxArgs=2 kinds=array
  */
 export function flatten(ary: readonly unknown[]): unknown[] {
   const result: unknown[] = [];
@@ -1351,6 +1359,7 @@ export function flatten(ary: readonly unknown[]): unknown[] {
  * element for each key is kept.
  * @noRailsEquivalent PERMANENT — Ruby core `Array#uniq`
  *   (`vendor/ruby/v3.3.11/array.c:6177`).
+ * @nativeForm `[...new Set(xs)]` kinds=array elements=string,number,boolean,null enforced
  */
 export function uniq<T>(ary: readonly T[], block?: (element: T) => unknown): T[] {
   const hash = new Map<number, unknown[]>();
@@ -1388,6 +1397,7 @@ export function uniqBang<T>(ary: T[], block?: (element: T) => unknown): T[] | nu
  * compares identity.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.includes(x)` maxArgs=2 kinds=array elements=string,number,boolean,null enforced
  */
 export function aryIncludes<T>(ary: readonly T[], item: unknown): boolean {
   for (let i = 0; i < ary.length; i++) {
@@ -1406,6 +1416,7 @@ export function aryIncludes<T>(ary: readonly T[], item: unknown): boolean {
  * `eql?` tuples or Hashes collapse where a JS `includes` would keep both.
  * @noRailsEquivalent PERMANENT — Ruby core `Array#|`
  *   (`vendor/ruby/v3.3.11/array.c:5600`).
+ * @nativeForm `[...new Set([...a, ...b])]` maxArgs=2 kinds=array elements=string,number,boolean,null enforced
  */
 export function union<T>(ary1: readonly T[], ary2: readonly T[]): T[] {
   return uniq([...ary1, ...ary2]);
@@ -1479,6 +1490,7 @@ export function sort<T>(ary: readonly T[]): T[] {
  * element is sent `to_s` (`rb_obj_as_string`), so a Symbol (`":name"`)
  * contributes its name. A nil `sep` is `$,`, which is nil: nothing between.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `xs.join(sep)` maxArgs=2 kinds=array elements=string,number symbolAliases=ExplainOption enforced
  */
 export function aryJoin(ary: readonly unknown[], sep: string | null = null): string {
   return aryJoin1([ary], ary, sep ?? "");
