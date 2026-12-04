@@ -248,7 +248,9 @@ const RENAMED_EXTENSION_RE = new RegExp(
  * `activesupport/test/deprecation_test.rb:797`'s expected message is in
  * `deprecation.test.ts`. That is the repo's token rename, not a fidelity
  * divergence. Applied to BOTH sides, like foldNameToken, so it can only merge
- * tokens, never split them.
+ * tokens, never split them. Multi-line text is re-padded as a table only when
+ * some line is padded (a leading blank or a run of two), so prose is renamed in
+ * place; an unpadded single-space table is left unpadded and still reported.
  */
 function foldRenamedExtensionToken(token: string): string {
   if (!token.startsWith("s:")) return token;
