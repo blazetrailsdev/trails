@@ -353,7 +353,12 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
         required: ["boltLength"],
       },
     });
-    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+    expect(schema("/bolts/clash")).toEqual({
+      type: "object",
+      properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+      required: ["head_size", "drive_kind"],
+    });
+    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe"]) {
       expect(schema(`/bolts/${action}`)).toBeUndefined();
     }
   });
