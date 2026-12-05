@@ -46,7 +46,17 @@ const EDITOR_ONLY = [
   "/activerecord-cli/",
 ];
 
+const STARTER_SOURCES: [string, string][] = [
+  ["/examples/browser-sqlite/", "blog"],
+  ["/playground/templates/bookshelf/", "bookshelf"],
+  ["/playground/templates/new/", "new"],
+];
+
 function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
+  const starter = STARTER_SOURCES.find(([dir]) =>
+    chunk.moduleIds.every((id) => id.includes(dir)),
+  )?.[1];
+  if (starter && chunk.moduleIds.length) return `assets/starter-${starter}-[name]-[hash].js`;
   return chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
     ? "assets/editor-[name]-[hash].js"
     : "assets/[name]-[hash].js";

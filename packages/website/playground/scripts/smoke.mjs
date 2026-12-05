@@ -61,8 +61,11 @@ const page = await context.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 const mailerRequests = [];
 const infoRequests = [];
+const starterRequests = [];
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
+  if (/\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new)-/.test(r.url()))
+    starterRequests.push(r.url());
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
 });
@@ -85,6 +88,22 @@ const type = (text) =>
     const view = globalThis.playgroundEditor.view;
     view.executeEdits("smoke", [{ range: view.getModel().getFullModelRange(), text: value }]);
   }, text);
+const session = () =>
+  page.evaluate(() =>
+    new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
+  );
+const confirmAndReboot = async () => {
+  const before = await session();
+  await page.locator("#confirm-dialog-ok").click();
+  await page.waitForFunction(
+    (b) =>
+      new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session") !==
+      b,
+    before,
+    { timeout: 120_000 },
+  );
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+};
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
 try {
@@ -450,10 +469,6 @@ try {
     await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
     await dialog.locator("[data-arg=name]").fill("Note");
     await dialog.locator("[data-arg=attributes]").fill("body:string");
-    const session = () =>
-      page.evaluate(() =>
-        new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
-      );
     const rebooted = async (before, timeout = 120_000) => {
       await page.waitForFunction(
         (b) =>
@@ -521,12 +536,22 @@ try {
     );
   }
 
+  if (starterRequests.length)
+    throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);
+  console.log("the blog loads no other starter's sources");
   await chooseApp("bookshelf");
   await page.waitForURL(/./);
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
   await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
   if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
     throw new Error("the bookshelf example shows the blog's files");
+  await page.locator('#tree .file[title="/app/views/books/_book.html.tse"]').click();
+  const bookView = await source();
+  await type(`${bookView}<p>smoke edit</p>\n`);
+  await menu("#reset-files");
+  await confirmAndReboot();
+  if ((await source()) !== bookView) throw new Error("Reset files kept an edit");
+  console.log("Reset files brings back the starter's original sources");
   console.log("the bookshelf example runs with its own files and database");
   await chooseApp("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
@@ -551,9 +576,8 @@ try {
   );
   console.log("db:purge from the console drops the app's tables and keeps its files");
 
-  page.once("dialog", (d) => d.accept());
   await menu("#reset-db");
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await confirmAndReboot();
   await see("h1", "Edited posts");
   await repl("await Post.count()", /^6$/);
   await repl("await Tag.count()", /^0$/);
@@ -601,11 +625,21 @@ try {
     console.log("a code-only fork keeps the edit and holds a new app's seed rows, ids included");
     await page.locator("#app-list button", { hasText: "Full fork" }).waitFor({ state: "attached" });
 
-    page.once("dialog", (d) => d.accept());
-    await reloading(() => menu("#delete-app"));
+    await menu("#rename-app");
+    await page.locator("#app-name-input").fill("Renamed fork");
+    await page.locator("#app-name-input").press("Enter");
+    await page
+      .locator("#app-list button", { hasText: "Renamed fork" })
+      .waitFor({ state: "attached", timeout: 30_000 });
+    if ((await page.locator("#app-name").textContent()) !== "Renamed fork")
+      throw new Error("the app button does not show the new name");
+    console.log("Rename edits the app's name in the app button");
+
+    await menu("#delete-app");
+    await reloading(() => page.locator("#confirm-dialog-ok").click());
     await running();
     await page.locator("#app-list button", { hasText: "Blog" }).waitFor({ state: "attached" });
-    if (await page.locator("#app-list button", { hasText: "Code fork" }).count())
+    if (await page.locator("#app-list button", { hasText: "Renamed fork" }).count())
       throw new Error("the deleted app is still listed");
     console.log("Delete removes the app from the list");
 
@@ -616,8 +650,8 @@ try {
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
       throw new Error("a new app holds the blog's files");
     console.log("New app from the New starter holds one route and one page");
-    page.once("dialog", (d) => d.accept());
-    await reloading(() => menu("#delete-app"));
+    await menu("#delete-app");
+    await reloading(() => page.locator("#confirm-dialog-ok").click());
     await running();
     await see("h1", "Edited posts");
 
