@@ -1,7 +1,11 @@
+import type { Extended } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 /** @noRailsEquivalent PERMANENT */
-export interface WardenNamespace extends Record<string, unknown> {
+export interface WardenNamespace
+  extends
+    Record<string, unknown>,
+    Partial<Extended<typeof import("./test/warden-helpers.js").WardenHelpers>> {
   name: string;
   Strategies?: typeof import("./strategies.js").Strategies;
   Mixins?: typeof import("./mixins/common.js").Mixins;
@@ -18,15 +22,6 @@ export interface WardenNamespace extends Record<string, unknown> {
     Mock?: typeof import("./test/mock.js").Mock;
   };
   testModeBang?(): boolean;
-  assetPaths?(): RegExp[];
-  setAssetPaths?(...vals: RegExp[]): void;
-  onNextRequest?(blk: (proxy: import("./proxy.js").Proxy) => unknown): unknown;
-  testResetBang?(): void;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  _onNextRequest?(): ((proxy: import("./proxy.js").Proxy) => unknown)[];
 }
 
 export const Warden = { name: "Warden", Test: {} } as WardenNamespace;
