@@ -18,7 +18,11 @@ const execFileAsync = promisify(execFile);
 const DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(DIR, "../../../..");
 
-export async function runRubyExtract(cwd: string = ROOT): Promise<void> {
+/**
+ * Runs the extractor over the packages of the `parity.config.ts` nearest
+ * `cwd`, writing `outputPath` (default `output/rails-api.json`).
+ */
+export async function runRubyExtract(cwd: string = ROOT, outputPath?: string): Promise<void> {
   const config = await loadParityConfig(cwd);
   const configRoot = dirname((await findParityConfig(cwd))!);
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
@@ -27,7 +31,8 @@ export async function runRubyExtract(cwd: string = ROOT): Promise<void> {
       LIB_PATHS_JSON: JSON.stringify(libPathsFromConfig(config, configRoot)),
       LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest()),
       LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest()),
-      LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
+      LOCKFILE_PATH: join(configRoot, "vendor/sources.lock.json"),
+      ...(outputPath === undefined ? {} : { RUBY_API_OUTPUT_PATH: outputPath }),
     },
     maxBuffer: 64 * 1024 * 1024,
   });

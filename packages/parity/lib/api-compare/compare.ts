@@ -77,6 +77,7 @@
  * `(node).eq(...)` failed at runtime despite a "100%" compare result.
  */
 
+import type { ParityPackage } from "../config.js";
 import { receiptCounts } from "./invented-arm-tags.js";
 import * as fs from "fs";
 import * as path from "path";
@@ -4627,7 +4628,25 @@ export function resolveEntityByDeclaringFile(
   return best;
 }
 
-export function main(args: string[] = process.argv.slice(2)) {
+/**
+ * `parity api`'s comparison. `options` points it at a loaded config: the
+ * directory holding `rails-api.json` / `ts-api.json`, the config's root and its
+ * package table. Omitted, it compares this checkout.
+ */
+export function main(
+  args: string[] = process.argv.slice(2),
+  {
+    outputDir = OUTPUT_DIR,
+    root,
+    packages,
+  }: { outputDir?: string; root?: string; packages?: readonly ParityPackage[] } = {},
+) {
+  const srcDirOf = (pkg: string): string => {
+    const tsRoot = packages?.find((candidate) => candidate.name === pkg)?.tsRoot;
+    return root === undefined || tsRoot === undefined
+      ? packageSrcDir(pkg)
+      : path.join(root, tsRoot);
+  };
   const pkgIndex = args.indexOf("--package");
   let filterPkg: string | null = null;
   if (pkgIndex !== -1) {
@@ -4685,8 +4704,8 @@ export function main(args: string[] = process.argv.slice(2)) {
   const callsGate = args.includes("--calls") || process.env.API_COMPARE_CALLS === "1";
   const callsSignificant = SIGNIFICANT_CALLS;
 
-  const rubyPath = path.join(OUTPUT_DIR, "rails-api.json");
-  const tsPath = path.join(OUTPUT_DIR, "ts-api.json");
+  const rubyPath = path.join(outputDir, "rails-api.json");
+  const tsPath = path.join(outputDir, "ts-api.json");
 
   if (!fs.existsSync(rubyPath)) {
     console.error("Missing rails-api.json — run extract-ruby-api.rb first");
@@ -5284,7 +5303,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     }
 
     // Resolve package src directory for file existence checks
-    const pkgSrcDir = packageSrcDir(pkg);
+    const pkgSrcDir = srcDirOf(pkg);
 
     // Reverse index: TS method name → list of TS files defining it.
     // Used as a last-resort fallback when a Ruby file's expected TS path
@@ -6958,7 +6977,7 @@ export function main(args: string[] = process.argv.slice(2)) {
           // don't double-count a ts-class-missing — the file-level signal
           // covers it. Only surface when the file exists but this class is
           // absent (a genuine inheritance blind spot).
-          const pkgSrcDir = packageSrcDir(pkg);
+          const pkgSrcDir = srcDirOf(pkg);
           const fileExists = fs.existsSync(path.join(pkgSrcDir, expectedTs));
           if (!fileExists) {
             inheritance.checked--; // don't score; file-missing is tracked elsewhere
@@ -7107,7 +7126,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // other when multiple runs land back-to-back in CI.
   const modeSuffix =
     mode === "private" ? "-privates-only" : mode === "public" ? "-public-only" : "";
-  const jsonPath = path.join(OUTPUT_DIR, `api-comparison${modeSuffix}.json`);
+  const jsonPath = path.join(outputDir, `api-comparison${modeSuffix}.json`);
   fs.writeFileSync(
     jsonPath,
     // Strip bodyHashes here: it's a large per-pair list that lives in its own
@@ -7125,7 +7144,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   // Advisory arity artifact — always written; flat across packages. Per-mode
   // filename so a public/privates run doesn't clobber the full-surface one.
-  const arityPath = path.join(OUTPUT_DIR, `arity-mismatches${modeSuffix}.json`);
+  const arityPath = path.join(outputDir, `arity-mismatches${modeSuffix}.json`);
   const arityFlat = results.flatMap((r) =>
     r.arity.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7146,7 +7165,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   );
 
   fs.writeFileSync(
-    path.join(OUTPUT_DIR, `ambiguous-parents${modeSuffix}.json`),
+    path.join(outputDir, `ambiguous-parents${modeSuffix}.json`),
     JSON.stringify(
       Object.fromEntries(
         results
@@ -7162,7 +7181,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // Advisory parameter-name artifact — always written; flat across packages;
   // same header shape as arity-mismatches.json. This is what the RFC 0126 mark
   // gate (lint-param-names.ts) measures.
-  const paramNamesPath = path.join(OUTPUT_DIR, `param-name-mismatches${modeSuffix}.json`);
+  const paramNamesPath = path.join(outputDir, `param-name-mismatches${modeSuffix}.json`);
   const paramNamesFlat = results.flatMap((r) =>
     r.paramNames.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7185,7 +7204,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     r.blockParams.mismatches.map((m) => ({ package: r.package, ...m })),
   );
   fs.writeFileSync(
-    path.join(OUTPUT_DIR, `block-param-mismatches${modeSuffix}.json`),
+    path.join(outputDir, `block-param-mismatches${modeSuffix}.json`),
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
@@ -7201,7 +7220,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   // Advisory option-key artifact — always written; flat across packages; same
   // header shape as arity-mismatches.json plus a `note` on the heuristic.
-  const optionKeysPath = path.join(OUTPUT_DIR, `options-key-mismatches${modeSuffix}.json`);
+  const optionKeysPath = path.join(outputDir, `options-key-mismatches${modeSuffix}.json`);
   const optionKeysFlat = results.flatMap((r) =>
     r.optionKeys.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7226,7 +7245,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   );
 
   // Advisory literal artifact — always written, flat across packages.
-  const literalsPath = path.join(OUTPUT_DIR, `literal-mismatches${modeSuffix}.json`);
+  const literalsPath = path.join(outputDir, `literal-mismatches${modeSuffix}.json`);
   const literalsFlat = results.flatMap((r) =>
     r.literals.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7248,13 +7267,13 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   if (callsGate) {
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, INLINED_FROM_PAIRS_FILE),
+      path.join(outputDir, INLINED_FROM_PAIRS_FILE),
       JSON.stringify(inlinedFromPairs, null, 2) + "\n",
     );
     // Advisory calls-parity artifact (RFC 0047), flat across packages. Written
     // only under `--calls`, the mode that computes the call sets at all —
     // a plain run would otherwise overwrite it with an empty result.
-    const callsPath = path.join(OUTPUT_DIR, `call-mismatches${modeSuffix}.json`);
+    const callsPath = path.join(outputDir, `call-mismatches${modeSuffix}.json`);
     const callsFlat = results.flatMap((r) =>
       r.calls.mismatches.map((m) => ({ package: r.package, ...m })),
     );
@@ -7295,7 +7314,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     // own ratchet will read to reject a partial-scope artifact. Written under
     // `--calls` for the same reason: a plain run computes no call arguments and
     // would overwrite this with an empty result.
-    const callArgsPath = path.join(OUTPUT_DIR, `call-arg-mismatches${modeSuffix}.json`);
+    const callArgsPath = path.join(outputDir, `call-arg-mismatches${modeSuffix}.json`);
     const callArgsFlat = results.flatMap((r) =>
       r.callArgs.mismatches.map((m) => ({ package: r.package, ...m })),
     );
@@ -7336,7 +7355,7 @@ export function main(args: string[] = process.argv.slice(2)) {
       ),
     );
 
-    const skeletonsPath = path.join(OUTPUT_DIR, `call-skeletons${modeSuffix}.json`);
+    const skeletonsPath = path.join(outputDir, `call-skeletons${modeSuffix}.json`);
     const skeletonsFlat = results.flatMap((r) =>
       r.calls.skeletons.map((s) => ({ package: r.package, ...s })),
     );
@@ -7359,7 +7378,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
     const setterDispatch = skeletonsFlat.filter(isSetterDispatchPortedAsDirectWrite);
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, `setter-dispatch${modeSuffix}.json`),
+      path.join(outputDir, `setter-dispatch${modeSuffix}.json`),
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
@@ -7383,7 +7402,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     const stdlibMixins = stdlibMixinRows(ruby, ts, filterPkg);
     const gaps = stdlibMixins.filter(isStdlibMixinGap);
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, "stdlib-mixin-surface.json"),
+      path.join(outputDir, "stdlib-mixin-surface.json"),
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
@@ -7407,7 +7426,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // (private-method bodies carry no public-contract obligation, matching the
   // call-set gate). Parity % is unchanged.
   if (mode !== "private") {
-    const bodyHashesPath = path.join(OUTPUT_DIR, "body-hashes.json");
+    const bodyHashesPath = path.join(outputDir, "body-hashes.json");
     const bodyHashesFlat = results.flatMap((r) =>
       r.bodyHashes.map((b) => ({ package: r.package, ...b })),
     );

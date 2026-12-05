@@ -47,6 +47,7 @@ import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
+import { findParityConfig, loadParityConfig } from "../config.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
 import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
@@ -161,7 +162,9 @@ export async function main(argv: string[] = []): Promise<void> {
 
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous.
-  runCompare(argv);
+  const configFile = (await findParityConfig(ROOT))!;
+  const config = await loadParityConfig(ROOT);
+  runCompare(argv, { root: dirname(configFile), packages: config.packages });
   if (buildRailsPrivatesManifest(argv) !== 0 || buildRailsFileStructureManifest(argv) !== 0) {
     process.exitCode = 1;
     return;
