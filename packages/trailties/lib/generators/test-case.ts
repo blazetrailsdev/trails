@@ -1,14 +1,13 @@
 import "../constants.test-case.generated.js";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import "../generators.js";
+import { Generators } from "../generators.js";
 import { include, type Extended, type Included } from "@blazetrails/ruby-compat/include";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
-import { noColorBang } from "../command/behavior.js";
 import { Assertions } from "./testing/assertions.js";
 import { Behavior, ClassMethods } from "./testing/behavior.js";
 import { SetupAndTeardown } from "./testing/setup-and-teardown.js";
 
-noColorBang();
+Generators.noColorBang();
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestCase extends ActiveSupportTestCase {
