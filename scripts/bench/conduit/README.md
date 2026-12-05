@@ -121,3 +121,89 @@ the profiler's `ITIMER_PROF` running (`setitimer(2)`: "timers are preserved acro
 new image's default `SIGPROF` action terminates it before V8 installs its handler. So the cost is
 attributed by switching the policy, not by a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
 while still serving: `cluster-worker-heartbeat-starves-under-saturation`.
+
+## The bench rig (`rig/`, `rig.sh`)
+
+`rig/` is a Terraform stack for the bench instance: one c7i.4xlarge (eight physical cores) on
+Ubuntu 24.04, a 40 GB gp3 root volume, IMDSv2, and a security group that admits ssh from one CIDR.
+Its first boot installs k6, builds Ruby and the challenge's Rails submission, makes the seed, and
+clones and builds trails twice, as `~/trails-old` and `~/trails-new`; `~/setup.done` marks the end.
+
+```bash
+cd scripts/bench/conduit/rig
+terraform init
+terraform apply -var key_name=<your EC2 key pair> -var ssh_cidr=<your address>/32   # -var spot=true for spot
+aws ec2 stop-instances --instance-ids "$(terraform state show -json aws_instance.bench | jq -r .values.id)"
+```
+
+State stays local and is ignored by git: it holds account and instance ids, and the repo is public.
+`-var spot=true` makes a persistent spot instance that stops on interruption. To adopt an instance
+built by hand, `terraform import` it and its security group; the image and user data are ignored
+after creation, so the plan should show no changes beyond tags.
+
+`rig.sh` starts the stopped instance by its Name tag, runs `paired.sh` there and stops it on every
+exit path:
+
+```bash
+RIG_NAME=tdsc-bench RIG_KEY=~/.ssh/<key> OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig \
+  bash scripts/bench/conduit/rig.sh
+```
+
+## Paired runs and the release check
+
+Separate boots of the same build swing about 10% in CPU per request. Running
+old and new at the same time, on sibling-free cores, and swapping their cores
+each round removes most of that: `paired.sh` runs `ROUNDS` such rounds and
+`paired.mjs` reports the mean per-metric difference, (new − old) / old.
+
+```sh
+OLD_DIR=~/trails-old NEW_DIR=~/trails-new CHALLENGE_DIR=~/tdsc ROUNDS=3 \
+  bash scripts/bench/conduit/paired.sh
+```
+
+Calibration, 2026-12-04, on the rig (c7i.4xlarge, 4,000 VUs, 3 min):
+
+| run                                | cpu/req | p95    | p99    | peak RSS | anon RSS | alloc/req |
+| ---------------------------------- | ------- | ------ | ------ | -------- | -------- | --------- |
+| A/A, 10 rounds, mean               | −0.08%  | +0.06% | +2.12% | −0.20%   | −0.48%   |           |
+| A/A, 10 rounds, worst single round | ±0.94%  | ±10%   | ±10%   | ±3%      | ±3%      |           |
+| alloc A/A (`PASS=alloc`), 3 rounds | −0.70%  | −12.5% | −8.6%  | −1.8%    | −1.9%    | −0.93%    |
+
+So the defaults are: CPU per request fails above +1.5%, bytes allocated per
+request fail above +3%, p95 and p99 warn above 15%, RSS warns above 5%. Each is
+overridable (`MAX_CPU_PCT`, `MAX_ALLOC_PCT`, `WARN_P95_PCT`, `WARN_P99_PCT`,
+`WARN_RSS_PCT`).
+
+`.github/workflows/release-perf.yml` runs on every `v*` tag (and by hand),
+pairing the tag with the tag before it:
+
+- `alloc`, on a hosted runner at no AWS cost: four alternating runs at 200 VUs
+  with the allocation profiler, failing on `alloc_bytes_per_req` only, since a
+  shared runner's CPU timing is too noisy to gate on.
+- `rig`, only when `vars.PERF_RIG_NAME` is set: starts the stopped rig, runs
+  `rig.sh` (3 paired rounds), copies the results back and stops it. About
+  25 minutes of c7i.4xlarge on-demand time, roughly $0.30 per release, plus
+  the stopped volume (40 GB gp3, about $3.20 a month).
+
+The daily `perf.yml` runs on a hosted runner and costs nothing in AWS; its
+only cost is runner minutes, so there is no saving in moving it to weekly.
+
+### Measured settings (RFC 0271)
+
+| setting                    | against       | cpu/req | p95    | p99    | anon RSS | decision          |
+| -------------------------- | ------------- | ------- | ------ | ------ | -------- | ----------------- |
+| `cache_size` −2000         | −65536        | −0.35%  | −1.04% | −2.05% | +0.26%   | keep 64 MiB       |
+| `cache_size` −16384        | −65536        | −0.16%  | +2.13% | +2.98% | +0.13%   | keep 64 MiB       |
+| `--max-old-space-size=256` | uncapped      | +3.12%  | +278%  | +12.8% | −8.59%   | keep uncapped     |
+| `--max-old-space-size=384` | uncapped      | +1.82%  | +199%  | +6.38% | −8.01%   | keep uncapped     |
+| `MALLOC_ARENA_MAX=2`       | glibc default | −0.01%  | +0.32% | +0.89% | −5.07%   | set in `start.sh` |
+
+The page cache is never full at this data size, so its size moves nothing.
+Capping old space trades ~25 MB for mark-compacts under load that triple p95.
+Limiting glibc to two malloc arenas returns ~17 MB of anonymous memory at no
+measured cost.
+
+Rails against trails, alone on core 0, same boot: CPU per request 1193 µs
+against 1185 µs, p95 5.85 ms against 7.60 ms, p99 24.2 ms against 69.8 ms,
+peak RSS 257 MB against 371 MB. The p99 gap is the request graph being
+promoted by scavenges; it is tracked as `request-graph-outlives-a-scavenge-interval`.
