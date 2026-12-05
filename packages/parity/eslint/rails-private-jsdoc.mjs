@@ -15,12 +15,13 @@
  * Manifest is generated from rails-api.json:
  *   pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
  */
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MANIFEST_PATH = path.resolve(__dirname, "rails-private-methods.json");
+const manifestFile = () => parityManifestPath("rails-private-methods.json");
 
 let manifestCache = null;
 let manifestPresent = false;
@@ -48,8 +49,8 @@ function hasEntries(manifest) {
 
 export function loadManifest() {
   if (manifestCache) return manifestCache;
-  manifestCache = fs.existsSync(MANIFEST_PATH)
-    ? JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"))
+  manifestCache = fs.existsSync(manifestFile())
+    ? JSON.parse(fs.readFileSync(manifestFile(), "utf8"))
     : { files: {} };
   manifestPresent = hasEntries(manifestCache);
   return manifestCache;

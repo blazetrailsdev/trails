@@ -93,14 +93,19 @@ import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
 import { projectPrivateNames } from "./privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
+import parityConfig from "../../../../parity.config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
 
 const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-private-methods.json");
+const OUT = path.join(ROOT, parityConfig.eslintManifestDir, "rails-private-methods.json");
 
-const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-methods.json");
+const DEPRECATED_OUT = path.join(
+  ROOT,
+  parityConfig.eslintManifestDir,
+  "rails-deprecated-methods.json",
+);
 
 // The `files` half of OUT, re-emitted as a committed TS module so a runtime
 // package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
@@ -733,7 +738,11 @@ function callbackTsNames(rubyMethod: string): string[] {
 }
 
 function emitCallbackInvocationsManifest(): void {
-  const CALLBACK_OUT = path.join(ROOT, "packages/parity/eslint/rails-callback-invocations.json");
+  const CALLBACK_OUT = path.join(
+    ROOT,
+    parityConfig.eslintManifestDir,
+    "rails-callback-invocations.json",
+  );
   const libPaths = libPathsManifest();
   // Scoped to ActiveRecord (the ESLint rule scopes to packages/activerecord/lib).
   const libDir = libPaths.activerecord;

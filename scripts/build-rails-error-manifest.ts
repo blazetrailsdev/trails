@@ -32,6 +32,7 @@ import {
   scanRaises,
   type OwnedBareRaises,
 } from "../packages/parity/lib/rails-bare-raises.js";
+import parityConfig from "../parity.config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -73,7 +74,7 @@ const ROOT_BASES = new Set(
   ).split(" "),
 );
 
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-error-classes.json");
+const OUT = path.join(ROOT, parityConfig.eslintManifestDir, "rails-error-classes.json");
 
 // `class Foo < Bar` / `class Foo < ::Bar::Baz`. Captures name and the last
 // segment of the (possibly qualified) parent. Trailing `; end` / comments

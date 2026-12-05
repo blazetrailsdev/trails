@@ -18,11 +18,8 @@
  * Snapshot the Rails API manifest with:
  *   pnpm tsx scripts/build-rails-tosql-manifest.ts
  */
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // The TS method names this rule gates on.
 const TOSQL_METHODS = new Set(["toSql", "toSqlAndBinds"]);
@@ -30,7 +27,7 @@ const TOSQL_METHODS = new Set(["toSql", "toSqlAndBinds"]);
 // Resolved lazily so the rule's own unit test can point at tmp fixtures via
 // env vars without import-time ordering games.
 const manifestPath = () =>
-  process.env.RAILS_TOSQL_CLASSES_PATH ?? path.join(__dirname, "rails-tosql-classes.json");
+  process.env.RAILS_TOSQL_CLASSES_PATH ?? parityManifestPath("rails-tosql-classes.json");
 
 function loadJson(p, fallback) {
   if (!fs.existsSync(p)) return fallback;
