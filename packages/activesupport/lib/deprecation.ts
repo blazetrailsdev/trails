@@ -50,3 +50,6 @@ include(Deprecation, Behavior);
 include(Deprecation, Reporting);
 include(Deprecation, Disallowed);
 include(Deprecation, MethodWrapper);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Deprecation, null, "ActiveSupport::Deprecation"]]);

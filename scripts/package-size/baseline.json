@@ -27,12 +27,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 466639,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 473112,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "unpacked": {
-      "value": 2359133,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 2406814,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "entries": {
       "value": 758,

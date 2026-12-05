@@ -66,3 +66,12 @@ export class NumberToHumanSizeConverter extends NumberConverter<NumberToHumanSiz
     return 1024;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [
+    () => NumberToHumanSizeConverter,
+    null,
+    "ActiveSupport::NumberHelper::NumberToHumanSizeConverter",
+  ],
+]);

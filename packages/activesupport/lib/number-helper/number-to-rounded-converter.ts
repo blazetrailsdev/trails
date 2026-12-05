@@ -63,3 +63,8 @@ export class NumberToRoundedConverter extends NumberConverter<NumberToRoundedOpt
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => NumberToRoundedConverter, null, "ActiveSupport::NumberHelper::NumberToRoundedConverter"],
+]);

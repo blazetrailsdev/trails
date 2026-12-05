@@ -13,3 +13,12 @@ export class NumberToPercentageConverter extends NumberConverter<NumberToPercent
     return (options.format as string).replaceAll("%n", roundedNumber);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [
+    () => NumberToPercentageConverter,
+    null,
+    "ActiveSupport::NumberHelper::NumberToPercentageConverter",
+  ],
+]);

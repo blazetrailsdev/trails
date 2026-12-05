@@ -245,3 +245,6 @@ export class LogSubscriber extends Subscriber {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LogSubscriber, null, "ActiveSupport::LogSubscriber"]]);

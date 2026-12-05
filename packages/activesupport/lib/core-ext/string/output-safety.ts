@@ -548,3 +548,9 @@ export function isHtmlSafe(self: unknown): boolean {
   }
   return Object.isHtmlSafe(self);
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => SafeBuffer, null, "ActiveSupport::SafeBuffer"],
+  [() => SafeConcatError, null, "ActiveSupport::SafeBuffer::SafeConcatError"],
+]);

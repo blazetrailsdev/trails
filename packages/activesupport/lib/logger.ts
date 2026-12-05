@@ -102,3 +102,9 @@ export class SimpleFormatter extends RubyLogger.Formatter {
     return `${typeof msg === "string" ? msg : rbInspect(msg)}\n`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Logger, null, "ActiveSupport::Logger"],
+  [() => SimpleFormatter, null, "ActiveSupport::Logger::SimpleFormatter"],
+]);

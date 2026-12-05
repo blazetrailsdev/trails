@@ -1117,11 +1117,13 @@ Ruby finds a class by name at run time: `constantize`, `const_get`,
 - **Class-path tables answer class → Ruby name.** That direction is output:
   `rbModName`, `rbInspect` and exception text, and every Rails body that reads a
   class's `name` to build a string. They are ruby-compat internals. The
-  generated `constants*.generated.ts` file each package carries is the one
-  place outside ruby-compat that calls `defineConstants`. Hand-written code outside
-  ruby-compat never calls `defineConstants`, `rbClassPath`,
-  `rbConstTableGet` or reads `classpaths`; it reaches a Ruby name only
-  through `rbModName` / `rbInspect`.
+  generated `constants*.generated.ts` file each package carries, and in a
+  `SEATED_PACKAGES` package the generated block that ends each class's own
+  module, are the only places outside ruby-compat that call
+  `defineConstants`. Hand-written code outside ruby-compat never calls
+  `defineConstants`, `rbClassPath`, `rbConstTableGet` or reads
+  `classpaths`; it reaches a Ruby name only through `rbModName` /
+  `rbInspect`.
 
 **A slot or seat read carries no guard**, because the Ruby body it mirrors
 carries none: `Arel::Nodes::Node#not` is `Nodes::Not.new self`

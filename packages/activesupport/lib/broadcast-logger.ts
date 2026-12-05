@@ -255,3 +255,6 @@ Object.setPrototypeOf(
     },
   }),
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => BroadcastLogger, null, "ActiveSupport::BroadcastLogger"]]);

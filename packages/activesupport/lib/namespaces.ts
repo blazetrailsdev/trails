@@ -211,3 +211,6 @@ declare module "@blazetrails/ruby-compat/object" {
 }
 
 constSet(TopLevel, "ActiveSupport", ActiveSupport);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Autoload, "Autoload", "ActiveSupport::Autoload"]]);

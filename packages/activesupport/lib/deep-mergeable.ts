@@ -34,3 +34,6 @@ export const DeepMergeable = {
     return other instanceof (this.constructor as abstract new (...args: never[]) => unknown);
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DeepMergeable, null, "ActiveSupport::DeepMergeable"]]);

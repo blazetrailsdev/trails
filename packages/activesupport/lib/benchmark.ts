@@ -28,3 +28,6 @@ export class Benchmark {
     return Process.clockGettime(Process.CLOCK_MONOTONIC, unit) - timeStart;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Benchmark, null, "ActiveSupport::Benchmark"]]);
