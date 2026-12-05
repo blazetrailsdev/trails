@@ -90,7 +90,7 @@ describe("MarshalSerializationTest", () => {
     expect(topic.association("replies").isLoaded()).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: `format_version = 7.1` after `Base` includes `Marshalling::Methods` does not reach `Base` (CLAUDE.md, "Many includers: no list").
+  // PERMANENT-SKIP: `format_version = 7.1` after `Base` includes `Marshalling::Methods` does not reach `Base` (CLAUDE.md, "A Ruby module is a JS object or a JS class").
   it.skip("rails 7 1 rountrip", async () => {
     setFormatVersion(7.1);
 
