@@ -14,12 +14,7 @@ import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-look
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { ControllerTestRequest } from "@blazetrails/actionpack/testing";
-import {
-  include,
-  Module,
-  rbClassNewInstance,
-  rbObjIsKindOf,
-} from "@blazetrails/ruby-compat/include";
+import { include, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
   rbClassSuperclass,
@@ -232,7 +227,7 @@ export const ClassMethods = {
           `${underscore(isSymbol(helperClass) ? symbolToS(helperClass) : helperClass)}_helper`,
         ),
       ) as HelperModule | null;
-    } else if (rbObjIsKindOf(helperClass, Module) || isPlainHash(helperClass)) {
+    } else if (typeof helperClass === "function" || isPlainHash(helperClass)) {
       this.helperClass = helperClass;
     }
   },
@@ -241,7 +236,7 @@ export const ClassMethods = {
     return this.determineConstantFromTestName(
       name,
       (constant) =>
-        (rbObjIsKindOf(constant, Module) || isPlainHash(constant)) &&
+        (typeof constant === "function" || isPlainHash(constant)) &&
         !(typeof constant === "function"),
     ) as HelperModule | null;
   },
