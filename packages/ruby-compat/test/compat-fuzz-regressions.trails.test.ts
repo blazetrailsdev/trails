@@ -24,6 +24,7 @@ import { rbStrToI } from "../lib/string/convert.js";
 import { rbStrByteslice } from "../lib/string/byte-methods.js";
 import { stringInspect } from "../lib/string/inspect.js";
 import { stringSplit } from "../lib/string/split.js";
+import { sliceBang } from "../lib/string/slice.js";
 import { rbStrMatchMP } from "../lib/string/sub.js";
 import { Struct } from "../lib/struct.js";
 import { Hash } from "../lib/hash.js";
@@ -293,5 +294,12 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("String#match? is false for a position past the end", () => {
     expect(rbStrMatchMP({ string: "aaa" }, "a", 4)).toBe(false);
     expect(rbStrMatchMP({ string: "aaa" }, "", 3)).toBe(true);
+  });
+
+  it("String#slice! reads two arguments as an index and a length", () => {
+    expect(() => sliceBang("ab", "a" as never, -1 as never)).toThrow(
+      "no implicit conversion of String into Integer",
+    );
+    expect(sliceBang("abc", 1, 1)).toEqual(["b", "ac"]);
   });
 });

@@ -1,4 +1,5 @@
 import { Range } from "../range.js";
+import { num2long } from "./support.js";
 
 /**
  * Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588` `rb_str_slice_bang`): the
@@ -37,11 +38,6 @@ export function sliceBang(
     | [number | Range<number | null> | RegExp | string]
 ): [string | Uint8Array | null, string | Uint8Array] {
   const [arg, arg2] = args;
-  if (typeof arg === "string" && typeof string === "string") {
-    const index = string.indexOf(arg);
-    if (index === -1) return [null, string];
-    return [arg, string.slice(0, index) + string.slice(index + arg.length)];
-  }
   if (arg instanceof RegExp && typeof string === "string") {
     const m = new RegExp(arg.source, arg.flags.replace(/[gyd]/g, "") + "d").exec(string);
     const capture = arg2 ?? 0;
@@ -52,12 +48,22 @@ export function sliceBang(
     if (text == null || span == null) return [null, string];
     return [text, string.slice(0, span[0]) + string.slice(span[1])];
   }
+  if (args.length === 1 && typeof arg === "string" && typeof string === "string") {
+    const index = string.indexOf(arg);
+    if (index === -1) return [null, string];
+    return [arg, string.slice(0, index) + string.slice(index + arg.length)];
+  }
   const indx = arg as number | Range<number | null>;
   const chars = typeof string === "string" ? [...string] : [];
   const n = typeof string === "string" ? chars.length : string.length;
   let start: number;
   let len: number;
-  if (indx instanceof Range) {
+  if (arg2 !== undefined) {
+    start = num2long(indx);
+    if (start < 0) start += n;
+    len = num2long(arg2);
+    if (start < 0 || start > n || len < 0) return [null, string];
+  } else if (indx instanceof Range) {
     start = indx.begin ?? 0;
     let end = indx.end ?? -1;
     if (start < 0) start += n;
@@ -65,10 +71,6 @@ export function sliceBang(
     if (end < 0) end += n;
     if (indx.excludeEnd && indx.end !== null) end -= 1;
     len = Math.max(end - start + 1, 0);
-  } else if (arg2 !== undefined) {
-    start = indx < 0 ? indx + n : indx;
-    len = arg2 as number;
-    if (start < 0 || start > n || len < 0) return [null, string];
   } else {
     start = indx < 0 ? indx + n : indx;
     if (start < 0 || start >= n) return [null, string];
