@@ -193,16 +193,20 @@ only cost is runner minutes, so there is no saving in moving it to weekly.
 
 ### Measured settings (RFC 0271)
 
-| setting                    | against       | cpu/req | p95    | p99    | anon RSS | decision          |
-| -------------------------- | ------------- | ------- | ------ | ------ | -------- | ----------------- |
-| `cache_size` −2000         | −65536        | −0.35%  | −1.04% | −2.05% | +0.26%   | keep 64 MiB       |
-| `cache_size` −16384        | −65536        | −0.16%  | +2.13% | +2.98% | +0.13%   | keep 64 MiB       |
-| `--max-old-space-size=256` | uncapped      | +3.12%  | +278%  | +12.8% | −8.59%   | keep uncapped     |
-| `--max-old-space-size=384` | uncapped      | +1.82%  | +199%  | +6.38% | −8.01%   | keep uncapped     |
-| `MALLOC_ARENA_MAX=2`       | glibc default | −0.01%  | +0.32% | +0.89% | −5.07%   | set in `start.sh` |
+| setting                               | against       | cpu/req    | p95      | p99     | anon RSS | decision              |
+| ------------------------------------- | ------------- | ---------- | -------- | ------- | -------- | --------------------- |
+| `cache_size` −2000                    | −65536        | −0.35%     | −1.04%   | −2.05%  | +0.26%   | keep 64 MiB           |
+| `cache_size` −16384                   | −65536        | −0.16%     | +2.13%   | +2.98%  | +0.13%   | keep 64 MiB           |
+| `--max-old-space-size=256`            | uncapped      | +3.12%     | +278%    | +12.8%  | −8.59%   | keep uncapped         |
+| `--max-old-space-size=384`            | uncapped      | +1.82%     | +199%    | +6.38%  | −8.01%   | keep uncapped         |
+| `--max-semi-space-size=16` (2 passes) | 32            | +0.6/+1.0% | −16/+11% | +2/+25% | −9.0%    | not set: p99 unstable |
+| `--max-semi-space-size=64` (2 passes) | 32            | −1.7/−1.2% | +34/+2%  | −4/−29% | +21%     | not set: +20% memory  |
+| `--optimize-for-size`                 | none          | −0.04%     | −2.13%   | −1.25%  | −1.34%   | no effect             |
+| `--max-heap-size=512`                 | none          | +2.00%     | +149%    | +9.28%  | −8.02%   | fails the CPU gate    |
+| `MALLOC_ARENA_MAX=2`                  | glibc default | −0.01%     | +0.32%   | +0.89%  | −5.07%   | set in `start.sh`     |
 
 The runs used the challenge seed, a 238 MB `feed.db` (60,838 pages of 4 KiB), so the 64 MiB cap is reached. It moves nothing because conduit also sets `mmap_size` to 512 MiB: SQLite reads every page through the memory map, and the page cache holds only what it must copy, so its size is not on the request path.
-Capping old space trades ~25 MB for mark-compacts under load that triple p95.
+Capping old space trades ~25 MB for mark-compacts under load that triple p95. No V8 heap flag gives back memory without costing tail latency, so the lever for `conduit-worker-old-space-garbage-headroom` is fewer bytes allocated per request, not a heap setting; that story stays open.
 Limiting glibc to two malloc arenas returns ~17 MB of anonymous memory at no
 measured cost.
 
