@@ -1,0 +1,11 @@
+<figure class="attachment attachment--preview attachment--video">
+  <%= tag().video({ controls: true, width: remoteVideo.width, height: remoteVideo.height }, () => { %>
+    <%= tag().source({ src: remoteVideo.url, type: remoteVideo.contentType }) %>
+  <% }) %>
+  <% const caption = tryCall(remoteVideo, "caption"); %>
+  <% if (caption != null && caption !== false) { %>
+    <figcaption class="attachment__caption">
+      <%= caption %>
+    </figcaption>
+  <% } %>
+</figure>
