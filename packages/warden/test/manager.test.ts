@@ -183,12 +183,6 @@ describe("Warden::Manager", () => {
     const RAS = Strategies;
     let app: Builder;
 
-    function addFoobar(authenticateBang: (this: Base) => unknown): void {
-      RAS.add("foobar", null, function () {
-        rbModDefineMethod(this, "authenticateBang", authenticateBang);
-      });
-    }
-
     beforeEach(() => {
       Strategies.clearBang();
       app = setupRack(null, {}, (env: Env) => {
@@ -199,12 +193,14 @@ describe("Warden::Manager", () => {
 
     describe("redirecting", () => {
       it("should redirect with a message", async () => {
-        addFoobar(function () {
-          return this.redirectBang(
-            "/foo/bar",
-            { foo: "bar" },
-            { message: "custom redirection message" },
-          );
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.redirectBang(
+              "/foo/bar",
+              { foo: "bar" },
+              { message: "custom redirection message" },
+            );
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(302);
@@ -213,8 +209,10 @@ describe("Warden::Manager", () => {
       });
 
       it("should redirect with a default message", async () => {
-        addFoobar(function () {
-          return this.redirectBang("/foo/bar", { foo: "bar" });
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.redirectBang("/foo/bar", { foo: "bar" });
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(302);
@@ -223,16 +221,20 @@ describe("Warden::Manager", () => {
       });
 
       it("should redirect with a permanent redirect", async () => {
-        addFoobar(function () {
-          return this.redirectBang("/foo/bar", {}, { permanent: true });
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.redirectBang("/foo/bar", {}, { permanent: true });
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(301);
       });
 
       it("should redirect with a content type", async () => {
-        addFoobar(function () {
-          return this.redirectBang("/foo/bar", { foo: "bar" }, { contentType: "text/xml" });
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.redirectBang("/foo/bar", { foo: "bar" }, { contentType: "text/xml" });
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(302);
@@ -241,8 +243,10 @@ describe("Warden::Manager", () => {
       });
 
       it("should redirect with a default content type", async () => {
-        addFoobar(function () {
-          return this.redirectBang("/foo/bar", { foo: "bar" });
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.redirectBang("/foo/bar", { foo: "bar" });
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(302);
@@ -253,8 +257,10 @@ describe("Warden::Manager", () => {
 
     describe("failing", () => {
       it("should fail according to the failure app", async () => {
-        addFoobar(function () {
-          return this.failBang();
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.failBang();
+          });
         });
         const env = envWithParams();
         const result = (await app.call(env)) as unknown[];
@@ -292,12 +298,14 @@ describe("Warden::Manager", () => {
 
     describe("custom rack response", () => {
       it("should return a custom rack response", async () => {
-        addFoobar(function () {
-          return this.customBang([
-            523,
-            { "Content-Type": "text/plain", "Custom-Header": "foo" },
-            ["Custom Stuff"],
-          ]);
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.customBang([
+              523,
+              { "Content-Type": "text/plain", "Custom-Header": "foo" },
+              ["Custom Stuff"],
+            ]);
+          });
         });
         const result = (await app.call(envWithParams())) as [number, Env, unknown];
         expect(result[0]).toBe(523);
@@ -308,8 +316,10 @@ describe("Warden::Manager", () => {
 
     describe("app returns Rack::Response", () => {
       it("should return it", async () => {
-        addFoobar(function () {
-          return this.customBang(new Response(["body"], 201, { "Content-Type": "text/plain" }));
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.customBang(new Response(["body"], 201, { "Content-Type": "text/plain" }));
+          });
         });
         const result = (await app.call(envWithParams())) as Response;
         expect(result.status).toBe(201);
@@ -320,8 +330,10 @@ describe("Warden::Manager", () => {
 
     describe("success", () => {
       it("should pass through to the application when there is success", async () => {
-        addFoobar(function () {
-          return this.successBang("A User");
+        RAS.add("foobar", null, function () {
+          rbModDefineMethod(this, "authenticateBang", function (this: Base) {
+            return this.successBang("A User");
+          });
         });
         const env = envWithParams();
         const result = (await app.call(env)) as unknown[];
