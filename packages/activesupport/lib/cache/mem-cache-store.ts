@@ -305,6 +305,9 @@ export class MemCacheStore extends Store implements CacheStore {
           error instanceof Error &&
           (((error.constructor === Error || error instanceof AggregateError) &&
             (/^(MemJS |No servers available$|socket timed out )/.test(error.message) ||
+              /^(pool is draining and cannot accept work|max waitingClients count exceeded|Resource not currently part of this pool)$/.test(
+                error.message,
+              ) ||
               /^E[A-Z]+$/.test(String((error as { code?: unknown }).code)))) ||
             error.name === "TimeoutError")
         )

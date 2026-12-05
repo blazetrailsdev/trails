@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MockRequest } from "@blazetrails/rack";
 import { ActionController, RouteSet } from "@blazetrails/actionpack";
 import { LazyRouteSet } from "../../lib/engine/lazy-route-set.js";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "../../lib/trails.js";
 
 class StubController extends ActionController.Base {
@@ -110,6 +111,7 @@ describe("Engine", () => {
         routes.draw(function () {
           this.root({ to: () => [200, {}, []] });
           this.resources("products");
+          this.resolve("Comment", () => "https://example.org");
         });
         return true;
       });
@@ -138,6 +140,20 @@ describe("Engine", () => {
       assertNotOperator("rootPath", "in", appUrlHelpers);
       const response = await routes.call(MockRequest.envFor("/"));
       expect(response[0]).toBe(200);
+    });
+
+    it("app lazily loads routes when polymorphic_url is called", () => {
+      class Comment {}
+      constSet(TopLevel, "Comment", Comment);
+      onTestFinished(() => {
+        rbModRemoveConst(TopLevel, "Comment");
+      });
+      loadRoutesLazily();
+      const appUrlHelpers = routes.urlHelpers() as unknown as {
+        polymorphicUrl(record: object): string;
+      };
+
+      expect(appUrlHelpers.polymorphicUrl(new Comment())).toMatch("https://example.org");
     });
 
     it("app lazily loads routes when url_for is used", () => {
