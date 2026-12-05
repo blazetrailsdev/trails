@@ -7,15 +7,13 @@ import { stringValue } from "./string/support.js";
  * @noRailsEquivalent PERMANENT — `Regexp.escape` is Ruby CORE, implemented in
  * C, and JS has no `RegExp.escape`, so the ports that need it cannot call it.
  *
- * Escapes what a JS `RegExp` gives meaning to, which is a SUBSET of what MRI
- * escapes: MRI also escapes `-`, `#` and space, and `\-` / `\#` / `\ `
- * are invalid identity escapes under a `u`-flagged JS pattern
- * (`new RegExp("a\\-b", "u")` throws), which `ParameterFilter#precompileFilters`
- * builds. All three are literal outside a character class in JS, so the subset
- * matches the same strings MRI's output does.
+ * Answers MRI's text (`rb_reg_quote`, `vendor/ruby/v3.3.11/re.c:4029`), `-`,
+ * `#` and space included. `\-`, `\#` and `\ ` are invalid identity escapes
+ * under a `u`- or `v`-flagged JS pattern, so a caller that compiles the result
+ * under one drops those three backslashes where it builds that pattern.
  */
 export function regexpEscape(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\\t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
+  return string.replace(/[.*+?^${}()|[\]\\\-# \t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
 }
 
 const CONTROL_ESCAPES: Record<string, string> = {

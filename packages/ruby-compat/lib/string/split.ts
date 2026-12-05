@@ -19,7 +19,10 @@ export function stringSplit(
     string = string.replace(/^\s+/, "");
     pattern = /\s+/;
   }
-  const source = typeof pattern === "string" ? regexpEscape(pattern) : pattern.source;
+  const source =
+    typeof pattern === "string"
+      ? regexpEscape(pattern).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))
+      : pattern.source;
   const flags = typeof pattern === "string" ? "" : pattern.flags.replace(/[gyu]/g, "");
   const re = new RegExp(source, `${flags}gu`);
   const result: string[] = [];

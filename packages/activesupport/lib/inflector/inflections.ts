@@ -38,7 +38,10 @@ export class Uncountables extends Array<string> {
   }
 
   private toRegex(string: string): RegExp {
-    return new RegExp(`(?<![\\p{L}\\p{N}_])${regexpEscape(string)}$`, "iu");
+    return new RegExp(
+      `(?<![\\p{L}\\p{N}_])${regexpEscape(string).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}$`,
+      "iu",
+    );
   }
 }
 

@@ -663,7 +663,10 @@ export abstract class Store {
       } else {
         source = `.*${source.slice(0, source.length)}`;
       }
-      return new RegExp(`^${regexpEscape(prefix)}:${source}`, pattern.flags);
+      return new RegExp(
+        `^${regexpEscape(prefix).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}:${source}`,
+        pattern.flags,
+      );
     } else {
       return pattern;
     }

@@ -1,3 +1,4 @@
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import type {} from "@blazetrails/vitest-matchers";
 import { Logger, StringIO, setEnv, Dir } from "@blazetrails/ruby-compat";
 import { Error, TimeoutError } from "../lib/mini-magick.js";
@@ -64,11 +65,11 @@ describe("MiniMagick::Shell", () => {
   describe("#execute", () => {
     it("executes the command in the shell", async () => {
       let [stdout, stderr, status] = await subject.execute(["identify", imagePath("gif")]);
-      expect(stdout).toMatch("GIF");
+      expect(forceEncoding(stdout, "UTF-8")).toMatch("GIF");
       expect(stderr).toEqual("");
       expect(status).toEqual(0);
       [stdout, stderr, status] = await subject.execute(["identify", "foo"]);
-      expect(stdout).toEqual("");
+      expect(forceEncoding(stdout, "UTF-8")).toEqual("");
       expect(stderr).toMatch("unable to open image");
       expect(status).toEqual(1);
     });
@@ -89,13 +90,13 @@ describe("MiniMagick::Shell", () => {
 
     it("doesn't break on spaces", async () => {
       const [stdout] = await subject.execute(["identify", "-format", "%w %h", imagePath()]);
-      expect(stdout).toMatch(/\d+ \d+/);
+      expect(forceEncoding(stdout, "UTF-8")).toMatch(/\d+ \d+/);
     });
 
     it("executes the command with the environment variables from MiniMagick.cli_env", async () => {
       vi.spyOn(MiniMagick, "cliEnv", "get").mockReturnValue({ MY_ENV: "my value" });
       const [stdout] = await subject.execute(["echo $MY_ENV"]);
-      expect(stdout).toMatch("my value");
+      expect(forceEncoding(stdout, "UTF-8")).toMatch("my value");
     });
 
     it("executes the command with only the environment variables from MiniMagick.cli_env (plus some required env) when MiniMagick.restricted_env is true", async () => {
@@ -105,7 +106,9 @@ describe("MiniMagick::Shell", () => {
       const [stdout] = await subject.execute([
         'echo "SOMETHING_SECRET=$SOMETHING_SECRET HOME=$HOME PATH=$PATH"',
       ]);
-      expect(stdout).toEqual(`SOMETHING_SECRET= HOME=${Dir.home()} PATH=/usr/bin\n`);
+      expect(forceEncoding(stdout, "UTF-8")).toEqual(
+        `SOMETHING_SECRET= HOME=${Dir.home()} PATH=/usr/bin\n`,
+      );
     });
 
     afterEach(() => {
@@ -116,13 +119,13 @@ describe("MiniMagick::Shell", () => {
       vi.spyOn(MiniMagick, "timeout", "get").mockReturnValue(1);
       vi.spyOn(MiniMagick, "cliEnv", "get").mockReturnValue({ MAGICK_TIME_LIMIT: "override" });
       const [stdout] = await subject.execute(["echo $MAGICK_TIME_LIMIT"]);
-      expect(stdout).toMatch("1");
+      expect(forceEncoding(stdout, "UTF-8")).toMatch("1");
     });
 
     it("allows setting MAGICK_TIME_LIMIT via MiniMagick.cli_env", async () => {
       vi.spyOn(MiniMagick, "cliEnv", "get").mockReturnValue({ MAGICK_TIME_LIMIT: "1" });
       const [stdout] = await subject.execute(["echo $MAGICK_TIME_LIMIT"]);
-      expect(stdout).toMatch("1");
+      expect(forceEncoding(stdout, "UTF-8")).toMatch("1");
     });
   });
 });

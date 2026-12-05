@@ -35,7 +35,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscape(String(filter))})`,
+          source: `(?i:${regexpEscape(String(filter)).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))})`,
           unicode: false,
           unicodeSets: false,
         });
