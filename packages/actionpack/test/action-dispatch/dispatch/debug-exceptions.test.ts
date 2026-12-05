@@ -23,7 +23,7 @@ import {
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
 import { File } from "@blazetrails/ruby-compat/file";
-import { block } from "@blazetrails/ruby-compat/hash";
+import { block, hashAref } from "@blazetrails/ruby-compat/hash";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -1124,7 +1124,7 @@ describe("DebugExceptions", () => {
     const mw = new DebugExceptions(errorApp, null, "api");
     const [status, headers, raw] = await mw.call(env({ HTTP_ACCEPT: "application/json" }));
     expect(status).toBe(500);
-    expect(headers["content-type"]).toContain("application/json");
+    expect(hashAref(headers, "content-type")).toContain("application/json");
     const text = [...(raw as Iterable<string>)].join("");
     const json = JSON.parse(text);
     expect(json.exception).toBeDefined();

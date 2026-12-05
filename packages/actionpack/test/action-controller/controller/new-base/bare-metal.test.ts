@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
 import {
   assert,
@@ -62,7 +63,7 @@ describe("BareTest", () => {
     }
 
     assertKindOf(Object, headers, "Headers must be a Hash");
-    assert(headers["content-type"], "Content-Type must exist");
+    assert(hashAref(headers, "content-type"), "Content-Type must exist");
 
     assertEqual("Hello world", string);
   });
@@ -85,7 +86,10 @@ describe("BareTest", () => {
     assertPredicate(controller, (c) => c.performed);
     assertEqual(true, controller.responseBody);
     assertEqual(200, (controller.response as unknown as RackTriplet)[0]);
-    assertEqual("text/html", (controller.response as unknown as RackTriplet)[1]["content-type"]);
+    assertEqual(
+      "text/html",
+      hashAref((controller.response as unknown as RackTriplet)[1], "content-type"),
+    );
   });
 
   it("can assign response object as part of the controller execution", () => {
@@ -208,8 +212,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :switching_protocols (101) does not return a content-type header", async () => {
@@ -220,8 +224,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :processing (102) does not return a content-type header", async () => {
@@ -232,8 +236,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :early_hints (103) does not return a content-type header", async () => {
@@ -244,8 +248,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :no_content (204) does not return a content-type header", async () => {
@@ -256,8 +260,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :reset_content (205) does not return a content-type header", async () => {
@@ -268,8 +272,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :not_modified (304) does not return a content-type header", async () => {
@@ -280,8 +284,8 @@ describe("HeadTest", () => {
         MockRequest.envFor("/"),
       ) as Promise<RackTriplet>)
     )[1];
-    assertNil(headers["content-type"]);
-    assertNil(headers["content-length"]);
+    assertNil(hashAref(headers, "content-type"));
+    assertNil(hashAref(headers, "content-length"));
   });
 
   it("head :no_content (204) does not return any content", async () => {

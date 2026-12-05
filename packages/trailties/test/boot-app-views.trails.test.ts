@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { RackResponse } from "@blazetrails/rack";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ describe("a generated app renders its own views", () => {
     }) as Promise<RackResponse>);
     const html = [...(body as Iterable<string>)].join("");
     expect(status).toBe(200);
-    expect(headers["content-type"]).toMatch(/text\/html/);
+    expect(hashAref(headers, "content-type")).toMatch(/text\/html/);
     expect(html).toContain("<h1>Posts</h1>");
     expect(html).toContain("<p>Hello from TSE</p>");
     expect(html).toContain("<!DOCTYPE html>");

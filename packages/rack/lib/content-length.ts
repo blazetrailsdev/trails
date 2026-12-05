@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -19,8 +20,8 @@ export class ContentLength {
 
     if (
       !Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status) &&
-      !headers[CONTENT_LENGTH] &&
-      !headers[TRANSFER_ENCODING] &&
+      !hashAref(headers, CONTENT_LENGTH) &&
+      !hashAref(headers, TRANSFER_ENCODING) &&
       rbObjRespondTo(body, "toAry")
     ) {
       response[2] = body = rbCheckArrayType(body) as Array<string | Uint8Array>;
@@ -28,7 +29,7 @@ export class ContentLength {
         (sum: number, chunk: string | Uint8Array) => sum + Buffer.byteLength(chunk),
         0,
       );
-      headers[CONTENT_LENGTH] = String(totalSize);
+      hashAset(headers, CONTENT_LENGTH, String(totalSize));
     }
 
     return response;

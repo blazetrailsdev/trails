@@ -157,6 +157,15 @@ export class Headers extends Hash<string, string> {
     return this.hasKey(key);
   }
 
+  override isKey(key: string): boolean {
+    return this.hasKey(key);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  override has(key: string): boolean {
+    return this.hasKey(key);
+  }
+
   isMember(key: string): boolean {
     return this.hasKey(key);
   }

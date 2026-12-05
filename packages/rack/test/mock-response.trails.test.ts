@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { it, expect } from "vitest";
 import { ContentLength } from "../lib/content-length.js";
 import { MockResponse } from "../lib/mock-response.js";
@@ -13,5 +14,5 @@ it("appends a byte chunk to the body one character per byte", () => {
 it("Rack::ContentLength counts a byte chunk by its bytes", async () => {
   const app = new ContentLength(async () => [200, {}, [bytes, "—"]]);
 
-  expect((await app.call({}))[1]["content-length"]).toBe("8");
+  expect(hashAref((await app.call({}))[1], "content-length")).toBe("8");
 });
