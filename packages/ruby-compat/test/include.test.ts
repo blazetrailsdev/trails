@@ -3414,7 +3414,11 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
       this.written = v;
     });
-    expect(Object.hasOwn(Klass.prototype, "title=")).toBe(true);
+    const k = new Klass() as Klass & { title: unknown; "title="(v: unknown): void };
+    k["title="]("x");
+    expect(k.written).toBe("x");
+    k.title = "y";
+    expect(k.written).toBe("y");
   });
 
   it("writes attr_reader and attr_writer through to an existing includer", () => {

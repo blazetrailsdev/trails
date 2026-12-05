@@ -363,6 +363,12 @@ export function rbModDefineMethod(
     for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
       if (typeof fn === "function") writeThroughCopies.set(fn as object, mod);
     }
+    if (mid.endsWith("=") && typeof descriptor.value === "function") {
+      const reader = Object.getOwnPropertyDescriptor(proto, mid.slice(0, -1));
+      if (reader?.set !== undefined && writeThroughCopies.has(reader.set)) {
+        seats[mid.slice(0, -1)] = { ...reader, set: descriptor.value as (v: unknown) => void };
+      }
+    }
     const above = Object.getPrototypeOf(proto) as object;
     rbSeatSuper(above, mid, method, seats);
     rbSeatSuper(above, mid, descriptor.get, seats, "get");
