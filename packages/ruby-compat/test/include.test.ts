@@ -3505,6 +3505,15 @@ describe("include() of a reopenable module", () => {
     expect(new Klass().title).toBe("own");
   });
 
+  it("keeps a class's non-configurable own getter over a later reopened accessor", () => {
+    const mod = reopened();
+    class Klass {}
+    Object.defineProperty(Klass.prototype, "title", { get: () => "own", configurable: false });
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect((new Klass() as { title?: unknown }).title).toBe("own");
+  });
+
   it("decides each accessor half by include order", () => {
     const a = reopened();
     const c = reopened();
