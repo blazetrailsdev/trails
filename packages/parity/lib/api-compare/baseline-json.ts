@@ -74,6 +74,69 @@ export function packageRegisterDirs(register: string, root: string = ROOT_DIR): 
 }
 
 /**
+ * The `<gate>-mark.json` in each package's register directory, one per distinct
+ * directory, plus the root `parity/` one for a bucket no package ports.
+ */
+function packageMarkFiles(gate: string, root: string): string[] {
+  return [...packageRegisterDirs("", root), path.join(root, "parity")].map((dir) =>
+    path.join(dir, `${gate}-mark.json`),
+  );
+}
+
+/** Gate `gate`'s mark: every package's `<gate>-mark.json`, merged, keys sorted. */
+export async function readPackageMarks<V>(
+  gate: string,
+  root: string = ROOT_DIR,
+): Promise<Record<string, V>> {
+  const merged: Record<string, V> = {};
+  for (const file of packageMarkFiles(gate, root)) {
+    let text: string;
+    try {
+      text = await fs.readFile(file, "utf-8");
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw e;
+    }
+    Object.assign(merged, JSON.parse(text) as Record<string, V>);
+  }
+  return Object.fromEntries(
+    Object.keys(merged)
+      .sort()
+      .map((key) => [key, merged[key]]),
+  );
+}
+
+/**
+ * Writes gate `gate`'s mark back into each package's `<gate>-mark.json`, a key
+ * no package ports into the root `parity/` one, and removes a file left with no
+ * key. The caller's only-shrink check runs before it.
+ */
+export async function writePackageMarks<V>(
+  gate: string,
+  marks: Record<string, V>,
+  root: string = ROOT_DIR,
+): Promise<void> {
+  const byFile = new Map<string, Record<string, V>>();
+  for (const key of Object.keys(marks).sort()) {
+    const pkg =
+      parityConfig.packages.find((p) => p.name === key) ??
+      parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+    const dir = pkg === undefined ? "parity" : packageRegisterDir(pkg);
+    const file = path.join(root, dir, `${gate}-mark.json`);
+    byFile.set(file, { ...byFile.get(file), [key]: marks[key] });
+  }
+  for (const file of packageMarkFiles(gate, root)) {
+    const rows = byFile.get(file);
+    if (rows === undefined) {
+      await fs.rm(file, { force: true });
+      continue;
+    }
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, serializeBaseline(rows));
+  }
+}
+
+/**
  * Every *.json shard under each register directory, with its path relative to
  * the directory that holds it: the `<package>/<tsFile .ts→.json>` key a split
  * register is read and written by.

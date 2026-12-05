@@ -30,7 +30,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 import { compareArms, staleArmReceipts, type SkeletonArtifact } from "./report-arms.js";
 import { TAG as INVENTED_ARM_TAG } from "./invented-arm-tags.js";
@@ -38,7 +38,7 @@ import { staleMarkFailure } from "./param-name-mark.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 import {
   GATED_TOKEN,
-  MARK_PATH,
+  MARK_GATE,
   exceedances,
   loadMarks,
   measure,
@@ -130,7 +130,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     await writeMarks(tightened(marks, measured));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, MARK_PATH)}: narrowed ${stale.length} dimension(s).`,
+      `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} dimension(s).`,
     );
     return 0;
   }

@@ -1,0 +1,14 @@
+{
+  "abstractcontroller": {
+    "total": 0,
+    "byFile": {}
+  },
+  "actioncontroller": {
+    "total": 0,
+    "byFile": {}
+  },
+  "actiondispatch": {
+    "total": 0,
+    "byFile": {}
+  }
+}

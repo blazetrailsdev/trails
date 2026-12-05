@@ -2613,14 +2613,14 @@ jobs:
         # 95% CI 4.1%-19.1%, entirely under this RFC's pre-committed 1/3
         # tripwire). The whole population cannot gate at 75% non-real, and
         # neither can `if`, which IS the population at 1,891 of 2,141 rows.
-        # Only-shrink over packages/parity/lib/api-compare/arm-throw-mark.json: the fix is
+        # Only-shrink over packages/<pkg>/parity/arm-throw-mark.json: the fix is
         # to raise what Rails raises, never to raise the mark. Converged one?
         # `pnpm parity:api:arms:throws:tighten`; there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-arm-throws.ts
       - name: Extra-surface ratchet
         # RFC 0117. Gates extra surface — public TS names in a Rails-matched
         # file with no Ruby counterpart — against the committed marks in
-        # packages/parity/lib/api-compare/extra-surface-mark.json. Only-shrink for every
+        # packages/<pkg>/parity/extra-surface-mark.json. Only-shrink for every
         # gated package: fails on any increase in `novel` or `total`, reports a
         # mark left above the current measurement, and never raises one.
         # Converged surface? Narrow the mark with
@@ -2641,7 +2641,7 @@ jobs:
         # RFC 0126. Gates arel's param-name row count (a matched pair whose
         # signatures line up positionally but whose parameters are spelled
         # differently from Rails') against the committed marks in
-        # packages/parity/lib/api-compare/param-name-mark.json. Only-shrink: fails on any
+        # packages/<pkg>/parity/param-name-mark.json. Only-shrink: fails on any
         # increase in the package total or in one Ruby file, reports a mark left
         # above the current measurement, and never raises one. Converged a
         # rename? Narrow the mark with `pnpm parity:api:params:tighten` — there
@@ -2653,13 +2653,13 @@ jobs:
         # RFC 0156. A Ruby method taking a block (`&blk`, `yield`,
         # `block_given?`) paired with a TS signature with no function-typed
         # parameter, counted per package and Ruby file against
-        # packages/parity/lib/api-compare/block-param-mark.json. Only-shrink; narrow with
+        # packages/<pkg>/parity/block-param-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:blocks:tighten` — there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-block-params.ts
       - name: Predicate-kind ratchet
         # RFC 0156. A Ruby predicate `foo?` credited only through a TS `foo`
         # whose type cannot hold a boolean, counted per package against
-        # packages/parity/lib/api-compare/predicate-kind-mark.json. Only-shrink; narrow with
+        # packages/<pkg>/parity/predicate-kind-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:predicates:tighten` — there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-predicate-kinds.ts
       - name: Returns-block ratchet
@@ -2667,7 +2667,7 @@ jobs:
       - name: Exports ratchet
         # RFC 0260. A top-level TS name in a Rails-matched file that no
         # package.json `exports` entry reaches, counted per package against
-        # packages/parity/lib/api-compare/unexported-mark.json. Only-shrink; narrow with
+        # packages/<pkg>/parity/unexported-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:exports --tighten` — there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-unexported.ts
       - name: Inlined-from staleness gate
@@ -2699,7 +2699,7 @@ jobs:
         # same-named candidates, none sharing a leading path segment with the
         # child, is followed to NOTHING — so a Ruby method trails answers
         # through that parent reads as missing. Only-shrink over
-        # packages/parity/lib/api-compare/ambiguous-parent-mark.json: the fix is to record
+        # packages/<pkg>/parity/ambiguous-parent-mark.json: the fix is to record
         # the edge's declaring file in extract-ts-api.ts, never to raise the
         # mark. Converged one? `pnpm parity:api:parents:tighten`; no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-ambiguous-parents.ts

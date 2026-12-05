@@ -39,7 +39,7 @@ import {
   packageSrcDir,
   ROOT_DIR as API_ROOT_DIR,
 } from "./api-compare/config.js";
-import { packageRegisterDirs } from "./api-compare/baseline-json.js";
+import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-json.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
@@ -516,10 +516,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
       baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
     }
   }
-  const extraMark =
-    (await readJson<Record<string, { novel: number; total: number }>>(
-      path.join(apiDir, "extra-surface-mark.json"),
-    )) ?? {};
+  const extraMark = await readPackageMarks<{ novel: number; total: number }>("extra-surface", root);
   const comparison = await readJson<ApiComparison>(path.join(apiDir, "output/api-comparison.json"));
   const testComparison = await readJson<TestComparison>(
     path.join(root, "packages/parity/lib/test-compare/output/convention-comparison.json"),

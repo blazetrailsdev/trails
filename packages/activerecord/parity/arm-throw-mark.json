@@ -1,0 +1,10 @@
+{
+  "activerecord": {
+    "total": 0,
+    "byFile": {}
+  },
+  "activerecord-test-support": {
+    "total": 0,
+    "byFile": {}
+  }
+}

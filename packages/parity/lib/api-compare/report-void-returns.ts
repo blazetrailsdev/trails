@@ -40,15 +40,15 @@
  *
  * Run `pnpm parity:api --calls` first so output/call-skeletons.json is fresh.
  */
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import * as path from "path";
 import { execFile } from "child_process";
-import { readFile, writeFile } from "fs/promises";
+import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { testPathsManifest } from "../../../../vendor/sources.js";
 import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
-import { serializeBaseline } from "./baseline-json.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
@@ -178,7 +178,8 @@ export function blockReturnRows(
 
 export type PackageCounts = Record<string, number>;
 
-export const RETURNS_BLOCK_MARK_PATH = path.join(SCRIPT_DIR, "returns-block-mark.json");
+/** The gate key of each package's `returns-block-mark.json`. */
+export const RETURNS_BLOCK_MARK_GATE = "returns-block";
 
 export function blockReturnCounts(
   rows: readonly SkeletonRow[],
@@ -196,7 +197,7 @@ async function gate(
   scope: string | null,
 ): Promise<number> {
   const current = blockReturnCounts(rows, scope === null ? packages : [scope]);
-  const committed = JSON.parse(await readFile(RETURNS_BLOCK_MARK_PATH, "utf8")) as PackageCounts;
+  const committed = await readPackageMarks<number>(RETURNS_BLOCK_MARK_GATE);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
@@ -205,7 +206,7 @@ async function gate(
       console.error("returns-block gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writeFile(RETURNS_BLOCK_MARK_PATH, serializeBaseline(tightened(marks, current)));
+    await writePackageMarks(RETURNS_BLOCK_MARK_GATE, tightened(marks, current));
     console.log(`returns-block gate: narrowed ${stale.length} package(s).`);
     return 0;
   }
