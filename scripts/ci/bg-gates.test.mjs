@@ -110,10 +110,6 @@ describe("start / wait / summary", () => {
   });
 });
 
-// The `other` project's globalSetup rebuilds the precompiled-views fixtures
-// with an `rm -rf` (packages/trails-tsc/lib/build-views.ts), so two vitest runs
-// at once delete each other's output. Every pair of vitest gates in one spec
-// must be ordered by `after` edges.
 describe("ci.yml's bg-gates specs", () => {
   const ciYml = readFileSync(
     path.join(path.dirname(fileURLToPath(import.meta.url)), "../../.github/workflows/ci.yml"),
