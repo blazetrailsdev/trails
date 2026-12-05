@@ -173,7 +173,7 @@ export class Range<T = unknown> {
           "cannot get the maximum of beginless range with custom comparison method",
         );
       }
-      // boundary: Date endpoints, `Enumerable#max` over `each`
+      // boundary: Date endpoints, as above
       return new Date((e as Date).getTime() - 1) as T;
     } else {
       const c = b === null ? -1 : rbCmpint(cmp(b, e), b, e);
