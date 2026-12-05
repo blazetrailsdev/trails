@@ -21,6 +21,8 @@ import rule, {
   isManifestAvailable,
   repoRel,
 } from "../packages/parity/eslint/rails-test-name-parity.mjs";
+import { configureParityPlugin } from "@blazetrails/parity/eslint";
+import parityConfig from "../parity.config.js";
 import { readFile } from "fs/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +48,7 @@ async function currentMarks(): Promise<Record<string, number>> {
 
 async function main(args: string[]) {
   const seed = args.includes("--seed");
+  configureParityPlugin(parityConfig, ROOT);
   if (!isManifestAvailable()) {
     console.error(
       "packages/parity/eslint/rails-test-names.json has no data — run packages/parity/lib/test-compare/extract-ruby-tests.rb " +

@@ -251,3 +251,6 @@ export class Request {
 }
 
 WebPushSeat.Request = Request;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Request, null, "WebPush::Request"]]);

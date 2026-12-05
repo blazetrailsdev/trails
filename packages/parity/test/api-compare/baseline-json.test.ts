@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import {
   type BodyPin,
   comparePinKeys,
@@ -13,9 +12,13 @@ import { type LedgerRow, LEDGER_DIR, serializeLedger } from "../../lib/api-compa
 import {
   findEmptyBaselines,
   findNonCanonicalBaselines,
+  listRegisterFiles,
+  readPackageMarks,
+  writePackageMarks,
   reportNonCanonicalBaselines,
   serializeBaseline,
 } from "../../lib/api-compare/baseline-json.js";
+import { BASELINE_DIRS, MARK_DIRS } from "../../lib/api-compare/lint-call-mismatches.js";
 
 describe("serializeBaseline", () => {
   const entry = { reason: "Converged (RFC 0032) \u2014 no include? call exists to match." };
@@ -123,25 +126,11 @@ describe("reportNonCanonicalBaselines", () => {
 // The gate arm above only runs where a compare artifact exists; this keeps the
 // committed baselines honest in any plain `vitest` run.
 describe("committed api-compare baselines", () => {
-  const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-  async function jsonFilesUnder(dir: string): Promise<string[]> {
-    const out: string[] = [];
-    for (const d of await fs.readdir(dir, { withFileTypes: true })) {
-      const full = path.join(dir, d.name);
-      if (d.isDirectory()) out.push(...(await jsonFilesUnder(full)));
-      else if (d.name.endsWith(".json")) out.push(full);
-    }
-    return out;
-  }
-
   it("are all written in canonical form", async () => {
     const files = [
-      ...(await jsonFilesUnder(path.join(HERE, "../../lib/api-compare/call-mismatches-exclude"))),
-      ...(await jsonFilesUnder(
-        path.join(HERE, "../../lib/api-compare/call-mismatches-unreviewed"),
-      )),
-    ];
+      ...(await listRegisterFiles(BASELINE_DIRS)),
+      ...(await listRegisterFiles(MARK_DIRS)),
+    ].map((f) => f.file);
     expect(await findNonCanonicalBaselines(files)).toEqual([]);
   });
 
@@ -172,11 +161,45 @@ describe("committed api-compare baselines", () => {
   // mandatory reseed-drift check report a diff its caller did not cause.
   it("hold no empty shards", async () => {
     const files = [
-      ...(await jsonFilesUnder(path.join(HERE, "../../lib/api-compare/call-mismatches-exclude"))),
-      ...(await jsonFilesUnder(
-        path.join(HERE, "../../lib/api-compare/call-mismatches-unreviewed"),
-      )),
-    ];
+      ...(await listRegisterFiles(BASELINE_DIRS)),
+      ...(await listRegisterFiles(MARK_DIRS)),
+    ].map((f) => f.file);
     expect(await findEmptyBaselines(files)).toEqual([]);
+  });
+});
+
+describe("readPackageMarks / writePackageMarks", () => {
+  it("leaves the marks a scoped write does not name", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
+      await writePackageMarks("probe", { rack: 0 }, undefined, root);
+      expect(await readPackageMarks("probe", root)).toEqual({ arel: 2, rack: 0 });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retires a governed key the write no longer holds", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
+      await writePackageMarks("probe", { arel: 1 }, ["arel", "rack"], root);
+      expect(await readPackageMarks("probe", root)).toEqual({ arel: 1 });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws on a mark held outside its package's file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2 }, undefined, root);
+      await fs.mkdir(path.join(root, "packages/rack/parity"), { recursive: true });
+      await fs.writeFile(path.join(root, "packages/rack/parity/probe-mark.json"), '{"arel":3}');
+      await expect(readPackageMarks("probe", root)).rejects.toThrow(/arel/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 });

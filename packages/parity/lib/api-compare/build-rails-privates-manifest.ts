@@ -81,13 +81,12 @@ import * as path from "path";
 import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
-import { libPathsManifest } from "../../../../vendor/sources.js";
 import {
   writeJsonManifest,
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { PACKAGE_DIRS } from "./config.js";
+import { MANIFEST_ROOT, type ManifestRoot } from "./config.js";
 import { railsApiAvailable } from "./require-rails-api.js";
 import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
@@ -97,12 +96,7 @@ import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
 
-const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-private-methods.json");
-
-const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-methods.json");
-
-// The `files` half of OUT, re-emitted as a committed TS module so a runtime
+// The `files` half of `rails-private-methods.json`, re-emitted as a committed TS module so a runtime
 // package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
 // is gitignored and only exists in the one CI job that has Ruby, and a runtime
 // package may not reach it: `node:*` imports and `process.*` are banned under
@@ -111,12 +105,11 @@ const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-
 // bytes with an empty map. `packages/parity/lib/write-json-manifest.ts` stages its
 // temp with a `.json` extension so prettier picks the JSON parser, which is
 // wrong for a `.ts` target; hence the direct spawn below.
-const RUNTIME_MODULE_PATH = path.join(
-  ROOT,
-  "packages/activesupport/test/support/rails-private-methods.generated.ts",
-);
+const RUNTIME_MODULE_FILE =
+  "packages/activesupport/test/support/rails-private-methods.generated.ts";
 
 function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
+  const RUNTIME_MODULE_PATH = path.join(ROOT, RUNTIME_MODULE_FILE);
   const source =
     `const DATA =\n  ${JSON.stringify(JSON.stringify(files))};\n\n` +
     `let parsed: Record<string, readonly string[]> | undefined;\n\n` +
@@ -143,20 +136,21 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
   fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
 }
 
-export function main(argv: string[]): number {
+export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
+  const OUT = path.join(loaded.manifestDir, "rails-private-methods.json");
   // `--check-deprecated` (CI): recompute the deprecation-parity manifest from the
   // vendored Ruby and fail if the committed file has drifted — in particular if
   // it has LOST entries. Runs before anything else because it must not depend on
   // rails-api.json, and it never writes.
   if (argv.includes("--check-deprecated")) {
-    return checkDeprecatedManifest();
+    return checkDeprecatedManifest(loaded);
   }
 
   // Resolved before any manifest is written: without `--allow-missing` this
   // throws, and we would rather abort than half-write the batch below.
   const hasRailsApi = railsApiAvailable({
     scriptName: "build-rails-privates-manifest",
-    railsApiPath: RAILS_API_PATH,
+    railsApiPath: loaded.railsApiPath,
     manifestName: "packages/parity/eslint/rails-private-methods.json",
     ruleName: "rails-private-jsdoc",
     argv,
@@ -171,12 +165,12 @@ export function main(argv: string[]): number {
   // The deprecation-parity manifest scans the vendored Ruby source directly and
   // does NOT depend on rails-api.json, so emit it up front — before the early
   // exit below that fires when rails-api.json is missing.
-  if (scope === null) emitDeprecatedManifest();
+  if (scope === null) emitDeprecatedManifest(loaded);
 
   // The callback-invocation manifest likewise scans the vendored Ruby source
   // directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
   // so emit it here too — before the rails-api.json early exit.
-  if (scope === null) emitCallbackInvocationsManifest();
+  if (scope === null && loaded.root === ROOT) emitCallbackInvocationsManifest(loaded);
 
   if (!hasRailsApi) {
     writeJsonManifest(OUT, {
@@ -211,7 +205,7 @@ export function main(argv: string[]): number {
     classes?: Record<string, RubyEntity>;
     modules?: Record<string, RubyEntity>;
   }
-  const railsApi = JSON.parse(fs.readFileSync(RAILS_API_PATH, "utf8"));
+  const railsApi = JSON.parse(fs.readFileSync(loaded.railsApiPath, "utf8"));
 
   // Build a global entity index keyed by FQN. We need cross-package
   // lookup so includes like `ActiveModel::API` resolve from activerecord
@@ -298,7 +292,7 @@ export function main(argv: string[]): number {
   };
 
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-    const pkgDir = PACKAGE_DIRS[pkg];
+    const pkgDir = loaded.packageDirs[pkg];
     if (!pkgDir) continue;
 
     // For each entity in this package, project its own + ancestor methods
@@ -489,7 +483,7 @@ export function main(argv: string[]): number {
 
   writeJsonManifest(OUT, final);
   flushManifestBatch();
-  if (scope === null) emitRuntimePrivateMethods(final.files);
+  if (scope === null && loaded.root === ROOT) emitRuntimePrivateMethods(final.files);
   const fileCount = Object.keys(final.files).length;
   const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
   console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);
@@ -606,10 +600,10 @@ function walkRubyFiles(dir: string, out: string[]): void {
 // "Rails deprecates nothing here" and would quietly retire the
 // `rails-deprecated-jsdoc` coverage for those methods, so callers write
 // nothing rather than replace the committed file with a partial one.
-function buildDeprecatedManifest(): { files: Record<string, string[]> } | null {
-  const libPaths = libPathsManifest();
+function buildDeprecatedManifest(loaded: ManifestRoot): { files: Record<string, string[]> } | null {
+  const libPaths = loaded.libPaths;
   const files: Record<string, string[]> = {};
-  for (const [pkg, pkgDir] of Object.entries(PACKAGE_DIRS)) {
+  for (const [pkg, pkgDir] of Object.entries(loaded.packageDirs)) {
     const libDir = libPaths[pkg];
     if (!libDir || !fs.existsSync(libDir)) return null;
     const rubyFiles: string[] = [];
@@ -630,8 +624,13 @@ function buildDeprecatedManifest(): { files: Record<string, string[]> } | null {
   return { files: sorted };
 }
 
-function emitDeprecatedManifest(): void {
-  const manifest = buildDeprecatedManifest();
+function deprecatedOut(loaded: ManifestRoot): string {
+  return path.join(loaded.manifestDir, "rails-deprecated-methods.json");
+}
+
+function emitDeprecatedManifest(loaded: ManifestRoot): void {
+  const DEPRECATED_OUT = deprecatedOut(loaded);
+  const manifest = buildDeprecatedManifest(loaded);
   if (!manifest) {
     console.log(`Skipped ${DEPRECATED_OUT} — vendored Ruby incomplete (\`pnpm vendor:fetch\`)`);
     return;
@@ -644,9 +643,10 @@ function emitDeprecatedManifest(): void {
 
 // Compares the committed manifest against a full recompute (see
 // packages/parity/lib/api-compare/deprecated-manifest-diff.ts for the comparison itself).
-function checkDeprecatedManifest(): number {
-  const rel = path.relative(ROOT, DEPRECATED_OUT);
-  const expected = buildDeprecatedManifest();
+function checkDeprecatedManifest(loaded: ManifestRoot): number {
+  const DEPRECATED_OUT = deprecatedOut(loaded);
+  const rel = path.relative(loaded.root, DEPRECATED_OUT);
+  const expected = buildDeprecatedManifest(loaded);
   if (!expected) {
     console.error(`Cannot verify ${rel}: vendored Ruby is incomplete. Run \`pnpm vendor:fetch\`.`);
     return 1;
@@ -732,12 +732,12 @@ function callbackTsNames(rubyMethod: string): string[] {
   return [];
 }
 
-function emitCallbackInvocationsManifest(): void {
-  const CALLBACK_OUT = path.join(ROOT, "packages/parity/eslint/rails-callback-invocations.json");
-  const libPaths = libPathsManifest();
+function emitCallbackInvocationsManifest(loaded: ManifestRoot): void {
+  const CALLBACK_OUT = path.join(loaded.manifestDir, "rails-callback-invocations.json");
+  const libPaths = loaded.libPaths;
   // Scoped to ActiveRecord (the ESLint rule scopes to packages/activerecord/lib).
   const libDir = libPaths.activerecord;
-  const pkgDir = PACKAGE_DIRS.activerecord;
+  const pkgDir = loaded.packageDirs.activerecord;
   // Keys are file-qualified `<repo-rel-ts-path>#<tsName>` so a requirement
   // sourced from one Rails class only lands on the ported method whose Rails
   // source fires `_run_<event>_callbacks`, not on same-named methods elsewhere.

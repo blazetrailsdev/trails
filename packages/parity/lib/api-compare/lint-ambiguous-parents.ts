@@ -15,17 +15,18 @@
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { serializeBaseline } from "./baseline-json.js";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { staleMarkFailure } from "./param-name-mark.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 
 export const description = "gate the ambiguous-parent ratchet (--tighten narrows the marks)";
 
-export const MARK_PATH = path.join(SCRIPT_DIR, "ambiguous-parent-mark.json");
+/** The gate key of each package's `ambiguous-parent-mark.json`. */
+export const MARK_GATE = "ambiguous-parent";
 
 /** Ambiguous parent names per package, as the artifact carries them. */
 export type AmbiguousParentCounts = Record<string, number>;
@@ -81,11 +82,14 @@ export function tightened(
 }
 
 export async function loadMarks(): Promise<AmbiguousParentCounts> {
-  return JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as AmbiguousParentCounts;
+  return readPackageMarks(MARK_GATE);
 }
 
-export async function writeMarks(marks: AmbiguousParentCounts): Promise<void> {
-  await fs.writeFile(MARK_PATH, serializeBaseline(marks));
+export async function writeMarks(
+  marks: AmbiguousParentCounts,
+  governed: readonly string[] = Object.keys(marks),
+): Promise<void> {
+  await writePackageMarks(MARK_GATE, marks, governed);
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -117,9 +121,9 @@ export async function main(argv: string[]): Promise<number> {
       );
       return 1;
     }
-    await writeMarks(tightened(marks, current));
+    await writeMarks(tightened(marks, current), Object.keys(marks));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, MARK_PATH)}: narrowed ${stale.length} package(s).`,
+      `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );
     return 0;
   }

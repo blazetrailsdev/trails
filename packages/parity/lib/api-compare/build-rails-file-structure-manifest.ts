@@ -39,19 +39,14 @@ import {
   resolveLastSegmentCollision,
 } from "./rails-file-structure-collisions.js";
 import { railsApiAvailable } from "./require-rails-api.js";
-import { PACKAGE_DIRS } from "./config.js";
+import { MANIFEST_ROOT, ROOT_DIR, type ManifestRoot } from "./config.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "../../../..");
-
-const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-file-structure-method-order.json");
-
-export function main(argv: string[]): number {
+export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
+  const OUT = path.join(loaded.manifestDir, "rails-file-structure-method-order.json");
   if (
     !railsApiAvailable({
       scriptName: "build-rails-file-structure-manifest",
-      railsApiPath: RAILS_API_PATH,
+      railsApiPath: loaded.railsApiPath,
       manifestName: "packages/parity/eslint/rails-file-structure-method-order.json",
       ruleName: "rails-file-structure-method-order",
       argv,
@@ -84,7 +79,7 @@ export function main(argv: string[]): number {
   const tagStatic = (methods: RubyMethod[] = [], isStatic: boolean): TaggedMethod[] =>
     methods.map((m) => ({ ...m, isStatic }));
 
-  const railsApi = JSON.parse(fs.readFileSync(RAILS_API_PATH, "utf8"));
+  const railsApi = JSON.parse(fs.readFileSync(loaded.railsApiPath, "utf8"));
 
   // Order data is keyed per TS container, not per file: `classes[Name]` holds
   // the member order for the class `Name`, and `functions` holds the order for
@@ -218,7 +213,7 @@ export function main(argv: string[]): number {
   };
 
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-    const pkgDir = PACKAGE_DIRS[pkg];
+    const pkgDir = loaded.packageDirs[pkg];
     if (!pkgDir) continue;
 
     // (rubyFile) → (containerKey) → Bucket. Map preserves insertion order — we
@@ -432,7 +427,7 @@ export function main(argv: string[]): number {
     throw new Error(
       `[build-rails-file-structure-manifest] built manifest has no entries, so ` +
         `blazetrails/rails-file-structure-method-order would not be registered. ` +
-        `Check that ${RAILS_API_PATH} holds a real extract.`,
+        `Check that ${loaded.railsApiPath} holds a real extract.`,
     );
   }
 
@@ -463,11 +458,12 @@ export function main(argv: string[]): number {
   // how the `ActiveModel::AttributeSet::LazyAttributeHash` key survived. Fail after
   // the manifest is written, so the emitted order is still correct/usable and the
   // failure is purely the signal.
-  // A package with no `PACKAGE_DIRS` row is never walked, so its entries cannot
+  // A package with no `packageDirs` row is never walked, so its entries cannot
   // resolve and are unvisited rather than dead.
+  if (loaded.root !== ROOT_DIR) return 0;
   const unwalkedFqns = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-    if (PACKAGE_DIRS[pkg]) continue;
+    if (loaded.packageDirs[pkg]) continue;
     for (const fqn of Object.keys(rubyPkg.classes ?? {})) unwalkedFqns.add(fqn);
     for (const fqn of Object.keys(rubyPkg.modules ?? {})) unwalkedFqns.add(fqn);
   }

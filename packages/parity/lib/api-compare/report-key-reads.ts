@@ -40,8 +40,7 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import ts from "typescript-5";
 import { snakeToCamel } from "@blazetrails/parity/conventions";
-import { libPathsManifest } from "../../../../vendor/sources.js";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR, packageSrcDir } from "./config.js";
+import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR, packageSrcDir } from "./config.js";
 import { normalizeRubyKey } from "./options-keys.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
 
@@ -532,7 +531,7 @@ export async function main(_argv: string[] = []): Promise<number> {
     );
     return 2;
   }
-  const libs = libPathsManifest();
+  const libs = MANIFEST_ROOT.libPaths;
   const roots = Object.fromEntries(
     artifact.packages.filter((pkg) => libs[pkg] !== undefined).map((pkg) => [pkg, libs[pkg]]),
   );

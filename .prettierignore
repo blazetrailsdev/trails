@@ -27,7 +27,7 @@ packages/activerecord/test/support/yaml_compatibility_fixtures/
 # (packages/parity/lib/api-compare/baseline-json.ts#serializeBaseline, which the gates
 # verify byte-for-byte). Prettier collapses a short `rubyArgs` array onto one
 # line, which that serializer never emits, so the two formatters fight.
-packages/parity/lib/api-compare/call-mismatches-exclude/
+packages/*/parity/call-mismatches-exclude/
 # One pin per line (body-pins.ts#serializeShard), which Prettier would expand.
 packages/*/parity/body-pins.json
 # One ledger row per line (bump-ledger.ts#serializeLedger).

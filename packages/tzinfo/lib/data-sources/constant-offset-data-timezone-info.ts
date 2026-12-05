@@ -37,3 +37,12 @@ export class ConstantOffsetDataTimezoneInfo extends DataTimezoneInfo {
     return new OffsetTimezonePeriod(this.constantOffset);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [
+    () => ConstantOffsetDataTimezoneInfo,
+    null,
+    "TZInfo::DataSources::ConstantOffsetDataTimezoneInfo",
+  ],
+]);

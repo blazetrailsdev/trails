@@ -126,3 +126,6 @@ export class VapidKey {
 }
 
 WebPushSeat.VapidKey = VapidKey;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => VapidKey, null, "WebPush::VapidKey"]]);

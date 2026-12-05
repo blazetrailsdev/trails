@@ -39,3 +39,9 @@ export const Common = {
 
 export const Mixins = { Common };
 Warden.Mixins = Mixins;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Mixins, null, "Warden::Mixins"],
+  [() => Common, null, "Warden::Mixins::Common"],
+]);

@@ -31,3 +31,6 @@ export class LinkedTimezone extends InfoTimezone {
     return this.linkedTimezone.canonicalZone();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LinkedTimezone, null, "TZInfo::LinkedTimezone"]]);

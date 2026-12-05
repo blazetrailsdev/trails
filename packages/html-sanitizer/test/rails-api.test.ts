@@ -89,17 +89,17 @@ describe("RailsApiTest", () => {
     expect(HTML5.Sanitizer.whiteListSanitizer).toBe(HTML5.SafeListSanitizer);
   });
 
-  test("allowed_uri_returns_true_for_allowed_protocols", () => {
-    expect(HTML.Sanitizer.isAllowedUri("https://example.com")).toBe(true);
-    expect(HTML.Sanitizer.isAllowedUri("http://example.com")).toBe(true);
-    expect(HTML.Sanitizer.isAllowedUri("mailto:user@example.com")).toBe(true);
+  test("allowed uri returns true for allowed protocols", () => {
+    expect(HTML.Sanitizer.isAllowedUri("https://example.com")).toBeTruthy();
+    expect(HTML.Sanitizer.isAllowedUri("http://example.com")).toBeTruthy();
+    expect(HTML.Sanitizer.isAllowedUri("mailto:user@example.com")).toBeTruthy();
   });
 
-  test("allowed_uri_returns_false_for_disallowed_protocols", () => {
-    expect(HTML.Sanitizer.isAllowedUri("javascript:alert(1)")).toBe(false);
+  test("allowed uri returns false for disallowed protocols", () => {
+    expect(HTML.Sanitizer.isAllowedUri("javascript:alert(1)")).toBeFalsy();
   });
 
-  test("allowed_uri_returns_true_for_relative_uris", () => {
-    expect(HTML.Sanitizer.isAllowedUri("/relative/path")).toBe(true);
+  test("allowed uri returns true for relative uris", () => {
+    expect(HTML.Sanitizer.isAllowedUri("/relative/path")).toBeTruthy();
   });
 });

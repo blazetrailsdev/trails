@@ -60,3 +60,6 @@ export class CountryIndexDefiner {
     this.countries[code] = new CountryInfo(code, name, timezones);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CountryIndexDefiner, null, "TZInfo::Format2::CountryIndexDefiner"]]);

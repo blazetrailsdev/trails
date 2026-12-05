@@ -1,0 +1,14 @@
+{
+  "actioncontroller": {
+    "novel": 0,
+    "total": 10,
+    "noCounterpartFiles": 0,
+    "allowed": 3
+  },
+  "actiondispatch": {
+    "novel": 0,
+    "total": 6,
+    "noCounterpartFiles": 0,
+    "allowed": 34
+  }
+}

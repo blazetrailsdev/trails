@@ -23,3 +23,6 @@ export class TimezoneDefiner extends Format2TimezoneDefiner {
 }
 
 Object.defineProperty(TimezoneDefiner.prototype, "subsequentRules", { value: undefined });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneDefiner, null, "TZInfo::Format1::TimezoneDefiner"]]);

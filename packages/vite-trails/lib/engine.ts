@@ -66,3 +66,6 @@ declare module "@blazetrails/actionview" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface Base extends Included<typeof TagHelpers> {}
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Engine, null, "ViteTrails::Engine"]]);

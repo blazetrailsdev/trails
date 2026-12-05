@@ -80,3 +80,9 @@ Object.defineProperty(Mock, included, {
   },
 });
 Warden.Test.Mock = Mock;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Mock, null, "Warden::Test::Mock"],
+  [() => Session, null, "Warden::Test::Mock::Session"],
+]);

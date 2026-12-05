@@ -34,3 +34,6 @@ export class Autoloads {
     for (const k of Object.keys(this.#autoloads)) delete this.#autoloads[k];
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Autoloads, null, "Zeitwerk::Registry::Autoloads"]]);

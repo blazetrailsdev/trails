@@ -1,6 +1,7 @@
 import * as path from "path";
 
 import parityConfig from "../../../../parity.config.js";
+import { libPathsFromConfig, type ParityConfig } from "../config.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
 export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
@@ -230,6 +231,43 @@ export const PACKAGE_DIRS: Record<string, string> = Object.fromEntries(
     path.relative(ROOT_DIR, packageSrcDir(pkg)).split(path.sep).join("/"),
   ]),
 );
+
+/** What the Rails manifest builders read and where they write, for one loaded config. */
+export interface ManifestRoot {
+  /** The directory the config sits in. */
+  root: string;
+  /** Package name → absolute Ruby source root (`libPathsFromConfig`). */
+  libPaths: Record<string, string>;
+  /** Manifest package → config-relative POSIX TS source dir. */
+  packageDirs: Record<string, string>;
+  railsApiPath: string;
+  /** Absolute directory the ESLint manifests are written to. */
+  manifestDir: string;
+}
+
+/**
+ * The {@link ManifestRoot} of a config loaded from `root` whose extract is in
+ * `outputDir`: every package it lists is a manifest package.
+ */
+export function manifestRootOf(
+  config: ParityConfig,
+  root: string,
+  outputDir: string,
+): ManifestRoot {
+  return {
+    root,
+    libPaths: libPathsFromConfig(config, root),
+    packageDirs: Object.fromEntries(config.packages.map((pkg) => [pkg.name, pkg.tsRoot])),
+    railsApiPath: path.join(outputDir, "rails-api.json"),
+    manifestDir: path.resolve(root, config.eslintManifestDir),
+  };
+}
+
+/** This checkout's {@link ManifestRoot}, over {@link PACKAGE_DIRS}. */
+export const MANIFEST_ROOT: ManifestRoot = {
+  ...manifestRootOf(parityConfig, ROOT_DIR, OUTPUT_DIR),
+  packageDirs: PACKAGE_DIRS,
+};
 
 /**
  * Classes whose readers a class-body `Klass.attribute("name")` call generates,

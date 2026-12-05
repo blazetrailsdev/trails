@@ -75,7 +75,10 @@ import {
   rowsOfKind,
 } from "./call-mismatch-baseline.js";
 import {
-  MARK_DIR,
+  BASELINE_DIRS,
+  BASELINE_LABEL,
+  MARK_LABEL,
+  MARK_DIRS,
   loadSplitBaseline,
   relPathFor,
   writeSplitBaseline,
@@ -102,10 +105,6 @@ import type { CallArgArtifact } from "./call-args-baseline.js";
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 const ARGS_ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-arg-mismatches.json");
-const BASELINE_DIR = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "call-mismatches-exclude",
-);
 
 export { TAG, parseJsdoc } from "./missing-rails-call-tags.js";
 
@@ -818,11 +817,11 @@ export function groupByDeclFile(
  * migrations must not rewrite the tree it has no measurement for.
  */
 export async function lowerMarksForDropped(
-  markDir: string,
+  markDirs: readonly string[],
   droppedEntries: ExcludeEntry[],
   remaining: ExcludeEntry[],
 ): Promise<{ marks: MarkSet; moved: string[] }> {
-  const marks = await loadMarks(markDir);
+  const marks = await loadMarks(markDirs);
   const touched = new Set(droppedEntries.map(relPathFor));
   if (touched.size === 0) return { marks, moved: [] };
   const counts = unreviewedCounts(remaining, DEFAULT_TAG_REASON, relPathFor);
@@ -837,7 +836,7 @@ export async function lowerMarksForDropped(
     else next.set(rel, max);
     if (next.get(rel) !== marks.get(rel)) moved.push(rel);
   }
-  await writeMarks(markDir, next);
+  await writeMarks(markDirs, next);
   return { marks: next, moved: moved.sort() };
 }
 
@@ -891,7 +890,7 @@ export function migrationSummary(
     `parity:api:build: ${dropped} of ${inScope.length} baseline entr(ies) in scope ` +
       `${dryRun ? "would migrate" : "migrated"} to ${kind === "args" ? ARGS_TAG : TAG} tags and ` +
       `${dryRun ? "would be" : "were"} dropped from ` +
-      `${path.relative(ROOT_DIR, BASELINE_DIR)}/.`,
+      `${BASELINE_LABEL}/.`,
   ];
   const argsRows = kind === "args" ? [] : rowsOfKind(inScope, "args");
   if (argsRows.length > 0) {
@@ -936,7 +935,7 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const baseline = await loadSplitBaseline(BASELINE_DIR);
+  const baseline = await loadSplitBaseline(BASELINE_DIRS);
   const kindRows = rowsOfKind(baseline, kind);
   const justifiesFor = kind === "args" ? justifiesArgs : justifies;
   const reasons =
@@ -1049,13 +1048,13 @@ export async function main(argv: string[]): Promise<number> {
   const droppedEntries = kindRows.filter((e) => migrated.has(keyOf(e)));
   const dropped = droppedEntries.length;
   if (dropped > 0 && !dryRun) {
-    await writeSplitBaseline(remaining, BASELINE_DIR);
+    await writeSplitBaseline(remaining, BASELINE_DIRS);
   }
   if (dropped > 0 && !dryRun && kind === "calls") {
-    const { marks, moved } = await lowerMarksForDropped(MARK_DIR, droppedEntries, remaining);
+    const { marks, moved } = await lowerMarksForDropped(MARK_DIRS, droppedEntries, remaining);
     console.log(
       `parity:api:build: lowered ${moved.length} unreviewed high-water mark(s) under ` +
-        `${path.relative(ROOT_DIR, MARK_DIR)}/ for the source(s) rewritten above ` +
+        `${MARK_LABEL}/ for the source(s) rewritten above ` +
         `(${totalMark(marks)} unreviewed entr(ies) still marked repo-wide).`,
     );
     for (const rel of moved) console.log(`  - ${rel}`);
@@ -1076,7 +1075,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(
       `parity:api:build: ${skipped} missing call(s) left untagged — their baseline reason is still ` +
         "the seeded placeholder. Write per-entry prose in " +
-        `${path.relative(ROOT_DIR, BASELINE_DIR)}/ (or at the call site) to migrate them.`,
+        `${BASELINE_LABEL}/ (or at the call site) to migrate them.`,
     );
   }
   return 0;

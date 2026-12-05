@@ -25,3 +25,6 @@ Object.defineProperty(Helpers, included, {
   },
 });
 Warden.Test.Helpers = Helpers;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Helpers, null, "Warden::Test::Helpers"]]);

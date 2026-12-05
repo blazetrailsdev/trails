@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
-import * as fs from "fs/promises";
 import {
   GATED_PACKAGES,
-  MARK_PATH,
+  loadMarks,
   exceedances,
   measure,
   staleMarkFailure,
@@ -101,13 +100,13 @@ describe("enrolment guards", () => {
 
 describe("the committed mark", () => {
   it("holds every gated package, arel at zero (burned down by PRs #7123, #7148)", async () => {
-    const marks = JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as ParamNameMarks;
+    const marks: ParamNameMarks = await loadMarks();
     expect(unmarkedPackages(marks)).toEqual([]);
     expect(marks.arel).toEqual({ total: 0, byFile: {} });
   });
 
   it("holds activerecord at zero (burned down by RFC 0128's six slices)", async () => {
-    const marks = JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as ParamNameMarks;
+    const marks: ParamNameMarks = await loadMarks();
     expect(marks.activerecord).toEqual({ total: 0, byFile: {} });
   });
 });
