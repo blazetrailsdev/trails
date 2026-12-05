@@ -14,7 +14,7 @@ import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-look
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { ControllerTestRequest } from "@blazetrails/actionpack/testing";
-import { include, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { classModule, include, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
   rbClassSuperclass,
@@ -237,7 +237,7 @@ export const ClassMethods = {
       name,
       (constant) =>
         (typeof constant === "function" || isPlainHash(constant)) &&
-        !(typeof constant === "function"),
+        !(typeof constant === "function" && !Object.hasOwn(constant, classModule)),
     ) as HelperModule | null;
   },
 
