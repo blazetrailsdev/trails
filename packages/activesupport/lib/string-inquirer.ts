@@ -29,3 +29,6 @@ Object.setPrototypeOf(
     },
   }),
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => StringInquirer, null, "ActiveSupport::StringInquirer"]]);

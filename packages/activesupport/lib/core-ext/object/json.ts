@@ -394,3 +394,9 @@ export function asJson(value: unknown, options?: EncodeOptions | null): unknown 
 
   return Object.asJson(value, options);
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ToJsonWithActiveSupportEncoder, null, "ActiveSupport::ToJsonWithActiveSupportEncoder"],
+  [() => Generic, null, "URI::Generic"],
+]);

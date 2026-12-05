@@ -132,3 +132,10 @@ export class EncryptedConfiguration extends EncryptedFile {
 }
 
 delegateMissingTo.call(EncryptedConfiguration, "options", { allowNil: true });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => EncryptedConfiguration, null, "ActiveSupport::EncryptedConfiguration"],
+  [() => InvalidContentError, null, "ActiveSupport::EncryptedConfiguration::InvalidContentError"],
+  [() => InvalidKeyError, null, "ActiveSupport::EncryptedConfiguration::InvalidKeyError"],
+]);

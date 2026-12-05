@@ -561,3 +561,31 @@ export class Subscribers {
   static readonly MonotonicTimed = MonotonicTimed;
   static readonly EventObject = EventObject;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Fanout, null, "ActiveSupport::Notifications::Fanout"],
+  [() => BaseGroup, null, "ActiveSupport::Notifications::Fanout::BaseGroup"],
+  [() => BaseTimeGroup, null, "ActiveSupport::Notifications::Fanout::BaseTimeGroup"],
+  [() => EventedGroup, null, "ActiveSupport::Notifications::Fanout::EventedGroup"],
+  [() => EventObjectGroup, null, "ActiveSupport::Notifications::Fanout::EventObjectGroup"],
+  [() => Handle, null, "ActiveSupport::Notifications::Fanout::Handle"],
+  [() => MonotonicTimedGroup, null, "ActiveSupport::Notifications::Fanout::MonotonicTimedGroup"],
+  [() => Subscribers, null, "ActiveSupport::Notifications::Fanout::Subscribers"],
+  [() => Evented, null, "ActiveSupport::Notifications::Fanout::Subscribers::Evented"],
+  [() => EventObject, null, "ActiveSupport::Notifications::Fanout::Subscribers::EventObject"],
+  [() => Matcher, null, "ActiveSupport::Notifications::Fanout::Subscribers::Matcher"],
+  [
+    () => AllMessages,
+    null,
+    "ActiveSupport::Notifications::Fanout::Subscribers::Matcher::AllMessages",
+  ],
+  [() => MonotonicTimed, null, "ActiveSupport::Notifications::Fanout::Subscribers::MonotonicTimed"],
+  [() => Timed, null, "ActiveSupport::Notifications::Fanout::Subscribers::Timed"],
+  [() => TimedGroup, null, "ActiveSupport::Notifications::Fanout::TimedGroup"],
+  [
+    () => InstrumentationSubscriberError,
+    null,
+    "ActiveSupport::Notifications::InstrumentationSubscriberError",
+  ],
+]);

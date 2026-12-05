@@ -122,3 +122,6 @@ export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | 
     return `.{${array.join(",")}}`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => FileUpdateChecker, null, "ActiveSupport::FileUpdateChecker"]]);

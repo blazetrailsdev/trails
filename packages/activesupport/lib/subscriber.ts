@@ -169,3 +169,6 @@ export class Subscriber {
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Subscriber, null, "ActiveSupport::Subscriber"]]);

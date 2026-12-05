@@ -401,3 +401,6 @@ declare module "@blazetrails/ruby-compat/object" {
     };
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateAndTimeCalculations, null, "DateAndTime::Calculations"]]);

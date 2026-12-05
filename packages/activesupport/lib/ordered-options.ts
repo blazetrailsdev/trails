@@ -282,3 +282,9 @@ export class InheritableOptions extends OrderedOptions {
       : key.startsWith(":") && Object.hasOwn(this.parent, key.slice(1));
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => InheritableOptions, null, "ActiveSupport::InheritableOptions"],
+  [() => OrderedOptions, null, "ActiveSupport::OrderedOptions"],
+]);

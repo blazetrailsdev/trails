@@ -53,3 +53,6 @@ Object.setPrototypeOf(
     },
   }),
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => OptionMerger, null, "ActiveSupport::OptionMerger"]]);

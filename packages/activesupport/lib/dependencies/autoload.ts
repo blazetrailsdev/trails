@@ -87,3 +87,6 @@ export async function eagerLoadBang(this: Autoload): Promise<void> {
   }
 }
 export const Autoload = { autoload, autoloadUnder, autoloadAt, eagerAutoload, eagerLoadBang };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Autoload, null, "ActiveSupport::Autoload"]]);

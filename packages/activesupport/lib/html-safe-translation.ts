@@ -82,3 +82,6 @@ function htmlSafeTranslation(translation: unknown): unknown {
   }
   return translation;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => HtmlSafeTranslation, null, "ActiveSupport::HtmlSafeTranslation"]]);

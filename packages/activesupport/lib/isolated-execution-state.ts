@@ -184,3 +184,6 @@ export const IsolatedExecutionState = {
 };
 
 IsolatedExecutionState.isolationLevel = "thread";
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => IsolatedExecutionState, null, "ActiveSupport::IsolatedExecutionState"]]);

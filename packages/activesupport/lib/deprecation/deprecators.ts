@@ -79,3 +79,6 @@ export class Deprecators {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Deprecators, null, "ActiveSupport::Deprecation::Deprecators"]]);

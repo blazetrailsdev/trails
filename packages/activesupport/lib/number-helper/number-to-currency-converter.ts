@@ -55,3 +55,8 @@ export class NumberToCurrencyConverter extends NumberConverter<NumberToCurrencyO
     return i18n;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => NumberToCurrencyConverter, null, "ActiveSupport::NumberHelper::NumberToCurrencyConverter"],
+]);
