@@ -198,7 +198,7 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
 export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   class: ["constructor"],
   /** `Module.new` is a plain object (CLAUDE.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
-  constructor: ["defineProperty"],
+  "Module.constructor": ["defineProperty"],
   collect: ["map"],
   compact: ["filter"],
   detect: ["find"],

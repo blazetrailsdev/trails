@@ -1334,6 +1334,7 @@ async function requireRailsManifest(): Promise<void> {
     [
       "vendor/sources.lock.json",
       "vendor/sources.ts",
+      "parity.config.ts",
       "packages/parity/lib/api-compare/extract-ruby-api.rb",
     ].map((p) => fs.readFile(path.join(ROOT_DIR, p))),
   );
