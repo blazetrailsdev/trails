@@ -97,8 +97,8 @@ import {
   OUTPUT_DIR,
   PACKAGE_DIR_OVERRIDES,
   PACKAGES,
-  ROOT_DIR,
   isTestHelperFile,
+  packageRootDir,
   packageSrcDir,
 } from "./config.js";
 import { SpellChecker } from "../../../did-you-mean/lib/spell-checker.js";
@@ -4435,12 +4435,7 @@ export function selectMisplacedFile(
  */
 export function blazetrailsDepKeys(
   pkg: string,
-  pkgJsonPath: string = path.join(
-    ROOT_DIR,
-    "packages",
-    PACKAGE_DIR_OVERRIDES[pkg] ?? pkg,
-    "package.json",
-  ),
+  pkgJsonPath: string = path.join(packageRootDir(pkg), "package.json"),
 ): string[] {
   if (!fs.existsSync(pkgJsonPath)) return [];
   try {
@@ -6619,7 +6614,12 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
                   c !== firstMatch &&
                   tsMethods.has(c) &&
                   !copyHookClaimed(rubyName, c, copyHookClaims) &&
-                  !isDeclOnly(c),
+                  !isDeclOnly(c) &&
+                  !predicateKindMismatch(
+                    rubyName,
+                    c,
+                    tsAdmitsBooleanByFileName.get(expectedTs)?.get(c),
+                  ),
               ) ?? firstMatch)
             : firstMatch;
         // A candidate whose only declaration here is a bodyless signature is
