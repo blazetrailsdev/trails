@@ -133,7 +133,10 @@ export class Generators {
     return (_fallbacks ??= {});
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE generators-lookup-through-command-behavior
+   */
   static async lookup(namespaces: string[]): Promise<void> {
     const paths = Generators.namespacesToPaths(namespaces);
 
@@ -165,13 +168,13 @@ export class Generators {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE generators-lookup-through-command-behavior
+   */
   static async lookupBang(): Promise<void> {
     for (const dir of LOAD_PATH) {
       for (const path of await Dir.globAsync(File.join(dir, ...Generators.fileLookupPaths()))) {
-        const base = Generators.lookupPaths().find((b) =>
-          path.startsWith(File.join(dir, b) + "/"),
-        )!;
         await requireGenerator(path).catch(() => undefined);
       }
     }
