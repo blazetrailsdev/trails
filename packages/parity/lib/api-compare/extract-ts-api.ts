@@ -53,6 +53,8 @@ import {
   OUTPUT_DIR,
   TS_EXTRACT_PACKAGES,
   PACKAGE_DIR_OVERRIDES,
+  APP_PACKAGE_ROOTS,
+  packageRootDir,
   packageSrcDir,
   overlappingSubDirs,
   apiComparePackageRoots,
@@ -509,7 +511,9 @@ export async function main(
   // checkout` never updates them, so a checkout-based baseline would silently
   // mix two commits (see build-freshness.ts).
   if (process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1") {
-    const stale = await staleBuilds(apiComparePackageRoots());
+    const stale = await staleBuilds(
+      apiComparePackageRoots().filter((root) => !Object.hasOwn(APP_PACKAGE_ROOTS, root.dir)),
+    );
     if (stale.length > 0) throw new Error(staleBuildMessage(stale));
   }
   const digest = await sourceDigest(apiComparePackageRoots());
@@ -553,7 +557,7 @@ export async function main(
     const pkgDir = packageSrcDir(pkg);
     const files = walkTsFilesSync(pkgDir, COMPARED_TS_FILES, overlappingSubDirs(pkg));
     const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-    const pkgRoot = path.join(ROOT_DIR, "packages", dirName);
+    const pkgRoot = packageRootDir(pkg);
     const tsConfigPath = path.join(pkgRoot, "tsconfig.json");
     const fingerprintInputs = [...files];
     if (fs.existsSync(tsConfigPath)) fingerprintInputs.push(tsConfigPath);
@@ -737,13 +741,12 @@ export function extractPackage(
   }
 
   // Create a TypeScript program
-  const dirName = PACKAGE_DIR_OVERRIDES[pkgName] ?? pkgName;
   const row = config?.packages.find((candidate) => candidate.name === pkgName);
   if (config !== undefined && row === undefined)
     throw new Error(`parity.config.ts in ${config.root} has no package ${pkgName}`);
   const tsConfigPath =
     config === undefined || row === undefined
-      ? path.join(ROOT_DIR, "packages", dirName, "tsconfig.json")
+      ? path.join(packageRootDir(pkgName), "tsconfig.json")
       : path.join(config.root, packageDir(row), "tsconfig.json");
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,

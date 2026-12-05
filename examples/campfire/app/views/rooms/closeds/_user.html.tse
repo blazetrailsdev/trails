@@ -1,0 +1,24 @@
+<li class="flex align-center gap margin-none" data-value="<%= user.name.toLowerCase() %>">
+  <figure class="avatar flex-item-no-shrink" style="--avatar-size: 4ch;">
+    <%= avatarTag(user, { loading: "lazy" }) %>
+  </figure>
+
+  <div class="min-width">
+    <div class="overflow-ellipsis fill-shade"><strong><%= user.name %></strong></div>
+  </div>
+
+  <hr class="separator" aria-hidden="true">
+
+  <% if (Current.user!.isCanAdminister(room)) { %>
+    <% if (user.id === Current.user!.id && room.isNewRecord()) { %>
+      <%= hiddenFieldTag("user_ids[]", user.id, { id: null }) %>
+      <%= imageTag("check.svg", { size: 20, class: "colorize--black flex-item-no-shrink", aria: { hidden: "true" } }) %>
+    <% } else { %>
+      <label class="switch flex-item-no-shrink">
+        <%= checkBoxTag("user_ids[]", user.id, selected, { class: "switch__input", id: null }) %>
+        <span class="switch__btn round"></span>
+        <span class="for-screen-reader">Give <%= user.name %> access to this room</span>
+      </label>
+    <% } %>
+  <% } %>
+</li>
