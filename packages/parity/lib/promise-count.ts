@@ -173,8 +173,17 @@ async function markAt(ref: string): Promise<Counts | null> {
     .filter((f) => f !== LEGACY_MARK_FILE && path.basename(f) === `${MARK_GATE}-mark.json`);
   if (files.length > 0) {
     const byPackage: Record<string, Record<string, number>> = {};
-    for (const file of files)
-      Object.assign(byPackage, JSON.parse(await git(["show", `${ref}:${file}`])));
+    for (const file of files) {
+      const rows = JSON.parse(await git(["show", `${ref}:${file}`])) as Record<
+        string,
+        Record<string, number>
+      >;
+      for (const [pkg, row] of Object.entries(rows)) {
+        if (Object.hasOwn(byPackage, pkg))
+          throw new Error(`${ref}:${file}: ${MARK_GATE} mark ${pkg} is held twice`);
+        byPackage[pkg] = row;
+      }
+    }
     return ruleMajor(byPackage);
   }
   const listed = await git(["ls-tree", "--name-only", ref, "--", LEGACY_MARK_FILE]);
