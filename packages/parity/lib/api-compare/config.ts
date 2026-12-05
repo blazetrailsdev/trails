@@ -168,6 +168,20 @@ export function apiComparePackageRoots(): PackageRoots[] {
   });
 }
 
+/**
+ * A Rails application ported as an example app: its TS tree sits under
+ * `examples/<app>`, mirroring the vendored app's `app/` directory.
+ */
+export const APP_PACKAGE_ROOTS: Record<string, string> = {
+  campfire: "examples/campfire",
+};
+
+export function packageRootDir(pkg: string): string {
+  const app = APP_PACKAGE_ROOTS[pkg];
+  if (app) return path.join(ROOT_DIR, app);
+  return path.join(ROOT_DIR, "packages", PACKAGE_DIR_OVERRIDES[pkg] ?? pkg);
+}
+
 export function packageSrcDir(pkg: string): string {
   const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot;
   return path.join(ROOT_DIR, tsRoot ?? path.join("packages", pkg, "lib"));
