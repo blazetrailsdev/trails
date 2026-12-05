@@ -15,7 +15,7 @@ import { Delegation } from "./delegation.js";
 import { with as with_ } from "./core-ext/object/with.js";
 import {
   include,
-  Module,
+  reopenable,
   rbObjDup,
   type Extended,
   type Included,
@@ -256,14 +256,14 @@ const CURRENT_ATTRIBUTES_INSTANCES = "current_attributes_instances";
 
 type CurrentAttributesClass = typeof CurrentAttributes & {
   defaults: Record<string, AttributeValue>;
-  _generatedAttributeMethods?: Module;
+  _generatedAttributeMethods?: object;
   _currentInstancesKey?: string;
 };
 
 /** @internal */
-function generatedAttributeMethods(this: CurrentAttributesClass): Module {
+function generatedAttributeMethods(this: CurrentAttributesClass): object {
   if (!Object.hasOwn(this, "_generatedAttributeMethods")) {
-    const mod = new Module();
+    const mod = Object.defineProperty({}, reopenable, { value: true });
     include(this, mod);
     this._generatedAttributeMethods = mod;
   }

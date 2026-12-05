@@ -22,6 +22,7 @@ import { Hash } from "./hash.js";
 import { toEnum } from "./enumerator.js";
 import {
   _reopenableIncluders,
+  reopenable,
   _superSlot,
   methodCacheSerial,
   rbClearMethodCache,
@@ -1197,6 +1198,26 @@ export function rbModMethodDefined(
   return [...(included ?? [])].some((m) => rbModMethodDefined(m, mid));
 }
 
+/**
+ * `Module#instance_methods` on a plain-object module
+ * (`rb_class_instance_methods`, `vendor/ruby/v3.3.11/class.c:1889`): its own
+ * instance methods, then with `includeSuper` those of the modules it recorded
+ * including, leaving out a name it undefines.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbClassInstanceMethods(mod: object, includeSuper = true): string[] {
+  const ary = Object.keys(mod).filter((mid) => rbModMethodDefined(mod, mid, false));
+  if (!includeSuper) return ary;
+  const included = (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey];
+  for (const m of included ?? []) {
+    for (const mid of rbClassInstanceMethods(m)) {
+      if (!ary.includes(mid) && !Object.hasOwn(mod, mid)) ary.push(mid);
+    }
+  }
+  return ary;
+}
+
 const ABSENT_HALVES = new WeakSet<object>();
 const UNDEF_HALVES = new WeakSet<object>();
 
@@ -1437,11 +1458,17 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
  * defined is left to the next table ({@link defineAccessorHalf}); the ivar
  * lives in the `_`-prefixed field ({@link rbDeclareIvar}).
  */
-function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: boolean): void {
+function rbAttr(klass: object, id: string, read: boolean, write: boolean): void {
   const attriv = `_${id}`;
-  rbDeclareIvar(klass, `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`, attriv);
-  defineAccessorHalf(klass.prototype, id, {
-    enumerable: klass.prototype.constructor?.prototype !== klass.prototype,
+  const table: object = "prototype" in klass ? (klass.prototype as object) : klass;
+  rbDeclareIvar(
+    { prototype: table },
+    `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`,
+    attriv,
+  );
+  const previous = Object.getOwnPropertyDescriptor(table, id);
+  defineAccessorHalf(table, id, {
+    enumerable: table.constructor?.prototype !== table,
     ...(read
       ? {
           get(this: Record<string, unknown>) {
@@ -1457,6 +1484,12 @@ function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: 
         }
       : {}),
   });
+  if (table === klass && Object.hasOwn(klass, reopenable)) {
+    const next = Object.getOwnPropertyDescriptor(klass, id)!;
+    if (previous) Object.defineProperty(klass, id, previous);
+    else delete (klass as Record<string, unknown>)[id];
+    rbModDefineMethod(klass, id, next);
+  }
 }
 
 /**
@@ -1464,7 +1497,7 @@ function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: 
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModAttrReader(klass: { prototype: object }, ...argv: string[]): void {
+export function rbModAttrReader(klass: object, ...argv: string[]): void {
   for (const id of argv) {
     rbAttr(klass, id, true, false);
   }
@@ -1475,7 +1508,7 @@ export function rbModAttrReader(klass: { prototype: object }, ...argv: string[])
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModAttrWriter(klass: { prototype: object }, ...argv: string[]): void {
+export function rbModAttrWriter(klass: object, ...argv: string[]): void {
   for (const id of argv) {
     rbAttr(klass, id, false, true);
   }
