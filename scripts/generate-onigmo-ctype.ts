@@ -4,7 +4,9 @@
  * `vendor/ruby/v3.3.11/enc/unicode/15.0.0/name2ctype.h`), and the code points its
  * case tables carry (`casefold.h`), which bound the case mapping to Unicode 15.0.
  *
- * `String#inspect`'s printable test and `String#succ`'s alnum classes read these
+ * `String#inspect`'s printable test, `String#succ`'s alnum classes and
+ * `String#grapheme_clusters`' `\X` (the `Grapheme_Cluster_Break_*` and
+ * `Extended_Pictographic` ranges) read these
  * tables, so they answer for Ruby's Unicode version (15.0.0 on 3.3), not for
  * whichever newer Unicode the JS engine's `\p{…}` classes carry: a character
  * assigned after 15.0 is unprintable to MRI and is escaped.
@@ -21,7 +23,22 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const NAME2CTYPE = "vendor/ruby/v3.3.11/enc/unicode/15.0.0/name2ctype.h";
 export const CASEFOLD = "vendor/ruby/v3.3.11/enc/unicode/15.0.0/casefold.h";
-const TABLES = ["Print", "Alpha", "Digit"] as const;
+const TABLES = [
+  "Print",
+  "Alpha",
+  "Digit",
+  "Regional_Indicator",
+  "Extended_Pictographic",
+  "Grapheme_Cluster_Break_Prepend",
+  "Grapheme_Cluster_Break_Control",
+  "Grapheme_Cluster_Break_Extend",
+  "Grapheme_Cluster_Break_SpacingMark",
+  "Grapheme_Cluster_Break_L",
+  "Grapheme_Cluster_Break_V",
+  "Grapheme_Cluster_Break_T",
+  "Grapheme_Cluster_Break_LV",
+  "Grapheme_Cluster_Break_LVT",
+] as const;
 
 function extract(header: string, name: string): number[] {
   const start = header.indexOf(`static const OnigCodePoint CR_${name}[] = {`);

@@ -15,11 +15,21 @@ import { cmp, rbCmpint } from "./comparable.js";
 import { succ } from "./string/succ.js";
 import { rbEqual } from "./rb-equal.js";
 import { NameError } from "./name-error.js";
+import { NoMethodError } from "./no-method-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
-import { rubyNumIntervalStepSize } from "./numeric.js";
+import {
+  numericMul,
+  numericPlus,
+  rbDbl2num,
+  rbFloatTypeP,
+  rbIntegerTypeP,
+  rbNum2dbl,
+  rubyFloatStep,
+  rubyNumIntervalStepSize,
+} from "./numeric.js";
+import { ArithmeticSequence, Enumerator } from "./enumerator.js";
 import { rbCNumeric } from "./numeric-class.js";
-import type { Rational } from "./rational.js";
 
 const inspectRecursing = new Set<object>();
 
@@ -110,11 +120,7 @@ export class Range<T = unknown> {
     const e = this.end;
     if (typeof b === "number" || typeof b === "bigint" || b instanceof rbCNumeric) {
       if (typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric) {
-        return rubyNumIntervalStepSize(
-          b as number | bigint | Rational,
-          e as number | bigint | Rational,
-          this.excludeEnd,
-        );
+        return rubyNumIntervalStepSize(b, e, 1, this.excludeEnd);
       }
       if (e === null) return Infinity;
     } else if (b === null) {
@@ -333,8 +339,20 @@ export class Range<T = unknown> {
     ) {
       throw new TypeError(`can't iterate from ${rbObjClassname(this.begin)}`);
     }
-    if (block == null) return this.step(1);
-    for (const v of this.step(1)) block(v);
+    const values = rbIntegerTypeP(this.begin)
+      ? (function* (range: Range<T>): Generator<T> {
+          const e = range.end;
+          for (
+            let v: unknown = range.begin;
+            e === null || (range.excludeEnd ? rLess(v, e) < 0 : rLess(v, e) <= 0);
+            v = numericPlus(v, 1)
+          ) {
+            yield v as T;
+          }
+        })(this)
+      : rangeStepValues(this, 1);
+    if (block == null) return values;
+    for (const v of values) block(v);
     return this;
   }
 
@@ -359,46 +377,113 @@ export class Range<T = unknown> {
   }
 
   /** `vendor/ruby/v3.3.11/range.c:439` `range_step`. */
-  step(n?: number): Generator<T>;
+  step(n?: number): Enumerator<T>;
   step(n: number, block: (value: T) => unknown): this;
-  step(n?: number, block?: ((value: T) => unknown) | null): Generator<T> | this;
-  step(n: number = 1, block?: ((value: T) => unknown) | null): Generator<T> | this {
-    checkStepDomain(n);
-    const values = function* (this: Range<T>): Generator<T> {
-      if (typeof this.begin !== "number" && this.begin !== null) {
-        /* `step_i_iter` (`vendor/ruby/v3.3.11/range.c:312-325`) counts DOWN from `iter[0]`,
-           which `range_step` seeds at 1 (`:465`), and reseeds it to `step` on each
-           yield. So the first element always yields, and a fractional step never
-           lands on 0 again — which is exactly what MRI does here. */
-        let iter = 1;
-        let v = this.begin as T;
-        while (
-          this.end === null ||
-          (this.excludeEnd ? rLess(v, this.end) < 0 : rLess(v, this.end) <= 0)
-        ) {
-          if (--iter === 0) {
-            yield v;
-            iter = n;
-          }
-          v = objSucc(v);
-        }
-        return;
+  step(n?: number, block?: ((value: T) => unknown) | null): Enumerator<T> | this;
+  step(n: number = 1, block?: ((value: T) => unknown) | null): Enumerator<T> | this {
+    const b = this.begin;
+    const e = this.end;
+    const argc = arguments.length > 0 ? 1 : 0;
+    const argv = argc ? [n] : [];
+    const isNumeric = (x: unknown): boolean =>
+      typeof x === "number" || typeof x === "bigint" || x instanceof rbCNumeric;
+    /** `range_step_size` (`vendor/ruby/v3.3.11/range.c:386`). */
+    function rangeStepSize(range: Range<unknown>, args: unknown[]): unknown {
+      const b = range.begin;
+      const e = range.end;
+      let step: unknown = 1;
+      if (args.length) {
+        step = args[0];
+        checkStepDomain(step as number);
       }
 
-      if (this.begin === null) throw new TypeError("can't iterate from NilClass");
-      let current = this.begin as number;
-      while (true) {
-        if (this.end !== null) {
-          const c = rLess(current, this.end);
-          if (this.excludeEnd ? c >= 0 : c > 0) break;
-        }
-        yield current as T;
-        current += n;
+      if (isNumeric(b) && isNumeric(e)) {
+        return rubyNumIntervalStepSize(b, e, step, range.excludeEnd);
       }
-    };
-    if (block == null) return values.call(this);
-    for (const v of values.call(this)) block(v);
+      return null;
+    }
+
+    if (block == null) {
+      if (rbEqual(n, 0)) {
+        throw new ArgumentError("step can't be 0");
+      }
+
+      const bNumP = isNumeric(b);
+      const eNumP = isNumeric(e);
+      if ((bNumP && (e === null || eNumP)) || (b === null && eNumP)) {
+        return new ArithmeticSequence(
+          this,
+          "step",
+          argv,
+          () => rangeStepSize(this, argv),
+          b,
+          e,
+          n,
+          this.excludeEnd,
+        ) as unknown as Enumerator<T>;
+      }
+
+      return new Enumerator<T>(this, "step", argv, () => rangeStepSize(this, argv));
+    }
+
+    if (rbFloatTypeP(b) || rbFloatTypeP(e) || rbFloatTypeP(n)) {
+      checkStepDomain(n);
+      const unit = rbNum2dbl(n);
+      const end = e === null ? (unit < 0 ? -1 : 1) * Infinity : rbNum2dbl(e);
+      rubyFloatStep(rbNum2dbl(b), end, unit, this.excludeEnd, (d) => block(rbDbl2num(d) as T));
+      return this;
+    }
+    for (const v of rangeStepValues(this, n)) block(v);
     return this;
+  }
+}
+
+/**
+ * `range_step`'s block arms past `ruby_float_step` (`vendor/ruby/v3.3.11/range.c:465-540`), as the
+ * elements they yield.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+function* rangeStepValues<T>(range: Range<T>, step: number): Generator<T> {
+  const isNumeric = (x: unknown): boolean =>
+    typeof x === "number" || typeof x === "bigint" || x instanceof rbCNumeric;
+  checkStepDomain(step);
+  let b: unknown = range.begin;
+  const e = range.end;
+
+  if (Number.isSafeInteger(b) && e === null && Number.isSafeInteger(step)) {
+    for (; ; b = numericPlus(b, step)) yield b as T;
+  } else if (Number.isSafeInteger(b) && Number.isSafeInteger(e) && Number.isSafeInteger(step)) {
+    let end = BigInt(e as number);
+    if (!range.excludeEnd) end += 1n;
+    for (let i = BigInt(b as number); i < end; i += BigInt(step)) yield Number(i) as T;
+  } else if (isNumeric(b) || isNumeric(e)) {
+    const op = range.excludeEnd ? "<" : "<=";
+    let v = b;
+    let i = 0;
+
+    for (;;) {
+      if (v === null) throw new NoMethodError(`undefined method \`${op}' for nil`);
+      if (!(e === null || (range.excludeEnd ? rLess(v, e) < 0 : rLess(v, e) <= 0))) break;
+      yield v as T;
+      i++;
+      v = numericPlus(b, numericMul(i, step));
+    }
+  } else {
+    if (b === null) throw new TypeError("can't iterate from NilClass");
+    /* `step_i_iter` (`vendor/ruby/v3.3.11/range.c:312-325`) counts DOWN from `iter[0]`,
+       which `range_step` seeds at 1 (`:465`), and reseeds it to `step` on each
+       yield. So the first element always yields, and a fractional step never
+       lands on 0 again — which is exactly what MRI does here. */
+    let iter = 1;
+    let v = b as T;
+    while (e === null || (range.excludeEnd ? rLess(v, e) < 0 : rLess(v, e) <= 0)) {
+      if (--iter === 0) {
+        yield v;
+        iter = step;
+      }
+      v = objSucc(v);
+    }
   }
 }
 
