@@ -90,7 +90,7 @@ jobs:
           corepack enable
           for side in old new; do
             app="$side/examples/conduit"
-            [ -d "$app" ] || app="$side/examples/twelve-dollar-server"
+            [ -f "$app/build.sh" ] || app="$side/examples/twelve-dollar-server"
             bash "$app/build.sh"
             echo "APP_$side=$PWD/$app" >> "$GITHUB_ENV"
           done

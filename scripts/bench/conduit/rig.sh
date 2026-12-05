@@ -37,7 +37,7 @@ for side in old new; do
   git -C ~/trails-$side fetch -q "$repo" "$ref"
   git -C ~/trails-$side checkout -q -f FETCH_HEAD
   app=~/trails-$side/examples/conduit
-  [ -d "$app" ] || app=~/trails-$side/examples/twelve-dollar-server
+  [ -f "$app/build.sh" ] || app=~/trails-$side/examples/twelve-dollar-server
   bash "$app/build.sh" >/tmp/build-$side.log 2>&1
 done
 rm -rf ~/results/release

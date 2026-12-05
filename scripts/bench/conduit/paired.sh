@@ -16,7 +16,7 @@ with_siblings() {
   (IFS=,; echo "${out[*]}")
 }
 
-app_of() { [ -d "$1/examples/conduit" ] && echo "$1/examples/conduit" || echo "$1/examples/twelve-dollar-server"; }
+app_of() { [ -f "$1/examples/conduit/build.sh" ] && echo "$1/examples/conduit" || echo "$1/examples/twelve-dollar-server"; }
 
 one() {
   local tree="$1" name="$2" cpu="$3" k6="$4" port="$5"
