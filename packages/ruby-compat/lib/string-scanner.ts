@@ -114,8 +114,8 @@ export class StringScanner {
    * runs over the rest of the string (`strscan_do_scan`, `:605`), so `^` and
    * `\A` anchor at the scan pointer.
    *
-   * @noRailsEquivalent PERMANENT
    * @inventedArm if — PERMANENT
+   * @noRailsEquivalent PERMANENT
    */
   scan(pattern: RegExp): string | null {
     if (this.#str.length - this.#curr < 0) return null;
@@ -169,8 +169,8 @@ export class StringScanner {
    * `:605`, with `headonly` false), and the answer runs from the old scan
    * pointer to the end of the match.
    *
-   * @noRailsEquivalent PERMANENT
    * @inventedArm if — PERMANENT
+   * @noRailsEquivalent PERMANENT
    */
   scanUntil(pattern: RegExp): string | null {
     let re = SEARCH.get(pattern);
