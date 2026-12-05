@@ -197,6 +197,7 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  */
 export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   class: ["constructor"],
+  constructor: ["defineProperty"],
   collect: ["map"],
   compact: ["filter"],
   detect: ["find"],
