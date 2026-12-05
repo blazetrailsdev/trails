@@ -4660,26 +4660,30 @@ export function resolveEntityByDeclaringFile(
 
 let conventions: Conventions = TRAILS_CONVENTIONS;
 
+/** Where {@link main} compares: a loaded config's output directory, root, packages and conventions. */
+interface CompareOptions {
+  outputDir?: string;
+  root?: string;
+  packages?: readonly ParityPackage[];
+  conventions?: Conventions;
+}
+
 /**
  * `parity api`'s comparison. `options` points it at a loaded config: the
- * directory holding `rails-api.json` / `ts-api.json`, the config's root and its
- * package table. Omitted, it compares this checkout.
+ * directory holding `rails-api.json` / `ts-api.json`, the config's root, its
+ * package table and its conventions. Omitted, it compares this checkout.
  */
-export function main(
-  args: string[] = process.argv.slice(2),
-  {
-    outputDir = OUTPUT_DIR,
-    root,
-    packages,
-    conventions: loadedConventions = TRAILS_CONVENTIONS,
-  }: {
-    outputDir?: string;
-    root?: string;
-    packages?: readonly ParityPackage[];
-    conventions?: Conventions;
-  } = {},
-) {
-  conventions = loadedConventions;
+export function main(args: string[] = process.argv.slice(2), options: CompareOptions = {}) {
+  const previous = conventions;
+  conventions = options.conventions ?? TRAILS_CONVENTIONS;
+  try {
+    return compareUnder(args, options);
+  } finally {
+    conventions = previous;
+  }
+}
+
+function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }: CompareOptions) {
   const rowOf = (pkg: string): ParityPackage => {
     const row = packages?.find((candidate) => candidate.name === pkg);
     if (row === undefined) throw new Error(`parity.config.ts in ${root} has no package ${pkg}`);

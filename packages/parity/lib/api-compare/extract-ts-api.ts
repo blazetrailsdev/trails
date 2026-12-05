@@ -728,7 +728,6 @@ export function extractPackage(
   overrides?: ReadonlyMap<string, string | null>,
   config?: ConfigRoot,
 ): WorkerOutput {
-  conventions = config?.conventions ?? TRAILS_CONVENTIONS;
   const subPackageDirs =
     config === undefined
       ? overlappingSubDirs(pkgName)
@@ -790,10 +789,16 @@ export function extractPackage(
     };
   }
   const program = ts.createProgram(files, compilerOptions, host);
-  return {
-    package: extractFromProgram(program, srcDir, subPackageDirs),
-    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
-  };
+  const previous = conventions;
+  conventions = config?.conventions ?? TRAILS_CONVENTIONS;
+  try {
+    return {
+      package: extractFromProgram(program, srcDir, subPackageDirs),
+      inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+    };
+  } finally {
+    conventions = previous;
+  }
 }
 
 /**

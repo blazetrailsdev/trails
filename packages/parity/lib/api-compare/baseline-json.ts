@@ -83,21 +83,43 @@ function packageMarkFiles(gate: string, root: string): string[] {
   );
 }
 
-/** Gate `gate`'s mark: every package's `<gate>-mark.json`, merged, keys sorted. */
+/** The `<gate>-mark.json` that holds `key`: its package's, else the root `parity/` one. */
+function packageMarkFileOf(gate: string, key: string, root: string): string {
+  const pkg =
+    parityConfig.packages.find((p) => p.name === key) ??
+    parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+  return path.join(
+    root,
+    pkg === undefined ? "parity" : packageRegisterDir(pkg),
+    `${gate}-mark.json`,
+  );
+}
+
+async function readMarkFile<V>(file: string): Promise<Record<string, V>> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf-8")) as Record<string, V>;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw e;
+  }
+}
+
+/**
+ * Gate `gate`'s mark: every package's `<gate>-mark.json`, merged, keys sorted.
+ * A key held by a file other than its own, or by two files, throws.
+ */
 export async function readPackageMarks<V>(
   gate: string,
   root: string = ROOT_DIR,
 ): Promise<Record<string, V>> {
   const merged: Record<string, V> = {};
   for (const file of packageMarkFiles(gate, root)) {
-    let text: string;
-    try {
-      text = await fs.readFile(file, "utf-8");
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw e;
+    for (const [key, value] of Object.entries(await readMarkFile<V>(file))) {
+      if (Object.hasOwn(merged, key)) throw new Error(`${file}: ${gate} mark ${key} is held twice`);
+      const home = packageMarkFileOf(gate, key, root);
+      if (home !== file) throw new Error(`${file}: ${gate} mark ${key} belongs in ${home}`);
+      merged[key] = value;
     }
-    Object.assign(merged, JSON.parse(text) as Record<string, V>);
   }
   return Object.fromEntries(
     Object.keys(merged)
@@ -107,9 +129,9 @@ export async function readPackageMarks<V>(
 }
 
 /**
- * Writes gate `gate`'s mark back into each package's `<gate>-mark.json`, a key
- * no package ports into the root `parity/` one, and removes a file left with no
- * key. The caller's only-shrink check runs before it.
+ * Writes each key of `marks` into its package's `<gate>-mark.json`, keeping the
+ * keys `marks` does not name, so a scoped `--tighten` leaves every other
+ * package's mark as it was. The caller's only-shrink check runs before it.
  */
 export async function writePackageMarks<V>(
   gate: string,
@@ -117,22 +139,19 @@ export async function writePackageMarks<V>(
   root: string = ROOT_DIR,
 ): Promise<void> {
   const byFile = new Map<string, Record<string, V>>();
-  for (const key of Object.keys(marks).sort()) {
-    const pkg =
-      parityConfig.packages.find((p) => p.name === key) ??
-      parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
-    const dir = pkg === undefined ? "parity" : packageRegisterDir(pkg);
-    const file = path.join(root, dir, `${gate}-mark.json`);
+  for (const key of Object.keys(marks)) {
+    const file = packageMarkFileOf(gate, key, root);
     byFile.set(file, { ...byFile.get(file), [key]: marks[key] });
   }
-  for (const file of packageMarkFiles(gate, root)) {
-    const rows = byFile.get(file);
-    if (rows === undefined) {
-      await fs.rm(file, { force: true });
-      continue;
-    }
+  for (const [file, rows] of byFile) {
+    const next: Record<string, V> = { ...(await readMarkFile<V>(file)), ...rows };
+    const sorted = Object.fromEntries(
+      Object.keys(next)
+        .sort()
+        .map((key) => [key, next[key]]),
+    );
     await fs.mkdir(path.dirname(file), { recursive: true });
-    await fs.writeFile(file, serializeBaseline(rows));
+    await fs.writeFile(file, serializeBaseline(sorted));
   }
 }
 

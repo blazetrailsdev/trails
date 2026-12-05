@@ -29,6 +29,60 @@ import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
  */
 const parityConfig = await loadParityConfig(import.meta.dirname);
 
+/** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
+export interface Conventions {
+  tables: ParityConventions;
+  tokenRenamePattern: RegExp;
+  fileTokenRenamePattern: RegExp;
+  phraseRenamePattern: RegExp;
+  rubyFileTsOverrides: Readonly<Record<string, string>>;
+  skip: ReadonlySet<string>;
+  rubyOnlyClassFqns: ReadonlySet<string>;
+  inheritanceSkipClassFqns: ReadonlySet<string>;
+  arityOverrideFiles: ReadonlyMap<string, ReadonlySet<string>>;
+  protocolDefinitionEnrolledPackages: ReadonlySet<string>;
+  protocolCallEnrolledPackages: ReadonlySet<string>;
+}
+
+/** Compiles `config`'s `conventions` and `enrollment` for the engine functions above. */
+export function compileConventions(config: ParityConfig): Conventions {
+  const tables = config.conventions;
+  const arityOverrideFiles = new Map<string, Set<string>>();
+  for (const g of tables.arityOverrideGroups) {
+    for (const name of g.names) {
+      const files = arityOverrideFiles.get(name) ?? new Set<string>();
+      for (const f of g.rubyFiles) files.add(f);
+      arityOverrideFiles.set(name, files);
+    }
+  }
+  return {
+    tables,
+    tokenRenamePattern: new RegExp(
+      `(^|_)(${tokenRenameAlternation(tables.tokenRenames)})(?=_|$|[A-Z])`,
+      "g",
+    ),
+    fileTokenRenamePattern: fileTokenRenamePattern(tables.tokenRenames),
+    phraseRenamePattern: new RegExp(
+      `(^|_)(${tokenRenameAlternation(tables.phraseRenames)})(?=_|$)`,
+      "g",
+    ),
+    rubyFileTsOverrides: Object.assign(
+      {},
+      ...tables.rubyFileTsOverrideGroups.map((group) => group.files),
+    ),
+    skip: new Set(tables.skipGroups.flatMap((g) => g.names)),
+    rubyOnlyClassFqns: new Set(tables.rubyOnlyClasses.map((c) => c.fqn)),
+    inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
+    arityOverrideFiles,
+    protocolDefinitionEnrolledPackages: new Set(config.enrollment.protocolDefinition),
+    protocolCallEnrolledPackages: new Set(config.enrollment.protocolCall),
+  };
+}
+
+/** This checkout's conventions: what every function above reads when it is handed none. */
+export const TRAILS_CONVENTIONS: Conventions = compileConventions(parityConfig);
+const TRAILS = TRAILS_CONVENTIONS;
+
 /**
  * The words TS cannot spell as a binding name (`arguments` / `eval` are
  * unusable in strict mode). A Ruby local, parameter, or kwarg binding with one
@@ -367,14 +421,11 @@ export const SCOPED_SKIP_GROUPS: readonly ScopedSkipGroup[] =
  * `core_ext/object/blank.rb`, where `String` is first reopened) are both that
  * shape; trails ports both onto the single `inflector.ts`.
  */
-export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> = Object.assign(
-  {},
-  ...parityConfig.conventions.rubyFileTsOverrideGroups.map((group) => group.files),
-);
+export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> =
+  TRAILS_CONVENTIONS.rubyFileTsOverrides;
 
-export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
-  parityConfig.enrollment.protocolDefinition,
-);
+export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> =
+  TRAILS_CONVENTIONS.protocolDefinitionEnrolledPackages;
 
 /**
  * Packages whose Ruby bodies' CALLS to a {@link PROTOCOL_DEFINITION_NAMES} name
@@ -384,11 +435,10 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Se
  * terms: a package joins through its own burndown story once its rows are
  * converged, and is never removed to turn a red run green.
  */
-export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
-  parityConfig.enrollment.protocolCall,
-);
+export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> =
+  TRAILS_CONVENTIONS.protocolCallEnrolledPackages;
 
-export const SKIP = new Set<string>(SKIP_GROUPS.flatMap((g) => g.names));
+export const SKIP: ReadonlySet<string> = TRAILS_CONVENTIONS.skip;
 
 /** {@link SkipGroup.tsMirrorIsDrift} names, flattened. */
 export const SKIP_TS_MIRROR_IS_DRIFT = new Set<string>(
@@ -1107,57 +1157,3 @@ not a real signature gap:
 ${arityOverrideSections}
 `;
 }
-
-/** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
-export interface Conventions {
-  tables: ParityConventions;
-  tokenRenamePattern: RegExp;
-  fileTokenRenamePattern: RegExp;
-  phraseRenamePattern: RegExp;
-  rubyFileTsOverrides: Readonly<Record<string, string>>;
-  skip: ReadonlySet<string>;
-  rubyOnlyClassFqns: ReadonlySet<string>;
-  inheritanceSkipClassFqns: ReadonlySet<string>;
-  arityOverrideFiles: ReadonlyMap<string, ReadonlySet<string>>;
-  protocolDefinitionEnrolledPackages: ReadonlySet<string>;
-  protocolCallEnrolledPackages: ReadonlySet<string>;
-}
-
-/** Compiles `config`'s `conventions` and `enrollment` for the engine functions above. */
-export function compileConventions(config: ParityConfig): Conventions {
-  const tables = config.conventions;
-  const arityOverrideFiles = new Map<string, Set<string>>();
-  for (const g of tables.arityOverrideGroups) {
-    for (const name of g.names) {
-      const files = arityOverrideFiles.get(name) ?? new Set<string>();
-      for (const f of g.rubyFiles) files.add(f);
-      arityOverrideFiles.set(name, files);
-    }
-  }
-  return {
-    tables,
-    tokenRenamePattern: new RegExp(
-      `(^|_)(${tokenRenameAlternation(tables.tokenRenames)})(?=_|$|[A-Z])`,
-      "g",
-    ),
-    fileTokenRenamePattern: fileTokenRenamePattern(tables.tokenRenames),
-    phraseRenamePattern: new RegExp(
-      `(^|_)(${Object.keys(tables.phraseRenames).join("|") || "(?!)"})(?=_|$)`,
-      "g",
-    ),
-    rubyFileTsOverrides: Object.assign(
-      {},
-      ...tables.rubyFileTsOverrideGroups.map((group) => group.files),
-    ),
-    skip: new Set(tables.skipGroups.flatMap((g) => g.names)),
-    rubyOnlyClassFqns: new Set(tables.rubyOnlyClasses.map((c) => c.fqn)),
-    inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
-    arityOverrideFiles,
-    protocolDefinitionEnrolledPackages: new Set(config.enrollment.protocolDefinition),
-    protocolCallEnrolledPackages: new Set(config.enrollment.protocolCall),
-  };
-}
-
-/** This checkout's conventions: what every function above reads when it is handed none. */
-export const TRAILS_CONVENTIONS: Conventions = compileConventions(parityConfig);
-const TRAILS = TRAILS_CONVENTIONS;
