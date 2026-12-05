@@ -3558,13 +3558,13 @@ ${POSTS_ROUTES}
       this.routes().prepend(function () {
         this.resources("posts");
       });
-      this.config.actionController.liveStreamingExcludedKeys = ["active_record_connected_to_stack", "custom_key"];
+      this.config.actionController.liveStreamingExcludedKeys = [":active_record_connected_to_stack", ":custom_key"];
 `);
 
     await app("development");
 
     await t.get("/posts");
-    expect(t.lastResponse().body).toBe('["active_record_connected_to_stack", "custom_key"]');
+    expect(t.lastResponse().body).toBe("[:active_record_connected_to_stack, :custom_key]");
   });
 
   it("config.action_controller.action_on_unpermitted_parameters is :log by default in development", async () => {
