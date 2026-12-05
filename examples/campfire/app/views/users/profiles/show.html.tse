@@ -39,6 +39,7 @@
       </label>
     <% }) %>
 
+    <% await this.user.avatar.load(); %>
     <% if (this.user.avatar.isAttached()) { %>
       <%= await buttonTo(userAvatarPath(this.user), { method: "delete", class: "btn btn--negative txt-small avatar__delete-btn" }, null, () => { %>
         <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>

@@ -33,6 +33,7 @@
           </div>
 
           <div class="btn avatar input--file txt-xx-large">
+            <% await this.user.avatar.load(); %>
             <%= imageTag(this.user.avatar.isAttached() ? this.user.avatar : "default-avatar.svg", { aria: { hidden: "true" }, data: { uploadPreviewTarget: "image" } }) %>
             <span class="for-screen-reader">Avatar</span>
           </div>
