@@ -127,9 +127,16 @@ export function openapiDocument(
       "jbuilder keys are formatted (keyFormat / deepFormatKeys); jbuilder bodies are untyped",
     );
   }
-  const print = (type: ts.Type, node: ts.Node, depth = 0): string => {
+  const print = (
+    type: ts.Type,
+    node: ts.Node,
+    depth = 0,
+    bound?: ReadonlyMap<string, ts.Type>,
+  ): string => {
     const body = settled(checker, type);
-    if (!shaped(checker, body)) return checker.typeToString(body, node, SCOPED);
+    if (bound === undefined && !shaped(checker, body)) {
+      return checker.typeToString(body, node, SCOPED);
+    }
     if (depth > 8) return "unknown";
     const inner = (member: ts.Type): string => print(member, node, depth + 1);
     if (checker.isArrayType(body)) {
@@ -145,7 +152,8 @@ export function openapiDocument(
     if (body.isIntersection()) return `(${body.types.map(inner).join(" & ")})`;
     const members = checker.getPropertiesOfType(body).map((prop) => {
       const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
-      return `${JSON.stringify(prop.name)}${optional}: ${inner(checker.getTypeOfSymbol(prop))}`;
+      const member = bound?.get(prop.name) ?? checker.getTypeOfSymbol(prop);
+      return `${JSON.stringify(prop.name)}${optional}: ${inner(member)}`;
     });
     for (const info of checker.getIndexInfosOfType(body)) {
       members.push(`[key: ${checker.typeToString(info.keyType)}]: ${inner(info.type)}`);
@@ -401,17 +409,7 @@ export function openapiDocument(
       const aliases: Pending["aliases"] = [];
       for (const render of types) {
         const { type, members } = render;
-        const text =
-          members === undefined
-            ? print(type, render.node)
-            : `{ ${checker
-                .getPropertiesOfType(type)
-                .map((prop) => {
-                  const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
-                  const member = members.get(prop.name) ?? checker.getTypeOfSymbol(prop);
-                  return `${JSON.stringify(prop.name)}${optional}: ${print(member, render.node, 1)}`;
-                })
-                .join("; ")} }`;
+        const text = print(type, render.node, 0, members);
         if (UNTYPED.has(text) || type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
           warnings.push(`${where}: json body is untyped (${text})`);
           aliases.length = 0;
