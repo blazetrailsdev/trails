@@ -1,17 +1,25 @@
+import "<%= "../".repeat(this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
 import { describe, expect, it } from "vitest";
 import { ActionMailer, type MessageDelivery } from "@blazetrails/actionmailer";
+<% const owner = this.className().split("::").slice(0, -1).join("::"); -%>
+<% if (owner !== "") { -%>
+import { constGet } from "@blazetrails/ruby-compat/variable";
+<% } -%>
 import { constSet } from "@blazetrails/ruby-compat/include";
+<% if (owner === "") { -%>
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% } -%>
 import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(this.classPathParts.length + 2) %>app/mailers/<%= this.classPathParts.map((p) => p + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
-import "<%= "../".repeat(this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
 
+<% this.moduleNamespacing(() => { -%>
 export class <%= this.className().split("::").pop() %>MailerTest extends ActionMailer.TestCase {
   static {
-    constSet(TopLevel, "<%= this.className().split("::").pop() %>MailerTest", this);
+    constSet(<%= owner === "" ? "TopLevel" : `constGet(Object, "${owner}") as object` %>, "<%= this.className().split("::").pop() %>MailerTest", this);
   }
 }
+<% }) -%>
 
-describe("<%= this.className().split("::").pop() %>MailerTest", () => {
+describe("<%= this.className() %>MailerTest", () => {
 <% this.actions.forEach((action, index) => { -%>
 <% if (index !== 0) { -%>
 

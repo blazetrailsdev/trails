@@ -29,13 +29,13 @@ describe("IntegrationTestCaseTest", { timeout: 600_000 }, () => {
 
     await t.appFile(
       "test/integration/mailer-integration.test.ts",
-      `import { describe, it, expect } from "vitest";
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
-import { ActionMailer } from "@blazetrails/actionmailer";
+import { ActionMailer, type MessageDelivery } from "@blazetrails/actionmailer";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { BaseMailer } from "../../app/mailers/base-mailer.js";
-import "../test-helper.js";
 
 export class MailerIntegrationTest extends IntegrationTest {
   declare "@old_delivery_method": unknown;
@@ -56,7 +56,7 @@ export class MailerIntegrationTest extends IntegrationTest {
 describe("MailerIntegrationTest", () => {
   for (let i = 0; i < 2; i++) {
     it(\`test_resets_deliveries_\${i}\`, async () => {
-      await BaseMailer.welcome().deliverNow();
+      await (BaseMailer as unknown as Record<string, () => MessageDelivery>).welcome().deliverNow();
       expect(ActionMailer.Base.deliveries.length).toBe(1);
     });
   }
@@ -90,12 +90,12 @@ describe("IntegrationTestDefaultApp", { timeout: 600_000 }, () => {
   it("app method of integration tests returns test_app by default", async () => {
     await t.appFile(
       "test/integration/default-app.test.ts",
-      `import { describe, it, expect } from "vitest";
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { ActionDispatch } from "@blazetrails/actionpack";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import "../test-helper.js";
 
 export class DefaultAppIntegrationTest extends IntegrationTest {
   static {
