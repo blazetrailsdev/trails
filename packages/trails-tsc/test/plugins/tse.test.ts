@@ -59,7 +59,7 @@ describe("virtualizeTse", () => {
     const [head, foot] = deltas;
     expect(head?.insertedAtLine).toBe(-1);
     const lines = ts.split("\n");
-    expect(lines[head.lineCount - 2]).toContain("const _ob");
+    expect(lines[head.lineCount - 1]).toContain("const _ob");
     expect(lines[foot.insertedAtLine + 1]).toContain("return _ob");
   });
 
