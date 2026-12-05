@@ -28,6 +28,7 @@ import { stringSplit } from "../lib/string/split.js";
 import { sliceBang } from "../lib/string/slice.js";
 import { rbStrMatchMP } from "../lib/string/sub.js";
 import { Struct } from "../lib/struct.js";
+import { Enumerator } from "../lib/enumerator.js";
 import { Hash } from "../lib/hash.js";
 import { Range } from "../lib/range.js";
 
@@ -345,5 +346,23 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     const Any = Struct.new("a", "b");
     expect(Any.keywordInit()).toBe(null);
     expect(new Any({ a: 1 }).toA()).toEqual([1, null]);
+  });
+
+  it("Range#size over BigDecimal endpoints runs ruby_num_interval_step_size's generic arm", () => {
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3")).size()).toBe(3);
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3"), true).size()).toBe(2);
+  });
+
+  it("Range#step answers an Enumerator::ArithmeticSequence on its numeric arms", () => {
+    expect(new Range(1, 5).step(2)).toBeInstanceOf(Enumerator.ArithmeticSequence);
+    expect(() => new Range(null, 7).step(2).first(3)).toThrow("nil can't be coerced into Integer");
+    expect(new Range(new Rational(-7n, 1n), null).step(2).first(3).map(String)).toEqual([
+      "-7/1",
+      "-5",
+      "-3",
+    ]);
+    const out: unknown[] = [];
+    new Range(7, 7.75, true).step(1, (x) => out.push(x));
+    expect(out.map((x) => rbInspect(x))).toEqual(["7.0"]);
   });
 });

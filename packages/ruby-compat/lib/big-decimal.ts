@@ -2,6 +2,8 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
+import { Rational, ZeroDivisionError } from "./rational.js";
+import { rbBuiltinClassName, rbObjClassname } from "./object.js";
 import { stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
@@ -237,6 +239,91 @@ export class BigDecimal extends rbCNumeric {
   }
 
   /**
+   * `BigDecimal_add` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1448`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  plus(r: unknown): BigDecimal {
+    let b: BigDecimal | null;
+    if (typeof r === "number" && !Number.isInteger(r)) {
+      b = new BigDecimal(r);
+    } else if (r instanceof Rational) {
+      b = new BigDecimal(r, this.prec() * BASE_FIG);
+    } else {
+      b = getVpValue(r);
+    }
+
+    if (!b) throw doSomeOne(this, r);
+
+    if (b.isNan()) return b;
+    if (this.isNan()) return this;
+
+    return this.vpAddSub(b, 1);
+  }
+
+  /**
+   * `BigDecimal_sub` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1503`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  minus(r: unknown): BigDecimal {
+    let b: BigDecimal | null;
+    if (typeof r === "number" && !Number.isInteger(r)) {
+      b = new BigDecimal(r);
+    } else if (r instanceof Rational) {
+      b = new BigDecimal(r, this.prec() * BASE_FIG);
+    } else {
+      b = getVpValue(r);
+    }
+
+    if (!b) throw doSomeOne(this, r);
+
+    if (b.isNan()) return b;
+    if (this.isNan()) return this;
+
+    return this.vpAddSub(b, -1);
+  }
+
+  /**
+   * `BigDecimal#div` with no digits (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2175`
+   * `BigDecimal_div2`'s nil arm): `BigDecimal_DoDivmod`'s floored quotient
+   * (`:1936`), answered `to_i`.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  div(b: unknown): number | bigint {
+    let rr: BigDecimal | null;
+    if (b instanceof BigDecimal) {
+      rr = b;
+    } else if (typeof b === "bigint" || (typeof b === "number" && Number.isInteger(b))) {
+      rr = new BigDecimal(b);
+    } else if (typeof b === "number") {
+      rr = new BigDecimal(b);
+    } else if (b instanceof Rational) {
+      rr = new BigDecimal(b, this.prec() * BASE_FIG);
+    } else {
+      rr = null;
+    }
+    if (rr === null) throw doSomeOne(this, b);
+
+    if (this.isNan() || rr.isNan()) return BigDecimal.NAN.toI();
+    if (this.nonFinite !== null && rr.nonFinite !== null) return BigDecimal.NAN.toI();
+    if (rr.isZero()) {
+      throw new ZeroDivisionError("divided by 0");
+    }
+    if (this.nonFinite !== null) {
+      return new BigDecimal(this.isNegative() === rr.isNegative() ? "Infinity" : "-Infinity").toI();
+    }
+    if (rr.nonFinite !== null) return 0;
+    const s = Math.max(this.scale(), rr.scale());
+    const n = this.unscaled(s);
+    const d = rr.unscaled(s);
+    const q = n / d - (n % d !== 0n && n < 0n !== d < 0n ? 1n : 0n);
+    const num = Number(q);
+    return Number.isSafeInteger(num) ? num : q;
+  }
+
+  /**
    * Ruby's `BigDecimal#<=>` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1657`
    * `BigDecimal_comp`), which coerces an Integer or Float operand through
    * `GetVpValueWithPrec` rather than answering nil for it. This is the
@@ -444,6 +531,26 @@ export class BigDecimal extends rbCNumeric {
     if (this.nonFinite !== null || this.digits === "") return 1;
     const nlz10 = Math.ceil(this.exp / BASE_FIG) * BASE_FIG - this.exp;
     return roomof(nlz10 + this.digits.length, BASE_FIG);
+  }
+
+  private unscaled(scale: number): bigint {
+    if (this.digits === "") return 0n;
+    const magnitude = BigInt(this.digits) * 10n ** BigInt(scale + this.exp - this.digits.length);
+    return this._sign === "-" ? -magnitude : magnitude;
+  }
+
+  /** `VpAddSub` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:5487`). */
+  private vpAddSub(b: BigDecimal, operation: 1 | -1): BigDecimal {
+    const mx = (Math.max(this.prec(), b.prec()) + 1) * (BASE_FIG + 1);
+    if (this.nonFinite !== null || b.nonFinite !== null) {
+      const aRank = this.isInfinite() ?? 0;
+      const bRank = (b.isInfinite() ?? 0) * operation;
+      if (aRank !== 0 && bRank !== 0 && aRank !== bRank) return BigDecimal.NAN.vpAsgn(mx);
+      return new BigDecimal((aRank || bRank) > 0 ? "Infinity" : "-Infinity").vpAsgn(mx);
+    }
+    const scale = Math.max(this.scale(), b.scale());
+    const value = this.unscaled(scale) + BigInt(operation) * b.unscaled(scale);
+    return BigDecimal.fromUnscaled(value, scale, value < 0n, mx);
   }
 
   private vpAsgn(mx: number): BigDecimal {
@@ -709,3 +816,17 @@ export function toD(str: string): BigDecimal {
 
 classpaths.set(BigDecimal, { path: "BigDecimal", permanent: true });
 TopLevel.BigDecimal = BigDecimal;
+
+/** `GetVpValue(v, 0)` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:465`): an Integer or a BigDecimal. */
+function getVpValue(v: unknown): BigDecimal | null {
+  if (v instanceof BigDecimal) return v;
+  if (typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v))) {
+    return new BigDecimal(v);
+  }
+  return null;
+}
+
+/** `DoSomeOne` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:272`), whose `rb_num_coerce_bin` fails. */
+function doSomeOne(x: unknown, y: unknown): TypeError {
+  return new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+}
