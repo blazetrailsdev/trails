@@ -27,6 +27,8 @@ const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, colorScheme });
+const trace = process.env.TRACE;
+if (trace) await context.tracing.start({ screenshots: true, snapshots: true });
 if (process.env.REGEXP_MODIFIERS === "off") {
   await context.addInitScript(() => {
     const Native = RegExp;
@@ -862,6 +864,7 @@ try {
         .innerText({ timeout: 5000 })
         .catch(() => "")),
   );
+  if (trace) await context.tracing.stop({ path: trace });
   await browser.close();
   await server?.close();
 }
