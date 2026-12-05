@@ -497,6 +497,11 @@ pathDialog.querySelector("form")!.addEventListener("submit", (e) => {
   pathInput.focus();
 });
 pathInput.addEventListener("input", () => (pathError.hidden = true));
+pathInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  pathInput.form!.requestSubmit($<HTMLButtonElement>("path-dialog-ok"));
+});
 
 $("new-file").onclick = () => {
   const dir = current.slice(0, current.lastIndexOf("/") + 1);
