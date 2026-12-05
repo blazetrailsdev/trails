@@ -11,6 +11,9 @@ export class BoltsController {
   declare mapped_value: Map<string, number>;
   declare tupled_value: [number, string];
   declare maybe_value: { head_size: number } | null;
+  declare nested_value: { head: { drive_kind: string } };
+  declare flat_value: { head: number };
+  declare partial_value: { head: { drive_kind?: string } };
 
   index(): void {}
 
@@ -31,4 +34,12 @@ export class BoltsController {
   maybe(): void {}
 
   clash(): void {}
+
+  nested(): void {}
+
+  flat(): void {}
+
+  partial(): void {}
+
+  toggled(): void {}
 }

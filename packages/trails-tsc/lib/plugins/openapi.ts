@@ -633,6 +633,71 @@ function jbuilderShape(
     }
     return checker.isArrayType(type) ? { items: { members } } : { members };
   };
+  const hash = (
+    type: ts.Type,
+    node: ts.Node,
+    keyFormatter: KeyFormatter | undefined,
+  ): Map<string, Shape> | undefined => {
+    const declarations = type.getSymbol()?.getDeclarations() ?? [];
+    if (
+      !(type.flags & ts.TypeFlags.Object) ||
+      type.getCallSignatures().length > 0 ||
+      type.getConstructSignatures().length > 0 ||
+      checker.isArrayType(type) ||
+      checker.isTupleType(type) ||
+      checker.getIndexInfosOfType(type).length > 0 ||
+      declarations.some((d) => ts.isClassLike(d))
+    ) {
+      return undefined;
+    }
+    const merged = new Map<string, Shape>();
+    for (const prop of type.getProperties()) {
+      const value = checker.getTypeOfSymbol(prop);
+      if (
+        prop.flags & (ts.SymbolFlags.Optional | ts.SymbolFlags.Method) ||
+        value.getCallSignatures().length > 0
+      ) {
+        return undefined;
+      }
+      merged.set(
+        keyFormatter ? keyFormatter.format(prop.name) : prop.name,
+        keyFormatter ? { type: value, node, keyFormatter } : { type: value, node },
+      );
+    }
+    return merged;
+  };
+  const isHash = (type: ts.Type): boolean => {
+    if (type.isUnion()) return type.types.some(isHash);
+    const declarations = type.getSymbol()?.getDeclarations() ?? [];
+    return (
+      (type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) !== 0 &&
+      type.getCallSignatures().length === 0 &&
+      type.getConstructSignatures().length === 0 &&
+      !checker.isArrayType(type) &&
+      !checker.isTupleType(type) &&
+      !declarations.some((d) => ts.isClassLike(d))
+    );
+  };
+  const deepMerge = (current: Shape, update: Shape): Shape | undefined => {
+    const members = (shape: Shape): Map<string, Shape> | false | undefined =>
+      "members" in shape
+        ? shape.members
+        : "items" in shape || !isHash(shape.type)
+          ? false
+          : hash(shape.type, shape.node, shape.keyFormatter);
+    const left = members(current);
+    const right = members(update);
+    if (left === false || right === false) return update;
+    if (left === undefined || right === undefined) return undefined;
+    const merged = new Map(left);
+    for (const [key, member] of right) {
+      const existing = merged.get(key);
+      const value = existing === undefined ? member : deepMerge(existing, member);
+      if (value === undefined) return undefined;
+      merged.set(key, value);
+    }
+    return { members: merged };
+  };
   const mentionsJson = (node: ts.Node): boolean =>
     (ts.isIdentifier(node) &&
       node.text === "json" &&
@@ -735,31 +800,18 @@ function jbuilderShape(
           });
           continue;
         }
-        const declarations = type.getSymbol()?.getDeclarations() ?? [];
-        if (
-          !(type.flags & ts.TypeFlags.Object) ||
-          type.getCallSignatures().length > 0 ||
-          type.getConstructSignatures().length > 0 ||
-          checker.isTupleType(type) ||
-          checker.getIndexInfosOfType(type).length > 0 ||
-          declarations.some((d) => ts.isClassLike(d))
-        ) {
-          return false;
+        const merged = hash(
+          type,
+          object,
+          builder.deepFormatKeys ? builder.keyFormatter : undefined,
+        );
+        if (merged === undefined) return false;
+        for (const [key, member] of merged) {
+          const current = members.get(key);
+          const value = current === undefined ? member : deepMerge(current, member);
+          if (value === undefined) return false;
+          members.set(key, value);
         }
-        const merged = new Map<string, Shape>();
-        for (const prop of type.getProperties()) {
-          const value = checker.getTypeOfSymbol(prop);
-          const key = builder.deepFormatKeys ? _key(prop.name) : prop.name;
-          if (
-            prop.flags & (ts.SymbolFlags.Optional | ts.SymbolFlags.Method) ||
-            value.getCallSignatures().length > 0 ||
-            members.has(key)
-          ) {
-            return false;
-          }
-          merged.set(key, _formatKeys({ type: value, node: object }));
-        }
-        for (const [key, member] of merged) members.set(key, member);
         continue;
       } else if (name.endsWith("Bang") || name === "call") {
         return false;
