@@ -12,10 +12,20 @@ export interface WardenNamespace extends Record<string, unknown> {
   Proxy?: typeof import("./proxy.js").Proxy;
   UserNotSet?: typeof import("./proxy.js").UserNotSet;
   NotAuthenticated?: typeof import("./warden.js").NotAuthenticated;
+  Test: {
+    WardenHelpers?: typeof import("./test/warden-helpers.js").WardenHelpers;
+    Helpers?: typeof import("./test/helpers.js").Helpers;
+    Mock?: typeof import("./test/mock.js").Mock;
+  };
+  testModeBang?(): boolean;
   assetPaths?(): RegExp[];
+  setAssetPaths?(...vals: RegExp[]): void;
+  onNextRequest?(blk: (proxy: import("./proxy.js").Proxy) => unknown): unknown;
+  testResetBang?(): void;
+  _onNextRequest?(): ((proxy: import("./proxy.js").Proxy) => unknown)[];
 }
 
-export const Warden = { name: "Warden" } as WardenNamespace;
+export const Warden = { name: "Warden", Test: {} } as WardenNamespace;
 TopLevel.Warden = Warden;
 
 declare module "@blazetrails/ruby-compat/object" {

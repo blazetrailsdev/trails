@@ -23,6 +23,7 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
