@@ -9,7 +9,7 @@ import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Coder, type CoderCompressor, type CoderSerializer } from "./coder.js";
 import { SerializerWithFallback, type Serializer } from "./serializer-with-fallback.js";
@@ -663,7 +663,10 @@ export abstract class Store {
       } else {
         source = `.*${source.slice(0, source.length)}`;
       }
-      return new RegExp(`^${regexpEscape(prefix)}:${source}`, pattern.flags);
+      return new RegExp(
+        `^${/[uv]/.test(pattern.flags) ? regexpEscapeUnicode(regexpEscape(prefix)) : regexpEscape(prefix)}:${source}`,
+        pattern.flags,
+      );
     } else {
       return pattern;
     }

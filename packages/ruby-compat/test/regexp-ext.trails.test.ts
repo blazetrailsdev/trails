@@ -23,10 +23,9 @@ describe("regexpEscape", () => {
     expect(new RegExp(`^${regexpEscape(literal)}$`).test("axbxcxdx")).toBe(false);
   });
 
-  it("leaves -, # and whitespace alone so the result is legal under a u flag", () => {
-    expect(regexpEscape("a-b#c d")).toBe("a-b#c d");
-    expect(() => new RegExp(regexpEscape("a-b#c d"), "u")).not.toThrow();
-    expect(new RegExp(`^${regexpEscape("a-b#c d")}$`, "u").test("a-b#c d")).toBe(true);
+  it("escapes -, # and space as MRI does", () => {
+    expect(regexpEscape("a-b#c d")).toBe("a\\-b\\#c\\ d");
+    expect(new RegExp(`^${regexpEscape("a-b#c d")}$`).test("a-b#c d")).toBe(true);
   });
 });
 
