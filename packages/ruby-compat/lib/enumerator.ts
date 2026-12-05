@@ -19,8 +19,7 @@ import {
 } from "./numeric.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { rbEqual as rbEqualV } from "./rb-equal.js";
-import { Rational } from "./rational.js";
-import { BigDecimal } from "./big-decimal.js";
+import { rbCNumeric } from "./numeric-class.js";
 import { StopIteration } from "./stop-iteration.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { num2long } from "./string/support.js";
@@ -966,7 +965,8 @@ export class ArithmeticSequence extends Enumerator<unknown> {
  * @noRailsEquivalent PERMANENT
  */
 function _numIdiv(x: unknown, y: unknown): unknown {
-  if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
+  if (typeof x === "object" && x instanceof rbCNumeric && "div" in x)
+    return (x as { div(y: unknown): unknown }).div(y);
   if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
   return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
 }

@@ -1,6 +1,5 @@
 import { warn } from "./kernel-warn.js";
 import { ArgumentError } from "./argument-error.js";
-import { BigDecimal } from "./big-decimal.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
@@ -8,7 +7,7 @@ import { NameError } from "./name-error.js";
 import { NilClass } from "./nil-class.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbModDefineMethod } from "./method-cache.js";
-import { rbCFloat, rbCInteger } from "./numeric-class.js";
+import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import { rbBuiltinClassName, rbInspect, rbObjClassname, toS } from "./object.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { StandardError } from "./standard-error.js";
@@ -298,7 +297,6 @@ export function numericMul(x: unknown, y: unknown): unknown {
  * @noRailsEquivalent PERMANENT
  */
 export function numericMinus(x: unknown, y: unknown): unknown {
-  if (x instanceof BigDecimal) return x.minus(y);
   if (rbFloatTypeP(x)) {
     if (rbIntegerTypeP(y) || rbFloatTypeP(y)) return rbDbl2num(x.valueOf() - Number(y.valueOf()));
     if (y instanceof Rational) return rbDbl2num(x.valueOf() - y.toF());
@@ -316,6 +314,8 @@ export function numericMinus(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) - y.valueOf());
     if (y instanceof Rational)
       return new Rational(x, 1).add(new Rational(-y.numerator, y.denominator));
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "minus" in x) {
+    return (x as { minus(y: unknown): unknown }).minus(y);
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
@@ -746,7 +746,6 @@ function rbBigPow(x: bigint, y: bigint): unknown {
  * @noRailsEquivalent PERMANENT
  */
 export function numericPlus(x: unknown, y: unknown): unknown {
-  if (x instanceof BigDecimal) return x.plus(y);
   if (rbFloatTypeP(x)) {
     if (rbIntegerTypeP(y) || rbFloatTypeP(y)) return rbDbl2num(x.valueOf() + Number(y.valueOf()));
   } else if (x instanceof Rational) {
@@ -762,6 +761,8 @@ export function numericPlus(x: unknown, y: unknown): unknown {
     }
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) + y.valueOf());
     if (y instanceof Complex) return y.plus(x);
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "plus" in x) {
+    return (x as { plus(y: unknown): unknown }).plus(y);
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
@@ -945,7 +946,9 @@ export function numStep(
  */
 export function rbNum2dbl(x: unknown): number {
   if (x == null) throw new TypeError("no implicit conversion to float from nil");
-  return x instanceof Rational || x instanceof BigDecimal ? x.toF() : Number(x);
+  return typeof x === "object" && x instanceof rbCNumeric && "toF" in x
+    ? (x as { toF(): number }).toF()
+    : Number(x);
 }
 
 /**
