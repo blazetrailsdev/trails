@@ -38,7 +38,6 @@ export const description =
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_GATE = "promise-count";
-/** Where the mark lived before RFC 0272 moved it into each package's `parity/`. */
 const LEGACY_MARK_FILE = "packages/parity/lib/promise-count-mark.json";
 
 export const RULES = [
@@ -166,7 +165,7 @@ export function packageMajor(mark: Counts): Record<string, Record<string, number
 
 /**
  * The mark committed at `ref`: its per-package mark files, else the pre-move
- * {@link LEGACY_MARK_FILE}, else null; any other git failure throws.
+ * `packages/parity/lib/promise-count-mark.json`, else null; any other git failure throws.
  */
 async function markAt(ref: string): Promise<Counts | null> {
   const files = (await git(["ls-tree", "-r", "--name-only", ref, "--", "packages", "parity"]))

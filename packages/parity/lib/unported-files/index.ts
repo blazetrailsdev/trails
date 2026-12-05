@@ -46,7 +46,7 @@ import { SQLITE3_UNPORTED_FILES } from "../../../sqlite3/parity/unported-files.j
 import { SOLID_QUEUE_UNPORTED_FILES } from "../../../solid-queue/parity/unported-files.js";
 import { THOR_UNPORTED_FILES } from "../../../thor/parity/unported-files.js";
 import { TRAILTIES_UNPORTED_FILES } from "../../../trailties/parity/unported-files.js";
-import { UNSCOPED_UNPORTED_FILES } from "../../../../parity/unported-files-unscoped.js";
+import { UNSCOPED_UNPORTED_FILES } from "../../../../parity/unscoped.js";
 import { ZEITWERK_UNPORTED_FILES } from "../../../zeitwerk/parity/unported-files.js";
 
 export type { UnportedFile } from "./types.js";

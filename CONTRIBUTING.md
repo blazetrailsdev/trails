@@ -307,7 +307,7 @@ The two worked examples:
   compatibility is a Rails surface trails deliberately does not ship (PR #5070,
   closed unmerged). No surface, no denominator.
 - **Not admissible** — the `fixtures.rb` / `fixture_set` / `test_fixtures.rb`
-  rows (`parity/unported-files-unscoped.ts`, 172 AR tests), whose
+  rows (`parity/unscoped.ts`, 172 AR tests), whose
   reason is that "Trails users won't ship YAML fixtures". The surface exists:
   `packages/activerecord/lib/fixtures.ts` ships, and [CLAUDE.md](CLAUDE.md)
   names `fixtures({ … })` the canonical test surface. The row went stale and the

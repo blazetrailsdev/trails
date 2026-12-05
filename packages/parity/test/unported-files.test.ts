@@ -124,17 +124,13 @@ describe("isSourceUnported package scoping", () => {
 
 const BASELINE: unknown[] = JSON.parse(
   readFileSync(
-    join(
-      dirname(fileURLToPath(import.meta.url)),
-      "../../../parity",
-      "unported-files-baseline.json",
-    ),
+    join(dirname(fileURLToPath(import.meta.url)), "../../../parity", "baseline.json"),
     "utf8",
   ),
 );
 
 describe("UNPORTED_FILES per-package split", () => {
-  // `parity/unported-files-baseline.json` is a verbatim snapshot of `UNPORTED_FILES`
+  // `parity/baseline.json` is a verbatim snapshot of `UNPORTED_FILES`
   // as it stood before it was split into per-package modules. Merging the
   // shards must still yield every one of those entries, byte-identical: an
   // entry silently dropped by a shard, or one that gains or loses a `package`
