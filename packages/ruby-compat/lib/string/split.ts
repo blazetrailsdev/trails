@@ -30,7 +30,11 @@ export function stringSplit(
   let fields = 0;
   for (const m of string.matchAll(re)) {
     if (limit > 0 && fields >= limit - 1) break;
-    if (m[0].length === 0 && m.index === beg) continue;
+    if (
+      m[0].length === 0 &&
+      (m.index === beg || (m.index > 0 && string.codePointAt(m.index - 1)! > 0xffff))
+    )
+      continue;
     result.push(string.slice(beg, m.index));
     fields++;
     for (const capture of m.slice(1)) if (capture !== undefined) result.push(capture);

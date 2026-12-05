@@ -287,6 +287,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(stringSplit("a\u00a0b c", " ")).toEqual(["a\u00a0b", "c"]);
     expect(stringSplit(" ", " ", 2)).toEqual([""]);
     expect(stringSplit(" ", " ")).toEqual([]);
+    expect(stringSplit("a😀b", new RegExp("\\-?"))).toEqual(["a", "😀", "b"]);
   });
 
   it("String#match? is false for a position past the end", () => {
