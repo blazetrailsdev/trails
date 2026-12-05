@@ -22,6 +22,7 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
+const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -788,6 +789,12 @@ for (const handle of document.querySelectorAll<HTMLElement>(".resizer")) {
   });
 }
 
+if (!localStorage.getItem(HINT_KEY) && example === "blog") $("hint").hidden = false;
+$("hint-close").onclick = () => {
+  $("hint").hidden = true;
+  store(HINT_KEY, "1");
+};
+
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
   const data = event.data as {
@@ -1047,20 +1054,14 @@ function askToConfirm(title: string, message: string, ok: string, then: () => un
   confirmDialog.showModal();
 }
 
-const APP_DIALOG = {
-  new: ["New app", "Create app"],
-  duplicate: ["Duplicate", "Duplicate"],
-  rename: ["Rename", "Rename"],
-} as const;
-function askForApp(kind: keyof typeof APP_DIALOG, then: (fields: FormData) => void): void {
+function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void): void {
   appForm.reset();
-  const [title, ok] = APP_DIALOG[kind];
-  $("app-dialog-title").textContent = kind === "new" ? title : `${title} ${appName()}`;
-  $("app-dialog-ok").textContent = ok;
+  $("app-dialog-title").textContent = kind === "new" ? "New app" : `Duplicate ${appName()}`;
+  $("app-dialog-ok").textContent = kind === "new" ? "Create app" : "Duplicate";
   starterChoices.hidden = kind !== "new";
   $("copy-choices").hidden = kind !== "duplicate";
   const name = appForm.elements.namedItem("name") as HTMLInputElement;
-  name.value = { new: "", duplicate: `${appName()} copy`, rename: appName() }[kind];
+  name.value = kind === "new" ? "" : `${appName()} copy`;
   appDialog.onclose = () => {
     if (appDialog.returnValue === "ok") then(new FormData(appForm));
   };
@@ -1086,11 +1087,36 @@ $("duplicate-app").onclick = () =>
     const id = crypto.randomUUID().slice(0, 8);
     afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
   });
-$("rename-app").onclick = () =>
-  askForApp("rename", (fields) => {
-    const name = String(fields.get("name")).trim();
-    if (name) appRequest({ op: "rename", id: example, name }, loadApps);
+$("rename-app").onclick = () => {
+  const input = Object.assign(document.createElement("input"), {
+    id: "app-name-input",
+    value: appName(),
+    spellcheck: false,
+    autocomplete: "off",
   });
+  input.setAttribute("aria-label", "App name");
+  let done = false;
+  const finish = (save: boolean): void => {
+    if (done) return;
+    done = true;
+    const name = input.value.trim();
+    input.replaceWith(appButton);
+    appButton.focus();
+    if (save && name && name !== appName()) {
+      $("app-name").textContent = name;
+      appRequest({ op: "rename", id: example, name }, loadApps);
+    }
+  };
+  input.onkeydown = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    finish(e.key === "Enter");
+  };
+  input.onblur = () => finish(true);
+  appButton.replaceWith(input);
+  input.focus();
+  input.select();
+};
 $("delete-app").onclick = () => {
   const next = apps.find((a) => a.id !== example);
   if (!next) return;

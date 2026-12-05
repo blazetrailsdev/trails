@@ -169,6 +169,33 @@ header h1 .trails::after {
   -webkit-mask: var(--bt-wordmark-underline) center / 100% 100% no-repeat;
   mask: var(--bt-wordmark-underline) center / 100% 100% no-repeat;
 }
+#hint {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+#hint span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#hint[hidden] {
+  display: none;
+}
+#hint code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+#hint button {
+  flex: none;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+}
 header .divider {
   width: 1px;
   align-self: stretch;
@@ -179,6 +206,7 @@ header nav {
   gap: 1rem;
 }
 #app-button {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -198,6 +226,14 @@ header nav {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+#app-name-input {
+  flex: none;
+  width: 12rem;
+  max-width: 22rem;
+  padding: 0.2rem 0.6rem;
+  font: inherit;
+  font-weight: 600;
 }
 #app-button .caret {
   color: var(--muted);
@@ -703,6 +739,7 @@ body.resizing {
   #right {
     display: block;
   }
+  #hint,
   .resizer,
   #files,
   #editor-pane,

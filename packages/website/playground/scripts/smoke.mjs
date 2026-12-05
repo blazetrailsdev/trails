@@ -625,11 +625,21 @@ try {
     console.log("a code-only fork keeps the edit and holds a new app's seed rows, ids included");
     await page.locator("#app-list button", { hasText: "Full fork" }).waitFor({ state: "attached" });
 
+    await menu("#rename-app");
+    await page.locator("#app-name-input").fill("Renamed fork");
+    await page.locator("#app-name-input").press("Enter");
+    await page
+      .locator("#app-list button", { hasText: "Renamed fork" })
+      .waitFor({ state: "attached", timeout: 30_000 });
+    if ((await page.locator("#app-name").textContent()) !== "Renamed fork")
+      throw new Error("the app button does not show the new name");
+    console.log("Rename edits the app's name in the app button");
+
     await menu("#delete-app");
     await reloading(() => page.locator("#confirm-dialog-ok").click());
     await running();
     await page.locator("#app-list button", { hasText: "Blog" }).waitFor({ state: "attached" });
-    if (await page.locator("#app-list button", { hasText: "Code fork" }).count())
+    if (await page.locator("#app-list button", { hasText: "Renamed fork" }).count())
       throw new Error("the deleted app is still listed");
     console.log("Delete removes the app from the list");
 
