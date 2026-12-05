@@ -14,8 +14,11 @@ const makeRequest = () =>
     REMOTE_ADDR: "1.2.3.4",
   });
 
+let subscriber: ReturnType<typeof Notifications.subscribe> | null = null;
+
 afterEach(async () => {
-  Notifications.unsubscribeAll();
+  Notifications.unsubscribe(subscriber);
+  subscriber = null;
 });
 
 describe("rateLimit integration through Base.beforeAction / dispatch", () => {
@@ -45,7 +48,7 @@ describe("rateLimit integration through Base.beforeAction / dispatch", () => {
 
   it("instruments a rate_limit.action_controller event when the limit is exceeded", async () => {
     const events: Array<Record<string, unknown>> = [];
-    Notifications.subscribe("rate_limit.action_controller", (event) => {
+    subscriber = Notifications.subscribe("rate_limit.action_controller", (event) => {
       events.push(event.payload);
     });
 

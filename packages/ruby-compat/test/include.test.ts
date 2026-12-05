@@ -58,6 +58,7 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
+  rbModInstanceMethod,
 } from "../lib/include.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
@@ -3402,6 +3403,62 @@ describe("include() of a reopenable module", () => {
     expect((new Other() as unknown as { x(): string }).x()).toBe("b");
   });
 
+  it("reports the module as the owner of a method it wrote through", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(rbModInstanceMethod(Klass, "wave").owner).toBe(mod);
+  });
+
+  it("answers a writer held as an accessor's set half, owned by the module that wrote it", () => {
+    const mod = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "t",
+      set(this: Klass, v: unknown) {
+        this.written = v;
+      },
+    });
+    const writer = rbModInstanceMethod(Klass, "title=");
+    expect(writer.owner).toBe(mod);
+    const k = new Klass();
+    writer.bindCall(k, "x");
+    expect(k.written).toBe("x");
+  });
+
+  it("stops a writer lookup at a nearer getter-only reader", () => {
+    const mod = reopened();
+    class Parent {}
+    include(Parent, mod);
+    rbModDefineMethod(mod, "title", { get: () => "t", set() {} });
+    class Child extends Parent {
+      get title(): string {
+        return "child";
+      }
+    }
+    expect(() => rbModInstanceMethod(Child, "title=")).toThrow(NameError);
+  });
+
+  it("seats an earlier-included module's copy as the super of a later one's", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(b, "x", () => "b");
+    const ax = function (this: Klass): string {
+      return `a ${rbCallSuper(this, ax) as string}`;
+    };
+    rbModDefineMethod(a, "x", ax);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a b");
+    rbModRemoveMethod(a, "x");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("b");
+  });
+
   it("writes a later writer over an earlier-included module's setter copy", () => {
     const b = reopened();
     const a = reopened();
@@ -3424,7 +3481,40 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("z");
   });
 
-  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+  it("keeps a class's own method over a later reopened accessor", () => {
+    const mod = reopened();
+    class Klass {
+      title(): string {
+        return "own";
+      }
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect(new Klass().title()).toBe("own");
+  });
+
+  it("keeps a class's own accessor over a later reopened method", () => {
+    const mod = reopened();
+    class Klass {
+      get title(): string {
+        return "own";
+      }
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", () => "mod");
+    expect(new Klass().title).toBe("own");
+  });
+
+  it("keeps a class's non-configurable own getter over a later reopened accessor", () => {
+    const mod = reopened();
+    class Klass {}
+    Object.defineProperty(Klass.prototype, "title", { get: () => "own", configurable: false });
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect((new Klass() as { title?: unknown }).title).toBe("own");
+  });
+
+  it("decides each accessor half by include order", () => {
     const a = reopened();
     const c = reopened();
     const b = reopened();
@@ -3447,6 +3537,7 @@ describe("include() of a reopenable module", () => {
     const k = new Klass() as Klass & { title: unknown };
     k.title = "x";
     expect(k.written).toBe("c x");
+    expect(k.title).toBeNull();
   });
 
   it("writes attr_reader and attr_writer through to an existing includer", () => {

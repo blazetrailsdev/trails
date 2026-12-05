@@ -275,6 +275,11 @@ function setStatus(text: string): void {
 
 function renderTree(): void {
   tree.replaceChildren();
+  const deleteFile = $<HTMLButtonElement>("delete-file");
+  deleteFile.disabled = Object.keys(files).length === 1;
+  deleteFile.title = deleteFile.disabled
+    ? "This is the app's only file. Reset files brings the example back."
+    : "";
   const broken = new Set(problems.map((p) => p.path));
   let lastDirs: string[] = [];
   for (const path of Object.keys(files).sort()) {
@@ -451,33 +456,67 @@ function isFilePath(path: string): boolean {
   );
 }
 
-function askPath(message: string, suggestion: string): string | null {
-  const answer = prompt(message, suggestion)?.trim();
-  if (!answer) return null;
-  const path = answer.startsWith("/") ? answer : `/${answer}`;
-  if (!isFilePath(path)) {
-    alert("That is not a file path.");
-    return null;
-  }
-  if (path in files) {
-    alert(`${path} already exists.`);
-    return null;
-  }
-  return path;
+const pathDialog = $<HTMLDialogElement>("path-dialog");
+const pathInput = pathDialog.querySelector<HTMLInputElement>("input[name=path]")!;
+const pathError = $("path-dialog-error");
+function askPath(
+  title: string,
+  ok: string,
+  suggestion: string,
+  then: (path: string) => void,
+): void {
+  $("path-dialog-title").textContent = title;
+  $("path-dialog-ok").textContent = ok;
+  pathInput.value = suggestion;
+  pathError.hidden = true;
+  pathDialog.onclose = () => {
+    if (pathDialog.returnValue === "ok") then(pathFrom(pathInput.value)!);
+  };
+  pathDialog.returnValue = "";
+  pathDialog.showModal();
+  pathInput.select();
 }
+function pathFrom(answer: string): string | null {
+  const trimmed = answer.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+pathDialog.querySelector("form")!.addEventListener("submit", (e) => {
+  if ((e.submitter as HTMLButtonElement | null)?.value !== "ok") return;
+  const path = pathFrom(pathInput.value);
+  const error =
+    !path || !isFilePath(path)
+      ? "That is not a file path."
+      : path in files
+        ? `${path} already exists.`
+        : null;
+  if (!error) return;
+  e.preventDefault();
+  pathError.textContent = error;
+  pathError.hidden = false;
+  pathInput.focus();
+});
+pathInput.addEventListener("input", () => (pathError.hidden = true));
+pathInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  pathInput.form!.requestSubmit($<HTMLButtonElement>("path-dialog-ok"));
+});
 
 $("new-file").onclick = () => {
   const dir = current.slice(0, current.lastIndexOf("/") + 1);
   const version = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
-  const path = askPath(
-    "Path of the new file",
+  askPath(
+    "New file",
+    "Create file",
     dir === "/db/migrate/" ? `${dir}${version}_create_things.ts` : dir,
+    (path) => {
+      write({ [path]: starter(path) });
+      open(path);
+      code?.focus();
+      if (!path.startsWith("/db/migrate/")) restart();
+    },
   );
-  if (!path) return;
-  write({ [path]: starter(path) });
-  open(path);
-  code?.focus();
-  if (!path.startsWith("/db/migrate/")) restart();
 };
 installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   ask,
@@ -500,21 +539,20 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   },
 });
 $("rename-file").onclick = () => {
-  const path = askPath(`New path for ${current}`, current);
-  if (!path) return;
-  write({ [path]: files[current], [current]: null });
-  open(path);
-  restart();
+  const from = current;
+  askPath(`Rename ${from}`, "Rename", from, (path) => {
+    write({ [path]: files[from], [from]: null });
+    open(path);
+    restart();
+  });
 };
 $("delete-file").onclick = () => {
-  if (Object.keys(files).length === 1) {
-    alert("This is the app's only file. Reset files brings the example back.");
-    return;
-  }
-  if (!confirm(`Delete ${current}?`)) return;
-  write({ [current]: null });
-  open(Object.keys(files).sort()[0]);
-  restart();
+  const path = current;
+  askToConfirm(`Delete ${path}?`, "The file is removed from this app.", "Delete file", () => {
+    write({ [path]: null });
+    open(Object.keys(files).sort()[0]);
+    restart();
+  });
 };
 
 const previewPath = `${import.meta.env.BASE_URL}preview/${tabId}`;
@@ -1022,6 +1060,11 @@ function appRequest(request: Record<string, unknown>, then: () => void): void {
 
 const appDialog = $<HTMLDialogElement>("app-dialog");
 const appForm = appDialog.querySelector("form")!;
+appForm.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
+  e.preventDefault();
+  appForm.requestSubmit($<HTMLButtonElement>("app-dialog-ok"));
+});
 const starterChoices = $<HTMLFieldSetElement>("starter-choices");
 starterChoices.append(
   ...Object.entries(EXAMPLES).map(([id, e], i) => {

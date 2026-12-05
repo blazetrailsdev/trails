@@ -1,8 +1,15 @@
 import { EachValidator } from "../validator.js";
 import type { ValidatableRecord } from "../validator.js";
-import { include, included, kernelArray, Module } from "@blazetrails/activesupport";
+import { include, included, kernelArray } from "@blazetrails/activesupport";
+import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { aryIncludes } from "@blazetrails/ruby-compat/array";
-import { includedModules } from "@blazetrails/ruby-compat/include";
+import { includedModules, reopenable } from "@blazetrails/ruby-compat/include";
+import {
+  rbModAttrReader,
+  rbModDefineMethod,
+  rbModAttrWriter,
+  rbModRemoveMethod,
+} from "@blazetrails/ruby-compat/object";
 import type { AttrNameArg, HelperMethodsHost } from "./helper-methods.js";
 
 interface AttributeMethodQueryable {
@@ -35,14 +42,15 @@ export class AcceptanceValidator extends EachValidator {
   }
 }
 
-export class LazilyDefineAttributes extends Module {
-  protected readonly attributes: readonly string[];
+export class LazilyDefineAttributes {
+  declare protected readonly attributes: readonly string[];
 
   #lock: object | null = null;
 
   constructor(attributes: readonly string[]) {
-    super();
-    this.attributes = attributes.map((name) => String(name));
+    Object.defineProperty(this, "attributes", { value: attributes.map((name) => String(name)) });
+    Object.defineProperty(this, reopenable, { value: true });
+    markModuleObject(this);
   }
 
   matches(methodName: string): boolean {
@@ -56,8 +64,10 @@ export class LazilyDefineAttributes extends Module {
     const attrReaders = this.attributes.filter((name) => !klass.isAttributeMethod(name));
     const attrWriters = this.attributes.filter((name) => !klass.isAttributeMethod(`${name}=`));
 
-    this.attrReader(...attrReaders);
-    this.attrWriter(...attrWriters);
+    rbModRemoveMethod(this, ...this.attributes);
+
+    rbModAttrReader(this, ...attrReaders);
+    rbModAttrWriter(this, ...attrWriters);
 
     this.#lock = null;
   }
@@ -65,7 +75,20 @@ export class LazilyDefineAttributes extends Module {
   /** @noRailsEquivalent PERMANENT */
   [included](klass: AttributeMethodQueryable): void {
     this.#lock = {};
-    this.defineOn(klass);
+    const defineOn = () => this.defineOn(klass);
+
+    for (const name of this.attributes) {
+      rbModDefineMethod(this, name, {
+        get(this: Record<string, unknown>) {
+          defineOn();
+          return this[name];
+        },
+        set(this: Record<string, unknown>, value: unknown) {
+          defineOn();
+          this[name] = value;
+        },
+      });
+    }
   }
 
   equals(other: unknown): boolean {

@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Notifications } from "@blazetrails/activesupport";
 import { Parameters } from "../../../../lib/action-controller/metal/strong-parameters.js";
 import { Base } from "../../../../lib/action-controller/base.js";
-import { LogSubscriber } from "../../../../lib/action-controller/log-subscriber.js";
+import "../../../../lib/action-controller/log-subscriber.js";
 
 describe("LogOnUnpermittedParamsTest", () => {
   let log: string[];
@@ -14,7 +13,6 @@ describe("LogOnUnpermittedParamsTest", () => {
   afterEach(() => {
     Parameters.actionOnUnpermittedParameters = false;
     vi.restoreAllMocks();
-    Notifications.unsubscribeAll();
   });
 
   function assertLogged(message: string, block: () => void): void {
@@ -26,8 +24,6 @@ describe("LogOnUnpermittedParamsTest", () => {
     const logger = { isDebug: () => true, debug: push, info: push, warn: push, error: push };
     const oldLogger = Base.logger;
     Base.logger = logger as never;
-    Notifications.unsubscribeAll();
-    LogSubscriber.attachTo("action_controller");
     try {
       block();
     } finally {

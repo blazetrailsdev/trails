@@ -11,9 +11,9 @@ import { Trails } from "../lib/trails.js";
 import { AuthenticationGenerator } from "../lib/generators/trails/authentication/authentication-generator.js";
 import { GeneratorGenerator } from "../lib/generators/trails/generator/generator-generator.js";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { lookupBang } from "../lib/command/behavior.js";
+import { Command } from "../lib/command.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 beforeAll(async () => {
   await Generators.lookupBang();
@@ -122,9 +122,8 @@ describe("GeneratorsTest", () => {
 
   it("an enum class option rejects an undeclared value with Thor's message", async () => {
     const devcontainer = (await Generators.findByNamespace("devcontainer"))!;
-    const { capture: freshCapture } = await import("@blazetrails/activesupport/testing/stream");
     expect(
-      await freshCapture("stderr", () =>
+      await capture("stderr", () =>
         devcontainer.start(["--database", "oracle"], { destinationRoot: "/tmp" }),
       ),
     ).toContain(`Expected '--database' to be one of ${DATABASES.join(", ")}; got oracle`);

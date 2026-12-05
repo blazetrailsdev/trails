@@ -6,11 +6,10 @@ import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application } from "../../lib/application.js";
-import { invoke } from "../../lib/command.js";
+import { Command, invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
-import { lookupBang } from "../../lib/command/behavior.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 describe("RoutesCommand", () => {
   let savedEnv: string | undefined;

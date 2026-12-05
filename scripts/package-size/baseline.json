@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1012396,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1033605,
+      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4965281,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 5108173,
+      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 639

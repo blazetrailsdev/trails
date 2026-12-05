@@ -12,6 +12,7 @@ import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
 import { verifyWildcard } from "../lib/openssl.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { rbInspect, rbModName, toSym } from "../lib/object.js";
 import { Shellwords } from "../lib/shellwords.js";
 import { JSON } from "../lib/json.js";
@@ -19,7 +20,7 @@ import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 import { Base64 } from "../lib/base64.js";
-import { unpack, unpack1 } from "../lib/array.js";
+import { pack, unpack, unpack1 } from "../lib/array.js";
 import { rbStrToI } from "../lib/string/convert.js";
 import { rbStrByteslice } from "../lib/string/byte-methods.js";
 import { stringInspect } from "../lib/string/inspect.js";
@@ -27,6 +28,8 @@ import { stringSplit } from "../lib/string/split.js";
 import { sliceBang } from "../lib/string/slice.js";
 import { rbStrMatchMP } from "../lib/string/sub.js";
 import { Struct } from "../lib/struct.js";
+import { graphemeClusters } from "../lib/string/each.js";
+import { Enumerator } from "../lib/enumerator.js";
 import { Hash } from "../lib/hash.js";
 import { Range } from "../lib/range.js";
 
@@ -156,7 +159,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   });
 
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
-    expect(() => verifyWildcard("www", "")).toThrow(TypeError);
+    expect(() => verifyWildcard("www", "")).toThrow(NoMethodError);
+    expect(() => verifyWildcard("www", "")).toThrow("undefined method `length' for nil");
     expect(verifyWildcard("www", "w*")).toBe(true);
   });
 
@@ -304,5 +308,77 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(sliceBang("abc", /(b)/, -1)).toEqual(["b", "ac"]);
     expect(sliceBang("abc", -1.5)).toEqual(["c", "ab"]);
     expect(sliceBang("abc", /(b)(x)?/, 2)).toEqual(["", "abc"]);
+  });
+
+  it("pack and unpack answer every pack.c directive", () => {
+    expect(Array.from(pack([300, 0], "w*"))).toEqual([0x82, 0x2c, 0]);
+    expect(unpack(Uint8Array.of(0x82, 0x2c, 0), "w*")).toEqual([300, 0]);
+    expect(Array.from(pack(["10110"], "B*"))).toEqual([0xb0]);
+    expect(unpack(Uint8Array.of(0xb0), "b*")).toEqual(["00001101"]);
+    expect(unpack(Uint8Array.of(0xff, 0xfe), "s<")).toEqual([-257]);
+    expect(unpack(Uint8Array.of(1), "S2")).toEqual([null, null]);
+    expect(Array.from(pack([1.5], "g"))).toEqual([0x3f, 0xc0, 0, 0]);
+    expect(unpack1(Uint8Array.of(0x3f, 0xc0, 0, 0), "g")).toBe(1.5);
+    expect(Array.from(pack([null], "p"))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(unpack(new Uint8Array(8), "P")).toEqual([null]);
+    expect(unpack(Uint8Array.of(97, 0, 98), "Z*Z*")).toEqual([
+      Uint8Array.of(97),
+      Uint8Array.of(98),
+    ]);
+  });
+
+  it("unpack p and P read back the Strings the same pack result associates", () => {
+    const packed = pack(["ab", null], "pp");
+    expect(unpack(packed, "pp")).toEqual(["ab", null]);
+    expect(unpack1(pack(["ab"], "P"), "P")).toEqual(Uint8Array.of(97));
+    expect(() => unpack(Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0), "p")).toThrow(
+      "no associated pointer",
+    );
+    packed[0] ^= 0xff;
+    expect(() => unpack(packed, "p")).toThrow("non associated pointer");
+    expect(() => Struct.new("a", { foo: 1 } as { keywordInit?: unknown })).toThrow(
+      "unknown keyword: :foo",
+    );
+  });
+
+  it("Struct.new keyword_init assigns by name and rejects unknown keywords", () => {
+    const Kw = Struct.new("a", "b", { keywordInit: true });
+    expect(Kw.keywordInit()).toBe(true);
+    expect(new Kw({ b: 2, a: 1 }).toA()).toEqual([1, 2]);
+    expect(() => new Kw({ c: 1 })).toThrow("unknown keywords: c");
+    expect(() => new Kw(1, 2)).toThrow("wrong number of arguments (given 2, expected 0)");
+    const Any = Struct.new("a", "b");
+    expect(Any.keywordInit()).toBe(null);
+    expect(new Any({ a: 1 }).toA()).toEqual([{ a: 1 }, null]);
+  });
+
+  it("Range#size over BigDecimal endpoints runs ruby_num_interval_step_size's generic arm", () => {
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3")).size()).toBe(3);
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3"), true).size()).toBe(2);
+  });
+
+  it("Range#step answers an Enumerator::ArithmeticSequence on its numeric arms", () => {
+    expect(new Range(1, 5).step(2)).toBeInstanceOf(Enumerator.ArithmeticSequence);
+    expect(() => new Range(null, 7).step(2).first(3)).toThrow("nil can't be coerced into Integer");
+    expect(new Range(new Rational(-7n, 1n), null).step(2).first(3).map(String)).toEqual([
+      "-7/1",
+      "-5",
+      "-3",
+    ]);
+    const out: unknown[] = [];
+    new Range(7, 7.75, true).step(1, (x) => out.push(x));
+    const big = 2n ** 70n;
+    expect(new Range(big, big + 2n).step(1).first(2)).toEqual([big, big + 1n]);
+    expect(new BigDecimal("7").div(1.5)).toBe(4);
+    expect(new BigDecimal("7").div(0.1)).toBe(70);
+    expect(out.map((x) => rbInspect(x))).toEqual(["7.0"]);
+  });
+
+  it("String#grapheme_clusters applies MRI's Unicode 15.0 rules, not Intl.Segmenter's", () => {
+    expect(graphemeClusters("\u0ccd\u1ad8")).toEqual(["\u0ccd", "\u1ad8"]);
+    expect(graphemeClusters("\r\n\u{1f468}\u200d\u{1f469}")).toEqual([
+      "\r\n",
+      "\u{1f468}\u200d\u{1f469}",
+    ]);
   });
 });

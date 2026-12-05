@@ -20,6 +20,8 @@ describe("classifyPair", () => {
   it("names a Ruby construct spelled as its JS builtin, and only that spelling", () => {
     expect(classifyPair("inject", "reduce")).toBe("no-js-equivalent");
     expect(classifyPair("last", "at")).toBe("no-js-equivalent");
+    expect(classifyPair("Module.constructor", "defineProperty")).toBe("no-js-equivalent");
+    expect(classifyPair("constructor", "defineProperty")).toBe("burndown");
     expect(classifyPair("size", "n")).toBe("burndown");
   });
 

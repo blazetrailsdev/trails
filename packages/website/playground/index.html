@@ -222,6 +222,20 @@
         </menu>
       </form>
     </dialog>
+    <dialog id="path-dialog" class="modal" aria-labelledby="path-dialog-title">
+      <form method="dialog">
+        <h2 id="path-dialog-title"></h2>
+        <label class="field"
+          >Path
+          <input name="path" required autocomplete="off" spellcheck="false" />
+        </label>
+        <p id="path-dialog-error" class="error" role="alert" hidden></p>
+        <menu>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="ok" id="path-dialog-ok" class="primary"></button>
+        </menu>
+      </form>
+    </dialog>
     <div id="runtime-holder" hidden></div>
   </body>
 </html>

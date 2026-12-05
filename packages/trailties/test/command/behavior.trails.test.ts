@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
 import { Basic } from "@blazetrails/thor/shell/basic";
-import { noColorBang } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 
 describe("Trails::Command::Behavior", () => {
   const original = ThorBase.shell ?? null;
@@ -10,7 +10,7 @@ describe("Trails::Command::Behavior", () => {
   });
 
   it("no_color! sets Thor::Base.shell to Thor::Shell::Basic", () => {
-    noColorBang();
+    Command.noColorBang();
     expect(ThorBase.shell).toBe(Basic);
   });
 });

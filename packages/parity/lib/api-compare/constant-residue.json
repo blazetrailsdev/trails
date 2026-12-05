@@ -1551,7 +1551,7 @@
     }
   },
   "trailties": {
-    "rows": 171,
+    "rows": 172,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
@@ -1576,6 +1576,7 @@
       "autoloaders.ts::Autoloaders": "Trails::Autoloaders",
       "autoloaders/inflector.ts::Inflector": "Trails::Autoloaders::Inflector",
       "backtrace-cleaner.ts::BacktraceCleaner": "Trails::BacktraceCleaner",
+      "command.ts::Command": "Trails::Command",
       "command.ts::CorrectableNameError": "Trails::Command::CorrectableNameError",
       "command.ts::UnrecognizedCommandError": "Trails::Command::UnrecognizedCommandError",
       "commands/about.ts::AboutCommand": "Trails::Command::AboutCommand",

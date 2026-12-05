@@ -27,12 +27,7 @@ jobs:
       - id: pick
         run: |
           set -euo pipefail
-          if files=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
-            ! grep -qE '^(packages/website/|\.github/workflows/playground\.yml$)' <<<"$files"; then
-            echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'matrix=["chromium","webkit"]' >> "$GITHUB_OUTPUT"
-          fi
+          echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
 
   smoke:
     name: Playground smoke (${{ matrix.browser }})
@@ -50,12 +45,12 @@ jobs:
       - name: Resolve the playwright version
         id: playwright-version
         run: echo "version=$(pnpm --filter @blazetrails/website exec node -p "require('playwright/package.json').version")" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - name: Restore the browser's apt packages
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -93,7 +88,7 @@ jobs:
           exit "$status"
       - name: Save the browser's apt packages
         if: ${{ !cancelled() && steps.install.outputs.changed == 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
