@@ -28,8 +28,11 @@ on:
     #                         run unconditionally once it is ready for review.
     #   website             — force the Website build on a PR that doesn't
     #                         touch packages/website/
-    #   release             — implies `website` (release PRs need the site
-    #                         built); reserve other release-only suites here
+    #   release             — everything a release PR runs (below), on any PR.
+    # A PR whose diff changes packages/trails/package.json's "version" (only
+    # `pnpm release:version` writes it) is a release PR with no label: it turns
+    # on the Website build, the parity suites, Quickstart and every `run-*`
+    # suite above, all in the `ci` aggregator's `needs:` but Bun Tests.
     # `ready_for_review` is what starts the draft-deferred PG/MariaDB suites;
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
@@ -80,6 +83,7 @@ jobs:
       actioncable_only: ${{ steps.filter.outputs.actioncable_only }}
       website_only: ${{ steps.filter.outputs.website_only }}
       website_label: ${{ steps.filter.outputs.website_label }}
+      release: ${{ steps.filter.outputs.release }}
       parity_sqlite: ${{ steps.filter.outputs.parity_sqlite == 'true' || steps.pr_lanes.outputs.parity_inputs == 'true' }}
       sqlite_mem_affected: ${{ steps.pr_lanes.outputs.sqlite_mem == 'true' }}
       parity_postgres: ${{ steps.filter.outputs.parity_postgres }}
@@ -319,17 +323,26 @@ jobs:
           fi
           case "${{ github.event_name }}" in
             pull_request)
-              if echo "$PR_LABELS" | jq -e 'any(.[]; .name == "website" or .name == "release")' >/dev/null; then
+              release=false
+              if echo "$PR_LABELS" | jq -e 'any(.[]; .name == "release")' >/dev/null ||
+                [ "$(git show "$base:packages/trails/package.json" 2>/dev/null | jq -r .version)" != "$(git show "$head:packages/trails/package.json" | jq -r .version)" ]; then
+                release=true
+              fi
+              echo "release=$release" >> "$GITHUB_OUTPUT"
+              if [ "$release" = true ] || echo "$PR_LABELS" | jq -e 'any(.[]; .name == "website")' >/dev/null; then
                 echo "website_label=true"  >> "$GITHUB_OUTPUT"
               else
                 echo "website_label=false" >> "$GITHUB_OUTPUT"
               fi
               ;;
             *)
+              echo "release=false" >> "$GITHUB_OUTPUT"
               echo "website_label=false" >> "$GITHUB_OUTPUT"
               ;;
           esac
-          case "${{ github.event_name }}" in
+          release_event=${{ github.event_name }}
+          if grep -qx 'release=true' "$GITHUB_OUTPUT"; then release_event=workflow_dispatch; fi
+          case "$release_event" in
             schedule|workflow_dispatch)
               echo "parity_sqlite=true"   >> "$GITHUB_OUTPUT"
               echo "parity_postgres=true" >> "$GITHUB_OUTPUT"
@@ -1228,7 +1241,7 @@ jobs:
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
       - name: Cache the chromium download
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
@@ -1300,7 +1313,7 @@ jobs:
     name: Generated App Tests
     needs: changes
     if: >-
-      contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') ||
+      (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
       (needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
       needs.changes.outputs.activerecord_affected == 'true'))
@@ -1316,9 +1329,9 @@ jobs:
       # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
       # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
       # `run-vite-bundle` label.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
         run: pnpm --filter @blazetrails/example-serverless-lambda build
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle')
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
   bun-tests:
@@ -1327,7 +1340,7 @@ jobs:
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
-      contains(github.event.pull_request.labels.*.name, 'run-bun')
+      (contains(github.event.pull_request.labels.*.name, 'run-bun') || needs.changes.outputs.release == 'true')
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     timeout-minutes: 30
@@ -1354,7 +1367,7 @@ jobs:
   quickstart:
     name: Quickstart
     needs: changes
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.release == 'true'
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -1558,7 +1571,7 @@ jobs:
       (github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       needs.changes.outputs.sqlite_mem_affected == 'true' ||
-      contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem')))
+      (contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -1788,7 +1801,7 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false ||
       needs.changes.outputs.db_adapter_affected == 'true' ||
-      contains(github.event.pull_request.labels.*.name, 'run-db-adapters'))
+      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -2248,7 +2261,7 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false ||
       needs.changes.outputs.db_adapter_affected == 'true' ||
-      contains(github.event.pull_request.labels.*.name, 'run-db-adapters'))
+      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -2356,7 +2369,7 @@ jobs:
       (github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
-      contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared')))
+      (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -2414,7 +2427,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Cache VitePress + Vite build artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             packages/website/docs/.vitepress/cache
@@ -2457,7 +2470,7 @@ jobs:
       - uses: ./.github/actions/cache-build
       - run: pnpm build
       - name: Cache vendored upstream Ruby sources
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           # Cache only the gitignored clones (vendor/<source>/<version>/),
           # not tracked files under vendor/. Caching vendor/ wholesale would
@@ -2497,7 +2510,7 @@ jobs:
           echo "hash=$(cat "$dir"/* | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore Ruby extraction outputs
         id: ruby-extraction
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
@@ -2851,7 +2864,7 @@ jobs:
           steps.ruby-extraction.outputs.cache-hit != 'true' &&
           steps.extract-ruby-api.outcome == 'success' &&
           steps.extract-ruby-tests.outcome == 'success'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
@@ -2934,7 +2947,7 @@ jobs:
       - uses: ./.github/actions/cache-build
       - run: pnpm build
       - name: Restore vendored upstream Ruby sources
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: vendor/*/*/
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
@@ -2960,7 +2973,7 @@ jobs:
         with:
           ruby-version: "3.3"
       - name: Cache bundled gems
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
           key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
@@ -3073,7 +3086,7 @@ jobs:
         with:
           ruby-version: "3.3"
       - name: Cache bundled gems
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
           key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
@@ -3217,10 +3230,10 @@ jobs:
           SQLITE_ONLY: ${{ needs.changes.outputs.sqlite_only }}
           UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
           AR_SCOPED_DX: ${{ needs.changes.outputs.ar_scope != '' }}
-          SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.sqlite_mem_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem')) }}
-          MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared')) }}
-          DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') }}
-          QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
+          SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.sqlite_mem_affected != 'true' && !(contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')) }}
+          MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
+          DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !(contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true') }}
+          QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
           PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' }}
           TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
         run: |

@@ -7,8 +7,16 @@ version, by `.github/workflows/release.yml`.
 
 1. `pnpm release:version <major.minor.patch[-pre]>` rewrites every public
    `package.json` and `trailties/lib/gem-version.ts`. Open a PR with the
-   result and merge it.
-2. Tag the merge commit `v<version>` and push the tag.
+   result. CI reads a change to `packages/trails/package.json`'s `"version"`
+   as a release PR, with no label needed, and runs every suite the weekly
+   sweep runs (the parity suites, Quickstart, SQLite `:memory:`, MariaDB
+   prepared statements, the adapter suites, the Vite bundle check, Bun Tests)
+   plus the Website build. All but Bun Tests block the merge. The `release`
+   label does the same on any other PR. Merge it when green.
+2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
+   dispatches `release.yml` on the tag. If that job fails, tag the merge
+   commit by hand and push the tag (`git tag v<version> <sha> && git push
+origin v<version>`); a hand-pushed tag still publishes.
 
 The workflow builds, runs `scripts/package-publish-shape.test.ts`, checks that
 the tag matches `packages/trails/package.json`, and runs
