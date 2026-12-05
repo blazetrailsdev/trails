@@ -20,6 +20,7 @@ interface PipeMessage {
  * the child's pid, which {@link rbWaitpidNohang} reports once it exits.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
+ * @nativeForm none
  */
 export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): number {
   const copies = pipes.map((writer) => pipeWriterDup(writer));
@@ -50,6 +51,7 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
  * {@link rbForkedPipe}, as {@link rbFFork} hands them.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClusterFork(
   entry: string,
@@ -86,6 +88,7 @@ export function rbClusterFork(
  * would have copied that the child needs.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
+ * @nativeForm none
  */
 export function rbForkPayload(): unknown {
   const payload = processEnv[FORK_ENV];
@@ -99,6 +102,7 @@ export function rbForkPayload(): unknown {
  * leaves the child both descriptors of every pipe.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
+ * @nativeForm none
  */
 export function rbForkedPipe(index: number): [PipeIO, PipeIO] {
   const proc = (globalThis as { process?: { send?(message: PipeMessage): unknown } }).process;

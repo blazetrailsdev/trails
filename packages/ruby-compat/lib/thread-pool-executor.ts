@@ -269,6 +269,7 @@ let _globalIoExecutor: CachedThreadPool | undefined;
  * (`vendor/ruby/v3.3.11/thread.c:897` `thread_s_new`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function globalIoExecutor(): CachedThreadPool {
   return (_globalIoExecutor ??= new CachedThreadPool({ name: "io" }));

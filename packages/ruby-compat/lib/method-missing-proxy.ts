@@ -125,6 +125,7 @@ function isMethod(delegate: object, prop: string | symbol): boolean {
  * dispatched, as `respondsTo` above answers neither.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function methodMissingPrototype<
   T extends { methodMissing(m: string, ...args: unknown[]): unknown },

@@ -10,6 +10,7 @@ import { bytes, sequenceLength } from "./bytes.js";
  * alone.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function scrub(
   str: string,

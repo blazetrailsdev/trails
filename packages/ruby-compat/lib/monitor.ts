@@ -99,6 +99,7 @@ function release(data: MonData, owner: Owner): MonEntry {
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#mon_owned?`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:191`).
+ * @nativeForm none
  */
 export function isMonOwned(this: object): boolean {
   const data = monData(this);
@@ -113,6 +114,7 @@ export function isMonOwned(this: object): boolean {
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Monitor#enter`
  * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76`).
+ * @nativeForm none
  */
 export function enter(this: object): Promise<void> | void {
   const data = monData(this);
@@ -129,6 +131,7 @@ export function enter(this: object): Promise<void> | void {
  * `monitor_try_enter` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:60`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function tryEnter(this: object): boolean {
   const data = monData(this);
@@ -149,6 +152,7 @@ export function tryEnter(this: object): boolean {
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Monitor#exit`
  * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:98`).
+ * @nativeForm none
  */
 export function exit(this: object): void {
   const data = monData(this);
@@ -166,6 +170,7 @@ export function exit(this: object): void {
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#mon_synchronize`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:200`).
+ * @nativeForm none
  */
 export async function monSynchronize<T>(this: object, block: () => T | Promise<T>): Promise<T> {
   const data = monData(this);
@@ -188,6 +193,7 @@ export async function monSynchronize<T>(this: object, block: () => T | Promise<T
 /**
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#synchronize`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:203`).
+ * @nativeForm none
  */
 export const synchronize = monSynchronize;
 
@@ -319,6 +325,7 @@ export class MonitorConditionVariable {
 /**
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#new_cond`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:209`).
+ * @nativeForm none
  */
 export function newCond(this: object): MonitorConditionVariable {
   return new MonitorConditionVariable(this);

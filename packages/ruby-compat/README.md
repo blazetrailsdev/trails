@@ -364,8 +364,7 @@ backquoted form is the native spelling, followed by the row's arguments:
 `eslint/ruby-compat-native-required.json` from the `enforced` rows and
 `eslint/ruby-compat-native-candidates.json` from the rest; neither file is
 hand-edited, and an `enforced` flag is only-grow. `ruby-compat-native-form-tag`
-reds an untagged export outside the only-shrink
-`eslint/ruby-compat-native-form-untagged.json`.
+reds an untagged export.
 
 **Enumerable is free functions.** `enumerable.ts` exports each method as a
 function taking the receiver first — `partition(enum, fn)`, `groupBy(enum,

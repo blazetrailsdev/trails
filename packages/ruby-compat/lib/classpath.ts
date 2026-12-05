@@ -35,6 +35,7 @@ const tableClasses = new Map<string, () => unknown>();
  * namespace in TDZ.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function defineConstants(entries: readonly [() => object, string | null, string][]): void {
   for (const [namespace, name, path] of entries) {
@@ -67,6 +68,7 @@ function _readConstantsRow(namespace: () => object, name: string | null): () => 
  * under an unnamed owner (`vendor/ruby/v3.3.11/variable.c:3648-3654`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClassPath(klass: object): string | undefined {
   const seated = classpaths.get(klass);
@@ -134,6 +136,7 @@ export function rbClassPath(klass: object): string | undefined {
  * `klass`, a class whose generated path has not resolved.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isClassPathPending(klass: object): boolean {
   const { name } = klass as { name?: unknown };
@@ -146,6 +149,7 @@ export function isClassPathPending(klass: object): boolean {
  * would find in a namespace's constant table.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbConstTableGet(path: string): unknown {
   try {
@@ -164,6 +168,7 @@ export function rbConstTableGet(path: string): unknown {
  * `parity:class-paths` check.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function classPathMismatches(): [string, string][] {
   const mismatches: [string, string][] = [];
@@ -200,6 +205,7 @@ const moduleObjects = new WeakSet<object>();
  * `include` / `prepend` for the receiver that includes it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function markModuleObject(obj: unknown): void {
   if (typeof obj === "object" && obj !== null) moduleObjects.add(obj);
@@ -212,6 +218,7 @@ export function markModuleObject(obj: unknown): void {
  * it recorded a module it includes, or {@link markModuleObject} marked it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isModuleObject(obj: object): boolean {
   return (

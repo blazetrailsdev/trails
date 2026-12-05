@@ -63,6 +63,7 @@ type Klass = abstract new (...args: never) => unknown;
  *  Float `-0.0` is the boxed `new Number(-0)`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjClass(obj: unknown): Klass {
   if (typeof obj === "string") return rbCString;
@@ -122,6 +123,7 @@ export function rbObjClass(obj: unknown): Klass {
  * `an instance of C` otherwise.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function nameErrMesgReceiver(obj: unknown): string {
   switch (obj) {
@@ -149,6 +151,7 @@ export function nameErrMesgReceiver(obj: unknown): string {
  * interpolates `obj.class`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjClassname(x: unknown): string {
   return rbModToS(rbObjClass(x));
@@ -160,6 +163,7 @@ export function rbObjClassname(x: unknown): string {
  * after the cbase it is declared in: `under`'s path, `::`, and `name`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbSetClassPathString(
   klass: abstract new (...args: never) => unknown,
@@ -187,6 +191,7 @@ Object.defineProperty(TopLevel, "ENV", { enumerable: true, get: () => env });
  * answered as it is.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function reopened(klass: object): object {
   const path = classpaths.get(klass)?.path;
@@ -223,6 +228,7 @@ export const FL_SINGLETON = Symbol.for("@blazetrails/ruby-compat:FL_SINGLETON");
  * a trails limitation rather than Ruby behavior.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjSingletonClass(obj: object): abstract new (...args: never) => object {
   if (typeof obj === "function") throw new TypeError("can't define singleton");
@@ -260,6 +266,7 @@ export function rbObjSingletonClass(obj: object): abstract new (...args: never) 
  * `prototype`, is the class itself, and `prepend` onto it writes the statics.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbSingletonClass(obj: object): abstract new (...args: never) => object {
   if (typeof obj !== "function") return rbObjSingletonClass(obj);
@@ -281,6 +288,7 @@ const _metaclasses = new WeakMap<object, abstract new (...args: never) => object
  * skips it, and the class {@link rbObjClass} answers otherwise.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClassOf(obj: unknown): Klass {
   if (typeof obj === "object" && obj !== null) {
@@ -308,6 +316,7 @@ export const T_ICLASS = Symbol.for("@blazetrails/ruby-compat:T_ICLASS");
  * class is skipped, where `Object.getPrototypeOf` answers it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClassSuperclass<T extends object>(klass: T): T | null {
   let superclass = Object.getPrototypeOf(klass) as object | null;
@@ -378,6 +387,7 @@ export const rbCNilClass = rbDefineClass("NilClass");
  * an Integer, a Float's or another object's `to_int` when it answers one, else `nil`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbCheckToInteger(val: unknown): number | bigint | null {
   if (typeof val === "bigint") return val;
@@ -456,6 +466,7 @@ function reopenedSeatMethod(
  * `rb_mod_singleton_p` (`vendor/ruby/v3.3.11/object.c:3050`), `Module#singleton_class?`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModSingletonP(klass: unknown): boolean {
   return typeof klass === "function" && Object.hasOwn(klass, FL_SINGLETON);
@@ -466,6 +477,7 @@ export function rbModSingletonP(klass: unknown): boolean {
  * `Class#attached_object`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClassAttachedObject(klass: abstract new (...args: never) => unknown): unknown {
   if (!rbModSingletonP(klass)) {
@@ -485,6 +497,7 @@ export function rbClassAttachedObject(klass: abstract new (...args: never) => un
  * has no JS seat.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModToS(klass: abstract new (...args: never) => unknown): string {
   if (typeof klass !== "function") {
@@ -527,6 +540,7 @@ export function rbModToS(klass: abstract new (...args: never) => unknown): strin
  * (esbuild `keepNames`) or by seating them.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModName(klass: object): string | null {
   const path = rbClassPath(klass);
@@ -593,6 +607,7 @@ const enumerableModule = (): Record<string, AnyFunction> =>
  * a class, which is what a block or a lambda is.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjIsProc(proc: unknown): proc is AnyFunction {
   return typeof proc === "function" && rbObjClass(proc) === rbCProc;
@@ -606,6 +621,7 @@ export function rbObjIsProc(proc: unknown): proc is AnyFunction {
  * raises `NoMethodError` as {@link rbFSend} does.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbProcCall(callable: unknown, ...args: unknown[]): unknown {
   if (rbObjIsProc(callable)) return callable(...args);
@@ -724,6 +740,7 @@ function temporalMethod(obj: unknown, mid: string): ((...args: unknown[]) => unk
  *
  * @noRailsEquivalent PERMANENT — Ruby core `basic_obj_respond_to`
  * (`vendor/ruby/v3.3.11/vm_method.c:2864`).
+ * @nativeForm none
  */
 export function basicObjRespondTo(obj: unknown, mid: string): boolean {
   if (mid === "toYaml") return true;
@@ -1097,6 +1114,7 @@ const _chainEntries = new WeakMap<object, { serial: number; values: Map<string, 
  *
  * @noRailsEquivalent PERMANENT — Ruby core `obj_respond_to_missing`
  * (`vendor/ruby/v3.3.11/vm_method.c:3009`).
+ * @nativeForm none
  */
 export function objRespondToMissing(_obj: unknown, _mid: string, _priv: boolean): boolean {
   return false;
@@ -1110,6 +1128,7 @@ const writerSpellings = new Map<string, string>();
  * setter, as {@link rbFSend} and {@link rbObjRespondTo} look it up.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function writerSpelling(attr: string | undefined): string | undefined {
   if (attr === undefined || attr.startsWith("_")) return undefined;
@@ -1123,6 +1142,7 @@ export function writerSpelling(attr: string | undefined): string | undefined {
  * (`vendor/ruby/v3.3.11/vm_eval.c:1330`) would dispatch.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function camelized(name: string): string {
   return name.replace(/_([a-zA-Z\d])/g, (_, c: string) => c.toUpperCase());
@@ -1133,6 +1153,7 @@ export function camelized(name: string): string {
  * `vendor/ruby/v3.3.11/string.c:8226`) for a CLI name: RFC 0171 decision 6.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kebabCase(name: string): string {
   if (name.startsWith("_")) return name;
@@ -1183,6 +1204,7 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
  * modules it recorded including.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModMethodDefined(
   mod: { prototype: object } | { isMethodDefined(mid: string): boolean } | object,
@@ -1205,6 +1227,7 @@ export function rbModMethodDefined(
  * including, leaving out a name it undefines.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClassInstanceMethods(mod: object, includeSuper = true): string[] {
   if ("instanceMethods" in mod && typeof mod.instanceMethods === "function") {
@@ -1239,6 +1262,7 @@ const UNDEF_HALVES = new WeakSet<object>();
  * every method lookup reads such a half as no entry and keeps walking.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isAbsentHalf(half: unknown): boolean {
   return typeof half === "function" && ABSENT_HALVES.has(half);
@@ -1299,6 +1323,7 @@ function absentHalf(id: string, write: boolean): (this: object, value?: unknown)
  * (CLAUDE.md, "A Ruby module is a JS object or a JS class").
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function defineAccessorHalf(
   target: object,
@@ -1325,6 +1350,7 @@ export function defineAccessorHalf(
  * module's includers as {@link rbModDefineMethod} writes a method.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModUndefMethod<K extends object>(klass: K, ...names: string[]): K {
   if ("undefMethod" in klass && typeof klass.undefMethod === "function") {
@@ -1416,6 +1442,7 @@ const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
  * the module's method table (`rb_include_module`, vendor/ruby/v3.3.11/class.c:1179).
  *
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
+ * @nativeForm none
  */
 export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): M {
   const table = (
@@ -1530,6 +1557,7 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
  * `Module#attr_reader` (`rb_mod_attr_reader`, `vendor/ruby/v3.3.11/object.c:2279`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModAttrReader(klass: object, ...argv: string[]): void {
   for (const id of argv) {
@@ -1541,6 +1569,7 @@ export function rbModAttrReader(klass: object, ...argv: string[]): void {
  * `Module#attr_writer` (`rb_mod_attr_writer`, `vendor/ruby/v3.3.11/object.c:2335`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModAttrWriter(klass: object, ...argv: string[]): void {
   for (const id of argv) {
@@ -1559,6 +1588,7 @@ export function rbModAttrWriter(klass: object, ...argv: string[]): void {
  * as `toI` is to `rbStrToI`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function toSym(obj: unknown): string {
   if (typeof obj === "string") return stringToSym(obj);
@@ -1633,6 +1663,7 @@ export function toS(obj: unknown): string | Uint8Array {
  * JS `has` misses by identity is compared with `rb_eql` against each key.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#send` (`vendor/ruby/v3.3.11/vm_eval.c:1330`).
+ * @nativeForm none
  */
 export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknown {
   if (typeof mid === "string") {
@@ -1662,6 +1693,7 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
  * a conversion method raises for answering the wrong type.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function conversionMismatch(
   val: unknown,
@@ -1924,6 +1956,7 @@ const _writerEntries = new Map<
  * receiver responds to `mid`, else `undefined`, MRI's `Qundef`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbCheckFuncall(recv: unknown, mid: string, ...args: unknown[]): unknown {
   if (!rbObjRespondTo(recv, mid)) return undefined;
@@ -1963,6 +1996,7 @@ export function rbObjRespondTo(obj: unknown, mid: string): boolean {
  * everything else falls through to {@link rbObjClassname}.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_builtin_class_name` (`vendor/ruby/v3.3.11/error.c:1216`).
+ * @nativeForm none
  */
 export function rbBuiltinClassName(x: unknown): string {
   if (x === null || x === undefined) return "nil";
@@ -1983,6 +2017,7 @@ export function rbBuiltinClassName(x: unknown): string {
  * today — a caller that does pass a class instance gets its `to_s`.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_inspect` (`vendor/ruby/v3.3.11/object.c:704`).
+ * @nativeForm none
  */
 export function rbInspect(value: unknown): string {
   return inspectValue(value, new Set());
@@ -1996,6 +2031,7 @@ export function rbInspect(value: unknown): string {
  * `inspect`, so a class that ports `inspect` is printed by it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbDefineInspectCustom(klass: { prototype: { inspect(): unknown } }): void {
   Object.defineProperty(klass.prototype, Symbol.for("nodejs.util.inspect.custom"), {
@@ -2014,6 +2050,7 @@ export function rbDefineInspectCustom(klass: { prototype: { inspect(): unknown }
  * object address, so each object is assigned a stable one on first inspection.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjInspect(obj: object): string {
   const ivars = Object.keys(obj);
@@ -2043,6 +2080,7 @@ export function rbObjInspect(obj: object): string {
  * (`proc_to_s`, `vendor/ruby/v3.3.11/proc.c:1595`) opens the same way.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbAnyToS(obj: object): string {
   const cname =
@@ -2081,6 +2119,7 @@ function objAddress(obj: object): string {
  *  past `Number.MAX_SAFE_INTEGER` is a bigint.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjId(obj: object): number;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_obj_id` (`vendor/ruby/v3.3.11/gc.c:4975`). */
@@ -2302,6 +2341,7 @@ function inspectAry(ary: unknown[], recursing: Set<object>): string {
  * chain reaches `Object.prototype` through no class.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isPlainHash(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;
@@ -2338,6 +2378,7 @@ export function rtest<T>(obj: T): obj is Exclude<T, null | undefined | false> {
  * function; an override is spelled `isNil`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isNil(obj: unknown): boolean {
   if (obj === null || obj === undefined) return true;
@@ -2451,6 +2492,7 @@ const ivarFields = new WeakMap<object, Map<string, string>>();
  * inherit.
  *
  * @noRailsEquivalent PERMANENT — Ruby core ivar table (`vendor/ruby/v3.3.11/variable.c:1923`).
+ * @nativeForm none
  */
 export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: string): void {
   let table = ivarFields.get(klass.prototype);
@@ -2465,6 +2507,7 @@ export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: s
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIvarDeclarationsCopy(dest: object, mod: object, ancestors = false): void {
   for (
@@ -2531,6 +2574,7 @@ function idForVar(obj: object, iv: string): string {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variables`
  * (`vendor/ruby/v3.3.11/variable.c:2259`).
+ * @nativeForm none
  */
 export function rbObjInstanceVariables(obj: object): string[] {
   return Object.keys(obj).map((field) => fieldIvar(obj, field));
@@ -2545,6 +2589,7 @@ export function rbObjInstanceVariables(obj: object): string[] {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_get`
  * (`vendor/ruby/v3.3.11/object.c:2880`).
+ * @nativeForm none
  */
 export function rbObjIvarGet(obj: object, iv: string): unknown {
   const id = idForVar(obj, iv);
@@ -2558,6 +2603,7 @@ export function rbObjIvarGet(obj: object, iv: string): unknown {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_defined?`
  * (`vendor/ruby/v3.3.11/object.c:2942`).
+ * @nativeForm none
  */
 export function rbObjIvarDefined(obj: object, iv: string): boolean {
   const id = idForVar(obj, iv);
@@ -2573,6 +2619,7 @@ export function rbObjIvarDefined(obj: object, iv: string): boolean {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_set`
  * (`vendor/ruby/v3.3.11/object.c:2914`).
+ * @nativeForm none
  */
 export function rbObjIvarSet(obj: object, iv: string, val: unknown): unknown {
   const id = idForVar(obj, iv);
@@ -2606,6 +2653,7 @@ export class RObject {}
  * `id_end`), which `instance_variables` never lists.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIvarSet(obj: object, id: string, val: unknown): unknown {
   if (id[0] === "@") return rbObjIvarSet(obj, id, val);
@@ -2622,6 +2670,7 @@ export function rbIvarSet(obj: object, id: string, val: unknown): unknown {
  * {@link rbIvarSet} wrote as well as an `@` one.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIvarGet(obj: object, id: string): unknown {
   if (id[0] === "@") return rbObjIvarGet(obj, id);
@@ -2633,6 +2682,7 @@ export function rbIvarGet(obj: object, id: string): unknown {
  * `obj`, the hidden ones included.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIvarForeach(obj: object, func: (id: string, val: unknown) => void): void {
   for (const id of rbObjInstanceVariables(obj)) func(id, rbObjIvarGet(obj, id));
@@ -2646,6 +2696,7 @@ export function rbIvarForeach(obj: object, func: (id: string, val: unknown) => v
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#remove_instance_variable`
  * (`vendor/ruby/v3.3.11/variable.c:2314`).
+ * @nativeForm none
  */
 export function rbObjRemoveInstanceVariable(obj: object, iv: string): unknown {
   const id = idForVar(obj, iv);

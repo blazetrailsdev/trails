@@ -277,6 +277,7 @@ export const BINARY_METHOD_TABLE: Record<
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#+`
  * (`vendor/ruby/v3.3.11/string.c:2259`).
+ * @nativeForm none
  */
 export function rbStrPlus(str1: Uint8Array, str2: unknown): Uint8Array | string {
   if (str2 instanceof Uint8Array) {
@@ -300,6 +301,7 @@ export function rbStrPlus(str1: Uint8Array, str2: unknown): Uint8Array | string 
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#include?`
  * (`vendor/ruby/v3.3.11/string.c:6558`).
+ * @nativeForm `s.includes(t)` member=include maxArgs=2 kinds=string
  */
 export function rbStrInclude(str: string | Uint8Array, arg: unknown): boolean {
   if (typeof str === "string") return str.includes(stringValue(arg));
@@ -358,6 +360,7 @@ export interface StringInstance {
  * leaves it (`empty_str_alloc`, `vendor/ruby/v3.3.11/string.c:858`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function stringSuperclass<M extends keyof StringInstance>(
   ...methods: M[]
@@ -401,6 +404,7 @@ const JS_STRING_METHODS = new Set(Object.getOwnPropertyNames(String.prototype));
  * result.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrSend(str: string, method: string, ...args: unknown[]): [unknown, string];
 /** @noRailsEquivalent PERMANENT — `rb_f_send` (`vendor/ruby/v3.3.11/vm_eval.c:1330`). */
@@ -443,6 +447,7 @@ export function rbStrSend(
  * Ruby's. See CLAUDE.md, "Method visibility is compile-time only".
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrRespondTo(
   str: string,
@@ -464,6 +469,7 @@ export function rbStrRespondTo(
  * since no Rails file defines a Ruby core method.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrMatch(x: string, y: unknown): unknown {
   if (typeof y === "string") throw new TypeError("type mismatch: String given");
@@ -486,6 +492,7 @@ let backref: RegExpExecArray | null = null;
  * `=~` of the whole program and is read straight after it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function lastMatchGetter(): string | null {
   return backref ? backref[0] : null;
@@ -501,6 +508,7 @@ export function lastMatchGetter(): string | null {
  *
  * @noRailsEquivalent PERMANENT — a Ruby method send, which JS has no receiver
  * for on `null` or a primitive.
+ * @nativeForm none
  */
 export function matchOperator(obj: unknown, pattern: unknown): unknown {
   if (obj == null) return NilClass.matchOperator(pattern);
@@ -521,6 +529,7 @@ export function matchOperator(obj: unknown, pattern: unknown): unknown {
  * of the receiver's `=~`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjNotMatch(obj1: unknown, obj2: unknown): boolean {
   const result = matchOperator(obj1, obj2);
@@ -547,6 +556,7 @@ export function strip(str: string): string {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#rstrip`, which mail's
  * generated parsers call (`vendor/mail/2.8.1/lib/mail/parsers/envelope_from_parser.rb`).
+ * @nativeForm none
  */
 export function rstrip(str: string): string {
   return str.replace(RSTRIP, "");
@@ -557,6 +567,7 @@ export function rstrip(str: string): string {
  * checks.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbDefineMethod<A extends unknown[]>(
   argc: number,
@@ -623,6 +634,7 @@ function deletePrefix(str: string, prefix: unknown): string {
  * `String#delete_suffix` (`vendor/ruby/v3.3.11/string.c:10878` `rb_str_delete_suffix`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function deleteSuffix(str: string, suffix: unknown): string {
   const s = stringValue(suffix);

@@ -11,6 +11,7 @@ import { strDelete } from "./tr.js";
  * @noRailsEquivalent PERMANENT — Ruby core `String#delete`
  * (`vendor/ruby/v3.3.11/string.c:8407` `rb_str_delete`), which Rails inherits rather
  * than defines.
+ * @nativeForm none
  */
 export function stringDelete(str: string, selector: string, ...selectors: string[]): string {
   return strDelete(str, [selector, ...selectors]);

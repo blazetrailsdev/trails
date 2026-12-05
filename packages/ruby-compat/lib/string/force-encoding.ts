@@ -8,6 +8,7 @@ const encodings = new WeakMap<Uint8Array, Encoding>();
  * associated it with another encoding.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_encoding` (`vendor/ruby/v3.3.11/encoding.c:1147`).
+ * @nativeForm none
  */
 export function rbObjEncoding(obj: string | Uint8Array): Encoding {
   if (typeof obj === "string") return Encoding.UTF_8;
@@ -19,6 +20,7 @@ export function rbObjEncoding(obj: string | Uint8Array): Encoding {
  * the encoding and keeps them bytes, whatever the encoding.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_enc_associate` (`vendor/ruby/v3.3.11/encoding.c:1007`).
+ * @nativeForm none
  */
 export function rbEncAssociate(bytes: Uint8Array, enc: Encoding): Uint8Array {
   encodings.set(bytes, enc);
@@ -45,6 +47,7 @@ export function rbEncAssociate(bytes: Uint8Array, enc: Encoding): Uint8Array {
  * `vendor/ruby/v3.3.11/encoding.c:1007`), which {@link rbObjEncoding} reads.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function forceEncoding(
   string: string,
@@ -91,6 +94,7 @@ export function forceEncoding(
  * label for, accepts every byte sequence.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isValidEncoding(
   string: string | Uint8Array,
@@ -118,6 +122,7 @@ export function isValidEncoding(
  * JS string is read as its UTF-8 text, a `Uint8Array` as its bytes.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_str_is_ascii_only_p` (`vendor/ruby/v3.3.11/string.c:11019`).
+ * @nativeForm none
  */
 export function isAsciiOnly(string: string | Uint8Array): boolean {
   // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
@@ -135,6 +140,7 @@ export function isAsciiOnly(string: string | Uint8Array): boolean {
  * `rb_enc_fast_mbclen` sizes it.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_str_each_char` (`vendor/ruby/v3.3.11/string.c:9307`).
+ * @nativeForm none
  */
 export function rbStrEachCharBytes(str: Uint8Array): Uint8Array[] {
   const enc = rbObjEncoding(str);

@@ -39,6 +39,7 @@ export function rbEqual(a: unknown, b: unknown): boolean {
  *   (`vendor/ruby/v3.3.11/object.c:159`), not a Ruby method, so it has no counterpart
  *   file; JS has no `eql?` send at all, so one copy serves every ported
  *   `eql?`.
+ * @nativeForm none
  */
 export function rbEql(a: unknown, b: unknown): boolean {
   return equalOrEql(a, b, true);
@@ -213,6 +214,7 @@ const _ordinary = new WeakMap<object, boolean>();
  * `Hash#eql?` over both JS seats of a Ruby Hash.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
   if (!isHash(b)) {
@@ -238,6 +240,7 @@ export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
  * The `RHASH` of `hash_equal` (`vendor/ruby/v3.3.11/hash.c:3746`) over both JS seats.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function hashEntries(value: unknown): [unknown, unknown][] | null {
   if (value instanceof Map) return [...value.entries()];
@@ -275,6 +278,7 @@ function isHash(value: unknown): boolean {
  * @noRailsEquivalent PERMANENT — the `===` send is a C method dispatch
  *   (`vendor/ruby/v3.3.11/vm_insnhelper.c:2446`); JS has no `===` send at all, so one
  *   copy serves every ported `===`.
+ * @nativeForm none
  */
 export function rbEqq(pattern: unknown, target: unknown): boolean {
   if (pattern != null && typeof (pattern as { caseEquals?: unknown }).caseEquals === "function") {
@@ -302,6 +306,7 @@ export function rbEqq(pattern: unknown, target: unknown): boolean {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kDateP(x: unknown): boolean {
   const klass = rbObjClass(x);

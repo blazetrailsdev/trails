@@ -138,6 +138,7 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#pack`
  * (`vendor/ruby/v3.3.11/pack.c:197`).
+ * @nativeForm none
  */
 export function pack(
   ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
@@ -518,6 +519,7 @@ export function pack(
  * `IndexError` (`array.c:1981`).
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#fetch`.
+ * @nativeForm none
  */
 export function rbAryFetch<T>(ary: readonly T[], pos: number): T {
   let idx = pos;
@@ -535,6 +537,7 @@ export function rbAryFetch<T>(ary: readonly T[], pos: number): T {
  * mode for a `true`/`false`/`nil` block, and the find-any mode for a numeric one.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#bsearch_index`.
+ * @nativeForm none
  */
 export function rbAryBsearchIndex<T>(ary: readonly T[], block: (val: T) => unknown): number | null {
   let low = 0;
@@ -572,6 +575,7 @@ export function rbAryBsearchIndex<T>(ary: readonly T[], block: (val: T) => unkno
  * `rb_ary_bsearch` (`vendor/ruby/v3.3.11/array.c:3493`).
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#bsearch`.
+ * @nativeForm none
  */
 export function rbAryBsearch<T>(ary: readonly T[], block: (val: T) => unknown): T | null {
   const indexResult = rbAryBsearchIndex(ary, block);
@@ -584,6 +588,7 @@ export function rbAryBsearch<T>(ary: readonly T[], block: (val: T) => unknown): 
  * become `orig`'s, in place, and `copy` is returned.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#replace`.
+ * @nativeForm none
  */
 export function rbAryReplace<T>(copy: T[], orig: readonly T[]): T[] {
   if (copy === orig) return copy;
@@ -594,6 +599,7 @@ export function rbAryReplace<T>(copy: T[], orig: readonly T[]): T[] {
 /**
  * @noRailsEquivalent PERMANENT — Ruby core `String#unpack1`, the `h` and `H`
  * directives (`vendor/ruby/v3.3.11/pack.c:1125,1145`).
+ * @nativeForm none
  */
 export function unpack1(
   str: string | Uint8Array,
@@ -652,6 +658,7 @@ export function unpack1(
  * String, a `Uint8Array`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function unpack(
   str: string | Uint8Array,
@@ -1037,6 +1044,7 @@ function packUnpackInternal(
  * (`rb_ary_aref2`, `:1837`), and a Range a subarray through
  * `rb_range_beg_len` (`vendor/ruby/v3.3.11/range.c:1744`); an out-of-range start is nil.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function arySlice<T>(ary: readonly T[], arg: unknown, length?: unknown): T | T[] | null {
   const argc = arguments.length - 1;
@@ -1077,6 +1085,7 @@ function subseq<T>(ary: readonly T[], beg: number, len: number): T[] | null {
  * `sort_by`'s result and answers the receiver.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function sortByBang<T>(ary: T[], block: (item: T) => unknown): T[] {
   const sorted = sortBy(ary, block);
@@ -1092,6 +1101,7 @@ export function sortByBang<T>(ary: T[], block: (item: T) => unknown): T[] {
  * retained (`select_bang_ensure`, `array.c:3841`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function aryDeleteIf<T>(ary: T[], block: (item: T) => unknown): T[] {
   let i1 = 0;
@@ -1127,6 +1137,7 @@ export function aryDeleteIf<T>(ary: T[], block: (item: T) => unknown): T[] {
  * When nothing matched it answers the block's value for `item`, or nil.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function aryDelete<T, U = undefined>(ary: T[], item: T, block?: (item: T) => U): T | U {
   let v = item;
@@ -1162,6 +1173,7 @@ export function aryDelete<T, U = undefined>(ary: T[], item: T, block?: (item: T)
  * of range either way answers `nil` and leaves the array alone.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function deleteAt<T>(ary: T[], pos: number): T | null {
   pos = num2long(pos);
@@ -1185,6 +1197,7 @@ export function deleteAt<T>(ary: T[], pos: number): T | null {
  * (`array.c:1114`), here a JS array's length limit.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[] {
   const len = num2long(size);
@@ -1199,6 +1212,7 @@ export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[]
  * `ArgumentError` for a negative `n`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm `a[0] ?? null` member=first kinds=array
  */
 export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
   const len = num2long(n);
@@ -1303,6 +1317,7 @@ export function aryCount<T>(ary: readonly T[], block?: (item: T) => unknown): nu
  * block-less enumerator arm is not ported: nothing calls it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export async function aryReject<T>(ary: readonly T[], block: (item: T) => unknown): Promise<T[]> {
   const result: T[] = [];
@@ -1321,6 +1336,7 @@ export async function aryReject<T>(ary: readonly T[], block: (item: T) => unknow
  * `rb_hash_each_pair` does (`vendor/ruby/v3.3.11/hash.c`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function each<R extends object>(
   recv: R,
@@ -1422,6 +1438,7 @@ export function toA<T>(ary: T[] | Iterable<T> | object): unknown[] {
 /**
  * Ruby `Array#take` (`vendor/ruby/v3.3.11/array.c:7532` `rb_ary_take`): the first `n` elements.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function take<T>(ary: readonly T[], n: number): T[] {
   const len = num2long(n);
@@ -1446,6 +1463,7 @@ export function compact<T>(ary: readonly T[]): Array<NonNullable<T>> {
  * none was removed.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function compactBang<T>(ary: T[]): T[] | null {
   let p = 0;
@@ -1463,6 +1481,7 @@ export function compactBang<T>(ary: T[]): T[] | null {
  * Array, its `to_ary`, or nil. A `to_ary` answering anything else raises.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbCheckArrayType(ary: unknown): unknown[] | null {
   if (Array.isArray(ary)) return ary;
@@ -1575,6 +1594,7 @@ export function uniq<T>(ary: readonly T[], block?: (element: T) => unknown): T[]
  * when nothing was removed.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function uniqBang<T>(ary: T[], block?: (element: T) => unknown): T[] | null {
   const result = uniq(ary, block);
@@ -1620,6 +1640,7 @@ export function union<T>(ary1: readonly T[], ary2: readonly T[]): T[] {
  * block-less form: every combination taking one element from `ary` and one from
  * each of `args`, the last array varying fastest.
  * @noRailsEquivalent PERMANENT — Ruby core `Array#product`.
+ * @nativeForm none
  */
 export function product<T>(ary: readonly T[], ...args: (readonly T[])[]): T[][] {
   let result: T[][] = ary.map((e) => [e]);
@@ -1635,6 +1656,7 @@ export function product<T>(ary: readonly T[], ...args: (readonly T[])[]): T[][] 
  * `rb_ary_includes_by_eql` does. An empty array on either side answers false.
  * @noRailsEquivalent PERMANENT — Ruby core `Array#intersect?`
  *   (`vendor/ruby/v3.3.11/array.c:5680`).
+ * @nativeForm none
  */
 export function isIntersect<T>(ary1: readonly T[], ary2: readonly T[]): boolean {
   if (ary1.length === 0 || ary2.length === 0) return false;
@@ -1656,6 +1678,7 @@ export function isIntersect<T>(ary1: readonly T[], ary2: readonly T[]): boolean 
  *  the merge is written out.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Array#sort` (`vendor/ruby/v3.3.11/array.c:3473`).
+ * @nativeForm none
  */
 export function sort<T>(ary: readonly T[]): T[] {
   const sort2 = (a: T, b: T): number => rbCmpint(cmp(a, b), a, b);

@@ -108,6 +108,7 @@ const locations = new WeakMap<object, [string, number]>();
  * `first_lineno` of a body, which a JS function does not expose by itself.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function iseqLocationSetup(
   iseq: (...args: never[]) => unknown,
@@ -127,6 +128,7 @@ export function iseqLocationSetup(
  *
  * @inventedArm if — PERMANENT
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjMethod(obj: unknown, vid: unknown): Method {
   const name = rbCheckStringType(vid);
@@ -188,6 +190,7 @@ function classInstanceMethodList(obj: unknown, recur: boolean): string[] {
  *
  * @inventedArm if — PERMANENT
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjMethods(obj: unknown, recur = true): string[] {
   return classInstanceMethodList(obj, recur);
@@ -201,6 +204,7 @@ export function rbObjMethods(obj: unknown, recur = true): string[] {
  * parameter list is read from the function's source instead.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number, number] {
   const params = rbIseqParameters(func);
@@ -225,6 +229,7 @@ export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number,
  * alone.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIseqParameters(
   iseq: (...args: never[]) => unknown,
@@ -310,6 +315,7 @@ export function rbIseqParameters(
  * caller.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbCheckArity(method: (...args: never[]) => unknown, argc: number): void {
   const [min, max] = rbIseqMinMaxArity(method);

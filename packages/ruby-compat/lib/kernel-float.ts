@@ -25,6 +25,7 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Float`
  * (`vendor/ruby/v3.3.11/object.c:3648`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
+ * @nativeForm none
  */
 export function kernelFloat(val: unknown): number {
   if (typeof val === "number") return val;

@@ -11,6 +11,7 @@ import { rbRegSearch, stringValue, strlen } from "./string/support.js";
  * `#` and space included. `\-`, `\#` and `\ ` are invalid identity escapes
  * under a `u`- or `v`-flagged JS pattern, so a caller that compiles the result
  * under one drops those three backslashes where it builds that pattern.
+ * @nativeForm none
  */
 export function regexpEscape(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\\-# \t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
@@ -19,6 +20,7 @@ export function regexpEscape(string: string): string {
 /**
  * @noRailsEquivalent PERMANENT — `rb_reg_quote` (`vendor/ruby/v3.3.11/re.c:4029`)
  * for a `u`- or `v`-flagged JS pattern.
+ * @nativeForm none
  */
 export function regexpEscapeUnicode(source: string): string {
   return source.replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m));
@@ -43,6 +45,7 @@ const CONTROL_ESCAPES: Record<string, string> = {
  * no encoding tag either").
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbRegSUnion(
   ...args0: (string | RegExp)[] | [readonly (string | RegExp)[]]
@@ -99,6 +102,7 @@ export function rbRegSUnion(
  * `v`, which {@link rbRegEqual} does not compare either.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
   let on = "";
@@ -132,6 +136,7 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
  * `SyntaxError`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbRegInitStr(s: string | Uint8Array): RegExp {
   s = stringValue(s);
@@ -162,6 +167,7 @@ export function rbRegInitStr(s: string | Uint8Array): RegExp {
  * options Ruby has, and are not compared.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
   if (re1 === re2) return true;
@@ -181,6 +187,7 @@ export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
  * `rb_reg_prepare_enc` (`re.c:1548`) searches a binary String.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbRegMatchP(
   re: RegExp,
