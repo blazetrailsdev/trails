@@ -233,13 +233,18 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
  * leaving a `?`/`!` one alone, so a snake_case-only lookup silently never fires
  * for the multi-word keys — `object_id`, `to_f`, `to_i`, `to_s`.
  */
+const noJsEquivalentByCamelMemo = new WeakMap<Conventions, Map<string, string[]>>();
 function noJsEquivalentByCamel(conventions: Conventions): Map<string, string[]> {
-  return new Map(
+  const memo = noJsEquivalentByCamelMemo.get(conventions);
+  if (memo !== undefined) return memo;
+  const map = new Map(
     Object.entries(NO_JS_EQUIVALENT).map(([rubyRef, tsRefs]) => [
       snakeToCamel(rubyRef, conventions),
       tsRefs,
     ]),
   );
+  noJsEquivalentByCamelMemo.set(conventions, map);
+  return map;
 }
 
 /**
@@ -249,13 +254,18 @@ function noJsEquivalentByCamel(conventions: Conventions): Map<string, string[]> 
  * implausible as the port of any other method of that bare name) is what makes
  * dropping the receiver safe here.
  */
+const rubyCompatExportByRefMemo = new WeakMap<Conventions, Map<string, string>>();
 function rubyCompatExportByRef(conventions: Conventions): Map<string, string> {
-  return new Map(
+  const memo = rubyCompatExportByRefMemo.get(conventions);
+  if (memo !== undefined) return memo;
+  const map = new Map(
     [...RUBY_COMPAT_EXPORTS].map(([mri, tsExport]) => {
       const name = snakeToCamel(mri.split(/[#.]/)[1], conventions);
       return [name.charAt(0).toLowerCase() + name.slice(1), tsExport];
     }),
   );
+  rubyCompatExportByRefMemo.set(conventions, map);
+  return map;
 }
 
 /**
