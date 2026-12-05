@@ -75,6 +75,7 @@ class VmThrowData {
  * does, and asks this before treating what it caught as one.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function throwDataP(err: unknown): boolean {
   return err instanceof VmThrowData;
@@ -100,6 +101,7 @@ let _syncTag: RbVmTag | undefined;
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#throw`, which Rails calls
  * without defining.
+ * @nativeForm none
  */
 export function kernelThrow(tag: unknown, value: unknown = null): never {
   if (arguments.length < 1 || arguments.length > 2) {
@@ -133,6 +135,7 @@ function rbThrowObj(tag: unknown, value: unknown): never {
  * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kernelCatch<T>(block: (tag: object) => T): T | unknown;
 /** @noRailsEquivalent PERMANENT */
@@ -205,6 +208,7 @@ function rbCatchObj(tag: unknown, func: (tag: unknown) => unknown): unknown {
  *
  * @noRailsEquivalent PERMANENT
  * @perf 4.6% — PERMANENT
+ * @nativeForm none
  */
 export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T | unknown {
   const outer = _syncTag;
@@ -231,6 +235,7 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
  *
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+ * @nativeForm none
  */
 export function kernelCatchFrame<T>(block: () => T): T {
   const context = ecTagSlot();
@@ -264,6 +269,7 @@ export function kernelCatchFrame<T>(block: () => T): T {
  *
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+ * @nativeForm none
  */
 export function kernelCatchFramed(tag: unknown, block: (tag: unknown) => unknown): unknown {
   const frame = _syncTag === undefined ? ecTagSlot().getStore() : undefined;

@@ -8,6 +8,7 @@ import { rbModName, rbObjAsString } from "./object.js";
  * renders as `rb_obj_as_string` does.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excToS(exc: unknown): string {
   if (!(exc instanceof Error)) return rbObjAsString(exc);

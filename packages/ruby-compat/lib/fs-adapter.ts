@@ -171,7 +171,10 @@ const registry = new Map<string, FsRegistration>();
 let currentAdapterName: string | null = null;
 let resolved: FsRegistration | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @noRailsEquivalent PERMANENT
+ * @nativeForm none
+ */
 export function registerFsAdapter(name: string, fs: FsAdapter, path: PathAdapter): void {
   registry.set(name, { fs, path });
   if (name === currentAdapterName) resolved = null;
@@ -490,12 +493,18 @@ function resolve(): FsRegistration {
   );
 }
 
-/** @noRailsEquivalent CONVERGEABLE retire-getfs-and-getpath-public-exports */
+/**
+ * @noRailsEquivalent CONVERGEABLE retire-getfs-and-getpath-public-exports
+ * @nativeForm none
+ */
 export function getFs(): FsAdapter {
   return resolve().fs;
 }
 
-/** @noRailsEquivalent CONVERGEABLE retire-getfs-and-getpath-public-exports */
+/**
+ * @noRailsEquivalent CONVERGEABLE retire-getfs-and-getpath-public-exports
+ * @nativeForm none
+ */
 export function getPath(): PathAdapter {
   return resolve().path;
 }

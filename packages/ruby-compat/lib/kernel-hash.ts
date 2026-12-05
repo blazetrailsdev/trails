@@ -6,6 +6,7 @@ import { TypeError } from "./type-error.js";
  * Mirrors: Ruby's `Kernel#Hash`, `vendor/ruby/v3.3.11/object.c:3834` `rb_Hash`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kernelHash(arg: unknown): object {
   if (arg == null) return {};

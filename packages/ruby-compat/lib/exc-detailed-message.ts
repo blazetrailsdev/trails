@@ -11,6 +11,7 @@ const reset = "\x1b[m";
  * `rb_decorate_message` (`vendor/ruby/v3.3.11/eval_error.c:128`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbDecorateMessage(
   eclass: abstract new (...args: never) => unknown,
@@ -98,6 +99,7 @@ function checkHighlightKeyword(opt: { highlight?: unknown } | null): boolean {
  * `exc_detailed_message` (`vendor/ruby/v3.3.11/error.c:1657`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excDetailedMessage(
   this: Error,

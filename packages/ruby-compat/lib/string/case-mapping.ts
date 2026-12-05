@@ -21,6 +21,7 @@ interface CaseFlags {
  * nothing differently.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function checkCaseOptions(argv: unknown[], downcase: boolean): CaseFlags {
   const flags = { ascii: false, turkic: false, fold: false };
@@ -105,6 +106,7 @@ function titlecaseChar(c: string, flags: CaseFlags): string {
  * `String#upcase` (`vendor/ruby/v3.3.11/string.c:7574` `rb_str_upcase`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function upcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) return str.toUpperCase();
@@ -117,6 +119,7 @@ export function upcase(str: string, argv: unknown[]): string {
  * `String#downcase` (`vendor/ruby/v3.3.11/string.c:7676` `rb_str_downcase`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function downcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) return str.toLowerCase();
@@ -129,6 +132,7 @@ export function downcase(str: string, argv: unknown[]): string {
  * character titlecased, the rest downcased.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function capitalize(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) {
@@ -144,6 +148,7 @@ export function capitalize(str: string, argv: unknown[]): string {
  * `String#swapcase` (`vendor/ruby/v3.3.11/string.c:7838` `rb_str_swapcase`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function swapcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) {
@@ -168,6 +173,7 @@ export function swapcase(str: string, argv: unknown[]): string {
  * its bytes; nil for an incomparable argument.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function casecmp(str1: string, other: unknown): number | null {
   const str2 = rbCheckStringType(other);
@@ -202,6 +208,7 @@ export function casecmp(str1: string, other: unknown): number | null {
  * incomparable argument.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isCasecmp(str1: string, other: unknown): boolean | null {
   const str2 = rbCheckStringType(other);

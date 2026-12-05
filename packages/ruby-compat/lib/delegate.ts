@@ -99,6 +99,7 @@ type Delegating<T extends MixinBase> = new (obj: unknown) => InstanceType<T> & {
  * (see CLAUDE.md, "Method visibility is compile-time only").
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function DelegateClass<T extends MixinBase>(
   superclass: T,

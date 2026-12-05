@@ -40,12 +40,18 @@ const registry = new Map<string, ReplAdapter>();
 /** @noRailsEquivalent PERMANENT */
 export const replAdapterConfig: { adapter: string } = { adapter: "node" };
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @noRailsEquivalent PERMANENT
+ * @nativeForm none
+ */
 export function registerReplAdapter(name: string, adapter: ReplAdapter): void {
   registry.set(name, adapter);
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @noRailsEquivalent PERMANENT
+ * @nativeForm none
+ */
 export async function getReplAsync(): Promise<ReplAdapter> {
   const name = replAdapterConfig.adapter;
   if (!registry.has(name) && name === "node") {

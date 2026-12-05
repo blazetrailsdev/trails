@@ -123,6 +123,7 @@ Object.defineProperty(Exception.prototype, "message", {
  * rescued is passed as `errinfo`; a defined cause is an own `cause` property.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excSetupMessage<T>(mesg: T, errinfo: unknown): T {
   if (mesg === null || typeof mesg !== "object" || Object.hasOwn(mesg, "cause")) return mesg;

@@ -20,6 +20,7 @@ class IterBreak {
  * yielded answers `val`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIterBreakValue(val: unknown): never {
   throw new IterBreak(val);
@@ -511,6 +512,7 @@ export class Thread<R = unknown> {
  * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbFSleep(duration: number | null = null): Promise<number> {
   const beg = Math.floor(Date.now() / 1000);

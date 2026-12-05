@@ -5,6 +5,7 @@ type Klass = abstract new (...args: never) => unknown;
 /**
  * `rb_define_class` (`vendor/ruby/v3.3.11/class.c:972`) for a core class no JS constructor seats.
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbDefineClass(name: string, superclass: Klass = Object): new () => object {
   const klass = class extends (superclass as new () => object) {};

@@ -21,6 +21,7 @@ export const terminated: WaitStatus[] = [];
  * `Errno::ECHILD` with no child left.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ * @nativeForm none
  */
 export function rbWaitpidNohang(): WaitStatus | null {
   const status = terminated.shift();
@@ -39,6 +40,7 @@ const exited: (() => void)[] = [];
  * returns to a blocked `rb_waitpid` (`vendor/ruby/v3.3.11/process.c:1269`).
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ * @nativeForm none
  */
 export function rbChildExited(): void {
   for (const wake of exited.splice(0)) wake();
@@ -50,6 +52,7 @@ export function rbChildExited(): void {
  * `Errno::ECHILD` where `pid` is not a child left to wait for.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ * @nativeForm none
  */
 export function rbWaitpidPidNohang(pid: number): WaitStatus | null {
   const index = terminated.findIndex((status) => status.pid === pid);
@@ -66,6 +69,7 @@ export function rbWaitpidPidNohang(pid: number): WaitStatus | null {
  * which blocks until the child `pid` exits: here, a promise that settles then.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
+ * @nativeForm none
  */
 export async function rbWaitpidWait(pid: number): Promise<WaitStatus> {
   for (;;) {

@@ -7,6 +7,7 @@
  * other lone surrogate contributes its generalized UTF-8 bytes.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function bytes(str: string): number[] {
   const bytes: number[] = [];
@@ -30,6 +31,7 @@ export function bytes(str: string): number[] {
  * invalid chunk there (`vendor/ruby/v3.3.11/enc/utf_8.c:50` `EncLen_UTF8`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function sequenceLength(b: ArrayLike<number>, i: number): number {
   const lead = b[i];
@@ -64,6 +66,7 @@ export function sequenceLength(b: ArrayLike<number>, i: number): number {
  *
  * @noRailsEquivalent PERMANENT
  * @perf 10x — PERMANENT
+ * @nativeForm none
  */
 export function strNew(b: number[] | Uint8Array): string {
   if (b instanceof Uint8Array) {
@@ -97,6 +100,7 @@ export function strNew(b: number[] | Uint8Array): string {
  * `vendor/ruby/v3.3.11/string.c:4082`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isCharBoundary(b: number[], pos: number): boolean {
   let i = 0;

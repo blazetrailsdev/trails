@@ -97,6 +97,7 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
  * @noRailsEquivalent PERMANENT — Ruby core `String#succ`
  * (`vendor/ruby/v3.3.11/string.c:4868` `rb_str_succ`), which Rails inherits rather
  * than defines.
+ * @nativeForm none
  */
 export function succ(s: string): string {
   const str = Array.from(s, (ch) => ch.codePointAt(0)!);

@@ -7,6 +7,7 @@ import { ArgumentError } from "./argument-error.js";
  * `base.addIndex(name, columnName, ...keywordSplat(options))`.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `ignore_keyword_hash_p` (`vendor/ruby/v3.3.11/vm_args.c:435`).
+ * @nativeForm none
  */
 export function keywordSplat<T extends object>(keywordHash: T): [] | [T] {
   if (Object.keys(keywordHash).length === 0) return [];
@@ -21,6 +22,7 @@ export function keywordSplat<T extends object>(keywordHash: T): [] | [T] {
  * which a JS spread would store.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `core_hash_merge_kwd` (`vendor/ruby/v3.3.11/vm.c:3696`).
+ * @nativeForm none
  */
 export function coreHashMergeKwd<H extends object, K extends object>(hash: H, kw: K): H & K {
   for (const [key, value] of Object.entries(kw)) {
@@ -38,6 +40,7 @@ export function coreHashMergeKwd<H extends object, K extends object>(hash: H, kw
  * and the found-keyword return value are not ported.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_get_kwargs` (`vendor/ruby/v3.3.11/class.c:2413`).
+ * @nativeForm none
  */
 export function rbGetKwargs(keywordHash: object, table: readonly string[]): void {
   const keys = Object.entries(keywordHash)
@@ -56,6 +59,7 @@ export function rbGetKwargs(keywordHash: object, table: readonly string[]): void
  * is the splat.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `rb_scan_args_set` (`vendor/ruby/v3.3.11/include/ruby/internal/scan_args.h:400`).
+ * @nativeForm none
  */
 export function rbScanArgs<K extends object = Record<string, unknown>>(
   argv: readonly unknown[],

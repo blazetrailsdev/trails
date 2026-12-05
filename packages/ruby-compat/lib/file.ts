@@ -23,6 +23,7 @@ export type PathLike = { toPath(): string };
  * `ArgumentError` (`rb_get_path_check_convert`, `vendor/ruby/v3.3.11/file.c:232-234`).
  *
  * @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/file.c:246`
+ * @nativeForm none
  */
 export function rbGetPath(obj: unknown): string {
   let path: string;

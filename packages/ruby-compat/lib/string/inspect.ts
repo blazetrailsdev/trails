@@ -14,6 +14,7 @@ import { CR_PRINT, onigIsInCodeRange } from "../onigmo-ctype.js";
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#inspect`
  * (`vendor/ruby/v3.3.11/string.c:6825`).
+ * @nativeForm none
  */
 export function stringInspect(str: string): string {
   let result = '"';
@@ -74,6 +75,7 @@ const ESCAPE_ALIASES: Record<number, string> = {
  * Onigmo's Unicode 15.0 `print` class.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbEncIsprint(c: number): boolean {
   if (c < 256) return (c >= 0x20 && c <= 0x7e) || c === 0x85 || c >= 0xa0;

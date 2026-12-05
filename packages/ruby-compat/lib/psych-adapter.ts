@@ -32,6 +32,7 @@ let resolved: PsychAdapter | null = null;
  * Seats a backend for `vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13` `require 'psych.so'`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function registerPsychAdapter(name: string, adapter: PsychAdapter): void {
   registry.set(name, adapter);
@@ -105,6 +106,7 @@ export const psychAdapterConfig = {
  * loads it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function yaml(): PsychAdapter {
   return resolve();
@@ -119,6 +121,7 @@ export function yaml(): PsychAdapter {
  * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function parse(src: string | Uint8Array, ...options: unknown[]): unknown {
   if (src instanceof Uint8Array) {
@@ -154,6 +157,7 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
  * `require 'psych.so'`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function stringify(value: unknown, ...options: unknown[]): string {
   return resolve().stringify(value, ...options);

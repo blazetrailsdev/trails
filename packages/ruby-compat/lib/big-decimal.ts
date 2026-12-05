@@ -702,6 +702,7 @@ const INTERPRET_LOOSELY_REGEX =
  * Ruby's `String#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:72`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function toD(str: string): BigDecimal {
   return BigDecimal.interpretLoosely(str);
