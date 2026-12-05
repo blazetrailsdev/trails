@@ -5,7 +5,7 @@ await json.cacheBang(message, async () => {
 
   await json.body(async () => {
     await json.plain_text(await message.plainTextBody());
-    await json.html(String(await message.body));
+    await json.html(await (await message.body).toString());
   });
 
   await json.creator(await message.creator, { partial: "users/user", as: "user" });
