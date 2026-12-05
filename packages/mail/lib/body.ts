@@ -219,7 +219,7 @@ export class Body {
   /** @internal */
   private extractParts(): (string | Uint8Array)[] {
     const partsRegex = new RegExp(
-      `(?:(?<![\\s\\S])|\\r\\n)(--${regexpEscape(this.boundary ?? "")}(?:--)?)(?=\\s*$)`,
+      `(?:(?<![\\s\\S])|\\r\\n)(--${regexpEscape(this.boundary ?? "").replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}(?:--)?)(?=\\s*$)`,
       "m",
     );
     const rawSource = this.rawSource;

@@ -1,3 +1,4 @@
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import type {} from "@blazetrails/vitest-matchers";
 import { Logger, StringIO, setEnv, Dir } from "@blazetrails/ruby-compat";
@@ -27,29 +28,29 @@ describe("MiniMagick::Shell", () => {
     });
 
     it("returns stdout, stderr and status", async () => {
-      vi.spyOn(subject, "execute").mockResolvedValue(["stdout", "stderr", 0]);
+      vi.spyOn(subject, "execute").mockResolvedValue([b("stdout"), "stderr", 0]);
       const output = await subject.run(["foo"], { warnings: false });
-      expect(output).toEqual(["stdout", "stderr", 0]);
+      expect(output).toEqual([b("stdout"), "stderr", 0]);
     });
 
     it("uses stderr and status for error messages", async () => {
-      vi.spyOn(subject, "execute").mockResolvedValue(["", "stderr", 1]);
+      vi.spyOn(subject, "execute").mockResolvedValue([b(""), "stderr", 1]);
       const expectedMsg = "`foo` failed with status: 1 and error:\nstderr";
       await expect(subject.run(["foo"])).rejects.toThrow(new Error(expectedMsg));
     });
 
     it("raises an error when executable wasn't found", async () => {
-      vi.spyOn(subject, "execute").mockResolvedValue(["", "not found", 127]);
+      vi.spyOn(subject, "execute").mockResolvedValue([b(""), "not found", 127]);
       await expect(subject.run(["foo"])).rejects.toThrow(/not found/);
     });
 
     it("raises errors only in error mode", async () => {
-      vi.spyOn(subject, "execute").mockResolvedValue(["stdout", "", 127]);
+      vi.spyOn(subject, "execute").mockResolvedValue([b("stdout"), "", 127]);
       await expect(subject.run(["foo"], { errors: false })).resolves.not.toThrow();
     });
 
     it("prints to stderr output to $stderr in non-error mode", async () => {
-      vi.spyOn(subject, "execute").mockResolvedValue(["", "stderr", 1]);
+      vi.spyOn(subject, "execute").mockResolvedValue([b(""), "stderr", 1]);
       await expect(() => subject.run(["foo"], { errors: false })).toOutput("stderr", "stderr");
     });
 
