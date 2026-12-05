@@ -26,7 +26,6 @@ import {
 import { rbBigNorm, rbPlus } from "./numeric.js";
 import { NoMethodError } from "./no-method-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
-import { NotImplementedError } from "./not-implemented-error.js";
 import { rbStrBytesize } from "./string/byte-methods.js";
 import {
   conversionMismatch,
@@ -60,6 +59,32 @@ const uuTable = "`!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\
 
 /** `b64_table` (`vendor/ruby/v3.3.11/pack.c:787`). */
 const b64Table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+type Associates = [string | Uint8Array | null, bigint][];
+
+const associatedIvar = new WeakMap<object, Associates>();
+
+let nextPointer = 0x10000n;
+
+/** `str_associate` (`vendor/ruby/v3.3.11/pack.c:130`). */
+function strAssociate(str: Uint8Array, add: Associates): void {
+  associatedIvar.set(str, add);
+}
+
+/** `str_associated` (`vendor/ruby/v3.3.11/pack.c:137`). */
+function strAssociated(str: string | Uint8Array): Associates {
+  const associates = typeof str === "string" ? undefined : associatedIvar.get(str);
+  if (!associates) throw new ArgumentError("no associated pointer");
+  return associates;
+}
+
+/** `associated_pointer` (`vendor/ruby/v3.3.11/pack.c:146`). */
+function associatedPointer(associates: Associates, t: bigint): string | Uint8Array {
+  for (const [tmp, p] of associates) {
+    if (tmp != null && p === t) return tmp;
+  }
+  throw new ArgumentError("non associated pointer");
+}
 
 /** `unknown_directive` (`vendor/ruby/v3.3.11/pack.c:160`). */
 function unknownDirective(mode: string, type: string, fmt: string): never {
@@ -112,9 +137,7 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
 /**
  * `pack_pack` (`vendor/ruby/v3.3.11/pack.c:197`). Every directive of
  * `pack.c:211-761` is ported; of the modifiers only `<` / `>`
- * (`pack.c:268-277`) are, and `_` / `!` are not. A `p` / `P`
- * pointer to a String has no JS address, so a non-nil String raises
- * `NotImplementedError`; nil packs the null pointer.
+ * (`pack.c:268-277`) are, and `_` / `!` are not.
  *
  * `C`, `E`, `l` and `@` answer bytes, one code unit per byte, as `m` does.
  *
@@ -154,7 +177,6 @@ export function pack(
   fmt: string,
 ): string | Uint8Array;
 /**
- * @inventedArm NotImplementedError — PERMANENT
  * @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`).
  */
 export function pack(
@@ -162,6 +184,7 @@ export function pack(
   fmt: string,
 ): string | Uint8Array {
   const res: string[] = [];
+  let associates: Associates | null = null;
   let encInfo = 1;
   let p = 0;
   const pend = fmt.length;
@@ -457,12 +480,19 @@ export function pack(
         len = 1;
       }
       while (len-- > 0) {
-        const from = nextfrom();
-        if (from != null) {
-          stringValue(from);
-          throw new NotImplementedError("pack() function is unimplemented on this machine");
+        let t: bigint;
+        let from: string | Uint8Array | null = nextfrom() as string | Uint8Array | null;
+        if (from == null) {
+          t = 0n;
+        } else {
+          if (!(from instanceof Uint8Array)) from = stringValue(from);
+          t = nextPointer++;
         }
-        res.push("\0".repeat(8));
+        associates ??= [];
+        associates.push([from, t]);
+        let addr = "";
+        for (let i = 0n; i < 8n; i++) addr += String.fromCharCode(Number((t >> (8n * i)) & 0xffn));
+        res.push(addr);
       }
       continue;
     }
@@ -509,7 +539,9 @@ export function pack(
 
   const str = res.join("");
   if (encInfo !== 0) return str;
-  return Uint8Array.from(str, (c) => c.charCodeAt(0));
+  const result = Uint8Array.from(str, (c) => c.charCodeAt(0));
+  if (associates) strAssociate(result, associates);
+  return result;
 }
 
 /**
@@ -672,6 +704,7 @@ function packUnpackInternal(
   offset: number,
 ): (number | bigint | string | Uint8Array | null)[] {
   const ary: (number | bigint | string | Uint8Array | null)[] = [];
+  let associates: Associates | null = null;
   if (offset < 0) throw new ArgumentError("offset can't be negative");
   const ptr = typeof str === "string" ? b(str) : str;
   const send = ptr.length;
@@ -988,10 +1021,20 @@ function packUnpackInternal(
     }
     if (type === "P") {
       if (8 <= send - s) {
-        const t = ptr.subarray(s, s + 8).some((c) => c !== 0);
+        let tmp: string | Uint8Array | null = null;
+        let t = 0n;
+        for (let i = 7; i >= 0; i--) t = (t << 8n) | BigInt(ptr[s + i]);
         s += 8;
-        if (t) throw new ArgumentError("no associated pointer");
-        ary.push(null);
+        if (t) {
+          associates ??= strAssociated(str);
+          tmp = associatedPointer(associates, t);
+          const tmpBytes = typeof tmp === "string" ? b(tmp) : tmp;
+          if (len < tmpBytes.length) {
+            tmp = tmpBytes.slice(0, len);
+            strAssociate(tmp, associates);
+          }
+        }
+        ary.push(tmp);
         if (mode === UNPACK_1) return ary;
       }
       continue;
@@ -1000,10 +1043,15 @@ function packUnpackInternal(
       if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
       while (len-- > 0) {
         if (send - s < 8) break;
-        const t = ptr.subarray(s, s + 8).some((c) => c !== 0);
+        let tmp: string | Uint8Array | null = null;
+        let t = 0n;
+        for (let i = 7; i >= 0; i--) t = (t << 8n) | BigInt(ptr[s + i]);
         s += 8;
-        if (t) throw new ArgumentError("no associated pointer");
-        ary.push(null);
+        if (t) {
+          associates ??= strAssociated(str);
+          tmp = associatedPointer(associates, t);
+        }
+        ary.push(tmp);
         if (mode === UNPACK_1) return ary;
       }
       continue;
