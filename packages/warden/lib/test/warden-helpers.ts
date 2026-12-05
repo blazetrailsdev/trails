@@ -5,7 +5,9 @@ type Blk = (proxy: Proxy) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
 export interface WardenHelpersHost {
+  /** @internal */
   _assetPaths?: RegExp[];
+  /** @internal */
   __onNextRequest?: Blk[];
   _onNextRequest(): Blk[];
 }

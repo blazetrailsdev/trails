@@ -22,6 +22,10 @@ export interface WardenNamespace extends Record<string, unknown> {
   setAssetPaths?(...vals: RegExp[]): void;
   onNextRequest?(blk: (proxy: import("./proxy.js").Proxy) => unknown): unknown;
   testResetBang?(): void;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _onNextRequest?(): ((proxy: import("./proxy.js").Proxy) => unknown)[];
 }
 

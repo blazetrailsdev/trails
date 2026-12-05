@@ -11,8 +11,11 @@ type App = (env: Env) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
 export interface MockHost {
+  /** @internal */
   _warden?: Proxy;
+  /** @internal */
   _env?: Env;
+  /** @internal */
   _app?: Builder;
   env(): Promise<Env>;
   app(): Builder;
