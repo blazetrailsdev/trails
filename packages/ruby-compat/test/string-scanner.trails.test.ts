@@ -68,3 +68,17 @@ describe("StringScanner", () => {
     expect(s.matchedSize()).toBeNull();
   });
 });
+
+describe("StringScanner byte offsets", () => {
+  it("pos is a byte offset and charpos a character offset", () => {
+    const s = new StringScanner("abcädeföghi");
+    expect(s.charpos()).toBe(0);
+    expect(s.scanUntil(/ä/)).toBe("abcä");
+    expect(s.pos).toBe(5);
+    expect(s.charpos()).toBe(4);
+    s.pos = 0;
+    expect(s.rest()).toBe("abcädeföghi");
+    s.pos = 5;
+    expect(s.rest()).toBe("deföghi");
+  });
+});
