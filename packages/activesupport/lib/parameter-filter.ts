@@ -16,6 +16,7 @@ export interface ParameterFilterOptions {
 export class ParameterFilter {
   static readonly FILTERED = "[FILTERED]";
 
+  /** @inventedArm replace — PERMANENT */
   static precompileFilters(filters: Filter[]): Array<FilterProc | RegExp> {
     const patterns: Array<{
       source: string;

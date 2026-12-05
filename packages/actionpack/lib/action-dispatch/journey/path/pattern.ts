@@ -53,12 +53,14 @@ export class AnchoredRegexp extends Visitor {
     return `(?:${this.visit(node.left as Node) as string})?`;
   }
 
+  /** @inventedArm replace — PERMANENT */
   protected override visitLITERAL(node: Node): string {
     return regexpEscape((node as Literal).left as string).replace(/\\([\s\S])/g, (m, c: string) =>
       "-# ".includes(c) ? c : m,
     );
   }
 
+  /** @inventedArm replace — PERMANENT */
   protected override visitDOT(node: Node): string {
     return regexpEscape((node as Dot).left as string).replace(/\\([\s\S])/g, (m, c: string) =>
       "-# ".includes(c) ? c : m,

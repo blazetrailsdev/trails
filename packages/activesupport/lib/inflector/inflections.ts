@@ -37,6 +37,7 @@ export class Uncountables extends Array<string> {
     return this._regexArray.some((regex) => regex.test(str));
   }
 
+  /** @inventedArm replace — PERMANENT */
   private toRegex(string: string): RegExp {
     return new RegExp(
       `(?<![\\p{L}\\p{N}_])${regexpEscape(string).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}$`,

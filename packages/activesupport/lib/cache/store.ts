@@ -651,6 +651,7 @@ export abstract class Store {
     return this.namespaceKey(strKey, options);
   }
 
+  /** @inventedArm replace — PERMANENT */
   protected keyMatcher(pattern: RegExp, options: StoreOptions): RegExp {
     const prefix =
       typeof options.namespace === "function"

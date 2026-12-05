@@ -8,6 +8,7 @@ import { regexpEscape } from "../regexp.js";
  * field count, a negative one keeps everything.
  *
  * @noRailsEquivalent PERMANENT
+ * @inventedArm replace — PERMANENT
  */
 export function stringSplit(
   string: string,
