@@ -31,7 +31,7 @@ import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
   type Artifact,
@@ -41,9 +41,9 @@ import {
   missingScope,
   rowsOfKind,
 } from "./call-mismatch-baseline.js";
-import { listJsonFiles } from "./baseline-json.js";
+import { listRegisterFiles } from "./baseline-json.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
-import { BASELINE_DIR } from "./lint-call-mismatches.js";
+import { BASELINE_DIRS, BASELINE_LABEL } from "./lint-call-mismatches.js";
 import { type RubyCompatKey, reverseRows } from "./report-ruby-compat.js";
 import { NATIVE_FORM_ANALOGUES, NATIVE_HASH_FORM_SPELLINGS } from "./enumerable-idioms.js";
 import {
@@ -99,9 +99,11 @@ const enrolled = <T extends { package: string }>(rows: T[]): T[] =>
 
 /** This gate's rows — the `kind: "rubyCompat"` half of the shared shards,
  *  narrowed to the enrolled packages. @internal */
-export async function loadBaseline(dir: string = BASELINE_DIR): Promise<ExcludeEntry[]> {
+export async function loadBaseline(
+  dirs: readonly string[] = BASELINE_DIRS,
+): Promise<ExcludeEntry[]> {
   const merged: ExcludeEntry[] = [];
-  for (const f of (await listJsonFiles(dir)).sort()) {
+  for (const f of (await listRegisterFiles(dirs)).map((f) => f.file)) {
     merged.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as ExcludeEntry[]));
   }
   return enrolled(rowsOfKind(merged, "rubyCompat"));
@@ -157,7 +159,7 @@ export async function gate(scope: string | null = null): Promise<number> {
         "exports. Import the export, or write the native form a row names — or, if the " +
         "deviation is justified, add the row " +
         '(with a one-line reason, `kind: "rubyCompat"`) to its per-source baseline file ' +
-        `under\n  ${path.relative(ROOT_DIR, BASELINE_DIR)}/  (<package>/<tsFile .ts→.json>).\n`,
+        `under\n  ${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`,
     );
     for (const k of added) console.error(`  + ${renderKey(k)}`);
   }

@@ -23,6 +23,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { rubyMethodToTs, rubyFileToTs } from "@blazetrails/parity/conventions";
 import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
+import parityConfig from "../parity.config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -38,7 +39,7 @@ const PACKAGES = ["activerecord", "activemodel", "arel"] as const;
 const TOSQL_METHODS = ["to_sql", "to_sql_and_binds"];
 
 const MANIFEST = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-tosql-classes.json");
+const OUT = path.join(ROOT, parityConfig.eslintManifestDir, "rails-tosql-classes.json");
 
 interface RailsMethod {
   name: string;

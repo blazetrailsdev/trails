@@ -13,9 +13,22 @@
  * eslint.config.mjs; that block is what governs every other invocation.
  */
 import tseslint from "typescript-eslint";
-import railsPrivateJsdoc from "./rails-private-jsdoc.mjs";
-import unbackedInternalNeedsReceipt from "./unbacked-internal-needs-receipt.mjs";
-import rubyCompatNeedsMriCitation from "./ruby-compat-needs-mri-citation.mjs";
+import * as path from "path";
+import { tsImport } from "tsx/esm/api";
+import parityPlugin, { configureParityPlugin } from "./index.mjs";
+
+const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
+const { default: parityConfig } = await tsImport(
+  path.join(ROOT_DIR, "parity.config.ts"),
+  import.meta.url,
+);
+configureParityPlugin(parityConfig, ROOT_DIR);
+
+const RULES = [
+  "rails-private-jsdoc",
+  "unbacked-internal-needs-receipt",
+  "ruby-compat-needs-mri-citation",
+];
 
 export default [
   {
@@ -31,11 +44,7 @@ export default [
   {
     plugins: {
       blazetrails: {
-        rules: {
-          "rails-private-jsdoc": railsPrivateJsdoc,
-          "unbacked-internal-needs-receipt": unbackedInternalNeedsReceipt,
-          "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
-        },
+        rules: Object.fromEntries(RULES.map((rule) => [rule, parityPlugin.rules[rule]])),
       },
     },
   },

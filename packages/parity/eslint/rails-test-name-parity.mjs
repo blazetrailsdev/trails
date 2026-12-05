@@ -21,13 +21,14 @@
  * contract as rails-file-structure-method-order.
  */
 // fs/path bare per convention; sync fs acceptable — small manifest, lint hot path.
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const MANIFEST_PATH =
-  process.env.RAILS_TEST_NAMES_PATH ?? path.resolve(__dirname, "rails-test-names.json");
+const manifestFile = () =>
+  process.env.RAILS_TEST_NAMES_PATH ?? parityManifestPath("rails-test-names.json");
 export const MARK_PATH =
   process.env.RAILS_TEST_NAME_PARITY_MARK_PATH ??
   path.resolve(__dirname, "rails-test-name-parity-mark.json");
@@ -45,7 +46,7 @@ function loadJson(p, fallback) {
 
 /** True when the manifest on disk carries real Rails test names. */
 export function isManifestAvailable() {
-  return Object.keys(loadJson(MANIFEST_PATH, {})).length > 0;
+  return Object.keys(loadJson(manifestFile(), {})).length > 0;
 }
 
 /** Repo-relative POSIX path of a package test file; null when out of scope. */
@@ -144,7 +145,7 @@ const rule = {
     const rel = repoRel(context.filename ?? context.getFilename?.() ?? "");
     if (!rel || rel.endsWith(".trails.test.ts")) return {};
 
-    const railsNames = loadJson(MANIFEST_PATH, {})[rel];
+    const railsNames = loadJson(manifestFile(), {})[rel];
     if (!railsNames) return {};
     const known = new Set(railsNames);
 

@@ -15,6 +15,7 @@ import { SOURCES } from "./vendor/sources.js";
 
 export default defineParityConfig({
   sources: SOURCES,
+  eslintManifestDir: "packages/parity/eslint",
   // prettier-ignore
   packages: [
     { name: "arel", tsRoot: "packages/arel/lib", testRoot: "packages/arel/test/", privates: true },

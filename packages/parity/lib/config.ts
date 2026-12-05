@@ -188,6 +188,11 @@ export interface ParityConfig {
   packages: readonly ParityPackage[];
   conventions: ParityConventions;
   enrollment: ParityEnrollment;
+  /**
+   * Repo-relative directory the parity ESLint rules read their generated
+   * manifests from, and the manifest builders write them to.
+   */
+  eslintManifestDir: string;
 }
 
 /** Identity: types a `parity.config.ts` default export. */

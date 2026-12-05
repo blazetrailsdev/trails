@@ -1,18 +1,19 @@
 import { RuleTester } from "eslint";
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import rule, { isManifestAvailable } from "./rails-file-structure-method-order.mjs";
+import { setManifestDir } from "./manifest-dir.mjs";
 // describe/it/afterAll come from the vitest globals the RuleTester cases rely
 // on; `expect` is not in that global set here, so import it.
 import { expect } from "vitest";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
-const MANIFEST_PATH = path.join(__dirname, "rails-file-structure-method-order.json");
-
-const hadExisting = fs.existsSync(MANIFEST_PATH);
-const original = hadExisting ? fs.readFileSync(MANIFEST_PATH, "utf8") : null;
+const MANIFEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "rails-file-structure-"));
+const MANIFEST_PATH = path.join(MANIFEST_DIR, "rails-file-structure-method-order.json");
+setManifestDir(MANIFEST_DIR);
 // Order data is keyed per container: `classes[Name]` per class, `functions`
 // for top-level functions. `fixture-class.ts` gives the same order to every
 // class name the tests use (X / A / B / Outer); `fixture-multi.ts` gives two
@@ -120,16 +121,7 @@ const fixture = {
     },
   },
 };
-function restoreManifest() {
-  if (hadExisting) fs.writeFileSync(MANIFEST_PATH, original);
-  else fs.rmSync(MANIFEST_PATH, { force: true });
-}
 fs.writeFileSync(MANIFEST_PATH, JSON.stringify(fixture, null, 2));
-// Fallback restore — covers process crash mid-test. The primary
-// restoration lives in the afterAll below so we don't leak the fixture
-// manifest into sibling test files when Vitest reuses a worker process
-// across files.
-process.on("exit", restoreManifest);
 
 const classFile = path.join(REPO_ROOT, "packages/arel/lib/fixture-class.ts");
 const fnFile = path.join(REPO_ROOT, "packages/arel/lib/fixture-fns.ts");
@@ -715,7 +707,7 @@ try {
   // after this module finishes evaluating, so the rule would read the real
   // manifest and report nothing. The finally still matters — it guarantees the
   // restore is scheduled even if registration above throws.
-  afterAll(restoreManifest);
+  afterAll(() => fs.rmSync(MANIFEST_DIR, { recursive: true, force: true }));
 }
 
 // isManifestAvailable() — what eslint.config.mjs gates registration on. A
