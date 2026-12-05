@@ -1,4 +1,5 @@
 import { MatchData } from "../match-data.js";
+import { rbRegMatchP } from "../regexp.js";
 import { EncodingError } from "../encoding-error.js";
 import { b } from "./b.js";
 import { rbObjAsString } from "../object.js";
@@ -264,17 +265,7 @@ export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
  */
 export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean {
   checkArity(args.length, 1, 2);
-  const re = getPat(args[0]);
-  const str = self.string;
-  let pos = args.length === 2 ? num2long(args[1]) : 0;
-  if (pos) {
-    if (pos < 0) {
-      pos += strlen(str);
-      if (pos < 0) return false;
-    }
-    if (pos > strlen(str)) return false;
-  }
-  return rbRegSearch(re, str, pos, false) !== null;
+  return rbRegMatchP(getPat(args[0]), self.string, args.length === 2 ? num2long(args[1]) : 0);
 }
 
 /**

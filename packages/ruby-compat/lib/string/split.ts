@@ -1,4 +1,5 @@
 import { regexpEscape } from "../regexp.js";
+import { rbRegexp } from "./support.js";
 
 /**
  * Ruby core `String#split` (`vendor/ruby/v3.3.11/string.c:8757` `rb_str_split_m`). A nil or
@@ -8,7 +9,6 @@ import { regexpEscape } from "../regexp.js";
  * field count, a negative one keeps everything.
  *
  * @noRailsEquivalent PERMANENT
- * @inventedArm replace — PERMANENT
  */
 export function stringSplit(
   string: string,
@@ -21,12 +21,10 @@ export function stringSplit(
     string = string.replace(/^[\t\n\v\f\r ]+/, "");
     pattern = /[\t\n\v\f\r ]+/;
   }
-  const source =
-    typeof pattern === "string"
-      ? regexpEscape(pattern).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))
-      : pattern.source;
-  const flags = typeof pattern === "string" ? "" : pattern.flags.replace(/[gyu]/g, "");
-  const re = new RegExp(source, `${flags}gu`);
+  const re = rbRegexp(
+    typeof pattern === "string" ? new RegExp(regexpEscape(pattern)) : pattern,
+    "g",
+  );
   const result: string[] = [];
   let beg = 0;
   let fields = 0;

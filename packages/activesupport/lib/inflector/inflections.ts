@@ -1,6 +1,6 @@
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { I18n } from "../i18n.js";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 
@@ -37,12 +37,8 @@ export class Uncountables extends Array<string> {
     return this._regexArray.some((regex) => regex.test(str));
   }
 
-  /** @inventedArm replace — PERMANENT */
   private toRegex(string: string): RegExp {
-    return new RegExp(
-      `(?<![\\p{L}\\p{N}_])${regexpEscape(string).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}$`,
-      "iu",
-    );
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${regexpEscapeUnicode(string)}$`, "iu");
   }
 }
 

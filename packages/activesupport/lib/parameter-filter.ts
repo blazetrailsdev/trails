@@ -1,5 +1,5 @@
 import { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscapeUnicode, regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 export type FilterProc = (
   key: string,
@@ -16,7 +16,6 @@ export interface ParameterFilterOptions {
 export class ParameterFilter {
   static readonly FILTERED = "[FILTERED]";
 
-  /** @inventedArm replace — PERMANENT */
   static precompileFilters(filters: Filter[]): Array<FilterProc | RegExp> {
     const patterns: Array<{
       source: string;
@@ -36,7 +35,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscape(String(filter)).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))})`,
+          source: `(?i:${regexpEscapeUnicode(String(filter))})`,
           unicode: false,
           unicodeSets: false,
         });

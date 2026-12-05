@@ -9,7 +9,7 @@ import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Coder, type CoderCompressor, type CoderSerializer } from "./coder.js";
 import { SerializerWithFallback, type Serializer } from "./serializer-with-fallback.js";
@@ -651,7 +651,6 @@ export abstract class Store {
     return this.namespaceKey(strKey, options);
   }
 
-  /** @inventedArm replace — PERMANENT */
   protected keyMatcher(pattern: RegExp, options: StoreOptions): RegExp {
     const prefix =
       typeof options.namespace === "function"
@@ -665,7 +664,7 @@ export abstract class Store {
         source = `.*${source.slice(0, source.length)}`;
       }
       return new RegExp(
-        `^${regexpEscape(prefix).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}:${source}`,
+        `^${/[uv]/.test(pattern.flags) ? regexpEscapeUnicode(prefix) : regexpEscape(prefix)}:${source}`,
         pattern.flags,
       );
     } else {

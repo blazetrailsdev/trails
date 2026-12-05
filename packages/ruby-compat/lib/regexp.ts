@@ -1,4 +1,4 @@
-import { stringValue } from "./string/support.js";
+import { rbRegSearch, stringValue, strlen } from "./string/support.js";
 /**
  * Ruby's `Regexp.escape` (`re.c` `rb_reg_s_quote`,
  * `vendor/ruby/v3.3.11/re.c:4144`): the metacharacters of `string` escaped so it
@@ -14,6 +14,14 @@ import { stringValue } from "./string/support.js";
  */
 export function regexpEscape(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\\-# \t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
+}
+
+/**
+ * @noRailsEquivalent PERMANENT — `rb_reg_quote` (`vendor/ruby/v3.3.11/re.c:4029`)
+ * for a `u`- or `v`-flagged JS pattern.
+ */
+export function regexpEscapeUnicode(string: string): string {
+  return regexpEscape(string).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m));
 }
 
 const CONTROL_ESCAPES: Record<string, string> = {
@@ -174,15 +182,21 @@ export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbRegMatchP(re: RegExp, str: string | Uint8Array | null | undefined): boolean {
+export function rbRegMatchP(
+  re: RegExp,
+  str: string | Uint8Array | null | undefined,
+  pos: number = 0,
+): boolean {
   if (str == null) return false;
   let chars = "";
   if (str instanceof Uint8Array) for (const byte of str) chars += String.fromCharCode(byte);
-  const { lastIndex } = re;
-  try {
-    re.lastIndex = 0;
-    return re.test(typeof str === "string" ? str : chars);
-  } finally {
-    re.lastIndex = lastIndex;
+  const s = typeof str === "string" ? str : chars;
+  if (pos) {
+    if (pos < 0) {
+      pos += strlen(s);
+      if (pos < 0) return false;
+    }
+    if (pos > 0 && pos > strlen(s)) return false;
   }
+  return rbRegSearch(re, s, pos, false) !== null;
 }

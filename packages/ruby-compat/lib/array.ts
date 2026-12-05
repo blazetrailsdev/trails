@@ -47,6 +47,7 @@ const toofew = "too few arguments";
 const endstr = "sSiIlLqQjJ";
 
 /** `BIGENDIAN_P()` (`vendor/ruby/v3.3.11/pack.c:58-75`): the host byte order. */
+const FLT_MAX = 3.4028234663852886e38;
 const BIGENDIAN_P = new Uint8Array(new Uint16Array([1]).buffer)[0] === 0;
 
 /** `uu_table` (`vendor/ruby/v3.3.11/pack.c:785`). */
@@ -143,7 +144,7 @@ export function pack(
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
   ary: ReadonlyArray<string | Uint8Array | number | bigint>,
-  fmt: `${"a" | "A" | "Z" | "b" | "B" | "h" | "H" | "c" | "C" | "s" | "S" | "l" | "L" | "q" | "Q" | "j" | "J" | "i" | "I" | "n" | "N" | "v" | "V" | "f" | "F" | "e" | "E" | "d" | "D" | "g" | "G" | "x" | "X" | "@" | "w" | "p" | "P"}${string}`,
+  fmt: `${"a" | "A" | "Z" | "b" | "B" | "h" | "H" | "c" | "C" | "s" | "S" | "l" | "L" | "q" | "Q" | "j" | "J" | "i" | "I" | "n" | "N" | "v" | "V" | "f" | "F" | "e" | "E" | "d" | "D" | "g" | "G" | "x" | "X" | "@" | "w"}${string}`,
 ): Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
@@ -164,6 +165,22 @@ export function pack(
   const nextfrom = (): string | Uint8Array | number | bigint => {
     if (idx >= ary.length) throw new ArgumentError(toofew);
     return ary[idx++];
+  };
+
+  /** `rb_to_float` (`vendor/ruby/v3.3.11/object.c:3665`), as `pack` reaches it. */
+  const rbToFloat = (from: unknown): number => {
+    if (typeof from !== "number" && typeof from !== "bigint") {
+      throw new TypeError(`can't convert ${rbBuiltinClassName(from)} into Float`);
+    }
+    return Number(from);
+  };
+  /** `VALUE_to_float` (`vendor/ruby/v3.3.11/pack.c:177`). */
+  const valueToFloat = (obj: unknown): number => {
+    const d = rbToFloat(obj);
+    if (Number.isNaN(d)) return NaN;
+    else if (d < -FLT_MAX) return -Infinity;
+    else if (d <= FLT_MAX) return d;
+    else return Infinity;
   };
 
   /** `hex_table` (`vendor/ruby/v3.3.11/pack.c:839`). */
@@ -287,32 +304,41 @@ export function pack(
       }
       let byte = 0;
       let j = 0;
-      if (type === "b" || type === "B") {
+      if (type === "b") {
         if (len > plen) {
           j = Math.trunc((len - plen + 1) / 2);
           len = plen;
         }
         for (let i = 0; i++ < len; ) {
-          const c = ptr.charCodeAt(i - 1);
-          if (type === "b") {
-            if (c & 1) byte |= 128;
-            if (i & 7) byte >>= 1;
-            else {
-              res.push(String.fromCharCode(byte & 0xff));
-              byte = 0;
-            }
-          } else {
-            byte |= c & 1;
-            if (i & 7) byte <<= 1;
-            else {
-              res.push(String.fromCharCode(byte & 0xff));
-              byte = 0;
-            }
+          if (ptr.charCodeAt(i - 1) & 1) byte |= 128;
+          if (i & 7) byte >>= 1;
+          else {
+            res.push(String.fromCharCode(byte & 0xff));
+            byte = 0;
           }
         }
         if (len & 7) {
-          if (type === "b") byte >>= 7 - (len & 7);
-          else byte <<= 7 - (len & 7);
+          byte >>= 7 - (len & 7);
+          res.push(String.fromCharCode(byte & 0xff));
+        }
+        res.push("\0".repeat(j));
+        continue;
+      }
+      if (type === "B") {
+        if (len > plen) {
+          j = Math.trunc((len - plen + 1) / 2);
+          len = plen;
+        }
+        for (let i = 0; i++ < len; ) {
+          byte |= ptr.charCodeAt(i - 1) & 1;
+          if (i & 7) byte <<= 1;
+          else {
+            res.push(String.fromCharCode(byte & 0xff));
+            byte = 0;
+          }
+        }
+        if (len & 7) {
+          byte <<= 7 - (len & 7);
           res.push(String.fromCharCode(byte & 0xff));
         }
         res.push("\0".repeat(j));
@@ -322,19 +348,24 @@ export function pack(
         j = Math.trunc((len + 1) / 2) - Math.trunc((plen + 1) / 2);
         len = plen;
       }
-      for (let i = 0; i++ < len; ) {
-        const c = ptr.charCodeAt(i - 1);
-        const alpha = (c | 32) >= 97 && (c | 32) <= 122;
-        if (type === "h") {
-          byte |= (alpha ? ((c & 15) + 9) & 15 : c & 15) << 4;
+      if (type === "h") {
+        for (let i = 0; i++ < len; ) {
+          const c = ptr.charCodeAt(i - 1);
+          if ((c | 32) >= 97 && (c | 32) <= 122) byte |= (((c & 15) + 9) & 15) << 4;
+          else byte |= (c & 15) << 4;
           if (i & 1) byte >>= 4;
           else {
             res.push(String.fromCharCode(byte & 0xff));
             byte = 0;
           }
-          continue;
         }
-        if (alpha) byte |= ((c & 15) + 9) & 15;
+        if (len & 1) res.push(String.fromCharCode(byte & 0xff));
+        res.push("\0".repeat(j));
+        continue;
+      }
+      for (let i = 0; i++ < len; ) {
+        const c = ptr.charCodeAt(i - 1);
+        if ((c | 32) >= 97 && (c | 32) <= 122) byte |= ((c & 15) + 9) & 15;
         else byte |= c & 15;
         if (i & 1) byte <<= 4;
         else {
@@ -400,32 +431,51 @@ export function pack(
       }
       continue;
     }
-    if ("fFeEdDgG".includes(type)) {
-      const size = "fFeg".includes(type) ? 4 : 8;
-      const littleEndian = "eE".includes(type) || ("gG".includes(type) ? false : !BIGENDIAN_P);
+    if (type === "f" || type === "F") {
       while (len-- > 0) {
-        const from = nextfrom();
-        if (typeof from !== "number" && typeof from !== "bigint") {
-          throw new TypeError(`can't convert ${rbBuiltinClassName(from)} into Float`);
-        }
-        const tmp = new DataView(new ArrayBuffer(size));
-        if (size === 4) tmp.setFloat32(0, Number(from), littleEndian);
-        else tmp.setFloat64(0, Number(from), littleEndian);
-        for (let i = 0; i < size; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+        const tmp = new DataView(new ArrayBuffer(4));
+        tmp.setFloat32(0, valueToFloat(nextfrom()), !BIGENDIAN_P);
+        for (let i = 0; i < 4; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
       }
       continue;
     }
-    if (type === "w") {
+    if (type === "e") {
       while (len-- > 0) {
-        const from = nextfrom();
-        if (typeof from !== "number" && typeof from !== "bigint") {
-          throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into Integer`);
-        }
-        let v = BigInt(typeof from === "number" ? Math.trunc(from) : from);
-        if (v < 0n) throw new ArgumentError("can't compress negative numbers");
-        const buf: string[] = [String.fromCharCode(Number(v & 0x7fn))];
-        while ((v >>= 7n) > 0n) buf.unshift(String.fromCharCode(Number(v & 0x7fn) | 0x80));
-        res.push(buf.join(""));
+        const tmp = new DataView(new ArrayBuffer(4));
+        tmp.setFloat32(0, valueToFloat(nextfrom()), true);
+        for (let i = 0; i < 4; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+      }
+      continue;
+    }
+    if (type === "E") {
+      while (len-- > 0) {
+        const tmp = new DataView(new ArrayBuffer(8));
+        tmp.setFloat64(0, rbToFloat(nextfrom()), true);
+        for (let i = 0; i < 8; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+      }
+      continue;
+    }
+    if (type === "d" || type === "D") {
+      while (len-- > 0) {
+        const tmp = new DataView(new ArrayBuffer(8));
+        tmp.setFloat64(0, rbToFloat(nextfrom()), !BIGENDIAN_P);
+        for (let i = 0; i < 8; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+      }
+      continue;
+    }
+    if (type === "g") {
+      while (len-- > 0) {
+        const tmp = new DataView(new ArrayBuffer(4));
+        tmp.setFloat32(0, valueToFloat(nextfrom()), false);
+        for (let i = 0; i < 4; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+      }
+      continue;
+    }
+    if (type === "G") {
+      while (len-- > 0) {
+        const tmp = new DataView(new ArrayBuffer(8));
+        tmp.setFloat64(0, rbToFloat(nextfrom()), false);
+        for (let i = 0; i < 8; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
       }
       continue;
     }
@@ -447,34 +497,50 @@ export function pack(
       res.push(len > 0 ? str + "\0".repeat(len) : str.slice(0, str.length + len));
       continue;
     }
+    if (type === "u" || type === "m") {
+      const from = nextfrom() as string | Uint8Array;
+      let s: Uint8Array;
+      if (from instanceof Uint8Array) s = from;
+      else s = b(from);
+      let ptr = 0;
+      let plen = s.length;
+
+      if (len === 0 && type === "m") {
+        encodes(res, s.subarray(ptr), plen, type, 0);
+        continue;
+      }
+      if (len <= 2) len = 45;
+      else if (len > 63 && type === "u") len = 63;
+      else len = Math.floor(len / 3) * 3;
+      while (plen > 0) {
+        const todo = plen > len ? len : plen;
+        encodes(res, s.subarray(ptr), todo, type, 1);
+        plen -= todo;
+        ptr += todo;
+      }
+      continue;
+    }
     if (type === "M") {
       const from = nextfrom() as string | Uint8Array;
       if (len <= 1) len = 72;
       qpencode(res, from instanceof Uint8Array ? from : b(String(from)), len);
       continue;
     }
-    if (type !== "m" && type !== "u") unknownDirective("pack", type, fmt);
-
-    const from = nextfrom() as string | Uint8Array;
-    let s: Uint8Array;
-    if (from instanceof Uint8Array) s = from;
-    else s = b(from);
-    let ptr = 0;
-    let plen = s.length;
-
-    if (len === 0 && type === "m") {
-      encodes(res, s.subarray(ptr), plen, type, 0);
+    if (type === "w") {
+      while (len-- > 0) {
+        const from = nextfrom();
+        if (typeof from !== "number" && typeof from !== "bigint") {
+          throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into Integer`);
+        }
+        let v = BigInt(typeof from === "number" ? Math.trunc(from) : from);
+        if (v < 0n) throw new ArgumentError("can't compress negative numbers");
+        const buf: string[] = [String.fromCharCode(Number(v & 0x7fn))];
+        while ((v >>= 7n) > 0n) buf.unshift(String.fromCharCode(Number(v & 0x7fn) | 0x80));
+        res.push(buf.join(""));
+      }
       continue;
     }
-    if (len <= 2) len = 45;
-    else if (len > 63 && type === "u") len = 63;
-    else len = Math.floor(len / 3) * 3;
-    while (plen > 0) {
-      const todo = plen > len ? len : plen;
-      encodes(res, s.subarray(ptr), todo, type, 1);
-      plen -= todo;
-      ptr += todo;
-    }
+    unknownDirective("pack", type, fmt);
   }
 
   const str = res.join("");
@@ -763,20 +829,53 @@ function packUnpackInternal(
       s += len;
       continue;
     }
-    if (type === "b" || type === "B") {
+    if (type === "b") {
       if (fmt[p - 1] === "*" || len > (send - s) * 8) len = (send - s) * 8;
       let bits = 0;
       let bitstr = "";
       for (let i = 0; i < len; i++) {
-        if (type === "b") {
-          if (i & 7) bits >>= 1;
-          else bits = ptr[s++];
-          bitstr += bits & 1 ? "1" : "0";
-        } else {
-          if (i & 7) bits <<= 1;
-          else bits = ptr[s++];
-          bitstr += bits & 128 ? "1" : "0";
-        }
+        if (i & 7) bits >>= 1;
+        else bits = ptr[s++];
+        bitstr += bits & 1 ? "1" : "0";
+      }
+      ary.push(bitstr);
+      if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if (type === "B") {
+      if (fmt[p - 1] === "*" || len > (send - s) * 8) len = (send - s) * 8;
+      let bits = 0;
+      let bitstr = "";
+      for (let i = 0; i < len; i++) {
+        if (i & 7) bits <<= 1;
+        else bits = ptr[s++];
+        bitstr += bits & 128 ? "1" : "0";
+      }
+      ary.push(bitstr);
+      if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if (type === "h") {
+      if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
+      let bits = 0;
+      let bitstr = "";
+      for (let i = 0; i < len; i++) {
+        if (i & 1) bits >>= 4;
+        else bits = ptr[s++];
+        bitstr += "0123456789abcdef"[bits & 15];
+      }
+      ary.push(bitstr);
+      if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if (type === "H") {
+      if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
+      let bits = 0;
+      let bitstr = "";
+      for (let i = 0; i < len; i++) {
+        if (i & 1) bits <<= 4;
+        else bits = ptr[s++];
+        bitstr += "0123456789abcdef"[(bits >> 4) & 15];
       }
       ary.push(bitstr);
       if (mode === UNPACK_1) return ary;
@@ -834,64 +933,58 @@ function packUnpackInternal(
       }
       continue;
     }
-    if ("fFeEdDgG".includes(type)) {
-      const size = "fFeg".includes(type) ? 4 : 8;
-      const littleEndian = "eE".includes(type) || ("gG".includes(type) ? false : !BIGENDIAN_P);
-      if (len > Math.floor((send - s) / size)) len = Math.floor((send - s) / size);
+    if (type === "f" || type === "F") {
+      if (len > Math.floor((send - s) / 4)) len = Math.floor((send - s) / 4);
       while (len-- > 0) {
-        const tmp = new DataView(ptr.buffer, ptr.byteOffset + s, size);
-        ary.push(size === 4 ? tmp.getFloat32(0, littleEndian) : tmp.getFloat64(0, littleEndian));
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 4).getFloat32(0, !BIGENDIAN_P));
         if (mode === UNPACK_1) return ary;
-        s += size;
+        s += 4;
       }
       continue;
     }
-    if (type === "w") {
-      let s0 = s;
-      while (len > 0 && s < send) {
-        if (ptr[s] & 0x80) {
-          s++;
-        } else {
-          s++;
-          let val = 0n;
-          for (let i = s0; i < s; i++) val = (val << 7n) | BigInt(ptr[i] & 0x7f);
-          ary.push(rbBigNorm(val));
-          if (mode === UNPACK_1) return ary;
-          len--;
-          s0 = s;
-        }
+    if (type === "e") {
+      if (len > Math.floor((send - s) / 4)) len = Math.floor((send - s) / 4);
+      while (len-- > 0) {
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 4).getFloat32(0, true));
+        if (mode === UNPACK_1) return ary;
+        s += 4;
       }
       continue;
     }
-    if (type === "h") {
-      if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
-      let bits = 0;
-      let bitstr = "";
-      for (let i = 0; i < len; i++) {
-        if (i & 1) bits >>= 4;
-        else bits = ptr[s++];
-        bitstr += "0123456789abcdef"[bits & 15];
+    if (type === "E") {
+      if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
+      while (len-- > 0) {
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 8).getFloat64(0, true));
+        if (mode === UNPACK_1) return ary;
+        s += 8;
       }
-      ary.push(bitstr);
-      if (mode === UNPACK_1) return ary;
       continue;
     }
-    if (type === "H") {
-      if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
-      let bits = 0;
-      let bitstr = "";
-      for (let i = 0; i < len; i++) {
-        if (i & 1) bits <<= 4;
-        else bits = ptr[s++];
-        bitstr += "0123456789abcdef"[(bits >> 4) & 15];
+    if (type === "D" || type === "d") {
+      if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
+      while (len-- > 0) {
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 8).getFloat64(0, !BIGENDIAN_P));
+        if (mode === UNPACK_1) return ary;
+        s += 8;
       }
-      ary.push(bitstr);
-      if (mode === UNPACK_1) return ary;
       continue;
     }
-    if (type === "@") {
-      if (len > send) throw new ArgumentError("@ outside of string");
-      s = len;
+    if (type === "g") {
+      if (len > Math.floor((send - s) / 4)) len = Math.floor((send - s) / 4);
+      while (len-- > 0) {
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 4).getFloat32(0, false));
+        if (mode === UNPACK_1) return ary;
+        s += 4;
+      }
+      continue;
+    }
+    if (type === "G") {
+      if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
+      while (len-- > 0) {
+        ary.push(new DataView(ptr.buffer, ptr.byteOffset + s, 8).getFloat64(0, false));
+        if (mode === UNPACK_1) return ary;
+        s += 8;
+      }
       continue;
     }
     if (type === "U") {
@@ -969,6 +1062,28 @@ function packUnpackInternal(
       ary.push(Uint8Array.from([...buf, ...ptr.subarray(ss, send)]));
       s = send;
       if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if (type === "@") {
+      if (len > send) throw new ArgumentError("@ outside of string");
+      s = len;
+      continue;
+    }
+    if (type === "w") {
+      let s0 = s;
+      while (len > 0 && s < send) {
+        if (ptr[s] & 0x80) {
+          s++;
+        } else {
+          s++;
+          let val = 0n;
+          for (let i = s0; i < s; i++) val = (val << 7n) | BigInt(ptr[i] & 0x7f);
+          ary.push(rbBigNorm(val));
+          if (mode === UNPACK_1) return ary;
+          len--;
+          s0 = s;
+        }
+      }
       continue;
     }
     unknownDirective("unpack", type, fmt);

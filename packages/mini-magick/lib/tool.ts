@@ -108,13 +108,13 @@ export class Tool {
       options.warnings = false;
     }
     const shell = new Shell();
-    const [bytes, stderr, status] = await shell.run(this.command(), { ...options });
-    /** @inventedArm forceEncoding — PERMANENT */
-    const stdout = forceEncoding(bytes, "UTF-8");
+    const [stdout, stderr, status] = await shell.run(this.command(), { ...options });
     if (block != null) {
-      await block(stdout, stderr, status);
+      /** @inventedArm forceEncoding — PERMANENT */
+      await block(forceEncoding(stdout, "UTF-8"), stderr, status);
     }
-    return chomp(stdout, "\n");
+    /** @inventedArm forceEncoding — PERMANENT */
+    return chomp(forceEncoding(stdout, "UTF-8"), "\n");
   }
 
   command(): string[] {
