@@ -602,10 +602,11 @@ try {
   await repl("await Tag.count()", /^0$/);
   console.log("resetting the database reseeds it and keeps the app's files");
 
-  const appDialog = async (name, choice) => {
-    await page.locator("#app-dialog input[name=name]").fill(name);
+  const appDialog = async (name, choice, { enter = false } = {}) => {
     await page.locator(`#app-dialog input[value="${choice}"]`).check();
-    await page.locator("#app-dialog-ok").click();
+    await page.locator("#app-dialog input[name=name]").fill(name);
+    if (enter) await page.locator("#app-dialog input[name=name]").press("Enter");
+    else await page.locator("#app-dialog-ok").click();
   };
   const reloading = (action) => Promise.all([page.waitForEvent("load"), action()]);
   const running = () =>
@@ -613,7 +614,7 @@ try {
   const opfs = (await page.evaluate(() => document.body.dataset.storage)) === "opfs";
   if (opfs) {
     await menu("#new-app");
-    await reloading(() => appDialog("Smoke app", "blog"));
+    await reloading(() => appDialog("Smoke app", "blog", { enter: true }));
     await running();
     await see("h1", "Posts");
     const parent = await page
