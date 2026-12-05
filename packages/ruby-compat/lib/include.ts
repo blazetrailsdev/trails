@@ -1379,7 +1379,10 @@ function methodEntry(start: object | null, mid: string): object | null {
     link && link !== Object.prototype;
     link = Object.getPrototypeOf(link) as object | null
   ) {
-    if (Object.hasOwn(link, mid) || _writerHalf(link, mid) !== undefined) return link;
+    if (Object.hasOwn(link, mid)) return link;
+    if (mid.endsWith("=") && Object.hasOwn(link, mid.slice(0, -1))) {
+      return _writerHalf(link, mid) === undefined ? null : link;
+    }
   }
   return null;
 }

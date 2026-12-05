@@ -3430,6 +3430,19 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("x");
   });
 
+  it("stops a writer lookup at a nearer getter-only reader", () => {
+    const mod = reopened();
+    class Parent {}
+    include(Parent, mod);
+    rbModDefineMethod(mod, "title", { get: () => "t", set() {} });
+    class Child extends Parent {
+      get title(): string {
+        return "child";
+      }
+    }
+    expect(() => rbModInstanceMethod(Child, "title=")).toThrow(NameError);
+  });
+
   it("seats an earlier-included module's copy as the super of a later one's", () => {
     const b = reopened();
     const a = reopened();

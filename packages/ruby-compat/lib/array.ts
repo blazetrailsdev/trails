@@ -154,8 +154,8 @@ export function pack(
   fmt: string,
 ): string | Uint8Array;
 /**
- * @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`).
  * @inventedArm NotImplementedError — PERMANENT
+ * @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`).
  */
 export function pack(
   ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
@@ -460,7 +460,7 @@ export function pack(
         const from = nextfrom();
         if (from != null) {
           stringValue(from);
-          throw new NotImplementedError("pack() function is unimplemented on this platform");
+          throw new NotImplementedError("pack() function is unimplemented on this machine");
         }
         res.push("\0".repeat(8));
       }
