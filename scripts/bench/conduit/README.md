@@ -168,6 +168,7 @@ Calibration, 2026-12-04, on the rig (c7i.4xlarge, 4,000 VUs, 3 min):
 | A/A, 10 rounds, mean               | −0.08%  | +0.06% | +2.12% | −0.20%   | −0.48%   |           |
 | A/A, 10 rounds, worst single round | ±0.94%  | ±10%   | ±10%   | ±3%      | ±3%      |           |
 | alloc A/A (`PASS=alloc`), 3 rounds | −0.70%  | −12.5% | −8.6%  | −1.8%    | −1.9%    | −0.93%    |
+| alloc A/A, hosted runner, 2 rounds | ±12%    | ±13%   | ±27%   | ±1.2%    | ±40%     | ±1.4%     |
 
 So the defaults are: CPU per request fails above +1.5%, bytes allocated per
 request fail above +3%, p95 and p99 warn above 15%, RSS warns above 5%. Each is
