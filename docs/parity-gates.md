@@ -261,7 +261,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    passes everything, then fails in the `Rails API/Test Comparison` CI job.
 7. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
    Both leave out the files a package's `parity/unported-files.ts` names (the
-   root `parity/unported-files-unscoped.ts` for an entry with no `package`),
+   root `parity/unscoped.ts` for an entry with no `package`),
    and `parity:test` drops the Rails assertions a package's
    `parity/assertion-receipts.ts` receipts.
 8. **Left a promise unawaited, or started one in a constructor?**

@@ -30,7 +30,7 @@ is generated from), `unported-files/`, and the manifest writer.
 `unported-files/` assembles the exclusion register. Its entries live in the
 package they describe, `packages/<pkg>/parity/unported-files.ts` (one exported
 array per `package` value, so `packages/html-sanitizer` holds crass's, loofah's
-and rails-html-sanitizer's), plus the root `parity/unported-files-unscoped.ts`
+and rails-html-sanitizer's), plus the root `parity/unscoped.ts`
 for the entries that carry no `package` (those match across every package —
 that is what "unscoped" means, and it is why they cannot be filed under a
 package name). `index.ts` concatenates them into `UNPORTED_FILES`
@@ -40,7 +40,7 @@ the entry schema and the `UnportedFile` type. Never move an entry between
 modules by adding or removing its `package` field — that changes what
 parity:api and parity:test exclude.
 
-`parity/unported-files-baseline.json` is the pre-split snapshot of the register, held to an
+`parity/baseline.json` is the pre-split snapshot of the register, held to an
 only-shrink rule: adding an exclusion never touches it, and retiring a
 pre-split entry means deleting that one row by hand in the same commit.
 
