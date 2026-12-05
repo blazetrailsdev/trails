@@ -1155,16 +1155,14 @@ async function start(): Promise<void> {
     );
   }
   if (!navigator.serviceWorker.controller) {
-    (await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL))?.active?.postMessage({
-      type: "sw:claim",
-    });
-    const claimed = await new Promise<boolean>((resolve) => {
+    const claimed = new Promise<boolean>((resolve) => {
       navigator.serviceWorker.addEventListener("controllerchange", () => resolve(true), {
         once: true,
       });
       setTimeout(() => resolve(false), 2000);
     });
-    if (!claimed) {
+    (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
+    if (!(await claimed)) {
       location.reload();
       return;
     }

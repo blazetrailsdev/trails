@@ -214,8 +214,6 @@ export class TemplateError extends ActionViewError {
 
   constructor(template: Template | string, errinfo: Error) {
     super(errinfo.message);
-    delete (this as { fileName?: unknown }).fileName;
-    delete (this as { lineNumber?: unknown }).lineNumber;
     this.name = "ActionView::Template::Error";
     this.cause = errinfo;
     if (this.cause instanceof SyntaxError) {

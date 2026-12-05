@@ -97,9 +97,10 @@ addEventListener("unhandledrejection", (e) =>
 const status = (text: string) => post({ type: "status", text });
 
 if (!navigator.serviceWorker.controller) {
-  const controlled = new Promise((resolve) =>
-    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
-  );
+  const controlled = new Promise((resolve) => {
+    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+    setTimeout(resolve, 2000);
+  });
   (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
   await controlled;
 }
