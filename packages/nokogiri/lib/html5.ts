@@ -20,27 +20,26 @@ export const HTML5 = {
   },
 
   readAndEncode(string: unknown, encoding: string | null): string {
-    let str: string | Uint8Array;
     if (rbObjRespondTo(string, "read")) {
       const io = string as { read(options?: { encoding: string }): string | Uint8Array };
-      str = encoding == null ? io.read() : io.read({ encoding });
+      string = encoding == null ? io.read() : io.read({ encoding });
     } else {
-      str = rbObjAsString(string);
+      string = rbObjAsString(string);
       /** @inventedArm instanceof — PERMANENT */
       if (encoding != null && string instanceof Uint8Array) {
-        str = string.slice();
-        str = forceEncoding(str, encoding);
+        string = string.slice();
+        string = forceEncoding(string as Uint8Array, encoding);
       }
     }
 
-    if (rbObjEncoding(str) !== Encoding.UTF_8) {
-      str = HTML5.reencode(str);
+    if (rbObjEncoding(string as string | Uint8Array) !== Encoding.UTF_8) {
+      string = HTML5.reencode(string as string | Uint8Array);
     }
     /** @inventedArm instanceof — PERMANENT */
-    if (str instanceof Uint8Array) {
-      str = encode(str, Encoding.UTF_8, { invalid: ":replace" });
+    if (string instanceof Uint8Array) {
+      string = encode(string, Encoding.UTF_8, { invalid: ":replace" });
     }
-    return str as string;
+    return string as string;
   },
 
   /** @internal */
