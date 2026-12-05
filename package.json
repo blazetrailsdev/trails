@@ -154,6 +154,7 @@
     "vendor:recite": "parity vendor:recite"
   },
   "devDependencies": {
+    "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/parity": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
