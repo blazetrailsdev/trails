@@ -12,7 +12,7 @@ import {
   pluralize,
   singularize,
   underscore,
-} from "../../packages/activesupport/lib/index.js";
+} from "../../packages/activesupport/dist/index.js";
 import { parse as tseParse } from "../../packages/tse-compiler/lib/index.js";
 import {
   ARUNIT2_SCHEMA,

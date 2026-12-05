@@ -84,7 +84,7 @@ import {
 import { PATH_SEGMENT_ALIASES } from "@blazetrails/parity/conventions";
 import { SpellChecker } from "../../../did-you-mean/lib/spell-checker.js";
 import { testPathsManifest } from "../../../../vendor/sources.js";
-import parityConfig from "../../../../parity.config.mjs";
+import parityConfig from "../../../../parity.config.js";
 import { classifyTestFile, closureFiles } from "./closure-manifest.js";
 import {
   type TestLedgerRow,
