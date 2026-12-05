@@ -1,7 +1,6 @@
 import * as path from "path";
 import { describe, expect, it } from "vitest";
 
-import { apiComparePackages } from "../../../vendor/sources.js";
 import {
   MANIFEST_PACKAGES,
   PACKAGES,
@@ -14,10 +13,8 @@ import parityConfig from "../../../parity.config.mjs";
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");
 
 describe("findParityConfig", () => {
-  it("finds the nearest config walking up from the working directory", async () => {
-    expect(await findParityConfig(path.join(FIXTURE, "lib/fixture_gem"))).toBe(
-      path.join(FIXTURE, "parity.config.ts"),
-    );
+  it("finds the config in the working directory itself", async () => {
+    expect(await findParityConfig(FIXTURE)).toBe(path.join(FIXTURE, "parity.config.ts"));
   });
 
   it("finds the repository's parity.config.mts from inside a package", async () => {
@@ -43,8 +40,9 @@ describe("loadParityConfig", () => {
 });
 
 describe("parity.config.mts", () => {
-  it("names every api-compared source package, and only those, as a package with a Ruby side", () => {
-    expect([...PACKAGES]).toEqual(apiComparePackages());
+  it("gives every compared source package a TS root", () => {
+    const named = parityConfig.packages.map((pkg) => pkg.name);
+    for (const pkg of PACKAGES) expect(named).toContain(pkg);
   });
 
   it("marks ruby-compat as its one TS-only package", () => {
@@ -58,11 +56,5 @@ describe("parity.config.mts", () => {
   it("names each package once", () => {
     const names = parityConfig.packages.map((pkg) => pkg.name);
     expect(new Set(names).size).toBe(names.length);
-  });
-
-  it("keeps each register directory inside the package's own directory", () => {
-    for (const pkg of parityConfig.packages) {
-      expect(pkg.registerDir).toBe(`packages/${pkg.tsRoot.split("/")[1]}/parity`);
-    }
   });
 });

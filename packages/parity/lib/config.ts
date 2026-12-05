@@ -10,22 +10,15 @@ import type { UpstreamSource } from "../../../vendor/sources.js";
  */
 export const PARITY_CONFIG_FILES = ["parity.config.ts", "parity.config.mts"] as const;
 
-/** One compared package: what the engine extracts, where, and where its registers live. */
+/**
+ * One TS package the engine extracts. A package named in `sources` is compared
+ * against its Ruby side; any other is TS-only, walked and never scored.
+ */
 export interface ParityPackage {
   /** The compare key every manifest, mark and report is keyed by. */
   name: string;
   /** Repo-relative TS source root: exactly the tree the extractor compiles. */
   tsRoot: string;
-  /**
-   * Repo-relative Ruby lib root. Omitted, it is the `libPath` of the
-   * `sources` package of the same name; `null` marks a TS-only package with
-   * no gem on the other side, which the extractor walks and no compare scores.
-   */
-  rubyRoot?: string | null;
-  /** The top-level Ruby namespaces the package ports. */
-  namespaces: readonly string[];
-  /** Repo-relative directory of the package's registers. */
-  registerDir: string;
   /**
    * Repo-relative TS test root (trailing slash): a test file's path is taken
    * relative to it when it is paired with its Ruby test file.

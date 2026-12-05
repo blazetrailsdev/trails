@@ -7,11 +7,12 @@ export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 export const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
 
 /**
- * Every compared package with a Ruby side, in `parity.config.ts` order. A
- * package whose `rubyRoot` is omitted reads its Ruby root from `sources`.
+ * Every package `parity.config.mts`'s `sources` compares: each source package
+ * whose `compareApi` is not `false`.
  */
-export const PACKAGES: readonly string[] = parityConfig.packages
-  .filter((pkg) => pkg.rubyRoot !== null)
+export const PACKAGES: readonly string[] = parityConfig.sources
+  .flatMap((source) => source.packages)
+  .filter((pkg) => pkg.compareApi !== false)
   .map((pkg) => pkg.name);
 
 /**
@@ -32,7 +33,7 @@ export const PACKAGES: readonly string[] = parityConfig.packages
  * every coverage denominator in the repo.
  */
 export const TS_ONLY_PACKAGES: readonly string[] = parityConfig.packages
-  .filter((pkg) => pkg.rubyRoot === null)
+  .filter((pkg) => !PACKAGES.includes(pkg.name))
   .map((pkg) => pkg.name);
 
 /** Every package `extract-ts-api.ts` walks: the Rails population plus the Ruby ports. */

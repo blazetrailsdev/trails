@@ -467,8 +467,9 @@ describe("TestRailsAutolink", () => {
 
     for (const input of inputs) {
       const start = performance.now();
-      expect(String(autoLink(input))).toEqual(input);
+      const linked = String(autoLink(input));
       if (performance.now() - start > 200) throw new Error("execution expired");
+      expect(linked).toEqual(input);
     }
   });
 
