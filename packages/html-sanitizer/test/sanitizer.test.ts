@@ -695,9 +695,10 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     "ins",
     "time",
   ]) {
-    const input = VOID_ELEMENTS.includes(tagName) ? `<${tagName}>` : `<${tagName}>foo</${tagName}>`;
     test(`default safelist should allow ${tagName}`, () => {
-      assertSanitized(input);
+      assertSanitized(
+        VOID_ELEMENTS.includes(tagName) ? `<${tagName}>` : `<${tagName}>foo</${tagName}>`,
+      );
     });
   }
 
@@ -801,6 +802,7 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     expect(safeListSanitize(`<img src="DATA:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
   });
 
+  // PERMANENT-SKIP: sanitizer_test.rb:850 defines this arm only for Loofah <= 2.25.1; trails ports vendor/loofah/v2.25.3
   test.skip("mediatype other disallowed", () => {
     let input = `<a href="data:foo;${PAYLOAD}">foo</a>`;
     let expected = "<a>foo</a>";
@@ -814,8 +816,15 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
   });
 
   test("mediatype other disallowed", () => {
-    expect(safeListSanitize(`<a href="data:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
-    expect(safeListSanitize(`<a href="DATA:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
+    let input = `<a href="data:foo/bar;${PAYLOAD}">foo</a>`;
+    let expected = "<a>foo</a>";
+    let actual = safeListSanitize(input);
+    expect(actual).toBe(expected);
+
+    input = `<a href="DATA:foo/bar;${PAYLOAD}">foo</a>`;
+    expected = "<a>foo</a>";
+    actual = safeListSanitize(input);
+    expect(actual).toBe(expected);
   });
 
   test("mediatype missing treated as text plain", () => {
