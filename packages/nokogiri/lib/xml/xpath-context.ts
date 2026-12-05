@@ -95,6 +95,10 @@ function parse5InScopeNamespaces(element: Parse5Element): Record<string, string>
       else if (attr.name.startsWith("xmlns:")) prefix = attr.name.slice(6);
       if (prefix !== null && !Object.hasOwn(inScope, prefix)) inScope[prefix] = attr.value;
     }
+    for (const ns of (n as { nsDef?: { prefix: string | null; href: string }[] }).nsDef ?? []) {
+      const prefix = ns.prefix ?? "";
+      if (!Object.hasOwn(inScope, prefix)) inScope[prefix] = ns.href;
+    }
   }
   return inScope;
 }

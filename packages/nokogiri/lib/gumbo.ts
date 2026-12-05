@@ -1,10 +1,13 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import {
   Parser,
+  Token,
   TokenizerMode,
   defaultTreeAdapter,
   html,
   type DefaultTreeAdapterMap,
+  type ErrorCodes,
+  type ParserError,
 } from "parse5";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -97,15 +100,283 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
   walk(xmlOutputNode, null);
 }
 
+const InsertionMode = { INITIAL: 0 } as const;
+
+type GumboError = {
+  code: string;
+  offset: number;
+  end: number;
+  line: number;
+  column: number;
+  parser: {
+    inputType: Token.TokenType;
+    inputName: string | null;
+    tagStack: string[];
+    initial: boolean;
+  } | null;
+};
+
+function handleTokenizerError(error: GumboError, input: string): string {
+  const codepoint = input.codePointAt(error.offset) ?? 0;
+  const originalText = input.slice(error.offset, error.end);
+  const digits = /^&#([xX]?)([0-9a-fA-F]*)/.exec(originalText);
+  const reference = digits ? parseInt(digits[2] || "0", digits[1] ? 16 : 10) : 0;
+  const u = (cp: number) => cp.toString(16).toUpperCase().padStart(4, "0");
+  switch (error.code) {
+    case "abrupt-closing-of-empty-comment":
+      return `Empty comment abruptly closed by '${input.slice(error.offset - 4, error.offset) === "<!--" ? ">" : "->"}', use '-->'.`;
+    case "abrupt-doctype-public-identifier":
+      return `DOCTYPE public identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
+    case "abrupt-doctype-system-identifier":
+      return `DOCTYPE system identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
+    case "absence-of-digits-in-numeric-character-reference":
+      return `Numeric character reference '${originalText}' does not contain any ${digits?.[1] ? "hexadecimal " : ""}digits.`;
+    case "cdata-in-html-content":
+      return "CDATA section outside foreign (SVG or MathML) content.";
+    case "character-reference-outside-unicode-range":
+      return `Numeric character reference '${originalText}' references a code point that is outside the valid Unicode range.`;
+    case "control-character-in-input-stream":
+      return `Input contains prohibited control code point U+${u(codepoint)}.`;
+    case "control-character-reference":
+      return `Numeric character reference '${originalText}' references prohibited control code point U+${u(reference)}.`;
+    case "end-tag-with-attributes":
+      return "End tag contains attributes.";
+    case "duplicate-attribute":
+      return "Tag contains multiple attributes with the same name.";
+    case "end-tag-with-trailing-solidus":
+      return "End tag ends with '/>', use '>'.";
+    case "eof-before-tag-name":
+      return "End of input where a tag name is expected.";
+    case "eof-in-cdata":
+      return "End of input in CDATA section.";
+    case "eof-in-comment":
+      return "End of input in comment.";
+    case "eof-in-doctype":
+      return "End of input in DOCTYPE.";
+    case "eof-in-script-html-comment-like-text":
+      return "End of input in text that resembles an HTML comment inside script element content.";
+    case "eof-in-tag":
+      return "End of input in tag.";
+    case "incorrectly-closed-comment":
+      return "Comment closed incorrectly by '--!>', use '-->'.";
+    case "incorrectly-opened-comment":
+      return "Comment, DOCTYPE, or CDATA opened incorrectly, use '<!--', '<!DOCTYPE', or '<![CDATA['.";
+    case "invalid-character-sequence-after-doctype-name":
+      return "Invalid character sequence after DOCTYPE name, expected 'PUBLIC', 'SYSTEM', or '>'.";
+    case "invalid-first-character-of-tag-name":
+      if (codepoint < 0x80 && codepoint >= 0x20 && codepoint !== 0x7f)
+        return `Invalid first character of tag name '${String.fromCodePoint(codepoint)}'.`;
+      else return `Invalid first code point of tag name U+${u(codepoint)}.`;
+    case "missing-attribute-value":
+      return "Missing attribute value.";
+    case "missing-doctype-name":
+      return "Missing DOCTYPE name.";
+    case "missing-doctype-public-identifier":
+      return "Missing DOCTYPE public identifier.";
+    case "missing-doctype-system-identifier":
+      return "Missing DOCTYPE system identifier.";
+    case "missing-end-tag-name":
+      return "Missing end tag name.";
+    case "missing-quote-before-doctype-public-identifier":
+      return "Missing quote before DOCTYPE public identifier.";
+    case "missing-quote-before-doctype-system-identifier":
+      return "Missing quote before DOCTYPE system identifier.";
+    case "missing-semicolon-after-character-reference":
+      return `Missing semicolon after character reference '${originalText}'.`;
+    case "missing-whitespace-after-doctype-public-keyword":
+      return "Missing whitespace after 'PUBLIC' keyword.";
+    case "missing-whitespace-after-doctype-system-keyword":
+      return "Missing whitespace after 'SYSTEM' keyword.";
+    case "missing-whitespace-before-doctype-name":
+      return "Missing whitespace between 'DOCTYPE' keyword and DOCTYPE name.";
+    case "missing-whitespace-between-attributes":
+      return "Missing whitespace between attributes.";
+    case "missing-whitespace-between-doctype-public-and-system-identifiers":
+      return "Missing whitespace between DOCTYPE public and system identifiers.";
+    case "nested-comment":
+      return "Nested comment.";
+    case "noncharacter-character-reference":
+      return `Numeric character reference '${originalText}' references noncharacter U+${u(reference)}.`;
+    case "noncharacter-in-input-stream":
+      return `Input contains noncharacter U+${u(codepoint)}.`;
+    case "non-void-html-element-start-tag-with-trailing-solidus":
+      return "Start tag of nonvoid HTML element ends with '/>', use '>'.";
+    case "null-character-reference":
+      return `Numeric character reference '${originalText}' references U+0000.`;
+    case "surrogate-character-reference":
+      return `Numeric character reference '${originalText}' references surrogate U+${reference.toString(16).toUpperCase().padStart(4, " ")}.`;
+    case "surrogate-in-input-stream":
+      return `Input contains surrogate U+${u(codepoint)}.`;
+    case "unexpected-character-after-doctype-system-identifier":
+      return "Unexpected character after DOCTYPE system identifier.";
+    case "unexpected-character-in-attribute-name":
+      return `Unexpected character (${String.fromCodePoint(codepoint)}) in attribute name.`;
+    case "unexpected-character-in-unquoted-attribute-value":
+      return `Unexpected character (${String.fromCodePoint(codepoint)}) in unquoted attribute value.`;
+    case "unexpected-equals-sign-before-attribute-name":
+      return "Unexpected '=' before an attribute name.";
+    case "unexpected-null-character":
+      return "Input contains unexpected U+0000.";
+    case "unexpected-question-mark-instead-of-tag-name":
+      return "Unexpected '?' where start tag name is expected.";
+    case "unexpected-solidus-in-tag":
+      return "Unexpected '/' in tag.";
+    case "unknown-named-character-reference":
+      return `Unknown named character reference '${originalText}'.`;
+  }
+  return "";
+}
+
+function printTagStack(tagStack: string[]): string {
+  return ` Currently open tags: ${tagStack.join(", ")}.`;
+}
+
+function handleParserError(error: NonNullable<GumboError["parser"]>): string {
+  if (error.initial && error.inputType !== Token.TokenType.DOCTYPE) {
+    return "Expected a doctype token";
+  }
+
+  switch (error.inputType) {
+    case Token.TokenType.DOCTYPE:
+      return "This is not a legal doctype";
+    case Token.TokenType.COMMENT:
+      return "Comments aren't legal here";
+    case Token.TokenType.WHITESPACE_CHARACTER:
+    case Token.TokenType.CHARACTER:
+      return "Character tokens aren't legal here";
+    case Token.TokenType.NULL_CHARACTER:
+      return "Null bytes are not allowed in HTML5";
+    case Token.TokenType.EOF:
+      if (error.initial) {
+        return "You must provide a doctype";
+      } else {
+        return "Premature end of file." + printTagStack(error.tagStack);
+      }
+    case Token.TokenType.START_TAG:
+    case Token.TokenType.END_TAG: {
+      const which = error.inputType === Token.TokenType.START_TAG ? "Start" : "End";
+      return (
+        `${which} tag '${error.inputName}' isn't allowed here.` + printTagStack(error.tagStack)
+      );
+    }
+  }
+  return "";
+}
+
+function errorToString(error: GumboError, input: string): string {
+  if (error.parser === null) return handleTokenizerError(error, input);
+  else return handleParserError(error.parser);
+}
+
+function findPrevNewline(sourceText: string, errorLocation: number): number {
+  let c = errorLocation;
+  if (c !== 0 && (errorLocation === sourceText.length || sourceText[c] === "\n")) --c;
+  while (c !== 0 && sourceText[c] !== "\n") --c;
+  return c === 0 ? c : c + 1;
+}
+
+function findNextNewline(sourceText: string, errorLocation: number): number {
+  let c = errorLocation;
+  while (c !== sourceText.length && sourceText[c] !== "\n") ++c;
+  return c;
+}
+
+function caretDiagnosticToString(error: GumboError, sourceText: string): string {
+  let output = errorToString(error, sourceText);
+  const errorText = Math.min(error.offset, sourceText.length);
+  const lineStart = findPrevNewline(sourceText, errorText);
+  const lineEnd = findNextNewline(sourceText, errorText);
+  output += "\n" + sourceText.slice(lineStart, lineEnd) + "\n";
+  if (error.column >= 2) output += " ".repeat(error.column - 1);
+  return output + "^\n";
+}
+
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-max-attributes-counts-before-dedup
+ * @noRailsEquivalent PERMANENT
  */
-function performParse(
-  root: DefaultTreeAdapterMap["parentNode"],
-  maxAttributes: number,
-  maxTreeDepth: number,
-): void {
+class GumboParser extends Parser<DefaultTreeAdapterMap> {
+  errors: GumboError[] = [];
+  maxErrors = -1;
+  private errCount = 0;
+
+  setLimits(maxAttributes: number, maxErrors: number): this {
+    this.maxErrors = maxErrors;
+    const tokenizer = this.tokenizer as unknown as {
+      currentToken: { attrs: unknown[] };
+      _leaveAttrName(): void;
+    };
+    const leaveAttrName = tokenizer._leaveAttrName;
+    tokenizer._leaveAttrName = function (this: typeof tokenizer) {
+      if (maxAttributes >= 0 && this.currentToken.attrs.length >= maxAttributes) {
+        throw new ArgumentError("Attributes per element limit exceeded");
+      }
+      leaveAttrName.call(this);
+    };
+    return this;
+  }
+
+  addError(err: ParserError, token: Token.Token | null): void {
+    this.errCount++;
+    if (this.maxErrors >= 0 && this.errors.length >= this.maxErrors) return;
+    const tokenizerError =
+      token === null || err.code === "non-void-html-element-start-tag-with-trailing-solidus";
+    const tag = token as Token.TagToken | null;
+    this.errors.push({
+      code: tokenizerError ? err.code : "generic-parser",
+      offset: err.startOffset,
+      end: err.startOffset,
+      line: err.startLine,
+      column: err.startCol,
+      parser: tokenizerError
+        ? null
+        : {
+            inputType: token.type,
+            inputName: tag!.tagName ?? null,
+            tagStack: this.openElements.items
+              .slice(0, this.openElements.stackTop + 1)
+              .map((el) => defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"])),
+            initial: this.insertionMode === InsertionMode.INITIAL,
+          },
+    });
+  }
+
+  override _err(token: Token.Token, code: ErrorCodes): void {
+    const loc = token.location ?? { startLine: 1, startCol: 1, startOffset: 0 };
+    this.addError(
+      {
+        code,
+        startLine: loc.startLine,
+        startCol: loc.startCol,
+        startOffset: loc.startOffset,
+      } as ParserError,
+      token,
+    );
+  }
+
+  override onEndTag(token: Token.TagToken): void {
+    const insertionMode = this.insertionMode;
+    const stackTop = this.openElements.stackTop;
+    const current = this.openElements.current;
+    const errCount = this.errCount;
+    super.onEndTag(token);
+    if (
+      this.errCount === errCount &&
+      (token.tagName === "br" ||
+        (this.insertionMode === insertionMode &&
+          this.openElements.stackTop === stackTop &&
+          this.openElements.current === current))
+    ) {
+      this._err(token, "end-tag-without-matching-open-element" as ErrorCodes);
+    }
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-max-tree-depth-checks-open-elements
+ */
+function performParse(root: DefaultTreeAdapterMap["parentNode"], maxTreeDepth: number): void {
   const stack: [DefaultTreeAdapterMap["childNode"], number][] = [];
   const pushChildren = (parent: DefaultTreeAdapterMap["parentNode"], depth: number) => {
     const children = defaultTreeAdapter.getChildNodes(parent);
@@ -115,13 +386,48 @@ function performParse(
   while (stack.length > 0) {
     const [node, depth] = stack.pop()!;
     if (!defaultTreeAdapter.isElementNode(node)) continue;
-    if (maxAttributes >= 0 && node.attrs.length > maxAttributes) {
-      throw new ArgumentError("Attributes per element limit exceeded");
-    }
     if (maxTreeDepth >= 0 && depth > maxTreeDepth) {
       throw new ArgumentError("Document tree depth limit exceeded");
     }
     pushChildren("content" in node ? node.content : node, depth + 1);
+  }
+}
+
+function addErrors(
+  errors: GumboError[],
+  rdoc: { errors: SyntaxError[] },
+  input: string,
+  url: string | null,
+): void {
+  if (errors.length > 0) {
+    const rerrors: SyntaxError[] = [];
+    for (const err of errors) {
+      if (/character-reference/.test(err.code)) {
+        err.offset = input.lastIndexOf("&", err.end);
+      }
+      const lineStart = input.lastIndexOf("\n", err.offset - 1) + 1;
+      err.column = 1;
+      for (let i = lineStart; i < err.offset; i++) {
+        if (input[i] === "\t") err.column = (Math.trunc(err.column / 8) + 1) * 8;
+        else err.column++;
+      }
+      const errStr = caretDiagnosticToString(err, input);
+      rerrors.push(
+        Object.assign(new SyntaxError(errStr), {
+          domain: 1,
+          code: 1,
+          level: 2,
+          file: url,
+          line: err.line,
+          str1: err.code,
+          str2: null,
+          str3: null,
+          int1: 0,
+          column: err.column,
+        }),
+      );
+    }
+    rdoc.errors = rerrors;
   }
 }
 
@@ -136,33 +442,15 @@ export function parse(
     parseNoscriptContentAsText?: unknown;
   },
 ): Document {
-  const maxErrors = options.maxErrors;
-  const rerrors: SyntaxError[] = [];
-  const output = Parser.parse<DefaultTreeAdapterMap>(input, {
+  let parser: GumboParser | null = null;
+  parser = new GumboParser({
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-    onParseError: (err) => {
-      if (maxErrors < 0 || rerrors.length < maxErrors) {
-        const { startLine: line, startCol: column } = err;
-        rerrors.push(
-          /** @missingRailsCall gumbo_caret_diagnostic_to_string — CONVERGEABLE nokogiri-gumbo-caret-diagnostic-messages */
-          Object.assign(new SyntaxError(err.code), {
-            domain: 1,
-            code: 1,
-            level: 2,
-            file: url,
-            line,
-            str1: err.code,
-            str2: null,
-            str3: null,
-            int1: 0,
-            column,
-          }),
-        );
-      }
-    },
-  });
-  performParse(output, options.maxAttributes, options.maxTreeDepth);
+    onParseError: (err) => parser!.addError(err, null),
+  }).setLimits(options.maxAttributes, options.maxErrors);
+  parser.tokenizer.write(input, true);
+  const output = parser.document;
+  performParse(output, options.maxTreeDepth);
   const rdoc = nokoXmlDocumentWrap(klass, output);
   buildTree(rdoc, output);
 
@@ -172,7 +460,7 @@ export function parse(
     [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,
     [html.DOCUMENT_MODE.LIMITED_QUIRKS]: HTML5.QuirksMode.LIMITED_QUIRKS,
   }[defaultTreeAdapter.getDocumentMode(output)];
-  if (rerrors.length > 0) rdoc.errors = rerrors;
+  addErrors(parser.errors, rdoc, input, url);
   return rdoc;
 }
 
@@ -279,20 +567,17 @@ export function fragment(
     }[defaultTreeAdapter.getDocumentMode(docNode)];
   }
 
-  const maxErrors = options.maxErrors ?? DEFAULT_MAX_ERRORS;
-  const rerrors: SyntaxError[] = [];
-  const parser = Parser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
-    scriptingEnabled:
-      options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-    onParseError: (err) => {
-      if (maxErrors < 0 || rerrors.length < maxErrors) {
-        const { startLine: line, startCol: column } = err;
-        rerrors.push(
-          Object.assign(new SyntaxError(err.code), { level: 2, line, column, file: "#fragment" }),
-        );
-      }
-    },
-  });
+  let parser: GumboParser | null = null;
+  parser = (
+    GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
+      scriptingEnabled:
+        options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
+      onParseError: (err) => parser!.addError(err, null),
+    }) as GumboParser
+  ).setLimits(
+    options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
+    options.maxErrors ?? DEFAULT_MAX_ERRORS,
+  );
   defaultTreeAdapter.setDocumentMode(
     parser.document,
     [html.DOCUMENT_MODE.NO_QUIRKS, html.DOCUMENT_MODE.QUIRKS, html.DOCUMENT_MODE.LIMITED_QUIRKS][
@@ -308,15 +593,11 @@ export function fragment(
   }
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
-  performParse(
-    docFragment._node,
-    options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
-    options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH,
-  );
+  performParse(docFragment._node, options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH);
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;
-  if (rerrors.length > 0) docFragment.errors = rerrors;
+  addErrors(parser.errors, docFragment, tags, "#fragment");
 }
 
 export const Gumbo = {
