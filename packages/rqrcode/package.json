@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rqrcode",
-  "version": "0.1.0-alpha0.7",
+  "version": "0.1.0-alpha0.8",
   "description": "QR code rendering for Trails, mirroring the rqrcode gem",
   "license": "MIT",
   "repository": {
