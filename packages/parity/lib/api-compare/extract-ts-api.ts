@@ -30,7 +30,7 @@ import * as ts from "typescript-5";
 import * as path from "path";
 import * as fs from "fs";
 import * as fsp from "fs/promises";
-import type { ParityPackage } from "../config.js";
+import { packageDir, type ParityPackage } from "../config.js";
 import { COMPARED_TS_FILES, walkTsFilesSync } from "./ts-file-walk.js";
 import { createHash } from "node:crypto";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -738,10 +738,13 @@ export function extractPackage(
 
   // Create a TypeScript program
   const dirName = PACKAGE_DIR_OVERRIDES[pkgName] ?? pkgName;
+  const row = config?.packages.find((candidate) => candidate.name === pkgName);
+  if (config !== undefined && row === undefined)
+    throw new Error(`parity.config.ts in ${config.root} has no package ${pkgName}`);
   const tsConfigPath =
-    config === undefined
+    config === undefined || row === undefined
       ? path.join(ROOT_DIR, "packages", dirName, "tsconfig.json")
-      : path.join(path.dirname(srcDir), "tsconfig.json");
+      : path.join(config.root, packageDir(row), "tsconfig.json");
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.NodeNext,

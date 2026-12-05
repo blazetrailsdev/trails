@@ -77,7 +77,7 @@
  * `(node).eq(...)` failed at runtime despite a "100%" compare result.
  */
 
-import type { ParityPackage } from "../config.js";
+import { packageDir, type ParityPackage } from "../config.js";
 import { receiptCounts } from "./invented-arm-tags.js";
 import * as fs from "fs";
 import * as path from "path";
@@ -4649,16 +4649,17 @@ export function main(
     packages,
   }: { outputDir?: string; root?: string; packages?: readonly ParityPackage[] } = {},
 ) {
-  const srcDirOf = (pkg: string): string => {
-    if (root === undefined) return packageSrcDir(pkg);
+  const rowOf = (pkg: string): ParityPackage => {
     const row = packages?.find((candidate) => candidate.name === pkg);
     if (row === undefined) throw new Error(`parity.config.ts in ${root} has no package ${pkg}`);
-    return path.join(root, row.tsRoot);
+    return row;
   };
+  const srcDirOf = (pkg: string): string =>
+    root === undefined ? packageSrcDir(pkg) : path.join(root, rowOf(pkg).tsRoot);
   const depKeysOf = (pkg: string): string[] =>
     root === undefined
       ? blazetrailsDepKeys(pkg)
-      : blazetrailsDepKeys(pkg, path.join(path.dirname(srcDirOf(pkg)), "package.json"));
+      : blazetrailsDepKeys(pkg, path.join(root, packageDir(rowOf(pkg)), "package.json"));
   const pkgIndex = args.indexOf("--package");
   let filterPkg: string | null = null;
   if (pkgIndex !== -1) {
