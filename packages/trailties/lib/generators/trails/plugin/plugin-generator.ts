@@ -485,9 +485,7 @@ export class PluginGenerator extends AppBase {
 
   /** @internal */
   override trailsPackageEntry(): PackageEntry[] {
-    if (this.options.skipGemspec) {
-      return super.trailsPackageEntry();
-    } else if (this.trailsPrerelease()) {
+    if (this.trailsPrerelease()) {
       return super.trailsPackageEntry().map((entry) => {
         const dup = rbObjDup(entry);
         dup.comment =
