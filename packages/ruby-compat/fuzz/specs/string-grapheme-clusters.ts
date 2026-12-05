@@ -7,16 +7,4 @@ export default defineSpec({
   ts: (s: string) => graphemeClusters(s),
   rb: "->(s) { s.grapheme_clusters }",
   args: [gen.oneOf(gen.string(), gen.string({ charset: "any" }))],
-  permanent: [
-    {
-      match: (_args, ts, rb) => {
-        const joined = (o: typeof ts) =>
-          o.ok && o.wire.t === "arr"
-            ? o.wire.v.map((w) => (w.t === "str" ? w.v : "\0")).join("")
-            : null;
-        return joined(ts) !== null && joined(ts) === joined(rb);
-      },
-      receipt: "CONVERGEABLE grapheme-clusters-port-mri-grapheme-rules",
-    },
-  ],
 });

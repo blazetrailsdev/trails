@@ -1,3 +1,16 @@
+import {
+  CR_EXTENDED_PICTOGRAPHIC,
+  CR_GRAPHEME_CLUSTER_BREAK_CONTROL,
+  CR_GRAPHEME_CLUSTER_BREAK_EXTEND,
+  CR_GRAPHEME_CLUSTER_BREAK_L,
+  CR_GRAPHEME_CLUSTER_BREAK_LV,
+  CR_GRAPHEME_CLUSTER_BREAK_LVT,
+  CR_GRAPHEME_CLUSTER_BREAK_PREPEND,
+  CR_GRAPHEME_CLUSTER_BREAK_SPACINGMARK,
+  CR_GRAPHEME_CLUSTER_BREAK_T,
+  CR_GRAPHEME_CLUSTER_BREAK_V,
+  CR_REGIONAL_INDICATOR,
+} from "../onigmo-ctype.js";
 import { bytes } from "./bytes.js";
 import { succ } from "./succ.js";
 import { blockArg, checkArity, rbStrCmp, stringValue, type StringReceiver } from "./support.js";
@@ -125,14 +138,58 @@ export function rbStrEachLine(self: StringReceiver, ...argv: unknown[]): unknown
   return eachOrEnumerator(self, block, rbStrEnumerateLines(self.string, args));
 }
 
+function cc(...tables: (readonly number[])[]): string {
+  let body = "";
+  for (const data of tables) {
+    for (let i = 0; i < data.length; i += 2) {
+      body += `\\u{${data[i].toString(16)}}-\\u{${data[i + 1].toString(16)}}`;
+    }
+  }
+  return body;
+}
+
+let regGraphemeCluster: RegExp | null = null;
+
 /**
- * `String#grapheme_clusters` (`vendor/ruby/v3.3.11/string.c:9552`), through
- * `Intl.Segmenter`'s extended grapheme clusters.
+ * `get_reg_grapheme_cluster` (`vendor/ruby/v3.3.11/string.c:9389`): Onigmo's `\X`,
+ * as `node_extended_grapheme_cluster` (`vendor/ruby/v3.3.11/regparse.c:5957`)
+ * builds it over Unicode 15.0's `Grapheme_Cluster_Break` ranges:
+ * `\r\n | [Control CR LF] | precore* core postcore* | (?m:.)`.
+ */
+function getRegGraphemeCluster(): RegExp {
+  const control = cc(CR_GRAPHEME_CLUSTER_BREAK_CONTROL) + "\\n\\r";
+  const xp = `[${cc(CR_EXTENDED_PICTOGRAPHIC)}]`;
+  const extend = `[${cc(CR_GRAPHEME_CLUSTER_BREAK_EXTEND)}]`;
+  const [l, v, t, lv, lvt, ri] = [
+    CR_GRAPHEME_CLUSTER_BREAK_L,
+    CR_GRAPHEME_CLUSTER_BREAK_V,
+    CR_GRAPHEME_CLUSTER_BREAK_T,
+    CR_GRAPHEME_CLUSTER_BREAK_LV,
+    CR_GRAPHEME_CLUSTER_BREAK_LVT,
+    CR_REGIONAL_INDICATOR,
+  ].map((data) => `[${cc(data)}]`);
+  const core = [
+    `${l}*(?:${v}+|${lv}${v}*|${lvt})${t}*`,
+    `${l}+`,
+    `${t}+`,
+    `${ri}${ri}`,
+    `${xp}(?:${extend}*\\u{200d}${xp})*`,
+    `[^${control}]`,
+  ].join("|");
+  const precore = `[${cc(CR_GRAPHEME_CLUSTER_BREAK_PREPEND)}]*`;
+  const postcore = `[${cc(CR_GRAPHEME_CLUSTER_BREAK_EXTEND, CR_GRAPHEME_CLUSTER_BREAK_SPACINGMARK)}\\u{200d}]*`;
+  return new RegExp(`\\r\\n|[${control}]|${precore}(?:${core})${postcore}|[\\s\\S]`, "gu");
+}
+
+/**
+ * `String#grapheme_clusters` (`vendor/ruby/v3.3.11/string.c:9552`): each match
+ * of `get_reg_grapheme_cluster`'s `\X`.
  *
  * @noRailsEquivalent PERMANENT
  */
 export function graphemeClusters(str: string): string[] {
-  return Array.from(new Intl.Segmenter().segment(str), (s) => s.segment);
+  regGraphemeCluster ??= getRegGraphemeCluster();
+  return str.match(regGraphemeCluster) ?? [];
 }
 
 /**

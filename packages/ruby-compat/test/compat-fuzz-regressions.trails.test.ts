@@ -28,6 +28,7 @@ import { stringSplit } from "../lib/string/split.js";
 import { sliceBang } from "../lib/string/slice.js";
 import { rbStrMatchMP } from "../lib/string/sub.js";
 import { Struct } from "../lib/struct.js";
+import { graphemeClusters } from "../lib/string/each.js";
 import { Enumerator } from "../lib/enumerator.js";
 import { Hash } from "../lib/hash.js";
 import { Range } from "../lib/range.js";
@@ -364,5 +365,13 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     const out: unknown[] = [];
     new Range(7, 7.75, true).step(1, (x) => out.push(x));
     expect(out.map((x) => rbInspect(x))).toEqual(["7.0"]);
+  });
+
+  it("String#grapheme_clusters applies MRI's Unicode 15.0 rules, not Intl.Segmenter's", () => {
+    expect(graphemeClusters("\u0ccd\u1ad8")).toEqual(["\u0ccd", "\u1ad8"]);
+    expect(graphemeClusters("\r\n\u{1f468}\u200d\u{1f469}")).toEqual([
+      "\r\n",
+      "\u{1f468}\u200d\u{1f469}",
+    ]);
   });
 });
