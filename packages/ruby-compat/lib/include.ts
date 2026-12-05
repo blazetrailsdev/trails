@@ -29,6 +29,7 @@ import {
   methodCacheSerial,
   rbClearMethodCache,
   isWriteThroughCopy,
+  _writeThroughOwner,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -44,7 +45,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, markModuleObject } from "./classpath.js";
+import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -138,6 +139,7 @@ export function constSet<T>(
   if (
     value instanceof Module ||
     isPlainHash(value) ||
+    (typeof value === "object" && value !== null && isModuleObject(value)) ||
     (typeof value === "function" &&
       Object.getOwnPropertyDescriptor(value, "prototype")?.writable === false)
   ) {
@@ -1359,6 +1361,9 @@ function mnewUnbound(start: object | null, mid: string): UnboundMethod | null {
     owner: entryOwner(entry, mid),
     superMethod: () => mnewUnbound(Object.getPrototypeOf(entry) as object | null, mid),
     bindCall: (recv, ...args) => {
+      if (!Object.hasOwn(entry, mid)) {
+        return Object.getOwnPropertyDescriptor(entry, mid.slice(0, -1))!.set!.call(recv, args[0]);
+      }
       const desc = Object.getOwnPropertyDescriptor(entry, mid)!;
       if (typeof desc.value === "function") {
         return (desc.value as (...a: unknown[]) => unknown).apply(recv, args);
@@ -1375,8 +1380,18 @@ function methodEntry(start: object | null, mid: string): object | null {
     link = Object.getPrototypeOf(link) as object | null
   ) {
     if (Object.hasOwn(link, mid)) return link;
+    if (mid.endsWith("=") && Object.hasOwn(link, mid.slice(0, -1))) {
+      return _writerHalf(link, mid) === undefined ? null : link;
+    }
   }
   return null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _writerHalf(link: object, mid: string): PropertyDescriptor | undefined {
+  if (!mid.endsWith("=")) return undefined;
+  const set = Object.getOwnPropertyDescriptor(link, mid.slice(0, -1))?.set;
+  return set === undefined ? undefined : { set };
 }
 
 /**
@@ -1395,11 +1410,15 @@ export function methodOwner(start: object, mid: string): object | null {
 function entryOwner(link: object, mid: string): object {
   const table = link as Record<symbol, unknown>;
   if (Object.hasOwn(link, T_ICLASS)) return table[T_ICLASS] as object;
-  if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(mid)) {
+  const desc = Object.getOwnPropertyDescriptor(link, mid) ?? _writerHalf(link, mid);
+  const writer = desc === undefined ? undefined : _writeThroughOwner(desc);
+  if (writer !== undefined) return writer;
+  const key = Object.hasOwn(link, mid) ? mid : mid.slice(0, -1);
+  if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(key)) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
       if (m instanceof Module) return false;
-      if (typeof m === "function") return Object.hasOwn(m.prototype as object, mid);
+      if (typeof m === "function") return methodEntry(m.prototype as object, mid) === m.prototype;
       return methodEntry(m, mid) !== null;
     });
     if (owner !== undefined) return owner;

@@ -1,6 +1,5 @@
 import { type Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
-import type { Module } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbModDefineMethod, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { union } from "@blazetrails/ruby-compat/array";
 import { safeConstantize } from "@blazetrails/activesupport";
 import type { AssociationInstanceHost } from "./association.js";
@@ -185,13 +184,13 @@ export class BelongsTo extends SingularAssociation {
     model: typeof Base,
     reflection: AssociationReflection,
   ): void {
-    const mixin: Module = model.generatedAssociationMethods();
+    const mixin: object = model.generatedAssociationMethods();
     const name = reflection.name;
 
-    mixin.defineMethod(`${name}Changed`, function (this: AssociationInstanceHost) {
+    rbModDefineMethod(mixin, `${name}Changed`, function (this: AssociationInstanceHost) {
       return this.association(name).isTargetChanged();
     });
-    mixin.defineMethod(`${name}PreviouslyChanged`, function (this: AssociationInstanceHost) {
+    rbModDefineMethod(mixin, `${name}PreviouslyChanged`, function (this: AssociationInstanceHost) {
       return this.association(name).isTargetPreviouslyChanged();
     });
   }

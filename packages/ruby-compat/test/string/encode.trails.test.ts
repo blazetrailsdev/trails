@@ -123,3 +123,26 @@ describe("encode to ISO-2022-JP", () => {
     expect(ascii(encode("あéa", "ISO-2022-JP", { undef: ":replace" }))).toBe('\x1b$B$"\x1b(B?a');
   });
 });
+
+describe("String#encode to Big5 (big5.trans, glibc-BIG5-2.3.3.ucm)", () => {
+  it("encodes a mapped character as its Big5 pair and skips a reverse fallback", () => {
+    expect(Array.from(encode("a十═", "Big5") as Uint8Array)).toEqual([0x61, 164, 81, 162, 164]);
+    expect(rbObjEncoding(encode("a", "Big5"))).toBe(Encoding.find("Big5"));
+  });
+
+  it("hands an unmapped character to fallback, and raises without one", () => {
+    const out = encode("a中é", "Big5", {
+      fallback: (c) => `&#x${c.codePointAt(0)!.toString(16).toUpperCase()};`,
+    });
+    expect(Array.from(out as Uint8Array)).toEqual([
+      0x61,
+      0xa4,
+      0xa4,
+      ...Array.from("&#xE9;", (c) => c.charCodeAt(0)),
+    ]);
+    expect(() => encode("é", "Big5")).toThrow(UndefinedConversionError);
+    expect(() => encode("é", "Big5")).toThrow("U+00E9 from UTF-8 to Big5");
+    expect(() => encode("é", "Big5", { fallback: () => "ü" })).toThrow(ArgumentError);
+    expect(Array.from(encode("é", "Big5", { undef: ":replace" }) as Uint8Array)).toEqual([0x3f]);
+  });
+});

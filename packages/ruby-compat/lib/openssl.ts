@@ -4,7 +4,7 @@ import { DigestClass, DigestInstance } from "./digest.js";
 import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
-import { NoMethodError } from "./no-method-error.js";
+import { NoMethodError, rbNilCheck } from "./no-method-error.js";
 import { StandardError } from "./standard-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { stringSplit } from "./string/split.js";
@@ -395,7 +395,8 @@ export function verifyWildcard(domainComponent: string, sanComponent: string): b
   if (domainComponent.startsWith("xn--") && sanComponent !== "*") return false;
 
   return (
-    parts[0].length + parts[1].length < domainComponent.length &&
+    rbNilCheck(parts[0], "length").length + rbNilCheck(parts[1], "length").length <
+      domainComponent.length &&
     domainComponent.startsWith(parts[0]) &&
     domainComponent.endsWith(parts[1])
   );

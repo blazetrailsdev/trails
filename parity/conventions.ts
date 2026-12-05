@@ -442,6 +442,16 @@ const ADDRESSABLE_NOT_CALLED_REASON =
 
 export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
+    reason:
+      "`GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) " +
+      "`module_eval`s a delegator per scope onto a module every Relation subclass " +
+      "includes. trails generates none: a delegated class method answers through " +
+      "the Relation Proxy's miss path (RFC 0266, question 2, option C, CLAUDE.md " +
+      '"Many includers: no list"). PERMANENT.',
+    names: ["generate_method"],
+    rubyFiles: ["relation/delegation.rb"],
+  },
+  {
     reason: ADDRESSABLE_NOT_CALLED_REASON,
     names: [
       "freeze",

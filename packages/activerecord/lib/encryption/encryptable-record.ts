@@ -8,7 +8,7 @@ import {
   kernelArray as Array,
 } from "@blazetrails/activesupport";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
-import { Module, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { EncryptedAttributeType } from "./encrypted-attribute-type.js";
 import { Encryption } from "../encryption.js";
 import type { Base } from "../base.js";
@@ -68,6 +68,7 @@ export function addLengthValidationForEncryptedColumns(this: typeof Base): void 
 /**
  * @internal
  * @inventedArm generatedAttributeMethods — PERMANENT
+ * @missingRailsName constructor — PERMANENT
  */
 export function overrideAccessorsToPreserveOriginal(
   this: typeof Base,
@@ -75,30 +76,26 @@ export function overrideAccessorsToPreserveOriginal(
   originalAttributeName: string,
 ): void {
   this.generatedAttributeMethods();
+  const accessor = {
+    get(this: any) {
+      const value = rbCallSuper(this, accessor.get);
+      if (
+        (value != null && value !== false && isEncryptedAttribute.call(this, name)) ||
+        !Encryption.config.supportUnencryptedData
+      ) {
+        return this[originalAttributeName];
+      } else {
+        return value;
+      }
+    },
+    set(this: any, value: unknown) {
+      this[originalAttributeName] = value;
+      rbCallSuper(this, accessor.set, value);
+    },
+  };
   include(
     this,
-    new Module((mod) => {
-      mod.moduleEval((table) => {
-        Object.defineProperty(table, name, {
-          configurable: true,
-          get(this: any) {
-            const value = mod.superMethod(this, name)!();
-            if (
-              (value != null && value !== false && isEncryptedAttribute.call(this, name)) ||
-              !Encryption.config.supportUnencryptedData
-            ) {
-              return this[originalAttributeName];
-            } else {
-              return value;
-            }
-          },
-          set(this: any, value: unknown) {
-            this[originalAttributeName] = value;
-            mod.superMethod(this, `${name}=`)!(value);
-          },
-        });
-      });
-    }),
+    Object.defineProperty({}, name, { ...accessor, enumerable: true, configurable: true }),
   );
 }
 
