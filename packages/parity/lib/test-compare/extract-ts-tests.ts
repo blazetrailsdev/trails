@@ -11,10 +11,8 @@ import {
   type HelperMap,
 } from "./extract-ts-core.js";
 import { scopeOf } from "../api-compare/scope.js";
-
-function globInTestRoots(pkg: string, pattern: string): string[] {
-  return globSync(`packages/${pkg}/test/${pattern}`, { cwd: ROOT_DIR });
-}
+import { packageTestGlobs } from "../config.js";
+import parityConfig from "../../../../parity.config.mjs";
 
 export { extractTestsFromSource } from "./extract-ts-core.js";
 
@@ -23,129 +21,23 @@ const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
 
 export function getPackageTestFiles(): Record<string, string[]> {
-  const packages = [
-    "arel",
-    "activemodel",
-    "activerecord",
-    "activesupport",
-    "rack",
-    "rack-cors",
-    "rack-proxy",
-    "rack-session",
-    "rack-cache",
-    "rack-test",
-    "warden",
-    "rackup",
-    "bcrypt",
-    "msgpack",
-    "pg",
-    "mysql2",
-    "sqlite3",
-    "marcel",
-    "chronic",
-    "lexxy",
-    "web-push",
-    "jwt",
-    "surfguard",
-    "geared-pagination",
-    "addressable",
-    "autolink",
-    "platform-agent",
-    "useragent",
-    "chunky-png",
-    "rqrcode-core",
-    "jbuilder",
-    "rqrcode",
-    "builder",
-    "et-orbi",
-    "raabro",
-    "zeitwerk",
-    "vite-assets",
-    "vite-trails",
-    "fugit",
-    "listen",
-    "actionview",
-    "actioncable",
-    "activejob",
-    "actionmailer",
-    "actionmailbox",
-    "actiontext",
-    "activestorage",
-    "trailties",
-    "globalid",
-    "did-you-mean",
-    "i18n",
-    "date",
-    "ruby-compat",
-    "thor",
-    "mini-magick",
-    "image-processing",
-    "mail",
-    "libxml-ruby",
-    "mini-mime",
-    "net-smtp",
-    "rake",
-    "solid-queue",
-    "solid-cable",
-    "solid-cache",
-    "tzinfo",
-  ];
-  const packageAliases: Record<string, [dir: string, pattern: string, ignore?: string]> = {
-    erubi: ["tse-compiler", "**/*.test.ts"],
-    nokogiri: ["nokogiri", "**/*.test.ts"],
-    racc: ["ruby-compat", "racc/**/*.test.ts"],
-    "rails-html-sanitizer": ["html-sanitizer", "*.test.ts"],
-    loofah: ["html-sanitizer", "loofah/**/*.test.ts"],
-    crass: ["html-sanitizer", "crass/**/*.test.ts"],
-    "turbo-rails": ["turbo", "**/*.test.ts"],
-    "stimulus-rails": ["stimulus", "**/*.test.ts"],
-  };
   const result: Record<string, string[]> = {};
 
-  for (const pkg of packages) {
-    const files = [
-      ...globSync(`packages/${pkg}/test/**/*.test.ts`, { cwd: ROOT_DIR }),
-      // Twin of the Ruby side's `test/**/behaviors/*_behavior.rb` glob.
-      ...globSync(`packages/${pkg}/test/**/behaviors/*-behavior.ts`, { cwd: ROOT_DIR }),
-    ];
+  for (const pkg of parityConfig.packages) {
+    const globs = packageTestGlobs(pkg);
+    if (globs.length === 0) continue;
+    const files = globs.flatMap((glob) => globSync(glob, { cwd: ROOT_DIR }));
     for (const file of [...files]) {
       const source = fs.readFileSync(path.join(ROOT_DIR, file), "utf-8");
       for (const m of source.matchAll(
         /from "@blazetrails\/activesupport\/test\/cache\/behaviors\/([\w-]+)"/g,
       )) {
         const shared = `packages/activesupport/test/cache/behaviors/${m[1]}.ts`;
-        if (pkg !== "activesupport" && !files.includes(shared)) files.push(shared);
+        if (pkg.name !== "activesupport" && !files.includes(shared)) files.push(shared);
       }
     }
 
-    result[pkg] = files.sort();
-  }
-
-  // ActionPack special handling
-  const actionDispatchFiles = globInTestRoots("actionpack", "action-dispatch/**/*.test.ts").sort();
-  const actionControllerFiles = globInTestRoots(
-    "actionpack",
-    "action-controller/**/*.test.ts",
-  ).sort();
-  const abstractControllerFiles = globInTestRoots(
-    "actionpack",
-    "abstract-controller/**/*.test.ts",
-  ).sort();
-  result["actiondispatch"] = actionDispatchFiles;
-  // Shared test files also relevant to controller/ Ruby tests
-  result["actioncontroller"] = [...actionControllerFiles, ...actionDispatchFiles];
-  result["abstractcontroller"] = abstractControllerFiles;
-  result["rails-dom-testing"] = globInTestRoots(
-    "actionview",
-    "rails-dom-testing/**/*.test.ts",
-  ).sort();
-
-  // Aliased packages (erubi → tse-compiler, the html-sanitizer gems, ...)
-  for (const [alias, [dir, pattern, ignore]] of Object.entries(packageAliases)) {
-    const files = globInTestRoots(dir, pattern)
-      .filter((f) => ignore === undefined || !f.includes(`/test/${ignore}`))
-      .sort();
-    result[alias] = files;
+    result[pkg.name] = files.sort();
   }
 
   return result;

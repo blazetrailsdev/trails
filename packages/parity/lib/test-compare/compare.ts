@@ -84,6 +84,7 @@ import {
 import { PATH_SEGMENT_ALIASES } from "@blazetrails/parity/conventions";
 import { SpellChecker } from "../../../did-you-mean/lib/spell-checker.js";
 import { testPathsManifest } from "../../../../vendor/sources.js";
+import parityConfig from "../../../../parity.config.mjs";
 import { classifyTestFile, closureFiles } from "./closure-manifest.js";
 import {
   type TestLedgerRow,
@@ -1955,84 +1956,12 @@ export const SHARED_CACHE_BEHAVIORS_DIR = "packages/activesupport/test/cache/beh
 /**
  * Extract the relative path of a TS test file within its package src dir.
  */
-/** Each compare package's TS source root, repo-relative with a trailing slash. */
-export const PKG_SRC_DIRS: Record<string, string> = {
-  arel: "packages/arel/test/",
-  activemodel: "packages/activemodel/test/",
-  activerecord: "packages/activerecord/test/cases/",
-  activesupport: "packages/activesupport/test/",
-  rack: "packages/rack/test/",
-  "rack-cors": "packages/rack-cors/test/",
-  "rack-proxy": "packages/rack-proxy/test/",
-  "rack-session": "packages/rack-session/test/",
-  "rack-cache": "packages/rack-cache/test/",
-  "rack-test": "packages/rack-test/test/",
-  warden: "packages/warden/test/",
-  rackup: "packages/rackup/test/",
-  bcrypt: "packages/bcrypt/test/",
-  msgpack: "packages/msgpack/test/",
-  pg: "packages/pg/test/",
-  mysql2: "packages/mysql2/test/",
-  marcel: "packages/marcel/test/",
-  lexxy: "packages/lexxy/test/",
-  "web-push": "packages/web-push/test/",
-  jwt: "packages/jwt/test/",
-  surfguard: "packages/surfguard/test/",
-  "geared-pagination": "packages/geared-pagination/test/",
-  addressable: "packages/addressable/test/",
-  autolink: "packages/autolink/test/",
-  jbuilder: "packages/jbuilder/test/",
-  "chunky-png": "packages/chunky-png/test/",
-  "rqrcode-core": "packages/rqrcode-core/test/",
-  rqrcode: "packages/rqrcode/test/",
-  "platform-agent": "packages/platform-agent/test/",
-  useragent: "packages/useragent/test/",
-  "libxml-ruby": "packages/libxml-ruby/test/",
-  "mini-mime": "packages/mini-mime/test/",
-  "net-smtp": "packages/net-smtp/test/",
-  rake: "packages/rake/test/",
-  chronic: "packages/chronic/test/",
-  tzinfo: "packages/tzinfo/test/",
-  builder: "packages/builder/test/",
-  "et-orbi": "packages/et-orbi/test/",
-  raabro: "packages/raabro/test/",
-  fugit: "packages/fugit/test/",
-  listen: "packages/listen/test/",
-  zeitwerk: "packages/zeitwerk/test/",
-  "vite-assets": "packages/vite-assets/test/",
-  "vite-trails": "packages/vite-trails/test/",
-  actiondispatch: "packages/actionpack/test/action-dispatch/",
-  actioncontroller: "packages/actionpack/test/action-controller/",
-  abstractcontroller: "packages/actionpack/test/abstract-controller/",
-  actionview: "packages/actionview/test/",
-  "rails-dom-testing": "packages/actionview/test/rails-dom-testing/assertions/",
-  "image-processing": "packages/image-processing/test/",
-  actioncable: "packages/actioncable/test/",
-  activejob: "packages/activejob/test/",
-  actionmailer: "packages/actionmailer/test/",
-  actionmailbox: "packages/actionmailbox/test/",
-  actiontext: "packages/actiontext/test/",
-  activestorage: "packages/activestorage/test/",
-  trailties: "packages/trailties/test/",
-  globalid: "packages/globalid/test/",
-  "did-you-mean": "packages/did-you-mean/test/",
-  i18n: "packages/i18n/test/",
-  date: "packages/date/test/",
-  "ruby-compat": "packages/ruby-compat/test/",
-  thor: "packages/thor/test/",
-  mail: "packages/mail/test/",
-  "solid-queue": "packages/solid-queue/test/",
-  "solid-cable": "packages/solid-cable/test/",
-  "solid-cache": "packages/solid-cache/test/",
-  erubi: "packages/tse-compiler/test/",
-  nokogiri: "packages/nokogiri/test/",
-  racc: "packages/ruby-compat/test/racc/",
-  "rails-html-sanitizer": "packages/html-sanitizer/test/",
-  loofah: "packages/html-sanitizer/test/loofah/",
-  crass: "packages/html-sanitizer/test/crass/",
-  "turbo-rails": "packages/turbo/test/",
-  "stimulus-rails": "packages/stimulus/test/",
-};
+/** Each compare package's TS test root, repo-relative with a trailing slash, from `parity.config.ts`. */
+export const PKG_SRC_DIRS: Record<string, string> = Object.fromEntries(
+  parityConfig.packages.flatMap((pkg) =>
+    pkg.testRoot === undefined ? [] : [[pkg.name, pkg.testRoot]],
+  ),
+);
 
 function extractRelativeTsPath(fullPath: string, pkg: string): string {
   if (pkg !== "activesupport" && fullPath.startsWith(SHARED_CACHE_BEHAVIORS_DIR)) {

@@ -337,7 +337,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  below. A scripts/tasks-only, website-only, or other tooling-only
  *  change can't move any comparison output, so it skips.
  *  packages/website/ is EXCLUDED: it's the SvelteKit docs site, never
- *  one of apiComparePackages() (vendor/sources.ts), so the comparison
+ *  one of parity.config.mts's compared packages, so the comparison
  *  never scans it — set_gate's exclusion argument drops it before
  *  the COMPARISON_RE `^packages/` clause is applied.
  *  NOTE: packages/parity/lib/conventions.ts regenerates

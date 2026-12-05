@@ -8,6 +8,7 @@
     "parity": "./bin/parity.js"
   },
   "exports": {
+    "./config": "./lib/config.ts",
     "./conventions": "./lib/conventions.ts",
     "./shared-cache": "./lib/shared-cache.ts",
     "./types": "./lib/types.ts",

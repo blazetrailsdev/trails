@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SafeBuffer } from "@blazetrails/activesupport";
-import { urlEncode } from "@blazetrails/activesupport";
+import { isHtmlSafe, urlEncode } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/actionview/base";
 import { raw } from "@blazetrails/actionview/helpers/output-safety-helper";
 import { sanitize as _sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
@@ -20,10 +20,6 @@ const autoLink = (text: string | null, ...args: unknown[]): string | SafeBuffer 
   view.autoLink(text, ...args);
 const autoLinkEmailAddresses = (text: string): string | SafeBuffer =>
   view.autoLinkEmailAddresses(text);
-
-function isHtmlSafe(s: unknown): boolean {
-  return (s as { htmlSafe?: boolean })?.htmlSafe === true;
-}
 
 function generateResult(linkText: string, href: string | null = null): string {
   const text = sanitize(linkText)!;
@@ -115,7 +111,7 @@ describe("TestRailsAutolink", () => {
     expect(String(autoLink(`${linkRaw}${maliciousScript}`))).toEqual(
       '<a href="http://www.rubyonrails.com?id=1&amp;num=2alert">http://www.rubyonrails.com?id=1&amp;num=2alert</a>("malicious!")',
     );
-    expect(isHtmlSafe(autoLink(`${linkRaw}${maliciousScript}`))).toBe(true);
+    expect(isHtmlSafe(autoLink(`${linkRaw}${maliciousScript}`))).toBeTruthy();
   });
 
   it("auto link should sanitize input with sanitize options", () => {
@@ -142,7 +138,7 @@ describe("TestRailsAutolink", () => {
           html: { class: "big" },
         }),
       ),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it("auto link should not sanitize input when sanitize option is false", () => {
@@ -152,7 +148,7 @@ describe("TestRailsAutolink", () => {
     expect(String(autoLink(`${linkRaw}${maliciousScript}`, { sanitize: false }))).toEqual(
       '<a href="http://www.rubyonrails.com?id=1&num=2">http://www.rubyonrails.com?id=1&num=2</a><script>alert("malicious!")</script>',
     );
-    expect(isHtmlSafe(autoLink(`${linkRaw}${maliciousScript}`, { sanitize: false }))).toBe(false);
+    expect(!isHtmlSafe(autoLink(`${linkRaw}${maliciousScript}`, { sanitize: false }))).toBeTruthy();
   });
 
   it("auto link other protocols", () => {
@@ -209,39 +205,44 @@ describe("TestRailsAutolink", () => {
     const linkRaw = "http://www.rubyonrails.org";
     const maliciousScript = '<script>alert("malicious!")</script>';
 
-    expect(isHtmlSafe(autoLink(null)), "should be html safe").toBe(true);
-    expect(isHtmlSafe(autoLink("")), "should be html safe").toBe(true);
-    expect(isHtmlSafe(autoLink(`${linkRaw} ${linkRaw} ${linkRaw}`)), "should be html safe").toBe(
-      true,
-    );
-    expect(isHtmlSafe(autoLink(`hello ${emailRaw}`)), "should be html safe").toBe(true);
+    expect(isHtmlSafe(autoLink(null)), "should be html safe").toBeTruthy();
+    expect(isHtmlSafe(autoLink("")), "should be html safe").toBeTruthy();
+    expect(
+      isHtmlSafe(autoLink(`${linkRaw} ${linkRaw} ${linkRaw}`)),
+      "should be html safe",
+    ).toBeTruthy();
+    expect(isHtmlSafe(autoLink(`hello ${emailRaw}`)), "should be html safe").toBeTruthy();
     expect(
       isHtmlSafe(autoLink(`hello ${emailRaw} ${maliciousScript}`)),
       "should be html safe",
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it("auto link should not be html safe when sanitize option false", () => {
     const emailRaw = "santiago@wyeworks.com";
     const linkRaw = "http://www.rubyonrails.org";
 
-    expect(isHtmlSafe(autoLink("hello", { sanitize: false })), "should not be html safe").toBe(
-      false,
-    );
     expect(
-      isHtmlSafe(autoLink(`${linkRaw} ${linkRaw} ${linkRaw}`, { sanitize: false })),
+      !isHtmlSafe(autoLink("hello", { sanitize: false })),
       "should not be html safe",
-    ).toBe(false);
+    ).toBeTruthy();
     expect(
-      isHtmlSafe(autoLink(`hello ${emailRaw}`, { sanitize: false })),
+      !isHtmlSafe(autoLink(`${linkRaw} ${linkRaw} ${linkRaw}`, { sanitize: false })),
       "should not be html safe",
-    ).toBe(false);
+    ).toBeTruthy();
+    expect(
+      !isHtmlSafe(autoLink(`hello ${emailRaw}`, { sanitize: false })),
+      "should not be html safe",
+    ).toBeTruthy();
   });
 
   it("auto link email address", () => {
     const emailRaw = "aaron@tenderlovemaking.com";
     const emailResult = `<a href="mailto:${emailRaw}">${emailRaw}</a>`;
-    expect(isHtmlSafe(autoLinkEmailAddresses(emailResult)), "should not be html safe").toBe(false);
+    expect(
+      !isHtmlSafe(autoLinkEmailAddresses(emailResult)),
+      "should not be html safe",
+    ).toBeTruthy();
   });
 
   it("auto link email addres with especial chars", () => {
@@ -254,7 +255,10 @@ describe("TestRailsAutolink", () => {
     const emailResult = `<a href="mailto:${emailRawEncoded}">${emailSanitized}</a>`;
 
     expect(String(autoLink(emailRaw))).toEqual(emailResult);
-    expect(isHtmlSafe(autoLinkEmailAddresses(emailResult)), "should not be html safe").toBe(false);
+    expect(
+      !isHtmlSafe(autoLinkEmailAddresses(emailResult)),
+      "should not be html safe",
+    ).toBeTruthy();
   });
 
   it("auto link", () => {
@@ -463,8 +467,9 @@ describe("TestRailsAutolink", () => {
 
     for (const input of inputs) {
       const start = performance.now();
-      expect(String(autoLink(input))).toEqual(input);
-      expect(performance.now() - start).toBeLessThan(200);
+      const linked = String(autoLink(input));
+      if (performance.now() - start > 200) throw new Error("execution expired");
+      expect(linked).toEqual(input);
     }
   });
 

@@ -214,15 +214,13 @@ describe("_processOptions", () => {
 
 describe("Metal wiring", () => {
   test("exposes the rendering privates as static members", () => {
-    expect(Rendering.instanceMethod("_renderInPriorities")!.value).toBe(_renderInPriorities);
-    expect(Rendering.instanceMethod("_normalizeText")!.value).toBe(_normalizeText);
-    expect(Rendering.instanceMethod("_normalizeOptions")!.value).toBe(_normalizeOptions);
-    expect(Rendering.instanceMethod("_processOptions")!.value).toBe(_processOptions);
-    expect(Rendering.instanceMethod("_setHtmlContentType")!.value).toBe(_setHtmlContentType);
-    expect(Rendering.instanceMethod("_setRenderedContentType")!.value).toBe(
-      _setRenderedContentType,
-    );
-    expect(Rendering.instanceMethod("_setVaryHeader")!.value).toBe(_setVaryHeader);
+    expect(Rendering._renderInPriorities).toBe(_renderInPriorities);
+    expect(Rendering._normalizeText).toBe(_normalizeText);
+    expect(Rendering._normalizeOptions).toBe(_normalizeOptions);
+    expect(Rendering._processOptions).toBe(_processOptions);
+    expect(Rendering._setHtmlContentType).toBe(_setHtmlContentType);
+    expect(Rendering._setRenderedContentType).toBe(_setRenderedContentType);
+    expect(Rendering._setVaryHeader).toBe(_setVaryHeader);
   });
 
   test("renderToBody routes through _renderInPriorities and falls back to ' '", () => {

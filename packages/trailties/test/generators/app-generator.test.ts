@@ -3,7 +3,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Gem } from "@blazetrails/ruby-compat/gem";
-import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { rbFBackquote, rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { buildTemplates } from "@blazetrails/trails-tsc";
@@ -17,6 +17,7 @@ import { TestCase } from "../../lib/generators/test-case.js";
 import {
   assertComposeFile,
   assertDevcontainerJsonFile,
+  linkFrameworkPackages,
   runAppUpdate,
 } from "./generators-test-helper.js";
 import { VERSION } from "../../lib/gem-version.js";
@@ -452,6 +453,38 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       ).toBe(true);
     });
   }, 60_000);
+
+  it("application new exits with non zero code on invalid application name", async () => {
+    await quietly(() =>
+      rbFSystem(`${File.expandPath("../../bin/trails.js", import.meta.dirname)} new test --no-rc`),
+    );
+    expect(Process.lastStatus!.isSuccess()).toBe(false);
+  });
+
+  it("application new exits with message and non zero code when generating inside existing trails directory", async () => {
+    await t.runGenerator();
+    await linkFrameworkPackages(t.destinationRoot);
+    let output: string | null = null;
+    await Dir.chdir(t.destinationRoot, async () => {
+      output = await rbFBackquote(
+        `${File.expandPath("../../bin/trails.js", import.meta.dirname)} new mysecondapp`,
+      );
+    });
+    expect(output).toBe(
+      "Can't initialize a new Trails application within the directory of another, please change to a non-Trails directory first.\nType 'trails' for help.\n",
+    );
+    expect(Process.lastStatus!.isSuccess()).toBe(false);
+  });
+
+  it("application new show help message inside existing trails directory", async () => {
+    await t.runGenerator();
+    await linkFrameworkPackages(t.destinationRoot);
+    const output = await Dir.chdir(t.destinationRoot, () =>
+      rbFBackquote(`${File.expandPath("../../bin/trails.js", import.meta.dirname)} new --help`),
+    );
+    expect(output).toMatch(/trails new APPPATH \[options\]/);
+    expect(Process.lastStatus!.isSuccess()).toBe(true);
+  });
 
   it("invalid application name raises an error", async () => {
     const content = await capture("stderr", () =>
@@ -921,6 +954,18 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       assertNoMatch(/screenshots/, content);
     });
   });
+
+  it("does not generate system test files if skip system test is given", async () => {
+    await t.runGenerator([t.destinationRoot, "--skip-system-test"]);
+    await linkFrameworkPackages(t.destinationRoot);
+
+    await Dir.chdir(t.destinationRoot, async () => {
+      await quietly(() => rbFBackquote("./bin/trails g scaffold User"));
+
+      t.assertNoFile("test/application-system-test-case.ts");
+      t.assertNoFile("test/system/users.test.ts");
+    });
+  }, 60_000);
 
   it("viewport meta tag is present", async () => {
     await t.runGenerator([t.destinationRoot]);
@@ -1945,6 +1990,18 @@ describe("AppGeneratorTest", () => {
     assertOption(generator, "skipActionMailbox");
     assertOption(generator, "skipActionMailer");
     assertOption(generator, "minimal");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": web-console is a separate RFC.
+  it.skip("web console", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": web-console is a separate RFC.
+  it.skip("skip dev gems", async () => {});
+
+  it("devcontainer supports pretend", async () => {
+    await t.runGenerator([t.destinationRoot, "--devcontainer", "--pretend"]);
+
+    t.assertNoFile(".devcontainer/devcontainer.json");
   });
 
   it("devcontainer", async () => {

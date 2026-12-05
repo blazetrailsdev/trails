@@ -1689,6 +1689,10 @@
       "module": "variable.js",
       "scc": 2
     },
+    "rbModRemoveMethod": {
+      "module": "object.js",
+      "scc": 0
+    },
     "rbModSingletonP": {
       "module": "object.js",
       "scc": 0

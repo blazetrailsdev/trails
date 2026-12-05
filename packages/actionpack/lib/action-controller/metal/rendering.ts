@@ -1,13 +1,7 @@
 import { ActionController } from "../../namespaces.js";
 import { Response } from "../../action-dispatch/http/response.js";
-import {
-  Concern,
-  extend,
-  htmlEscape,
-  isBlank,
-  isPresent,
-  Module,
-} from "@blazetrails/activesupport";
+import { Concern, extend, htmlEscape, isBlank, isPresent } from "@blazetrails/activesupport";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Mime } from "../../action-dispatch/http/mime-type.js";
 import {
@@ -50,7 +44,7 @@ export function _normalizeOptions(
   if (options.status != null && options.status !== false) {
     options.status = Response.rackStatusCode(options.status as number | string);
   }
-  return Rendering.superMethod(this, "_normalizeOptions")!(options) as Record<string, unknown>;
+  return rbCallSuper(this, _normalizeOptions, options) as Record<string, unknown>;
 }
 
 export interface RenderingHost {
@@ -127,12 +121,12 @@ export function _processOptions(
   if (options.location != null && options.location !== false) {
     this.headers.set("Location", this.urlFor(options.location));
   }
-  return Rendering.superMethod(this, "_processOptions")!(options);
+  return rbCallSuper(this, _processOptions, options);
 }
 
 export function render(this: AbstractRenderHost, ...args: unknown[]): unknown {
   if (this.responseBody != null) throw new DoubleRenderError();
-  return Rendering.superMethod(this, "render")!(...args);
+  return rbCallSuper(this, render, ...args);
 }
 
 /**
@@ -140,7 +134,7 @@ export function render(this: AbstractRenderHost, ...args: unknown[]): unknown {
  * @inventedArm then — PERMANENT
  */
 export function renderToString(this: AbstractRenderHost, ...args: unknown[]): unknown {
-  const result = Rendering.superMethod(this, "renderToString")!(...args);
+  const result = rbCallSuper(this, renderToString, ...args);
   const toString = (result: unknown): unknown => {
     if (rbObjRespondTo(result, "each")) {
       let string = "";
@@ -164,7 +158,7 @@ export function renderToBody(this: object, options: Record<string, unknown> = {}
     const priority = _renderInPriorities(options);
     return priority != null && priority !== false ? priority : " ";
   };
-  const body = Rendering.superMethod(this, "renderToBody")!(options);
+  const body = rbCallSuper(this, renderToBody, options);
   return typeof (body as PromiseLike<unknown> | null)?.then === "function"
     ? Promise.resolve(body).then(orPriorities)
     : orPriorities(body);
@@ -179,7 +173,7 @@ export function processAction(
   ...args: unknown[]
 ): unknown {
   this.formats = this.request.formats.map((f) => f.ref()).filter((ref) => ref != null);
-  return Rendering.superMethod(this, "processAction")!(...args);
+  return rbCallSuper(this, processAction, ...args);
 }
 
 export interface RenderingClassHost extends RendererController {
@@ -199,34 +193,47 @@ export function setupRendererBang(this: RenderingClassHost): void {
   this._renderer = Renderer.for(this);
 }
 
-export const ClassMethods: Module = new Module((mod) => {
-  mod.defineMethod("render", function (this: RenderingClassHost, ...args: unknown[]) {
+export const ClassMethods = {
+  render(this: RenderingClassHost, ...args: unknown[]): unknown {
     return this.renderer.render(...args);
-  });
-
-  mod.moduleEval((m) => {
-    Object.defineProperty(m, "renderer", { configurable: true, get: renderer });
-  });
-
-  mod.defineMethod("setupRendererBang", setupRendererBang);
+  },
+  setupRendererBang,
+};
+Object.defineProperty(ClassMethods, "renderer", {
+  configurable: true,
+  enumerable: true,
+  get: renderer,
 });
 
-export const Rendering = new Module((mod) => {
-  extend(mod, Concern);
-
-  mod.defineMethod("render", render);
-  mod.defineMethod("renderToString", renderToString);
-  mod.defineMethod("renderToBody", renderToBody);
-  mod.defineMethod("processAction", processAction);
-  mod.defineMethod("_processVariant", _processVariant);
-  mod.defineMethod("_renderInPriorities", _renderInPriorities);
-  mod.defineMethod("_setHtmlContentType", _setHtmlContentType);
-  mod.defineMethod("_setRenderedContentType", _setRenderedContentType);
-  mod.defineMethod("_setVaryHeader", _setVaryHeader);
-  mod.defineMethod("_normalizeOptions", _normalizeOptions);
-  mod.defineMethod("_normalizeText", _normalizeText);
-  mod.defineMethod("_processOptions", _processOptions);
-}) as Module & { ClassMethods: Module };
+export const Rendering = {
+  render,
+  renderToString,
+  renderToBody,
+  processAction,
+  _processVariant,
+  _renderInPriorities,
+  _setHtmlContentType,
+  _setRenderedContentType,
+  _setVaryHeader,
+  _normalizeOptions,
+  _normalizeText,
+  _processOptions,
+} as {
+  ClassMethods: typeof ClassMethods;
+  render: typeof render;
+  renderToString: typeof renderToString;
+  renderToBody: typeof renderToBody;
+  processAction: typeof processAction;
+  _processVariant: typeof _processVariant;
+  _renderInPriorities: typeof _renderInPriorities;
+  _setHtmlContentType: typeof _setHtmlContentType;
+  _setRenderedContentType: typeof _setRenderedContentType;
+  _setVaryHeader: typeof _setVaryHeader;
+  _normalizeOptions: typeof _normalizeOptions;
+  _normalizeText: typeof _normalizeText;
+  _processOptions: typeof _processOptions;
+};
 Rendering.ClassMethods = ClassMethods;
+extend(Rendering, Concern);
 
 ActionController.Rendering = Rendering;

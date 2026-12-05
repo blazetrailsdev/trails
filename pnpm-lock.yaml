@@ -2541,6 +2541,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
