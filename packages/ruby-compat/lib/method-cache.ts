@@ -154,12 +154,6 @@ const writeThroughCopies = new WeakMap<object, object>();
 const includeOrder = new WeakMap<object, Map<object, number>>();
 let includeSerial = 0;
 
-function includedNearer(proto: object, copy: PropertyDescriptor, mod: object): boolean {
-  const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
-  const order = includeOrder.get(proto);
-  return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
-}
-
 /**
  * Whether every method half of `own` is a copy a {@link reopenable} module
  * wrote through to an includer, so it is the module's method and not the
@@ -269,6 +263,11 @@ export function rbModDefineMethod(
   const isPlainModule = !Object.hasOwn(mod, "prototype");
   const table = isPlainModule ? mod : (mod as { prototype: object }).prototype;
   const previous = Object.getOwnPropertyDescriptor(table, mid);
+  const includedNearer = (proto: object, copy: PropertyDescriptor): boolean => {
+    const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
+    const order = includeOrder.get(proto);
+    return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
+  };
   const descriptor: PropertyDescriptor =
     typeof body === "function"
       ? { value: body, writable: true, configurable: true }
@@ -332,14 +331,14 @@ export function rbModDefineMethod(
       if (
         typeof ownSet === "function" &&
         ownSet !== Object.getOwnPropertyDescriptor(table, reader)?.set &&
-        (!writeThroughCopies.has(ownSet) || includedNearer(proto, { set: ownSet }, mod))
+        (!writeThroughCopies.has(ownSet) || includedNearer(proto, { set: ownSet }))
       ) {
         continue;
       }
     }
     if (
       own &&
-      (!isWriteThroughCopy(own) || includedNearer(proto, own, mod)) &&
+      (!isWriteThroughCopy(own) || includedNearer(proto, own)) &&
       (previous === undefined ||
         own.value !== previous.value ||
         own.get !== previous.get ||
@@ -362,7 +361,7 @@ export function rbModDefineMethod(
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
     for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
       const kept = own?.[half] as unknown;
-      if (typeof kept === "function" && includedNearer(proto, { [half]: kept }, mod)) {
+      if (typeof kept === "function" && includedNearer(proto, { [half]: kept })) {
         (seats[mid] as Record<string, unknown>)[half] = kept;
       }
     }
