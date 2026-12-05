@@ -3384,6 +3384,39 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Own.prototype, "name=")).toBe(false);
   });
 
+  it("answers the later-included module's method whichever defines it last", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a");
+
+    class Other {}
+    include(Other, a);
+    include(Other, b);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Other() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("writes a later writer over an earlier-included module's setter copy", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, b);
+    include(Klass, a);
+    rbModAttrWriter(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = v;
+    });
+    expect(Object.hasOwn(Klass.prototype, "title=")).toBe(true);
+  });
+
   it("writes attr_reader and attr_writer through to an existing includer", () => {
     const mod = reopened();
     class Klass {}

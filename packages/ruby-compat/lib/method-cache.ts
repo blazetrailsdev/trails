@@ -150,7 +150,15 @@ export function rbSeatSuper(
 export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
 
 const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
-const writeThroughCopies = new WeakSet<object>();
+const writeThroughCopies = new WeakMap<object, object>();
+const includeOrder = new WeakMap<object, Map<object, number>>();
+let includeSerial = 0;
+
+function includedNearer(proto: object, copy: PropertyDescriptor, mod: object): boolean {
+  const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
+  const order = includeOrder.get(proto);
+  return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
+}
 
 /**
  * Whether every method half of `own` is a copy a {@link reopenable} module
@@ -189,6 +197,9 @@ export function _recordReopenableIncluder(mod: object, proto: object, isPrepend 
     if (!protos) prependers.set(mod, (protos = new WeakSet()));
     protos.add(proto);
   }
+  let order = includeOrder.get(proto);
+  if (!order) includeOrder.set(proto, (order = new Map()));
+  order.set(mod, ++includeSerial);
   let includers = reopenableIncluders.get(mod);
   if (!includers) reopenableIncluders.set(mod, (includers = new Set()));
   includers.add(new WeakRef(proto));
@@ -241,8 +252,9 @@ export function _reopenableIncluders(mod: object): object[] {
  * the module's method table (`rb_include_module`,
  * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
  * other than the module's previous copy: a class's own method outranks the
- * module's (a method another reopenable module wrote through is not the
- * class's own), which is seated as that method's `super` ({@link rbCallSuper}), and an own
+ * module's (a method another reopenable module wrote through counts as
+ * the class's own only when that module was included later, and so sits
+ * nearer in the ancestry), which is seated as that method's `super` ({@link rbCallSuper}), and an own
  * `name` setter is the includer's own `name=`. On a class that prepended `mod`, `mid` outranks the class's own,
  * whose method its `super` reaches, as a prepended module sits before the
  * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
@@ -319,14 +331,15 @@ export function rbModDefineMethod(
       const ownSet = Object.getOwnPropertyDescriptor(proto, reader)?.set;
       if (
         typeof ownSet === "function" &&
-        ownSet !== Object.getOwnPropertyDescriptor(table, reader)?.set
+        ownSet !== Object.getOwnPropertyDescriptor(table, reader)?.set &&
+        (!writeThroughCopies.has(ownSet) || includedNearer(proto, { set: ownSet }, mod))
       ) {
         continue;
       }
     }
     if (
       own &&
-      !isWriteThroughCopy(own) &&
+      (!isWriteThroughCopy(own) || includedNearer(proto, own, mod)) &&
       (previous === undefined ||
         own.value !== previous.value ||
         own.get !== previous.get ||
@@ -348,7 +361,7 @@ export function rbModDefineMethod(
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
     for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
-      if (typeof fn === "function") writeThroughCopies.add(fn as object);
+      if (typeof fn === "function") writeThroughCopies.set(fn as object, mod);
     }
     const above = Object.getPrototypeOf(proto) as object;
     rbSeatSuper(above, mid, method, seats);
