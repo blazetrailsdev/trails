@@ -1102,10 +1102,8 @@ $("rename-app").onclick = () => {
     const name = input.value.trim();
     input.replaceWith(appButton);
     appButton.focus();
-    if (save && name && name !== appName()) {
-      $("app-name").textContent = name;
+    if (save && name && name !== appName())
       appRequest({ op: "rename", id: example, name }, loadApps);
-    }
   };
   input.onkeydown = (e) => {
     if (e.key !== "Enter" && e.key !== "Escape") return;
