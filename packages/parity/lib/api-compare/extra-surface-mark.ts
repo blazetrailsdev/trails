@@ -167,6 +167,7 @@ export const ROWLESS_PACKAGES = [
   "activemodel",
   "activerecord",
   "arel",
+  "autolink",
   "bcrypt",
   "builder",
   "chronic",

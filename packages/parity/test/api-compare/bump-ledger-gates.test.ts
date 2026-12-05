@@ -235,7 +235,7 @@ describe("lint-call-args main", () => {
 });
 
 const compatArtifact = (rubyNames: string[]) => ({
-  packages: PACKAGES,
+  packages: [...PACKAGES],
   mismatches: rubyNames.map((rubyName) => ({
     package: "activesupport",
     tsFile: "inflector/inflections.ts",

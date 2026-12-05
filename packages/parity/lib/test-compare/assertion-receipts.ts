@@ -11,6 +11,7 @@
 import { actioncontroller } from "./assertion-receipts/actioncontroller.js";
 import { actiondispatch } from "./assertion-receipts/actiondispatch.js";
 import { actionview } from "./assertion-receipts/actionview.js";
+import { autolink } from "./assertion-receipts/autolink.js";
 import { didYouMean } from "./assertion-receipts/did-you-mean.js";
 import { erubi } from "./assertion-receipts/erubi.js";
 import { activejob } from "./assertion-receipts/activejob.js";
@@ -62,6 +63,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   actiondispatch,
   actionview,
   activejob,
+  autolink,
   activemodel,
   activerecord,
   activestorage,
