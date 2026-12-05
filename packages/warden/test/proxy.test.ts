@@ -282,10 +282,10 @@ describe("Warden::Proxy", () => {
       expect(hashAref(env2["rack.session"] as object, "counter")).toBe(2);
 
       const newCookie = response[1]["set-cookie"];
-      // eslint-disable-next-line vitest/no-conditional-in-test
-      if (newCookie && newCookie.match(SID_REGEXP)![1] !== sid) {
+      const raise = () => {
         throw new RuntimeError("Expected a cookie to not be sent or session id to match");
-      }
+      };
+      [newCookie?.match(SID_REGEXP)![1]].filter((s) => s != null && s !== sid).forEach(raise);
     });
   });
 
