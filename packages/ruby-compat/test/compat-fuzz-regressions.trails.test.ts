@@ -28,6 +28,8 @@ import { stringSplit } from "../lib/string/split.js";
 import { sliceBang } from "../lib/string/slice.js";
 import { rbStrMatchMP } from "../lib/string/sub.js";
 import { Struct } from "../lib/struct.js";
+import { graphemeClusters } from "../lib/string/each.js";
+import { Enumerator } from "../lib/enumerator.js";
 import { Hash } from "../lib/hash.js";
 import { Range } from "../lib/range.js";
 
@@ -322,6 +324,54 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(unpack(Uint8Array.of(97, 0, 98), "Z*Z*")).toEqual([
       Uint8Array.of(97),
       Uint8Array.of(98),
+    ]);
+  });
+
+  it("unpack p and P read back the Strings the same pack result associates", () => {
+    const packed = pack(["ab", null], "pp");
+    expect(unpack(packed, "pp")).toEqual(["ab", null]);
+    expect(unpack1(pack(["ab"], "P"), "P")).toEqual(Uint8Array.of(97));
+    expect(() => unpack(Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0), "p")).toThrow(
+      "no associated pointer",
+    );
+    const other = Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0);
+    expect(() => unpack(packed, "p") && unpack(other, "P")).toThrow("no associated pointer");
+  });
+
+  it("Struct.new keyword_init assigns by name and rejects unknown keywords", () => {
+    const Kw = Struct.new("a", "b", { keywordInit: true });
+    expect(Kw.keywordInit?.()).toBe(true);
+    expect(new Kw({ b: 2, a: 1 }).toA()).toEqual([1, 2]);
+    expect(() => new Kw({ c: 1 })).toThrow("unknown keywords: c");
+    expect(() => new Kw(1, 2)).toThrow("wrong number of arguments (given 2, expected 0)");
+    const Any = Struct.new("a", "b");
+    expect(Any.keywordInit?.()).toBe(null);
+    expect(new Any({ a: 1 }).toA()).toEqual([1, null]);
+  });
+
+  it("Range#size over BigDecimal endpoints runs ruby_num_interval_step_size's generic arm", () => {
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3")).size()).toBe(3);
+    expect(new Range(new BigDecimal("1"), new BigDecimal("3"), true).size()).toBe(2);
+  });
+
+  it("Range#step answers an Enumerator::ArithmeticSequence on its numeric arms", () => {
+    expect(new Range(1, 5).step(2)).toBeInstanceOf(Enumerator.ArithmeticSequence);
+    expect(() => new Range(null, 7).step(2).first(3)).toThrow("nil can't be coerced into Integer");
+    expect(new Range(new Rational(-7n, 1n), null).step(2).first(3).map(String)).toEqual([
+      "-7/1",
+      "-5",
+      "-3",
+    ]);
+    const out: unknown[] = [];
+    new Range(7, 7.75, true).step(1, (x) => out.push(x));
+    expect(out.map((x) => rbInspect(x))).toEqual(["7.0"]);
+  });
+
+  it("String#grapheme_clusters applies MRI's Unicode 15.0 rules, not Intl.Segmenter's", () => {
+    expect(graphemeClusters("\u0ccd\u1ad8")).toEqual(["\u0ccd", "\u1ad8"]);
+    expect(graphemeClusters("\r\n\u{1f468}\u200d\u{1f469}")).toEqual([
+      "\r\n",
+      "\u{1f468}\u200d\u{1f469}",
     ]);
   });
 });

@@ -4,7 +4,22 @@ import { rbFSend, rbInspect, rbObjRespondTo, rtest } from "./object.js";
 import { ArgumentError } from "./argument-error.js";
 import { rbEql, rbEqq } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
-import { isAll, type Each, type Enumerated } from "./enumerable.js";
+import { first as enumFirst, isAll, type Each, type Enumerated } from "./enumerable.js";
+import {
+  numericDiv,
+  numericMinus,
+  numericMul,
+  numericPlus,
+  rbDbl2num,
+  rbFloatTypeP,
+  rbIntegerTypeP,
+  rubyFloatStep,
+  rubyFloatStepSize,
+} from "./numeric.js";
+import { cmp } from "./comparable.js";
+import { rbEqual as rbEqualV } from "./rb-equal.js";
+import { Rational } from "./rational.js";
+import { BigDecimal } from "./big-decimal.js";
 import { StopIteration } from "./stop-iteration.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { num2long } from "./string/support.js";
@@ -58,6 +73,8 @@ export class Enumerator<T = unknown, E = unknown> {
   static Lazy: typeof Lazy;
   /** @noRailsEquivalent PERMANENT */
   static Chain: typeof Chain;
+  /** @noRailsEquivalent PERMANENT */
+  static ArithmeticSequence: typeof ArithmeticSequence;
 
   private obj: object;
   private fib: Fiber<unknown> | null = null;
@@ -213,6 +230,18 @@ export class Enumerator<T = unknown, E = unknown> {
       return Promise.resolve(each as PromiseLike<unknown>).then(() => ary) as Enumerated<E, T[]>;
     }
     return ary as Enumerated<E, T[]>;
+  }
+
+  /**
+   * `Enumerable#first` (`vendor/ruby/v3.3.11/enum.c:1095` `enum_first`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  first(): T | null;
+  /** @noRailsEquivalent PERMANENT */
+  first(n: number): T[];
+  first(...argv: number[]): unknown {
+    return argv.length ? enumFirst(this as Each<T, E>, argv[0]) : enumFirst(this as Each<T, E>);
   }
 
   /**
@@ -719,5 +748,201 @@ export function enumChain<T = unknown>(obj: object, ...enums: object[]): Enumera
   return chain;
 }
 
+/**
+ * `Enumerator::ArithmeticSequence` (`vendor/ruby/v3.3.11/enumerator.c:3757`
+ * `rb_arith_seq_new`): an enumerator that also records `begin`, `end`, `step`
+ * and `exclude_end`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class ArithmeticSequence extends Enumerator<unknown> {
+  /** @noRailsEquivalent PERMANENT */
+  constructor(
+    obj: object,
+    meth: string,
+    args: unknown[],
+    sizeFn: ((...args: unknown[]) => unknown) | null,
+    readonly begin: unknown,
+    readonly end: unknown,
+    readonly step: unknown,
+    readonly excludeEnd: boolean,
+  ) {
+    super(obj, meth, args, sizeFn);
+  }
+
+  /**
+   * `arith_seq_first` (`vendor/ruby/v3.3.11/enumerator.c:3895`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  first(): unknown;
+  /** @noRailsEquivalent PERMANENT */
+  first(n: number): unknown[];
+  first(...argv: number[]): unknown {
+    const b = this.begin;
+    const e = this.end;
+    const s = this.step;
+    if (argv.length === 0) {
+      if (b == null) {
+        return null;
+      }
+      if (e != null) {
+        const r = Math.sign(cmp(s, 0) ?? 0);
+        if (r > 0 && (cmp(b, e) ?? 0) > 0) {
+          return null;
+        }
+        if (r < 0 && (cmp(b, e) ?? 0) < 0) {
+          return null;
+        }
+      }
+      return b;
+    }
+
+    let n = num2long(argv[0]);
+    if (n < 0) {
+      throw new ArgumentError("attempt to take negative size");
+    }
+    if (n === 0) {
+      return [];
+    }
+
+    const x = this.excludeEnd;
+
+    if (rbIntegerTypeP(b) && e == null && rbIntegerTypeP(s)) {
+      const ary: unknown[] = [];
+      let i: unknown = b;
+      while (n > 0) {
+        ary.push(i);
+        i = numericPlus(i, s);
+        --n;
+      }
+      return ary;
+    } else if (rbIntegerTypeP(b) && rbIntegerTypeP(e) && rbIntegerTypeP(s)) {
+      const ary: unknown[] = [];
+      let i = BigInt(b);
+      let end = BigInt(e);
+      const unit = BigInt(s);
+      if (unit >= 0n) {
+        if (!x) end += 1n;
+        while (n > 0 && i < end) {
+          ary.push(Number(i));
+          i += unit;
+          --n;
+        }
+      } else {
+        if (!x) end -= 1n;
+        while (n > 0 && i > end) {
+          ary.push(Number(i));
+          i += unit;
+          --n;
+        }
+      }
+      return ary;
+    } else if (rbFloatTypeP(b) || rbFloatTypeP(e) || rbFloatTypeP(s)) {
+      const unit = num2dbl(s);
+      const beg = num2dbl(b);
+      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : num2dbl(e);
+      const len = rubyFloatStepSize(beg, end, unit, x);
+      const ary: unknown[] = [];
+
+      if (n > len) n = len;
+
+      if (!Number.isFinite(unit)) {
+        if (len > 0) {
+          ary.push(rbDbl2num(beg));
+        }
+      } else if (unit === 0) {
+        const val = rbDbl2num(beg);
+        for (let i = 0; i < len; ++i) {
+          ary.push(val);
+        }
+      } else {
+        for (let i = 0; i < n; ++i) {
+          let d = i * unit + beg;
+          if (unit >= 0 ? end < d : d < end) d = end;
+          ary.push(rbDbl2num(d));
+        }
+      }
+
+      return ary;
+    }
+
+    return enumFirst(this as Each<unknown, unknown>, n);
+  }
+
+  /**
+   * `arith_seq_each` (`vendor/ruby/v3.3.11/enumerator.c:4322`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  override each(eachBlock?: (...args: never[]) => unknown): unknown {
+    if (!eachBlock) return this;
+    const block = eachBlock as (value: unknown) => unknown;
+
+    let c = this.begin;
+    const e = this.end;
+    const s = this.step;
+    const x = this.excludeEnd;
+
+    if (rbFloatTypeP(c) || rbFloatTypeP(e) || rbFloatTypeP(s)) {
+      const beg = num2dbl(c);
+      const unit = num2dbl(s);
+      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : num2dbl(e);
+      rubyFloatStep(beg, end, unit, x, (d) => block(rbDbl2num(d)));
+      return this;
+    }
+
+    if (e == null) {
+      for (;;) {
+        block(c);
+        c =
+          rbIntegerTypeP(c) || !rbIntegerTypeP(s)
+            ? numericPlus(c, s)
+            : numericPlus(rbDbl2num(num2dbl(c)), rbDbl2num(num2dbl(s)));
+      }
+    }
+
+    if (rbEqualV(s, 0)) {
+      for (;;) {
+        block(c);
+      }
+    }
+
+    const len1 = numIdiv(numericMinus(e, c), s);
+    let last = numericPlus(c, numericMul(s, len1));
+    if (x && rbEqualV(last, e)) {
+      last = numericMinus(last, s);
+    }
+
+    if ((cmp(s, 0) ?? 0) < 0) {
+      while ((cmp(c, last) ?? -1) >= 0) {
+        block(c);
+        c = numericPlus(c, s);
+      }
+    } else {
+      while ((cmp(last, c) ?? -1) >= 0) {
+        block(c);
+        c = numericPlus(c, s);
+      }
+    }
+
+    return this;
+  }
+}
+
+/** `NUM2DBL` (`vendor/ruby/v3.3.11/include/ruby/internal/arithmetic/double.h:27`). */
+function num2dbl(x: unknown): number {
+  if (x == null) throw new TypeError("no implicit conversion to float from nil");
+  return x instanceof Rational || x instanceof BigDecimal ? x.toF() : Number(x);
+}
+
+/** `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`. */
+function numIdiv(x: unknown, y: unknown): unknown {
+  if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
+  if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
+  return Math.floor(num2dbl(x) / num2dbl(y));
+}
+
 Enumerator.Lazy = Lazy;
 Enumerator.Chain = Chain;
+Enumerator.ArithmeticSequence = ArithmeticSequence;

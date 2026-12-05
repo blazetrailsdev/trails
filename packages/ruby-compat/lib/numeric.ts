@@ -1,5 +1,7 @@
 import { warn } from "./kernel-warn.js";
 import { ArgumentError } from "./argument-error.js";
+import { BigDecimal } from "./big-decimal.js";
+import { cmp, rbCmpint } from "./comparable.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { NameError } from "./name-error.js";
@@ -296,6 +298,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
  * @noRailsEquivalent PERMANENT
  */
 export function numericMinus(x: unknown, y: unknown): unknown {
+  if (x instanceof BigDecimal) return x.minus(y);
   if (rbFloatTypeP(x)) {
     if (rbIntegerTypeP(y) || rbFloatTypeP(y)) return rbDbl2num(x.valueOf() - Number(y.valueOf()));
     if (y instanceof Rational) return rbDbl2num(x.valueOf() - y.toF());
@@ -743,6 +746,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
  * @noRailsEquivalent PERMANENT
  */
 export function numericPlus(x: unknown, y: unknown): unknown {
+  if (x instanceof BigDecimal) return x.plus(y);
   if (rbFloatTypeP(x)) {
     if (rbIntegerTypeP(y) || rbFloatTypeP(y)) return rbDbl2num(x.valueOf() + Number(y.valueOf()));
   } else if (x instanceof Rational) {
@@ -934,7 +938,12 @@ export function numStep(
   return from;
 }
 
-function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean): number {
+/**
+ * `ruby_float_step_size` (`vendor/ruby/v3.3.11/numeric.c:2720`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean): number {
   const epsilon = Number.EPSILON;
   let d: number;
   let n: number;
@@ -972,7 +981,12 @@ function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean
   return n + 1;
 }
 
-function rubyFloatStep(
+/**
+ * `ruby_float_step` (`vendor/ruby/v3.3.11/numeric.c:2767`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rubyFloatStep(
   beg: number,
   end: number,
   unit: number,
@@ -994,47 +1008,55 @@ function rubyFloatStep(
 }
 
 /**
- * `ruby_num_interval_step_size` (`vendor/ruby/v3.3.11/numeric.c:2798`) with a step of 1.
+ * `ruby_num_interval_step_size` (`vendor/ruby/v3.3.11/numeric.c:2798`).
  *
  * @noRailsEquivalent PERMANENT
  */
 export function rubyNumIntervalStepSize(
-  from: number | bigint | Rational,
-  to: number | bigint | Rational,
+  from: unknown,
+  to: unknown,
+  step: unknown,
   excl: boolean,
 ): number | bigint {
-  if (from instanceof Rational || to instanceof Rational) {
-    if (
-      (typeof from === "number" && !Number.isInteger(from)) ||
-      (typeof to === "number" && !Number.isInteger(to))
-    ) {
-      return rubyFloatStepSize(
-        from instanceof Rational ? from.toF() : Number(from),
-        to instanceof Rational ? to.toF() : Number(to),
-        1,
-        excl,
-      );
+  if (rbIntegerTypeP(from) && rbIntegerTypeP(to) && rbIntegerTypeP(step)) {
+    let diff = BigInt(step);
+    if (diff === 0n) {
+      return Infinity;
     }
-    const f = from instanceof Rational ? from : new Rational(from, 1);
-    const t = to instanceof Rational ? to : new Rational(to, 1);
-    if (f.cmp(t) > 0) return 0;
-    let result = BigInt(t.add(f.mul(-1)).div(1));
-    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1n;
-    const num = Number(result);
-    return Number.isSafeInteger(num) ? num : result;
-  }
-  if (
-    typeof from === "bigint" ||
-    typeof to === "bigint" ||
-    (Number.isInteger(from) && Number.isInteger(to))
-  ) {
     let delta = BigInt(to) - BigInt(from);
-    if (excl) delta--;
-    if (delta < 0n) return 0;
-    const n = delta + 1n;
+    if (diff < 0n) {
+      diff = -diff;
+      delta = -delta;
+    }
+    if (excl) {
+      delta--;
+    }
+    if (delta < 0n) {
+      return 0;
+    }
+    const n = delta / diff + 1n;
     return n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : n;
+  } else if (rbFloatTypeP(from) || rbFloatTypeP(to) || rbFloatTypeP(step)) {
+    const num2dbl = (x: unknown): number =>
+      x instanceof Rational || x instanceof BigDecimal ? x.toF() : Number(x);
+    return rubyFloatStepSize(num2dbl(from), num2dbl(to), num2dbl(step), excl);
+  } else {
+    let result: unknown;
+    let cmpSign = 1;
+    switch (rbCmpint(cmp(step, 0), step, 0)) {
+      case 0:
+        return Infinity;
+      case -1:
+        cmpSign = -1;
+        break;
+    }
+    if (Math.sign(cmp(from, to) ?? 0) === cmpSign) return 0;
+    result = (numericMinus(to, from) as { div(step: unknown): number | bigint }).div(step);
+    if (!excl || Math.sign(cmp(to, numericPlus(from, numericMul(result, step))) ?? 0) === cmpSign) {
+      result = numericPlus(result, 1);
+    }
+    return result as number | bigint;
   }
-  return rubyFloatStepSize(Number(from), Number(to), 1, excl);
 }
 
 /**

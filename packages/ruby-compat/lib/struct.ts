@@ -1,6 +1,7 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FrozenError } from "./frozen-error.js";
+import { Hash } from "./hash.js";
 import { rbInspect, rbObjClassname } from "./object.js";
 import { rbEql, rbEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
@@ -59,11 +60,63 @@ export function rstructGet(st: StructInstance, k: number): unknown {
  * @noRailsEquivalent PERMANENT
  */
 export function rbStructInitialize(self: StructInstance, values: unknown[]): void {
+  const klass = self.constructor as { keywordInit?(): boolean | null };
   const members = self.members();
-  if (members.length < values.length) throw new ArgumentError("struct size differs");
-  (self as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT] = members.map(
-    (_member, i) => values[i] ?? null,
-  );
+  const n = members.length;
+  const argc = values.length;
+  const ptr: unknown[] = new Array(n).fill(null);
+  (self as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT] = ptr;
+  if (argc === 0) return;
+
+  const arg0 = values[0];
+  const isHash = arg0 instanceof Hash;
+  const isKeywordGiven =
+    !isHash &&
+    typeof arg0 === "object" &&
+    arg0 !== null &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(arg0) as object | null);
+  let keywordInit = false;
+  switch (klass.keywordInit?.() ?? null) {
+    default:
+      if (argc > 1 || !(isHash || isKeywordGiven)) {
+        throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 0)`);
+      }
+      keywordInit = true;
+      break;
+    case false:
+      break;
+    case null:
+      if (argc > 1 || !(isHash || isKeywordGiven)) {
+        break;
+      }
+      keywordInit = isKeywordGiven;
+      break;
+  }
+  if (keywordInit) {
+    let unknownKeywords: string[] | null = null;
+    const pairs = isHash
+      ? [...(arg0 as Hash<unknown, unknown>).entries()]
+      : Object.entries(arg0 as object);
+    for (const [k, val] of pairs) {
+      const key = String(k);
+      const i = members.indexOf(key);
+      if (i < 0) {
+        (unknownKeywords ??= []).push(key);
+      } else {
+        ptr[i] = val;
+      }
+    }
+    if (unknownKeywords !== null) {
+      throw new ArgumentError(`unknown keywords: ${unknownKeywords.join(", ")}`);
+    }
+  } else {
+    if (n < argc) {
+      throw new ArgumentError("struct size differs");
+    }
+    for (let i = 0; i < argc; i++) {
+      ptr[i] = values[i];
+    }
+  }
 }
 
 /** `inspect_struct` (`vendor/ruby/v3.3.11/struct.c:952`). */
@@ -164,9 +217,35 @@ export const Struct = {
    * @noRailsEquivalent PERMANENT
    */
   new<M extends string, T extends Record<M, unknown> = Record<M, unknown>>(
-    ...memberNames: M[]
-  ): new (...values: unknown[]) => StructInstance & T {
+    ...args: M[] | [...M[], { keywordInit?: unknown }]
+  ): (new (...values: unknown[]) => StructInstance & T) & { keywordInit?(): boolean | null } {
+    let opt: { keywordInit?: unknown } | null = null;
+    const last = args.at(-1);
+    if (typeof last === "object" && last !== null) {
+      opt = last;
+      args = args.slice(0, -1) as M[];
+    }
+    const memberNames = args as M[];
+    let keywordInit: boolean | null = null;
+    if (opt !== null) {
+      if (opt.keywordInit === undefined) {
+        keywordInit = null;
+      } else if (opt.keywordInit !== null && opt.keywordInit !== false) {
+        keywordInit = true;
+      } else {
+        keywordInit = opt.keywordInit;
+      }
+    }
     const klass = class {
+      /**
+       * `rb_struct_s_keyword_init_p` (`vendor/ruby/v3.3.11/struct.c:345`).
+       *
+       * @noRailsEquivalent PERMANENT
+       */
+      static keywordInit(): boolean | null {
+        return keywordInit;
+      }
+
       [RSTRUCT]!: unknown[];
 
       /**
@@ -319,7 +398,9 @@ export const Struct = {
     });
     structClasses.add(klass.prototype);
     Object.defineProperty(klass, "name", { value: "" });
-    return klass as unknown as new (...values: unknown[]) => StructInstance & T;
+    return klass as unknown as (new (...values: unknown[]) => StructInstance & T) & {
+      keywordInit?(): boolean | null;
+    };
   },
 };
 
