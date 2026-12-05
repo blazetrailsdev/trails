@@ -201,6 +201,27 @@ export class Document extends Node {
   xpathDoctype(): XPathVisitor["doctype"] {
     return XPathVisitor.DoctypeConfig.HTML5;
   }
+
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-html4-document */
+  get metaEncoding(): string | null {
+    let meta: Node | null | undefined;
+    if ((meta = this.atXpath("//meta[@charset]"))) {
+      return meta.get("charset") ?? null;
+    } else if ((meta = this.metaContentType())) {
+      return /charset\s*=\s*([\w-]+)/i.exec(meta.get("content") ?? "")?.[1] ?? null;
+    }
+    return null;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE nokogiri-html4-document
+   */
+  private metaContentType(): Node | undefined {
+    return (this.xpath("//meta[@http-equiv and boolean(@content)]") as unknown as Node[]).find(
+      (node) => /^Content-Type$/i.test(node.get("http-equiv") ?? ""),
+    );
+  }
 }
 
 /**
