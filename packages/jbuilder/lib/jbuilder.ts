@@ -16,6 +16,7 @@ import { ArrayError, MergeError, NullError } from "./errors.js";
 import { KeyFormatter } from "./key-formatter.js";
 import { VERSION } from "./version.js";
 import "./constants.generated.js";
+import "./constants.excluded.generated.js";
 
 type Attributes = Record<string, unknown> | unknown[] | Blank | null;
 type Block = (...args: never[]) => unknown;
