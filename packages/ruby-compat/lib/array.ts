@@ -25,6 +25,7 @@ import {
 } from "./enumerable.js";
 import { rbBigNorm, rbPlus } from "./numeric.js";
 import { NoMethodError } from "./no-method-error.js";
+import { NotImplementedError } from "./not-implemented-error.js";
 import {
   conversionMismatch,
   isPlainHash,
@@ -47,6 +48,13 @@ const toofew = "too few arguments";
 const endstr = "sSiIlLqQjJ";
 
 /** `BIGENDIAN_P()` (`vendor/ruby/v3.3.11/pack.c:58-75`): the host byte order. */
+const FLT_MAX = 3.4028234663852886e38;
+
+function _stringValue(from: unknown): string | Uint8Array {
+  if (typeof from === "string" || from instanceof Uint8Array) return from;
+  throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into String`);
+}
+
 const BIGENDIAN_P = new Uint8Array(new Uint16Array([1]).buffer)[0] === 0;
 
 /** `uu_table` (`vendor/ruby/v3.3.11/pack.c:785`). */
@@ -104,27 +112,11 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
 }
 
 /**
- * `pack_pack` (`vendor/ruby/v3.3.11/pack.c:197`), narrowed to the `m` directive
- * (`pack.c:663-690`) — Base64, wrapped at `len` input bytes per line, or
- * strict with no line breaks at all when the count is an explicit `0`. `m0` is
- * what `Rack::Test::Session#basic_authorize` packs with
- * (`vendor/rack-test/v2.2.0/lib/rack/test.rb:199`) — and to `U` (`pack.c:645-660`),
- * one UTF-8 character per Integer, which `ActiveSupport::Multibyte::Chars`
- * packs codepoints with (`multibyte/chars.rb:136,144`) — and to the `C`, `E`,
- * `l<` and `@` directives `ActiveSupport::Cache::Coder` packs its header with
- * (`cache/coder.rb:44,77-82`), and the `L>` `MessagePack::Bigint` packs its
- * words with (`vendor/msgpack/v1.8.0/lib/msgpack/bigint.rb:8`), and the `q>` `MessagePack::Timestamp`
- * packs a timestamp96's seconds with (`vendor/msgpack/v1.8.0/lib/msgpack/timestamp.rb:65`), and the `v`
- * `Rack::Session::Encryptor` packs its padding length with (`vendor/rack-session/v2.1.1/lib/rack/session/encryptor.rb:173`): `C`, `l`,
- * `L`, `q`, `Q`, `S` (`pack.c:483-487`), `n`, `N` and `v` through `pack_integer` (`pack.c:477-551`), `E` (`pack.c:575-583`), `x` and `X`
- * (`pack.c:617-632`), `@` growing or shrinking to an absolute byte position
- * (`pack.c:634-639`), `a`, `A` and `Z` (`pack.c:312-347`), which chunky_png packs
- * its PNG chunks with, and to `u` (`pack.c:662-691`,
- * uuencoded, its String read as its UTF-8 bytes) and `M` (`pack.c:693-698`,
- * quoted-printable over `qpencode`), which the mail gem's
- * `UnixToUnix` and `QuotedPrintable` encode with. Every other directive is a
- * separate port, so each reaches `unknown_directive` (`pack.c:761`) here, and
- * of the modifiers only `<` / `>` (`pack.c:268-277`) are ported.
+ * `pack_pack` (`vendor/ruby/v3.3.11/pack.c:197`). Every directive of
+ * `pack.c:211-761` is ported; of the modifiers only `<` / `>`
+ * (`pack.c:268-277`) are, and `_` / `!` are not. A `p` / `P`
+ * pointer to a String has no JS address, so a non-nil String raises
+ * `NotImplementedError`; nil packs the null pointer.
  *
  * `C`, `E`, `l` and `@` answer bytes, one code unit per byte, as `m` does.
  *
@@ -275,7 +267,15 @@ export function pack(
       }
       continue;
     }
-    if (type === "A" || type === "a" || type === "Z" || type === "H") {
+    if (
+      type === "A" ||
+      type === "a" ||
+      type === "Z" ||
+      type === "B" ||
+      type === "b" ||
+      type === "H" ||
+      type === "h"
+    ) {
       const from = nextfrom();
       if (from != null && typeof from !== "string" && !(from instanceof Uint8Array)) {
         throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into String`);
@@ -288,7 +288,7 @@ export function pack(
             ).join("");
       const plen = ptr.length;
       if (star) len = plen;
-      if (type !== "H") {
+      if (type === "a" || type === "A" || type === "Z") {
         if (plen >= len) {
           res.push(ptr.slice(0, len));
           if (star && type === "Z") res.push("\0");
@@ -300,9 +300,55 @@ export function pack(
       }
       let byte = 0;
       let j = 0;
+      if (type === "b" || type === "B") {
+        if (len > plen) {
+          j = Math.trunc((len - plen + 1) / 2);
+          len = plen;
+        }
+        for (let i = 0; i++ < len; ) {
+          const c = ptr.charCodeAt(i - 1);
+          if (type === "b") {
+            if (c & 1) byte |= 128;
+            if (i & 7) byte >>= 1;
+            else {
+              res.push(String.fromCharCode(byte & 0xff));
+              byte = 0;
+            }
+          } else {
+            byte |= c & 1;
+            if (i & 7) byte <<= 1;
+            else {
+              res.push(String.fromCharCode(byte & 0xff));
+              byte = 0;
+            }
+          }
+        }
+        if (len & 7) {
+          if (type === "b") byte >>= 7 - (len & 7);
+          else byte <<= 7 - (len & 7);
+          res.push(String.fromCharCode(byte & 0xff));
+        }
+        res.push("\0".repeat(j));
+        continue;
+      }
       if (len > plen) {
         j = Math.trunc((len + 1) / 2) - Math.trunc((plen + 1) / 2);
         len = plen;
+      }
+      if (type === "h") {
+        for (let i = 0; i++ < len; ) {
+          const c = ptr.charCodeAt(i - 1);
+          if ((c | 32) >= 97 && (c | 32) <= 122) byte |= (((c & 15) + 9) & 15) << 4;
+          else byte |= (c & 15) << 4;
+          if (i & 1) byte >>= 4;
+          else {
+            res.push(String.fromCharCode(byte & 0xff));
+            byte = 0;
+          }
+        }
+        if (len & 1) res.push(String.fromCharCode(byte & 0xff));
+        res.push("\0".repeat(j));
+        continue;
       }
       for (let i = 0; i++ < len; ) {
         const c = ptr.charCodeAt(i - 1);
@@ -318,33 +364,22 @@ export function pack(
       res.push("\0".repeat(j));
       continue;
     }
-    if (
-      type === "C" ||
-      type === "n" ||
-      type === "N" ||
-      type === "l" ||
-      type === "L" ||
-      type === "q" ||
-      type === "Q" ||
-      type === "S" ||
-      type === "v"
-    ) {
+    if ("cCsSiIlLqQjJnNvV".includes(type)) {
       const integerSize =
-        type === "C"
+        type === "c" || type === "C"
           ? 1
-          : type === "v" || type === "S" || type === "n"
+          : "sSnv".includes(type)
             ? 2
-            : type === "q" || type === "Q"
+            : "qQjJ".includes(type)
               ? 8
               : 4;
-      const bigendianP =
-        type === "v"
+      const bigendianP = explicitEndian
+        ? explicitEndian === ">"
+        : type === "v" || type === "V"
           ? false
           : type === "n" || type === "N"
             ? true
-            : explicitEndian
-              ? explicitEndian === ">"
-              : BIGENDIAN_P;
+            : BIGENDIAN_P;
       while (len-- > 0) {
         const from = nextfrom();
         if (typeof from !== "number" && typeof from !== "bigint") {
@@ -361,15 +396,26 @@ export function pack(
       }
       continue;
     }
-    if (type === "E") {
+    if ("fFeEdDgG".includes(type)) {
+      const floatSize = "fFeg".includes(type) ? 4 : 8;
+      const littleP = "eE".includes(type) ? true : "gG".includes(type) ? false : !BIGENDIAN_P;
       while (len-- > 0) {
         const from = nextfrom();
         if (typeof from !== "number" && typeof from !== "bigint") {
           throw new TypeError(`can't convert ${rbBuiltinClassName(from)} into Float`);
         }
-        const tmp = new DataView(new ArrayBuffer(8));
-        tmp.setFloat64(0, Number(from), true);
-        for (let i = 0; i < 8; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
+        const d = Number(from);
+        const tmp = new DataView(new ArrayBuffer(floatSize));
+        if (floatSize === 4) {
+          tmp.setFloat32(
+            0,
+            Number.isNaN(d) ? NaN : d < -FLT_MAX ? -Infinity : d <= FLT_MAX ? d : Infinity,
+            littleP,
+          );
+        } else {
+          tmp.setFloat64(0, d, littleP);
+        }
+        for (let i = 0; i < floatSize; i++) res.push(String.fromCharCode(tmp.getUint8(i)));
       }
       continue;
     }
@@ -395,6 +441,42 @@ export function pack(
       const from = nextfrom() as string | Uint8Array;
       if (len <= 1) len = 72;
       qpencode(res, from instanceof Uint8Array ? from : b(String(from)), len);
+      continue;
+    }
+    if (type === "P" || type === "p") {
+      if (type === "P") {
+        if (idx >= ary.length) throw new ArgumentError(toofew);
+        const from = ary[idx];
+        if (from != null) {
+          const plen = _stringValue(from).length;
+          if (plen < len) {
+            throw new ArgumentError(`too short buffer for P(${plen} for ${len})`);
+          }
+        }
+        len = 1;
+      }
+      while (len-- > 0) {
+        const from = nextfrom();
+        if (from != null) {
+          _stringValue(from);
+          throw new NotImplementedError(`${type}() function is unimplemented on this machine`);
+        }
+        res.push("\0".repeat(8));
+      }
+      continue;
+    }
+    if (type === "w") {
+      while (len-- > 0) {
+        const from = nextfrom();
+        if (typeof from !== "number" && typeof from !== "bigint") {
+          throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into Integer`);
+        }
+        let v = BigInt(typeof from === "number" ? Math.trunc(from) : from);
+        if (v < 0n) throw new ArgumentError("can't compress negative numbers");
+        const buf: number[] = [Number(v & 0x7fn)];
+        for (v >>= 7n; v > 0n; v >>= 7n) buf.unshift(Number(v & 0x7fn) | 0x80);
+        res.push(String.fromCharCode(...buf));
+      }
       continue;
     }
     if (type !== "m" && type !== "u") unknownDirective("pack", type, fmt);
@@ -527,11 +609,10 @@ export function unpack1(
 /**
  * `String#unpack1` (`vendor/ruby/v3.3.11/pack.c:1621` `pack_unpack1`), which is
  * `pack_unpack_internal` (`pack.c:936`) in `UNPACK_1` mode: the first item
- * the format pushes, or nil when none does. Narrowed to the directives
- * {@link pack} answers bytes for — `C`, `l`, `L`, `q`, `Q`, `S` (`pack.c:1189`) and `v` through `unpack_integer`
- * (`pack.c:1177-1281`), `E` (`pack.c:1306-1315`), and `@` moving to an
- * absolute byte position (`pack.c:1531-1535`) — plus the `<` / `>` modifiers
- * (`pack.c:1014-1023`). Every other directive reaches `unknown_directive`.
+ * the format pushes, or nil when none does. Every directive of
+ * `pack.c:1045-1599` is ported, with the `<` / `>` modifiers
+ * (`pack.c:1014-1023`). A non-null `p` / `P` pointer raises
+ * `str_associated`'s "no associated pointer", as no JS String carries one.
  *
  * `str` is read as bytes, one code unit per byte, as {@link pack} writes them,
  * or as the bytes of a `Uint8Array`, the binary String seat.
@@ -666,9 +747,11 @@ function packUnpackInternal(
     }
 
     let len: number;
+    let star = false;
     if (p >= pend) {
       len = 1;
     } else if (fmt[p] === "*") {
+      star = true;
       len = send - s;
       p++;
     } else if (fmt[p] >= "0" && fmt[p] <= "9") {
@@ -679,28 +762,78 @@ function packUnpackInternal(
       len = type !== "@" ? 1 : 0;
     }
 
-    if (
-      type === "C" ||
-      type === "l" ||
-      type === "L" ||
-      type === "q" ||
-      type === "Q" ||
-      type === "S" ||
-      type === "N" ||
-      type === "v"
-    ) {
-      const signedP = type === "l" || type === "q";
+    if (type === "A") {
+      if (len > send - s) len = send - s;
+      const end = len;
+      let t = s + len - 1;
+      while (t >= s) {
+        if (ptr[t] !== 0x20 && ptr[t] !== 0) break;
+        t--;
+        len--;
+      }
+      ary.push(ptr.slice(s, s + len));
+      if (mode === UNPACK_1) return ary;
+      s += end;
+      continue;
+    }
+    if (type === "Z") {
+      let t = s;
+      if (len > send - s) len = send - s;
+      while (t < s + len && ptr[t]) t++;
+      ary.push(ptr.slice(s, t));
+      if (mode === UNPACK_1) return ary;
+      if (t < send) t++;
+      s = star ? t : s + len;
+      continue;
+    }
+    if (type === "a") {
+      if (len > send - s) len = send - s;
+      ary.push(ptr.slice(s, s + len));
+      if (mode === UNPACK_1) return ary;
+      s += len;
+      continue;
+    }
+    if (type === "b" || type === "B") {
+      if (fmt[p - 1] === "*" || len > (send - s) * 8) len = (send - s) * 8;
+      let bits = 0;
+      let bitstr = "";
+      for (let i = 0; i < len; i++) {
+        if (type === "b") {
+          if (i & 7) bits >>= 1;
+          else bits = ptr[s++];
+          bitstr += bits & 1 ? "1" : "0";
+        } else {
+          if (i & 7) bits <<= 1;
+          else bits = ptr[s++];
+          bitstr += bits & 128 ? "1" : "0";
+        }
+      }
+      ary.push(bitstr);
+      if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if ("cCsSiIlLqQjJnNvV".includes(type)) {
+      const signedP = "csilqj".includes(type);
       const integerSize =
-        type === "C" ? 1 : type === "v" || type === "S" ? 2 : type === "q" || type === "Q" ? 8 : 4;
-      const bigendianP =
-        type === "N"
+        type === "c" || type === "C"
+          ? 1
+          : "sSnv".includes(type)
+            ? 2
+            : "qQjJ".includes(type)
+              ? 8
+              : 4;
+      const bigendianP = explicitEndian
+        ? explicitEndian === ">"
+        : type === "N" || type === "n"
           ? true
-          : type === "v"
+          : type === "v" || type === "V"
             ? false
-            : explicitEndian
-              ? explicitEndian === ">"
-              : BIGENDIAN_P;
-      if (len > Math.floor((send - s) / integerSize)) len = Math.floor((send - s) / integerSize);
+            : BIGENDIAN_P;
+      let tmpLen = 0;
+      if (len > Math.floor((send - s) / integerSize)) {
+        if (!star) tmpLen = len - Math.floor((send - s) / integerSize);
+        len = Math.floor((send - s) / integerSize);
+      }
       while (len-- > 0) {
         let val = 0n;
         for (let i = 0; i < integerSize; i++) {
@@ -711,17 +844,24 @@ function packUnpackInternal(
         if (mode === UNPACK_1) return ary;
         s += integerSize;
       }
+      if (tmpLen > 0 && mode === UNPACK_ARRAY) ary.push(...new Array(tmpLen).fill(null));
       continue;
     }
-    if (type === "E") {
-      if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
-      while (len-- > 0) {
-        const tmp = new DataView(new ArrayBuffer(8));
-        for (let i = 0; i < 8; i++) tmp.setUint8(i, ptr[s + i]);
-        ary.push(tmp.getFloat64(0, true));
-        if (mode === UNPACK_1) return ary;
-        s += 8;
+    if ("fFeEdDgG".includes(type)) {
+      const floatSize = "fFeg".includes(type) ? 4 : 8;
+      const littleP = "eE".includes(type) ? true : "gG".includes(type) ? false : !BIGENDIAN_P;
+      let tmpLen = 0;
+      if (len > Math.floor((send - s) / floatSize)) {
+        if (!star) tmpLen = len - Math.floor((send - s) / floatSize);
+        len = Math.floor((send - s) / floatSize);
       }
+      while (len-- > 0) {
+        const tmp = new DataView(ptr.buffer, ptr.byteOffset + s, floatSize);
+        ary.push(floatSize === 4 ? tmp.getFloat32(0, littleP) : tmp.getFloat64(0, littleP));
+        if (mode === UNPACK_1) return ary;
+        s += floatSize;
+      }
+      if (tmpLen > 0 && mode === UNPACK_ARRAY) ary.push(...new Array(tmpLen).fill(null));
       continue;
     }
     if (type === "h") {
@@ -753,6 +893,16 @@ function packUnpackInternal(
     if (type === "@") {
       if (len > send) throw new ArgumentError("@ outside of string");
       s = len;
+      continue;
+    }
+    if (type === "X") {
+      if (len > s) throw new ArgumentError("X outside of string");
+      s -= len;
+      continue;
+    }
+    if (type === "x") {
+      if (len > send - s) throw new ArgumentError("x outside of string");
+      s += len;
       continue;
     }
     if (type === "U") {
@@ -830,6 +980,45 @@ function packUnpackInternal(
       ary.push(Uint8Array.from([...buf, ...ptr.subarray(ss, send)]));
       s = send;
       if (mode === UNPACK_1) return ary;
+      continue;
+    }
+    if (type === "P") {
+      if (8 <= send - s) {
+        const t = ptr.subarray(s, s + 8).some((c) => c !== 0);
+        s += 8;
+        if (t) throw new ArgumentError("no associated pointer");
+        ary.push(null);
+        if (mode === UNPACK_1) return ary;
+      }
+      continue;
+    }
+    if (type === "p") {
+      if (len > Math.floor((send - s) / 8)) len = Math.floor((send - s) / 8);
+      while (len-- > 0) {
+        if (send - s < 8) break;
+        const t = ptr.subarray(s, s + 8).some((c) => c !== 0);
+        s += 8;
+        if (t) throw new ArgumentError("no associated pointer");
+        ary.push(null);
+        if (mode === UNPACK_1) return ary;
+      }
+      continue;
+    }
+    if (type === "w") {
+      let s0 = s;
+      while (len > 0 && s < send) {
+        if (ptr[s] & 0x80) {
+          s++;
+        } else {
+          s++;
+          let v = 0n;
+          for (let i = s0; i < s; i++) v = (v << 7n) | BigInt(ptr[i] & 0x7f);
+          ary.push(rbBigNorm(v));
+          if (mode === UNPACK_1) return ary;
+          len--;
+          s0 = s;
+        }
+      }
       continue;
     }
     unknownDirective("unpack", type, fmt);
