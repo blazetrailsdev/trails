@@ -3,8 +3,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  # release-tag.yml dispatches this on the tag it pushed: a tag pushed with
-  # GITHUB_TOKEN fires no `push` workflow, but a dispatch does.
   workflow_dispatch:
   pull_request:
     paths:

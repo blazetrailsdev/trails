@@ -1,9 +1,5 @@
 name: Release tag
 
-# A merged `chore(release): v<version>` PR changes packages/trails/package.json's
-# version. Tag that commit `v<version>` and dispatch release.yml on the tag, so
-# publishing needs no hand-pushed tag. A version that already has its tag is
-# left alone, so a re-run does nothing.
 on:
   push:
     branches: [main]
