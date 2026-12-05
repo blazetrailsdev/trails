@@ -3481,7 +3481,40 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("z");
   });
 
-  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+  it("keeps a class's own method over a later reopened accessor", () => {
+    const mod = reopened();
+    class Klass {
+      title(): string {
+        return "own";
+      }
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect(new Klass().title()).toBe("own");
+  });
+
+  it("keeps a class's own accessor over a later reopened method", () => {
+    const mod = reopened();
+    class Klass {
+      get title(): string {
+        return "own";
+      }
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", () => "mod");
+    expect(new Klass().title).toBe("own");
+  });
+
+  it("keeps a class's non-configurable own getter over a later reopened accessor", () => {
+    const mod = reopened();
+    class Klass {}
+    Object.defineProperty(Klass.prototype, "title", { get: () => "own", configurable: false });
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect((new Klass() as { title?: unknown }).title).toBe("own");
+  });
+
+  it("decides each accessor half by include order", () => {
     const a = reopened();
     const c = reopened();
     const b = reopened();
@@ -3504,6 +3537,7 @@ describe("include() of a reopenable module", () => {
     const k = new Klass() as Klass & { title: unknown };
     k.title = "x";
     expect(k.written).toBe("c x");
+    expect(k.title).toBeNull();
   });
 
   it("writes attr_reader and attr_writer through to an existing includer", () => {

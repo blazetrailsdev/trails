@@ -39,7 +39,8 @@ LIB_EXTRA_PATHS_JSON=$(pnpm --silent vendor:fetch --print-lib-extra-paths |
     'with_entries(select(.key as $k | $keys | index($k)))')
 TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths | jq -c "$only")
 LOCKFILE_PATH="$PWD/vendor/sources.lock.json"
-export LIB_PATHS_JSON LIB_ENTRY_FILES_JSON LIB_EXTRA_PATHS_JSON TEST_PATHS_JSON LOCKFILE_PATH
+PARITY_CONFIG_PATH="$PWD/parity.config.ts"
+export LIB_PATHS_JSON LIB_ENTRY_FILES_JSON LIB_EXTRA_PATHS_JSON TEST_PATHS_JSON LOCKFILE_PATH PARITY_CONFIG_PATH
 
 api='pnpm exec tsx packages/parity/lib/api-compare'
 tests='pnpm exec tsx packages/parity/lib/test-compare'

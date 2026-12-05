@@ -171,6 +171,7 @@ const KERNEL_CONVERSION_METHODS = new Set([
  */
 function normalizeRef(rawName: string): string {
   if (rawName === "new") return "constructor";
+  if (rawName === "Module.constructor") return rawName;
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;
@@ -220,6 +221,7 @@ function refKeysEqual(rubyKey: string, tsKey: string): boolean {
   if (rubyKey === tsKey) return true;
   const rubyName = rubyKey.slice("ref:".length);
   const tsName = tsKey.slice("ref:".length);
+  if (rubyName === "Module.constructor") return tsName === "constructor";
   if (RECEIVER_DROPPING_CONVERSIONS.has(rubyName)) return IDENTIFIER_STRING.test(tsName);
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
