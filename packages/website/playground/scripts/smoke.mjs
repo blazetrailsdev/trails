@@ -478,11 +478,7 @@ try {
   await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
-  if (engine === "webkit") {
-    console.log(
-      "skipped on webkit: the Action Cable step (playground-webkit-hangs-restarting-action-cable-app)",
-    );
-  } else {
+  {
     await page.locator("#generate").click();
     await dialog.locator("[name=search]").fill("scaffold");
     await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
