@@ -10,7 +10,7 @@ import "./constants.generated.js";
 export { NotAuthenticated, testModeBang } from "./warden.js";
 export { WardenHelpers } from "./test/warden-helpers.js";
 export { Helpers } from "./test/helpers.js";
-export { Mock, Session } from "./test/mock.js";
+export { Mock, Session as MockSession } from "./test/mock.js";
 export { Proxy, UserNotSet } from "./proxy.js";
 export { Errors } from "./errors.js";
 export { Manager } from "./manager.js";

@@ -88,7 +88,7 @@ describe("Warden::Proxy", () => {
     it("should raise error on missing strategies", async () => {
       const app = (env: Env) => (env["warden"] as Proxy).authenticate("unknown");
       const result = setupRack(app).call(env);
-      await expect(result).rejects.toThrow("Invalid strategy unknown");
+      await expect(result).rejects.toThrowError(new RuntimeError("Invalid strategy unknown"));
     });
 
     it("should raise error if the strategy failed", async () => {

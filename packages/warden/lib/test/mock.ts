@@ -32,8 +32,6 @@ export class Session {
 }
 
 export const Mock = {
-  Session,
-
   async warden(this: MockHost): Promise<Proxy> {
     return (this._warden ??= (await this.env())["warden"] as Proxy);
   },
@@ -69,6 +67,8 @@ export const Mock = {
       });
     })());
   },
+
+  Session,
 };
 
 Object.defineProperty(Mock, included, {

@@ -4,12 +4,13 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Manager } from "./manager.js";
 import { Warden } from "./namespaces.js";
 import type { Proxy } from "./proxy.js";
+import { WardenHelpers } from "./test/warden-helpers.js";
 
 export class NotAuthenticated extends StandardError {}
 
 export function testModeBang(): boolean {
-  if (!rbObjIsKindOf(Warden, Warden.Test.WardenHelpers!)) {
-    extend(Warden, Warden.Test.WardenHelpers!);
+  if (!rbObjIsKindOf(Warden, WardenHelpers)) {
+    extend(Warden, WardenHelpers);
     Manager.onRequest((proxy: Proxy) => {
       if (!proxy.isAssetRequest()) {
         let blk;
