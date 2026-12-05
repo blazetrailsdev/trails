@@ -8,6 +8,7 @@ const DEFAULT_STUB = [
   "export interface ConstantTable {}",
   "export declare function hashAref(hash: object, key: unknown): unknown;",
   "export declare function keys(hash: object): string[];",
+  "export declare function block<F extends (...args: any[]) => unknown>(fn: F): F;",
 ].join("\n");
 
 export interface DiagnoseOptions {

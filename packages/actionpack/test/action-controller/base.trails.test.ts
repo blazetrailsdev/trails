@@ -359,7 +359,7 @@ describe("ActionController::ConditionalGet (conditional_get.rb:137-155,290-303)"
     const updatedAt = new Date(Date.UTC(2024, 0, 2, 3, 4, 5));
     const relation = {
       cacheKey: "posts/query-1",
-      maximum: async (attribute: string) => (attribute === "updatedAt" ? updatedAt : null),
+      maximum: async (attribute: string) => (attribute === "updated_at" ? updatedAt : null),
     };
     class RelationController extends Base {
       async index() {

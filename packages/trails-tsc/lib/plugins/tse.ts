@@ -3,6 +3,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
   awaitFlowReads,
   emitSteps,
+  BLOCK_MARK,
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
@@ -148,13 +149,18 @@ function emitNode(
   }
 }
 
-function buildPreamble(needsNoExtraKeys: boolean, withTopLevel: boolean): string {
+function buildPreamble(
+  needsNoExtraKeys: boolean,
+  withTopLevel: boolean,
+  withBlock: boolean,
+): string {
   const actionviewImports = needsNoExtraKeys
     ? "TemplateRegistry, TemplateLocals, NoExtraKeys"
     : "TemplateRegistry, TemplateLocals";
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
+    ...(withBlock ? [`import { block as ${BLOCK_MARK} } from "@blazetrails/ruby-compat";`] : []),
     ...(withTopLevel
       ? [
           'import { TopLevel } from "@blazetrails/actionview";',
@@ -247,7 +253,13 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   const emitted = emitNodes(ast.nodes, scope?.escapeIgnore === true);
   const body = emitted.map(([code]) => code);
 
-  const header: string[] = [buildPreamble(needsNoExtraKeys, scope !== undefined)];
+  const header: string[] = [
+    buildPreamble(
+      needsNoExtraKeys,
+      scope !== undefined,
+      ast.nodes.some((node) => node.kind === "blockExpr"),
+    ),
+  ];
   if (scope !== undefined) {
     header.push(...scopeTypes(scope, ast.localsSignature !== null || scope.resolved === true));
   }
@@ -266,7 +278,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
-    const declared = new Set(locals.map((l) => l.name));
+    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK]);
     const scopes = ast.localsSignature === null ? "[locals, this, TopLevel]" : "[this, TopLevel]";
     header.push(...scopeLines(body, declared, scopes, (key) => `Scope<${key}>`, header));
   }
