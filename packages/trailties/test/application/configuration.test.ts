@@ -3886,8 +3886,10 @@ ${POSTS_ROUTES}
   it("adds a time zone aware type if using PostgreSQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
@@ -3902,8 +3904,10 @@ ${POSTS_ROUTES}
   it("doesn't add a time zone aware type if using MySQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "mysql2" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
@@ -3918,8 +3922,10 @@ ${POSTS_ROUTES}
   it("can opt out of extra time zone aware types if using PostgreSQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
