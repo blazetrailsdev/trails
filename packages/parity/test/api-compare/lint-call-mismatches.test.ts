@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
@@ -99,12 +100,12 @@ describe("split baseline across package register directories", () => {
       entry("activerecord-test-support", "connection.ts", "connect", "establish"),
       entry("activerecord", "model.ts", "save", "run"),
     ];
-    await writeSplitBaseline(entries, dirs, root);
+    await writeSplitBaseline(entries, dirs, root, parityConfig);
     const [actionpack, activerecord] = dirs;
     await fs.access(path.join(actionpack, "actiondispatch/http/param-builder.json"));
     await fs.access(path.join(activerecord, "activerecord-test-support/connection.json"));
     await fs.access(path.join(activerecord, "activerecord/model.json"));
-    expect(new Set((await loadSplitBaseline(dirs, root)).map(keyOf))).toEqual(
+    expect(new Set((await loadSplitBaseline(dirs, root, parityConfig)).map(keyOf))).toEqual(
       new Set(entries.map(keyOf)),
     );
   });
@@ -117,17 +118,30 @@ describe("split baseline across package register directories", () => {
       ],
       dirs,
       root,
+      parityConfig,
     );
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dirs, root);
+    await writeSplitBaseline(
+      [entry("activerecord", "model.ts", "save", "run")],
+      dirs,
+      root,
+      parityConfig,
+    );
     expect(await fs.readdir(dirs[0])).toEqual([]);
-    expect(await loadSplitBaseline(dirs, root)).toEqual([
+    expect(await loadSplitBaseline(dirs, root, parityConfig)).toEqual([
       entry("activerecord", "model.ts", "save", "run"),
     ]);
   });
 
   it("refuses a shard outside its package's directory", async () => {
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dirs[0]], root);
-    await expect(loadSplitBaseline(dirs, root)).rejects.toThrow(/outside its package's register/);
+    await writeSplitBaseline(
+      [entry("activerecord", "model.ts", "save", "run")],
+      [dirs[0]],
+      root,
+      parityConfig,
+    );
+    await expect(loadSplitBaseline(dirs, root, parityConfig)).rejects.toThrow(
+      /outside its package's register/,
+    );
   });
 });
 

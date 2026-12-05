@@ -245,6 +245,12 @@ async function readJson<T>(file: string): Promise<T> {
 // Concatenate every per-file baseline array under `dir` into one merged,
 // deterministically-sorted list. Duplicate-key and partial-scope guards then
 // run across the merged set exactly as they did against the monolith.
+export async function loadSplitBaseline(dirs: readonly string[]): Promise<ExcludeEntry[]>;
+export async function loadSplitBaseline(
+  dirs: readonly string[],
+  root: string,
+  config: ParityConfig,
+): Promise<ExcludeEntry[]>;
 export async function loadSplitBaseline(
   dirs: readonly string[],
   root: string = ROOT_DIR,
@@ -280,6 +286,16 @@ export async function loadForeignRows(): Promise<ExcludeEntry[]> {
 // file whose entries all converged to zero (never leaving a `[]`), then prunes
 // parent directories emptied by those deletions. A post-reseed git diff
 // therefore reflects only real baseline changes.
+export async function writeSplitBaseline(
+  entries: ExcludeEntry[],
+  dirs: readonly string[],
+): Promise<void>;
+export async function writeSplitBaseline(
+  entries: ExcludeEntry[],
+  dirs: readonly string[],
+  root: string,
+  config: ParityConfig,
+): Promise<void>;
 export async function writeSplitBaseline(
   entries: ExcludeEntry[],
   dirs: readonly string[],

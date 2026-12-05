@@ -112,14 +112,15 @@ export function normalizeLiteral(
       // the identical value, so distinguishing them only manufactures noise.
       return `num:${Number(String(lit.value).replace(/_/g, ""))}`;
     case "string":
-    case "symbol":
-      return `str:${canonString(String(lit.value ?? ""))
-        .replace(
-          /(?<![A-Za-z])(?:rails|Rails|RAILS)(?![A-Za-z])/g,
-          (tok) => conventions.tables.tokenRenames[tok],
-        )
+    case "symbol": {
+      const renames = conventions.tables.tokenRenames;
+      const text = canonString(String(lit.value ?? ""));
+      if (!Object.hasOwn(renames, "rails")) return `str:${text}`;
+      return `str:${text
+        .replace(/(?<![A-Za-z])(?:rails|Rails|RAILS)(?![A-Za-z])/g, (tok) => renames[tok] ?? tok)
         .replace(/\.railsrc\b/g, ".trailsrc")
         .replace("Ruby on Trails", "Trails")}`;
+    }
     case "bool":
       return `bool:${lit.value}`;
     case "nil":

@@ -204,7 +204,7 @@ import { isStdlibMixinGap, stdlibMixinRows } from "./stdlib-mixin-surface.js";
 
 // `super` is captured by both extractors (extract-ruby-api.rb records
 // super/zsuper; extract-ts-api.ts records a bare super(...) callee) and
-// significantMissingCalls(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, conventions) has a dedicated, asymmetry-aware branch for it, but
+// significantMissingCalls() has a dedicated, asymmetry-aware branch for it, but
 // it is deliberately NOT significant. Rails mixes modules with `include` (Ruby's
 // super walks the ancestor chain into the included module), but trails ports
 // modules as `this`-typed functions assigned to the class (see CLAUDE.md

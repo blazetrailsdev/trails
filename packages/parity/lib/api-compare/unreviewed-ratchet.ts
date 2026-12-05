@@ -220,6 +220,12 @@ export function parseMark(text: string): number {
  * the last seeded reason is reviewed, and an empty tree cannot survive a clone
  * anyway (git does not track empty directories).
  */
+export async function loadMarks(dirs: readonly string[]): Promise<MarkSet>;
+export async function loadMarks(
+  dirs: readonly string[],
+  root: string,
+  config: ParityConfig,
+): Promise<MarkSet>;
 export async function loadMarks(
   dirs: readonly string[],
   root: string = ROOT_DIR,
@@ -302,6 +308,13 @@ export function tightenMarks(counts: MarkSet, marks: MarkSet, only?: string[]): 
  * and a negative one would fail {@link parseMark} on the next read — so its
  * file falls to the deletion pass instead.
  */
+export async function writeMarks(dirs: readonly string[], marks: MarkSet): Promise<void>;
+export async function writeMarks(
+  dirs: readonly string[],
+  marks: MarkSet,
+  root: string,
+  config: ParityConfig,
+): Promise<void>;
 export async function writeMarks(
   dirs: readonly string[],
   marks: MarkSet,

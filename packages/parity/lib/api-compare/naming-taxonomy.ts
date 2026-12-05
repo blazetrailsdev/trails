@@ -233,9 +233,14 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
  * leaving a `?`/`!` one alone, so a snake_case-only lookup silently never fires
  * for the multi-word keys — `object_id`, `to_f`, `to_i`, `to_s`.
  */
-const NO_JS_EQUIVALENT_BY_CAMEL = new Map(
-  Object.entries(NO_JS_EQUIVALENT).map(([rubyRef, tsRefs]) => [snakeToCamel(rubyRef), tsRefs]),
-);
+function noJsEquivalentByCamel(conventions: Conventions): Map<string, string[]> {
+  return new Map(
+    Object.entries(NO_JS_EQUIVALENT).map(([rubyRef, tsRefs]) => [
+      snakeToCamel(rubyRef, conventions),
+      tsRefs,
+    ]),
+  );
+}
 
 /**
  * {@link RUBY_COMPAT_EXPORTS} keyed by the bare method name as the recorder
@@ -244,12 +249,14 @@ const NO_JS_EQUIVALENT_BY_CAMEL = new Map(
  * implausible as the port of any other method of that bare name) is what makes
  * dropping the receiver safe here.
  */
-const RUBY_COMPAT_EXPORT_BY_REF = new Map(
-  [...RUBY_COMPAT_EXPORTS].map(([mri, tsExport]) => {
-    const name = snakeToCamel(mri.split(/[#.]/)[1]);
-    return [name.charAt(0).toLowerCase() + name.slice(1), tsExport];
-  }),
-);
+function rubyCompatExportByRef(conventions: Conventions): Map<string, string> {
+  return new Map(
+    [...RUBY_COMPAT_EXPORTS].map(([mri, tsExport]) => {
+      const name = snakeToCamel(mri.split(/[#.]/)[1], conventions);
+      return [name.charAt(0).toLowerCase() + name.slice(1), tsExport];
+    }),
+  );
+}
 
 /**
  * Ruby call chains ONE ruby-compat export stands for, keyed by the chain's
@@ -398,9 +405,9 @@ export function classifyPair(
   if (IVAR_REFLECTION_ACCESSORS.has(rubyRef)) return "ivar-reflection";
   const noJsEquivalent = Object.hasOwn(NO_JS_EQUIVALENT, rubyRef)
     ? NO_JS_EQUIVALENT[rubyRef]
-    : NO_JS_EQUIVALENT_BY_CAMEL.get(rubyRef);
+    : noJsEquivalentByCamel(conventions).get(rubyRef);
   if (noJsEquivalent?.includes(tsRef)) return "no-js-equivalent";
-  const rubyCompatExport = RUBY_COMPAT_EXPORT_BY_REF.get(rubyRef);
+  const rubyCompatExport = rubyCompatExportByRef(conventions).get(rubyRef);
   if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport, conventions) === tsRef) {
     return "no-js-equivalent";
   }
