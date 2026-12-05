@@ -3,12 +3,12 @@ import { readFile, readdir } from "node:fs/promises";
 const out = process.argv[2];
 const env = (k, d) => (process.env[k] === undefined ? d : Number(process.env[k]));
 const METRICS = {
-  cpu_us_per_req: { fail: env("MAX_CPU_PCT", 4) },
+  cpu_us_per_req: { fail: env("MAX_CPU_PCT", 1.5) },
   alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", 3) },
-  p95_ms: { warn: env("WARN_P95_PCT", 25) },
-  p99_ms: { warn: env("WARN_P99_PCT", 25) },
-  peak_rss_bytes: { warn: env("WARN_RSS_PCT", 10) },
-  rss_anon_bytes: { warn: env("WARN_RSS_PCT", 10) },
+  p95_ms: { warn: env("WARN_P95_PCT", 15) },
+  p99_ms: { warn: env("WARN_P99_PCT", 15) },
+  peak_rss_bytes: { warn: env("WARN_RSS_PCT", 5) },
+  rss_anon_bytes: { warn: env("WARN_RSS_PCT", 5) },
   req_per_s: {},
 };
 
