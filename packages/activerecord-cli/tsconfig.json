@@ -25,6 +25,9 @@
     },
     {
       "path": "../tsc-core"
+    },
+    {
+      "path": "../tse-compiler"
     }
   ]
 }

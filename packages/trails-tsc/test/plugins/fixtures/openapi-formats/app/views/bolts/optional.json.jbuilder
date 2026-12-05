@@ -1,0 +1,1 @@
+json.mergeBang(this.optional);

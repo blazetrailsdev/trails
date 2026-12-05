@@ -723,7 +723,8 @@ function jbuilderShape(
       } else if (name === "mergeBang") {
         const [object] = args;
         if (object === undefined || args.length !== 1) return false;
-        const type = checker.getNonNullableType(checker.getTypeAtLocation(object));
+        const type = checker.getTypeAtLocation(object);
+        if (checker.getNonNullableType(type) !== type) return false;
         if (checker.isArrayType(type)) {
           if (members.size > 0) return false;
           members.set("", {
@@ -738,14 +739,27 @@ function jbuilderShape(
         if (
           !(type.flags & ts.TypeFlags.Object) ||
           type.getCallSignatures().length > 0 ||
+          type.getConstructSignatures().length > 0 ||
+          checker.isTupleType(type) ||
+          checker.getIndexInfosOfType(type).length > 0 ||
           declarations.some((d) => ts.isClassLike(d))
         ) {
           return false;
         }
+        const merged = new Map<string, Shape>();
         for (const prop of type.getProperties()) {
+          const value = checker.getTypeOfSymbol(prop);
           const key = builder.deepFormatKeys ? _key(prop.name) : prop.name;
-          members.set(key, _formatKeys({ type: checker.getTypeOfSymbol(prop), node: object }));
+          if (
+            prop.flags & (ts.SymbolFlags.Optional | ts.SymbolFlags.Method) ||
+            value.getCallSignatures().length > 0 ||
+            members.has(key)
+          ) {
+            return false;
+          }
+          merged.set(key, _formatKeys({ type: value, node: object }));
         }
+        for (const [key, member] of merged) members.set(key, member);
         continue;
       } else if (name.endsWith("Bang") || name === "call") {
         return false;

@@ -25,6 +25,9 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.resources("bolts", { only: ["index", "show"] });
     this.get("bolts/raw", { to: "bolts#raw" });
     this.get("bolts/plain", { to: "bolts#plain" });
+    for (const action of ["indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+      this.get(`bolts/${action}`, { to: `bolts#${action}` });
+    }
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -52,7 +55,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   afterAll(() => Template.unregisterTemplateHandler("jbuilder"));
 
   it("splits a respond_to block's format arms and documents jbuilder renders", async () => {
-    const { document } = await generate();
+    const { document, warnings } = await generate();
     const paths = document.paths as Paths;
     const create = paths["/gizmos"].post.responses;
     expect(Object.keys(create).sort()).toEqual(["201", "302"]);
@@ -101,7 +104,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("finds a jbuilder template only an inherited controller prefix supplies", async () => {
-    const { document } = await generate();
+    const { document, warnings } = await generate();
     const paths = document.paths as Paths;
     expect(paths["/widgets/{id}"].get.responses["200"]).toEqual({
       description: "200",
@@ -118,7 +121,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("applies a literal key_format! to jbuilder keys", async () => {
-    const { document } = await generate();
+    const { document, warnings } = await generate();
     const paths = document.paths as Paths;
     expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
       description: "200",
@@ -179,7 +182,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("applies a literal deep_format_keys! to jbuilder hash values", async () => {
-    const { document } = await generate();
+    const { document, warnings } = await generate();
     const paths = document.paths as Paths;
     const settings = (some: string, inner: string, deep: string) => ({
       type: "object",
@@ -350,6 +353,8 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
         required: ["boltLength"],
       },
     });
-    expect(schema("/bolts/raw")).toBeUndefined();
+    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+      expect(schema(`/bolts/${action}`)).toBeUndefined();
+    }
   });
 });
