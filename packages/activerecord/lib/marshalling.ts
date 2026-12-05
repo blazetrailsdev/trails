@@ -9,7 +9,6 @@ import {
   rbModRemoveMethod,
   rbObjSingletonClass,
 } from "@blazetrails/ruby-compat/object";
-import { reopenable } from "@blazetrails/ruby-compat/include";
 import { AssociationNotFoundError } from "./associations/errors.js";
 import { ActiveRecord } from "./namespaces.js";
 import * as Marshalling from "./marshalling.js";
@@ -117,11 +116,6 @@ export const Methods = {
     }
   },
 };
-
-Object.defineProperty(Methods, reopenable, {
-  /** @noRailsEquivalent PERMANENT */
-  value: true,
-});
 
 declare module "./base.js" {
   interface Base {

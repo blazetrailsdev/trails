@@ -15,6 +15,7 @@ export class StringScanner {
   #str: string;
   #curr = 0;
   #pos = 0;
+  #unaligned = false;
 
   /**
    * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:233` `strscan_initialize`.
@@ -44,6 +45,7 @@ export class StringScanner {
     this.#str = str;
     this.#curr = 0;
     this.#pos = 0;
+    this.#unaligned = false;
     REGS.set(this, null);
   }
 
@@ -55,6 +57,7 @@ export class StringScanner {
   reset(): this {
     this.#curr = 0;
     this.#pos = 0;
+    this.#unaligned = false;
     REGS.set(this, null);
     return this;
   }
@@ -73,8 +76,8 @@ export class StringScanner {
    * a byte offset, stored as given. A JS string has no position inside a
    * character, so a scan resumes at the next character boundary.
    *
-   * @noRailsEquivalent PERMANENT
    * @inventedArm loop — PERMANENT
+   * @noRailsEquivalent PERMANENT
    */
   set pos(v: number) {
     const len = rbStrBytesize(this.#str);
@@ -91,6 +94,14 @@ export class StringScanner {
     }
     this.#curr = curr;
     this.#pos = i;
+    this.#unaligned = bytes !== i;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  #realign(): void {
+    if (!this.#unaligned) return;
+    this.#pos = rbStrBytesize(this.#str.slice(0, this.#curr));
+    this.#unaligned = false;
   }
 
   /**
@@ -123,6 +134,7 @@ export class StringScanner {
     const m = re.exec(this.#str.slice(this.#curr));
     REGS.set(this, m);
     if (m === null) return null;
+    this.#realign();
     PREV.set(this, [this.#curr, this.#pos]);
     this.#curr += m[0].length;
     this.#pos += rbStrBytesize(m[0]);
@@ -173,6 +185,7 @@ export class StringScanner {
     const m = re.exec(rest);
     REGS.set(this, m);
     if (m === null) return null;
+    this.#realign();
     const prev = this.#curr;
     PREV.set(this, [prev, this.#pos]);
     this.#curr += m.index + m[0].length;
@@ -265,6 +278,7 @@ export class StringScanner {
   terminate(): this {
     this.#curr = this.#str.length;
     this.#pos = rbStrBytesize(this.#str);
+    this.#unaligned = false;
     REGS.set(this, null);
     return this;
   }
