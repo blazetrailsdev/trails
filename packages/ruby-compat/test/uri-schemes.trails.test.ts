@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NoMethodError } from "../lib/no-method-error.js";
 import {
   FTP,
   File,
@@ -272,7 +273,9 @@ describe("URI scheme classes (trails)", () => {
 
   it("FTP#merge raises when the other URI has no typecode", () => {
     expect(() => URI.parse("ftp://x/y").merge(URI.parse("ftp://z/w"))).not.toThrow();
-    expect(() => URI.parse("ftp://x/y").merge("/w")).toThrow();
+    const merge = () => URI.parse("ftp://x/y").merge("/w");
+    expect(merge).toThrow(NoMethodError);
+    expect(merge).toThrow("undefined method 'typecode' for an instance of String");
   });
 
   it("set_port reads a bignum port with to_i", () => {

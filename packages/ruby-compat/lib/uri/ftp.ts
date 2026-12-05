@@ -1,6 +1,6 @@
 import { classpaths } from "../classpath.js";
 import { NoMethodError } from "../no-method-error.js";
-import { rbInspect } from "../object.js";
+import { rbObjClassname } from "../object.js";
 import { InvalidComponentError, InvalidURIError, URI } from "./common.js";
 import { Generic } from "./generic.js";
 import type { RFC2396Parser } from "./rfc2396-parser.js";
@@ -99,7 +99,10 @@ export class FTP extends Generic {
     const tmp = super.merge(oth);
     if (!this.equals(tmp)) {
       if (!(oth instanceof FTP)) {
-        throw new NoMethodError(`undefined method 'typecode' for ${rbInspect(oth)}`, "typecode");
+        throw new NoMethodError(
+          `undefined method 'typecode' for an instance of ${rbObjClassname(oth)}`,
+          "typecode",
+        );
       }
       (tmp as FTP).setTypecode(oth.typecode);
     }
