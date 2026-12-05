@@ -11,17 +11,10 @@ import unusedImports from "eslint-plugin-unused-imports";
 import vitest from "@vitest/eslint-plugin";
 import noNodeBuiltins from "./eslint/no-node-builtins.mjs";
 import noProcessBypass from "./eslint/no-process-bypass.mjs";
-import railsPrivateJsdoc from "./packages/parity/eslint/rails-private-jsdoc.mjs";
-import unbackedInternalNeedsReceipt from "./packages/parity/eslint/unbacked-internal-needs-receipt.mjs";
-import railsErrorParity from "./packages/parity/eslint/rails-error-parity.mjs";
-import railsCallbackInvocations from "./packages/parity/eslint/rails-callback-invocations.mjs";
-import railsArelTosql from "./packages/parity/eslint/rails-arel-tosql.mjs";
-import railsDeprecatedJsdoc from "./packages/parity/eslint/rails-deprecated-jsdoc.mjs";
 import constructorCreatesNoPromise from "./eslint/constructor-creates-no-promise.mjs";
 import noSwallowedRejection from "./eslint/no-swallowed-rejection.mjs";
 import noSuperOverSeatedMember from "./eslint/no-super-over-seated-member.mjs";
 import noFloatingMaybePromise from "./eslint/no-floating-maybe-promise.mjs";
-import inlinedFromPlacement from "./packages/parity/eslint/inlined-from-placement.mjs";
 import perfTagPlacement from "./eslint/perf-tag-placement.mjs";
 import nieRequiresAnnotation from "./eslint/nie-requires-annotation.mjs";
 import noNativeDate from "./eslint/no-native-date.mjs";
@@ -29,19 +22,10 @@ import noConditionalInTest from "./eslint/no-conditional-in-test.mjs";
 import noGetterCalledAsMethod from "./eslint/no-getter-called-as-method.mjs";
 import noFunctionNameAsModuleName from "./eslint/no-function-name-as-module-name.mjs";
 import asyncQueryingEmpty from "./eslint/async-querying-empty.mjs";
-import noQSuffixPredicate from "./packages/parity/eslint/no-q-suffix-predicate.mjs";
 import noClassExpressionShadowingAliasedImport from "./eslint/no-class-expression-shadowing-aliased-import.mjs";
 import sqliteDriverAwait from "./eslint/sqlite-driver-await.mjs";
 import preferAwaitRelation from "./eslint/prefer-await-relation.mjs";
-import railsFileStructureMethodOrder, {
-  isManifestAvailable as railsFileStructureManifestAvailable,
-} from "./packages/parity/eslint/rails-file-structure-method-order.mjs";
-import railsTestNameParity, {
-  isManifestAvailable as railsTestNamesManifestAvailable,
-} from "./packages/parity/eslint/rails-test-name-parity.mjs";
-import expectedFixtures from "./packages/parity/eslint/expected-fixtures.mjs";
 import manifestComplete from "./eslint/manifest-complete.mjs";
-import testFixtureParity from "./packages/parity/eslint/test-fixture-parity.mjs";
 import requireTableTeardown from "./eslint/require-table-teardown.mjs";
 import requireCanonicalRebuild from "./eslint/require-canonical-rebuild.mjs";
 import noRawSql from "./eslint/no-raw-sql.mjs";
@@ -51,15 +35,9 @@ import {
   testInfraExemptIgnores,
 } from "./eslint/test-infra-scope.mjs";
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
-import noRubyCompatReimplementation from "./packages/parity/eslint/no-ruby-compat-reimplementation.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
 import rubyCompatNativeFormTag from "./eslint/ruby-compat-native-form-tag.mjs";
 import noBareRubyCompatImport from "./eslint/no-bare-ruby-compat-import.mjs";
-import {
-  noRubyCompatReimplementationFiles,
-  noRubyCompatReimplementationIgnores,
-} from "./packages/parity/eslint/no-ruby-compat-reimplementation-scope.mjs";
-import rubyCompatNeedsMriCitation from "./packages/parity/eslint/ruby-compat-needs-mri-citation.mjs";
 import noInternalCanonicalLoaders from "./eslint/no-internal-canonical-loaders.mjs";
 import noLoadSchemaWithStubbedDdl from "./eslint/no-load-schema-with-stubbed-ddl.mjs";
 import thorImportBoundary from "./eslint/thor-import-boundary.mjs";
@@ -68,9 +46,19 @@ import noExplicitAnyDisable from "./eslint/no-explicit-any-disable.mjs";
 import noDoubleCast from "./eslint/no-double-cast.mjs";
 import noRawControlBytes from "./eslint/no-raw-control-bytes.mjs";
 import noJsRenderingInRailsMessages from "./eslint/no-js-rendering-in-rails-messages.mjs";
-import noFreeformComments from "./packages/parity/eslint/no-freeform-comments.mjs";
-import { sweptFilesInsideUnsweptTrees } from "./packages/parity/eslint/no-freeform-comments-scope.mjs";
 import { readFileSync } from "node:fs";
+import { tsImport } from "tsx/esm/api";
+import parityPlugin, {
+  configureParityPlugin,
+  noRubyCompatReimplementationFiles,
+  noRubyCompatReimplementationIgnores,
+  railsFileStructureManifestAvailable,
+  railsTestNamesManifestAvailable,
+  sweptFilesInsideUnsweptTrees,
+} from "@blazetrails/parity/eslint";
+
+const { default: parityConfig } = await tsImport("./parity.config.ts", import.meta.url);
+configureParityPlugin(parityConfig, import.meta.dirname);
 
 // See the rails-file-structure-method-order block below: without real order
 // data the rule passes every file, so we register it only when the manifest
@@ -386,15 +374,9 @@ export default defineConfig(
     plugins: {
       blazetrails: {
         rules: {
+          ...parityPlugin.rules,
           "no-node-builtins": noNodeBuiltins,
           "no-process-bypass": noProcessBypass,
-          "rails-private-jsdoc": railsPrivateJsdoc,
-          "unbacked-internal-needs-receipt": unbackedInternalNeedsReceipt,
-          "rails-error-parity": railsErrorParity,
-          "rails-callback-invocations": railsCallbackInvocations,
-          "rails-arel-tosql": railsArelTosql,
-          "rails-deprecated-jsdoc": railsDeprecatedJsdoc,
-          "inlined-from-placement": inlinedFromPlacement,
           "constructor-creates-no-promise": constructorCreatesNoPromise,
           "no-swallowed-rejection": noSwallowedRejection,
           "no-super-over-seated-member": noSuperOverSeatedMember,
@@ -405,24 +387,17 @@ export default defineConfig(
           "no-getter-called-as-method": noGetterCalledAsMethod,
           "no-function-name-as-module-name": noFunctionNameAsModuleName,
           "async-querying-empty": asyncQueryingEmpty,
-          "no-q-suffix-predicate": noQSuffixPredicate,
           "no-class-expression-shadowing-aliased-import": noClassExpressionShadowingAliasedImport,
           "sqlite-driver-await": sqliteDriverAwait,
           "prefer-await-relation": preferAwaitRelation,
           "nie-requires-annotation": nieRequiresAnnotation,
-          "rails-file-structure-method-order": railsFileStructureMethodOrder,
-          "rails-test-name-parity": railsTestNameParity,
-          "expected-fixtures": expectedFixtures,
-          "test-fixture-parity": testFixtureParity,
           "require-table-teardown": requireTableTeardown,
           "require-canonical-rebuild": requireCanonicalRebuild,
           "no-raw-sql": noRawSql,
           "no-standalone-associations": noStandaloneAssociations,
-          "no-ruby-compat-reimplementation": noRubyCompatReimplementation,
           "ruby-compat-native-required": rubyCompatNativeRequired,
           "ruby-compat-native-form-tag": rubyCompatNativeFormTag,
           "no-bare-ruby-compat-import": noBareRubyCompatImport,
-          "ruby-compat-needs-mri-citation": rubyCompatNeedsMriCitation,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
           "no-load-schema-with-stubbed-ddl": noLoadSchemaWithStubbedDdl,
           "thor-import-boundary": thorImportBoundary,
@@ -431,7 +406,6 @@ export default defineConfig(
           "no-double-cast": noDoubleCast,
           "no-raw-control-bytes": noRawControlBytes,
           "no-js-rendering-in-rails-messages": noJsRenderingInRailsMessages,
-          "no-freeform-comments": noFreeformComments,
           // Off by default — opt in per project (see eslint/manifest-complete.mjs).
           "manifest-complete": manifestComplete,
         },

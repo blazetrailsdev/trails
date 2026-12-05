@@ -21,6 +21,7 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
+import parityConfig from "../../../../parity.config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
@@ -48,6 +49,57 @@ export async function listJsonFiles(dir: string): Promise<string[]> {
     else if (d.name.endsWith(".json")) out.push(full);
   }
   return out;
+}
+
+/** The `packages/<dir>` workspace directory that holds compare package `pkg`. */
+export function packageHomeDir(pkg: string, root: string = ROOT_DIR): string {
+  const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot ?? `packages/${pkg}`;
+  return path.join(root, ...tsRoot.split("/").slice(0, 2));
+}
+
+/**
+ * Every workspace's `packages/<dir>/parity/<register>` directory, one per
+ * package `parity.config.ts` names (RFC 0272). A register shard keeps its
+ * `<package>/<tsFile .ts→.json>` path under the directory of the workspace
+ * that holds `<package>`.
+ */
+export function packageRegisterDirs(register: string, root: string = ROOT_DIR): string[] {
+  const homes = new Set(parityConfig.packages.map((p) => packageHomeDir(p.name, root)));
+  return [...homes].sort().map((home) => path.join(home, "parity", register));
+}
+
+/**
+ * Every *.json shard under each register directory, with its path relative to
+ * the directory that holds it: the `<package>/<tsFile .ts→.json>` key a split
+ * register is read and written by.
+ */
+export async function listRegisterFiles(
+  dirs: readonly string[],
+): Promise<{ dir: string; rel: string; file: string }[]> {
+  const out: { dir: string; rel: string; file: string }[] = [];
+  for (const dir of dirs) {
+    for (const file of await listJsonFiles(dir)) {
+      const rel = path.relative(dir, file);
+      if (registerDirFor(rel, dirs) !== dir) {
+        throw new Error(`${file}: shard for ${rel} is outside its package's register directory`);
+      }
+      out.push({ dir, rel, file });
+    }
+  }
+  return out.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+}
+
+/**
+ * The register directory a `<package>/…` shard is written under: the one in
+ * `dirs` under `<package>`'s workspace (`…/packages/<dir>/parity/`), or the
+ * only directory given, which then holds every package.
+ */
+export function registerDirFor(rel: string, dirs: readonly string[]): string {
+  if (dirs.length === 1) return dirs[0];
+  const home = path.join(path.relative(ROOT_DIR, packageHomeDir(rel.split(path.sep)[0])), "parity");
+  const dir = dirs.find((d) => path.dirname(d).endsWith(path.sep + home));
+  if (dir === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
+  return dir;
 }
 
 /**

@@ -2719,8 +2719,8 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --write
-          baseline='packages/parity/lib/api-compare/call-mismatches-exclude'
-          mark='packages/parity/lib/api-compare/call-mismatches-unreviewed'
+          baseline=':(glob)packages/*/parity/call-mismatches-exclude/**'
+          mark=':(glob)packages/*/parity/call-mismatches-unreviewed/**'
           # A reseed can add a baseline file for a package/file that had none.
           # Untracked paths are invisible to `git diff`, so record them as
           # intent-to-add first or the drift check silently passes.

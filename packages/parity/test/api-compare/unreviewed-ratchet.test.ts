@@ -181,6 +181,35 @@ describe("parseMark", () => {
   );
 });
 
+describe("loadMarks / writeMarks across package register directories", () => {
+  let root: string;
+  let dirs: string[];
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "unreviewed-dirs-"));
+    dirs = ["actionpack", "activerecord"].map((w) =>
+      path.join(root, "packages", w, "parity", "call-mismatches-unreviewed"),
+    );
+  });
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it("keys each mark by its shard path, whichever directory holds it", async () => {
+    const dispatch = path.join("actiondispatch", "http", "param-builder.json");
+    const model = path.join("activerecord", "model.json");
+    await writeMarks(dirs, marks({ [dispatch]: 2, [model]: 1 }));
+    await fs.access(path.join(dirs[0], dispatch));
+    await fs.access(path.join(dirs[1], model));
+    expect([...(await loadMarks(dirs))]).toEqual([
+      [dispatch, 2],
+      [model, 1],
+    ]);
+    await writeMarks(dirs, marks({ [model]: 1 }));
+    expect(await fs.readdir(dirs[0])).toEqual([]);
+    expect([...(await loadMarks(dirs))]).toEqual([[model, 1]]);
+  });
+});
+
 describe("loadMarks / writeMarks", () => {
   let dir: string;
 
@@ -193,9 +222,9 @@ describe("loadMarks / writeMarks", () => {
   });
 
   it("round-trips each shard through the canonical baseline serialization", async () => {
-    await writeMarks(dir, marks({ [REL]: 7, [MODEL]: 2 }));
+    await writeMarks([dir], marks({ [REL]: 7, [MODEL]: 2 }));
     expect(await fs.readFile(path.join(dir, REL), "utf-8")).toBe('{\n  "max": 7\n}\n');
-    expect([...(await loadMarks(dir))]).toEqual([
+    expect([...(await loadMarks([dir]))]).toEqual([
       [MODEL, 2],
       [REL, 7],
     ]);
@@ -203,17 +232,17 @@ describe("loadMarks / writeMarks", () => {
 
   it("mirrors the source tree, creating parent dirs for a nested source", async () => {
     const nested = path.join("activerecord", "connection-adapters/sqlite3/statements.json");
-    await writeMarks(dir, marks({ [nested]: 3 }));
-    expect((await loadMarks(dir)).get(nested)).toBe(3);
+    await writeMarks([dir], marks({ [nested]: 3 }));
+    expect((await loadMarks([dir])).get(nested)).toBe(3);
   });
 
   // Same rule as the exclude tree: a converged source leaves no `{"max": 0}`
   // residue, so a post-reseed diff shows only real changes.
   it("deletes a shard that reached zero and prunes the dirs it emptied", async () => {
     const nested = path.join("activerecord", "connection-adapters/sqlite3/statements.json");
-    await writeMarks(dir, marks({ [REL]: 7, [nested]: 3 }));
-    await writeMarks(dir, marks({ [REL]: 7 }));
-    expect([...(await loadMarks(dir))]).toEqual([[REL, 7]]);
+    await writeMarks([dir], marks({ [REL]: 7, [nested]: 3 }));
+    await writeMarks([dir], marks({ [REL]: 7 }));
+    expect([...(await loadMarks([dir]))]).toEqual([[REL, 7]]);
     await expect(
       fs.readdir(path.join(dir, "activerecord", "connection-adapters")),
     ).rejects.toThrow();
@@ -222,15 +251,15 @@ describe("loadMarks / writeMarks", () => {
   // A non-positive max would round-trip through parseMark as a hard error, so
   // it is dropped on the way out rather than committed.
   it("never writes a non-positive shard even when handed one", async () => {
-    await writeMarks(dir, marks({ [REL]: 7, [MODEL]: 0, [path.join("arel", "n.json")]: -1 }));
-    expect([...(await loadMarks(dir))]).toEqual([[REL, 7]]);
+    await writeMarks([dir], marks({ [REL]: 7, [MODEL]: 0, [path.join("arel", "n.json")]: -1 }));
+    expect([...(await loadMarks([dir]))]).toEqual([[REL, 7]]);
   });
 
   // A source with no shard reads as 0 — the strict direction, so a deleted
   // shard reds the gate on its file's first unreviewed row.
   it("reports a source with no shard as zero, not as unbounded headroom", async () => {
-    await writeMarks(dir, marks({ [REL]: 7 }));
-    const loaded = await loadMarks(dir);
+    await writeMarks([dir], marks({ [REL]: 7 }));
+    const loaded = await loadMarks([dir]);
     expect(excessByPath(marks({ [MODEL]: 1 }), loaded)).toEqual([
       { file: MODEL, count: 1, mark: 0 },
     ]);
@@ -241,8 +270,8 @@ describe("loadMarks / writeMarks", () => {
   // would make the ratchet throw on its own success state (the last shard is
   // deleted when the last seeded reason is reviewed).
   it("reads a missing tree as an empty mark set, leaving the excess arm to red the gate", async () => {
-    expect([...(await loadMarks(path.join(dir, "never-written")))]).toEqual([]);
-    expect(excessByPath(marks({ [REL]: 131 }), await loadMarks(dir))).toEqual([
+    expect([...(await loadMarks([path.join(dir, "never-written")]))]).toEqual([]);
+    expect(excessByPath(marks({ [REL]: 131 }), await loadMarks([dir]))).toEqual([
       { file: REL, count: 131, mark: 0 },
     ]);
   });
@@ -441,19 +470,19 @@ describe("tighten after a hand-retired baseline row", () => {
 
   it("writes only the converged source's shard, and leaves the gate green", async () => {
     const baseline = [entry("a"), entry("b"), entry("c", SEED, "model.ts")];
-    await writeMarks(dir, unreviewedCounts(baseline, SEED, pathFor));
+    await writeMarks([dir], unreviewedCounts(baseline, SEED, pathFor));
     const before = await fs.readFile(path.join(dir, MODEL), "utf-8");
 
     // The convergence: relation.ts stops omitting `b`, so its row is deleted.
     const converged = baseline.filter((e) => e.call !== "b");
     const counts = unreviewedCounts(converged, SEED, pathFor);
-    expect(slackByPath(counts, await loadMarks(dir))).toEqual([{ file: REL, count: 1, mark: 2 }]);
+    expect(slackByPath(counts, await loadMarks([dir]))).toEqual([{ file: REL, count: 1, mark: 2 }]);
 
-    await writeMarks(dir, tightenMarks(counts, await loadMarks(dir), [REL]));
+    await writeMarks([dir], tightenMarks(counts, await loadMarks([dir]), [REL]));
 
-    expect(slackByPath(counts, await loadMarks(dir))).toEqual([]);
-    expect(excessByPath(counts, await loadMarks(dir))).toEqual([]);
+    expect(slackByPath(counts, await loadMarks([dir]))).toEqual([]);
+    expect(excessByPath(counts, await loadMarks([dir]))).toEqual([]);
     expect(await fs.readFile(path.join(dir, MODEL), "utf-8")).toBe(before);
-    expect((await loadMarks(dir)).get(REL)).toBe(1);
+    expect((await loadMarks([dir])).get(REL)).toBe(1);
   });
 });

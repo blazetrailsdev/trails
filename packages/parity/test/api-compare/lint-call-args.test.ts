@@ -33,19 +33,19 @@ describe("the split call-argument baseline", () => {
 
   it("shards entries per source file, mirroring the source tree", async () => {
     const other = entry({ package: "activerecord", tsFile: "relation.ts" });
-    await writeSplitBaseline([entry(), other], dir);
+    await writeSplitBaseline([entry(), other], [dir]);
     expect(await fs.readdir(path.join(dir, "arel", "visitors"))).toEqual(["to-sql.json"]);
     expect(await fs.readdir(path.join(dir, "activerecord"))).toEqual(["relation.json"]);
   });
 
   it("round-trips through the loader", async () => {
-    await writeSplitBaseline([entry()], dir);
-    expect(await loadBaseline(dir)).toEqual([entry()]);
+    await writeSplitBaseline([entry()], [dir]);
+    expect(await loadBaseline([dir])).toEqual([entry()]);
   });
 
   it("deletes a file whose rows all converged rather than leaving `[]`", async () => {
-    await writeSplitBaseline([entry()], dir);
-    await writeSplitBaseline([], dir);
+    await writeSplitBaseline([entry()], [dir]);
+    await writeSplitBaseline([], [dir]);
     expect(await fs.readdir(dir)).toEqual([]);
   });
 
@@ -57,12 +57,12 @@ describe("the split call-argument baseline", () => {
       call: "quote",
       reason: "reviewed",
     };
-    await writeSplitBaseline([entry(), callsRow], dir);
+    await writeSplitBaseline([entry(), callsRow], [dir]);
     const shard = JSON.parse(
       await fs.readFile(path.join(dir, "arel", "visitors", "to-sql.json"), "utf-8"),
     );
     expect(shard).toHaveLength(2);
-    expect(await loadBaseline(dir)).toEqual([entry()]);
+    expect(await loadBaseline([dir])).toEqual([entry()]);
     expect(rowsOfKind(shard, "calls")).toEqual([callsRow]);
   });
 
@@ -77,9 +77,9 @@ describe("the split call-argument baseline", () => {
           reason: "r",
         },
       ],
-      dir,
+      [dir],
     );
-    expect(await loadBaseline(dir)).toEqual([]);
+    expect(await loadBaseline([dir])).toEqual([]);
   });
 });
 
