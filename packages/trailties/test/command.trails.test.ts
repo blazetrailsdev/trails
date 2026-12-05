@@ -5,7 +5,7 @@ import type { Base } from "../lib/command/base.js";
 import { Rake } from "@blazetrails/rake";
 import { describe, it, expect, onTestFinished, vi } from "vitest";
 import { findByNamespace, hiddenCommands, invoke } from "../lib/command.js";
-import { lookupBang, subclasses } from "../lib/command/behavior.js";
+import { Command } from "../lib/command.js";
 
 const loaded = vi.hoisted(() => [] as string[]);
 vi.mock(
@@ -30,7 +30,7 @@ describe("Trails::Command.find_by_namespace", () => {
   }, 30_000);
 
   it("hides unused_routes from the program, as printing_commands subtracts hidden_commands", async () => {
-    await lookupBang();
+    await Command.lookupBang();
     const hidden = hiddenCommands().map((klass) => klass.commandName());
     expect(hidden).toEqual(["application", "gem-help", "help", "plugin", "unused-routes"]);
   }, 30_000);
@@ -38,7 +38,7 @@ describe("Trails::Command.find_by_namespace", () => {
   it("finds a command ported onto Base by its namespace", async () => {
     const { UnusedRoutesCommand } = await import("../lib/commands/unused-routes.js");
     expect(await findByNamespace("unused_routes", "unused_routes")).toBe(UnusedRoutesCommand);
-    expect(subclasses()).toContain(UnusedRoutesCommand);
+    expect(Command.subclasses()).toContain(UnusedRoutesCommand);
   }, 30_000);
 
   it("performs a Base command only for a name in all_commands", async () => {

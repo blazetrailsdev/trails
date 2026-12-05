@@ -11,9 +11,9 @@ import { Trails } from "../lib/trails.js";
 import { AuthenticationGenerator } from "../lib/generators/trails/authentication/authentication-generator.js";
 import { GeneratorGenerator } from "../lib/generators/trails/generator/generator-generator.js";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { lookupBang } from "../lib/command/behavior.js";
+import { Command } from "../lib/command.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 beforeAll(async () => {
   await Generators.lookupBang();

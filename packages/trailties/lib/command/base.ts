@@ -13,9 +13,8 @@ import type { Command as ThorCommand } from "@blazetrails/thor/command";
 import type { Base as ThorBase, BaseConfig } from "@blazetrails/thor/base";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import type { Shell } from "@blazetrails/thor/shell";
-import { HELP_MAPPINGS, hiddenCommands } from "../command.js";
+import { Command, HELP_MAPPINGS, hiddenCommands } from "../command.js";
 import { Actions } from "./actions.js";
-import { subclasses } from "./behavior.js";
 
 declare module "@blazetrails/thor" {
   interface Thor {
@@ -91,8 +90,8 @@ export class Base extends Thor {
   static namespace(name: string | null = null): string {
     const thor = Thor as unknown as ThorClass;
     if (name != null) {
-      if (this.name && !this.name.endsWith("Base") && !subclasses().includes(this)) {
-        subclasses().push(this);
+      if (this.name && !this.name.endsWith("Base") && !Command.subclasses().includes(this)) {
+        Command.subclasses().push(this);
       }
       return thor.namespace.call(this as unknown as ThorClass, name);
     } else {
@@ -108,8 +107,8 @@ export class Base extends Thor {
   }
 
   static methodAdded(meth: string): void {
-    if (this.name && !this.name.endsWith("Base") && !subclasses().includes(this)) {
-      subclasses().push(this);
+    if (this.name && !this.name.endsWith("Base") && !Command.subclasses().includes(this)) {
+      Command.subclasses().push(this);
     }
     (Thor as unknown as ThorClass).methodAdded.call(this as unknown as ThorClass, meth);
   }

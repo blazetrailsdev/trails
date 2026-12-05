@@ -7,16 +7,16 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
-import { lookupBang, subclasses } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 import { RoutesCommand } from "../../lib/commands/routes.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 const classOptions = () => (RoutesCommand as unknown as ThorClass).classOptions();
 
 describe("RoutesCommand", () => {
   it("is registered on the program", () => {
-    expect(subclasses()).toContain(RoutesCommand);
+    expect(Command.subclasses()).toContain(RoutesCommand);
   });
 
   it("does not register invokeCommand as a command", () => {
