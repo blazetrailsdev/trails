@@ -24,7 +24,16 @@ Object.defineProperty(Helpers, included, {
     Warden.testModeBang!();
   },
 });
-Warden.Test.Helpers = Helpers;
+
+export const Test: {
+  WardenHelpers?: typeof import("./warden-helpers.js").WardenHelpers;
+  Helpers?: typeof Helpers;
+  Mock?: typeof import("./mock.js").Mock;
+} = { Helpers };
+Warden.Test = Test;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => Helpers, null, "Warden::Test::Helpers"]]);
+defineConstants([
+  [() => Test, null, "Warden::Test"],
+  [() => Helpers, null, "Warden::Test::Helpers"],
+]);

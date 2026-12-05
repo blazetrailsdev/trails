@@ -262,7 +262,7 @@ export class Proxy {
     const [scope, opts] = this._retrieveScopeAndOpts(args);
     const user = await this.user({ ...opts, scope });
     if (user != null && user !== false) return [user, opts];
-    this._runStrategiesFor(scope, args);
+    await this._runStrategiesFor(scope, args);
 
     if (this.winningStrategy && this.winningStrategy.isSuccessful()) {
       opts.store = Object.hasOwn(opts, "store") ? opts.store : this.winningStrategy.isStore();
@@ -292,7 +292,7 @@ export class Proxy {
   }
 
   /** @internal */
-  private _runStrategiesFor(scope: string, args: unknown[]): void {
+  private async _runStrategiesFor(scope: string, args: unknown[]): Promise<void> {
     this.winningStrategy = this.winningStrategies[scope] ?? null;
     if (this.winningStrategy && this.winningStrategy.isHalted()) return;
 
@@ -311,7 +311,7 @@ export class Proxy {
         return this._updateWinningStrategy(strategy, scope);
       });
 
-      strategy._runBang();
+      await strategy._runBang();
       this._updateWinningStrategy(strategy, scope);
       if (strategy.isHalted()) break;
     }

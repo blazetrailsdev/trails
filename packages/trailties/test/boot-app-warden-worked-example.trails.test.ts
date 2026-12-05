@@ -32,8 +32,10 @@ describe("warden worked example: password strategy, protected controller, failur
       rbModDefineMethod(this, "isValid", function (this: StrategiesBase) {
         return this.params()["username"] != null || this.params()["password"] != null;
       });
-      rbModDefineMethod(this, "authenticateBang", function (this: StrategiesBase) {
-        const user = Object.values(USERS).find((u) => u.name === this.params()["username"]);
+      rbModDefineMethod(this, "authenticateBang", async function (this: StrategiesBase) {
+        const user = await Promise.resolve(
+          Object.values(USERS).find((u) => u.name === this.params()["username"]),
+        );
         if (user && this.params()["password"] === "sekrit") this.successBang(user);
         else this.failBang("Could not log in");
       });
