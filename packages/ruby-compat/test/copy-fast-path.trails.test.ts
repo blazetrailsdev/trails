@@ -67,4 +67,46 @@ describe("copy protocol over a method_missing Proxy", () => {
     expect(() => rbObjClone(new Forwarder())).not.toThrow();
     expect(trapped).toEqual([]);
   });
+
+  it("copies a non-enumerable own key with its attributes", () => {
+    const obj = { a: 1 };
+    Object.defineProperty(obj, "hidden", { value: 2, enumerable: false, writable: true });
+    const copy = rbObjClone(obj);
+    expect(Object.getOwnPropertyDescriptor(copy, "hidden")?.enumerable).toBe(false);
+    expect((copy as unknown as { hidden: number }).hidden).toBe(2);
+  });
+
+  it("copies a symbol-keyed own property", () => {
+    const key = Symbol("k");
+    const copy = rbObjDup({ a: 1, [key]: 3 });
+    expect(copy[key]).toBe(3);
+    expect(copy.a).toBe(1);
+  });
+
+  it("copies an own accessor without invoking it", () => {
+    let reads = 0;
+    const obj = {
+      get a() {
+        reads++;
+        return 1;
+      },
+    };
+    const copy = rbObjClone(obj);
+    expect(reads).toBe(0);
+    expect(typeof Object.getOwnPropertyDescriptor(copy, "a")?.get).toBe("function");
+  });
+
+  it("skips an accessor-defined copy hook without calling its getter", () => {
+    let reads = 0;
+    class Host {
+      x = 1;
+      get initializeDup(): unknown {
+        reads++;
+        return () => {};
+      }
+    }
+    const copy = rbObjDup(new Host());
+    expect(reads).toBe(0);
+    expect(copy.x).toBe(1);
+  });
 });
