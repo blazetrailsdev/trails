@@ -1697,8 +1697,17 @@ function findRenders(
           : undefined;
       const name = prop.name && ts.isIdentifier(prop.name) ? prop.name.text : undefined;
       const argument = value && argumentOf(value);
-      if (name !== undefined && argument !== undefined) {
-        members.set(name, checker.getTypeAtLocation(argument));
+      if (name === undefined || value === undefined || argument === undefined) continue;
+      const literal = checker.getTypeAtLocation(argument);
+      const type =
+        literal.flags & (ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral)
+          ? checker.getBaseTypeOfLiteralType(literal)
+          : literal;
+      if (
+        !(type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) &&
+        checker.isTypeAssignableTo(type, checker.getTypeAtLocation(value))
+      ) {
+        members.set(name, type);
       }
     }
     return members.size === 0 ? undefined : members;
@@ -1710,12 +1719,7 @@ function findRenders(
       a.size === b.size &&
       [...a].every(([key, type]) => b.get(key) === type));
   const statuses = (node: ts.Expression): string[] => {
-    const symbol = !ts.isIdentifier(node)
-      ? undefined
-      : ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
-        ? checker.getShorthandAssignmentValueSymbol(node.parent)
-        : checker.getSymbolAtLocation(node);
-    const argument = symbol && bound.get(symbol);
+    const argument = argumentOf(node);
     if (argument !== undefined) return statuses(argument);
     const codes = statusCodes(checker, node);
     const warning = `${where}: status ${node.getText()} is not a known status code`;

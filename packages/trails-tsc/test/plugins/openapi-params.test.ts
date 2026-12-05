@@ -132,16 +132,30 @@ describe("openapi params", { timeout: 60_000 }, () => {
       });
     }
     const retry = paths()["/push_tests/retry"].post.responses;
-    expect(Object.keys(retry).sort()).toEqual(["410", "default"]);
+    expect(Object.keys(retry).sort()).toEqual(["409", "410", "default"]);
     expect(generate().warnings.filter((w) => w.startsWith("PushTestsController"))).toEqual([]);
   });
 
   it("types a json body passed through a private helper at each call site", () => {
     const deliver = paths()["/push_tests/deliver"].post;
-    expect(schema(deliver)).toMatchObject({ properties: { ok: { const: true } } });
+    expect(schema(deliver)).toEqual({
+      type: "object",
+      properties: { ok: { type: "boolean", const: true }, message: { type: "string" } },
+      required: ["ok", "message"],
+    });
     for (const status of ["410", "422", "502", "503"]) {
-      expect(schema(deliver, status)).toMatchObject({ properties: { ok: { const: false } } });
+      expect(schema(deliver, status)).toEqual({
+        type: "object",
+        properties: { ok: { type: "boolean", const: false }, message: { type: "string" } },
+        required: ["ok", "message"],
+      });
     }
+    const retry = paths()["/push_tests/retry"].post;
+    expect(schema(retry, "409")).toEqual({
+      type: "object",
+      properties: { ok: { type: "boolean", const: false }, message: { type: "string" } },
+      required: ["ok", "message"],
+    });
   });
 
   it("documents each params name read over a literal list", () => {
