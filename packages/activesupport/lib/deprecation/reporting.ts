@@ -252,3 +252,6 @@ export interface Reporting extends Behavior, Disallowed {
   /** @internal */
   _silenceCounter: ThreadLocalVar<number>;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Reporting, null, "ActiveSupport::Deprecation::Reporting"]]);

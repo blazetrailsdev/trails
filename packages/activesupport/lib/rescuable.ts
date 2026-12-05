@@ -181,3 +181,9 @@ export function handlerForRescue(
     object: this,
   });
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Rescuable, null, "ActiveSupport::Rescuable"],
+  [() => ClassMethods, null, "ActiveSupport::Rescuable::ClassMethods"],
+]);

@@ -169,3 +169,6 @@ declare module "@blazetrails/ruby-compat/object" {
     TSE?: typeof TSE;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Util, null, "TSE::Util"]]);

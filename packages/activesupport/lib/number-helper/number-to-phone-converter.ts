@@ -60,3 +60,8 @@ export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions
     return fetch<RegExp>(this.opts as Record<string, unknown>, "pattern", defaultPattern);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => NumberToPhoneConverter, null, "ActiveSupport::NumberHelper::NumberToPhoneConverter"],
+]);

@@ -163,3 +163,6 @@ classAttribute.call(Reloader, "executor", { default: Executor });
 classAttribute.call(Reloader, "check", { default: () => false });
 
 ActiveSupport.Reloader = Reloader;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Reloader, null, "ActiveSupport::Reloader"]]);

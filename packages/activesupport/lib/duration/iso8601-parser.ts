@@ -132,3 +132,9 @@ export class ISO8601Parser {
     return true;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ISO8601Parser, null, "ActiveSupport::Duration::ISO8601Parser"],
+  [() => ParsingError, null, "ActiveSupport::Duration::ISO8601Parser::ParsingError"],
+]);

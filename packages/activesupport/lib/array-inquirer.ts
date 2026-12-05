@@ -40,3 +40,6 @@ Object.setPrototypeOf(
     },
   }),
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ArrayInquirer, null, "ActiveSupport::ArrayInquirer"]]);

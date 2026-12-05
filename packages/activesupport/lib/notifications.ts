@@ -178,3 +178,6 @@ export class Notifications {
     return instrumenter;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Notifications, null, "ActiveSupport::Notifications"]]);

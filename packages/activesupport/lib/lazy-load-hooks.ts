@@ -88,3 +88,6 @@ export function resetLoadHooks(): void {
 }
 
 ActiveSupport.LazyLoadHooks = LazyLoadHooks;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LazyLoadHooks, null, "ActiveSupport::LazyLoadHooks"]]);

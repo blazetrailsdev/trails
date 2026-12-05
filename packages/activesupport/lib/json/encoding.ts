@@ -144,3 +144,9 @@ export class Encoding {
     _jsonEncoder = value;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Encoding, null, "ActiveSupport::JSON::Encoding"],
+  [() => JSONGemEncoder, null, "ActiveSupport::JSON::Encoding::JSONGemEncoder"],
+]);

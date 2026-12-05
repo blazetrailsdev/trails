@@ -2,11 +2,12 @@
  * The framework constant table (RFC 0213 § "Framework constants"): one
  * checked-in module per package, `src/constants.generated.ts`, mapping each
  * exported TS class or module that `parity:api` pairs with a Ruby class or
- * module to its Ruby path. ruby-compat has none: each core class seats its
- * own path in its module (`CORE_CLASSES`, checked by `coreClassSeats`).
- * ruby-compat's `rbModName`
- * reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
- * and before `klass.name`.
+ * module to its Ruby path. A `SEATED_PACKAGES` package has none either: its
+ * rows are a generated block at the end of each class's module. ruby-compat
+ * has none: each core class seats its own path in its module (`CORE_CLASSES`,
+ * checked by `coreClassSeats`). ruby-compat's `rbModName` reads it after
+ * the `classpaths` a `const_set` or a module-eval seat wrote, and before
+ * `klass.name`.
  *
  *   pnpm parity:class-paths           # rewrite the tables from the walk
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
@@ -46,6 +47,29 @@ const EXCLUDED_GENERATED = "constants.excluded.generated.ts";
 
 /** The api-compare packages with no constant table: `activerecord-test-support`, whose classes are not loaded from the package entry. */
 const SKIPPED = new Set(["activerecord-test-support"]);
+
+/**
+ * The packages whose entry-graph rows are seated beside each class, in a
+ * generated block at the end of the class's own module, as ruby-compat's
+ * `Init_*` seats are: any subpath that loads the class seats its path, with no
+ * barrel table and no extra module.
+ */
+const SEATED_PACKAGES = new Set(["activesupport"]);
+/**
+ * A zero-import module (§ "Call-time constant resolution") in a seated
+ * package: it can take no seat block, so the barrel table keeps its rows.
+ */
+const ZERO_IMPORT_MODULES: Record<string, string[]> = {
+  activesupport: ["dependencies/autoload.ts"],
+};
+/** Whether `e` is seated beside its class rather than by the barrel table. */
+const isSeatedBeside = (dir: string, e: ClassPathEntry) =>
+  SEATED_PACKAGES.has(dir) && !e.excluded && !(ZERO_IMPORT_MODULES[dir] ?? []).includes(e.file);
+/**
+ * The first line of a module's generated seat block, which runs to the end of
+ * the file: hand-written code never imports `defineConstants`.
+ */
+const SEAT_MARKER = 'import { defineConstants } from "@blazetrails/ruby-compat/classpath";';
 
 /** A subpath entry that must stay out of the package entry's graph, so its table is its own. */
 const SUBPATH_ENTRIES: Record<string, string | string[]> = {
@@ -612,6 +636,69 @@ export function renderClassPaths(entries: readonly ClassPathEntry[], entry?: str
   ].join("\n");
 }
 
+/** The seat block `file` ends with: its rows, read from its own bindings. */
+export function renderSeatBlock(
+  entries: readonly ClassPathEntry[],
+  source: string,
+  file: string,
+): string {
+  const self = new RegExp(
+    `^import\\s+\\*\\s+as\\s+(\\w+)\\s+from\\s+"\\./${path.basename(file, ".ts")}\\.js"`,
+    "m",
+  ).exec(source)?.[1];
+  const rows = [...entries]
+    .sort((a, b) => a.fqn.localeCompare(b.fqn))
+    .map((e) => {
+      const [head, ...rest] = e.tsName.split(".");
+      if (e.namespace && self === undefined) {
+        throw new globalThis.Error(`${file}: ${e.fqn} is a namespace row with no self-import`);
+      }
+      const binding = e.namespace ? self : head;
+      const name = e.namespace || rest.length === 0 ? "null" : JSON.stringify(rest.join("."));
+      return `  [() => ${binding}, ${name}, ${JSON.stringify(e.fqn)}],`;
+    });
+  return [SEAT_MARKER, "defineConstants([", ...rows, "]);", ""].join("\n");
+}
+
+/** `source` with its seat block replaced by `block`, or removed where `block` is empty. */
+export function withSeatBlock(source: string, block: string): string {
+  const at = source.indexOf(SEAT_MARKER);
+  const body = (at === -1 ? source : source.slice(0, at)).trimEnd();
+  return block === "" ? `${body}\n` : `${body}\n\n${block}`;
+}
+
+/** Writes (or, under `check`, verifies) each seated package's per-module seat blocks. */
+export async function writeSeatBlocks(
+  srcRoot: string,
+  entries: readonly ClassPathEntry[],
+  check: boolean,
+  stale: string[],
+): Promise<void> {
+  const byFile = new Map<string, ClassPathEntry[]>();
+  for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  const files = new Set(byFile.keys());
+  for (const file of await fs.readdir(srcRoot, { recursive: true })) {
+    if (!file.endsWith(".ts") || /constants\.(.+\.)?generated\.ts$/.test(file) || files.has(file)) {
+      continue;
+    }
+    const source = await fs.readFile(path.join(srcRoot, file), "utf8");
+    if (source.includes(SEAT_MARKER)) files.add(file);
+  }
+  for (const file of [...files].sort()) {
+    const target = path.join(srcRoot, file);
+    const current = await fs.readFile(target, "utf8");
+    const rows = byFile.get(file) ?? [];
+    const block = rows.length === 0 ? "" : renderSeatBlock(rows, current, file);
+    const next = await prettier.format(withSeatBlock(current, block), {
+      ...(await prettier.resolveConfig(target)),
+      filepath: target,
+    });
+    if (current === next) continue;
+    if (check) stale.push(path.relative(ROOT_DIR, target));
+    else await fs.writeFile(target, next);
+  }
+}
+
 /**
  * Imports the package's built entry in a fresh `node`, as the entry-import TDZ
  * tests do, and reds on a generated path that disagrees with the one a
@@ -866,6 +953,39 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
     );
     if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
   }
+  return bad;
+}
+
+/**
+ * Imports each seat-block module of a `SEATED_PACKAGES` package alone, in a
+ * fresh `node` with no barrel, and reds a row whose `rbModName` is not its
+ * path, as {@link checkCoreSeatsAlone} does for ruby-compat.
+ */
+async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]): Promise<string[]> {
+  const cwd = path.join(ROOT_DIR, "packages", dir);
+  const byFile = new Map<string, ClassPathEntry[]>();
+  for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  const bad: string[] = [];
+  const queue = [...byFile];
+  const worker = async () => {
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      const [file, rows] = next;
+      const reads = rows.map((e) => [e.fqn, e.namespace ? [] : e.tsName.split(".")]);
+      const script = [
+        `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
+        'const { rbModName } = await import("@blazetrails/ruby-compat");',
+        `for (const [fqn, segs] of ${JSON.stringify(reads)}) {`,
+        "  const name = rbModName(segs.reduce((o, s) => o[s], m));",
+        "  if (name !== fqn) console.log(`${fqn}: ${name}`);",
+        "}",
+      ].join("\n");
+      const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+        (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
+      );
+      for (const line of stdout.trim().split("\n").filter(Boolean)) bad.push(`${file}: ${line}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
   return bad;
 }
 
@@ -1189,7 +1309,7 @@ export async function main(argv: string[]): Promise<void> {
       [...tables]
         .filter(([dir]) => dir !== "ruby-compat")
         .map(async ([dir, entries]) => [
-          [dir, GENERATED, entries.filter((e) => !e.excluded)] as const,
+          [dir, GENERATED, entries.filter((e) => !e.excluded && !isSeatedBeside(dir, e))] as const,
           [dir, EXCLUDED_GENERATED, entries.filter((e) => e.excluded && !e.table)] as const,
           ...[
             ...new Set([
@@ -1228,6 +1348,15 @@ export async function main(argv: string[]): Promise<void> {
       console.error(`GEM_EXT_CLASSES row's vendored site does not define the constant: ${row}`);
       process.exitCode = 1;
     }
+  }
+  for (const [dir, entries] of tables) {
+    if (!SEATED_PACKAGES.has(dir)) continue;
+    await writeSeatBlocks(
+      path.join(ROOT_DIR, "packages", dir, "lib"),
+      entries.filter((e) => isSeatedBeside(dir, e)),
+      check,
+      stale,
+    );
   }
   for (const [dir, table, entries] of targets) {
     const target = path.join(ROOT_DIR, "packages", dir, "lib", table);
@@ -1273,6 +1402,13 @@ export async function main(argv: string[]): Promise<void> {
   }
   if (check) {
     for (const [dir, entries] of tables) {
+      if (SEATED_PACKAGES.has(dir)) {
+        const seated = entries.filter((e) => isSeatedBeside(dir, e));
+        for (const row of await checkSeatsAlone(dir, seated)) {
+          console.error(`${dir}: class not seated by its own module: ${row}`);
+          process.exitCode = 1;
+        }
+      }
       for (const file of await lazyFilesMissingTable(dir, entries)) {
         console.error(`${dir}/lib/${file} does not import its constant table`);
         process.exitCode = 1;

@@ -62,3 +62,6 @@ export class LoggerThreadSafeLevel {
     });
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LoggerThreadSafeLevel, null, "ActiveSupport::LoggerThreadSafeLevel"]]);

@@ -467,3 +467,9 @@ export namespace Delegation {
     Object.setPrototypeOf(owner.prototype, layer);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Delegation, null, "ActiveSupport::Delegation"],
+  [() => DelegationError, null, "ActiveSupport::DelegationError"],
+]);

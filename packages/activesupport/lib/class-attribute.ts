@@ -159,3 +159,6 @@ CLASS_METHOD_TABLE.classAttribute = function (
 ): void {
   classAttribute.call(self, ...attrs);
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ClassAttribute, null, "ActiveSupport::ClassAttribute"]]);

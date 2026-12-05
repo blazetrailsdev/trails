@@ -269,3 +269,6 @@ function generatedAttributeMethods(this: CurrentAttributesClass): Module {
   }
   return this._generatedAttributeMethods!;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CurrentAttributes, null, "ActiveSupport::CurrentAttributes"]]);
