@@ -1,1 +1,1 @@
-json.mergeBang(this.indexed);
+json.mergeBang(this.indexed_value);

@@ -1,1 +1,1 @@
-json.mergeBang(this.mapped);
+json.mergeBang(this.mapped_value);

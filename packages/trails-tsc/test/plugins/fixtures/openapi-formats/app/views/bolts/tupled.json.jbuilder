@@ -1,1 +1,1 @@
-json.mergeBang(this.tupled);
+json.mergeBang(this.tupled_value);

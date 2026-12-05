@@ -1,1 +1,1 @@
-json.mergeBang(this.maybe);
+json.mergeBang(this.maybe_value);
