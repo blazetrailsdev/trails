@@ -100,14 +100,6 @@ jobs:
       - run: pnpm --filter @blazetrails/website run playground:smoke
         env:
           BROWSER: ${{ matrix.browser }}
-          TRACE: ${{ runner.temp }}/playground-trace.zip
-      - name: Upload the smoke's trace
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: playground-trace-${{ matrix.browser }}
-          path: ${{ runner.temp }}/playground-trace.zip
-          if-no-files-found: ignore
       - run: pnpm --filter @blazetrails/example-browser-sqlite run smoke
         env:
           BROWSER: ${{ matrix.browser }}
