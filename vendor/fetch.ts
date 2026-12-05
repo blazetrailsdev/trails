@@ -39,7 +39,6 @@ import {
   activeVersion,
   libEntryFilesManifest,
   libExtraPathsManifest,
-  libPathsManifest,
   SOURCES,
   testPathsManifest,
   type UpstreamSource,
@@ -47,6 +46,7 @@ import {
   versionDir,
 } from "./sources.js";
 import { SpellChecker } from "../packages/did-you-mean/lib/spell-checker.js";
+import { libPathsFromConfig, loadParityConfig } from "../packages/parity/lib/config.js";
 
 export const description = "clone or update every vendored source at its pinned ref";
 
@@ -69,12 +69,12 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
-async function loadLockfile(): Promise<Lockfile> {
-  if (!(await exists(LOCKFILE_PATH))) return { sources: {} };
-  return JSON.parse(await readFile(LOCKFILE_PATH, "utf8")) as Lockfile;
+async function loadLockfile(lockfilePath: string = LOCKFILE_PATH): Promise<Lockfile> {
+  if (!(await exists(lockfilePath))) return { sources: {} };
+  return JSON.parse(await readFile(lockfilePath, "utf8")) as Lockfile;
 }
 
-async function writeLockfile(lock: Lockfile): Promise<void> {
+async function writeLockfile(lock: Lockfile, lockfilePath: string = LOCKFILE_PATH): Promise<void> {
   const sorted: Lockfile = { sources: {} };
   for (const name of Object.keys(lock.sources).sort()) {
     sorted.sources[name] = lock.sources[name];
@@ -83,8 +83,8 @@ async function writeLockfile(lock: Lockfile): Promise<void> {
   // Only write when content actually changed. Otherwise every no-op fetch
   // would bump the lockfile mtime and defeat extract-ruby-api.rb's cache
   // gate (which compares output_path mtime to LOCKFILE_PATH mtime).
-  if ((await exists(LOCKFILE_PATH)) && (await readFile(LOCKFILE_PATH, "utf8")) === next) return;
-  await writeFile(LOCKFILE_PATH, next);
+  if ((await exists(lockfilePath)) && (await readFile(lockfilePath, "utf8")) === next) return;
+  await writeFile(lockfilePath, next);
 }
 
 async function git(args: string[], cwd: string): Promise<string> {
@@ -274,8 +274,9 @@ function printTestPaths(): void {
   process.stdout.write(JSON.stringify(testPathsManifest()) + "\n");
 }
 
-function printLibPaths(): void {
-  process.stdout.write(JSON.stringify(libPathsManifest()) + "\n");
+async function printLibPaths(): Promise<void> {
+  const config = await loadParityConfig(REPO_ROOT);
+  process.stdout.write(JSON.stringify(libPathsFromConfig(config, REPO_ROOT)) + "\n");
 }
 
 function printLibExtraPaths(): void {
@@ -351,11 +352,18 @@ export async function runFetch(
     refresh?: boolean;
     prune?: boolean;
     offline?: boolean;
+    /** The loaded config's `sources`; default this checkout's registry. */
+    sources?: readonly UpstreamSource[];
+    /** The `vendor/` directory of the loaded config's root. */
+    vendorDir?: string;
   } = {},
 ): Promise<void> {
-  const targets = opts.sourceFilter ? SOURCES.filter((s) => s.name === opts.sourceFilter) : SOURCES;
+  const sources = opts.sources ?? SOURCES;
+  const vendorDir = opts.vendorDir ?? VENDOR_DIR;
+  const lockfilePath = join(vendorDir, "sources.lock.json");
+  const targets = opts.sourceFilter ? sources.filter((s) => s.name === opts.sourceFilter) : sources;
   if (opts.sourceFilter && targets.length === 0) {
-    const names = SOURCES.map((s) => s.name);
+    const names = sources.map((s) => s.name);
     const suggestions = new SpellChecker({ dictionary: names }).correct(opts.sourceFilter);
     const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
     throw new Error(`--source: no entry named "${opts.sourceFilter}" in vendor/sources.ts.${hint}`);
@@ -389,18 +397,20 @@ export async function runFetch(
   // Fetch in parallel: cold runs are sum(clone times) sequentially → max(...)
   // here. Lockfile entries are returned, not written in fetchSource, so there's
   // no write race. The pre-load is the single read; we merge results below.
-  const lock = await loadLockfile();
+  if (targets.length === 0) return;
+  const lock = await loadLockfile(lockfilePath);
   const results = await Promise.all(
     targets.map((source) =>
       fetchSource(source, {
         refresh: opts.refresh ?? false,
         offline: opts.offline ?? false,
         lockEntry: lock.sources[source.name],
+        dest: join(vendorDir, source.name, activeVersion(source)),
       }).then((entry) => ({ name: source.name, entry })),
     ),
   );
   for (const { name, entry } of results) lock.sources[name] = entry;
-  await writeLockfile(lock);
+  await writeLockfile(lock, lockfilePath);
 }
 
 export async function main(argv: string[]): Promise<void> {
@@ -423,7 +433,7 @@ export async function main(argv: string[]): Promise<void> {
     return;
   }
   if (args.printLibPaths) {
-    printLibPaths();
+    await printLibPaths();
     return;
   }
 

@@ -45,8 +45,8 @@ import { execFile } from "child_process";
 import { readFile, writeFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
-import { libPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
+import { testPathsManifest } from "../../../../vendor/sources.js";
+import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { serializeBaseline } from "./baseline-json.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
@@ -299,7 +299,7 @@ async function readJson<T>(file: string): Promise<T | undefined> {
 
 /** Runs `extract-return-uses.rb` over each compared package's lib and test trees. */
 async function railsReturnUses(packages: readonly string[]): Promise<ReturnUses> {
-  const libs = libPathsManifest();
+  const libs = MANIFEST_ROOT.libPaths;
   const tests = testPathsManifest();
   const present = packages.filter((pkg) => libs[pkg] !== undefined);
   const roots = Object.fromEntries(
