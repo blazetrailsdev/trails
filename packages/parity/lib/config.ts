@@ -49,10 +49,74 @@ export interface ParityPackage {
   registerDir?: string;
 }
 
+export interface SkipGroup {
+  /** Why every name in this group is skipped. */
+  reason: string;
+  names: string[];
+  /**
+   * A TS declaration of these names is *drift*, not a faithful mirror, even
+   * when the matched Ruby file defines the method — so extra-surface must keep
+   * flagging it (`rubyMethodToTsIgnoringSkip` is not consulted for them).
+   *
+   * Set on the Ruby-hook groups: `included`/`extended`/`inherited` /
+   * `singleton_method_added` have no TS equivalent at all, so a same-named TS
+   * method isn't carrying the Rails pattern through — it's a trails invention
+   * that the group's `reason` exists to keep OUT of the port. Everything else
+   * on SKIP is a method that genuinely exists in Rails and whose skip is about
+   * *scoring* (one unportable variant, an ivar-reader shape), so a TS override
+   * in the file where Ruby defines it IS the port.
+   */
+  tsMirrorIsDrift?: true;
+}
+
+/**
+ * Like {@link SkipGroup}, but the skip applies *only* within the listed Ruby
+ * source files (path relative to the package lib root, as emitted by the
+ * comparison) — never globally. Use this when a Ruby method name has a real TS
+ * surface in some files but legitimately no counterpart in others, so a global
+ * {@link SKIP} entry would silence a genuine gap elsewhere.
+ */
+export interface ScopedSkipGroup {
+  reason: string;
+  names: string[];
+  rubyFiles: string[];
+  /**
+   * The TS spelling that IS the faithful port of these names inside
+   * `rubyFiles`, when there is one but it isn't the spelling
+   * {@link rubyMethodToTs} produces. Set it when the skip is about the *mapped
+   * site* being unavailable rather than the method being unported: extra-surface
+   * then treats a declaration of this name in those files as allowed rather than
+   * novel, exactly as {@link SKIP} names are mirrored file-scoped.
+   *
+   * Leave unset for a genuinely-absent surface — then a TS declaration of the
+   * name stays flagged.
+   *
+   * An array names a port spread over several TS declarations — a Ruby
+   * `attr_reader` + `name=` pair ported as a `getX`/`setX` accessor pair. The
+   * method comparison credits the Ruby name only when ALL of them are declared, and
+   * extra-surface allows every one of them.
+   */
+  tsMirrorName?: string | string[];
+  /**
+   * The packages whose `rubyFiles` the skip names, when a bare file path is
+   * not unique across packages: activemodel's `api.rb` and actioncontroller's
+   * `api.rb` are two files. Unset, the skip applies in every package.
+   */
+  packages?: string[];
+}
+
 /** The trails path and name tables, layered over the engine's language-level rules. */
 export interface ParityConventions {
   /** Directory and basename aliases applied before kebab-casing a Ruby path. */
   pathSegmentAliases: Readonly<Record<string, string>>;
+  /** Ruby files whose TS counterpart does not follow the kebab-case path rule. */
+  rubyFileTsOverrides: Readonly<Record<string, string>>;
+  /** Ruby value-protocol names scored per definition in enrolled packages. */
+  protocolDefinitionNames: readonly string[];
+  /** Ruby methods never expected to have a TS counterpart, by reason. */
+  skipGroups: readonly SkipGroup[];
+  /** Like `skipGroups`, scoped to named Ruby files. */
+  scopedSkipGroups: readonly ScopedSkipGroup[];
 }
 
 /** One package list per gate. Every list is only-grow. */

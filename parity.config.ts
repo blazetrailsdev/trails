@@ -1,4 +1,10 @@
 import { defineParityConfig } from "@blazetrails/parity/config";
+import {
+  PROTOCOL_DEFINITION_NAMES,
+  RUBY_FILE_TS_OVERRIDES,
+  SCOPED_SKIP_GROUPS,
+  SKIP_GROUPS,
+} from "./parity/conventions.js";
 import { SOURCES } from "./vendor/sources.js";
 
 export default defineParityConfig({
@@ -83,6 +89,10 @@ export default defineParityConfig({
   ],
   conventions: {
     pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
+    rubyFileTsOverrides: RUBY_FILE_TS_OVERRIDES,
+    protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
+    skipGroups: SKIP_GROUPS,
+    scopedSkipGroups: SCOPED_SKIP_GROUPS,
   },
   // prettier-ignore
   enrollment: {

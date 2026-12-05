@@ -2,7 +2,13 @@ import { defineParityConfig } from "@blazetrails/parity/config";
 
 export default defineParityConfig({
   sources: [],
-  conventions: { pathSegmentAliases: {} },
+  conventions: {
+    pathSegmentAliases: {},
+    rubyFileTsOverrides: {},
+    protocolDefinitionNames: [],
+    skipGroups: [],
+    scopedSkipGroups: [],
+  },
   enrollment: {
     protocolDefinition: [],
     protocolCall: [],

@@ -27,7 +27,7 @@ Mirror, method by method and line by line:
   tables in the root `parity.config.ts`, and is what `parity:api` actually
   matches on, so read it _before_ you pick a name, not after CI disagrees. It
   also covers file paths (`pathSegmentAliases` in `parity.config.ts`,
-  `RUBY_FILE_TS_OVERRIDES`). Each gate's package enrollment list is the
+  `RUBY_FILE_TS_OVERRIDES` in `parity/conventions.ts`). Each gate's package enrollment list is the
   config's `enrollment`. If your name isn't the one that table produces
   from the Ruby name, you have a bug, not a preference.
 - **Casing is translated, never mirrored.** trails uses Node casing
@@ -301,9 +301,11 @@ as convergence classes.
   are CI-verified current:
   **[docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md)** for the
   Ruby→TS name and file-path translations `parity:api` matches on (generated
-  from `packages/parity/lib/conventions.ts` — change the rule there, never
-  hand-edit the doc), and `SKIP_GROUPS` / `SCOPED_SKIP_GROUPS` in that same
-  source file for the members deliberately not mirrored, each with its reason.
+  from `packages/parity/lib/conventions.ts` and the tables in
+  `parity/conventions.ts` — change the rule there, never hand-edit the doc),
+  and `SKIP_GROUPS` / `SCOPED_SKIP_GROUPS` in `parity/conventions.ts` (the
+  config's `conventions`) for the members deliberately not mirrored, each with
+  its reason.
   If you think a Ruby name has no reasonable TS spelling, check `SKIP_GROUPS`
   before inventing one.
 - Do NOT use subagents unless explicitly requested.
@@ -609,7 +611,7 @@ When NOT to use these:
 
 - A **string-named** `extended` / `included` / `inherited` method. Those names
   are Ruby lifecycle hooks; a TS method spelled that way is drift, not a
-  mirror, which is why `SKIP_GROUPS` in `packages/parity/lib/conventions.ts` marks
+  mirror, which is why `SKIP_GROUPS` in `parity/conventions.ts` marks
   them `tsMirrorIsDrift: true` and `parity:api:extra` keeps flagging them. The
   hooks above are symbol-keyed, so they never collide with that entry.
 - `inherited`, unlike the other two, has **no** equivalent: JS has no hook that
@@ -1657,7 +1659,7 @@ or a registry needs no baseline row and no `@missingRailsCall` receipt.
 Five Ruby protocol names are neither portable by name nor meaningless: JS has
 the capability, in a different place. Each is decided here, and each but
 `hash` / `eql?` is its own `SKIP_GROUPS` entry in
-`packages/parity/lib/conventions.ts`:
+`parity/conventions.ts`:
 
 - **`is_a?` / `kind_of?` — `instanceof`.** JS customises it with
   `static [Symbol.hasInstance]` on the class tested _against_, so
