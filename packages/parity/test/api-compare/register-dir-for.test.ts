@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../../../parity.config.js", () => ({
   default: {
     sources: [],
+    eslintManifestDir: "eslint",
     packages: [
       {
         name: "fixture-pack",
