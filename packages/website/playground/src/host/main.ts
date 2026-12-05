@@ -22,6 +22,7 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
+const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -41,7 +42,7 @@ const appName = () =>
   apps.find((a) => a.id === example)?.name ??
   (Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].title : example);
 
-function templateFiles(): Record<string, string> {
+function templateFiles(): Promise<Record<string, string>> {
   const starter = apps.find((a) => a.id === example)?.starter ?? example;
   return exampleFiles(Object.hasOwn(EXAMPLES, starter) ? starter : "blog");
 }
@@ -600,24 +601,38 @@ $("routes").onclick = () => navigate("/trails/info/routes");
 $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/"}`, "_blank");
 $("clear").onclick = () => consoleEl.replaceChildren();
 $("run").onclick = () => restart();
-$("reset-db").onclick = () => {
-  if (!confirm("Delete the database and seed it again? Every row you added is lost.")) return;
+$("reset-db").onclick = () =>
+  askToConfirm(
+    "Reset database",
+    "Delete the database and seed it again? Every row you added is lost.",
+    "Reset database",
+    resetDatabase,
+  );
+function resetDatabase(): void {
   resetDb = true;
   cookies = {};
   store(COOKIES_KEY, null);
   hinted.clear();
   restart();
-};
-$("reset-files").onclick = () => {
-  if (!confirm("Replace every file with the starter's original? Your edits are lost.")) return;
-  const original = templateFiles();
+}
+$("reset-files").onclick = () =>
+  askToConfirm(
+    "Reset files",
+    "Replace every file with the starter's original? Your edits are lost.",
+    "Reset files",
+    () => resetFiles().catch((e: unknown) => log("error", String(e))),
+  );
+async function resetFiles(): Promise<void> {
+  const app = example;
+  const original = await templateFiles();
+  if (example !== app) return;
   write({
     ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
     ...original,
   });
   open(current in files ? current : Object.keys(files)[0]);
   restart();
-};
+}
 
 let asked = 0;
 const answers = new Map<number, (data: Record<string, unknown>) => void>();
@@ -773,6 +788,12 @@ for (const handle of document.querySelectorAll<HTMLElement>(".resizer")) {
     store(LAYOUT_KEY, JSON.stringify(layout));
   });
 }
+
+if (!localStorage.getItem(HINT_KEY) && example === "blog") $("hint").hidden = false;
+$("hint-close").onclick = () => {
+  $("hint").hidden = true;
+  store(HINT_KEY, "1");
+};
 
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
@@ -938,6 +959,7 @@ const appList = $<HTMLElement>("app-list");
 
 function renderApps(): void {
   $("app-name").textContent = appName();
+  $<HTMLButtonElement>("delete-app").disabled = !apps.some((a) => a.id !== example);
   const listed = apps.some((a) => a.id === example)
     ? apps
     : [...apps, { id: example, name: appName(), starter: example }];
@@ -1020,6 +1042,18 @@ starterChoices.append(
   }),
 );
 
+const confirmDialog = $<HTMLDialogElement>("confirm-dialog");
+function askToConfirm(title: string, message: string, ok: string, then: () => unknown): void {
+  $("confirm-dialog-title").textContent = title;
+  $("confirm-dialog-message").textContent = message;
+  $("confirm-dialog-ok").textContent = ok;
+  confirmDialog.onclose = () => {
+    if (confirmDialog.returnValue === "ok") then();
+  };
+  confirmDialog.returnValue = "";
+  confirmDialog.showModal();
+}
+
 function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void): void {
   appForm.reset();
   $("app-dialog-title").textContent = kind === "new" ? "New app" : `Duplicate ${appName()}`;
@@ -1054,14 +1088,42 @@ $("duplicate-app").onclick = () =>
     afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
   });
 $("rename-app").onclick = () => {
-  const name = prompt("New name of the app", appName())?.trim();
-  if (name) appRequest({ op: "rename", id: example, name }, loadApps);
+  const input = Object.assign(document.createElement("input"), {
+    id: "app-name-input",
+    value: appName(),
+    spellcheck: false,
+    autocomplete: "off",
+  });
+  input.setAttribute("aria-label", "App name");
+  let done = false;
+  const finish = (save: boolean): void => {
+    if (done) return;
+    done = true;
+    const name = input.value.trim();
+    input.replaceWith(appButton);
+    appButton.focus();
+    if (save && name && name !== appName())
+      appRequest({ op: "rename", id: example, name }, loadApps);
+  };
+  input.onkeydown = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    finish(e.key === "Enter");
+  };
+  input.onblur = () => finish(true);
+  appButton.replaceWith(input);
+  input.focus();
+  input.select();
 };
 $("delete-app").onclick = () => {
   const next = apps.find((a) => a.id !== example);
-  if (!next) return alert("This is the only app.");
-  if (!confirm(`Delete ${appName()}, its files and its database?`)) return;
-  appRequest({ op: "remove", id: example }, () => switchTo(next.id));
+  if (!next) return;
+  askToConfirm(
+    `Delete ${appName()}`,
+    `Delete ${appName()}, its files and its database?`,
+    "Delete app",
+    () => appRequest({ op: "remove", id: example }, () => switchTo(next.id)),
+  );
 };
 
 async function start(): Promise<void> {
