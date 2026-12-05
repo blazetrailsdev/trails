@@ -49,15 +49,19 @@ export namespace JSON {
    * takes the source through `StringValue` and `convert_encoding`
    * (`vendor/ruby/v3.3.11/ext/json/parser/parser.rl:673-687,805`), which reads an
    * `ASCII-8BIT` source as UTF-8, so a source held as its bytes is decoded here.
-   * A malformed source raises `SyntaxError`, JS's `JSON::ParserError`. With an
+   * A malformed source raises `JSON::ParserError`. With an
    * options hash an object is parsed into a `Hash`, its names Symbols under
    * `symbolizeNames` and every value frozen under `freeze` (`parser.rl:742-752`),
    * or into a new `objectClass` instance filled through its `[]=`
    * (`parser.rl:139-143,179`). Between tokens the source is read through the
    * grammar's `ignore = ws | comment` (`parser.rl:100-108`): a block comment,
    * and a `//` comment running to and including its newline, each read as
-   * whitespace; a comment left open raises `SyntaxError`.
+   * whitespace; a comment left open raises `ParserError`.
    *
+   * V8's parser stands in for `parser.rl`, so its `SyntaxError` is raised as
+   * the `ParserError` `parser.rl` raises.
+   *
+   * @inventedArm catch — PERMANENT
    * @noRailsEquivalent PERMANENT — Ruby stdlib `JSON.parse`
    * (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:219`).
    */
@@ -74,7 +78,7 @@ export namespace JSON {
       try {
         source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(source);
       } catch {
-        throw new SyntaxError("source sequence is illegal/malformed utf-8");
+        throw new ParserError("source sequence is illegal/malformed utf-8");
       }
     }
     if (typeof source !== "string") {
@@ -105,26 +109,32 @@ export namespace JSON {
         index++;
       } else if (char === "/" && source[index + 1] === "*") {
         const end = source.indexOf("*/", index + 2);
-        if (end === -1) throw new SyntaxError(`unexpected token at '${source.slice(index)}'`);
+        if (end === -1) throw new ParserError(`unexpected token at '${source.slice(index)}'`);
         out += source.slice(start, index) + " ";
         index = start = end + 2;
       } else if (char === "/" && source[index + 1] === "/") {
         const end = source.indexOf("\n", index + 2);
-        if (end === -1) throw new SyntaxError(`unexpected token at '${source.slice(index)}'`);
+        if (end === -1) throw new ParserError(`unexpected token at '${source.slice(index)}'`);
         out += source.slice(start, index) + " ";
         index = start = end + 1;
       } else {
         index++;
       }
     }
-    return globalJSON.parse(start === 0 ? source : out + source.slice(start), reviver);
+    try {
+      return globalJSON.parse(start === 0 ? source : out + source.slice(start), reviver);
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new ParserError(error.message);
+      throw error;
+    }
   }
 
   /**
    * `JSON.pretty_generate` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:374`) over
    * `generate_json_object` / `generate_json_array` and `json_object_i`
    * (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:837-950`), with the pretty
-   * state's defaults (`common.rb:352-355`).
+   * state's defaults (`common.rb:352-355`), whose `max_nesting` is 100
+   * (`generator.c:711`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -137,9 +147,13 @@ export namespace JSON {
       arrayNl = "\n",
     }: { indent?: string; space?: string; objectNl?: string; arrayNl?: string } = {},
   ): string {
+    const maxNesting: number = 100;
     const generate = (value: unknown, depth: number): string => {
       if (Array.isArray(value)) {
         depth += 1;
+        if (maxNesting !== 0 && depth > maxNesting) {
+          throw new NestingError(`nesting of ${depth - 1} is too deep`);
+        }
         let buffer = "[" + arrayNl;
         value.forEach((element, i) => {
           if (i > 0) buffer += "," + arrayNl;
@@ -154,6 +168,9 @@ export namespace JSON {
         [Object.prototype, null].includes(Object.getPrototypeOf(value))
       ) {
         depth += 1;
+        if (maxNesting !== 0 && depth > maxNesting) {
+          throw new NestingError(`nesting of ${depth - 1} is too deep`);
+        }
         let buffer = "{";
         Object.entries(value).forEach(([key, val], i) => {
           if (i > 0) buffer += ",";
@@ -162,7 +179,7 @@ export namespace JSON {
         });
         return buffer + objectNl + indent.repeat(depth - 1) + "}";
       }
-      return generateJson(value);
+      return generateJson(value, depth);
     };
     return generate(obj, 0);
   }
@@ -173,7 +190,7 @@ export namespace JSON {
    * @noRailsEquivalent PERMANENT
    */
   export function generate(obj: unknown): string {
-    return generateJson(obj);
+    return generateJson(obj, 0);
   }
 
   /**
@@ -191,25 +208,53 @@ export namespace JSON {
   export class GeneratorError extends JSONError {}
 
   /**
+   * `JSON::ParserError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:150`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class ParserError extends JSONError {}
+
+  /**
+   * `JSON::NestingError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:154`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class NestingError extends ParserError {}
+
+  /**
    * `generate_json` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1029-1063`)
    * under the default state: a Float is its `to_s`, and raises unless finite
    * (`generate_json_float`, `:1014-1027`); a Bignum is its `to_s`
    * (`generate_json_bignum`); anything else answers its `to_json` (JS's
-   * `toJSON`), else is written as the String of its `to_s` (`:1054-1062`).
+   * `toJSON`), else is written as the String of its `to_s` (`:1054-1062`). An
+   * Object or Array past the state's `max_nesting` of 100 (`:711`) raises
+   * `NestingError` (`generate_json_object` / `generate_json_array`, `:889-896`,
+   * `:924-930`).
    */
-  function generateJson(obj: unknown): string {
+  function generateJson(obj: unknown, depth: number): string {
+    const maxNesting: number = 100;
     if (obj instanceof Hash) obj = obj.toJSON();
     if (
       obj !== null &&
       typeof obj === "object" &&
       [Object.prototype, null].includes(Object.getPrototypeOf(obj))
     ) {
+      depth += 1;
+      if (maxNesting !== 0 && depth > maxNesting) {
+        throw new NestingError(`nesting of ${depth - 1} is too deep`);
+      }
       const members = Object.entries(obj).map(
-        ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val)}`,
+        ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val, depth)}`,
       );
       return `{${members.join(",")}}`;
     }
-    if (Array.isArray(obj)) return `[${obj.map(generateJson).join(",")}]`;
+    if (Array.isArray(obj)) {
+      depth += 1;
+      if (maxNesting !== 0 && depth > maxNesting) {
+        throw new NestingError(`nesting of ${depth - 1} is too deep`);
+      }
+      return `[${obj.map((element) => generateJson(element, depth)).join(",")}]`;
+    }
     if (typeof obj === "string") return globalJSON.stringify(obj);
     if (obj == null) return "null";
     if (typeof obj === "boolean") return String(obj);
@@ -223,7 +268,7 @@ export namespace JSON {
       return tmp;
     }
     if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
-      return generateJson((obj as { toJSON(): unknown }).toJSON());
+      return generateJson((obj as { toJSON(): unknown }).toJSON(), depth);
     }
     return globalJSON.stringify(toS(obj));
   }
@@ -246,3 +291,5 @@ export namespace JSON {
 
 classpaths.set(JSON.JSONError, { path: "JSON::JSONError", permanent: true });
 classpaths.set(JSON.GeneratorError, { path: "JSON::GeneratorError", permanent: true });
+classpaths.set(JSON.ParserError, { path: "JSON::ParserError", permanent: true });
+classpaths.set(JSON.NestingError, { path: "JSON::NestingError", permanent: true });

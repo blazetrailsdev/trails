@@ -33,12 +33,15 @@ import { isSymbol } from "./symbol.js";
  */
 export function round(x: number, ndigits?: number): number;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
-export function round<T extends { round(ndigits?: number): T }>(x: T, ndigits?: number): T;
+export function round<T extends { round(ndigits: number): unknown }>(
+  x: T,
+  ndigits?: number,
+): ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
-export function round<T extends { round(ndigits?: number): T }>(
+export function round<T extends { round(ndigits: number): unknown }>(
   x: number | T,
   ndigits?: number,
-): number | T;
+): number | ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
 export function round(x: number | { round(ndigits?: number): unknown }, ndigits = 0): unknown {
   if (typeof x !== "number" && !(x instanceof Number)) return x.round(ndigits);

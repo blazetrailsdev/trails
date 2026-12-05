@@ -72,7 +72,7 @@ export class BigDecimal extends rbCNumeric {
     this.nonFinite = parsed.nonFinite;
     this.#maxPrec = parsed.maxPrec;
     if (parsed.nonFinite === null && ndigits > 0 && (isRational || isFloat)) {
-      const rounded = this.round(ndigits - this.exponent());
+      const rounded = this.vpActiveRound(":default", ndigits - this.exponent());
       this._sign = rounded._sign;
       this.digits = rounded.digits;
       this.exp = rounded.exp;
@@ -155,7 +155,12 @@ export class BigDecimal extends rbCNumeric {
     return this.toString("F");
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /** `BigDecimal#to_i` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1250`
+   * `BigDecimal_to_i`): an exponent within one base word answers that word,
+   * truncated; past it the signed digits are `div`ed by a power of ten, which
+   * floors a negative.
+   *
+   * @noRailsEquivalent PERMANENT */
   toI(): number {
     if (this.isNan()) {
       throw new FloatDomainError("Computation results in 'NaN' (Not a Number)");
@@ -163,15 +168,26 @@ export class BigDecimal extends rbCNumeric {
     if (this.nonFinite !== null) {
       throw new FloatDomainError(`Computation results in '${this._sign}Infinity'`);
     }
-    const magnitude =
-      this.exp <= 0
-        ? 0n
-        : this.exp >= this.digits.length
-          ? BigInt(this.digits) * 10n ** BigInt(this.exp - this.digits.length)
-          : BigInt(this.digits.slice(0, this.exp));
-    const signed = this._sign === "-" ? -magnitude : magnitude;
-    const num = Number(signed);
-    return Number.isSafeInteger(num) ? num : (signed as unknown as number);
+    const e = this.exponent();
+    if (e <= 0) return 0;
+    const nf = BASE_FIG;
+    let ret: bigint;
+    if (e <= nf) {
+      ret = BigInt(this.digits.slice(0, e).padEnd(e, "0"));
+      if (this._sign === "-") ret = -ret;
+    } else {
+      let numerator = BigInt(this.digits);
+      const dpower = e - this.digits.length;
+      if (this._sign === "-") numerator = numerator * -1n;
+      if (dpower < 0) {
+        const d = 10n ** BigInt(-dpower);
+        ret = numerator / d - (numerator % d !== 0n && numerator < 0n ? 1n : 0n);
+      } else {
+        ret = numerator * 10n ** BigInt(dpower);
+      }
+    }
+    const num = Number(ret);
+    return Number.isSafeInteger(num) ? num : (ret as unknown as number);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -270,8 +286,40 @@ export class BigDecimal extends rbCNumeric {
     return left === right ? 0 : left < right ? -thisSign : thisSign;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  round(n = 0, mode = ":default"): BigDecimal {
+  /** `BigDecimal#round` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2473`
+   * `BigDecimal_round`): with no argument, or one below 1 and no mode, the
+   * rounded value is answered `to_i`.
+   *
+   * @noRailsEquivalent PERMANENT */
+  round(): number;
+  round(n: number): BigDecimal | number;
+  round(n: number, mode: string): BigDecimal;
+  round(...argv: [] | [number] | [number, string]): BigDecimal | number {
+    let iLoc = 0;
+    let roundToInt = false;
+    let sw = ":default";
+    switch (argv.length) {
+      case 0:
+        iLoc = 0;
+        roundToInt = true;
+        break;
+      case 1:
+        iLoc = argv[0];
+        if (iLoc < 1) roundToInt = true;
+        break;
+      case 2:
+        iLoc = argv[0];
+        sw = argv[1];
+        break;
+    }
+    const c = this.vpActiveRound(sw, iLoc);
+    if (roundToInt) return c.toI();
+    return c;
+  }
+
+  /** `VpActiveRound` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:7461`).
+   * @internal */
+  private vpActiveRound(mode: string, n: number): BigDecimal {
     const mx = this.prec() * (BASE_FIG + 1);
     if (this.nonFinite !== null) return this.vpAsgn(mx);
     if (n >= this.scale()) return this.vpAsgn(mx);

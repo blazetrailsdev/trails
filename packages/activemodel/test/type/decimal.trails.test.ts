@@ -49,9 +49,9 @@ describe("DecimalTypeTrails", () => {
   });
 
   it("apply_scale rounds to a multiple of ten for a negative scale", () => {
-    expect(new Types.DecimalType({ scale: -1 }).cast("14")).toEqual(bd("10"));
-    expect(new Types.DecimalType({ scale: -1 }).cast("15")).toEqual(bd("20"));
-    expect(new Types.DecimalType({ scale: -1 }).cast("-15")).toEqual(bd("-20"));
+    expect(new Types.DecimalType({ scale: -1 }).cast("14")).toBe(10);
+    expect(new Types.DecimalType({ scale: -1 }).cast("15")).toBe(20);
+    expect(new Types.DecimalType({ scale: -1 }).cast("-15")).toBe(-20);
   });
 
   it("apply_scale rounds half away from zero", () => {

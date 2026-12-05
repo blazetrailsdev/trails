@@ -125,48 +125,72 @@ export class Range<T = unknown> {
     return this.begin;
   }
 
-  /** `vendor/ruby/v3.3.11/range.c:1349` `range_last`. */
-  last(): T | null {
+  /** `vendor/ruby/v3.3.11/range.c:1349` `range_last`, its no-argument arm. */
+  last(): T {
+    if (this.end === null) {
+      throw new RangeError("cannot get the last element of endless range");
+    }
     return this.end;
   }
 
   /**
-   * Ruby answers nil for an empty range and raises for a beginless one, since
-   * there is no least element to report.
-   *
-   * @noRailsEquivalent PERMANENT — core Ruby `Range#min` (`vendor/ruby/v3.3.11/range.c:1450`), read by
-   * `length.rb:18`. No Rails file declares it, so `parity:api:extra` has no
-   * Ruby name to credit it against.
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#min` (`vendor/ruby/v3.3.11/range.c:1450`
+   * `range_min`, its no-block, no-argument arm), read by `length.rb:18`. No
+   * Rails file declares it, so `parity:api:extra` has no Ruby name to credit it
+   * against.
    */
   min(): T | null {
     if (this.begin === null) {
       throw new RangeError("cannot get the minimum of beginless range");
     }
-    /* `vendor/ruby/v3.3.11/range.c:1450` — Ruby answers nil for an empty range, and an
-       exclusive end makes `begin == end` empty: `(1...1).min` is nil where
-       `(1..1).min` is 1. */
-    if (this.end !== null && rLess(this.begin, this.end) >= (this.excludeEnd ? 0 : 1)) return null;
-    return this.begin;
+    const b = this.begin;
+    const e = this.end;
+    const c = e === null ? -1 : rbCmpint(cmp(b, e), b, e);
+
+    if (c > 0 || (c === 0 && this.excludeEnd)) return null;
+    return b;
   }
 
   /**
-   * Ruby raises `TypeError` for a non-Integer excluded end rather than
-   * silently reporting a fractional maximum.
-   *
-   * @noRailsEquivalent PERMANENT — core Ruby `Range#max` (`vendor/ruby/v3.3.11/range.c:1558`), read by
-   * `compare_range.rb:24,50`. No Rails file declares it, so `parity:api:extra` has
-   * no Ruby name to credit it against.
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#max` (`vendor/ruby/v3.3.11/range.c:1558`
+   * `range_max`, its no-block, no-argument arm), read by
+   * `compare_range.rb:24,50`. No Rails file declares it, so `parity:api:extra`
+   * has no Ruby name to credit it against.
    */
   max(): T | null {
-    const end = this.end;
-    if (!this.excludeEnd || end === null) return end;
-    if (typeof end === "number") {
-      // `vendor/ruby/v3.3.11/range.c:1558` — Ruby's own `Range#max` message.
-      if (!Number.isInteger(end)) throw new TypeError("cannot exclude non Integer end value");
-      return (end - 1) as T;
+    const e = this.end;
+    const nm = typeof e === "number" || typeof e === "bigint";
+
+    if (e === null) {
+      throw new RangeError("cannot get the maximum of endless range");
     }
-    // boundary: Date endpoints, as above
-    return new Date((end as Date).getTime() - 1) as T;
+
+    const b = this.begin;
+
+    if (this.excludeEnd && !nm) {
+      if (b === null) {
+        throw new RangeError(
+          "cannot get the maximum of beginless range with custom comparison method",
+        );
+      }
+      // boundary: Date endpoints, `Enumerable#max` over `each`
+      return new Date((e as Date).getTime() - 1) as T;
+    } else {
+      const c = b === null ? -1 : rbCmpint(cmp(b, e), b, e);
+
+      if (c > 0) return null;
+      if (this.excludeEnd) {
+        if (!Number.isInteger(e) && typeof e !== "bigint") {
+          throw new TypeError("cannot exclude non Integer end value");
+        }
+        if (c === 0) return null;
+        if (!Number.isInteger(b) && typeof b !== "bigint") {
+          throw new TypeError("cannot exclude end value with non Integer begin value");
+        }
+        return (typeof e === "bigint" ? e - 1n : (e as number) - 1) as T;
+      }
+      return e;
+    }
   }
 
   /**
@@ -343,7 +367,8 @@ export class Range<T = unknown> {
         return;
       }
 
-      let current = this.first() as number;
+      if (this.begin === null) throw new TypeError("can't iterate from NilClass");
+      let current = this.begin as number;
       while (true) {
         if (this.end !== null) {
           const end = this.end as number;

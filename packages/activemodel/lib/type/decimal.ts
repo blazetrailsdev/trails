@@ -53,7 +53,7 @@ export class DecimalType extends ValueType<BigDecimal> {
       }
     }
 
-    return this.applyScale(castedValue);
+    return this.applyScale(castedValue) as BigDecimal;
   }
 
   /** @internal */
@@ -75,7 +75,7 @@ export class DecimalType extends ValueType<BigDecimal> {
 
   /** @internal */
   protected applyScale(value: number): number;
-  protected applyScale(value: BigDecimal): BigDecimal;
+  protected applyScale(value: BigDecimal): BigDecimal | number;
   protected applyScale(value: BigDecimal | number): BigDecimal | number {
     if (this.scale != null) {
       return round(value, this.scale);
