@@ -206,7 +206,7 @@ only cost is runner minutes, so there is no saving in moving it to weekly.
 | `MALLOC_ARENA_MAX=2`                  | glibc default | −0.01%     | +0.32%   | +0.89%  | −5.07%   | set in `start.sh`     |
 
 The runs used the challenge seed, a 238 MB `feed.db` (60,838 pages of 4 KiB), so the 64 MiB cap is reached. It moves nothing because conduit also sets `mmap_size` to 512 MiB: SQLite reads every page through the memory map, and the page cache holds only what it must copy, so its size is not on the request path.
-Capping old space trades ~25 MB for mark-compacts under load that triple p95. No V8 heap flag gives back memory without costing tail latency, so the lever for `conduit-worker-old-space-garbage-headroom` is fewer bytes allocated per request, not a heap setting; that story stays open.
+Capping old space trades ~25 MB for mark-compacts under load that triple p95. No V8 heap flag gives back memory without costing tail latency, so the lever for old-space headroom is fewer bytes allocated per request, not a heap setting.
 Limiting glibc to two malloc arenas returns ~17 MB of anonymous memory at no
 measured cost.
 
