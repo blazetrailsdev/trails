@@ -796,6 +796,9 @@ export default defineConfig({
               ? ["./packages/activerecord/test/support/test-setup-pg-cancel-trace.ts"]
               : []),
             "./packages/activerecord/test/support/test-setup-dy.ts",
+            ...(AR_SPLIT === "cases"
+              ? ["./packages/activerecord/test/support/restore-canonical-seats.ts"]
+              : []),
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
             // Opt-in DDL timing profiler, gated on DDL_PROFILE=1 (dormant/no-op when off).
