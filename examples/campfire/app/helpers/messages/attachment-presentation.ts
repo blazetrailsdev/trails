@@ -9,7 +9,7 @@ interface Context {
   tag(): Record<string, (...args: unknown[]) => SafeBuffer>;
   linkTo(...args: unknown[]): SafeBuffer;
   broadcastImageTag(image: unknown, options: Record<string, unknown>): SafeBuffer;
-  railsBlobPath(blob: unknown, options?: Record<string, unknown>): string;
+  trailsBlobPath(blob: unknown, options?: Record<string, unknown>): string;
   urlFor(options: unknown): string;
 }
 
@@ -55,7 +55,7 @@ export class AttachmentPresentation {
 
     return this.inlineMediaDimensionConstraints(width, height, () =>
       this.tag().video({
-        src: this.context.railsBlobPath(this.message.attachment),
+        src: this.context.trailsBlobPath(this.message.attachment),
         poster,
         controls: true,
         preload: "none",
@@ -152,7 +152,7 @@ export class AttachmentPresentation {
 
   private lightboxLink(block: () => unknown): SafeBuffer {
     return this.context.linkTo(
-      this.context.railsBlobPath(this.message.attachment),
+      this.context.trailsBlobPath(this.message.attachment),
       {
         class: "flex",
         data: {
@@ -161,6 +161,7 @@ export class AttachmentPresentation {
           lightboxUrlValue: this.downloadUrl(),
         },
       },
+      null,
       block,
     );
   }
@@ -169,6 +170,7 @@ export class AttachmentPresentation {
     return this.context.linkTo(
       this.downloadUrl(),
       { class: "btn message__action-btn hide-in-ios-pwa", style: "--width: auto;" },
+      null,
       () =>
         safeJoin([
           this.context.broadcastImageTag("download.svg", { aria: { hidden: "true" }, size: 20 }),
@@ -201,7 +203,7 @@ export class AttachmentPresentation {
   }
 
   private downloadUrl(): string {
-    return this.context.railsBlobPath(this.message.attachment, {
+    return this.context.trailsBlobPath(this.message.attachment, {
       disposition: "attachment",
       onlyPath: true,
     });
