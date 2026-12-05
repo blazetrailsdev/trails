@@ -139,10 +139,10 @@ async function runRubyExtractShared(cwd: string): Promise<void> {
 }
 
 /** RFC 0208: the `shape` label needs both manifests, so it is stamped once both exist. */
-async function labelTsApiShapes(): Promise<void> {
-  const tsOut = join(OUTPUT_DIR, "ts-api.json");
+async function labelTsApiShapes(outputDir: string = OUTPUT_DIR): Promise<void> {
+  const tsOut = join(outputDir, "ts-api.json");
   const [ts, rails] = await Promise.all(
-    [tsOut, join(OUTPUT_DIR, "rails-api.json")].map(async (p) =>
+    [tsOut, join(outputDir, "rails-api.json")].map(async (p) =>
       JSON.parse(await readFile(p, "utf-8")),
     ),
   );
@@ -153,13 +153,36 @@ async function labelTsApiShapes(): Promise<void> {
 /**
  * `parity api`: fetch, extract both sides and compare, for the
  * `parity.config.ts` nearest `cwd` (default: this checkout).
+ *
+ * A config other than this checkout's is extracted and compared into its own
+ * `outputDir` (default `<config root>/parity/output`), uncached: the fetch,
+ * the shared cache and the privates and file-structure manifests are keyed by
+ * this checkout's `vendor/sources.ts` and are left alone.
  */
-export async function main(argv: string[] = [], cwd: string = ROOT): Promise<void> {
+export async function main(
+  argv: string[] = [],
+  cwd: string = ROOT,
+  outputDir?: string,
+): Promise<void> {
   const configFile = await findParityConfig(cwd);
   if (configFile === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
   const config = await importParityConfig(configFile);
   const configRoot = dirname(configFile);
-  const loaded = configRoot === ROOT ? undefined : { root: configRoot, packages: config.packages };
+  if (configRoot !== ROOT) {
+    const loaded = { root: configRoot, packages: config.packages };
+    const out = outputDir ?? join(configRoot, "parity", "output");
+    await Promise.all([
+      runRubyExtract(cwd, join(out, "rails-api.json")),
+      extractTsApi(
+        config.packages.map((pkg) => pkg.name),
+        loaded,
+        out,
+      ),
+    ]);
+    await labelTsApiShapes(out);
+    runCompare(argv, { outputDir: out, ...loaded });
+    return;
+  }
 
   // Phase A — fetch. On warm runs use the offline fast-path (trust the
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
@@ -169,10 +192,7 @@ export async function main(argv: string[] = [], cwd: string = ROOT): Promise<voi
 
   // Phase B — ruby (subprocess) and ts (in-process worker threads) in parallel.
   // Both only need fetch's vendored sources, which Phase A just produced.
-  await Promise.all([
-    runRubyExtractShared(cwd),
-    extractTsApi(loaded === undefined ? undefined : config.packages.map((pkg) => pkg.name), loaded),
-  ]);
+  await Promise.all([runRubyExtractShared(cwd), extractTsApi()]);
   await labelTsApiShapes();
 
   // Phase C — compare needs both extracts; the two manifests need only

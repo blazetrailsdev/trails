@@ -1,12 +1,10 @@
-import { mkdtemp, readFile, rm } from "fs/promises";
+import { mkdtemp, readFile, rm, stat } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { loadParityConfig } from "../../lib/config.js";
-import { main as compare } from "../../lib/api-compare/compare.js";
-import { main as extractTsApi } from "../../lib/api-compare/extract-ts-api.js";
-import { runRubyExtract } from "../../lib/api-compare/ruby-extract.js";
+import { OUTPUT_DIR } from "../../lib/api-compare/config.js";
+import { main as parityApi } from "../../lib/api-compare/orchestrate.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../fixtures/parity-config");
 
@@ -22,16 +20,23 @@ describe("parity api over a loaded config root", () => {
   });
 
   it("compares the fixture gem against its port", async () => {
-    const config = await loadParityConfig(FIXTURE);
-    const loaded = { root: FIXTURE, packages: config.packages };
-    await runRubyExtract(FIXTURE, path.join(outputDir, "rails-api.json"));
-    await extractTsApi(
-      config.packages.map((pkg) => pkg.name),
-      loaded,
-      outputDir,
+    const checkoutOutputs = ["rails-api.json", "ts-api.json"].map((file) =>
+      path.join(OUTPUT_DIR, file),
     );
+    const mtimes = () =>
+      Promise.all(
+        checkoutOutputs.map((file) =>
+          stat(file).then(
+            (s) => s.mtimeMs,
+            () => null,
+          ),
+        ),
+      );
+    const before = await mtimes();
 
-    compare([], { outputDir, ...loaded });
+    await parityApi([], FIXTURE, outputDir);
+
+    expect(await mtimes()).toEqual(before);
 
     const { results } = JSON.parse(
       await readFile(path.join(outputDir, "api-comparison.json"), "utf-8"),

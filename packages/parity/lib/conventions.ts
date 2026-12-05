@@ -4,8 +4,13 @@
  */
 
 import * as path from "path";
-import parityConfig from "../../../parity.config.js";
-import type { ArityOverrideGroup, RubyOnlyClass, ScopedSkipGroup, SkipGroup } from "./config.js";
+import {
+  loadParityConfig,
+  type ArityOverrideGroup,
+  type RubyOnlyClass,
+  type ScopedSkipGroup,
+  type SkipGroup,
+} from "./config.js";
 
 export type {
   ArityOverrideGroup,
@@ -15,6 +20,12 @@ export type {
   SkipGroup,
 } from "./config.js";
 import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
+
+/**
+ * The `parity.config.ts` nearest this module, loaded once: every table below
+ * is read from its `conventions` and `enrollment`.
+ */
+const parityConfig = await loadParityConfig(import.meta.dirname);
 
 /**
  * The words TS cannot spell as a binding name (`arguments` / `eval` are

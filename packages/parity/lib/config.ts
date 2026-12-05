@@ -137,7 +137,7 @@ export interface ArityOverrideGroup {
 /** Ruby files mapped to a TS file the kebab-case path rule does not produce. */
 export interface RubyFileTsOverrideGroup {
   /** Why these files are mapped by hand. */
-  reason?: string;
+  reason: string;
   /** `<package>:<ruby path>` → TS path relative to the package's TS root. */
   files: Readonly<Record<string, string>>;
 }
