@@ -14,14 +14,12 @@ export class UpdateResultJob extends ApplicationJob {
   ): Promise<void> {
     if (!isBlank(jobResult.status)) jobResult.status += " + ";
     jobResult.status += `s${name}`;
-    console.error("TRACE start", name, Date.now());
 
     if (pause != null) await sleep(pause);
     if (exception != null) throw new exception();
 
     jobResult.status += `c${name}`;
     await jobResult.saveBang();
-    console.error("TRACE done", name, Date.now());
   }
 }
 constSet(TopLevel, "UpdateResultJob", UpdateResultJob);

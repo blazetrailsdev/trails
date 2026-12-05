@@ -186,15 +186,7 @@ export class ClaimedExecution extends Execution {
       return true;
     });
 
-    if (finalized) {
-      try {
-        const released = await (await this.job).unblockNextBlockedJob();
-        console.error("TRACE unblock", this.job_id, released, Date.now());
-      } catch (e) {
-        console.error("TRACE unblock-error", this.job_id, String(e));
-        throw e;
-      }
-    }
+    if (finalized) await (await this.job).unblockNextBlockedJob();
   }
 
   /** @internal */

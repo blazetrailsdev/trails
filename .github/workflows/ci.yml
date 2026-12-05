@@ -2287,7 +2287,9 @@ jobs:
       # compose init script by hand — same file, so CI and local provisioning
       # can't drift.
       - name: Provision Rails' test user
-        run: mysql -h 127.0.0.1 -uroot < scripts/db-init/mysql/01-rails-user.sql
+        run: |
+          mysql -h 127.0.0.1 -uroot < scripts/db-init/mysql/01-rails-user.sql
+          mysql -h 127.0.0.1 -uroot -e "SET GLOBAL innodb_snapshot_isolation = OFF;"
       # Trailing slash is load-bearing: the bare `packages/activerecord` filter
       # is a substring match that also sweeps in packages/activerecord-cli/**.
       # Those already run in the dedicated step below, so the slash avoids a
@@ -2380,7 +2382,8 @@ jobs:
             GRANT ALL PRIVILEGES ON *.* TO 'rails'@'%';
             CREATE USER IF NOT EXISTS 'rails'@'localhost';
             GRANT ALL PRIVILEGES ON *.* TO 'rails'@'localhost';
-            FLUSH PRIVILEGES;"
+            FLUSH PRIVILEGES;
+            SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/turbo/ --project '!system'
         env:
