@@ -63,11 +63,6 @@ export const TAGS = [
 export type Tag = (typeof TAGS)[number];
 export type Receipt = "PERMANENT" | "CONVERGEABLE" | null;
 
-/**
- * The api-compare modules are CommonJS (`__dirname`); under a `tsx -e` ESM entry
- * their exports arrive on `default`, under vitest as named exports.
- */
-
 export function packageDirOf(key: string): string {
   return PACKAGE_DIR_OVERRIDES[key] ?? key;
 }
