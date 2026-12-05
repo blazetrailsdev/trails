@@ -89,6 +89,13 @@ async function seatedRows(dir: string, entries: readonly ClassPathEntry[]) {
         rows.push({ file, tsName: `${ns}.${e.tsName}`, fqn: e.fqn, from: e.file });
     }
   }
+  for (const e of moved) {
+    if (!rows.some((r) => r.from === e.file && r.fqn === e.fqn)) {
+      throw new globalThis.Error(
+        `${dir}/lib/${e.file}: ${e.fqn} has no namespace importer to seat it`,
+      );
+    }
+  }
   return rows;
 }
 /**
