@@ -300,3 +300,9 @@ export let currentErrorReporter = new ErrorReporter();
 export function _setErrorReporter(reporter: ErrorReporter): void {
   currentErrorReporter = reporter;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ErrorReporter, null, "ActiveSupport::ErrorReporter"],
+  [() => ErrorReporter, "UnexpectedError", "ActiveSupport::ErrorReporter::UnexpectedError"],
+]);

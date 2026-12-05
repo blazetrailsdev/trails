@@ -38,3 +38,9 @@ export function deflate(source: string | Uint8Array): Uint8Array {
 export function inflate(source: string | Uint8Array): Uint8Array {
   return getZlib().inflate(typeof source === "string" ? b(source) : source);
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Gzip, null, "ActiveSupport::Gzip"],
+  [() => Stream, null, "ActiveSupport::Gzip::Stream"],
+]);

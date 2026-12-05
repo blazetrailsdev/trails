@@ -86,3 +86,6 @@ include(RubyTime, Zones);
 include(RubyDate, Zones);
 
 (TopLevel.DateAndTime ??= { name: "DateAndTime" }).Zones = Zones;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Zones, null, "DateAndTime::Zones"]]);

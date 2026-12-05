@@ -198,3 +198,6 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
       .reduce<unknown>((defaults, k) => (defaults as Hash<string, unknown>).get(`:${k}`), DEFAULTS);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => NumberConverter, null, "ActiveSupport::NumberHelper::NumberConverter"]]);

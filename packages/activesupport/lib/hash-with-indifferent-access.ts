@@ -655,3 +655,8 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
 
 include(HashWithIndifferentAccess, DeepMergeable);
 ActiveSupport.HashWithIndifferentAccess = HashWithIndifferentAccess;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => HashWithIndifferentAccess, null, "ActiveSupport::HashWithIndifferentAccess"],
+]);

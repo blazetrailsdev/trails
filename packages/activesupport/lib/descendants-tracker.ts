@@ -128,3 +128,14 @@ setClassDefinedHook((superclass, klass) =>
 );
 
 export { DescendantsTracker as default };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => DescendantsTracker, null, "ActiveSupport::DescendantsTracker"],
+  [
+    () => ReloadedClassesFiltering,
+    null,
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+  ],
+  [() => WeakSet, null, "ActiveSupport::DescendantsTracker::WeakSet"],
+]);

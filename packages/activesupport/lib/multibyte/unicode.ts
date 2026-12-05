@@ -37,3 +37,6 @@ const WINDOWS_1252_UNDEF = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
 function codepointsOf(string: string): number[] {
   return Array.from(string, (c) => c.codePointAt(0)!);
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Unicode, null, "ActiveSupport::Multibyte::Unicode"]]);

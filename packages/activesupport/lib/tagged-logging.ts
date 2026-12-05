@@ -213,3 +213,11 @@ Object.defineProperties(TaggedLogging, {
   logger: { enumerable: false },
   new: { enumerable: false },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TaggedLogging, null, "ActiveSupport::TaggedLogging"],
+  [() => Formatter, null, "ActiveSupport::TaggedLogging::Formatter"],
+  [() => LocalTagStorage, null, "ActiveSupport::TaggedLogging::LocalTagStorage"],
+  [() => TagStack, null, "ActiveSupport::TaggedLogging::TagStack"],
+]);

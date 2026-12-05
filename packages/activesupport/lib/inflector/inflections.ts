@@ -277,3 +277,9 @@ const defaultInflections = Inflections.instance("en");
 loadDefaults(defaultInflections);
 
 export { Inflections as Inflector };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Inflections, null, "ActiveSupport::Inflector::Inflections"],
+  [() => Uncountables, null, "ActiveSupport::Inflector::Inflections::Uncountables"],
+]);

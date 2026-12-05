@@ -1488,3 +1488,26 @@ function runCallbacks(
     return invokeSequence();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Callbacks, null, "ActiveSupport::Callbacks"],
+  [() => Callback, null, "ActiveSupport::Callbacks::Callback"],
+  [() => CallbackChain, null, "ActiveSupport::Callbacks::CallbackChain"],
+  [() => CallbackSequence, null, "ActiveSupport::Callbacks::CallbackSequence"],
+  [() => CallTemplate, null, "ActiveSupport::Callbacks::CallTemplate"],
+  [() => InstanceExec0, null, "ActiveSupport::Callbacks::CallTemplate::InstanceExec0"],
+  [() => InstanceExec1, null, "ActiveSupport::Callbacks::CallTemplate::InstanceExec1"],
+  [() => InstanceExec2, null, "ActiveSupport::Callbacks::CallTemplate::InstanceExec2"],
+  [() => MethodCall, null, "ActiveSupport::Callbacks::CallTemplate::MethodCall"],
+  [() => ObjectCall, null, "ActiveSupport::Callbacks::CallTemplate::ObjectCall"],
+  [() => ProcCall, null, "ActiveSupport::Callbacks::CallTemplate::ProcCall"],
+  [() => ClassMethods, null, "ActiveSupport::Callbacks::ClassMethods"],
+  [() => Conditionals, null, "ActiveSupport::Callbacks::Conditionals"],
+  [() => Value, null, "ActiveSupport::Callbacks::Conditionals::Value"],
+  [() => Filters, null, "ActiveSupport::Callbacks::Filters"],
+  [() => After, null, "ActiveSupport::Callbacks::Filters::After"],
+  [() => Around, null, "ActiveSupport::Callbacks::Filters::Around"],
+  [() => Before, null, "ActiveSupport::Callbacks::Filters::Before"],
+  [() => Environment, null, "ActiveSupport::Callbacks::Filters::Environment"],
+]);

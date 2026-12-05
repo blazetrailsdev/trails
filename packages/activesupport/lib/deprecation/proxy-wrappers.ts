@@ -223,3 +223,15 @@ undefMethodProxy(
   (DeprecatedConstantProxy.prototype as unknown as MissingHooks).methodMissing,
   (DeprecatedConstantProxy.prototype as unknown as MissingHooks).constMissing,
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => DeprecatedConstantProxy, null, "ActiveSupport::Deprecation::DeprecatedConstantProxy"],
+  [
+    () => DeprecatedInstanceVariableProxy,
+    null,
+    "ActiveSupport::Deprecation::DeprecatedInstanceVariableProxy",
+  ],
+  [() => DeprecatedObjectProxy, null, "ActiveSupport::Deprecation::DeprecatedObjectProxy"],
+  [() => DeprecationProxy, null, "ActiveSupport::Deprecation::DeprecationProxy"],
+]);

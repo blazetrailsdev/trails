@@ -79,3 +79,10 @@ export class BacktraceLocationProxy extends DelegateClass(Location) {
 
 SyntaxErrorProxy.BacktraceLocation = BacktraceLocation;
 SyntaxErrorProxy.BacktraceLocationProxy = BacktraceLocationProxy;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => SyntaxErrorProxy, null, "ActiveSupport::SyntaxErrorProxy"],
+  [() => BacktraceLocation, null, "ActiveSupport::SyntaxErrorProxy::BacktraceLocation"],
+  [() => BacktraceLocationProxy, null, "ActiveSupport::SyntaxErrorProxy::BacktraceLocationProxy"],
+]);

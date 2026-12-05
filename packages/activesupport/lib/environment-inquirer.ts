@@ -38,3 +38,6 @@ export class EnvironmentInquirer extends StringInquirer {
     return this.#local;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => EnvironmentInquirer, null, "ActiveSupport::EnvironmentInquirer"]]);

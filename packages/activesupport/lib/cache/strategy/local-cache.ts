@@ -385,3 +385,14 @@ ActiveSupport.Cache.Strategy.LocalCache = Object.assign(
   ActiveSupport.Cache.Strategy.LocalCache,
   { LocalCacheRegistry, LocalStore },
 );
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => LocalCache, null, "ActiveSupport::Cache::Strategy::LocalCache"],
+  [
+    () => LocalCacheRegistry,
+    null,
+    "ActiveSupport::Cache::Strategy::LocalCache::LocalCacheRegistry",
+  ],
+  [() => LocalStore, null, "ActiveSupport::Cache::Strategy::LocalCache::LocalStore"],
+]);

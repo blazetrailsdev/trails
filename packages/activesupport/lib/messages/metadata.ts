@@ -189,3 +189,6 @@ onLoad("message_pack", () => {
   Metadata.ENVELOPE_SERIALIZERS.push(ActiveSupport.MessagePack);
   Metadata.TIMESTAMP_SERIALIZERS.push(ActiveSupport.MessagePack);
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Metadata, null, "ActiveSupport::Messages::Metadata"]]);
