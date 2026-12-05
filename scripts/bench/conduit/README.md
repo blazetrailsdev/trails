@@ -122,32 +122,37 @@ new image's default `SIGPROF` action terminates it before V8 installs its handle
 attributed by switching the policy, not by a profile. The same run surfaced a saturated worker missing its 60 s check-in and being killed
 while still serving: `cluster-worker-heartbeat-starves-under-saturation`.
 
-## The bench rig (`rig/`, `rig.sh`)
+## The bench rig (`rig.sh`, `rig-teardown.sh`)
 
-`rig/` is a Terraform stack for the bench instance: one c7i.4xlarge (eight physical cores) on
-Ubuntu 24.04, a 40 GB gp3 root volume, IMDSv2, and a security group that admits ssh from one CIDR.
-Its first boot installs k6, builds Ruby and the challenge's Rails submission, makes the seed, and
-clones and builds trails twice, as `~/trails-old` and `~/trails-new`; `~/setup.done` marks the end.
+Nothing persists between runs. `rig.sh` creates everything a run needs and deletes it on every
+exit path: an ephemeral ssh key pair, a security group admitting ssh from the caller's address
+only, and one c7i.4xlarge (eight physical cores) on Ubuntu 24.04 with a 40 GB gp3 root volume
+deleted on termination, IMDSv2, as a one-time spot request (`MARKET=on-demand` for on demand).
+All of it is tagged `trails-bench-run=$RUN_TAG` (default `$GITHUB_RUN_ID`). The instance's
+shutdown behaviour is `terminate`, so the `shutdown -h +120` guard deletes it if the caller dies.
 
-```bash
-cd scripts/bench/conduit/rig
-terraform init
-terraform apply -var key_name=<your EC2 key pair> -var ssh_cidr=<your address>/32   # -var spot=false for on demand
-aws ec2 stop-instances --instance-ids "$(terraform state show -json aws_instance.bench | jq -r .values.id)"
-```
-
-State stays local and is ignored by git: it holds account and instance ids, and the repo is public.
-Spot is the default: a persistent spot instance that stops on interruption, about a third of the on-demand price. Paired runs are only compared within one boot, so an interruption costs a rerun, never a wrong answer. The calibration and verification runs here used an on-demand instance created before this stack existed; `-var spot=false` reproduces that. To adopt an instance
-built by hand, `terraform import` it and its security group; the image and user data are ignored
-after creation, so the plan should show no changes beyond tags.
-
-`rig.sh` starts the stopped instance by its Name tag, runs `paired.sh` there and stops it on every
-exit path:
+First boot runs `rig/user-data.sh`: it installs k6, builds Ruby and the challenge's Rails
+submission, makes the seed, and clones trails as `~/trails-old` and `~/trails-new`, about 20
+minutes per run. No AMI is baked, since an AMI and its snapshot would outlive the run.
 
 ```bash
-RIG_NAME=tdsc-bench RIG_KEY=~/.ssh/<key> OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig \
-  bash scripts/bench/conduit/rig.sh
+OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig bash scripts/bench/conduit/rig.sh
 ```
+
+`rig-teardown.sh <run tag>` cancels the spot request, terminates and waits for the instance,
+deletes the security group and key pair, then fails if any instance, volume, security group, spot
+request or key pair with that tag is left. `rig.sh`'s `EXIT` trap and the workflow's `if: always()`
+step both run it. To clean up by hand, find the tags and run it for each:
+
+```bash
+aws ec2 describe-instances --filters Name=tag-key,Values=trails-bench-run \
+  --query 'Reservations[].Instances[].[InstanceId,State.Name,Tags[?Key==`trails-bench-run`].Value|[0]]' --output text
+aws ec2 describe-security-groups --filters Name=tag-key,Values=trails-bench-run --query 'SecurityGroups[].[GroupId,GroupName]' --output text
+bash scripts/bench/conduit/rig-teardown.sh <run tag>
+```
+
+Spot is about a third of the on-demand price. Paired runs are only compared within one boot, so an
+interruption costs a rerun, never a wrong answer.
 
 ## Paired runs and the release check
 
@@ -183,10 +188,10 @@ pairing the tag with the tag before it:
 - `alloc`, on a hosted runner at no AWS cost: four alternating runs at 200 VUs
   with the allocation profiler, failing on `alloc_bytes_per_req` only, since a
   shared runner's CPU timing is too noisy to gate on.
-- `rig`, only when `vars.PERF_RIG_NAME` is set: starts the stopped rig, runs
-  `rig.sh` (3 paired rounds), copies the results back and stops it. About
-  25 minutes of c7i.4xlarge on-demand time, roughly $0.30 per release, plus
-  the stopped volume (40 GB gp3, about $3.20 a month).
+- `rig`, only when `vars.PERF_RIG_REGION` is set: creates a fresh rig, runs
+  `rig.sh` (3 paired rounds), copies the results back and deletes the rig.
+  About 45 minutes of c7i.4xlarge spot time including setup, roughly $0.20 per
+  release, and nothing stored between releases.
 
 The daily `perf.yml` runs on a hosted runner and costs nothing in AWS; its
 only cost is runner minutes, so there is no saving in moving it to weekly.

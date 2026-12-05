@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 exec > >(tee /home/ubuntu/setup.log) 2>&1
+trails_repo=__TRAILS_REPO__
+challenge_repo=https://github.com/arjaythedev/twelve-dollar-server-challenge
+challenge_ref=917f5a82799521b18e6b17c26c746c2b2a8136ef
+k6_version=1.3.0
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y git jq sqlite3
@@ -19,5 +23,5 @@ su - ubuntu -c "git clone -q ${challenge_repo} tdsc && git -C tdsc checkout -q $
 bash /home/ubuntu/tdsc/submissions/ruby-rails-gambitboy/install.sh
 su - ubuntu -c "bash tdsc/submissions/ruby-rails-gambitboy/build.sh && bash tdsc/seed/make-seed.sh"
 
-su - ubuntu -c "git clone -q trails-new trails-old && bash trails-new/examples/conduit/build.sh && bash trails-old/examples/conduit/build.sh"
+su - ubuntu -c "git clone -q trails-new trails-old"
 touch /home/ubuntu/setup.done
