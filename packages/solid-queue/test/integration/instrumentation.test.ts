@@ -570,7 +570,7 @@ describe("InstrumentationTest", () => {
     const resultNew = vi.fn(function () {
       throw error;
     });
-    ClaimedExecution.Result = resultNew;
+    ClaimedExecution.Result = resultNew as unknown as typeof Result;
 
     try {
       await AddToBufferJob.performLater("hey!");
