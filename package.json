@@ -1,6 +1,7 @@
 {
   "name": "trails",
   "private": true,
+  "type": "module",
   "license": "SEE LICENSE IN LICENSES.md",
   "packageManager": "pnpm@12.3.4",
   "scripts": {

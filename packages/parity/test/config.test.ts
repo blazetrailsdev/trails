@@ -8,7 +8,7 @@ import {
   TS_ONLY_PACKAGES,
 } from "../lib/api-compare/config.js";
 import { findParityConfig, loadParityConfig, packageTestGlobs } from "../lib/config.js";
-import parityConfig from "../../../parity.config.mjs";
+import parityConfig from "../../../parity.config.js";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");
 
@@ -17,9 +17,9 @@ describe("findParityConfig", () => {
     expect(await findParityConfig(FIXTURE)).toBe(path.join(FIXTURE, "parity.config.ts"));
   });
 
-  it("finds the repository's parity.config.mts from inside a package", async () => {
+  it("finds the repository's parity.config.ts from inside a package", async () => {
     expect(await findParityConfig(import.meta.dirname)).toBe(
-      path.join(ROOT_DIR, "parity.config.mts"),
+      path.join(ROOT_DIR, "parity.config.ts"),
     );
   });
 
@@ -39,7 +39,7 @@ describe("loadParityConfig", () => {
   });
 });
 
-describe("parity.config.mts", () => {
+describe("parity.config.ts", () => {
   it("gives every compared source package a TS root", () => {
     const named = parityConfig.packages.map((pkg) => pkg.name);
     for (const pkg of PACKAGES) expect(named).toContain(pkg);

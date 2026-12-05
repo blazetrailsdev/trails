@@ -1,13 +1,13 @@
 import * as path from "path";
 
-import parityConfig from "../../../../parity.config.mjs";
+import parityConfig from "../../../../parity.config.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
 export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 export const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
 
 /**
- * Every package `parity.config.mts`'s `sources` compares: each source package
+ * Every package `parity.config.ts`'s `sources` compares: each source package
  * whose `compareApi` is not `false`.
  */
 export const PACKAGES: readonly string[] = parityConfig.sources

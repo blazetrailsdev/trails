@@ -430,7 +430,7 @@ mark DOWN as the move stories delete rows; there is no reseed.
 ### 3. `parity:api` never enrolls this package — permanently
 
 `parity:api`'s package list is derived from `vendor/sources.ts` via
-`PACKAGES` (`packages/parity/lib/api-compare/config.ts`, read from `parity.config.mts`'s `sources`), and its population is
+`PACKAGES` (`packages/parity/lib/api-compare/config.ts`, read from `parity.config.ts`'s `sources`), and its population is
 Rails gems. `ruby-compat` has no gem counterpart there and never will: it is a
 port of Ruby, and Rails-parity comparison over it is meaningless — there is
 nothing on the other side to compare against.

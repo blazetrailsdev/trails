@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as apiCompareConfigModule from "./api-compare/config.js";
+import { PACKAGE_DIR_OVERRIDES } from "./api-compare/config.js";
 import { SOURCES } from "../../../vendor/sources.js";
 
 export const description =
@@ -20,11 +20,6 @@ export interface Mirror {
 interface Lockfile {
   sources: Record<string, { ref: string; sha: string }>;
 }
-
-function cjs<T extends object>(ns: T): T {
-  return "default" in ns ? (ns.default as T) : ns;
-}
-const { PACKAGE_DIR_OVERRIDES } = cjs(apiCompareConfigModule);
 
 function portedIn(name: string, portedBy: string | undefined): string {
   return portedBy ?? PACKAGE_DIR_OVERRIDES[name] ?? name;
