@@ -1,6 +1,8 @@
 // Folds one scripts/bench/conduit/run.sh pass into a single JSON record for perf/history.jsonl.
 import { readFile, readdir } from "node:fs/promises";
 import { cpus } from "node:os";
+import { analyzeHeap, heapServerScore } from "./heap-profile.mjs";
+import { loadProfile } from "./profile-common.mjs";
 
 const [out, before, after, peak, wallMs, vus, trailsSha, challengeSha] = process.argv.slice(2);
 const num = (s) => (s === "" || s === undefined ? null : Number(s));
@@ -19,6 +21,15 @@ const major = gc
   .sort((a, b) => a - b);
 const gcMs = gc.reduce((s, [, d]) => s + d, 0);
 
+const rollup = await readFile(`${out}/smaps_rollup`, "utf8").catch(() => "");
+const kb = (key) => {
+  const v = rollup.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"));
+  return v ? Number(v[1]) * 1024 : null;
+};
+const allocBytes = (await readdir(`${out}/prof`)).some((f) => f.endsWith(".heapprofile"))
+  ? analyzeHeap(loadProfile(`${out}/prof`, ".heapprofile", heapServerScore).profile).total
+  : null;
+
 const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p));
 console.log(
   JSON.stringify({
@@ -28,6 +39,8 @@ console.log(
     thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
+    release: process.env.BENCH_RELEASE || null,
+    side: process.env.BENCH_SIDE || null,
     runner: process.env.RUNNER_NAME ?? null,
     runner_os: process.env.ImageOS ?? null,
     cpu_model: cpus()[0]?.model ?? null,
@@ -41,6 +54,10 @@ console.log(
     p99_ms: round(dur["p(99)"]),
     error_rate: round(m.http_req_failed?.value ?? m.http_req_failed?.rate, 5),
     peak_rss_bytes: num(peak),
+    rss_anon_bytes: kb("Anonymous"),
+    rss_file_bytes:
+      kb("Rss") !== null && kb("Anonymous") !== null ? kb("Rss") - kb("Anonymous") : null,
+    alloc_bytes_per_req: allocBytes !== null && reqs > 0 ? Math.round(allocBytes / reqs) : null,
     wall_ms: Number(wallMs),
     gc_count: gcFiles.length ? gc.length : null,
     gc_busy_pct: usage && gcFiles.length ? round((gcMs * 1000 * 100) / usage) : null,

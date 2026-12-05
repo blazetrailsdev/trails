@@ -1,0 +1,197 @@
+name: Release perf
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: "baseline ref (default: the tag before new_ref)"
+        default: ""
+      new_ref:
+        description: candidate ref
+        default: main
+
+concurrency:
+  group: release-perf
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CHALLENGE_REF: 917f5a82799521b18e6b17c26c746c2b2a8136ef
+
+jobs:
+  refs:
+    runs-on: ubuntu-24.04
+    outputs:
+      old: ${{ steps.refs.outputs.old }}
+      new: ${{ steps.refs.outputs.new }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: refs
+        env:
+          OLD: ${{ inputs.old_ref }}
+          NEW: ${{ inputs.new_ref || github.ref_name }}
+        run: |
+          new="$(git rev-parse "$NEW^{commit}" 2>/dev/null || git rev-parse "origin/$NEW")"
+          old="${OLD:-$(git describe --tags --abbrev=0 --match 'v*' "$new^")}"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "old=$(git rev-parse "$old^{commit}")" >> "$GITHUB_OUTPUT"
+
+  alloc:
+    needs: refs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CHALLENGE_DIR: ${{ github.workspace }}/challenge
+      VUS: "200"
+      DURATION: 1m
+      PASS: alloc
+      RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.new }}
+          path: new
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.old }}
+          path: old
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: arjaythedev/twelve-dollar-server-challenge
+          path: challenge
+          ref: ${{ env.CHALLENGE_REF }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: seed
+        with:
+          path: |
+            challenge/seed/feed.db
+            challenge/seed/tokens.json
+          key: tdsc-seed-${{ env.CHALLENGE_REF }}
+      - if: steps.seed.outputs.cache-hit != 'true'
+        run: bash challenge/seed/make-seed.sh
+      - name: Build both
+        run: |
+          corepack enable
+          for side in old new; do
+            app="$side/examples/conduit"
+            [ -f "$app/build.sh" ] || app="$side/examples/twelve-dollar-server"
+            bash "$app/build.sh"
+            echo "APP_$side=$PWD/$app" >> "$GITHUB_ENV"
+          done
+      - name: Alloc pass, old and new
+        run: |
+          for run in r1-old r1-new r2-new r2-old; do
+            side="${run#*-}" app="APP_${run#*-}"
+            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
+              APP_DIR="${!app}" OUT="$PWD/perf-out/$run" \
+              bash new/scripts/bench/conduit/run.sh
+          done
+      - name: Paired difference
+        env:
+          GATE: alloc_bytes_per_req
+          ROUNDS: "2"
+        run: node new/scripts/bench/conduit/paired.mjs perf-out | tee perf-out/paired.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-perf-alloc-${{ github.run_id }}
+          path: perf-out
+
+  rig:
+    needs: refs
+    if: vars.PERF_RIG_NAME != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refs.outputs.new }}
+          persist-credentials: false
+      - name: Paired rounds on the rig
+        id: rig
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.PERF_RIG_REGION }}
+          RIG_NAME: ${{ vars.PERF_RIG_NAME }}
+          RIG_SSH_KEY: ${{ secrets.PERF_RIG_SSH_KEY }}
+          OLD_REF: ${{ needs.refs.outputs.old }}
+          NEW_REF: ${{ needs.refs.outputs.new }}
+          BENCH_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          key="$RUNNER_TEMP/rig-key"
+          (umask 077 && printf '%s\n' "$RIG_SSH_KEY" > "$key")
+          RIG_KEY="$key" OUT="$PWD/perf-out" bash scripts/bench/conduit/rig.sh
+      - name: Stop the rig
+        if: always() && steps.rig.outputs.started == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.PERF_RIG_REGION }}
+          RIG_ID: ${{ steps.rig.outputs.id }}
+        run: aws ec2 stop-instances --instance-ids "$RIG_ID" >/dev/null
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-perf-rig-${{ github.run_id }}
+          path: perf-out
+
+  record:
+    needs: [alloc, rig]
+    if: always() && github.ref_type == 'tag' && needs.alloc.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-perf-*-${{ github.run_id }}
+          path: perf-out
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          path: repo
+      - name: Append to perf-data
+        working-directory: repo
+        env:
+          RELEASE: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin perf-data; then
+            git checkout -B perf-data FETCH_HEAD
+          else
+            git checkout --orphan perf-data
+            git rm -rfq .
+          fi
+          mkdir -p perf
+          find "$GITHUB_WORKSPACE/perf-out" -path '*-new/record.json' -exec sh -c 'cat "$1"; echo' _ {} \; |
+            jq -c . >> perf/release-history.jsonl
+          for f in "$GITHUB_WORKSPACE"/perf-out/*/paired.json; do
+            [ -f "$f" ] && jq -c --arg release "$RELEASE" --arg job "$(basename "$(dirname "$f")")" \
+              '{release: $release, job: $job} + .' "$f" >> perf/release-paired.jsonl
+          done
+          git add perf
+          git diff --cached --quiet && exit 0
+          git commit -m "perf: release $RELEASE"
+          for _ in 1 2 3 4 5; do
+            git push origin perf-data && exit 0
+            git pull --rebase origin perf-data
+          done
+          exit 1
