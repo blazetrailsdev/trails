@@ -58,6 +58,7 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
+  rbModInstanceMethod,
 } from "../lib/include.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
@@ -3400,6 +3401,14 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(a, "x", () => "a");
     rbModDefineMethod(b, "x", () => "b");
     expect((new Other() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("reports the module as the owner of a method it wrote through", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(rbModInstanceMethod(Klass, "wave").owner).toBe(mod);
   });
 
   it("seats an earlier-included module's copy as the super of a later one's", () => {

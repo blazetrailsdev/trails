@@ -169,6 +169,19 @@ export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
   const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
   return halves.length > 0 && halves.every((fn) => writeThroughCopies.has(fn as object));
 }
+
+/**
+ * The {@link reopenable} module that wrote `own` through to an includer, its
+ * `owner` (`method_owner`, `vendor/ruby/v3.3.11/proc.c:1988`), or `undefined`
+ * for an includer's own method.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _writeThroughOwner(own: PropertyDescriptor): object | undefined {
+  if (!isWriteThroughCopy(own)) return undefined;
+  return writeThroughCopies.get((own.value ?? own.get ?? own.set) as object);
+}
 const prependers = new WeakMap<object, WeakSet<object>>();
 
 /**
