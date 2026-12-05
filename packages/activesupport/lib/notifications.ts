@@ -141,10 +141,6 @@ export class Notifications {
     this.notifier.unsubscribe(subscriberOrName);
   }
 
-  static unsubscribeAll(): void {
-    this.notifier.clear();
-  }
-
   static instrument<T>(
     name: string,
     payload: EventPayload = {},

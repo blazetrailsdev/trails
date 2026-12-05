@@ -109,3 +109,42 @@ describe("start / wait / summary", () => {
     expect(Number(piped.stdout.trim())).toBeGreaterThan(1000000);
   });
 });
+
+describe("ci.yml's bg-gates specs", () => {
+  const ciYml = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "../../.github/workflows/ci.yml"),
+    "utf8",
+  );
+  const specs = [...ciYml.matchAll(/bg-gates\.mjs start <<'SPEC'\n([\s\S]*?)\n\s*SPEC\n/g)].map(
+    (m) => parseSpec(m[1].replace(/^ +/gm, "")),
+  );
+
+  it("finds the specs", () => {
+    expect(specs.length).toBeGreaterThan(0);
+  });
+
+  it("runs no two vitest gates concurrently", () => {
+    const unordered = [];
+    for (const gates of specs) {
+      const byId = new Map(gates.map((g) => [g.id, g]));
+      const ancestors = (id, seen = new Set()) => {
+        for (const a of byId.get(id)?.after ?? []) {
+          if (!seen.has(a)) {
+            seen.add(a);
+            ancestors(a, seen);
+          }
+        }
+        return seen;
+      };
+      const vitest = gates.filter((g) => /\bvitest\b/.test(g.command));
+      for (const [i, a] of vitest.entries()) {
+        for (const b of vitest.slice(i + 1)) {
+          if (!ancestors(a.id).has(b.id) && !ancestors(b.id).has(a.id)) {
+            unordered.push(`${a.id} / ${b.id}`);
+          }
+        }
+      }
+    }
+    expect(unordered).toEqual([]);
+  });
+});

@@ -1,11 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Notifications } from "../lib/notifications.js";
+import { Fanout } from "../lib/notifications/fanout.js";
 import { Event as EventClass } from "../lib/notifications/instrumenter.js";
 import type { Event } from "../lib/notifications/instrumenter.js";
 
 describe("Notifications (trails)", () => {
+  let oldNotifier: typeof Notifications.notifier;
+  beforeEach(() => {
+    oldNotifier = Notifications.notifier;
+    Notifications.notifier = new Fanout();
+  });
   afterEach(() => {
-    Notifications.unsubscribeAll();
+    Notifications.notifier = oldNotifier;
   });
 
   describe("listening? short-circuit", () => {

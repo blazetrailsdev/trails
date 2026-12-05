@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { NotificationEvent, Notifications } from "@blazetrails/activesupport";
+import { NotificationEvent } from "@blazetrails/activesupport";
 import { LogSubscriber } from "../../../lib/action-controller/log-subscriber.js";
 import { Base } from "../../../lib/action-controller/base.js";
 import type { CachingClassMethods } from "../../../lib/abstract-controller/caching.js";
@@ -29,7 +29,6 @@ describe("ACLogSubscriberTest", () => {
   afterEach(() => {
     Base.logger = oldLogger;
     vi.restoreAllMocks();
-    Notifications.unsubscribeAll();
   });
 
   function startProcessing(payload: Record<string, unknown>): void {

@@ -11,8 +11,11 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import type { BrowserVersions } from "../../../lib/action-controller/metal/allow-browser.js";
 
+let subscriber: ReturnType<typeof Notifications.subscribe> | null = null;
+
 afterEach(() => {
-  Notifications.unsubscribeAll();
+  Notifications.unsubscribe(subscriber);
+  subscriber = null;
 });
 
 const CHROME_118 =
@@ -192,7 +195,7 @@ describe("AllowBrowserTest", () => {
 
   it("a blocked request instruments a browser_block.action_controller event", async () => {
     const events: Array<{ name: string; payload: Record<string, unknown> }> = [];
-    Notifications.subscribe(
+    subscriber = Notifications.subscribe(
       "browser_block.action_controller",
       (event: { name: string; payload: Record<string, unknown> }) => {
         events.push(event);

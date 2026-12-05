@@ -3,6 +3,8 @@ import "../../lib/association-relation.js";
 import "../../lib/associations/disable-joins-association-scope.js";
 import { afterAll, afterEach, expect } from "vitest";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base } from "../../lib/base.js";
 import "./test-case.js";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
@@ -117,6 +119,13 @@ export function writingPoolsLeakedSinceBaseline(): string[] {
 
 afterEach(() => {
   travelBack();
+});
+
+const topLevelSeats = new Map(Object.entries(TopLevel));
+afterAll(() => {
+  for (const [id, value] of topLevelSeats) {
+    if ((TopLevel as Record<string, unknown>)[id] !== value) constSet(TopLevel, id, value);
+  }
 });
 
 afterAll(() => {
