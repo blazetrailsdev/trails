@@ -285,7 +285,7 @@ export type ConflictBlock<T> = ((key: string, oldValue: T, newValue: T) => T) & 
  * `rb_hash_update` over `rb_hash_dup(self)` — a NEW hash, the receiver
  * untouched, and it inherits `rb_hash_update`'s conflict-block arm through
  * that call.
- * @nativeForm `{ ...h, ...other }` maxArgs=2 enforced
+ * @nativeForm `{ ...h, ...other }` maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge` (`vendor/ruby/v3.3.11/hash.c:4144`).
  */
 export function merge<H extends object, const O extends object>(
@@ -331,7 +331,7 @@ export function rbToHashType<T>(
  * (`vendor/ruby/v3.3.11/hash.c:4012-4022`) yields for a key already in the receiver,
  * storing what it returns. Each argument goes through `rb_to_hash_type`, so a
  * `Hash` (a `Map`) is applied as readily as a plain object.
- * @nativeForm `Object.assign(h, other)` maxArgs=2 enforced
+ * @nativeForm `Object.assign(h, other)` maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export function update<T>(
@@ -378,7 +378,7 @@ export function update<T>(
 /**
  * Ruby `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:7247`), which MRI defines onto the
  * same `rb_hash_update` body as `update`, conflict-block arm included.
- * @nativeForm `Object.assign(h, other)` member=update maxArgs=2 enforced
+ * @nativeForm `Object.assign(h, other)` member=update maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export const mergeBang = update;

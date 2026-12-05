@@ -1,3 +1,4 @@
+import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
@@ -23,8 +24,8 @@ export class ConditionalGet {
 
     if (status === 200 && this.fresh(env, headers)) {
       response[0] = 304;
-      delete headers[CONTENT_TYPE];
-      delete headers[CONTENT_LENGTH];
+      hashDelete(headers, CONTENT_TYPE);
+      hashDelete(headers, CONTENT_LENGTH);
       if (rbObjRespondTo(body, "close")) body.close();
       response[2] = [];
     }
@@ -44,11 +45,11 @@ export class ConditionalGet {
   }
 
   private isEtagMatches(noneMatch: string, headers: RackHeaders): boolean {
-    return headers[ETAG] === noneMatch;
+    return hashAref(headers, ETAG) === noneMatch;
   }
 
   private modifiedSince(modifiedSince: Time, headers: RackHeaders): boolean {
-    const header = headers["last-modified"];
+    const header = hashAref(headers, "last-modified");
     const lastModified = this.toRfc2822(typeof header === "string" ? header : undefined);
     return lastModified != null && modifiedSince.compare(lastModified)! >= 0;
   }

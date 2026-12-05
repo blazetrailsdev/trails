@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect } from "vitest";
 import { HostAuthorization } from "../../../lib/action-dispatch/middleware/host-authorization.js";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
@@ -34,7 +35,7 @@ describe("HostAuthorization (trails)", () => {
       PATH_INFO: "/",
     });
     expect(status).toBe(403);
-    expect(headers["content-type"]).toContain("text/html");
+    expect(hashAref(headers, "content-type")).toContain("text/html");
     expect([...(body as Iterable<string>)].join("")).toBe("");
   });
 
@@ -47,7 +48,7 @@ describe("HostAuthorization (trails)", () => {
       "action_dispatch.show_detailed_exceptions": true,
     });
     expect(status).toBe(403);
-    expect(headers["content-type"]).toContain("text/html");
+    expect(hashAref(headers, "content-type")).toContain("text/html");
     const rendered = [...(body as Iterable<string>)].join("");
     expect(rendered).toContain("Blocked host");
     expect(rendered).toContain("evil.com");
@@ -62,7 +63,7 @@ describe("HostAuthorization (trails)", () => {
       PATH_INFO: "/",
     });
     expect(status).toBe(403);
-    expect(headers["content-type"]).toContain("text/plain");
+    expect(hashAref(headers, "content-type")).toContain("text/plain");
   });
 
   it("default response logs blocked hosts via request logger", async () => {

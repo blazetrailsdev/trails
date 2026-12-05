@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { CONTENT_TYPE, STATUS_WITH_NO_ENTITY_BODY } from "./constants.js";
@@ -17,8 +18,8 @@ export class ContentType {
     const response = await (rbProcCall(this.app, env) as ReturnType<RackApp>);
     const [status, headers] = response;
     if (!Object.hasOwn(STATUS_WITH_NO_ENTITY_BODY, status)) {
-      if (!headers[CONTENT_TYPE]) {
-        headers[CONTENT_TYPE] = this.contentType;
+      if (!hashAref(headers, CONTENT_TYPE)) {
+        hashAset(headers, CONTENT_TYPE, this.contentType);
       }
     }
     return response;

@@ -1,3 +1,4 @@
+import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
 import { STDERR } from "@blazetrails/ruby-compat/io";
@@ -295,7 +296,7 @@ export class Node {
         const [status, headers, body] = await (rbProcCall(this.app, env) as Promise<RackResponse>);
         try {
           if (hijacked) return;
-          const partial = headers[RACK_HIJACK];
+          const partial = hashAref(headers, RACK_HIJACK);
           if (env[RACK_IS_HIJACK] && typeof partial === "function") {
             const stream = release();
             stream.write(responseHead(status, sentHeaders(headers)));
@@ -434,7 +435,7 @@ export class Node {
         const [status, headers, body] = await (rbProcCall(this.app, env) as Promise<RackResponse>);
         try {
           if (hijacked) return;
-          const partial = headers[RACK_HIJACK] as unknown;
+          const partial = hashAref(headers, RACK_HIJACK);
           if (typeof partial === "function") {
             started = true;
             socket.write(responseHead(status, sentHeaders(headers)));
@@ -539,7 +540,7 @@ function _arrayBody(
   ) {
     return null;
   }
-  for (const key of Object.keys(headers)) {
+  for (const key of keys(headers)) {
     const name = key.toLowerCase();
     if (name === "content-length" || name === "transfer-encoding") return null;
   }
@@ -554,17 +555,18 @@ function _arrayBody(
 
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {
   const sent: Record<string, string | string[]> = {};
-  const setCookie = headers[SET_COOKIE];
+  const setCookie = hashAref(headers, SET_COOKIE) as string | string[] | null;
   if (setCookie && typeof setCookie !== "function") {
     sent[SET_COOKIE] = Array.isArray(setCookie) ? setCookie : [setCookie];
   }
 
-  for (const [key, value] of Object.entries(headers)) {
+  for (const key of keys(headers)) {
+    const value = hashAref(headers, key);
     if (key.startsWith("rack.")) continue;
     if (key === SET_COOKIE) continue;
     if (typeof value === "function") continue;
     if (value == null) continue;
-    sent[key] = Array.isArray(value) ? value.join(", ") : value;
+    sent[key] = Array.isArray(value) ? value.join(", ") : (value as string);
   }
   return sent;
 }

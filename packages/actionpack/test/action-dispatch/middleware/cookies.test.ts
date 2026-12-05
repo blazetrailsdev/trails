@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 import { type RackEnv, type RackResponse } from "@blazetrails/rack";
 import {
@@ -55,8 +56,8 @@ describe("Cookies middleware", () => {
     const env: RackEnv = {};
     const [status, headers] = await cookies.call(env);
     expect(status).toBe(200);
-    expect(headers["set-cookie"]).toBeUndefined();
-    expect(headers["x-foo"]).toBe("bar");
+    expect(hashAref(headers, "set-cookie")).toBeNull();
+    expect(hashAref(headers, "x-foo")).toBe("bar");
   });
 
   it("flushes set/delete operations into a newline-joined set-cookie header", async () => {
@@ -70,7 +71,7 @@ describe("Cookies middleware", () => {
     });
     const env: RackEnv = {};
     const [, headers] = await cookies.call(env);
-    const setCookie = headers["set-cookie"] as string[];
+    const setCookie = hashAref(headers, "set-cookie") as string[];
     expect(Array.isArray(setCookie)).toBe(true);
     expect(setCookie[0]).toContain("session=abc");
     expect(setCookie[1]).toContain("stale=old");
@@ -88,7 +89,7 @@ describe("Cookies middleware", () => {
     });
     const env: RackEnv = {};
     const [, headers] = await cookies.call(env);
-    expect(headers["set-cookie"]).toBeUndefined();
+    expect(hashAref(headers, "set-cookie")).toBeNull();
   });
 
   it("merges with an existing string set-cookie from the downstream app", async () => {
@@ -99,7 +100,7 @@ describe("Cookies middleware", () => {
       return [200, { "set-cookie": "a=1; path=/" }, [""]];
     });
     const [, headers] = await cookies.call({});
-    const lines = headers["set-cookie"] as string[];
+    const lines = hashAref(headers, "set-cookie") as string[];
     expect(lines[0]).toBe("a=1; path=/");
     expect(lines[1]).toContain("b=2");
   });
@@ -112,7 +113,7 @@ describe("Cookies middleware", () => {
       return [200, { "set-cookie": ["a=1; path=/", "b=2; path=/"] as unknown as string }, [""]];
     });
     const [, headers] = await cookies.call({});
-    const setCookie = headers["set-cookie"] as string[];
+    const setCookie = hashAref(headers, "set-cookie") as string[];
     expect(Array.isArray(setCookie)).toBe(true);
     expect(setCookie).toEqual(["a=1; path=/", "b=2; path=/", expect.stringContaining("c=3")]);
   });
@@ -125,8 +126,8 @@ describe("Cookies middleware", () => {
       return [200, { "Set-Cookie": "a=1; path=/" }, [""]];
     });
     const [, headers] = await cookies.call({});
-    expect(headers["Set-Cookie"]).toBeUndefined();
-    const lines = headers["set-cookie"] as string[];
+    expect(hashAref(headers, "Set-Cookie")).toBeNull();
+    const lines = hashAref(headers, "set-cookie") as string[];
     expect(lines[0]).toBe("a=1; path=/");
     expect(lines[1]).toContain("b=2");
   });

@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -34,7 +35,7 @@ describe("PublicExceptions", () => {
       HTTP_ACCEPT: "text/html",
     });
     expect(status).toBe(500);
-    expect(headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("text/html; charset=utf-8");
     expect([...(body as Iterable<string>)].join("")).toBe("<h1>500</h1>");
   });
 
@@ -53,7 +54,7 @@ describe("PublicExceptions", () => {
       HTTP_ACCEPT: "text/html",
     });
     expect(status).toBe(404);
-    expect(headers[X_CASCADE]).toBe("pass");
+    expect(hashAref(headers, X_CASCADE)).toBe("pass");
     expect([...(body as Iterable<string>)].join("")).toBe("");
   });
 
@@ -63,7 +64,7 @@ describe("PublicExceptions", () => {
       HTTP_ACCEPT: "application/json",
     });
     expect(status).toBe(500);
-    expect(headers["content-type"]).toBe("application/json; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("application/json; charset=utf-8");
     expect(JSON.parse([...(body as Iterable<string>)].join(""))).toEqual({
       status: 500,
       error: "Internal Server Error",
@@ -76,7 +77,7 @@ describe("PublicExceptions", () => {
       HTTP_ACCEPT: "application/xml",
     });
     expect(status).toBe(500);
-    expect(headers["content-type"]).toBe("application/xml; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("application/xml; charset=utf-8");
     const xml = [...(body as Iterable<string>)].join("");
     expect(xml).toContain('<status type="integer">500</status>');
     expect(xml).toContain("<error>Internal Server Error</error>");
@@ -88,7 +89,7 @@ describe("PublicExceptions", () => {
       HTTP_ACCEPT: "invalid;;;",
     });
     expect(status).toBe(500);
-    expect(headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(hashAref(headers, "content-type")).toBe("text/html; charset=utf-8");
   });
 
   it("uses the status from the path info", async () => {
@@ -104,11 +105,11 @@ describe("PublicExceptions", () => {
     try {
       Response.defaultCharset = "iso-8859-1";
       const html = await app.call({ PATH_INFO: "/500", HTTP_ACCEPT: "text/html" });
-      expect(html[1]["content-type"]).toBe("text/html; charset=iso-8859-1");
+      expect(hashAref(html[1], "content-type")).toBe("text/html; charset=iso-8859-1");
       const json = await app.call({ PATH_INFO: "/500", HTTP_ACCEPT: "application/json" });
-      expect(json[1]["content-type"]).toBe("application/json; charset=iso-8859-1");
+      expect(hashAref(json[1], "content-type")).toBe("application/json; charset=iso-8859-1");
       const xml = await app.call({ PATH_INFO: "/500", HTTP_ACCEPT: "application/xml" });
-      expect(xml[1]["content-type"]).toBe("application/xml; charset=iso-8859-1");
+      expect(hashAref(xml[1], "content-type")).toBe("application/xml; charset=iso-8859-1");
     } finally {
       Response.defaultCharset = prior;
     }
@@ -119,7 +120,7 @@ describe("PublicExceptions", () => {
     try {
       Response.defaultCharset = null;
       const json = await app.call({ PATH_INFO: "/500", HTTP_ACCEPT: "application/json" });
-      expect(json[1]["content-type"]).toBe("application/json; charset=");
+      expect(hashAref(json[1], "content-type")).toBe("application/json; charset=");
     } finally {
       Response.defaultCharset = prior;
     }

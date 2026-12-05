@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { SERVER_PROTOCOL, CONTENT_LENGTH, RACK_ERRORS } from "./constants.js";
 import { Process } from "@blazetrails/ruby-compat/process";
@@ -75,7 +76,7 @@ export class CommonLogger {
   }
 
   private extractContentLength(headers: RackHeaders): string {
-    const value = headers[CONTENT_LENGTH];
+    const value = hashAref(headers, CONTENT_LENGTH);
     return !value || value === "0" ? "-" : String(value);
   }
 }
