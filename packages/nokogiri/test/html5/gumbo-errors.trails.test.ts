@@ -21,6 +21,22 @@ describe("gumbo caret diagnostics", () => {
     ]);
   });
 
+  it("reads the tokenizer state and counts code points", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first(`<!DOCTYPE html PUBLIC "a" 'b>`)[0]).toEqual(
+      "1:29: ERROR: DOCTYPE system identifier missing closing apostrophe (').",
+    );
+    expect(first(`<p>public "x</p><!DOCTYPE html PUBLIC 'a>`)[1]).toEqual(
+      "1:41: ERROR: DOCTYPE public identifier missing closing apostrophe (').",
+    );
+    expect(first("<!DOCTYPE html><!--->")).toEqual([
+      "1:21: ERROR: Empty comment abruptly closed by '->', use '-->'.",
+    ]);
+    expect(first("<!DOCTYPE html><p>\u{1F600}&#x;</p>")).toEqual([
+      "1:20: ERROR: Numeric character reference '&#x' does not contain any hexadecimal digits.",
+    ]);
+  });
+
   it("records one error for each ignored end tag", () => {
     const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
     expect(first("<!DOCTYPE html></p>")).toEqual([

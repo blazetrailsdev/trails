@@ -102,10 +102,17 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
 
 const InsertionMode = { INITIAL: 0 } as const;
 
+const TokenizerState = {
+  COMMENT_START: 42,
+  DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: 58,
+  DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: 64,
+} as const;
+
 type GumboError = {
   code: string;
   offset: number;
-  end: number;
+  originalText: string;
+  state: number;
   line: number;
   column: number;
   parser: {
@@ -118,17 +125,17 @@ type GumboError = {
 
 function handleTokenizerError(error: GumboError, input: string): string {
   const codepoint = input.codePointAt(error.offset) ?? 0;
-  const originalText = input.slice(error.offset, error.end);
+  const originalText = error.originalText;
   const digits = /^&#([xX]?)([0-9a-fA-F]*)/.exec(originalText);
   const reference = digits ? parseInt(digits[2] || "0", digits[1] ? 16 : 10) : 0;
   const u = (cp: number) => cp.toString(16).toUpperCase().padStart(4, "0");
   switch (error.code) {
     case "abrupt-closing-of-empty-comment":
-      return `Empty comment abruptly closed by '${input.slice(error.offset - 4, error.offset) === "<!--" ? ">" : "->"}', use '-->'.`;
+      return `Empty comment abruptly closed by '${error.state === TokenizerState.COMMENT_START ? ">" : "->"}', use '-->'.`;
     case "abrupt-doctype-public-identifier":
-      return `DOCTYPE public identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
+      return `DOCTYPE public identifier missing closing ${error.state === TokenizerState.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED ? 'quotation mark (")' : "apostrophe (')"}.`;
     case "abrupt-doctype-system-identifier":
-      return `DOCTYPE system identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
+      return `DOCTYPE system identifier missing closing ${error.state === TokenizerState.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED ? 'quotation mark (")' : "apostrophe (')"}.`;
     case "absence-of-digits-in-numeric-character-reference":
       return `Numeric character reference '${originalText}' does not contain any ${digits?.[1] ? "hexadecimal " : ""}digits.`;
     case "cdata-in-html-content":
@@ -297,6 +304,7 @@ function caretDiagnosticToString(error: GumboError, sourceText: string): string 
  */
 class GumboParser extends Parser<DefaultTreeAdapterMap> {
   errors: GumboError[] = [];
+  input = "";
   maxErrors = -1;
   private errCount = 0;
 
@@ -322,12 +330,25 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     const tokenizerError =
       token === null || err.code === "non-void-html-element-start-tag-with-trailing-solidus";
     const tag = token as Token.TagToken | null;
+    const input = this.input;
+    let offset = err.startOffset;
+    let originalText = "";
+    if (err.code.includes("character-reference")) {
+      offset = input.lastIndexOf("&", err.startOffset);
+      originalText = input.slice(offset, err.startOffset);
+    }
+    let column = 1;
+    for (const ch of input.slice(input.lastIndexOf("\n", offset - 1) + 1, offset)) {
+      if (ch === "\t") column = (Math.trunc(column / 8) + 1) * 8;
+      else column++;
+    }
     this.errors.push({
       code: tokenizerError ? err.code : "generic-parser",
-      offset: err.startOffset,
-      end: err.startOffset,
+      offset,
+      originalText,
+      state: (this.tokenizer as unknown as { state: number }).state,
       line: err.startLine,
-      column: err.startCol,
+      column,
       parser: tokenizerError
         ? null
         : {
@@ -402,15 +423,6 @@ function addErrors(
   if (errors.length > 0) {
     const rerrors: SyntaxError[] = [];
     for (const err of errors) {
-      if (/character-reference/.test(err.code)) {
-        err.offset = input.lastIndexOf("&", err.end);
-      }
-      const lineStart = input.lastIndexOf("\n", err.offset - 1) + 1;
-      err.column = 1;
-      for (let i = lineStart; i < err.offset; i++) {
-        if (input[i] === "\t") err.column = (Math.trunc(err.column / 8) + 1) * 8;
-        else err.column++;
-      }
       const errStr = caretDiagnosticToString(err, input);
       rerrors.push(
         Object.assign(new SyntaxError(errStr), {
@@ -448,6 +460,7 @@ export function parse(
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => parser!.addError(err, null),
   }).setLimits(options.maxAttributes, options.maxErrors);
+  parser.input = input;
   parser.tokenizer.write(input, true);
   const output = parser.document;
   performParse(output, options.maxTreeDepth);
@@ -591,6 +604,7 @@ export function fragment(
   ) {
     parser.tokenizer.state = TokenizerMode.DATA;
   }
+  parser.input = tags;
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
   performParse(docFragment._node, options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH);
