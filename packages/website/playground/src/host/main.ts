@@ -1022,8 +1022,8 @@ function appRequest(request: Record<string, unknown>, then: () => void): void {
 
 const appDialog = $<HTMLDialogElement>("app-dialog");
 const appForm = appDialog.querySelector("form")!;
-(appForm.elements.namedItem("name") as HTMLInputElement).addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing) return;
+appForm.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
   e.preventDefault();
   appForm.requestSubmit($<HTMLButtonElement>("app-dialog-ok"));
 });
