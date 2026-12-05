@@ -70,6 +70,8 @@ hard descriptor limit is 4,096, so 3,900 keep-alive sockets stand in for 4,000 u
 | File-backed RSS (`RssFile`)          | 72            | 72            | mmap'd db and binaries: shared, reclaimable, not anonymous                                                 |
 | SQLite page cache (one connection)   | ≤40           | ≤40           | `conduit-sqlite-page-cache-size-measured`                                                                  |
 
+Capping old space was measured against the uncapped worker on the paired rig (3 rounds). `--max-old-space-size=256` gave CPU +3.12%, p95 +278%, p99 +12.8%, anonymous RSS −8.59%. `=384` gave CPU +1.82%, p95 +199%, p99 +6.38%, anonymous RSS −8.01%. Each cap saves about 25 MB at the cost of triple the p95, so `start.sh` stays uncapped. The remaining lever is allocating fewer bytes per request (trails#11148: −5.3%).
+
 The anonymous memory outside the V8 heap grows by about 100 KB per open socket (622 to 905 MB from
 1,000 to 3,900 sockets, with the heap flat), so at 4,000 users it is the largest contributor.
 better-sqlite3 exposes no `sqlite3_db_status`, so the page cache's used size is bounded by the 40 MB
