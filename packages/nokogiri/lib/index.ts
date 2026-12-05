@@ -25,9 +25,12 @@ export type { XmlNode, XmlDocument };
 export type { AttrNode } from "./xml/node.js";
 export type { SyntaxError };
 export type { Readable } from "./readable.js";
-import { Document as Html5Document } from "./html5/document.js";
-import { DocumentFragment as Html5DocumentFragment } from "./html5/document-fragment.js";
-import { Node as Html5Node } from "./html5/node.js";
+import type { Document as Html5Document } from "./html5/document.js";
+import "./html5/document.js";
+import type { DocumentFragment as Html5DocumentFragment } from "./html5/document-fragment.js";
+import "./html5/document-fragment.js";
+import type { Node as Html5Node } from "./html5/node.js";
+import "./html5/node.js";
 import "./html5/builder.js";
 import { NodeSet } from "./xml/node-set.js";
 import "./xml/xpath-context.js";
@@ -42,15 +45,8 @@ export { SaveOptions } from "./xml/node/save-options.js";
 export { usesGumbo, usesLibxml, VersionInfo } from "./version/info.js";
 import "./css.js";
 import "./constants.generated.js";
-export const HTML5 = {
-  Document: Html5Document,
-  DocumentFragment: Html5DocumentFragment,
-  Node: Html5Node,
-  parse: NokogiriNamespace.HTML5.parse,
-  fragment: NokogiriNamespace.HTML5.fragment,
-};
+export { HTML5 } from "./html5.js";
 export type { Html5Document, Html5DocumentFragment, Html5Node };
 export type { NodeSet };
 export { CSS } from "./namespaces.js";
 export { Nokogiri } from "./namespaces.js";
-import { Nokogiri as NokogiriNamespace } from "./namespaces.js";

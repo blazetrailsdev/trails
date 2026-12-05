@@ -24,6 +24,7 @@ export class Document extends Node {
   declare document: Document;
   declare decorators: XmlDocument["decorators"];
   declare decorate: XmlDocument["decorate"];
+  declare collectNamespaces: XmlDocument["collectNamespaces"];
 
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = ["//"];
   static readonly NCNAME_START_CHAR = "A-Za-z_";
@@ -262,6 +263,7 @@ function htmlNewDocNoDtD(uri: string | null, externalId: string | null): Parse5D
 
 Document.prototype.decorators = XmlDocument.prototype.decorators;
 Document.prototype.decorate = XmlDocument.prototype.decorate;
+Document.prototype.collectNamespaces = XmlDocument.prototype.collectNamespaces;
 
 HTML5.Document = Document;
 HTML5.QuirksMode = QuirksMode;

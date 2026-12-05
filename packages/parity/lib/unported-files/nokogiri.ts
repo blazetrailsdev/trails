@@ -37,7 +37,6 @@ export const NOKOGIRI_UNPORTED_FILES: UnportedFile[] = [
     reason: NOT_CALLED,
     tests: [
       "default namespace inheritance",
-      "collect namespaces",
       "create comment",
       "create comment with block",
       "validate",
