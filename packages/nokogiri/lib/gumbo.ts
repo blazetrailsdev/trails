@@ -113,138 +113,115 @@ type GumboError = {
   } | null;
 };
 
-const TOKENIZER_MESSAGES: Record<string, string> = {
-  "cdata-in-html-content": "CDATA section outside foreign (SVG or MathML) content.",
-  "end-tag-with-attributes": "End tag contains attributes.",
-  "duplicate-attribute": "Tag contains multiple attributes with the same name.",
-  "end-tag-with-trailing-solidus": "End tag ends with '/>', use '>'.",
-  "eof-before-tag-name": "End of input where a tag name is expected.",
-  "eof-in-cdata": "End of input in CDATA section.",
-  "eof-in-comment": "End of input in comment.",
-  "eof-in-doctype": "End of input in DOCTYPE.",
-  "eof-in-script-html-comment-like-text":
-    "End of input in text that resembles an HTML comment inside script element content.",
-  "eof-in-tag": "End of input in tag.",
-  "incorrectly-closed-comment": "Comment closed incorrectly by '--!>', use '-->'.",
-  "incorrectly-opened-comment":
-    "Comment, DOCTYPE, or CDATA opened incorrectly, use '<!--', '<!DOCTYPE', or '<![CDATA['.",
-  "invalid-character-sequence-after-doctype-name":
-    "Invalid character sequence after DOCTYPE name, expected 'PUBLIC', 'SYSTEM', or '>'.",
-  "missing-attribute-value": "Missing attribute value.",
-  "missing-doctype-name": "Missing DOCTYPE name.",
-  "missing-doctype-public-identifier": "Missing DOCTYPE public identifier.",
-  "missing-doctype-system-identifier": "Missing DOCTYPE system identifier.",
-  "missing-end-tag-name": "Missing end tag name.",
-  "missing-quote-before-doctype-public-identifier":
-    "Missing quote before DOCTYPE public identifier.",
-  "missing-quote-before-doctype-system-identifier":
-    "Missing quote before DOCTYPE system identifier.",
-  "missing-whitespace-after-doctype-public-keyword": "Missing whitespace after 'PUBLIC' keyword.",
-  "missing-whitespace-after-doctype-system-keyword": "Missing whitespace after 'SYSTEM' keyword.",
-  "missing-whitespace-before-doctype-name":
-    "Missing whitespace between 'DOCTYPE' keyword and DOCTYPE name.",
-  "missing-whitespace-between-attributes": "Missing whitespace between attributes.",
-  "missing-whitespace-between-doctype-public-and-system-identifiers":
-    "Missing whitespace between DOCTYPE public and system identifiers.",
-  "nested-comment": "Nested comment.",
-  "non-void-html-element-start-tag-with-trailing-solidus":
-    "Start tag of nonvoid HTML element ends with '/>', use '>'.",
-  "unexpected-character-after-doctype-system-identifier":
-    "Unexpected character after DOCTYPE system identifier.",
-  "unexpected-equals-sign-before-attribute-name": "Unexpected '=' before an attribute name.",
-  "unexpected-null-character": "Input contains unexpected U+0000.",
-  "unexpected-question-mark-instead-of-tag-name":
-    "Unexpected '?' where start tag name is expected.",
-  "unexpected-solidus-in-tag": "Unexpected '/' in tag.",
-};
-
-const CHARACTER_REFERENCE_ERRORS = [
-  "absence-of-digits-in-numeric-character-reference",
-  "character-reference-outside-unicode-range",
-  "control-character-reference",
-  "missing-semicolon-after-character-reference",
-  "noncharacter-character-reference",
-  "null-character-reference",
-  "surrogate-character-reference",
-  "unknown-named-character-reference",
-];
-
-function hex(codepoint: number, width = 4): string {
-  return codepoint.toString(16).toUpperCase().padStart(width, "0");
-}
-
-function isTokenizerError(code: string): boolean {
-  return (
-    Object.hasOwn(TOKENIZER_MESSAGES, code) ||
-    CHARACTER_REFERENCE_ERRORS.includes(code) ||
-    [
-      "abrupt-closing-of-empty-comment",
-      "abrupt-doctype-public-identifier",
-      "abrupt-doctype-system-identifier",
-      "control-character-in-input-stream",
-      "invalid-first-character-of-tag-name",
-      "noncharacter-in-input-stream",
-      "surrogate-in-input-stream",
-      "unexpected-character-in-attribute-name",
-      "unexpected-character-in-unquoted-attribute-value",
-    ].includes(code)
-  );
-}
-
 function handleTokenizerError(error: GumboError, input: string): string {
-  const message = TOKENIZER_MESSAGES[error.code];
-  if (message !== undefined) return message;
   const codepoint = input.codePointAt(error.offset) ?? 0;
-  const amp = input.lastIndexOf("&", error.offset);
-  const originalText = CHARACTER_REFERENCE_ERRORS.includes(error.code)
-    ? input.slice(amp, error.offset)
-    : "";
-  const digits = /^&#[xX]?([0-9a-fA-F]*)/.exec(originalText);
-  const reference = digits ? parseInt(digits[1] || "0", /^&#[xX]/.test(originalText) ? 16 : 10) : 0;
+  const originalText = input.slice(input.lastIndexOf("&", error.offset), error.offset);
+  const digits = /^&#([xX]?)([0-9a-fA-F]*)/.exec(originalText);
+  const reference = digits ? parseInt(digits[2] || "0", digits[1] ? 16 : 10) : 0;
+  const u = (cp: number) => cp.toString(16).toUpperCase().padStart(4, "0");
   switch (error.code) {
     case "abrupt-closing-of-empty-comment":
       return `Empty comment abruptly closed by '${input[error.offset - 1] === "-" ? "->" : ">"}', use '-->'.`;
     case "abrupt-doctype-public-identifier":
-    case "abrupt-doctype-system-identifier": {
-      const which = error.code === "abrupt-doctype-public-identifier" ? "public" : "system";
-      const quote =
-        input.lastIndexOf('"', error.offset) > input.lastIndexOf("'", error.offset)
-          ? 'quotation mark (")'
-          : "apostrophe (')";
-      return `DOCTYPE ${which} identifier missing closing ${quote}.`;
-    }
+      return `DOCTYPE public identifier missing closing ${input.lastIndexOf('"', error.offset) > input.lastIndexOf("'", error.offset) ? 'quotation mark (")' : "apostrophe (')"}.`;
+    case "abrupt-doctype-system-identifier":
+      return `DOCTYPE system identifier missing closing ${input.lastIndexOf('"', error.offset) > input.lastIndexOf("'", error.offset) ? 'quotation mark (")' : "apostrophe (')"}.`;
     case "absence-of-digits-in-numeric-character-reference":
-      return `Numeric character reference '${originalText}' does not contain any ${/^&#[xX]/.test(originalText) ? "hexadecimal " : ""}digits.`;
+      return `Numeric character reference '${originalText}' does not contain any ${digits?.[1] ? "hexadecimal " : ""}digits.`;
+    case "cdata-in-html-content":
+      return "CDATA section outside foreign (SVG or MathML) content.";
     case "character-reference-outside-unicode-range":
       return `Numeric character reference '${originalText}' references a code point that is outside the valid Unicode range.`;
     case "control-character-in-input-stream":
-      return `Input contains prohibited control code point U+${hex(codepoint)}.`;
+      return `Input contains prohibited control code point U+${u(codepoint)}.`;
     case "control-character-reference":
-      return `Numeric character reference '${originalText}' references prohibited control code point U+${hex(reference)}.`;
+      return `Numeric character reference '${originalText}' references prohibited control code point U+${u(reference)}.`;
+    case "end-tag-with-attributes":
+      return "End tag contains attributes.";
+    case "duplicate-attribute":
+      return "Tag contains multiple attributes with the same name.";
+    case "end-tag-with-trailing-solidus":
+      return "End tag ends with '/>', use '>'.";
+    case "eof-before-tag-name":
+      return "End of input where a tag name is expected.";
+    case "eof-in-cdata":
+      return "End of input in CDATA section.";
+    case "eof-in-comment":
+      return "End of input in comment.";
+    case "eof-in-doctype":
+      return "End of input in DOCTYPE.";
+    case "eof-in-script-html-comment-like-text":
+      return "End of input in text that resembles an HTML comment inside script element content.";
+    case "eof-in-tag":
+      return "End of input in tag.";
+    case "incorrectly-closed-comment":
+      return "Comment closed incorrectly by '--!>', use '-->'.";
+    case "incorrectly-opened-comment":
+      return "Comment, DOCTYPE, or CDATA opened incorrectly, use '<!--', '<!DOCTYPE', or '<![CDATA['.";
+    case "invalid-character-sequence-after-doctype-name":
+      return "Invalid character sequence after DOCTYPE name, expected 'PUBLIC', 'SYSTEM', or '>'.";
     case "invalid-first-character-of-tag-name":
-      return codepoint < 0x80 && codepoint >= 0x20 && codepoint !== 0x7f
-        ? `Invalid first character of tag name '${String.fromCodePoint(codepoint)}'.`
-        : `Invalid first code point of tag name U+${hex(codepoint)}.`;
+      if (codepoint < 0x80 && codepoint >= 0x20 && codepoint !== 0x7f)
+        return `Invalid first character of tag name '${String.fromCodePoint(codepoint)}'.`;
+      else return `Invalid first code point of tag name U+${u(codepoint)}.`;
+    case "missing-attribute-value":
+      return "Missing attribute value.";
+    case "missing-doctype-name":
+      return "Missing DOCTYPE name.";
+    case "missing-doctype-public-identifier":
+      return "Missing DOCTYPE public identifier.";
+    case "missing-doctype-system-identifier":
+      return "Missing DOCTYPE system identifier.";
+    case "missing-end-tag-name":
+      return "Missing end tag name.";
+    case "missing-quote-before-doctype-public-identifier":
+      return "Missing quote before DOCTYPE public identifier.";
+    case "missing-quote-before-doctype-system-identifier":
+      return "Missing quote before DOCTYPE system identifier.";
     case "missing-semicolon-after-character-reference":
       return `Missing semicolon after character reference '${originalText}'.`;
+    case "missing-whitespace-after-doctype-public-keyword":
+      return "Missing whitespace after 'PUBLIC' keyword.";
+    case "missing-whitespace-after-doctype-system-keyword":
+      return "Missing whitespace after 'SYSTEM' keyword.";
+    case "missing-whitespace-before-doctype-name":
+      return "Missing whitespace between 'DOCTYPE' keyword and DOCTYPE name.";
+    case "missing-whitespace-between-attributes":
+      return "Missing whitespace between attributes.";
+    case "missing-whitespace-between-doctype-public-and-system-identifiers":
+      return "Missing whitespace between DOCTYPE public and system identifiers.";
+    case "nested-comment":
+      return "Nested comment.";
     case "noncharacter-character-reference":
-      return `Numeric character reference '${originalText}' references noncharacter U+${hex(reference)}.`;
+      return `Numeric character reference '${originalText}' references noncharacter U+${u(reference)}.`;
     case "noncharacter-in-input-stream":
-      return `Input contains noncharacter U+${hex(codepoint)}.`;
+      return `Input contains noncharacter U+${u(codepoint)}.`;
+    case "non-void-html-element-start-tag-with-trailing-solidus":
+      return "Start tag of nonvoid HTML element ends with '/>', use '>'.";
     case "null-character-reference":
       return `Numeric character reference '${originalText}' references U+0000.`;
     case "surrogate-character-reference":
-      return `Numeric character reference '${originalText}' references surrogate U+${hex(reference, 0).padStart(4, " ")}.`;
+      return `Numeric character reference '${originalText}' references surrogate U+${reference.toString(16).toUpperCase().padStart(4, " ")}.`;
     case "surrogate-in-input-stream":
-      return `Input contains surrogate U+${hex(codepoint)}.`;
+      return `Input contains surrogate U+${u(codepoint)}.`;
+    case "unexpected-character-after-doctype-system-identifier":
+      return "Unexpected character after DOCTYPE system identifier.";
     case "unexpected-character-in-attribute-name":
       return `Unexpected character (${String.fromCodePoint(codepoint)}) in attribute name.`;
     case "unexpected-character-in-unquoted-attribute-value":
       return `Unexpected character (${String.fromCodePoint(codepoint)}) in unquoted attribute value.`;
+    case "unexpected-equals-sign-before-attribute-name":
+      return "Unexpected '=' before an attribute name.";
+    case "unexpected-null-character":
+      return "Input contains unexpected U+0000.";
+    case "unexpected-question-mark-instead-of-tag-name":
+      return "Unexpected '?' where start tag name is expected.";
+    case "unexpected-solidus-in-tag":
+      return "Unexpected '/' in tag.";
     case "unknown-named-character-reference":
       return `Unknown named character reference '${originalText}'.`;
   }
-  return error.code;
+  return "";
 }
 
 function printTagStack(tagStack: string[]): string {
@@ -339,24 +316,24 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   addError(err: ParserError, token: Token.Token | null): void {
     this.errCount++;
     if (this.maxErrors >= 0 && this.errors.length >= this.maxErrors) return;
-    const tokenizerError = isTokenizerError(err.code);
+    const tokenizerError =
+      token === null || err.code === "non-void-html-element-start-tag-with-trailing-solidus";
     const tag = token as Token.TagToken | null;
     this.errors.push({
       code: tokenizerError ? err.code : "generic-parser",
       offset: err.startOffset,
       line: err.startLine,
       column: err.startCol,
-      parser:
-        tokenizerError || token === null
-          ? null
-          : {
-              inputType: token.type,
-              inputName: tag!.tagName ?? null,
-              tagStack: this.openElements.items
-                .slice(0, this.openElements.stackTop + 1)
-                .map((el) => defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"])),
-              initial: this.insertionMode === 0,
-            },
+      parser: tokenizerError
+        ? null
+        : {
+            inputType: token.type,
+            inputName: tag!.tagName ?? null,
+            tagStack: this.openElements.items
+              .slice(0, this.openElements.stackTop + 1)
+              .map((el) => defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"])),
+            initial: this.insertionMode === 0,
+          },
     });
   }
 
