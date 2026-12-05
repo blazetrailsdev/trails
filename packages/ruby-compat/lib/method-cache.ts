@@ -137,6 +137,10 @@ export function rbSeatSuper(
   entry.seats = (entry.seats ?? 0) + 1;
 }
 
+const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
+
+const displacedIncluded = new WeakMap<object, object>();
+
 /**
  * Symbol key marking a module reopenable: code is ported to define into it
  * after it has been included, where no load order can put the definition
@@ -231,6 +235,9 @@ export function _reopenableIncluders(mod: object): object[] {
  * module's. On a class that prepended `mod`, `mid` outranks the class's own,
  * whose method its `super` reaches, as a prepended module sits before the
  * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
+ * A module a class includes sits above the class in that ancestry, so where
+ * `include()` copied the module's `mid` onto the class's prototype, that copy
+ * is what `super` reaches, and `mid` becomes the class's own.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -251,7 +258,16 @@ export function rbModDefineMethod(
     [mid]: isPlainModule ? { ...descriptor, enumerable: true } : descriptor,
   };
   if (!isPlainModule) {
-    rbSeatSuper(Object.getPrototypeOf(table) as object, mid, method, descriptors);
+    const included = (table as Record<symbol, Set<string | symbol> | undefined>)[INCLUDED_KEYS];
+    let displaced = displacedIncluded.get(table);
+    if (Object.hasOwn(table, INCLUDED_KEYS) && included!.has(mid)) {
+      if (displaced === undefined)
+        displacedIncluded.set(table, (displaced = Object.create(null) as object));
+      Object.defineProperty(displaced, mid, previous!);
+      included!.delete(mid);
+    }
+    const above = displaced !== undefined && Object.hasOwn(displaced, mid) ? displaced : null;
+    rbSeatSuper(above ?? (Object.getPrototypeOf(table) as object), mid, method, descriptors);
   }
   Object.defineProperties(table, descriptors);
   for (const proto of _reopenableIncluders(mod)) {
