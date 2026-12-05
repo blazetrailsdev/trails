@@ -301,5 +301,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
       "no implicit conversion of String into Integer",
     );
     expect(sliceBang("abc", 1, 1)).toEqual(["b", "ac"]);
+    expect(sliceBang("abc", /(b)/, -1)).toEqual(["b", "ac"]);
+    expect(sliceBang("abc", /(b)(x)?/, 2)).toEqual(["", "abc"]);
   });
 });
