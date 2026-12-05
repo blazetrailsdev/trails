@@ -48,6 +48,7 @@ import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
 import { findParityConfig, importParityConfig } from "../config.js";
+import { manifestRootOf } from "./config.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
 import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
@@ -154,10 +155,10 @@ async function labelTsApiShapes(outputDir: string = OUTPUT_DIR): Promise<void> {
  * `parity api`: fetch, extract both sides and compare, for the
  * `parity.config.ts` nearest `cwd` (default: this checkout).
  *
- * A config other than this checkout's is extracted and compared into its own
- * `outputDir` (default `<config root>/parity/output`), uncached: the fetch,
- * the shared cache and the privates and file-structure manifests are keyed by
- * this checkout's `vendor/sources.ts` and are left alone.
+ * A config other than this checkout's fetches its own `sources` into its own
+ * `vendor/`, and is extracted and compared into its own `outputDir` (default
+ * `<config root>/parity/output`), uncached: the shared cache is keyed by this
+ * checkout's `vendor/sources.ts`.
  */
 export async function main(
   argv: string[] = [],
@@ -171,6 +172,12 @@ export async function main(
   if (configRoot !== ROOT) {
     const loaded = { root: configRoot, packages: config.packages };
     const out = outputDir ?? join(configRoot, "parity", "output");
+    await runFetch({
+      refresh,
+      offline: !force && !refresh,
+      sources: config.sources,
+      vendorDir: join(configRoot, "vendor"),
+    });
     await Promise.all([
       runRubyExtract(cwd, join(out, "rails-api.json")),
       extractTsApi(
@@ -181,6 +188,12 @@ export async function main(
     ]);
     await labelTsApiShapes(out);
     runCompare(argv, { outputDir: out, ...loaded });
+    const manifestRoot = manifestRootOf(config, configRoot, out);
+    if (
+      buildRailsPrivatesManifest(argv, manifestRoot) !== 0 ||
+      buildRailsFileStructureManifest(argv, manifestRoot) !== 0
+    )
+      process.exitCode = 1;
     return;
   }
 

@@ -237,9 +237,12 @@ async function readJson<T>(file: string): Promise<T> {
 // Concatenate every per-file baseline array under `dir` into one merged,
 // deterministically-sorted list. Duplicate-key and partial-scope guards then
 // run across the merged set exactly as they did against the monolith.
-export async function loadSplitBaseline(dirs: readonly string[]): Promise<ExcludeEntry[]> {
+export async function loadSplitBaseline(
+  dirs: readonly string[],
+  root: string = ROOT_DIR,
+): Promise<ExcludeEntry[]> {
   const merged: ExcludeEntry[] = [];
-  for (const { file } of await listRegisterFiles(dirs)) {
+  for (const { file } of await listRegisterFiles(dirs, root)) {
     merged.push(...(await readJson<ExcludeEntry[]>(file)));
   }
   return sortKeys(merged);
@@ -271,6 +274,7 @@ export async function loadForeignRows(): Promise<ExcludeEntry[]> {
 export async function writeSplitBaseline(
   entries: ExcludeEntry[],
   dirs: readonly string[],
+  root: string = ROOT_DIR,
 ): Promise<void> {
   const byFile = new Map<string, ExcludeEntry[]>();
   for (const e of entries) {
@@ -278,10 +282,10 @@ export async function writeSplitBaseline(
     (byFile.get(rel) ?? byFile.set(rel, []).get(rel)!).push(e);
   }
 
-  const existing = new Set((await listRegisterFiles(dirs)).map((f) => f.file));
+  const existing = new Set((await listRegisterFiles(dirs, root)).map((f) => f.file));
 
   for (const [rel, arr] of byFile) {
-    const dest = path.join(registerDirFor(rel, dirs), rel);
+    const dest = path.join(registerDirFor(rel, dirs, root), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline([...arr].sort(compareShardKeys)));
     existing.delete(dest);

@@ -99,12 +99,12 @@ describe("split baseline across package register directories", () => {
       entry("activerecord-test-support", "connection.ts", "connect", "establish"),
       entry("activerecord", "model.ts", "save", "run"),
     ];
-    await writeSplitBaseline(entries, dirs);
+    await writeSplitBaseline(entries, dirs, root);
     const [actionpack, activerecord] = dirs;
     await fs.access(path.join(actionpack, "actiondispatch/http/param-builder.json"));
     await fs.access(path.join(activerecord, "activerecord-test-support/connection.json"));
     await fs.access(path.join(activerecord, "activerecord/model.json"));
-    expect(new Set((await loadSplitBaseline(dirs)).map(keyOf))).toEqual(
+    expect(new Set((await loadSplitBaseline(dirs, root)).map(keyOf))).toEqual(
       new Set(entries.map(keyOf)),
     );
   });
@@ -116,17 +116,18 @@ describe("split baseline across package register directories", () => {
         entry("activerecord", "model.ts", "save", "run"),
       ],
       dirs,
+      root,
     );
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dirs);
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dirs, root);
     expect(await fs.readdir(dirs[0])).toEqual([]);
-    expect(await loadSplitBaseline(dirs)).toEqual([
+    expect(await loadSplitBaseline(dirs, root)).toEqual([
       entry("activerecord", "model.ts", "save", "run"),
     ]);
   });
 
   it("refuses a shard outside its package's directory", async () => {
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dirs[0]]);
-    await expect(loadSplitBaseline(dirs)).rejects.toThrow(/outside its package's register/);
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dirs[0]], root);
+    await expect(loadSplitBaseline(dirs, root)).rejects.toThrow(/outside its package's register/);
   });
 });
 

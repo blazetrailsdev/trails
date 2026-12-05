@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from "fs/promises";
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,14 +9,23 @@ import { main as parityApi } from "../../lib/api-compare/orchestrate.js";
 const FIXTURE = path.join(import.meta.dirname, "../fixtures/parity-config");
 
 describe("parity api over a loaded config root", () => {
+  let root: string;
   let outputDir: string;
 
   beforeAll(async () => {
-    outputDir = await mkdtemp(path.join(tmpdir(), "parity-config-root-"));
+    root = await mkdtemp(path.join(tmpdir(), "parity-config-root-"));
+    await cp(FIXTURE, root, { recursive: true });
+    const configFile = path.join(root, "parity.config.ts");
+    const engine = path.join(import.meta.dirname, "../../lib/config.ts");
+    await writeFile(
+      configFile,
+      (await readFile(configFile, "utf-8")).replace("@blazetrails/parity/config", engine),
+    );
+    outputDir = path.join(root, "parity", "output");
   });
 
   afterAll(async () => {
-    await rm(outputDir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   });
 
   it("compares the fixture gem against its port", async () => {
@@ -34,7 +43,7 @@ describe("parity api over a loaded config root", () => {
       );
     const before = await mtimes();
 
-    await parityApi([], FIXTURE, outputDir);
+    await parityApi([], root);
 
     expect(await mtimes()).toEqual(before);
 
@@ -60,6 +69,19 @@ describe("parity api over a loaded config root", () => {
         filesExist: number;
       }[];
     };
+    for (const manifest of [
+      "rails-private-methods.json",
+      "rails-deprecated-methods.json",
+      "rails-file-structure-method-order.json",
+    ]) {
+      await stat(path.join(root, "eslint", manifest));
+    }
+    for (const trailsOnly of [
+      "eslint/rails-callback-invocations.json",
+      "packages/activesupport/test/support/rails-private-methods.generated.ts",
+    ]) {
+      await expect(stat(path.join(root, trailsOnly))).rejects.toThrow(/ENOENT/);
+    }
     expect(results).toEqual([
       expect.objectContaining({
         package: "fixture-gem",
