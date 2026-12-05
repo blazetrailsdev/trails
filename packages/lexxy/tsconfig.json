@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../ruby-compat" },
+    { "path": "../activesupport" },
+    { "path": "../activemodel" },
+    { "path": "../actionview" },
+    { "path": "../actiontext" },
+    { "path": "../nokogiri" },
+    { "path": "../trailties" }
+  ]
+}

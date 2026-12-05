@@ -1,0 +1,4 @@
+<%= await turboFrameTag("next_page_container", { loading: "lazy",
+      src: accountUsersPath({ page, format: "turbo_stream" }), class: "flex center" }, () => { %>
+  <div class="spinner center"></div>
+<% }) %>
