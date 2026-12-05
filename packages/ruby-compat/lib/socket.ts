@@ -404,7 +404,7 @@ export class TCPSocket extends IPSocket {
    */
   static async open(
     remoteHost: string,
-    remotePort: number,
+    remotePort: number | bigint,
     localHost: string | null = null,
     localPort: number | null = null,
   ): Promise<HttpClientSocket> {
@@ -434,7 +434,7 @@ export class TCPSocket extends IPSocket {
  * and `rsock_raise_resolution_error` (`ext/socket/raddrinfo.c`), the Ruby
  * error `TCPSocket.open` raises for the host's own.
  */
-function _rsockSysFail(e: unknown, host: string, port: number): Error {
+function _rsockSysFail(e: unknown, host: string, port: number | bigint): Error {
   if (!(e instanceof Error)) throw e;
   const code = (e as { code?: unknown }).code;
   if (code === "ECONNREFUSED") {
@@ -466,7 +466,10 @@ export class Addrinfo {
    *
    * @noRailsEquivalent PERMANENT
    */
-  static async getaddrinfo(nodename: string, service: number): Promise<Addrinfo[]> {
+  static async getaddrinfo(nodename: string, service: number | bigint): Promise<Addrinfo[]> {
+    if (typeof service === "bigint") {
+      throw new TypeError("no implicit conversion of Integer into String");
+    }
     const adapter = await getHttpAsync();
     if (adapter.getaddrinfo === undefined) {
       return [new Addrinfo(await IPSocket.getaddress(nodename), service)];

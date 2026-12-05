@@ -40,7 +40,7 @@ export class TestRequest extends Request {
     return super.port;
   }
 
-  set port(number: string | number) {
+  set port(number: string | number | bigint) {
     this.setHeader("SERVER_PORT", String(number));
   }
 
