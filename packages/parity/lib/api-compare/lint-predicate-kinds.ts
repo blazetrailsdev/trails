@@ -19,11 +19,11 @@
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { serializeBaseline } from "./baseline-json.js";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
 import {
   exceedances,
@@ -34,7 +34,8 @@ import {
 
 export const description = "gate the predicate-kind ratchet (--tighten narrows the marks)";
 
-export const PREDICATE_MARK_PATH = path.join(SCRIPT_DIR, "predicate-kind-mark.json");
+/** The gate key of each package's `predicate-kind-mark.json`. */
+export const PREDICATE_MARK_GATE = "predicate-kind";
 
 interface ApiComparison {
   results: {
@@ -58,7 +59,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const current: PackageCounts = {};
   for (const r of results) current[r.package] = r.predicateKindMismatches.length;
-  const committed = JSON.parse(await fs.readFile(PREDICATE_MARK_PATH, "utf-8")) as PackageCounts;
+  const committed = await readPackageMarks<number>(PREDICATE_MARK_GATE);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
@@ -68,9 +69,9 @@ export async function main(argv: string[]): Promise<number> {
       console.error("\npredicate-kind gate: refusing to tighten while the mark is EXCEEDED.\n");
       return 1;
     }
-    await fs.writeFile(PREDICATE_MARK_PATH, serializeBaseline(tightened(marks, current)));
+    await writePackageMarks(PREDICATE_MARK_GATE, tightened(marks, current), Object.keys(marks));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, PREDICATE_MARK_PATH)}: narrowed ${stale.length} package(s).`,
+      `Wrote each package's ${PREDICATE_MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );
     return 0;
   }

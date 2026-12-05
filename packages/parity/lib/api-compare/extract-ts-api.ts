@@ -37,7 +37,11 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { fileURLToPath } from "node:url";
 import { cpus } from "node:os";
 import { EXTERNAL_DECL_FILE, PKG_DECL_PREFIX } from "@blazetrails/parity/types";
-import { snakeToCamel } from "@blazetrails/parity/conventions";
+import {
+  TRAILS_CONVENTIONS,
+  snakeToCamel,
+  type Conventions,
+} from "@blazetrails/parity/conventions";
 import type {
   ApiManifest,
   PackageInfo,
@@ -290,6 +294,8 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
+let conventions: Conventions = TRAILS_CONVENTIONS;
+
 if (!isMainThread && parentPort) {
   const { package: pkgName, srcDir } = workerData as WorkerInput;
   const out: WorkerOutput = extractPackage(pkgName, srcDir);
@@ -468,6 +474,7 @@ async function runWithConcurrency<T>(tasks: (() => Promise<T>)[], limit: number)
 export interface ConfigRoot {
   root: string;
   packages: readonly ParityPackage[];
+  conventions: Conventions;
 }
 
 /**
@@ -782,10 +789,16 @@ export function extractPackage(
     };
   }
   const program = ts.createProgram(files, compilerOptions, host);
-  return {
-    package: extractFromProgram(program, srcDir, subPackageDirs),
-    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
-  };
+  const previous = conventions;
+  conventions = config?.conventions ?? TRAILS_CONVENTIONS;
+  try {
+    return {
+      package: extractFromProgram(program, srcDir, subPackageDirs),
+      inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+    };
+  } finally {
+    conventions = previous;
+  }
 }
 
 /**
@@ -4031,7 +4044,7 @@ function collectAttributeMacroMembers(
     if (!name || !ts.isStringLiteralLike(name)) continue;
     out.push({
       receiver: expr.expression.expression.text,
-      name: snakeToCamel(name.text),
+      name: snakeToCamel(name.text, conventions),
       node: name,
     });
   }
@@ -4087,7 +4100,7 @@ function collectDefineColumnMethodsMembers(
         if (!ts.isStringLiteralLike(arg)) continue;
         out.push({
           receiver: expr.expression.expression.text,
-          name: snakeToCamel(arg.text),
+          name: snakeToCamel(arg.text, conventions),
           line: lineOf(arg),
         });
       }
@@ -9374,7 +9387,7 @@ function spreadReceiverNames(receiver: ts.Expression): (string | undefined)[] {
     }
   }
   if (ts.isElementAccessExpression(e) && ts.isStringLiteral(e.argumentExpression)) {
-    return [snakeToCamel(e.argumentExpression.text)];
+    return [snakeToCamel(e.argumentExpression.text, conventions)];
   }
   return [receiverTailName(e)];
 }

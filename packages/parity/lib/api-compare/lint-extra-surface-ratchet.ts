@@ -42,7 +42,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR, apiComparePackageRoots } from "./config.js";
+import { OUTPUT_DIR, apiComparePackageRoots } from "./config.js";
 import { manifestIsStale } from "./build-freshness.js";
 import type { ApiManifest } from "@blazetrails/parity/types";
 import { buildReport, loadConcernHooks } from "./extra-surface.js";
@@ -57,7 +57,7 @@ import {
 } from "./bump-ledger.js";
 import {
   GATED_PACKAGES,
-  MARK_PATH,
+  MARK_GATE,
   ROWLESS_PACKAGES,
   TAGGED_ONLY_PACKAGES,
   exceedances,
@@ -71,7 +71,7 @@ import {
   unmarkedPackages,
   unmeasuredPackages,
   writeMarks,
-  INTERNAL_MARK_PATH,
+  INTERNAL_MARK_GATE,
   internalViolations,
   loadInternalMarks,
   measureInternal,
@@ -177,7 +177,7 @@ export async function main(argv: string[]): Promise<number> {
       `\nextra-surface gate: ${stranded.length} rowless package(s) carry a mark row: ${stranded.join(", ")}.\n` +
         "A rowless package is pinned at novel === 0 AND total === 0 with no row to\n" +
         "consult, so a row there is a number nothing may read. Delete the row from\n" +
-        `${path.relative(ROOT_DIR, MARK_PATH)}.\n`,
+        `each package's ${MARK_GATE}-mark.json.\n`,
     );
     return 1;
   }
@@ -188,7 +188,7 @@ export async function main(argv: string[]): Promise<number> {
   if (internal.unmarked.length > 0) {
     console.error(
       `\nextra-surface gate: ${internal.unmarked.length} gated package(s) carry no ` +
-        `internal mark in ${path.relative(ROOT_DIR, INTERNAL_MARK_PATH)}: ` +
+        `internal mark in each package's ${INTERNAL_MARK_GATE}-mark.json: ` +
         `${internal.unmarked.join(", ")}.\n`,
     );
     return 1;
@@ -217,7 +217,7 @@ export async function main(argv: string[]): Promise<number> {
     await writeMarks(tightened(marks, measured));
     await writeInternalMarks(tightenedInternal(internalMarks, currentInternal));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, MARK_PATH)}: narrowed ${stale.length} dimension(s).`,
+      `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} dimension(s).`,
     );
     return 0;
   }

@@ -25,24 +25,19 @@
  * Run `pnpm parity:api` first so output/ts-api.json and api-comparison.json
  * are fresh.
  */
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import * as path from "path";
-import { readFile, readdir, stat, writeFile } from "fs/promises";
+import { readFile, readdir, stat } from "fs/promises";
 import { fileURLToPath } from "url";
-import {
-  OUTPUT_DIR,
-  PACKAGE_DIR_OVERRIDES,
-  ROOT_DIR,
-  SCRIPT_DIR,
-  packageSrcDir,
-} from "./config.js";
-import { serializeBaseline } from "./baseline-json.js";
+import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 
 export const description =
   "gate the exports ratchet: top-level TS names a Rails constant backs are exported";
 
-const MARK_PATH = path.join(SCRIPT_DIR, "unexported-mark.json");
+/** The gate key of each package's `unexported-mark.json`. */
+const MARK_GATE = "unexported";
 
 /** One source file's export statements, as read from its text. */
 export interface ModuleExports {
@@ -322,8 +317,7 @@ export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const rows = await unexported(scope);
   const current = Object.fromEntries(Object.entries(rows).map(([pkg, r]) => [pkg, r.length]));
-  const allMarks = JSON.parse(await readFile(MARK_PATH, "utf8")) as Record<string, number>;
-  const marks = scopedMarks(allMarks, scope);
+  const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE), scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
   if (tighten) {
@@ -331,9 +325,9 @@ export async function main(argv: string[]): Promise<number> {
       console.error("exports gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writeFile(MARK_PATH, serializeBaseline(tightened(allMarks, current)));
+    await writePackageMarks(MARK_GATE, tightened(marks, current), Object.keys(marks));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, MARK_PATH)}: narrowed ${stale.length} package(s).`,
+      `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );
     return 0;
   }

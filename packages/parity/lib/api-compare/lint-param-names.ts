@@ -26,12 +26,12 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { scopeOf } from "./scope.js";
 import { loadLedgerScope, loadLedgers, renderSkipped, staleSignatureRows } from "./bump-ledger.js";
 import {
   GATED_PACKAGES,
-  MARK_PATH,
+  MARK_GATE,
   exceedances,
   loadMarks,
   ledgeredMeasure,
@@ -121,7 +121,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     await writeMarks(tightened(marks, measured));
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, MARK_PATH)}: narrowed ${stale.length} dimension(s).`,
+      `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} dimension(s).`,
     );
     return 0;
   }

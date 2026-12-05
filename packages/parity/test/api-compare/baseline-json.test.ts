@@ -13,6 +13,8 @@ import {
   findEmptyBaselines,
   findNonCanonicalBaselines,
   listRegisterFiles,
+  readPackageMarks,
+  writePackageMarks,
   reportNonCanonicalBaselines,
   serializeBaseline,
 } from "../../lib/api-compare/baseline-json.js";
@@ -163,5 +165,41 @@ describe("committed api-compare baselines", () => {
       ...(await listRegisterFiles(MARK_DIRS)),
     ].map((f) => f.file);
     expect(await findEmptyBaselines(files)).toEqual([]);
+  });
+});
+
+describe("readPackageMarks / writePackageMarks", () => {
+  it("leaves the marks a scoped write does not name", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
+      await writePackageMarks("probe", { rack: 0 }, undefined, root);
+      expect(await readPackageMarks("probe", root)).toEqual({ arel: 2, rack: 0 });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retires a governed key the write no longer holds", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
+      await writePackageMarks("probe", { arel: 1 }, ["arel", "rack"], root);
+      expect(await readPackageMarks("probe", root)).toEqual({ arel: 1 });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws on a mark held outside its package's file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await writePackageMarks("probe", { arel: 2 }, undefined, root);
+      await fs.mkdir(path.join(root, "packages/rack/parity"), { recursive: true });
+      await fs.writeFile(path.join(root, "packages/rack/parity/probe-mark.json"), '{"arel":3}');
+      await expect(readPackageMarks("probe", root)).rejects.toThrow(/arel/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 });

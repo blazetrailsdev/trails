@@ -142,7 +142,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    ```
 
    counts, per package, each `foo?` credited only through a `foo` whose type
-   cannot hold a boolean, against `packages/parity/lib/api-compare/predicate-kind-mark.json`.
+   cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
    Only-shrink: the fix is the predicate, never the mark. Converged one?
    `pnpm parity:api:predicates:tighten`; there is no reseed.
 
@@ -155,7 +155,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    counts, per package, each matched pair whose Rails body ends in `yield`, in
    a call whose block ends in `yield`, or in a call forwarding `&block`
    (`returnsBlock` in the Rails manifest), and whose TS signature returns
-   `void` / `Promise<void>`, against `packages/parity/lib/api-compare/returns-block-mark.json`.
+   `void` / `Promise<void>`, against `packages/<pkg>/parity/returns-block-mark.json`.
    `with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
    statement is read, so a `yield` inside a final `if`, `case` or
    `begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
@@ -172,7 +172,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    counts, per package, each top-level class, module, function or constant in
    a Rails-matched file that no `exports` entry of the package's
    `package.json` reaches (a `*` target names every file it matches),
-   against `packages/parity/lib/api-compare/unexported-mark.json`. A name is reached when
+   against `packages/<pkg>/parity/unexported-mark.json`. A name is reached when
    an entry exports it, through `export *` / `export { … } from` /
    `export * as` or a re-exported import, or when a loaded file seats it on a
    namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
@@ -192,7 +192,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    it.
 
    The extra-surface ratchet (RFC 0117) gates the packages recorded in
-   `packages/parity/lib/api-compare/extra-surface-mark.json`, with the pinned/rowless
+   `packages/<pkg>/parity/extra-surface-mark.json`, with the pinned/rowless
    regimes implemented in `packages/parity/lib/api-compare/extra-surface-mark.ts`:
 
    ```bash

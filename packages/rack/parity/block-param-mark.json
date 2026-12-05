@@ -1,0 +1,10 @@
+{
+  "rack": {
+    "total": 3,
+    "byFile": {
+      "builder.rb": 1,
+      "headers.rb": 1,
+      "response.rb": 1
+    }
+  }
+}

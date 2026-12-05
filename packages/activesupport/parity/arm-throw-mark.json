@@ -1,0 +1,9 @@
+{
+  "activesupport": {
+    "total": 3,
+    "byFile": {
+      "error-reporter.ts": 1,
+      "module-ext.ts": 2
+    }
+  }
+}

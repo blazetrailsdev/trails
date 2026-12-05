@@ -74,6 +74,97 @@ export function packageRegisterDirs(register: string, root: string = ROOT_DIR): 
 }
 
 /**
+ * The `<gate>-mark.json` in each package's register directory, one per distinct
+ * directory, plus the root `parity/` one for a bucket no package ports.
+ */
+function packageMarkFiles(gate: string, root: string): string[] {
+  return [...packageRegisterDirs("", root), path.join(root, "parity")].map((dir) =>
+    path.join(dir, `${gate}-mark.json`),
+  );
+}
+
+/** The `<gate>-mark.json` that holds `key`: its package's, else the root `parity/` one. */
+function packageMarkFileOf(gate: string, key: string, root: string): string {
+  const pkg =
+    parityConfig.packages.find((p) => p.name === key) ??
+    parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+  return path.join(
+    root,
+    pkg === undefined ? "parity" : packageRegisterDir(pkg),
+    `${gate}-mark.json`,
+  );
+}
+
+async function readMarkFile<V>(file: string): Promise<Record<string, V>> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf-8")) as Record<string, V>;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw e;
+  }
+}
+
+/**
+ * Gate `gate`'s mark: every package's `<gate>-mark.json`, merged, keys sorted.
+ * A key held by a file other than its own, or by two files, throws.
+ */
+export async function readPackageMarks<V>(
+  gate: string,
+  root: string = ROOT_DIR,
+): Promise<Record<string, V>> {
+  const merged: Record<string, V> = {};
+  for (const file of packageMarkFiles(gate, root)) {
+    for (const [key, value] of Object.entries(await readMarkFile<V>(file))) {
+      if (Object.hasOwn(merged, key)) throw new Error(`${file}: ${gate} mark ${key} is held twice`);
+      const home = packageMarkFileOf(gate, key, root);
+      if (home !== file) throw new Error(`${file}: ${gate} mark ${key} belongs in ${home}`);
+      merged[key] = value;
+    }
+  }
+  return Object.fromEntries(
+    Object.keys(merged)
+      .sort()
+      .map((key) => [key, merged[key]]),
+  );
+}
+
+/**
+ * Writes each key of `marks` into its package's `<gate>-mark.json`. A key in
+ * `governed` that `marks` no longer holds is retired; every other key is kept,
+ * so a scoped `--tighten` leaves every other package's mark as it was. A file
+ * left with no key is removed. The caller's only-shrink check runs before it.
+ */
+export async function writePackageMarks<V>(
+  gate: string,
+  marks: Record<string, V>,
+  governed: readonly string[] = Object.keys(marks),
+  root: string = ROOT_DIR,
+): Promise<void> {
+  const byFile = new Map<string, Record<string, V>>();
+  for (const key of [...governed, ...Object.keys(marks)]) {
+    const file = packageMarkFileOf(gate, key, root);
+    const rows = byFile.get(file) ?? {};
+    if (Object.hasOwn(marks, key)) rows[key] = marks[key];
+    byFile.set(file, rows);
+  }
+  for (const [file, rows] of byFile) {
+    const next: Record<string, V> = { ...(await readMarkFile<V>(file)), ...rows };
+    for (const key of governed) if (!Object.hasOwn(marks, key)) delete next[key];
+    if (Object.keys(next).length === 0) {
+      await fs.rm(file, { force: true });
+      continue;
+    }
+    const sorted = Object.fromEntries(
+      Object.keys(next)
+        .sort()
+        .map((key) => [key, next[key]]),
+    );
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, serializeBaseline(sorted));
+  }
+}
+
+/**
  * Every *.json shard under each register directory, with its path relative to
  * the directory that holds it: the `<package>/<tsFile .ts→.json>` key a split
  * register is read and written by.
