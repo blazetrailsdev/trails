@@ -83,6 +83,7 @@ export class LDAP extends Generic {
 
   /** `build_path_query` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:146-155`). */
   private buildPathQuery(): void {
+    if (this._dn == null) throw new TypeError("no implicit conversion of nil into String");
     this._path = "/" + this._dn;
 
     const query: (string | null)[] = [];

@@ -449,7 +449,6 @@ export class Generic {
 
   /**
    * `set_port` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:716`).
-   *
    */
   protected setPort(v: string | number | bigint | null): void {
     if (v != null && typeof v === "string") v = v === "" ? null : rbStrToI(v);
