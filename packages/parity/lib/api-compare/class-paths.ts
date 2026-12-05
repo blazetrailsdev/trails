@@ -3,10 +3,9 @@
  * checked-in module per package, `src/constants.generated.ts`, mapping each
  * exported TS class or module that `parity:api` pairs with a Ruby class or
  * module to its Ruby path. A `SEATED_PACKAGES` package has none either: its
- * rows are a generated block at the end of each class's module. ruby-compat has none: each core class seats its
- * own path in its module (`CORE_CLASSES`, checked by `coreClassSeats`).
- * ruby-compat's `rbModName`
- * reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
+ * rows are a generated block at the end of each class's module. ruby-compat
+ * has none: each core class seats its own path in its module (`CORE_CLASSES`,
+ * checked by `coreClassSeats`). ruby-compat's `rbModName` reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
  * and before `klass.name`.
  *
  *   pnpm parity:class-paths           # rewrite the tables from the walk
@@ -627,7 +626,11 @@ export function renderClassPaths(entries: readonly ClassPathEntry[], entry?: str
 }
 
 /** The seat block `file` ends with: its rows, read from its own bindings. */
-function renderSeatBlock(entries: readonly ClassPathEntry[], source: string, file: string): string {
+export function renderSeatBlock(
+  entries: readonly ClassPathEntry[],
+  source: string,
+  file: string,
+): string {
   const self = new RegExp(
     `^import\\s+\\*\\s+as\\s+(\\w+)\\s+from\\s+"\\./${path.basename(file, ".ts")}\\.js"`,
     "m",
@@ -636,6 +639,9 @@ function renderSeatBlock(entries: readonly ClassPathEntry[], source: string, fil
     .sort((a, b) => a.fqn.localeCompare(b.fqn))
     .map((e) => {
       const [head, ...rest] = e.tsName.split(".");
+      if (e.namespace && self === undefined) {
+        throw new globalThis.Error(`${file}: ${e.fqn} is a namespace row with no self-import`);
+      }
       const binding = e.namespace ? self : head;
       const name = e.namespace || rest.length === 0 ? "null" : JSON.stringify(rest.join("."));
       return `  [() => ${binding}, ${name}, ${JSON.stringify(e.fqn)}],`;
@@ -644,20 +650,19 @@ function renderSeatBlock(entries: readonly ClassPathEntry[], source: string, fil
 }
 
 /** `source` with its seat block replaced by `block`, or removed where `block` is empty. */
-function withSeatBlock(source: string, block: string): string {
+export function withSeatBlock(source: string, block: string): string {
   const at = source.indexOf(SEAT_MARKER);
   const body = (at === -1 ? source : source.slice(0, at)).trimEnd();
   return block === "" ? `${body}\n` : `${body}\n\n${block}`;
 }
 
 /** Writes (or, under `check`, verifies) each seated package's per-module seat blocks. */
-async function writeSeatBlocks(
-  dir: string,
+export async function writeSeatBlocks(
+  srcRoot: string,
   entries: readonly ClassPathEntry[],
   check: boolean,
   stale: string[],
 ): Promise<void> {
-  const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
   const byFile = new Map<string, ClassPathEntry[]>();
   for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   const files = new Set(byFile.keys());
@@ -937,6 +942,36 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
     );
     if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
   }
+  return bad;
+}
+
+/**
+ * Imports each seat-block module of a `SEATED_PACKAGES` package alone, in a
+ * fresh `node` with no barrel, and reds a row whose `rbModName` is not its
+ * path, as {@link checkCoreSeatsAlone} does for ruby-compat.
+ */
+async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]): Promise<string[]> {
+  const cwd = path.join(ROOT_DIR, "packages", dir);
+  const byFile = new Map<string, ClassPathEntry[]>();
+  for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  const bad: string[] = [];
+  await Promise.all(
+    [...byFile].map(async ([file, rows]) => {
+      const reads = rows.filter((e) => !e.namespace).map((e) => [e.fqn, e.tsName.split(".")]);
+      const script = [
+        `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
+        'const { rbModName } = await import("@blazetrails/ruby-compat");',
+        `for (const [fqn, segs] of ${JSON.stringify(reads)}) {`,
+        "  const name = rbModName(segs.reduce((o, s) => o[s], m));",
+        "  if (name !== fqn) console.log(`${fqn}: ${name}`);",
+        "}",
+      ].join("\n");
+      const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+        (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
+      );
+      for (const line of stdout.trim().split("\n").filter(Boolean)) bad.push(`${file}: ${line}`);
+    }),
+  );
   return bad;
 }
 
@@ -1307,7 +1342,7 @@ export async function main(argv: string[]): Promise<void> {
   for (const [dir, entries] of tables) {
     if (!SEATED_PACKAGES.has(dir)) continue;
     await writeSeatBlocks(
-      dir,
+      path.join(ROOT_DIR, "packages", dir, "lib"),
       entries.filter((e) => !e.excluded),
       check,
       stale,
@@ -1357,6 +1392,13 @@ export async function main(argv: string[]): Promise<void> {
   }
   if (check) {
     for (const [dir, entries] of tables) {
+      if (SEATED_PACKAGES.has(dir)) {
+        const seated = entries.filter((e) => !e.excluded);
+        for (const row of await checkSeatsAlone(dir, seated)) {
+          console.error(`${dir}: class not seated by its own module: ${row}`);
+          process.exitCode = 1;
+        }
+      }
       for (const file of await lazyFilesMissingTable(dir, entries)) {
         console.error(`${dir}/lib/${file} does not import its constant table`);
         process.exitCode = 1;

@@ -1,10 +1,16 @@
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   constantResidue,
   isReceipted,
+  renderSeatBlock,
   splitKey,
   unreceiptedExclusions,
   walkedClassPaths,
+  withSeatBlock,
+  writeSeatBlocks,
 } from "../../lib/api-compare/class-paths.js";
 
 const empty = { rows: 0, excluded: [], unwalked: [], residue: {} };
@@ -191,5 +197,48 @@ describe("unreceiptedExclusions", () => {
       "locator.ts::BaseLocator",
       "locator.ts::Locator",
     ]);
+  });
+});
+
+describe("seat blocks", () => {
+  const marker = 'import { defineConstants } from "@blazetrails/ruby-compat/classpath";';
+
+  it("reads a dotted row through its head binding and a namespace row through the self-import", () => {
+    const source = 'import * as DateAndTimeCalculations from "./calculations.js";\n';
+    const block = renderSeatBlock(
+      [
+        { file: "calculations.ts", tsName: "Configurable.ClassMethods", fqn: "A::ClassMethods" },
+        { file: "calculations.ts", tsName: "Calculations", fqn: "A", namespace: true },
+      ],
+      source,
+      "calculations.ts",
+    );
+    expect(block).toContain('[() => Configurable, "ClassMethods", "A::ClassMethods"],');
+    expect(block).toContain('[() => DateAndTimeCalculations, null, "A"],');
+  });
+
+  it("raises on a namespace row with no self-import", () => {
+    expect(() =>
+      renderSeatBlock([{ file: "x.ts", tsName: "X", fqn: "X", namespace: true }], "", "x.ts"),
+    ).toThrow(/no self-import/);
+  });
+
+  it("replaces an existing block and removes one with no rows left", () => {
+    const body = "export class A {}\n";
+    const once = withSeatBlock(body, `${marker}\nold();\n`);
+    expect(withSeatBlock(once, `${marker}\nnew();\n`)).toBe(`${body}\n${marker}\nnew();\n`);
+    expect(withSeatBlock(once, "")).toBe(body);
+  });
+
+  it("reports an orphaned block under check", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "seat-blocks-"));
+    await fs.writeFile(
+      path.join(dir, "a.ts"),
+      `export class A {}\n\n${marker}\ndefineConstants([]);\n`,
+    );
+    const stale: string[] = [];
+    await writeSeatBlocks(dir, [], true, stale);
+    expect(stale).toHaveLength(1);
+    await fs.rm(dir, { recursive: true });
   });
 });

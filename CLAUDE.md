@@ -1119,8 +1119,8 @@ Ruby finds a class by name at run time: `constantize`, `const_get`,
   class's `name` to build a string. They are ruby-compat internals. The
   generated `constants*.generated.ts` file each package carries, and in a
   `SEATED_PACKAGES` package the generated block that ends each class's own
-  module, are the only places outside ruby-compat that call `defineConstants`. Hand-written code outside
-  ruby-compat never calls `defineConstants`, `rbClassPath`,
+  module, are the only places outside ruby-compat that call
+  `defineConstants`. Hand-written code outside ruby-compat never calls `defineConstants`, `rbClassPath`,
   `rbConstTableGet` or reads `classpaths`; it reaches a Ruby name only
   through `rbModName` / `rbInspect`.
 
