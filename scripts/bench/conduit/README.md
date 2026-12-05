@@ -129,7 +129,9 @@ exit path: an ephemeral ssh key pair, a security group admitting ssh from the ca
 only, and one c7i.4xlarge (eight physical cores) on Ubuntu 24.04 with a 40 GB gp3 root volume
 deleted on termination, IMDSv2, as a one-time spot request (`MARKET=on-demand` for on demand).
 All of it is tagged `trails-bench-run=$RUN_TAG` (default `$GITHUB_RUN_ID`). The instance's
-shutdown behaviour is `terminate`, so the `shutdown -h +120` guard deletes it if the caller dies.
+shutdown behaviour is `terminate`, and user data arms `shutdown -h +120` at boot, so the instance
+deletes itself if every other cleanup path fails. The region (`PERF_RIG_REGION` in CI) needs a
+default VPC with a subnet that assigns public IPs: `rig.sh` passes no VPC or subnet.
 
 First boot runs `rig/user-data.sh`: it installs k6, builds Ruby and the challenge's Rails
 submission, makes the seed, and clones trails as `~/trails-old` and `~/trails-new`, about 20

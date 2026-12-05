@@ -47,7 +47,6 @@ ssh_rig() {
   ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" \
     -o ServerAliveInterval=30 -i "$key" "ubuntu@$host" "$@"
 }
-ssh_rig sudo shutdown -h +120 >/dev/null 2>&1 || true
 until ssh_rig test -f setup.done; do
   ssh_rig 'sudo cloud-init status' | grep -q error && { ssh_rig tail -50 setup.log >&2; exit 1; }
   sleep 30

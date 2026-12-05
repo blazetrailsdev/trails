@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euxo pipefail
+shutdown -h +120
 exec > >(tee /home/ubuntu/setup.log) 2>&1
 trails_repo=__TRAILS_REPO__
 challenge_repo=https://github.com/arjaythedev/twelve-dollar-server-challenge
