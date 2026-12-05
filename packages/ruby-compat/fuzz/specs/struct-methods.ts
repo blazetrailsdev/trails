@@ -6,6 +6,9 @@ import type { Wire } from "../wire.js";
 
 const Pair = Struct.new("a", "b");
 const pair = (v: unknown[]) => new Pair(...v);
+const Kw = Struct.new("a", "b", { keywordInit: true });
+const kw = (v: unknown[]) =>
+  Object.fromEntries(v.map((x, i): [string, unknown] => [["a", "b", "c"][i], x]));
 
 const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]> = {
   new: [(v) => pair(v).toA(), "PAIR.new(*v).to_a"],
@@ -45,6 +48,19 @@ const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]>
     'PAIR.new(*v).to_h { |k, x| ["#{k}!", x] }',
   ],
   to_s: [(v) => toS(pair(v)), "PAIR_ANON[0].new(*v).to_s"],
+  keyword_init: [
+    (v) => (v.length ? new Kw(kw(v)) : new Kw()).toA(),
+    "KW.new(**v.each_with_index.to_h { |x, i| [%i[a b c][i], x] }).to_a",
+  ],
+  keyword_init_positional: [(v) => new Kw(...v).toA(), "KW.new(*v).to_a"],
+  keyword_init_nil: [
+    (v) => (v.length ? new Pair(kw(v)) : new Pair()).toA(),
+    "(v.empty? ? PAIR.new : PAIR.new(v.each_with_index.to_h { |x, i| [%w[a b c][i], x] })).to_a",
+  ],
+  keyword_init_p: [
+    () => [Kw.keywordInit(), Pair.keywordInit()],
+    "[KW.keyword_init?, PAIR.keyword_init?]",
+  ],
   reader: [(v) => (pair(v) as unknown as { b: unknown }).b, "PAIR.new(*v).b"],
 };
 
@@ -59,7 +75,7 @@ export default defineSpec({
   name: "Struct methods",
   ts: (m: string, v: unknown[], w: unknown[]) => METHODS[m][0](v, w),
   rb: "->(m, v, w) { STRUCT_METHODS.fetch(m).call(v, w) }",
-  rbSetup: `PAIR = Struct.new(:a, :b); PAIR_ANON = [Struct.new(:a, :b)]; STRUCT_METHODS = {${Object.entries(
+  rbSetup: `PAIR = Struct.new(:a, :b); KW = Struct.new(:a, :b, keyword_init: true); PAIR_ANON = [Struct.new(:a, :b)]; STRUCT_METHODS = {${Object.entries(
     METHODS,
   )
     .map(([k, [, rb]]) => `${JSON.stringify(k)} => ->(v, w) { ${rb} }`)

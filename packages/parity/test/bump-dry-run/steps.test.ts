@@ -22,6 +22,19 @@ describe("bump dry-run steps", () => {
     expect(unaccounted(scripts)).toEqual([]);
   });
 
+  it("reads every path argument of a vitest run command under one spelling", () => {
+    const job = (cmd: string) =>
+      `\n  rails-comparison:\n    steps:\n      - run: ${cmd}\n  rails-comparison-scoped:\n`;
+    const a = railsComparisonScripts(
+      job("pnpm vitest run scripts/a-b packages/parity/test/c.test.ts"),
+    );
+    const b = railsComparisonScripts(
+      job("pnpm vitest run packages/parity/test/c.test.ts scripts/a-b"),
+    );
+    expect(a).toEqual(["packages/parity/test/c.test.ts", "scripts/a-b"]);
+    expect(b).toEqual(a);
+  });
+
   it("names no step both run and not exercised", () => {
     const run = new Set(STEPS.map((s) => s.name));
     expect(NOT_EXERCISED.filter((s) => run.has(s.name))).toEqual([]);

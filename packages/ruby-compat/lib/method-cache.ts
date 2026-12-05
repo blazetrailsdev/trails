@@ -379,9 +379,26 @@ export function rbModDefineMethod(
         continue;
       }
     }
+    const present = (half: "value" | "get" | "set"): boolean =>
+      typeof own?.[half] === "function" && !isAbsentHalf(own[half]);
+    const keeps = (half: "value" | "get" | "set"): boolean => {
+      const ownHalf = own?.[half] as unknown;
+      return (
+        present(half) &&
+        (!writeThroughCopies.has(ownHalf as object) || includedNearer(proto, { [half]: ownHalf }))
+      );
+    };
     if (
       own &&
-      (!isWriteThroughCopy(own) || includedNearer(proto, own)) &&
+      ("value" in own ||
+      "value" in descriptor ||
+      (["get", "set"] as const).some(
+        (half) => present(half) && !writeThroughCopies.has(own[half] as object),
+      )
+        ? !isWriteThroughCopy(own) || includedNearer(proto, own)
+        : (["get", "set"] as const).every((half) =>
+            present(half) ? keeps(half) : typeof descriptor[half] !== "function",
+          )) &&
       (previous === undefined ||
         own.value !== previous.value ||
         own.get !== previous.get ||
@@ -402,11 +419,19 @@ export function rbModDefineMethod(
       continue;
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+    const kept = new Set<"get" | "set">();
     for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
-      const kept = own?.[half] as unknown;
-      if (typeof kept === "function" && includedNearer(proto, { [half]: kept })) {
-        (seats[mid] as Record<string, unknown>)[half] = kept;
-      }
+      if (!keeps(half)) continue;
+      const ownHalf = own![half] as (...args: never[]) => unknown;
+      (seats[mid] as Record<string, unknown>)[half] = ownHalf;
+      kept.add(half);
+      const fn = descriptor[half] as unknown;
+      if (typeof fn !== "function" || fn === ownHalf) continue;
+      const entry = superSlotFor(ownHalf, mid);
+      const seated = Object.getOwnPropertyDescriptor(proto, entry.slot)?.value as unknown;
+      if (seated !== undefined && seated !== previous?.[half]) continue;
+      if (seated === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      seats[entry.slot] = { value: fn, configurable: true };
     }
     for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
       if (typeof fn === "function") writeThroughCopies.set(fn as object, mod);
@@ -419,6 +444,7 @@ export function rbModDefineMethod(
     }
     const above = Object.getPrototypeOf(proto) as object;
     for (const half of ["value", "get", "set"] as const) {
+      if (half !== "value" && kept.has(half)) continue;
       const fn = descriptor[half] as unknown;
       const displaced = own?.[half] as unknown;
       if (
@@ -441,4 +467,27 @@ export function rbModDefineMethod(
   }
   rbClearMethodCache();
   return mid;
+}
+
+/**
+ * The halves {@link isAbsentHalf} answers for: a method entry absent from a
+ * table (`rb_add_method`, vendor/ruby/v3.3.11/vm_method.c:1146).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const ABSENT_HALVES = new WeakSet<object>();
+
+/**
+ * Whether `half` is the getter or setter `defineAccessorHalf` seats for
+ * a method the table does not define. Ruby keeps `x` and `x=` as two method
+ * entries (`rb_add_method`, `vendor/ruby/v3.3.11/vm_method.c:1146`), so a table
+ * with only one of them leaves the other to the next table in the ancestry;
+ * every method lookup reads such a half as no entry and keeps walking.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function isAbsentHalf(half: unknown): boolean {
+  return typeof half === "function" && ABSENT_HALVES.has(half);
 }

@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1012096,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140)"
+      "value": 1033305,
+      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164)"
     },
     "unpacked": {
-      "value": 4969480,
-      "reason": "@nativeForm JSDoc tag on every ruby-compat export, emitted into the .d.ts files (trails#11166)"
+      "value": 5112372,
+      "reason": "@nativeForm JSDoc tag on every ruby-compat export, emitted into the .d.ts files (trails#11166), over the Unicode 15.0 grapheme ranges, ArithmeticSequence and BigDecimal arithmetic (trails#11164)"
     },
     "entries": {
       "value": 639

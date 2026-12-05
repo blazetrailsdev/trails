@@ -1,12 +1,13 @@
 import { warn } from "./kernel-warn.js";
 import { ArgumentError } from "./argument-error.js";
+import { cmp, rbCmpint } from "./comparable.js";
 import { Complex } from "./complex.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { NameError } from "./name-error.js";
 import { NilClass } from "./nil-class.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbModDefineMethod } from "./method-cache.js";
-import { rbCFloat, rbCInteger } from "./numeric-class.js";
+import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import { rbBuiltinClassName, rbInspect, rbObjClassname, toS } from "./object.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { StandardError } from "./standard-error.js";
@@ -324,6 +325,8 @@ export function numericMinus(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) - y.valueOf());
     if (y instanceof Rational)
       return new Rational(x, 1).add(new Rational(-y.numerator, y.denominator));
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "minus" in x) {
+    return (x as { minus(y: unknown): unknown }).minus(y);
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
@@ -775,6 +778,8 @@ export function numericPlus(x: unknown, y: unknown): unknown {
     }
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) + y.valueOf());
     if (y instanceof Complex) return y.plus(x);
+  } else if (typeof x === "object" && x instanceof rbCNumeric && "plus" in x) {
+    return (x as { plus(y: unknown): unknown }).plus(y);
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
@@ -953,7 +958,26 @@ export function numStep(
   return from;
 }
 
-function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean): number {
+/**
+ * `rb_num2dbl` (`vendor/ruby/v3.3.11/object.c:3727`), `NUM2DBL`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbNum2dbl(x: unknown): number {
+  if (x == null) throw new TypeError("no implicit conversion to float from nil");
+  return typeof x === "object" && x instanceof rbCNumeric && "toF" in x
+    ? (x as { toF(): number }).toF()
+    : Number(x);
+}
+
+/**
+ * `ruby_float_step_size` (`vendor/ruby/v3.3.11/numeric.c:2720`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean): number {
   const epsilon = Number.EPSILON;
   let d: number;
   let n: number;
@@ -991,7 +1015,13 @@ function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean
   return n + 1;
 }
 
-function rubyFloatStep(
+/**
+ * `ruby_float_step` (`vendor/ruby/v3.3.11/numeric.c:2767`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rubyFloatStep(
   beg: number,
   end: number,
   unit: number,
@@ -1013,48 +1043,58 @@ function rubyFloatStep(
 }
 
 /**
- * `ruby_num_interval_step_size` (`vendor/ruby/v3.3.11/numeric.c:2798`) with a step of 1.
+ * `ruby_num_interval_step_size` (`vendor/ruby/v3.3.11/numeric.c:2798`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rubyNumIntervalStepSize(
-  from: number | bigint | Rational,
-  to: number | bigint | Rational,
+  from: unknown,
+  to: unknown,
+  step: unknown,
   excl: boolean,
 ): number | bigint {
-  if (from instanceof Rational || to instanceof Rational) {
-    if (
-      (typeof from === "number" && !Number.isInteger(from)) ||
-      (typeof to === "number" && !Number.isInteger(to))
-    ) {
-      return rubyFloatStepSize(
-        from instanceof Rational ? from.toF() : Number(from),
-        to instanceof Rational ? to.toF() : Number(to),
-        1,
-        excl,
-      );
+  if (rbIntegerTypeP(from) && rbIntegerTypeP(to) && rbIntegerTypeP(step)) {
+    let diff = BigInt(step);
+    if (diff === 0n) {
+      return Infinity;
     }
-    const f = from instanceof Rational ? from : new Rational(from, 1);
-    const t = to instanceof Rational ? to : new Rational(to, 1);
-    if (f.cmp(t) > 0) return 0;
-    let result = BigInt(t.add(f.mul(-1)).div(1));
-    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1n;
-    const num = Number(result);
-    return Number.isSafeInteger(num) ? num : result;
-  }
-  if (
-    typeof from === "bigint" ||
-    typeof to === "bigint" ||
-    (Number.isInteger(from) && Number.isInteger(to))
-  ) {
     let delta = BigInt(to) - BigInt(from);
-    if (excl) delta--;
-    if (delta < 0n) return 0;
-    const n = delta + 1n;
+    if (diff < 0n) {
+      diff = -diff;
+      delta = -delta;
+    }
+    if (excl) {
+      delta--;
+    }
+    if (delta < 0n) {
+      return 0;
+    }
+    const n = delta / diff + 1n;
     return n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : n;
+  } else if (rbFloatTypeP(from) || rbFloatTypeP(to) || rbFloatTypeP(step)) {
+    return rubyFloatStepSize(rbNum2dbl(from), rbNum2dbl(to), rbNum2dbl(step), excl);
+  } else {
+    let result: unknown;
+    let sum: unknown;
+    let cmpSign = 1;
+    switch (rbCmpint(cmp(step, 0), step, 0)) {
+      case 0:
+        return Infinity;
+      case -1:
+        cmpSign = -1;
+        break;
+    }
+    if (rbCmpint(cmp(from, to), from, to) === cmpSign) return 0;
+    result = (numericMinus(to, from) as { div(step: unknown): number | bigint }).div(step);
+    if (
+      !excl ||
+      rbCmpint(cmp(to, (sum = numericPlus(from, numericMul(result, step)))), to, sum) === cmpSign
+    ) {
+      result = numericPlus(result, 1);
+    }
+    return result as number | bigint;
   }
-  return rubyFloatStepSize(Number(from), Number(to), 1, excl);
 }
 
 /**
