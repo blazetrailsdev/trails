@@ -122,8 +122,10 @@ TBLENCWWWCOMP_[" "] = "+";
  * `URI::TBLDECWWWCOMP_` (`vendor/ruby/v3.3.11/lib/uri/common.rb:290-299`), the
  * table `decode_www_form` substitutes `+` and each `%XX` through, in all four
  * hex-digit cases.
+ *
+ * @noRailsEquivalent PERMANENT
  */
-const TBLDECWWWCOMP_: Record<string, string> = {};
+export const TBLDECWWWCOMP_: Record<string, string> = {};
 for (let i = 0; i < 256; i++) {
   const [h, l] = [(i >> 4).toString(16), (i & 15).toString(16)];
   for (const hh of [h.toUpperCase(), h]) {

@@ -11,6 +11,7 @@ import {
   URI,
 } from "./common.js";
 import { rbObjDup } from "../include.js";
+import { rbStrToI } from "../string/convert.js";
 import { IPAddr } from "../ipaddr.js";
 import { warn } from "../kernel-warn.js";
 import { env as ENV } from "../process-adapter.js";
@@ -108,7 +109,7 @@ export class Generic {
   protected _user: string | null = null;
   protected _password: string | null = null;
   protected _host: string | null = null;
-  protected _port: number | null = null;
+  protected _port: number | bigint | null = null;
   protected _path: string | null = null;
   protected _query: string | null = null;
   protected _opaque: string | null = null;
@@ -120,7 +121,7 @@ export class Generic {
     scheme: string | null,
     userinfo: string | null,
     host: string | null,
-    port: string | number | null,
+    port: string | number | bigint | null,
     registry: string | null,
     path: string | null,
     opaque: string | null,
@@ -182,7 +183,7 @@ export class Generic {
   }
 
   /** `port` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:250`). */
-  get port(): number | null {
+  get port(): number | bigint | null {
     return this._port;
   }
 
@@ -247,7 +248,7 @@ export class Generic {
    * `check_userinfo` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:375`).
    * @internal
    */
-  private checkUserinfo(user: string | null, password: string | null = null): true {
+  protected checkUserinfo(user: string | null, password: string | null = null): true {
     if (password == null) {
       [user, password] = this.splitUserinfo(user);
     }
@@ -261,7 +262,7 @@ export class Generic {
    * `check_user` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:393`).
    * @internal
    */
-  private checkUser(v: string | null): boolean | null {
+  protected checkUser(v: string | null): boolean | null {
     if (this._opaque != null) {
       throw new InvalidURIError("can not set user with opaque");
     }
@@ -281,7 +282,7 @@ export class Generic {
    * `check_password` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:417`).
    * @internal
    */
-  private checkPassword(v: string | null, user: string | null = this._user): boolean | null {
+  protected checkPassword(v: string | null, user: string | null = this._user): boolean | null {
     if (this._opaque != null) {
       throw new InvalidURIError("can not set password with opaque");
     }
@@ -315,7 +316,7 @@ export class Generic {
   protected setUserinfo(
     user: string | null,
     password: string | null = null,
-  ): [string | null, string | null] {
+  ): [string | null, string | null] | null {
     if (password == null) {
       [user, password] = this.splitUserinfo(user);
     }
@@ -371,7 +372,7 @@ export class Generic {
 
   /** `authority` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:579`) — the array of user,
    *  password, host and port, or `nil` when none of them is set. */
-  get authority(): [string | null, string | null, string | null, number | null] | null {
+  get authority(): [string | null, string | null, string | null, number | bigint | null] | null {
     if (this._user != null || this._password != null || this._host != null || this._port != null) {
       return [this._user, this._password, this._host, this._port];
     }
@@ -404,7 +405,7 @@ export class Generic {
     user: string | null,
     password: string | null,
     host: string | null,
-    port: number | null = null,
+    port: number | bigint | null = null,
   ): void {
     [this._user, this._password, this._host, this._port] = [
       user,
@@ -432,12 +433,12 @@ export class Generic {
   }
 
   /** `check_port` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:697`). */
-  private checkPort(v: string | number | null): boolean | null {
+  private checkPort(v: string | number | bigint | null): boolean | null {
     if (v == null) return v;
 
     if (this._opaque != null) {
       throw new InvalidURIError("can not set port with registry or opaque");
-    } else if (typeof v !== "number" && !this.parser.regexp.PORT.test(v)) {
+    } else if (typeof v === "string" && !this.parser.regexp.PORT.test(v)) {
       throw new InvalidComponentError(
         `bad component(expected port component): ${JSON.stringify(v)}`,
       );
@@ -449,20 +450,14 @@ export class Generic {
   /**
    * `set_port` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:716`).
    *
-   * The conversion is `String#to_i` (`rb_str_to_i`,
-   * `vendor/ruby/v3.3.11/string.c:6602`), which answers `0` for a string with no
-   * leading digit run — `regexp[:PORT]` admits one made only of whitespace —
-   * where `parseInt` would answer `NaN`.
    */
-  protected setPort(v: string | number | null): void {
-    if (v != null && typeof v !== "number") {
-      v = v === "" ? null : Number(/^\s*[+-]?\d+/.exec(v)?.[0] ?? 0);
-    }
+  protected setPort(v: string | number | bigint | null): void {
+    if (v != null && typeof v === "string") v = v === "" ? null : rbStrToI(v);
     this._port = v;
   }
 
   /** `port=` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:743`). */
-  set port(v: string | number | null) {
+  set port(v: string | number | bigint | null) {
     this.checkPort(v);
     this.setPort(v);
     this.setUserinfo(null);
@@ -838,13 +833,13 @@ export class Generic {
   static isUseProxy(
     hostname: string,
     addr: string | null,
-    port: number | null,
+    port: number | bigint | null,
     noProxy: string,
   ): boolean {
     hostname = hostname.toLowerCase();
     const dothostname = `.${hostname}`;
     for (const [, pHost, pPort] of noProxy.matchAll(/([^:,\s]+)(?::(\d+))?/g)) {
-      if (pPort === undefined || port === parseInt(pPort, 10)) {
+      if (pPort === undefined || port == rbStrToI(pPort)) {
         if (pHost.startsWith(".")) {
           if (hostname.endsWith(pHost.toLowerCase())) return false;
         } else {
