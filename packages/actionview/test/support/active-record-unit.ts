@@ -8,8 +8,8 @@ import { Notifications, cattrAccessor, isBlank } from "@blazetrails/activesuppor
 import { TestCase } from "@blazetrails/actionpack/testing";
 import {
   Dir,
-  Module,
   include,
+  rbCallSuper,
   File,
   RuntimeError,
   getFs,
@@ -99,11 +99,12 @@ export class ActiveRecordTestCase extends TestCase {
   static override tests(controller: ControllerClass & { ROUTES?: unknown }): void {
     super.tests(controller);
     if (controller.ROUTES !== undefined) {
-      const mod = new Module();
-      mod.defineMethod("setup", function (this: { routes: unknown }) {
-        mod.superMethod(this, "setup")!();
-        this.routes = controller.ROUTES;
-      });
+      const mod = {
+        setup(this: { routes: unknown }) {
+          rbCallSuper(this, mod.setup);
+          this.routes = controller.ROUTES;
+        },
+      };
       include(this, mod);
     }
   }
