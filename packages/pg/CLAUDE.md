@@ -18,7 +18,7 @@ expose.
 **A pg method is ported only when a trails caller needs it**: the
 activerecord PostgreSQL adapter, actioncable's PostgreSQL subscription
 adapter, or their Rails tests call it. Every other gem method stays unported,
-and its `SCOPED_SKIP_GROUPS` entry (`packages/parity/lib/conventions.ts`,
+and its `SCOPED_SKIP_GROUPS` entry (`parity/conventions.ts`,
 `packages: ["pg"]`) is PERMANENT and cites this section. A missing pg method
 is never filed as a porting story unless a trails caller has appeared.
 

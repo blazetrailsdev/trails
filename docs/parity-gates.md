@@ -70,7 +70,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    `ref:` identifier spelled differently) are never baselined: in every
    package of the AR require-closure (resolved from `ar-closure.ts`) and in any
    other package listed in `NAMING_ENROLLED_PACKAGES` (only-grow, per RFC 0153,
-   in `lint-call-args.ts`) every differing identifier is renamed to the Rails
+   read from `enrollment.callArgsNaming` in the root `parity.config.ts`) every differing identifier is renamed to the Rails
    one or, when `classifyPair` files that pair permanent, receipted with
    `@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on
    the enclosing declaration. A receipt on a convergeable pair, or one matching
