@@ -30,7 +30,7 @@ import { labelNamingShapes } from "./naming-shape.js";
 export const description = "gate the naming-shape debt per changed file against the merge-base";
 
 /** Package directories the gate holds. Only grows: a package joins at 0. */
-export const ENROLLED: readonly string[] = parityConfig.enrollment!.namingShape;
+export const ENROLLED: readonly string[] = parityConfig.enrollment.namingShape;
 
 export const DIMENSIONS = [
   "invented",

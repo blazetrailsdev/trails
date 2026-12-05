@@ -214,7 +214,7 @@ export function snakeToCamel(name: string): string {
  * framework that ships a `railtie.rb` or a `railties/` directory).
  */
 export const PATH_SEGMENT_ALIASES: Readonly<Record<string, string>> =
-  parityConfig.conventions!.pathSegmentAliases;
+  parityConfig.conventions.pathSegmentAliases;
 
 /**
  * Ruby files whose TS counterpart does NOT follow the kebab-case path rule,
@@ -644,7 +644,7 @@ export const PROTOCOL_DEFINITION_NAMES = [
  * is green with it enrolled, and is never removed to turn a red run green.
  */
 export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
-  parityConfig.enrollment!.protocolDefinition,
+  parityConfig.enrollment.protocolDefinition,
 );
 
 /**
@@ -656,7 +656,7 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Se
  * converged, and is never removed to turn a red run green.
  */
 export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
-  parityConfig.enrollment!.protocolCall,
+  parityConfig.enrollment.protocolCall,
 );
 
 export const SKIP_GROUPS: SkipGroup[] = [

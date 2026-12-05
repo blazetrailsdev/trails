@@ -82,7 +82,7 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
  * `URI_PARSER.escape` or an `Array#delete_if` reads as `Regexp.escape` /
  * `Hash#delete_if`.
  */
-export const ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment!.rubyCompatCalls;
+export const ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment.rubyCompatCalls;
 
 /** One row as the gate prints it — the shard key plus the export the body
  *  should have called, which is not part of the identity since one Ruby call

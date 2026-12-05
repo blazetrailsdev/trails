@@ -107,7 +107,7 @@ const AR_CLOSURE_PATH = path.join(OUTPUT_DIR, "ar-closure.json");
  * renamed its convergeable rows away and receipted its permanent ones, and is
  * never removed to turn a red run green.
  */
-export const NAMING_ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment!.callArgsNaming;
+export const NAMING_ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment.callArgsNaming;
 
 /**
  * The packages whose `naming` rows gate: the AR require-closure — the data

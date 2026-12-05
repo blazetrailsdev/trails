@@ -73,8 +73,8 @@ export interface ParityConfig {
   /** The vendored Ruby trees and their active versions. */
   sources: readonly UpstreamSource[];
   packages: readonly ParityPackage[];
-  conventions?: ParityConventions;
-  enrollment?: ParityEnrollment;
+  conventions: ParityConventions;
+  enrollment: ParityEnrollment;
 }
 
 /** Identity: types a `parity.config.ts` default export. */

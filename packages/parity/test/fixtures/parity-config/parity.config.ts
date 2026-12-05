@@ -2,6 +2,14 @@ import { defineParityConfig } from "@blazetrails/parity/config";
 
 export default defineParityConfig({
   sources: [],
+  conventions: { pathSegmentAliases: {} },
+  enrollment: {
+    protocolDefinition: [],
+    protocolCall: [],
+    rubyCompatCalls: [],
+    namingShape: [],
+    callArgsNaming: [],
+  },
   packages: [
     {
       name: "fixture-gem",
