@@ -236,9 +236,12 @@ describe("seat blocks", () => {
       path.join(dir, "a.ts"),
       `export class A {}\n\n${marker}\ndefineConstants([]);\n`,
     );
-    const stale: string[] = [];
-    await writeSeatBlocks(dir, [], true, stale);
-    expect(stale).toHaveLength(1);
-    await fs.rm(dir, { recursive: true });
+    try {
+      const stale: string[] = [];
+      await writeSeatBlocks(dir, [], true, stale);
+      expect(stale).toHaveLength(1);
+    } finally {
+      await fs.rm(dir, { recursive: true });
+    }
   });
 });

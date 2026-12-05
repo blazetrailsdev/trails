@@ -5,8 +5,9 @@
  * module to its Ruby path. A `SEATED_PACKAGES` package has none either: its
  * rows are a generated block at the end of each class's module. ruby-compat
  * has none: each core class seats its own path in its module (`CORE_CLASSES`,
- * checked by `coreClassSeats`). ruby-compat's `rbModName` reads it after the `classpaths` a `const_set` or a module-eval seat wrote,
- * and before `klass.name`.
+ * checked by `coreClassSeats`). ruby-compat's `rbModName` reads it after
+ * the `classpaths` a `const_set` or a module-eval seat wrote, and before
+ * `klass.name`.
  *
  *   pnpm parity:class-paths           # rewrite the tables from the walk
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
@@ -955,9 +956,11 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
   const byFile = new Map<string, ClassPathEntry[]>();
   for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   const bad: string[] = [];
-  await Promise.all(
-    [...byFile].map(async ([file, rows]) => {
-      const reads = rows.filter((e) => !e.namespace).map((e) => [e.fqn, e.tsName.split(".")]);
+  const queue = [...byFile];
+  const worker = async () => {
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      const [file, rows] = next;
+      const reads = rows.map((e) => [e.fqn, e.namespace ? [] : e.tsName.split(".")]);
       const script = [
         `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
         'const { rbModName } = await import("@blazetrails/ruby-compat");',
@@ -970,8 +973,9 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
         (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
       );
       for (const line of stdout.trim().split("\n").filter(Boolean)) bad.push(`${file}: ${line}`);
-    }),
-  );
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
   return bad;
 }
 
