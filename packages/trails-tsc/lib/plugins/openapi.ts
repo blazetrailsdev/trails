@@ -41,6 +41,7 @@ interface Body {
 interface Render {
   type: ts.Type;
   node: ts.Node;
+  members?: Map<string, ts.Type>;
 }
 
 interface RawRead {
@@ -399,8 +400,18 @@ export function openapiDocument(
     for (const [status, types] of renders) {
       const aliases: Pending["aliases"] = [];
       for (const render of types) {
-        const { type } = render;
-        const text = print(type, render.node);
+        const { type, members } = render;
+        const text =
+          members === undefined
+            ? print(type, render.node)
+            : `{ ${checker
+                .getPropertiesOfType(type)
+                .map((prop) => {
+                  const optional = prop.flags & ts.SymbolFlags.Optional ? "?" : "";
+                  const member = members.get(prop.name) ?? checker.getTypeOfSymbol(prop);
+                  return `${JSON.stringify(prop.name)}${optional}: ${print(member, render.node, 1)}`;
+                })
+                .join("; ")} }`;
         if (UNTYPED.has(text) || type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
           warnings.push(`${where}: json body is untyped (${text})`);
           aliases.length = 0;
@@ -1666,6 +1677,38 @@ function findRenders(
   const formats = new Set<string>();
   let site: ts.Node | undefined;
   let format: string | undefined;
+  const argumentOf = (node: ts.Expression): ts.Expression | undefined => {
+    const symbol = !ts.isIdentifier(node)
+      ? undefined
+      : ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+        ? checker.getShorthandAssignmentValueSymbol(node.parent)
+        : checker.getSymbolAtLocation(node);
+    const argument = symbol && bound.get(symbol);
+    return argument === undefined ? undefined : (argumentOf(argument) ?? argument);
+  };
+  const boundMembers = (json: ts.Expression): Map<string, ts.Type> | undefined => {
+    if (!ts.isObjectLiteralExpression(json)) return undefined;
+    const members = new Map<string, ts.Type>();
+    for (const prop of json.properties) {
+      const value = ts.isShorthandPropertyAssignment(prop)
+        ? prop.name
+        : ts.isPropertyAssignment(prop)
+          ? prop.initializer
+          : undefined;
+      const name = prop.name && ts.isIdentifier(prop.name) ? prop.name.text : undefined;
+      const argument = value && argumentOf(value);
+      if (name !== undefined && argument !== undefined) {
+        members.set(name, checker.getTypeAtLocation(argument));
+      }
+    }
+    return members.size === 0 ? undefined : members;
+  };
+  const sameMembers = (a?: Map<string, ts.Type>, b?: Map<string, ts.Type>): boolean =>
+    a === b ||
+    (a !== undefined &&
+      b !== undefined &&
+      a.size === b.size &&
+      [...a].every(([key, type]) => b.get(key) === type));
   const statuses = (node: ts.Expression): string[] => {
     const symbol = !ts.isIdentifier(node)
       ? undefined
@@ -1785,11 +1828,16 @@ function findRenders(
         }
       } else if (json) {
         const instances = instantiated(checker, checker.getTypeAtLocation(json), json, helpers);
+        const members = boundMembers(json);
         for (const status of codes) {
           sites.set(status, [...(sites.get(status) ?? []), site ?? node]);
           const types = renders.get(status) ?? [];
           for (const type of instances) {
-            if (!types.some((render) => render.type === type)) types.push({ type, node: json });
+            if (
+              !types.some((render) => render.type === type && sameMembers(render.members, members))
+            ) {
+              types.push({ type, node: json, members });
+            }
           }
           renders.set(status, types);
         }

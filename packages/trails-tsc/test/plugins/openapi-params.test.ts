@@ -136,6 +136,14 @@ describe("openapi params", { timeout: 60_000 }, () => {
     expect(generate().warnings.filter((w) => w.startsWith("PushTestsController"))).toEqual([]);
   });
 
+  it("types a json body passed through a private helper at each call site", () => {
+    const deliver = paths()["/push_tests/deliver"].post;
+    expect(schema(deliver)).toMatchObject({ properties: { ok: { const: true } } });
+    for (const status of ["410", "422", "502", "503"]) {
+      expect(schema(deliver, status)).toMatchObject({ properties: { ok: { const: false } } });
+    }
+  });
+
   it("documents each params name read over a literal list", () => {
     const body = paths()["/push_tests/deliver"].post.requestBody as {
       content: { "application/json": { schema: { properties: Record<string, unknown> } } };
