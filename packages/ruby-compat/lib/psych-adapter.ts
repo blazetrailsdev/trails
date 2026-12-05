@@ -31,8 +31,8 @@ let resolved: PsychAdapter | null = null;
 /**
  * Seats a backend for `vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13` `require 'psych.so'`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function registerPsychAdapter(name: string, adapter: PsychAdapter): void {
   registry.set(name, adapter);
@@ -105,8 +105,8 @@ export const psychAdapterConfig = {
  * `require 'psych.so'`, resolved at each call, so importing this module never
  * loads it.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function yaml(): PsychAdapter {
   return resolve();
@@ -120,8 +120,8 @@ export function yaml(): PsychAdapter {
  * bytes is decoded here. Malformed bytes or a malformed document raise
  * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function parse(src: string | Uint8Array, ...options: unknown[]): unknown {
   if (src instanceof Uint8Array) {
@@ -156,8 +156,8 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
  * The backend's own emitter, behind `vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13`
  * `require 'psych.so'`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function stringify(value: unknown, ...options: unknown[]): string {
   return resolve().stringify(value, ...options);

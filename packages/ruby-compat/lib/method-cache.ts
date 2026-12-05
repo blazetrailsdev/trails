@@ -12,8 +12,8 @@ export let methodCacheSerial = 0;
 /**
  * `rb_clear_method_cache` (`vendor/ruby/v3.3.11/vm_method.c:295`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbClearMethodCache(): void {
   methodCacheSerial++;
@@ -53,8 +53,8 @@ const displacedSlots = new WeakMap<(...args: never[]) => unknown, symbol>();
  * `vendor/ruby/v3.3.11/vm_insnhelper.c:4680`).
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function displacedSlotFor(
   method: (...args: never[]) => unknown,
@@ -87,8 +87,8 @@ export const _superSlot = Symbol("superSlot");
  * (`vendor/ruby/v3.3.11/vm_insnhelper.c:4680`) searches by.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function superSlotFor(
   method: (...args: never[]) => unknown,
@@ -111,8 +111,8 @@ export function superSlotFor(
  * An accessor's `get` and `set` are seated one `half` at a time, as Ruby's
  * `name` and `name=` are two methods.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbSeatSuper(
   target: object,
@@ -167,8 +167,8 @@ let includeSerial = 0;
  * wrote through to an includer, so it is the module's method and not the
  * includer's own (`rb_include_module`, `vendor/ruby/v3.3.11/class.c:1179`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
   const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
@@ -181,8 +181,8 @@ export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
  * for an includer's own method.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function _writeThroughOwner(own: PropertyDescriptor): object | undefined {
   if (!isWriteThroughCopy(own)) return undefined;
@@ -205,8 +205,8 @@ export const _prependedMethods = new WeakMap<object, Set<unknown>>();
  * `rb_include_module` walks (vendor/ruby/v3.3.11/class.c:1189-1215).
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function _recordReopenableIncluder(mod: object, proto: object, isPrepend = false): void {
   if (!Object.hasOwn(mod, reopenable)) return;
@@ -228,8 +228,8 @@ export function _recordReopenableIncluder(mod: object, proto: object, isPrepend 
  * vendor/ruby/v3.3.11/class.c:1189 inserts above its origin.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function _isReopenablePrepender(mod: object, proto: object): boolean {
   return prependers.get(mod)?.has(proto) === true;
@@ -240,8 +240,8 @@ export function _isReopenablePrepender(mod: object, proto: object): boolean {
  * collected ones: the subclass list vendor/ruby/v3.3.11/class.c:1189 walks.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function _reopenableIncluders(mod: object): object[] {
   const live: object[] = [];
@@ -282,8 +282,8 @@ export function _reopenableIncluders(mod: object): object[] {
  * `include()` copied the module's `mid` onto the class's prototype, that copy
  * is what `super` reaches, and `mid` becomes the class's own.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbModDefineMethod(
   mod: object,

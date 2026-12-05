@@ -18,8 +18,8 @@ const UNDEF = Symbol("Qundef");
 export type Block<T> = ((key: string) => T) & { readonly [BLOCK]: true };
 
 /**
- * @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of.
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of.
  */
 export function block<T>(fn: (key: string) => T): Block<T>;
 /** @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of. */
@@ -63,8 +63,8 @@ export function block(fn: (...args: never[]) => unknown): unknown {
  * `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`): whether a trailing
  * argument is a {@link block}-marked `&block` rather than a positional callable.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbBlockGivenP(value: unknown): value is Block<unknown> {
   return typeof value === "function" && (value as Partial<Block<unknown>>)[BLOCK] === true;
@@ -254,8 +254,8 @@ export function keys<K = string>(
 /**
  * Ruby `Hash#include?` (`vendor/ruby/v3.3.11/hash.c:7255`), which MRI defines onto the
  * same `rb_hash_has_key` body as `key?` and `has_key?`.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#include?` (`vendor/ruby/v3.3.11/hash.c:7255`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#include?` (`vendor/ruby/v3.3.11/hash.c:7255`).
  */
 export const isInclude = hasKey;
 
@@ -321,8 +321,8 @@ type ToHash = { toHash(): object };
  * each argument: a Hash is itself, anything else is asked for `to_hash`, and
  * one that does not answer it raises `TypeError` (`rb_convert_type_with_id`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbToHashType<T>(
   hash: Record<string, T> | Map<string, T> | ToHash,
@@ -396,8 +396,8 @@ export const mergeBang = update;
 /**
  * Ruby `Hash#replace` (`vendor/ruby/v3.3.11/hash.c:2967` `rb_hash_replace`) — empties
  * the receiver, copies `hash2`'s entries into it, and returns the receiver.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#replace` (`vendor/ruby/v3.3.11/hash.c:2967`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#replace` (`vendor/ruby/v3.3.11/hash.c:2967`).
  */
 export function hashReplace<H extends object>(hash: H, hash2: object): H {
   if (Object.isFrozen(hash)) {
@@ -480,8 +480,8 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
  * Ruby `Hash#clear` (`rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`), which
  * raises `FrozenError` through `rb_hash_modify_check` on a frozen receiver.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function hashClear<H extends Map<unknown, unknown> | Record<PropertyKey, unknown>>(
   hash: H,
@@ -573,8 +573,8 @@ export function hashAset<T>(hash: object, key: unknown, val: T): T {
  * Ruby `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564` `rb_hash_delete_if`) —
  * MUTATES the receiver, dropping every pair the block answers truthily for,
  * and returns it.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  */
 export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
   for (const key of Object.keys(hash)) {
@@ -588,8 +588,8 @@ export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Recor
  * Ruby `Hash#keep_if` (`vendor/ruby/v3.3.11/hash.c:2844` `rb_hash_keep_if`) — the
  * inverse of `delete_if`: MUTATES the receiver, dropping every pair the block
  * answers falsily for (`keep_if_i`, `hash.c:2757`), and returns it.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#keep_if` (`vendor/ruby/v3.3.11/hash.c:2844`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#keep_if` (`vendor/ruby/v3.3.11/hash.c:2844`).
  */
 export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
   for (const key of Object.keys(hash)) {
@@ -602,8 +602,8 @@ export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<
 /**
  * Ruby `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626` `rb_hash_reject`) — the
  * non-mutating twin: `delete_if` over a dup.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626`).
  */
 export function reject<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
   return deleteIf(dup(hash), block);
@@ -741,8 +741,8 @@ export function eachValue<T>(
  * need not be the receiver: `LazyAttributeHash#each_key` is `keys.each(&block)`
  * (`activemodel/lib/active_model/attribute_set/builder.rb:129-132`), the keys
  * Array `Array#each` returns.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_key` (`vendor/ruby/v3.3.11/hash.c:3098`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_key` (`vendor/ruby/v3.3.11/hash.c:3098`).
  */
 export function eachKey<T, R = never>(
   hash: Record<string, T> | { eachKey(block: (key: string) => unknown): R },
@@ -790,8 +790,8 @@ export function eachKey<T>(
  * Ruby `Hash#transform_values!` (`vendor/ruby/v3.3.11/hash.c:3398`
  * `rb_hash_transform_values_bang`): each value replaced in place by the
  * block's result, answering the receiver.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#transform_values!` (`vendor/ruby/v3.3.11/hash.c:3398`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#transform_values!` (`vendor/ruby/v3.3.11/hash.c:3398`).
  */
 export function transformValuesBang<H extends Record<string, unknown> | Map<unknown, unknown>>(
   hash: H,
@@ -981,8 +981,8 @@ export function valuesAt(
  * Ruby `Hash#size` (`vendor/ruby/v3.3.11/hash.c:3002` `rb_hash_size`), and
  * `Array#size` (`vendor/ruby/v3.3.11/array.c:2671` `rb_ary_length`): the number of
  * pairs, or of elements.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash#size` (`vendor/ruby/v3.3.11/hash.c:3002`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#size` (`vendor/ruby/v3.3.11/hash.c:3002`).
  */
 export function size(
   hash: Record<string, unknown> | Map<unknown, unknown> | readonly unknown[] | object,
@@ -1050,8 +1050,8 @@ function rbCheckTypeHash(x: unknown): void {
  * be passed as keywords. The flag is MRI's `RHASH_PASS_AS_KEYWORDS`
  * (`vendor/ruby/v3.3.11/internal/hash.h:23`), a bit in the hash's own header
  * and no entry of the hash, so no key enumeration or serializer sees it.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash.ruby2_keywords_hash?` (`vendor/ruby/v3.3.11/hash.c:1952`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash.ruby2_keywords_hash?` (`vendor/ruby/v3.3.11/hash.c:1952`).
  */
 export function rbHashSRuby2KeywordsHashP(hash: object): boolean {
   rbCheckTypeHash(hash);
@@ -1067,8 +1067,8 @@ export function rbHashSRuby2KeywordsHashP(hash: object): boolean {
  * empty hash (`hash.c:1978-1980`) restores a table type its `hash_copy` drops
  * for an empty table; `hashDup` here carries `compare_by_identity` whatever
  * the size, so the copy already has it.
- * @noRailsEquivalent PERMANENT — Ruby core `Hash.ruby2_keywords_hash` (`vendor/ruby/v3.3.11/hash.c:1974`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash.ruby2_keywords_hash` (`vendor/ruby/v3.3.11/hash.c:1974`).
  */
 export function rbHashSRuby2KeywordsHash<H extends object>(hash: H): H {
   rbCheckTypeHash(hash);

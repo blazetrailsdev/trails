@@ -43,8 +43,8 @@ const _globals = new Map<string, unknown>();
  * `rb_gv_get` (`vendor/ruby/v3.3.11/variable.c:984`): a global variable's
  * value, `nil` while it has not been assigned.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbGvGet(name: string): unknown {
   return _globals.has(name) ? _globals.get(name) : null;
@@ -54,8 +54,8 @@ export function rbGvGet(name: string): unknown {
  * `rb_gv_set` (`vendor/ruby/v3.3.11/variable.c:970`): assigns a global
  * variable and answers the value.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbGvSet<T>(name: string, val: T): T {
   _globals.set(name, val);
@@ -70,8 +70,8 @@ export function rbGvSet<T>(name: string, val: T): T {
  * hold. A name only an autoload holds is `UNDEF_P(val)`: the autoload is
  * deleted and `nil` answered (`:3342-3345`). `rb_cObject`'s table is `TopLevel`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbModRemoveConst(mod: object, name: string): unknown {
   const modTbl = mod as Record<string, unknown>;
@@ -110,8 +110,8 @@ export class Binding {
  * `Kernel#binding` (`vendor/ruby/v3.3.11/proc.c:376` `rb_f_binding`): the scope
  * a template is evaluated in, with `self` as its receiver.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbFBinding(self: object): Binding {
   return new Binding(self);
@@ -123,8 +123,8 @@ export function rbFBinding(self: object): Binding {
  * load, which no teardown removes from `rb_cObject`. A top-level module object
  * stays too: a gem seats its namespace at load, and its readers carry no guard.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function resetConstants(): void {
   for (const [name, value] of Object.entries(tbl)) {
@@ -144,8 +144,8 @@ export function resetConstants(): void {
  * (`vendor/ruby/v3.3.11/variable.c:83`) admits a function or an object: a trails
  * module can be a plain object.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbPathToClass(pathname: string): unknown {
   let pbeg = 0;
@@ -192,8 +192,8 @@ export function rbPathToClass(pathname: string): unknown {
  * directly above `klass` itself: a constant-shaped name that nothing on the
  * chain answers is sent to `klass.constMissing(name)`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbConstMissing(klass: object): void {
   const superclass = Object.getPrototypeOf(klass) as object;
@@ -215,8 +215,8 @@ export function rbConstMissing(klass: object): void {
  * `Module#const_missing`, which raises through `uninitialized_constant`
  * (`vendor/ruby/v3.3.11/variable.c:2335`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbModConstMissing(klass: { name?: string } | null, name: string): never {
   if (klass != null && klass !== globalThis && klass !== Object && klass !== TopLevel) {
@@ -239,8 +239,8 @@ export function rbModConstMissing(klass: { name?: string } | null, name: string)
  * (`vendor/ruby/v3.3.11/variable.c:3204`) skips it. A miss goes to `rb_const_missing`
  * (`vendor/ruby/v3.3.11/variable.c:2346`), which sends `const_missing` to `klass`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbConstGet(klass: object, id: string, exclude = false, recurse = true): unknown {
   if (recurse ? id in klass : Object.hasOwn(klass, id)) {
@@ -272,8 +272,8 @@ const CONST_DEPRECATED = new WeakMap<object, Set<string>>();
  * else `undefined_constant` (`variable.c:3235-3239`) raises `NameError`, and
  * is flagged `CONST_DEPRECATED` so a later read warns. Answers `mod`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbModDeprecateConstant<T extends object>(obj: T, ...argv: string[]): T {
   if (argv.length === 0) {
@@ -297,8 +297,8 @@ export function rbModDeprecateConstant<T extends object>(obj: T, ...argv: string
  * a `:deprecated`-category warning for a read of a constant
  * {@link rbModDeprecateConstant} flagged.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbConstWarnIfDeprecated(klass: object, id: string): void {
   if (CONST_DEPRECATED.get(klass)?.has(id)) {
@@ -321,8 +321,8 @@ export function rbConstWarnIfDeprecated(klass: object, id: string): void {
  * (`variable.c:3382-3397`), `mod`'s own table alone. A constant is a property
  * {@link constSet} or a `static` field seated under a constant name.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbModConstants(mod: object, inherit: unknown = true): string[] {
   const tbl = new Set<string>();
@@ -350,8 +350,8 @@ const _constPaths = new Map<string, readonly string[]>();
  * namespace raises `TypeError`. A class only a generated table holds is read
  * where the walk reaches it.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function constGet(mod: object, name: string): unknown {
   const qualified = name.startsWith("::");
@@ -404,8 +404,8 @@ const autoloadTbl = new WeakMap<object, Map<string, string>>();
  * `vendor/ruby/v3.3.11/variable.c:2711`): `feature` is required the first
  * time `name` is looked up under `module`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbAutoloadStr(module: object, name: string, feature: string): void {
   let tbl = autoloadTbl.get(module);
@@ -416,8 +416,8 @@ export function rbAutoloadStr(module: object, name: string, feature: string): vo
 /**
  * `autoload_delete` (`vendor/ruby/v3.3.11/variable.c:2736`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function autoloadDelete(module: object, name: string): void {
   autoloadTbl.get(module)?.delete(name);
@@ -433,8 +433,8 @@ export function autoloadDelete(module: object, name: string): void {
  * process-wide, and zeitwerk's `autoloadGet` waits on an in-flight load
  * before it reads `autoload?`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbAutoloadP(mod: object, id: string): string | null {
   const feature = autoloadTbl.get(mod)?.get(id);
@@ -449,8 +449,8 @@ export function rbAutoloadP(mod: object, id: string): string | null {
  * synchronous load, so this is an awaited step (CLAUDE.md § "An adapter file
  * is loaded by an awaited step").
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function rbAutoloadLoad(module: object, name: string): Promise<boolean> {
   const feature = rbAutoloadP(module, name);

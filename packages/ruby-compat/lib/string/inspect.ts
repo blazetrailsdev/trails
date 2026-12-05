@@ -12,9 +12,9 @@ import { CR_PRINT, onigIsInCodeRange } from "../onigmo-ctype.js";
  * when the next character would open an interpolation
  * (`string.c:6862-6867`); a bare `#` stays literal.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#inspect`
  * (`vendor/ruby/v3.3.11/string.c:6825`).
- * @nativeForm none
  */
 export function stringInspect(str: string): string {
   let result = '"';
@@ -74,8 +74,8 @@ const ESCAPE_ALIASES: Record<number, string> = {
  * U+0085 (`0x0288`, `:56`) though `CR_Print` omits it. Above 255 it reads
  * Onigmo's Unicode 15.0 `print` class.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbEncIsprint(c: number): boolean {
   if (c < 256) return (c >= 0x20 && c <= 0x7e) || c === 0x85 || c >= 0xa0;

@@ -9,8 +9,8 @@
  * promise is waited on before the result is answered or the error re-raised,
  * so a raise from a synchronous `bProc` then arrives as a rejected promise.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `rb_ensure` (`vendor/ruby/v3.3.11/eval.c:995`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_ensure` (`vendor/ruby/v3.3.11/eval.c:995`).
  */
 export function rbEnsure<T>(bProc: () => T, eProc: () => unknown): T {
   let result: T;

@@ -8,8 +8,8 @@ export const loadingTable = new Set<string>();
  * path: true once the feature is in `$LOADED_FEATURES`, or while it is
  * being required (`feature_provided`'s loading-table arm).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbFeatureProvided(feature: string): boolean {
   return LOADED_FEATURES.includes(feature) || loadingTable.has(feature);

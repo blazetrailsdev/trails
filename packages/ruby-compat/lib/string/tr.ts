@@ -6,8 +6,8 @@ import { rbErrorArity, stringValue } from "./support.js";
  * `delete` / `squeeze` character set names, with `a-z` ranges expanded and a
  * backslash quoting the next character.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function* trnext(cps: number[]): Generator<number> {
   let i = 0;
@@ -36,8 +36,8 @@ export function* trnext(cps: number[]): Generator<number> {
  * `tr_find`'s lookup: a character is selected when each set selects it; a set
  * led by `^` (and longer than one character) selects its complement.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function trSetupTable(sets: unknown[]): (cp: number) => boolean {
   const tables = sets.map((set) => {
@@ -93,8 +93,8 @@ function _trCompile(srcStr: string, replStr: string): _TrTable {
  * negated set named none (no `hash`), where `tr`'s (`string.c:8114-8126`)
  * replaces it with `last`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean): string {
   const srcStr = stringValue(src);
@@ -128,8 +128,8 @@ export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean
  * `rb_str_delete_bang` (`vendor/ruby/v3.3.11/string.c:8331`): the characters every set
  * selects, removed.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strDelete(str: string, sets: unknown[]): string {
   if (sets.length < 1) rbErrorArity(sets.length, 1, Infinity);
@@ -143,8 +143,8 @@ export function strDelete(str: string, sets: unknown[]): string {
  * `rb_str_squeeze_bang` (`vendor/ruby/v3.3.11/string.c:8424`): each run of one
  * selected character (every character, with no sets) cut to one.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strSqueeze(str: string, sets: unknown[]): string {
   const selected = sets.length === 0 ? () => true : trSetupTable(sets);
@@ -162,8 +162,8 @@ export function strSqueeze(str: string, sets: unknown[]): string {
 /**
  * `String#count` (`vendor/ruby/v3.3.11/string.c:8590` `rb_str_count`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strCount(str: string, sets: unknown[]): number {
   if (sets.length < 1) rbErrorArity(sets.length, 1, Infinity);

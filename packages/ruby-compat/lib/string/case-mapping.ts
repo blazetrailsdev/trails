@@ -20,8 +20,8 @@ interface CaseFlags {
  * gives a Ruby Symbol. `:lithuanian` is accepted and, as in Onigmo, maps
  * nothing differently.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function checkCaseOptions(argv: unknown[], downcase: boolean): CaseFlags {
   const flags = { ascii: false, turkic: false, fold: false };
@@ -105,8 +105,8 @@ function titlecaseChar(c: string, flags: CaseFlags): string {
 /**
  * `String#upcase` (`vendor/ruby/v3.3.11/string.c:7574` `rb_str_upcase`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function upcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) return str.toUpperCase();
@@ -118,8 +118,8 @@ export function upcase(str: string, argv: unknown[]): string {
 /**
  * `String#downcase` (`vendor/ruby/v3.3.11/string.c:7676` `rb_str_downcase`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function downcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) return str.toLowerCase();
@@ -131,8 +131,8 @@ export function downcase(str: string, argv: unknown[]): string {
  * `String#capitalize` (`vendor/ruby/v3.3.11/string.c:7760` `rb_str_capitalize`): the first
  * character titlecased, the rest downcased.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function capitalize(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) {
@@ -147,8 +147,8 @@ export function capitalize(str: string, argv: unknown[]): string {
 /**
  * `String#swapcase` (`vendor/ruby/v3.3.11/string.c:7838` `rb_str_swapcase`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function swapcase(str: string, argv: unknown[]): string {
   if (_isCaseOptionSingle(argv, str)) {
@@ -172,8 +172,8 @@ export function swapcase(str: string, argv: unknown[]): string {
  * at `:3854`): ASCII letters compare case-insensitively, everything else by
  * its bytes; nil for an incomparable argument.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function casecmp(str1: string, other: unknown): number | null {
   const str2 = rbCheckStringType(other);
@@ -207,8 +207,8 @@ export function casecmp(str1: string, other: unknown): number | null {
  * `str_casecmp_p` at `:3944`): equal after Unicode case folding; nil for an
  * incomparable argument.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isCasecmp(str1: string, other: unknown): boolean | null {
   const str2 = rbCheckStringType(other);

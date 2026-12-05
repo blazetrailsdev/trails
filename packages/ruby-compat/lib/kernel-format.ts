@@ -73,10 +73,10 @@ function checkNameArg(posarg: number, name: string): void {
  * of them round half to even the way the C library does rather than the way
  * `Number#toFixed` does.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#format`
  * (`vendor/ruby/v3.3.11/sprintf.c:206`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
- * @nativeForm none
  */
 export function format(fmt: string, ...argv: unknown[]): string {
   let buf = "";
@@ -293,9 +293,9 @@ export function format(fmt: string, ...argv: unknown[]): string {
  * `Kernel#sprintf` (`vendor/ruby/v3.3.11/sprintf.c:206`), the alias `Kernel#format` is
  * defined from — the same C function under both names.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#sprintf`, which Rails calls
  * without defining.
- * @nativeForm none
  */
 export const sprintf = format;
 

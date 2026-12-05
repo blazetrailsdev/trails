@@ -9,8 +9,8 @@ import { num2long, rbRegBackrefNumber } from "./support.js";
  * beside the slice, and `null` stands for Ruby's nil when nothing is selected.
  * An ASCII-8BIT receiver, a `Uint8Array`, is sliced by byte.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function sliceBang(
   string: Uint8Array,
@@ -96,8 +96,8 @@ export function sliceBang(
  * left as it is. A receiver that is not a JS string, such as a `Chars`, answers
  * its own `slice`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strSlice(
   str: string | { slice(...args: unknown[]): unknown },

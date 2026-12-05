@@ -7,8 +7,8 @@ const encodings = new WeakMap<Uint8Array, Encoding>();
  * string is UTF-8. A `Uint8Array` is `ASCII-8BIT` unless {@link forceEncoding}
  * associated it with another encoding.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_encoding` (`vendor/ruby/v3.3.11/encoding.c:1147`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_encoding` (`vendor/ruby/v3.3.11/encoding.c:1147`).
  */
 export function rbObjEncoding(obj: string | Uint8Array): Encoding {
   if (typeof obj === "string") return Encoding.UTF_8;
@@ -19,8 +19,8 @@ export function rbObjEncoding(obj: string | Uint8Array): Encoding {
  * `rb_enc_associate` (`vendor/ruby/v3.3.11/encoding.c:1007`): tags the bytes with
  * the encoding and keeps them bytes, whatever the encoding.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `rb_enc_associate` (`vendor/ruby/v3.3.11/encoding.c:1007`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_enc_associate` (`vendor/ruby/v3.3.11/encoding.c:1007`).
  */
 export function rbEncAssociate(bytes: Uint8Array, enc: Encoding): Uint8Array {
   encodings.set(bytes, enc);
@@ -46,8 +46,8 @@ export function rbEncAssociate(bytes: Uint8Array, enc: Encoding): Uint8Array {
  * bytes and is associated with the encoding (`rb_enc_associate`,
  * `vendor/ruby/v3.3.11/encoding.c:1007`), which {@link rbObjEncoding} reads.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function forceEncoding(
   string: string,
@@ -93,8 +93,8 @@ export function forceEncoding(
  * one-character-per-byte string; a binary encoding, or one `TextDecoder` has no
  * label for, accepts every byte sequence.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isValidEncoding(
   string: string | Uint8Array,
@@ -121,8 +121,8 @@ export function isValidEncoding(
  * `rb_str_is_ascii_only_p`): whether every byte of the receiver is 7-bit. A
  * JS string is read as its UTF-8 text, a `Uint8Array` as its bytes.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `rb_str_is_ascii_only_p` (`vendor/ruby/v3.3.11/string.c:11019`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_str_is_ascii_only_p` (`vendor/ruby/v3.3.11/string.c:11019`).
  */
 export function isAsciiOnly(string: string | Uint8Array): boolean {
   // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
@@ -139,8 +139,8 @@ export function isAsciiOnly(string: string | Uint8Array): boolean {
  * character, and so does each byte of an invalid sequence, as
  * `rb_enc_fast_mbclen` sizes it.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `rb_str_each_char` (`vendor/ruby/v3.3.11/string.c:9307`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_str_each_char` (`vendor/ruby/v3.3.11/string.c:9307`).
  */
 export function rbStrEachCharBytes(str: Uint8Array): Uint8Array[] {
   const enc = rbObjEncoding(str);

@@ -34,8 +34,8 @@ const tableClasses = new Map<string, () => unknown>();
  * thunk: a bundler that splits them into cyclic chunks would otherwise read the
  * namespace in TDZ.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function defineConstants(entries: readonly [() => object, string | null, string][]): void {
   for (const [namespace, name, path] of entries) {
@@ -67,8 +67,8 @@ function _readConstantsRow(namespace: () => object, name: string | null): () => 
  * never resolves keeps a temporary path, as `rb_const_set` gives a constant
  * under an unnamed owner (`vendor/ruby/v3.3.11/variable.c:3648-3654`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbClassPath(klass: object): string | undefined {
   const seated = classpaths.get(klass);
@@ -135,8 +135,8 @@ export function rbClassPath(klass: object): string | undefined {
  * Whether `rb_mod_name` (`vendor/ruby/v3.3.11/variable.c:122`) may yet miss
  * `klass`, a class whose generated path has not resolved.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isClassPathPending(klass: object): boolean {
   const { name } = klass as { name?: unknown };
@@ -148,8 +148,8 @@ export function isClassPathPending(klass: object): boolean {
  * `undefined`: the row `rb_const_search` (`vendor/ruby/v3.3.11/variable.c:3190`)
  * would find in a namespace's constant table.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbConstTableGet(path: string): unknown {
   try {
@@ -167,8 +167,8 @@ export function rbConstTableGet(path: string): unknown {
  * under different paths, as `["<also> first", generated]`: the
  * `parity:class-paths` check.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function classPathMismatches(): [string, string][] {
   const mismatches: [string, string][] = [];
@@ -204,8 +204,8 @@ const moduleObjects = new WeakSet<object>();
  * `include`, `prepend` and `extend` call it for the module they install, and
  * `include` / `prepend` for the receiver that includes it.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function markModuleObject(obj: unknown): void {
   if (typeof obj === "object" && obj !== null) moduleObjects.add(obj);
@@ -217,8 +217,8 @@ export function markModuleObject(obj: unknown): void {
  * gave it a classpath, `defineModule` stamped its visibility sections on it,
  * it recorded a module it includes, or {@link markModuleObject} marked it.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isModuleObject(obj: object): boolean {
   return (

@@ -110,8 +110,8 @@
       "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140)"
     },
     "unpacked": {
-      "value": 4912281,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140)"
+      "value": 4969480,
+      "reason": "@nativeForm JSDoc tag on every ruby-compat export, emitted into the .d.ts files (trails#11166)"
     },
     "entries": {
       "value": 639

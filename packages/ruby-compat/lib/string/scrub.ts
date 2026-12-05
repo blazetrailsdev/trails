@@ -9,8 +9,8 @@ import { bytes, sequenceLength } from "./bytes.js";
  * well-formed sequence is one invalid chunk; any other invalid byte stands
  * alone.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function scrub(
   str: string,

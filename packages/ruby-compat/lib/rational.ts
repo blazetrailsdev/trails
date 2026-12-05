@@ -376,8 +376,8 @@ Rational.compatible = compatible;
 /**
  * `vendor/ruby/v3.3.11/rational.c:1831` `nurat_dumper`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function nuratDumper(self: Rational): Rational {
   return self;
@@ -387,8 +387,8 @@ export function nuratDumper(self: Rational): Rational {
  * `vendor/ruby/v3.3.11/rational.c:1838` `nurat_loader`. `nurat_marshal_load`
  * leaves the pair canonical and not reduced, and so does this.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function nuratLoader(self: Rational, a: object): Rational {
   let num: unknown = rbObjIvarGet(a, "@numerator");
@@ -420,9 +420,9 @@ export function nuratLoader(self: Rational, a: object): Rational {
  * A non-numeric operand is converted through its `to_r`
  * (`vendor/ruby/v3.3.11/rational.c:2591,2647`), and `nil` raises TypeError (`:2564-2567`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Rational()`, which Rails
  * calls and does not define.
- * @nativeForm none
  */
 export function rational(
   numv: number | bigint | string | Rational | { toR(): Rational },

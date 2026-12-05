@@ -8,8 +8,8 @@ import { rbRegexp } from "./support.js";
  * result; `limit` 0 drops trailing empty fields, a positive `limit` caps the
  * field count, a negative one keeps everything.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function stringSplit(
   string: string,

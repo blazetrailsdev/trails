@@ -19,8 +19,8 @@ let importer: ((url: string) => Promise<unknown>) | null = null;
  * vitest an application's own `import()` resolves in vite's graph, where this
  * package's resolves in Node's (zeitwerk CLAUDE.md, "Module#autoload is a build step").
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null): void {
   importer = fn;
@@ -39,8 +39,8 @@ let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | 
  * {@link rbFRequireFile} seats none of an owned file's exports on `TopLevel`:
  * its owner binds the constant.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setFileEvaluation(
   fn: ((fname: string) => (() => Promise<unknown>) | undefined) | null,
@@ -56,8 +56,8 @@ export function setFileEvaluation(
  * § "Constant lookup is an import or a registry"). Registration lasts for the
  * process, as `$LOADED_FEATURES` does; nothing unregisters a file.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function registerCompiledFiles(
   root: string,
@@ -73,8 +73,8 @@ export function registerCompiledFiles(
  * build registered through {@link registerCompiledFiles} and ships no source
  * for, the existence {@link rbFRequireFile}'s search also reads.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isCompiledFile(fname: string): boolean {
   const full = File.expandPath(fname);
@@ -88,8 +88,8 @@ export function isCompiledFile(fname: string): boolean {
  * `rb_file_exist_p` (`vendor/ruby/v3.3.11/file.c:1806`) of `fname`, else of
  * its `.js` sibling a compiled tree ships in its place.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function resolveTsThenJs(fname: string): string {
   if (!fname.endsWith(".ts") || File.isExist(fname)) return fname;
@@ -102,8 +102,8 @@ export function resolveTsThenJs(fname: string): string {
  * compiled build registered through {@link registerCompiledFiles} and ships
  * no source for.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function compiledFilesIn(dir: string): string[] {
   const prefix = `${File.expandPath(dir)}/`;
@@ -117,8 +117,8 @@ export function compiledFilesIn(dir: string): string[] {
  * `instance_eval(File.read(route_path))`) after an awaited step loaded it.
  * `undefined` for a file no load has reached.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function loadedFileExports(fname: string): Record<string, unknown> | undefined {
   return loadedFiles.get(File.expandPath(fname));
@@ -134,8 +134,8 @@ export function loadedFileExports(fname: string): Record<string, unknown> | unde
  * is neither absolute nor explicitly relative is searched for in `$LOAD_PATH`
  * first (`rb_find_file`, `vendor/ruby/v3.3.11/file.c:6489-6533`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function rbFLoad(fname: string): Promise<true> {
   let path = fname;
@@ -165,8 +165,8 @@ let classDefined: ((superclass: object, klass: object) => void) | null = null;
  * class is created. JS has no hook at `class X extends Y`, so the class is
  * recorded where the file that defines it is evaluated.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setClassDefinedHook(
   fn: ((superclass: object, klass: object) => void) | null,
@@ -186,8 +186,8 @@ export function setClassDefinedHook(
  * first, under a URL no earlier load used; without it, the `require` arm,
  * the module is evaluated once and its exports answered on every call.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function loadIseqEval(fname: string, fresh = false): Promise<Record<string, unknown>> {
   const full = File.expandPath(fname);
@@ -241,8 +241,8 @@ const loadableExt = [".js", ".ts"];
  * (`search_required`'s `IS_RBEXT` arm, `vendor/ruby/v3.3.11/load.c:1058-1072`).
  * A miss raises `LoadError`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function rbFRequireFile(feature: string): Promise<boolean> {
   const explicit = /^(\/|\.\.?\/|~)/.test(feature);
@@ -283,8 +283,8 @@ const loadFailures = new Map<string, LoadError>();
  * dependency the file cannot load raises one whose `path` is that module's.
  * The failure is kept, so the synchronous read raises it again.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function rbFRequire(
   loadPath: Record<string, (() => Promise<unknown>) | undefined>,
@@ -320,8 +320,8 @@ export async function rbFRequire(
  * loaded, or the `LoadError` it raised, or one whose `path` is `feature` when
  * the load step has not run.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRequireLoaded(feature: string): Record<string, unknown> {
   const exports = loadedFeatures.get(feature);

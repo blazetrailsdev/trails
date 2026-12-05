@@ -107,8 +107,8 @@ const locations = new WeakMap<object, [string, number]>();
  * `iseq_location_setup` (`vendor/ruby/v3.3.11/iseq.c:550`): the `path` and
  * `first_lineno` of a body, which a JS function does not expose by itself.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function iseqLocationSetup(
   iseq: (...args: never[]) => unknown,
@@ -127,8 +127,8 @@ export function iseqLocationSetup(
  * (`vendor/ruby/v3.3.11/symbol.c:1096`) takes it.
  *
  * @inventedArm if — PERMANENT
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbObjMethod(obj: unknown, vid: unknown): Method {
   const name = rbCheckStringType(vid);
@@ -189,8 +189,8 @@ function classInstanceMethodList(obj: unknown, recur: boolean): string[] {
  * class's alone, as `public_methods(false)` does (`class.c:2042`).
  *
  * @inventedArm if — PERMANENT
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbObjMethods(obj: unknown, recur = true): string[] {
   return classInstanceMethodList(obj, recur);
@@ -203,8 +203,8 @@ export function rbObjMethods(obj: unknown, recur = true): string[] {
  * first default, so `(gid)` and `(gid, options = {})` both report 1; the
  * parameter list is read from the function's source instead.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number, number] {
   const params = rbIseqParameters(func);
@@ -228,8 +228,8 @@ export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number,
  * does. Any other destructured parameter has no name and answers its type
  * alone.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbIseqParameters(
   iseq: (...args: never[]) => unknown,
@@ -314,8 +314,8 @@ export function rbIseqParameters(
  * takes the backtrace at the call, so the error's begins at this function's
  * caller.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbCheckArity(method: (...args: never[]) => unknown, argc: number): void {
   const [min, max] = rbIseqMinMaxArity(method);

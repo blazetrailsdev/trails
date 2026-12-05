@@ -13,11 +13,11 @@ import { bytes } from "./bytes.js";
  * UTF-8 bytes, trails' external encoding, with an invalid byte carried as a
  * lone surrogate (`bytes.ts`) answering that byte, and a `Uint8Array`'s own.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#b`
  * (`vendor/ruby/v3.3.11/string.c:10955` `rb_str_b`).
  *
  * @perf 18x — PERMANENT
- * @nativeForm none
  */
 export function b(str: string | Uint8Array): Uint8Array {
   if (Array.isArray(str)) throw new NoMethodError("undefined method 'b' for an instance of Array");

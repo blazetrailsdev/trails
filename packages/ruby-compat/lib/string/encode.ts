@@ -50,8 +50,8 @@ function dump(b: number[]): string {
  * any other is its bytes, associated with `encoding` as {@link forceEncoding}
  * associates them.
  *
- * @noRailsEquivalent PERMANENT — Ruby core `String#encode` (`vendor/ruby/v3.3.11/transcode.c:2906`).
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `String#encode` (`vendor/ruby/v3.3.11/transcode.c:2906`).
  */
 export function encode(
   str: string | Uint8Array,

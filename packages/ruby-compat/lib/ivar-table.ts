@@ -15,8 +15,8 @@ export const hiddenIvars = new WeakMap<object, Map<string, unknown>>();
  * frozen check.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function hiddenIvarSet(obj: object, id: string, val: unknown): unknown {
   let ivars = hiddenIvars.get(obj);
@@ -30,8 +30,8 @@ export function hiddenIvarSet(obj: object, id: string, val: unknown): unknown {
  * when unset.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function hiddenIvarGet(obj: object, id: string): unknown {
   const ivars = hiddenIvars.get(obj);
@@ -43,8 +43,8 @@ export function hiddenIvarGet(obj: object, id: string): unknown {
  * `init_copy` runs for `clone` and `dup`: `dest` takes a copy of `obj`'s table.
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function hiddenIvarsCopy(dest: object, obj: object): void {
   const ivars = hiddenIvars.get(obj);

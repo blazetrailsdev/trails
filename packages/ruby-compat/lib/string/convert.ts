@@ -21,8 +21,8 @@ function digitValue(c: string): number {
  * or below reads the prefix (`0x`, `0b`, `0o`, `0d`, a bare `0` for octal),
  * falling back to `-base`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbIntParseCstr(str: string, base: number): number | bigint {
   let i = 0;
@@ -77,8 +77,8 @@ export function rbIntParseCstr(str: string, base: number): number | bigint {
 /**
  * `String#to_i` (`vendor/ruby/v3.3.11/string.c:6602` `rb_str_to_i`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrToI(str: string, ...args: unknown[]): number | bigint {
   checkArity(args.length, 0, 1);
@@ -90,8 +90,8 @@ export function rbStrToI(str: string, ...args: unknown[]): number | bigint {
 /**
  * `String#hex` (`vendor/ruby/v3.3.11/string.c:10183` `rb_str_hex`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrHex(str: string): number | bigint {
   return rbIntParseCstr(str, 16);
@@ -101,8 +101,8 @@ export function rbStrHex(str: string): number | bigint {
  * `String#oct` (`vendor/ruby/v3.3.11/string.c:10210` `rb_str_oct`): octal, unless a
  * radix prefix says otherwise.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrOct(str: string): number | bigint {
   return rbIntParseCstr(str, -8);
@@ -116,8 +116,8 @@ const FLOAT_PREFIX =
  * `rb_cstr_to_dbl_raise` at `vendor/ruby/v3.3.11/object.c:3362` without `badcheck`):
  * the leading decimal float, 0.0 when there is none.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrToF(str: string): number {
   const match = FLOAT_PREFIX.exec(str);
@@ -143,8 +143,8 @@ const DUMP_ESCAPES: Record<string, string> = {
  * as is, `#` escaped before `$`, `@` and `{`, a non-ASCII character as
  * `\uXXXX` / `\u{X}`, any other byte as `\xHH`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrDump(str: string): string {
   const b = bytes(str);
@@ -195,8 +195,8 @@ function utf8(cp: number): number[] {
  * `.force_encoding("...")` epilogue re-reads the bytes through
  * `forceEncoding`, the one tag a JS string can take.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strUndump(str: string): string {
   const invalid = () =>

@@ -4,6 +4,7 @@ import { rbRegSearch, stringValue, strlen } from "./string/support.js";
  * `vendor/ruby/v3.3.11/re.c:4144`): the metacharacters of `string` escaped so it
  * matches itself literally when spliced into a pattern.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `Regexp.escape` is Ruby CORE, implemented in
  * C, and JS has no `RegExp.escape`, so the ports that need it cannot call it.
  *
@@ -11,16 +12,15 @@ import { rbRegSearch, stringValue, strlen } from "./string/support.js";
  * `#` and space included. `\-`, `\#` and `\ ` are invalid identity escapes
  * under a `u`- or `v`-flagged JS pattern, so a caller that compiles the result
  * under one drops those three backslashes where it builds that pattern.
- * @nativeForm none
  */
 export function regexpEscape(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\\-# \t\n\r\f\v]/g, (c) => `\\${CONTROL_ESCAPES[c] ?? c}`);
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `rb_reg_quote` (`vendor/ruby/v3.3.11/re.c:4029`)
  * for a `u`- or `v`-flagged JS pattern.
- * @nativeForm none
  */
 export function regexpEscapeUnicode(source: string): string {
   return source.replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m));
@@ -44,8 +44,8 @@ const CONTROL_ESCAPES: Record<string, string> = {
  * encoding compatibility checks have nothing to read (CLAUDE.md, "A String has
  * no encoding tag either").
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegSUnion(
   ...args0: (string | RegExp)[] | [readonly (string | RegExp)[]]
@@ -101,8 +101,8 @@ export function rbRegSUnion(
  * `^` / `$` is a line anchor under every option, and `g`, `y`, `d`, `u` and
  * `v`, which {@link rbRegEqual} does not compare either.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
   let on = "";
@@ -135,8 +135,8 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
  * is compiled as it stands, so an MRI-only construct (`(?x:…)`) is a
  * `SyntaxError`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegInitStr(s: string | Uint8Array): RegExp {
   s = stringValue(s);
@@ -166,8 +166,8 @@ export function rbRegInitStr(s: string | Uint8Array): RegExp {
  * same options. `g`, `y`, `d`, `u` and `v` are how a JS pattern is run, not
  * options Ruby has, and are not compared.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
   if (re1 === re2) return true;
@@ -186,8 +186,8 @@ export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
  * An ASCII-8BIT String, a `Uint8Array`, is searched a byte per character, as
  * `rb_reg_prepare_enc` (`re.c:1548`) searches a binary String.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegMatchP(
   re: RegExp,

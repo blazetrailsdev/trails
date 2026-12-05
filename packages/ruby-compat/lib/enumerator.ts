@@ -262,8 +262,8 @@ export class Enumerator<T = unknown, E = unknown> {
  * `Kernel#to_enum` (`vendor/ruby/v3.3.11/enumerator.c:383` `obj_to_enum`). A
  * trailing `block()`-marked function is the size block.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function toEnum<T = unknown>(
   obj: object,
@@ -636,8 +636,8 @@ export class Lazy<T = unknown> extends Enumerator<T> {
 /**
  * `enumerable_lazy` (`vendor/ruby/v3.3.11/enumerator.c:1937`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function enumerableLazy<T = unknown>(
   obj: object,
@@ -712,8 +712,8 @@ export class Chain<T = unknown> extends Enumerator<T> {
 /**
  * `enum_chain` (`vendor/ruby/v3.3.11/enumerator.c:3371`), over `new_enum_chain` (`:3191`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function enumChain<T = unknown>(obj: object, ...enums: object[]): Enumerator<T> {
   const all = [obj, ...enums];

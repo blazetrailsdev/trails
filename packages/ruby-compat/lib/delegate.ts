@@ -98,8 +98,8 @@ type Delegating<T extends MixinBase> = new (obj: unknown) => InstanceType<T> & {
  * `@delegate_dc_obj` (`delegate.rb:405`) is a plain `delegateDcObj` property
  * (see CLAUDE.md, "Method visibility is compile-time only").
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function DelegateClass<T extends MixinBase>(
   superclass: T,

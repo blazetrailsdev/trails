@@ -6,8 +6,8 @@
  * UTF-8 String cannot otherwise hold (`vendor/ruby/v3.3.11/string.c:6845`). Any
  * other lone surrogate contributes its generalized UTF-8 bytes.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function bytes(str: string): number[] {
   const bytes: number[] = [];
@@ -30,8 +30,8 @@ export function bytes(str: string): number[] {
  * A well-formed UTF-8 sequence's length at `i`, or the negated length of the
  * invalid chunk there (`vendor/ruby/v3.3.11/enc/utf_8.c:50` `EncLen_UTF8`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function sequenceLength(b: ArrayLike<number>, i: number): number {
   const lead = b[i];
@@ -64,9 +64,9 @@ export function sequenceLength(b: ArrayLike<number>, i: number): number {
  * well-formed sequence decoded, every other byte carried as {@link bytes}
  * describes.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  * @perf 10x — PERMANENT
- * @nativeForm none
  */
 export function strNew(b: number[] | Uint8Array): string {
   if (b instanceof Uint8Array) {
@@ -99,8 +99,8 @@ export function strNew(b: number[] | Uint8Array): string {
  * Whether byte offset `pos` starts a character (`str_ensure_byte_pos`,
  * `vendor/ruby/v3.3.11/string.c:4082`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isCharBoundary(b: number[], pos: number): boolean {
   let i = 0;

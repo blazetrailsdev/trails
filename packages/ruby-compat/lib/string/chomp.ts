@@ -8,9 +8,9 @@
  * same operation as `chomp(str)`. A `Uint8Array` is an ASCII-8BIT String,
  * chomped by the smart-newline rule over its bytes (no other separator is ported for bytes).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#chomp`
  * (`vendor/ruby/v3.3.11/string.c:9786`), which Rails inherits rather than defines.
- * @nativeForm none
  */
 export function chomp<T extends string | Uint8Array>(str: T, separator?: string): T {
   if (str instanceof Uint8Array && (separator === undefined || separator === "\n")) {

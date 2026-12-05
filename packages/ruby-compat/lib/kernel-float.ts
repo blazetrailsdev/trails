@@ -22,10 +22,10 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
  * `"Infinity"`, `"NaN"`, `"5."` and `"1e"` that Ruby rejects and rejects the
  * `1_000` separators and `0x1p3` hex floats Ruby reads.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Float`
  * (`vendor/ruby/v3.3.11/object.c:3648`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
- * @nativeForm none
  */
 export function kernelFloat(val: unknown): number {
   if (typeof val === "number") return val;

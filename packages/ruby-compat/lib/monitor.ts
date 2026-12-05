@@ -97,9 +97,9 @@ function release(data: MonData, owner: Owner): MonEntry {
  * `vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:191` `mon_owned?`, true when the
  * current execution context holds the monitor.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#mon_owned?`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:191`).
- * @nativeForm none
  */
 export function isMonOwned(this: object): boolean {
   const data = monData(this);
@@ -112,9 +112,9 @@ export function isMonOwned(this: object): boolean {
  * promise only when it has to wait for the monitor. The entry is owned by
  * `rb_fiber_current()`, as MRI records it; flows sharing a `Fiber` re-enter.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Monitor#enter`
  * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76`).
- * @nativeForm none
  */
 export function enter(this: object): Promise<void> | void {
   const data = monData(this);
@@ -130,8 +130,8 @@ export function enter(this: object): Promise<void> | void {
 /**
  * `monitor_try_enter` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:60`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function tryEnter(this: object): boolean {
   const data = monData(this);
@@ -150,9 +150,9 @@ export function tryEnter(this: object): boolean {
  * `monitor_exit` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:98`), after
  * `monitor_check_owner` (`:88`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Monitor#exit`
  * (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:98`).
- * @nativeForm none
  */
 export function exit(this: object): void {
   const data = monData(this);
@@ -168,9 +168,9 @@ export function exit(this: object): void {
  * (`monitor_synchronize`, `ext/monitor/monitor.c:236`), aliased `synchronize`
  * at `:203`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#mon_synchronize`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:200`).
- * @nativeForm none
  */
 export async function monSynchronize<T>(this: object, block: () => T | Promise<T>): Promise<T> {
   const data = monData(this);
@@ -191,9 +191,9 @@ export async function monSynchronize<T>(this: object, block: () => T | Promise<T
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#synchronize`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:203`).
- * @nativeForm none
  */
 export const synchronize = monSynchronize;
 
@@ -323,9 +323,9 @@ export class MonitorConditionVariable {
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#new_cond`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:209`).
- * @nativeForm none
  */
 export function newCond(this: object): MonitorConditionVariable {
   return new MonitorConditionVariable(this);

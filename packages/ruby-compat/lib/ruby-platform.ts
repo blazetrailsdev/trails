@@ -24,9 +24,9 @@ const OS_TOKENS: Record<string, string> = {
  * and it is spelled as MRI spells it: a Windows host reads `"mingw-ucrt"`,
  * MRI's own default Windows build, rather than the host's `"win32"`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `RUBY_PLATFORM`
  * (`vendor/ruby/v3.3.11/version.c:103`), which Rails reads without defining.
- * @nativeForm none
  */
 export function RUBY_PLATFORM(): string {
   const platform = getProcessAdapter().platform();
@@ -37,8 +37,8 @@ export function RUBY_PLATFORM(): string {
  * `RUBY_ENGINE` (`vendor/ruby/v3.3.11/version.c:120`): MRI's value, since the
  * ported sources are MRI's own. A function, as {@link RUBY_PLATFORM} is.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function RUBY_ENGINE(): string {
   return "ruby";
@@ -58,8 +58,8 @@ export const RUBY_VERSION = "3.3.11";
  * the platform, without MRI's release date and revision, which a JS host has
  * no value for. A function, as {@link RUBY_PLATFORM} is.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function RUBY_DESCRIPTION(): string {
   return `ruby ${RUBY_VERSION} [${RUBY_PLATFORM()}]`;

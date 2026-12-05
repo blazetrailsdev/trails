@@ -125,8 +125,8 @@ let currentAdapterName: string | null = null;
 let resolved: HttpAdapter | null = null;
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function registerHttpAdapter(name: string, adapter: HttpAdapter): void {
   registry.set(name, adapter);
@@ -366,8 +366,8 @@ function tryAutoRegisterNode(): boolean {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export async function getHttpAsync(): Promise<HttpAdapter> {
   if (resolved) return resolved;

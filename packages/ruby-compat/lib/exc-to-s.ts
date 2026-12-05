@@ -7,8 +7,8 @@ import { rbModName, rbObjAsString } from "./object.js";
  * its own `toS`. A JS `throw` takes any value, so one that is not an `Error`
  * renders as `rb_obj_as_string` does.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function excToS(exc: unknown): string {
   if (!(exc instanceof Error)) return rbObjAsString(exc);

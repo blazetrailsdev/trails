@@ -28,8 +28,8 @@ function asRegexp(pat: RegExp | string): RegExp {
 /**
  * `rb_pat_search` (`vendor/ruby/v3.3.11/string.c:5723`) from UTF-16 offset `pos`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbPatSearch(pat: RegExp | string, str: string, pos: number): MatchData | null {
   const re = asRegexp(pat);
@@ -50,8 +50,8 @@ function spanOf(md: MatchData, n: number): [number, number] {
  * `` \` ``, `\'`, `\+` and `\\` in `src` expanded against `md`; any other
  * escape is kept.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegRegsub(src: string, md: MatchData): string {
   return src.replace(/\\(k<(\w+)>|[0-9&`'+\\]|)/g, (whole, token: string, name?: string) => {
@@ -91,8 +91,8 @@ function rbCheckHashType(val: unknown): unknown {
  * `String#sub!` (`vendor/ruby/v3.3.11/string.c:5759` `rb_str_sub_bang`). The block
  * receives the match; Ruby's frame-local `$~` has no JS counterpart.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrSubBang(self: StringReceiver, ...argv: unknown[]): string | null {
   const [args, block] = blockArg(argv);
@@ -116,8 +116,8 @@ export function rbStrSubBang(self: StringReceiver, ...argv: unknown[]): string |
 /**
  * `String#sub` (`vendor/ruby/v3.3.11/string.c:5884` `rb_str_sub`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrSub(self: StringReceiver, ...argv: unknown[]): string {
   const dup = { string: self.string };
@@ -146,8 +146,8 @@ function* eachMatch(pat: RegExp | string, str: string): Generator<MatchData> {
  * replacement nor block, a generator over the matched strings stands for
  * `RETURN_ENUMERATOR` — JS's own external iterator.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function strGsub(
   self: StringReceiver,
@@ -192,8 +192,8 @@ export function strGsub(
 /**
  * `String#scan` (`vendor/ruby/v3.3.11/string.c:10131` `rb_str_scan`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrScan(self: StringReceiver, ...argv: unknown[]): unknown {
   const [args, block] = blockArg(argv);
@@ -216,8 +216,8 @@ export function rbStrScan(self: StringReceiver, ...argv: unknown[]): unknown {
  * `vendor/ruby/v3.3.11/regparse.c:3855`), which a JS `RegExp` cannot spell, so
  * the balanced group is matched here and answered as the last capture.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrScanSubexpCall(str: string, head: RegExp): string[][] {
   const pat = new RegExp(head.source, head.flags.replace(/[gy]/g, "") + "g");
@@ -254,8 +254,8 @@ function subexpCall(str: string, beg: number): number {
  * `rb_reg_match_m`): a `MatchData` from character offset `pos`, handed to the
  * block when one is given.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
   const [args, block] = blockArg(argv);
@@ -269,8 +269,8 @@ export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
 /**
  * `String#match?` (`vendor/ruby/v3.3.11/string.c:4616` `rb_str_match_m_p`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean {
   checkArity(args.length, 1, 2);
@@ -282,8 +282,8 @@ export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean 
  * called on a JS string by name, as `stringDelete` is `String#delete`: {@link rbStrMatchMP} over `str`, a Regexp or a String
  * pattern (`get_pat`), with the optional `pos`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isMatch(str: string, ...args: unknown[]): boolean {
   return rbStrMatchMP({ string: str }, ...args);
@@ -294,8 +294,8 @@ export function isMatch(str: string, ...args: unknown[]): boolean {
  * `pos`: a `MatchData`, or `nil` for a `nil` String. An ASCII-8BIT String, a
  * `Uint8Array`, is searched a byte per character.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbRegMatchM(
   re: RegExp,
@@ -321,8 +321,8 @@ function regMatchPos(re: RegExp, str: string, pos: number): MatchData | null {
 /**
  * `String#partition` (`vendor/ruby/v3.3.11/string.c:10574` `rb_str_partition`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrPartition(str: string, sep: unknown): [string, string, string] {
   const pat = sep instanceof RegExp ? sep : stringValue(sep);
@@ -335,8 +335,8 @@ export function rbStrPartition(str: string, sep: unknown): [string, string, stri
 /**
  * `String#rpartition` (`vendor/ruby/v3.3.11/string.c:10611` `rb_str_rpartition`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrRpartition(str: string, sep: unknown): [string, string, string] {
   let beg: number;
@@ -363,8 +363,8 @@ export function rbStrRpartition(str: string, sep: unknown): [string, string, str
  * (`vendor/ruby/v3.3.11/encoding.c:1038`) admits a UTF-8 prefix only where one
  * side is 7-bit.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[]): boolean {
   if (str instanceof Uint8Array) {
@@ -394,8 +394,8 @@ export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[])
 /**
  * `String#end_with?` (`vendor/ruby/v3.3.11/string.c:10691` `rb_str_end_with`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbStrEndWith(str: string, ...suffixes: unknown[]): boolean {
   return suffixes.some((suffix) => str.endsWith(stringValue(suffix)));

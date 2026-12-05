@@ -204,8 +204,8 @@ function fFormat(self: Complex, func: (x: unknown) => string): string {
 
 /**
  * `Kernel#Complex()` (`vendor/ruby/v3.3.11/complex.c:2359` `nucomp_s_convert`).
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function complex(a1: unknown, a2: unknown = 0): Complex {
   return new Complex(a1, a2);

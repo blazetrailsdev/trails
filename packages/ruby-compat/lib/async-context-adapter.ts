@@ -82,8 +82,8 @@ let currentAdapterName: string | null = null;
 let resolved: AsyncContextAdapter | null = null;
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function registerAsyncContextAdapter(name: string, adapter: AsyncContextAdapter): void {
   registry.set(name, adapter);
@@ -159,8 +159,8 @@ function resolve(): AsyncContextAdapter {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function getAsyncContext(): AsyncContextAdapter {
   return resolve();

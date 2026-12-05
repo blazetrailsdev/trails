@@ -124,8 +124,8 @@ function isMethod(delegate: object, prop: string | symbol): boolean {
  * `constructor`) and an `_`-prefixed name, trails' private spelling, are not
  * dispatched, as `respondsTo` above answers neither.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function methodMissingPrototype<
   T extends { methodMissing(m: string, ...args: unknown[]): unknown },

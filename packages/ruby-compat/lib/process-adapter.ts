@@ -110,8 +110,8 @@ let prognameInternal = "";
  * `ruby_set_argv` (vendor/ruby/v3.3.11/ruby.c:2984) fills with the arguments
  * that follow the script name.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbArgv(): string[] {
   return rbArgvInternal;
@@ -123,8 +123,8 @@ const _SCRIPT_FLAGS = new Set(["-e", "--eval", "-p", "--print", "-pe", "--input-
 const _SCRIPT_FLAG_PREFIXES = ["--eval=", "--print=", "--input-type="];
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbExecArgv(): string[] {
   const flags: string[] = [];
@@ -154,8 +154,8 @@ export const ARGV: string[] = rbArgvInternal;
  * MRI's `$PROGRAM_NAME` / `$0` (`rb_progname`,
  * vendor/ruby/v3.3.11/ruby.c:2970-2971): the name of the script being run.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function rbProgname(): string {
   return prognameInternal;
@@ -165,8 +165,8 @@ export function rbProgname(): string {
  * MRI's `$0 =` (`set_arg0`, vendor/ruby/v3.3.11/ruby.c:2842-2849), the writer
  * half of {@link rbProgname}.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setArg0(val: string): void {
   if (!currentAdapter && !tryAutoRegisterNode()) throw new RuntimeError("$0 not initialized");
@@ -431,8 +431,8 @@ export const stdin: ReadStream & {
 };
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function chdir(dir: string): void {
   requireAdapter().chdir(dir);
@@ -442,33 +442,33 @@ export function chdir(dir: string): void {
  * Mirrors: Ruby's Kernel#exit — vendor/ruby/v3.3.11/process.c:4467 `rb_f_exit`,
  * whose status goes through `exit_status_code` (vendor/ruby/v3.3.11/process.c:4398).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function exit(code?: number | boolean): never {
   return requireAdapter().exit(typeof code === "boolean" ? (code ? 0 : 1) : code);
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#exit!`
  * (`vendor/ruby/v3.3.11/process.c:4438`), whose status defaults to false.
- * @nativeForm none
  */
 export function exitBang(status: number | boolean = false): never {
   return requireAdapter().exit(typeof status === "boolean" ? (status ? 0 : 1) : status);
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setExitCode(code: number): void {
   requireAdapter().setExitCode(code);
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setSourceMapsSupport(enabled: boolean): void {
   requireAdapter().setSourceMapsSupport?.(enabled);
@@ -481,8 +481,8 @@ const endProcs: (() => void)[] = [];
  * through `rb_set_end_proc` (`:59`): the blocks run once, newest first, when
  * the process exits.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function atExit(block: () => void): () => void {
   if (endProcs.length === 0) {
@@ -495,8 +495,8 @@ export function atExit(block: () => void): () => void {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function onSignal(name: SignalName, handler: () => void): () => void {
   return requireAdapter().onSignal(name, handler);
@@ -557,8 +557,8 @@ const traps = new Map<number, { command: TrapCommand; off: (() => void) | null }
 /**
  * MRI's `signo2signm` (vendor/ruby/v3.3.11/signal.c:283): a signal number's `siglist` name.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function signo2signm(no: number): string | undefined {
   for (const [signm, signo] of Object.entries(SIGLIST)) if (signo === no) return signm;
@@ -570,8 +570,8 @@ export function signo2signm(no: number): string | undefined {
  * number is range-checked against `NSIG`, and a name, with or without `SIG`,
  * is looked up in `siglist` by `signm2signo` (signal.c:210-281).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function trapSignm(vsig: number | string): number {
   if (typeof vsig === "number") {
@@ -586,8 +586,8 @@ export function trapSignm(vsig: number | string): number {
 /**
  * MRI's `reserved_signal_p` (vendor/ruby/v3.3.11/signal.c:1287): the signals `trap` refuses.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function reservedSignalP(signo: number): boolean {
   return signo === 11 || signo === 7 || signo === 4 || signo === 8 || signo === 26;
@@ -606,8 +606,8 @@ export function reservedSignalP(signo: number): boolean {
  * `SignalException` for the other signals Ruby handles, and `EXIT` exits. A
  * signal never trapped answers `"DEFAULT"`.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function trap(signal: number | string, command: TrapCommand): TrapCommand {
   const sig = trapSignm(signal);
@@ -675,8 +675,8 @@ export class SystemExit extends Error {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function abort(message?: string): never {
   if (message !== undefined) stderr.write(`${message}\n`);
@@ -694,9 +694,9 @@ export function abort(message?: string): never {
  * raises `rb_notimplement`'s `NotImplementedError`
  * (`vendor/ruby/v3.3.11/error.c:3498`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#exec`
  * (`vendor/ruby/v3.3.11/process.c:3015`).
- * @nativeForm none
  */
 export function exec(
   ...argv:
@@ -718,16 +718,16 @@ let rubyTzUptodateP = false;
  * MRI's `ruby_tz_uptodate_p` (`vendor/ruby/v3.3.11/time.c:702`), which
  * `update_tz` (`time.c:753-758`) reads.
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function isRubyTzUptodate(): boolean {
   return rubyTzUptodateP;
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setRubyTzUptodate(val: boolean): void {
   rubyTzUptodateP = val;
@@ -746,8 +746,8 @@ function resetByModifiedEnv(nam: string, val: string | undefined): void {
 /**
  * MRI's `env_aset` and `env_delete` (`vendor/ruby/v3.3.11/hash.c:4975-4985,5420-5438`).
  *
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function setEnv(key: string, value: string | undefined): void {
   requireAdapter().setEnv(key, value);
@@ -760,8 +760,8 @@ export function setEnv(key: string, value: string | undefined): void {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function registerProcessAdapter(adapter: ProcessAdapter): void {
   const envSnapshot = adapter.envSnapshot();
@@ -782,8 +782,8 @@ export function registerProcessAdapter(adapter: ProcessAdapter): void {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function getProcessAdapter(): ProcessAdapter {
   return requireAdapter();
@@ -896,8 +896,8 @@ function tryAutoRegisterNode(): boolean {
 }
 
 /**
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function runtime(): "node" | "bun" {
   const proc = (globalThis as { process?: NodeProcessLike }).process;
@@ -1209,8 +1209,8 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function __INTERNAL_resetProcessAdapter_TEST_ONLY(): void {
   currentAdapter = null;
