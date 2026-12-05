@@ -22,6 +22,7 @@ export interface StringReceiver {
  * its arguments, so a trailing function IS the block there; every other table
  * entry reads a function as an ordinary argument.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function blockArg(args: unknown[]): [unknown[], ((...args: unknown[]) => unknown) | null] {
@@ -35,6 +36,7 @@ export function blockArg(args: unknown[]): [unknown[], ((...args: unknown[]) => 
 /**
  * `rb_str_length` (`vendor/ruby/v3.3.11/string.c:2211`): the character count.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strlen(str: string): number {
@@ -44,6 +46,7 @@ export function strlen(str: string): number {
 /**
  * `rb_str_sublen` (`vendor/ruby/v3.3.11/string.c:2841`): a UTF-16 offset as a character offset.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrSublen(str: string, pos: number): number {
@@ -53,6 +56,7 @@ export function rbStrSublen(str: string, pos: number): number {
 /**
  * `str_offset` (`vendor/ruby/v3.3.11/string.c:2786`): a character offset as a UTF-16 offset.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strOffset(str: string, pos: number): number {
@@ -63,6 +67,7 @@ export function strOffset(str: string, pos: number): number {
  * `StringValue` (`vendor/ruby/v3.3.11/string.c:2551` `rb_string_value`): a String, or its `to_str`.
  * A `Uint8Array` is a binary String (`rbObjClass` answers `rbCString` for it), read as UTF-8.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function stringValue(val: unknown): string {
@@ -76,6 +81,7 @@ export function stringValue(val: unknown): string {
 /**
  * `rb_check_string_type` (`vendor/ruby/v3.3.11/string.c:2690`): a String, its `to_str`, or nil.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbCheckStringType(val: unknown): string | null {
@@ -97,6 +103,7 @@ export function rbCheckStringType(val: unknown): string | null {
  * in-range `bigint` past `Number.MAX_SAFE_INTEGER` arrives rounded to the
  * nearest double.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function num2long(val: unknown): number {
@@ -136,6 +143,7 @@ export function num2long(val: unknown): number {
  * `rb_num2int` (`vendor/ruby/v3.3.11/numeric.c:3241-3246`): {@link num2long},
  * then `check_int` (`:3218-3223`), which raises outside a C `int`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function num2int(val: unknown): number {
@@ -149,6 +157,7 @@ export function num2int(val: unknown): number {
 /**
  * `rb_error_arity` (`vendor/ruby/v3.3.11/vm_insnhelper.c:466` `rb_arity_error_new`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbErrorArity(argc: number, min: number, max: number): never {
@@ -159,6 +168,7 @@ export function rbErrorArity(argc: number, min: number, max: number): never {
 /**
  * `rb_check_arity` (`vendor/ruby/v3.3.11/include/ruby/internal/intern/error.h:280`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function checkArity(argc: number, min: number, max: number): void {
@@ -168,6 +178,7 @@ export function checkArity(argc: number, min: number, max: number): void {
 /**
  * A bang form's nil-when-unchanged return (`vendor/ruby/v3.3.11/string.c:7535` `rb_str_upcase_bang`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function bang(self: StringReceiver, string: string): string | null {
@@ -180,6 +191,7 @@ export function bang(self: StringReceiver, string: string): string | null {
  * `rb_reg_prepare_re` (`vendor/ruby/v3.3.11/re.c:1587`): a pattern matched by character, not
  * UTF-16 unit, with `flags` added.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegexp(re: RegExp, flags: string): RegExp {
@@ -195,6 +207,7 @@ export function rbRegexp(re: RegExp, flags: string): RegExp {
 /**
  * `rb_reg_search` (`vendor/ruby/v3.3.11/re.c:1796`) from character offset `pos`, forward or reverse.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegSearch(
@@ -220,6 +233,7 @@ export function rbRegSearch(
 /**
  * `rb_reg_backref_number` (`vendor/ruby/v3.3.11/re.c:1235`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegBackrefNumber(match: RegExpExecArray, backref: unknown): number {
@@ -235,6 +249,7 @@ export function rbRegBackrefNumber(match: RegExpExecArray, backref: unknown): nu
  * `get_pat_quoted` (`vendor/ruby/v3.3.11/string.c:5698`): a Regexp as is, else a String
  * (or `to_str`) matched literally, else `Check_Type`'s `TypeError`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function getPatQuoted(pat: unknown): RegExp | string {
@@ -250,6 +265,7 @@ export function getPatQuoted(pat: unknown): RegExp | string {
  * `get_pat` (`vendor/ruby/v3.3.11/string.c:5675`): {@link getPatQuoted}, with a String
  * compiled as a pattern (`rb_reg_regcomp`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function getPat(pat: unknown): RegExp {
@@ -261,6 +277,7 @@ export function getPat(pat: unknown): RegExp {
  * A literal String as the Regexp `rb_pat_search` (`vendor/ruby/v3.3.11/string.c:5723`)
  * searches for it by.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function literalRegexp(str: string): RegExp {
@@ -270,6 +287,7 @@ export function literalRegexp(str: string): RegExp {
 /**
  * `rb_range_beg_len` (`vendor/ruby/v3.3.11/range.c:1744`), `err` 0 or 2.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRangeBegLen(range: Range, len: number, err: number): [number, number] | null {
@@ -295,6 +313,7 @@ export function rbRangeBegLen(range: Range, len: number, err: number): [number, 
  * `rb_str_cmp` (`vendor/ruby/v3.3.11/string.c:3696`): byte order, then length. UTF-8
  * byte order is code point order.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrCmp(str1: string, str2: string): number {

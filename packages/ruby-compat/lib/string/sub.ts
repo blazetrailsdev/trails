@@ -28,6 +28,7 @@ function asRegexp(pat: RegExp | string): RegExp {
 /**
  * `rb_pat_search` (`vendor/ruby/v3.3.11/string.c:5723`) from UTF-16 offset `pos`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbPatSearch(pat: RegExp | string, str: string, pos: number): MatchData | null {
@@ -49,6 +50,7 @@ function spanOf(md: MatchData, n: number): [number, number] {
  * `` \` ``, `\'`, `\+` and `\\` in `src` expanded against `md`; any other
  * escape is kept.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegRegsub(src: string, md: MatchData): string {
@@ -89,6 +91,7 @@ function rbCheckHashType(val: unknown): unknown {
  * `String#sub!` (`vendor/ruby/v3.3.11/string.c:5759` `rb_str_sub_bang`). The block
  * receives the match; Ruby's frame-local `$~` has no JS counterpart.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrSubBang(self: StringReceiver, ...argv: unknown[]): string | null {
@@ -113,6 +116,7 @@ export function rbStrSubBang(self: StringReceiver, ...argv: unknown[]): string |
 /**
  * `String#sub` (`vendor/ruby/v3.3.11/string.c:5884` `rb_str_sub`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrSub(self: StringReceiver, ...argv: unknown[]): string {
@@ -142,6 +146,7 @@ function* eachMatch(pat: RegExp | string, str: string): Generator<MatchData> {
  * replacement nor block, a generator over the matched strings stands for
  * `RETURN_ENUMERATOR` — JS's own external iterator.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strGsub(
@@ -187,6 +192,7 @@ export function strGsub(
 /**
  * `String#scan` (`vendor/ruby/v3.3.11/string.c:10131` `rb_str_scan`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrScan(self: StringReceiver, ...argv: unknown[]): unknown {
@@ -210,6 +216,7 @@ export function rbStrScan(self: StringReceiver, ...argv: unknown[]): unknown {
  * `vendor/ruby/v3.3.11/regparse.c:3855`), which a JS `RegExp` cannot spell, so
  * the balanced group is matched here and answered as the last capture.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrScanSubexpCall(str: string, head: RegExp): string[][] {
@@ -247,6 +254,7 @@ function subexpCall(str: string, beg: number): number {
  * `rb_reg_match_m`): a `MatchData` from character offset `pos`, handed to the
  * block when one is given.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
@@ -261,6 +269,7 @@ export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
 /**
  * `String#match?` (`vendor/ruby/v3.3.11/string.c:4616` `rb_str_match_m_p`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean {
@@ -273,6 +282,7 @@ export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean 
  * called on a JS string by name, as `stringDelete` is `String#delete`: {@link rbStrMatchMP} over `str`, a Regexp or a String
  * pattern (`get_pat`), with the optional `pos`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isMatch(str: string, ...args: unknown[]): boolean {
@@ -284,6 +294,7 @@ export function isMatch(str: string, ...args: unknown[]): boolean {
  * `pos`: a `MatchData`, or `nil` for a `nil` String. An ASCII-8BIT String, a
  * `Uint8Array`, is searched a byte per character.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegMatchM(
@@ -310,6 +321,7 @@ function regMatchPos(re: RegExp, str: string, pos: number): MatchData | null {
 /**
  * `String#partition` (`vendor/ruby/v3.3.11/string.c:10574` `rb_str_partition`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrPartition(str: string, sep: unknown): [string, string, string] {
@@ -323,6 +335,7 @@ export function rbStrPartition(str: string, sep: unknown): [string, string, stri
 /**
  * `String#rpartition` (`vendor/ruby/v3.3.11/string.c:10611` `rb_str_rpartition`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrRpartition(str: string, sep: unknown): [string, string, string] {
@@ -350,6 +363,7 @@ export function rbStrRpartition(str: string, sep: unknown): [string, string, str
  * (`vendor/ruby/v3.3.11/encoding.c:1038`) admits a UTF-8 prefix only where one
  * side is 7-bit.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[]): boolean {
@@ -380,6 +394,7 @@ export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[])
 /**
  * `String#end_with?` (`vendor/ruby/v3.3.11/string.c:10691` `rb_str_end_with`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrEndWith(str: string, ...suffixes: unknown[]): boolean {

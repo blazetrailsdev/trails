@@ -12,6 +12,7 @@ import { hashEntries } from "./rb-equal.js";
  * Like Ruby, it is consistent with `rbEqual`: two objects that are `==` hash
  * alike, and an object whose class defines no `hash` falls back to identity.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `Object#hash` / `Array#hash` / `String#hash`
  *   are C primitives (`vendor/ruby/v3.3.11/object.c:4375`, `array.c:5205`,
  *   `string.c:3629`), not Ruby methods, so they have no counterpart file.
@@ -96,6 +97,7 @@ let nextIdentityHash = 1;
  * `objid_hash`): a per-object Integer that `super` from a `hash` override
  * reaches.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjHash(object: object): number {

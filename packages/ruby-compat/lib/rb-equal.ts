@@ -35,6 +35,7 @@ export function rbEqual(a: unknown, b: unknown): boolean {
  * difference as a flag through one body (`hash_equal`'s `int eql`,
  * `vendor/ruby/v3.3.11/hash.c:3746`) rather than writing the walk twice.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `rb_eql` is a C primitive
  *   (`vendor/ruby/v3.3.11/object.c:159`), not a Ruby method, so it has no counterpart
  *   file; JS has no `eql?` send at all, so one copy serves every ported
@@ -212,6 +213,7 @@ const _ordinary = new WeakMap<object, boolean>();
  * `hash_equal` (`vendor/ruby/v3.3.11/hash.c:3746`), the body of `Hash#==` and
  * `Hash#eql?` over both JS seats of a Ruby Hash.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
@@ -237,6 +239,7 @@ export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
 /**
  * The `RHASH` of `hash_equal` (`vendor/ruby/v3.3.11/hash.c:3746`) over both JS seats.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function hashEntries(value: unknown): [unknown, unknown][] | null {
@@ -272,6 +275,7 @@ function isHash(value: unknown): boolean {
  * any other function, and `Kernel#===` (`case_equal`, `object.c:4372`), which
  * is `rb_equal`, for everything else.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — the `===` send is a C method dispatch
  *   (`vendor/ruby/v3.3.11/vm_insnhelper.c:2446`); JS has no `===` send at all, so one
  *   copy serves every ported `===`.
@@ -301,6 +305,7 @@ export function rbEqq(pattern: unknown, target: unknown): boolean {
  * import cycle through include.ts.
  *
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function kDateP(x: unknown): boolean {

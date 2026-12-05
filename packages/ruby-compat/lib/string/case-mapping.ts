@@ -20,6 +20,7 @@ interface CaseFlags {
  * gives a Ruby Symbol. `:lithuanian` is accepted and, as in Onigmo, maps
  * nothing differently.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function checkCaseOptions(argv: unknown[], downcase: boolean): CaseFlags {
@@ -104,6 +105,7 @@ function titlecaseChar(c: string, flags: CaseFlags): string {
 /**
  * `String#upcase` (`vendor/ruby/v3.3.11/string.c:7574` `rb_str_upcase`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function upcase(str: string, argv: unknown[]): string {
@@ -116,6 +118,7 @@ export function upcase(str: string, argv: unknown[]): string {
 /**
  * `String#downcase` (`vendor/ruby/v3.3.11/string.c:7676` `rb_str_downcase`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function downcase(str: string, argv: unknown[]): string {
@@ -128,6 +131,7 @@ export function downcase(str: string, argv: unknown[]): string {
  * `String#capitalize` (`vendor/ruby/v3.3.11/string.c:7760` `rb_str_capitalize`): the first
  * character titlecased, the rest downcased.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function capitalize(str: string, argv: unknown[]): string {
@@ -143,6 +147,7 @@ export function capitalize(str: string, argv: unknown[]): string {
 /**
  * `String#swapcase` (`vendor/ruby/v3.3.11/string.c:7838` `rb_str_swapcase`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function swapcase(str: string, argv: unknown[]): string {
@@ -167,6 +172,7 @@ export function swapcase(str: string, argv: unknown[]): string {
  * at `:3854`): ASCII letters compare case-insensitively, everything else by
  * its bytes; nil for an incomparable argument.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function casecmp(str1: string, other: unknown): number | null {
@@ -201,6 +207,7 @@ export function casecmp(str1: string, other: unknown): number | null {
  * `str_casecmp_p` at `:3944`): equal after Unicode case folding; nil for an
  * incomparable argument.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isCasecmp(str1: string, other: unknown): boolean | null {

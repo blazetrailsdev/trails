@@ -13,6 +13,7 @@ import { bytes } from "./bytes.js";
  * UTF-8 bytes, trails' external encoding, with an invalid byte carried as a
  * lone surrogate (`bytes.ts`) answering that byte, and a `Uint8Array`'s own.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#b`
  * (`vendor/ruby/v3.3.11/string.c:10955` `rb_str_b`).
  *

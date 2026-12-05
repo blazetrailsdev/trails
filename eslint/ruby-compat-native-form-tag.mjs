@@ -5,21 +5,10 @@
  * generate `ruby-compat-native-required.json` and
  * `ruby-compat-native-candidates.json` (`pnpm parity:ruby-compat:native-forms`),
  * so a new helper is asked the question when it is written.
- *
- * `ruby-compat-native-form-untagged.json` holds the files not yet back-filled.
- * It is only-shrink: `ruby-compat-native-form-tag.test.mjs` reds a listed file
- * with no untagged export left.
  */
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const LIB = `${path.sep}packages${path.sep}ruby-compat${path.sep}lib${path.sep}`;
-
-export const UNTAGGED_FILES = new Set(
-  JSON.parse(
-    readFileSync(new URL("./ruby-compat-native-form-untagged.json", import.meta.url), "utf8"),
-  ),
-);
 
 function isFunctionBinding(decl, functions) {
   if (decl.type === "FunctionDeclaration" || decl.type === "TSDeclareFunction") return true;
@@ -42,11 +31,11 @@ function declarationOf(stmt) {
   return stmt.type === "ExportNamedDeclaration" ? stmt.declaration : stmt;
 }
 
-/** @type {import("eslint").Rule.RuleModule & { meta: { held?: boolean } }} */
+/** @type {import("eslint").Rule.RuleModule} */
 const rule = {
   meta: {
     type: "problem",
-    schema: [{ type: "object", properties: { held: { type: "boolean" } } }],
+    schema: [],
     messages: {
       missing:
         "Exported ruby-compat function `{{name}}` has no `@nativeForm` tag: name its native form, or `@nativeForm none`.",
@@ -56,11 +45,6 @@ const rule = {
     const file = context.filename;
     const at = file.lastIndexOf(LIB);
     if (at === -1 || file.endsWith(".test.ts")) return {};
-    const rel = file
-      .slice(at + LIB.length)
-      .split(path.sep)
-      .join("/");
-    if ((context.options[0]?.held ?? true) && UNTAGGED_FILES.has(rel)) return {};
     const sourceCode = context.sourceCode;
     return {
       Program(program) {

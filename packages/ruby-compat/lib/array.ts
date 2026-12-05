@@ -174,6 +174,7 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
  * is `m`, `M`, `u` or `U` (`enc_info`, `pack.c:298-310`, `:771-777`), when it
  * is US-ASCII or UTF-8 text.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#pack`
  * (`vendor/ruby/v3.3.11/pack.c:197`).
  */
@@ -564,6 +565,7 @@ export function pack(
  * a negative index counts from the end, and one outside the array raises
  * `IndexError` (`array.c:1981`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#fetch`.
  */
 export function rbAryFetch<T>(ary: readonly T[], pos: number): T {
@@ -581,6 +583,7 @@ export function rbAryFetch<T>(ary: readonly T[], pos: number): T {
  * `rb_ary_bsearch_index` (`vendor/ruby/v3.3.11/array.c:3513`): the find-minimum
  * mode for a `true`/`false`/`nil` block, and the find-any mode for a numeric one.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#bsearch_index`.
  */
 export function rbAryBsearchIndex<T>(ary: readonly T[], block: (val: T) => unknown): number | null {
@@ -618,6 +621,7 @@ export function rbAryBsearchIndex<T>(ary: readonly T[], block: (val: T) => unkno
 /**
  * `rb_ary_bsearch` (`vendor/ruby/v3.3.11/array.c:3493`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#bsearch`.
  */
 export function rbAryBsearch<T>(ary: readonly T[], block: (val: T) => unknown): T | null {
@@ -630,6 +634,7 @@ export function rbAryBsearch<T>(ary: readonly T[], block: (val: T) => unknown): 
  * `rb_ary_replace` (`vendor/ruby/v3.3.11/array.c:4531`): `copy`'s contents
  * become `orig`'s, in place, and `copy` is returned.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#replace`.
  */
 export function rbAryReplace<T>(copy: T[], orig: readonly T[]): T[] {
@@ -639,6 +644,7 @@ export function rbAryReplace<T>(copy: T[], orig: readonly T[]): T[] {
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#unpack1`, the `h` and `H`
  * directives (`vendor/ruby/v3.3.11/pack.c:1125,1145`).
  */
@@ -698,6 +704,7 @@ export function unpack1(
  * `m` (`pack.c:1417`) and `M` (`pack.c:1498`), each pushing an ASCII-8BIT
  * String, a `Uint8Array`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function unpack(
@@ -1099,6 +1106,7 @@ function packUnpackInternal(
  * `(index)` answers the element or nil, `(start, length)` a subarray
  * (`rb_ary_aref2`, `:1837`), and a Range a subarray through
  * `rb_range_beg_len` (`vendor/ruby/v3.3.11/range.c:1744`); an out-of-range start is nil.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function arySlice<T>(ary: readonly T[], arg: unknown, length?: unknown): T | T[] | null {
@@ -1139,6 +1147,7 @@ function subseq<T>(ary: readonly T[], beg: number, len: number): T[] | null {
  * `rb_ary_sort_by_bang`, which replaces the receiver's elements with
  * `sort_by`'s result and answers the receiver.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function sortByBang<T>(ary: T[], block: (item: T) => unknown): T[] {
@@ -1154,6 +1163,7 @@ export function sortByBang<T>(ary: T[], block: (item: T) => unknown): T[] {
  * raises, the elements not yet visited are kept after the ones already
  * retained (`select_bang_ensure`, `array.c:3841`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function aryDeleteIf<T>(ary: T[], block: (item: T) => unknown): T[] {
@@ -1189,6 +1199,7 @@ export function aryDeleteIf<T>(ary: T[], block: (item: T) => unknown): T[] {
  * `ActiveRecord::Core#==`, not identity) and answers the last one removed.
  * When nothing matched it answers the block's value for `item`, or nil.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function aryDelete<T, U = undefined>(ary: T[], item: T, block?: (item: T) => U): T | U {
@@ -1224,6 +1235,7 @@ export function aryDelete<T, U = undefined>(ary: T[], item: T, block?: (item: T)
  * `pos` and answers it. A negative `pos` counts back from the end, and one out
  * of range either way answers `nil` and leaves the array alone.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function deleteAt<T>(ary: T[], pos: number): T | null {
@@ -1247,6 +1259,7 @@ export function deleteAt<T>(ary: T[], pos: number): T | null {
  * for a negative size (`array.c:1111`) and for one past the largest array
  * (`array.c:1114`), here a JS array's length limit.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[] {
@@ -1261,6 +1274,7 @@ export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[]
  * `vendor/ruby/v3.3.11/array.c:1292`): at most `n` elements, and
  * `ArgumentError` for a negative `n`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
@@ -1365,6 +1379,7 @@ export function aryCount<T>(ary: readonly T[], block?: (item: T) => unknown): nu
  * is yielded, so a block that awaits still runs in order, one at a time. The
  * block-less enumerator arm is not ported: nothing calls it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export async function aryReject<T>(ary: readonly T[], block: (item: T) => unknown): Promise<T[]> {
@@ -1383,6 +1398,7 @@ export async function aryReject<T>(ary: readonly T[], block: (item: T) => unknow
  * yields its members, and a `Map` or plain Hash its `[key, value]` pairs, as
  * `rb_hash_each_pair` does (`vendor/ruby/v3.3.11/hash.c`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function each<R extends object>(
@@ -1484,6 +1500,7 @@ export function toA<T>(ary: T[] | Iterable<T> | object): unknown[] {
 
 /**
  * Ruby `Array#take` (`vendor/ruby/v3.3.11/array.c:7532` `rb_ary_take`): the first `n` elements.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function take<T>(ary: readonly T[], n: number): T[] {
@@ -1508,6 +1525,7 @@ export function compact<T>(ary: readonly T[]): Array<NonNullable<T>> {
  * removes every `nil` element in place, answering the array, or `nil` when
  * none was removed.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function compactBang<T>(ary: T[]): T[] | null {
@@ -1525,6 +1543,7 @@ export function compactBang<T>(ary: T[]): T[] | null {
  * `rb_check_convert_type_with_id`, `vendor/ruby/v3.3.11/object.c:3184`): an
  * Array, its `to_ary`, or nil. A `to_ary` answering anything else raises.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbCheckArrayType(ary: unknown): unknown[] | null {
@@ -1637,6 +1656,7 @@ export function uniq<T>(ary: readonly T[], block?: (element: T) => unknown): T[]
  * deduplicates in place as {@link uniq} does, answering the array, or `nil`
  * when nothing was removed.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function uniqBang<T>(ary: T[], block?: (element: T) => unknown): T[] | null {
@@ -1682,6 +1702,7 @@ export function union<T>(ary1: readonly T[], ary2: readonly T[]): T[] {
  * Ruby `Array#product` (`vendor/ruby/v3.3.11/array.c:7426` `rb_ary_product`), the
  * block-less form: every combination taking one element from `ary` and one from
  * each of `args`, the last array varying fastest.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#product`.
  */
 export function product<T>(ary: readonly T[], ...args: (readonly T[])[]): T[][] {
@@ -1696,6 +1717,7 @@ export function product<T>(ary: readonly T[], ...args: (readonly T[])[]): T[][] 
  * Ruby `Array#intersect?` (`vendor/ruby/v3.3.11/array.c:5680` `rb_ary_intersect_p`):
  * whether the two arrays share an element, compared by `eql?` as
  * `rb_ary_includes_by_eql` does. An empty array on either side answers false.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#intersect?`
  *   (`vendor/ruby/v3.3.11/array.c:5680`).
  */
@@ -1718,6 +1740,7 @@ export function isIntersect<T>(ary1: readonly T[], ary2: readonly T[]): boolean 
  *  `Array#sort` does not, and the order names the classes in the message, so
  *  the merge is written out.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Array#sort` (`vendor/ruby/v3.3.11/array.c:3473`).
  */
 export function sort<T>(ary: readonly T[]): T[] {

@@ -83,6 +83,7 @@ const setBacktraces = new WeakMap<Error, string[] | null>();
  * exception that was never raised, else one `Location` per frame. Dispatches
  * to the receiver's own `backtraceLocations` override, as a Ruby call would.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function excBacktraceLocations(exc: Error): Location[] | null {
@@ -102,6 +103,7 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
  * an exception that was never raised, else one String per frame. Dispatches to
  * the receiver's own `backtrace` override, as a Ruby call would.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function excBacktrace(exc: Error): string[] | null {
@@ -141,6 +143,7 @@ function rbCheckBacktrace(bt: unknown): string[] | null {
  * which `raise klass, message, backtrace` calls: the frames replace the
  * exception's own, under the header line V8 keeps the message in.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function excSetBacktrace(exc: Error, bt: string | string[] | null): string[] | null {
@@ -158,6 +161,7 @@ export function excSetBacktrace(exc: Error, bt: string | string[] | null): strin
  * `Kernel#caller` (`vendor/ruby/v3.3.11/vm_backtrace.c:1233` `rb_f_caller`): the
  * frames above the method calling it, each as `Exception#backtrace` spells it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbFCaller(): string[] {

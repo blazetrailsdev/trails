@@ -47,6 +47,7 @@ export function symbolToS(sym: string): string {
  * `String#to_sym` (`vendor/ruby/v3.3.11/symbol.c:862` `rb_str_intern`): the
  * Symbol is the string with its leading colon.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function stringToSym(value: string): string {
@@ -97,7 +98,10 @@ const OPERATOR_METHOD_NAMES: Record<string, string> = {
   toJSON: "to_json",
 };
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function rbMethodName(name: string): string {
   const operator = OPERATOR_METHOD_NAMES[name];
   if (operator !== undefined) return operator;

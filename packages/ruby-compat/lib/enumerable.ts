@@ -121,6 +121,7 @@ function rbBlockCall<T, E, R>(
  * (`vendor/ruby/v3.3.11/vm_insnhelper.c:4807`) does. A JS function's `length`
  * stands in for the iseq's `lead_num`; it does not count a defaulted or rest
  * parameter (CLAUDE.md, "Runtime facts Node does not expose", arity -1).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbYield<R>(block: (...args: never[]) => R, val: unknown): R {
@@ -132,6 +133,7 @@ export function rbYield<R>(block: (...args: never[]) => R, val: unknown): R {
 /**
  * `enum_to_a` (`vendor/ruby/v3.3.11/enum.c:711`): the elements `each` yields,
  * which is what a block-less member's enumerator (`RETURN_ENUMERATOR`) holds.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 function enumToA<T, E = unknown>(obj: Iterable<T> | Each<T, E>): Enumerated<E, T[]> {
@@ -213,6 +215,7 @@ export function groupBy<T, K, E = unknown>(
  * Mirrors: Ruby's Enumerable#tally — `vendor/ruby/v3.3.11/enum.c:1229` `enum_tally`: a
  * Hash counting each element (`tally_up`, `:1165`). The `hash` argument arm is
  * not ported: nothing passes one.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function tally<T, E = unknown>(
@@ -232,6 +235,7 @@ export function tally<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#find_all — `vendor/ruby/v3.3.11/enum.c:509` `enum_find_all`,
  * pushing each element whose block result `RTEST`s (`find_all_i`, `:456`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 function enumFindAll<T, E = unknown>(
@@ -255,6 +259,7 @@ export { enumFindAll as findAll, enumFindAll as select };
  * Mirrors: Ruby's Enumerable#grep — `vendor/ruby/v3.3.11/enum.c:173` `enum_grep`: each
  * element for which `pattern === elem` holds (`grep_i`), mapped through the block when
  * one is given (`grep_iter_i`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function grep<T, E = unknown>(
@@ -276,6 +281,7 @@ export { enumToA as toA };
 /**
  * Mirrors: Ruby's Enumerable#reject — `vendor/ruby/v3.3.11/enum.c:593` `enum_reject`,
  * pushing each element whose block result does not `RTEST` (`reject_i`, `:564`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function reject<T, E = unknown>(
@@ -299,6 +305,7 @@ export function reject<T, E = unknown>(
  * every element (`count_all_i`, `:263`), those `rb_equal` to the argument
  * (`count_i`, `:239`), or those whose block result `RTEST`s (`count_iter_i`,
  * `:252`). The block is the trailing function argument.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function count<T, E = unknown>(
@@ -337,6 +344,7 @@ export function count<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#filter_map — `vendor/ruby/v3.3.11/enum.c:550` `enum_filter_map`,
  * pushing each block result that `RTEST`s (`filter_map_i`, `:522`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function filterMap<T, R, E = unknown>(
@@ -358,6 +366,7 @@ export function filterMap<T, R, E = unknown>(
  * Mirrors: Ruby's Enumerable#find — `vendor/ruby/v3.3.11/enum.c:361` `enum_find`,
  * breaking out of `each` at the first element whose block result `RTEST`s
  * (`find_i`, `:324`). The block is the last argument.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function find<T, E = unknown>(
@@ -394,6 +403,7 @@ export function find<T, E = unknown>(
  * `vm_callee_setup_block_arg_arg0_splat` does (`vendor/ruby/v3.3.11/vm_insnhelper.c:4807`).
  * With no block it answers the enumerator
  * `RETURN_SIZED_ENUMERATOR` builds.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function map<A extends unknown[], R, E = unknown>(
@@ -431,6 +441,7 @@ export function map<T, R, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#first — `vendor/ruby/v3.3.11/enum.c:1284` `enum_first`,
  * whose `n` arm is `enum_take` (`:3514`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function first<T, E = unknown>(obj: Iterable<T> | Each<T, E>): Enumerated<E, T | null>;
@@ -468,6 +479,7 @@ export function first<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#take — `vendor/ruby/v3.3.11/enum.c:3514` `enum_take`, whose
  * `take_i` (`:3490`) breaks once `n` elements are pushed, so an endless `each` stops.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function take<T, E = unknown>(obj: Iterable<T> | Each<T, E>, n: number): Enumerated<E, T[]> {
@@ -487,6 +499,7 @@ export function take<T, E = unknown>(obj: Iterable<T> | Each<T, E>, n: number): 
 /**
  * Mirrors: Ruby's Enumerable#take_while — `vendor/ruby/v3.3.11/enum.c:3560` `enum_take_while`,
  * whose `take_while_i` (`:3533`) breaks at the first element the block answers falsy for.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function takeWhile<T, E = unknown>(
@@ -508,6 +521,7 @@ export function takeWhile<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#drop — `vendor/ruby/v3.3.11/enum.c:3603` `enum_drop`, whose
  * `drop_i` (`:3571`) counts `n` elements down before it pushes.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function drop<T, E = unknown>(obj: Iterable<T> | Each<T, E>, n: number): Enumerated<E, T[]> {
@@ -625,6 +639,7 @@ export function eachWithObject<T, M, E = unknown>(
  * Mirrors: Ruby's Enumerable#sort_by — `vendor/ruby/v3.3.11/enum.c:1651` `enum_sort_by`,
  * which pairs each element with its block value (`sort_by_i`) and sorts the
  * pairs by `<=>` on the values (`sort_by_cmp`, `:1379`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function sortBy<T, E = unknown>(
@@ -649,6 +664,7 @@ export function sortBy<T, E = unknown>(
  * `RETURN_SIZED_ENUMERATOR`, sized by `enum_each_slice_size` (`:3127`).
  * The enumerator's receiver answers this method by name over `obj`, since
  * `rbFSend` reaches no free function on an Array, Set or generator.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function eachSlice<T, E = unknown>(
@@ -702,6 +718,7 @@ export function eachSlice<T, E = unknown>(
  * `n` elements with the lowest block values, in order (`rb_nmin_run`).
  * The enumerator's receiver answers this method by name over `obj`, since
  * `rbFSend` reaches no free function on an Array, Set or generator.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function minBy<T, E = unknown>(
@@ -771,6 +788,7 @@ export function minBy<T, E = unknown>(obj: Iterable<T> | Each<T, E>, ...argv: un
 /**
  * Mirrors: Ruby's Enumerable#max_by — `vendor/ruby/v3.3.11/enum.c:2760` `enum_max_by`,
  * the `max_by_i` (`:2704`) twin of {@link minBy}.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function maxBy<T, E = unknown>(
@@ -845,6 +863,7 @@ export function maxBy<T, E = unknown>(obj: Iterable<T> | Each<T, E>, ...argv: un
  * its `RETURN_SIZED_ENUMERATOR`, sized by `enum_each_cons_size` (`:3209`).
  * The enumerator's receiver answers this method by name over `obj`, since
  * `rbFSend` reaches no free function on an Array, Set or generator.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function eachCons<T, E = unknown>(
@@ -919,6 +938,7 @@ function enumfunc<T>(args: unknown[]): (i: T) => unknown {
  * Mirrors: Ruby's Enumerable#all? — `vendor/ruby/v3.3.11/enum.c:1799` `enum_all`,
  * breaking on the first element whose `pattern === element`, or the element
  * itself with no argument, fails `RTEST`.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isAll<T, E = unknown>(
@@ -943,6 +963,7 @@ export function isAll<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#any? — `vendor/ruby/v3.3.11/enum.c:1861` `enum_any`,
  * `RTEST`ing `pattern === element`, or the element itself with no argument.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isAny<T, E = unknown>(
@@ -967,6 +988,7 @@ export function isAny<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#one? — `vendor/ruby/v3.3.11/enum.c:2148` `enum_one`, which
  * breaks on the second match (`:1869`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isOne<T, E = unknown>(
@@ -995,6 +1017,7 @@ export function isOne<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#none? — `vendor/ruby/v3.3.11/enum.c:2210` `enum_none`
  * (`:2160`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isNone<T, E = unknown>(
@@ -1019,6 +1042,7 @@ export function isNone<T, E = unknown>(
 /**
  * Mirrors: Ruby's Enumerable#include? — `vendor/ruby/v3.3.11/enum.c:2921` `enum_member`,
  * whose `member_i` (`:2892`) asks `rb_equal(element, val)` and breaks on the first hit.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function isInclude<T, E = unknown>(
@@ -1187,6 +1211,7 @@ function enumSumValue(memo: EnumSumMemo): unknown {
  * block is the trailing function argument, so a function cannot be the initial
  * value. The Range arm (`int_range_sum`, `:4706`) is the caller's, and no
  * includer is a Hash.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function sum<T, E = unknown>(obj: Iterable<T> | Each<T, E>, ...args: unknown[]): unknown {
@@ -1268,6 +1293,7 @@ function aryInjectOp(ary: readonly unknown[], init: unknown, op: string): unknow
  * only under `$VERBOSE`.
  * Unported: the `rb_method_basic_definition_p` checks on `each` (`:1044`) and
  * on `Integer#+` (`:836`), which ask whether a core method was redefined.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function reduce<T, E = unknown>(

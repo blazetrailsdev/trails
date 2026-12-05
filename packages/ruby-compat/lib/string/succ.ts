@@ -94,6 +94,7 @@ function encSuccAlnumChar(p: { c: number }, carry: { c: number }): Neighbor {
  * (Unicode 15.0), carrying leftward; a
  * string with no alphanumeric increments its rightmost character.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#succ`
  * (`vendor/ruby/v3.3.11/string.c:4868` `rb_str_succ`), which Rails inherits rather
  * than defines.

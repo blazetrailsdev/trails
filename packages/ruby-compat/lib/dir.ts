@@ -680,6 +680,7 @@ export interface TmpnameOptions {
  * (`vendor/ruby/v3.3.11/lib/tmpdir.rb:140`) — yields candidate names until one is not
  * taken, retrying on `Errno::EEXIST`, and returns the name that stuck.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Dir::Tmpname.create`
  * (`vendor/ruby/v3.3.11/lib/tmpdir.rb:140`).
  */

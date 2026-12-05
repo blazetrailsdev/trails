@@ -6,6 +6,7 @@ import { rbErrorArity, stringValue } from "./support.js";
  * `delete` / `squeeze` character set names, with `a-z` ranges expanded and a
  * backslash quoting the next character.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function* trnext(cps: number[]): Generator<number> {
@@ -35,6 +36,7 @@ export function* trnext(cps: number[]): Generator<number> {
  * `tr_find`'s lookup: a character is selected when each set selects it; a set
  * led by `^` (and longer than one character) selects its complement.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function trSetupTable(sets: unknown[]): (cp: number) => boolean {
@@ -91,6 +93,7 @@ function _trCompile(srcStr: string, replStr: string): _TrTable {
  * negated set named none (no `hash`), where `tr`'s (`string.c:8114-8126`)
  * replaces it with `last`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean): string {
@@ -125,6 +128,7 @@ export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean
  * `rb_str_delete_bang` (`vendor/ruby/v3.3.11/string.c:8331`): the characters every set
  * selects, removed.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strDelete(str: string, sets: unknown[]): string {
@@ -139,6 +143,7 @@ export function strDelete(str: string, sets: unknown[]): string {
  * `rb_str_squeeze_bang` (`vendor/ruby/v3.3.11/string.c:8424`): each run of one
  * selected character (every character, with no sets) cut to one.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strSqueeze(str: string, sets: unknown[]): string {
@@ -157,6 +162,7 @@ export function strSqueeze(str: string, sets: unknown[]): string {
 /**
  * `String#count` (`vendor/ruby/v3.3.11/string.c:8590` `rb_str_count`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function strCount(str: string, sets: unknown[]): number {

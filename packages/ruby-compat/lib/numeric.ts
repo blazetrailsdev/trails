@@ -110,6 +110,7 @@ function floRoundByRational(number: number, ndigits: number): number {
  * `fix_divide`, the `FIXNUM_P(y)` arm): `rb_num_zerodiv` for a zero divisor,
  * else `rb_fix_div_fix` (`vendor/ruby/v3.3.11/internal/fixnum.h:149`), which
  * floors where JS `/` answers a fraction.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Integer#/` (`vendor/ruby/v3.3.11/numeric.c:4164`).
  */
 export function fixDiv(x: number, y: number): number {
@@ -122,6 +123,7 @@ export function fixDiv(x: number, y: number): number {
  * `fix_mod`, the `FIXNUM_P(y)` arm): `rb_num_zerodiv` for a zero divisor,
  * else `rb_fix_mod_fix` (`vendor/ruby/v3.3.11/internal/fixnum.h:160`), whose
  * result takes the divisor's sign where JS `%` takes the dividend's.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Integer#%` (`vendor/ruby/v3.3.11/numeric.c:4268`).
  */
 export function fixMod(x: number, y: number): number {
@@ -142,6 +144,7 @@ export function fixMod(x: number, y: number): number {
  * `vendor/ruby/v3.3.11/spec/ruby/core/integer/anybits_spec.rb:15-20` pins for negative
  * receivers and the bignum cases at `:9-12`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Integer#anybits?` (`vendor/ruby/v3.3.11/numeric.c:3647`).
  */
 export function anybits(x: number | bigint, mask: number | bigint): boolean {
@@ -206,6 +209,7 @@ export function toF(obj: unknown): number {
  * `flo_is_nan_p`) over the `number` seat, else the receiver's own `isNan`
  * (`BigDecimal#nan?`, `vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1208`).
  *
+ * @nativeForm `Number.isNaN(x)` kinds=number
  * @noRailsEquivalent PERMANENT
  */
 export function isNan(obj: unknown): boolean {
@@ -222,6 +226,7 @@ export function isNan(obj: unknown): boolean {
  * (`vendor/ruby/v3.3.11/numeric.rb:38`) for an Integer, else the receiver's own `isFinite`
  * (`BigDecimal#finite?`, `vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1229`).
  *
+ * @nativeForm `Number.isFinite(x)` kinds=number
  * @noRailsEquivalent PERMANENT
  */
 export function isFinite(obj: unknown): boolean {
@@ -236,6 +241,7 @@ export function isFinite(obj: unknown): boolean {
 /**
  * `RB_FLOAT_TYPE_P` (`vendor/ruby/v3.3.11/include/ruby/internal/value_type.h:263`)
  * over the Float seats `rbObjClassname` reads: a fractional `number`, or a boxed one.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbFloatTypeP(x: unknown): x is number {
@@ -244,6 +250,7 @@ export function rbFloatTypeP(x: unknown): x is number {
 
 /**
  * `DBL2NUM` (`vendor/ruby/v3.3.11/include/ruby/internal/arithmetic/double.h:29`), boxed when whole-valued.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbDbl2num(d: number): number {
@@ -252,6 +259,7 @@ export function rbDbl2num(d: number): number {
 
 /**
  * `RB_INTEGER_TYPE_P` (`vendor/ruby/v3.3.11/include/ruby/internal/value_type.h:94`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbIntegerTypeP(x: unknown): x is number | bigint {
@@ -260,6 +268,7 @@ export function rbIntegerTypeP(x: unknown): x is number | bigint {
 
 /**
  * `rb_big_norm` (`vendor/ruby/v3.3.11/bignum.c:3188`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbBigNorm(x: bigint): number | bigint {
@@ -269,6 +278,7 @@ export function rbBigNorm(x: bigint): number | bigint {
 /**
  * `fix_mul` (`vendor/ruby/v3.3.11/numeric.c:4045`), `rb_float_mul` (`numeric.c:1237`),
  * `rb_rational_mul` (`vendor/ruby/v3.3.11/rational.c:861`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericMul(x: unknown, y: unknown): unknown {
@@ -294,6 +304,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
 /**
  * `fix_minus` (`vendor/ruby/v3.3.11/numeric.c:3995`), `rb_float_minus` (`numeric.c:1207`),
  * `rb_rational_minus` (`vendor/ruby/v3.3.11/rational.c:765`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericMinus(x: unknown, y: unknown): unknown {
@@ -327,6 +338,7 @@ export function numericMinus(x: unknown, y: unknown): unknown {
  * at `:4164`) and `Float#/` (`numeric.c:1292` `rb_float_div`): two Integers
  * floor (`rb_fix_div_fix`, a Bignum through `rb_big_div`), and a Float on either
  * side divides as doubles (`rb_flo_div_flo`), answering a Float.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericDiv(x: unknown, y: unknown): unknown {
@@ -346,6 +358,7 @@ export function numericDiv(x: unknown, y: unknown): unknown {
 /**
  * `Integer#-@` (`vendor/ruby/v3.3.11/numeric.c:3833` `rb_int_uminus`) and
  * `Float#-@` (`numeric.c:1156` `rb_float_uminus`): a Float stays a Float.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericUminus(x: unknown): unknown {
@@ -358,6 +371,7 @@ export function numericUminus(x: unknown): unknown {
 /**
  * `Integer#abs` (`vendor/ruby/v3.3.11/numeric.c:5384` `rb_int_abs`) and
  * `Float#abs` (`numeric.c:1942` `rb_float_abs`): a Float stays a Float.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericAbs(x: unknown): unknown {
@@ -370,6 +384,7 @@ export function numericAbs(x: unknown): unknown {
 /**
  * `fix_mod` (`vendor/ruby/v3.3.11/numeric.c:4268`), `flo_mod` (`numeric.c:1416`),
  * `num_modulo` (`numeric.c:700`) for a Rational: the result takes the divisor's sign.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericModulo(x: unknown, y: unknown): unknown {
@@ -611,6 +626,7 @@ function rbRationalPow(self: Rational, other: unknown): unknown {
  * is `fix_pow_inverted`'s Rational (`numeric.c:4501`), and `rb_float_pow`
  * (`numeric.c:1510`). C's `pow` answers 1.0 for a base of 1.0 or an exponent of
  * 0.0 whatever the other operand, where `Math.pow` answers NaN for a NaN one.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericPow(x: unknown, y: unknown): unknown {
@@ -743,6 +759,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
 /**
  * `fix_plus` (`vendor/ruby/v3.3.11/numeric.c:3942`), `rb_float_plus` (`numeric.c:1176`),
  * `rb_rational_plus` (`vendor/ruby/v3.3.11/rational.c:724`), else `rb_num_coerce_bin`.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numericPlus(x: unknown, y: unknown): unknown {
@@ -818,6 +835,7 @@ function doCoerce(x: unknown, y: unknown): [unknown, unknown] {
  * first member has no `^`, raises `TypeError` naming the original operands,
  * which is what `1 ^ nil` raises.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function intXor(x: unknown, y: unknown): unknown {
@@ -905,6 +923,7 @@ export const FLOAT_DIG = 15;
  * (`numeric.c:2767`), so an infinite or NaN bound yields nothing where a naive
  * `for` loop would never end.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function numStep(
@@ -942,6 +961,7 @@ export function numStep(
 /**
  * `rb_num2dbl` (`vendor/ruby/v3.3.11/object.c:3727`), `NUM2DBL`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbNum2dbl(x: unknown): number {
@@ -954,6 +974,7 @@ export function rbNum2dbl(x: unknown): number {
 /**
  * `ruby_float_step_size` (`vendor/ruby/v3.3.11/numeric.c:2720`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rubyFloatStepSize(beg: number, end: number, unit: number, excl: boolean): number {
@@ -997,6 +1018,7 @@ export function rubyFloatStepSize(beg: number, end: number, unit: number, excl: 
 /**
  * `ruby_float_step` (`vendor/ruby/v3.3.11/numeric.c:2767`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rubyFloatStep(
@@ -1023,6 +1045,7 @@ export function rubyFloatStep(
 /**
  * `ruby_num_interval_step_size` (`vendor/ruby/v3.3.11/numeric.c:2798`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rubyNumIntervalStepSize(
@@ -1077,6 +1100,7 @@ export function rubyNumIntervalStepSize(
 /**
  * `Integer#digits` (`rb_int_digits` / `rb_fix_digits`, `vendor/ruby/v3.3.11/numeric.c:5435-5556`)
  * for a Fixnum receiver and radix.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function intDigits(num: number, base: number = 10): number[] {

@@ -107,6 +107,7 @@ const compatAllocatorTbl = new Map<AllocFunc, MarshalCompat>();
 /**
  * `rb_marshal_define_compat` (`vendor/ruby/v3.3.11/marshal.c:151`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbMarshalDefineCompat<N extends object, O extends object>(

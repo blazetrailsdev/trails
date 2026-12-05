@@ -219,7 +219,10 @@ const registry = new Map<string, CryptoAdapter>();
 let currentAdapterName: string | null = null;
 let resolved: CryptoAdapter | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function registerCryptoAdapter(name: string, adapter: CryptoAdapter): void {
   registry.set(name, adapter);
   if (name === currentAdapterName) resolved = null;
@@ -570,12 +573,18 @@ function resolve(): CryptoAdapter {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function getCrypto(): CryptoAdapter {
   return resolve();
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export async function getCryptoAsync(): Promise<CryptoAdapter> {
   return resolve();
 }

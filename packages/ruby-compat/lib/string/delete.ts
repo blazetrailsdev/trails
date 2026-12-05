@@ -8,6 +8,7 @@ import { strDelete } from "./tr.js";
  * required, as MRI's `rb_check_arity(argc, 1, UNLIMITED_ARGUMENTS)`
  * (`vendor/ruby/v3.3.11/string.c:8341`) demands.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#delete`
  * (`vendor/ruby/v3.3.11/string.c:8407` `rb_str_delete`), which Rails inherits rather
  * than defines.

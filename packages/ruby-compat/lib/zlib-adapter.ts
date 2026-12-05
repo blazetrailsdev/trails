@@ -132,7 +132,10 @@ const registry = new Map<string, ZlibAdapter>();
 let currentAdapterName: string | null = null;
 let resolved: ZlibAdapter | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function registerZlibAdapter(name: string, adapter: ZlibAdapter): void {
   registry.set(name, adapter);
   if (name === currentAdapterName) resolved = null;
@@ -342,12 +345,18 @@ function resolve(): ZlibAdapter {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function getZlib(): ZlibAdapter {
   return resolve();
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export async function getZlibAsync(): Promise<ZlibAdapter> {
   return resolve();
 }

@@ -4,6 +4,7 @@ import { rbRegSearch, stringValue, strlen } from "./string/support.js";
  * `vendor/ruby/v3.3.11/re.c:4144`): the metacharacters of `string` escaped so it
  * matches itself literally when spliced into a pattern.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `Regexp.escape` is Ruby CORE, implemented in
  * C, and JS has no `RegExp.escape`, so the ports that need it cannot call it.
  *
@@ -17,6 +18,7 @@ export function regexpEscape(string: string): string {
 }
 
 /**
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `rb_reg_quote` (`vendor/ruby/v3.3.11/re.c:4029`)
  * for a `u`- or `v`-flagged JS pattern.
  */
@@ -42,6 +44,7 @@ const CONTROL_ESCAPES: Record<string, string> = {
  * encoding compatibility checks have nothing to read (CLAUDE.md, "A String has
  * no encoding tag either").
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegSUnion(
@@ -98,6 +101,7 @@ export function rbRegSUnion(
  * `^` / `$` is a line anchor under every option, and `g`, `y`, `d`, `u` and
  * `v`, which {@link rbRegEqual} does not compare either.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
@@ -131,6 +135,7 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
  * is compiled as it stands, so an MRI-only construct (`(?x:…)`) is a
  * `SyntaxError`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegInitStr(s: string | Uint8Array): RegExp {
@@ -161,6 +166,7 @@ export function rbRegInitStr(s: string | Uint8Array): RegExp {
  * same options. `g`, `y`, `d`, `u` and `v` are how a JS pattern is run, not
  * options Ruby has, and are not compared.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
@@ -180,6 +186,7 @@ export function rbRegEqual(re1: RegExp, re2: unknown): boolean {
  * An ASCII-8BIT String, a `Uint8Array`, is searched a byte per character, as
  * `rb_reg_prepare_enc` (`re.c:1548`) searches a binary String.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegMatchP(

@@ -71,6 +71,7 @@ interface CmpSpelling {
  * which is what makes `Date.new(2002,3,19) == DateTime.new(2002,3,19, 0,0,0)`
  * true.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` — the `<=>` send it is defined over
  * (`vendor/ruby/v3.3.11/compar.c:315`), which Rails inherits rather than defines.
  */
@@ -272,6 +273,7 @@ function specialConstP(y: unknown): boolean {
  * into a C int and sends a `nil` one to `rb_cmperr` — the free-function form
  * `Array#max` reaches through `OPTIMIZED_CMP`, where {@link cmpint} is the
  * `Comparable` method form.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_cmpint` (`vendor/ruby/v3.3.11/bignum.c:2959`).
  */
 export function rbCmpint(val: number | null | undefined, a: unknown, b: unknown): number {
@@ -284,6 +286,7 @@ export function rbCmpint(val: number | null | undefined, a: unknown, b: unknown)
 /**
  * Ruby's `cmpint` (`vendor/ruby/v3.3.11/compar.c:91`), the one body every operator
  * below is derived from: a `nil` `<=>` is an `ArgumentError`, not a `false`.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmpint` (`vendor/ruby/v3.3.11/compar.c:91`).
  */
 export function cmpint(this: Comparable, other: unknown): number {
@@ -292,6 +295,7 @@ export function cmpint(this: Comparable, other: unknown): number {
 
 /**
  * Ruby `Comparable#<` (`vendor/ruby/v3.3.11/compar.c:133` `cmp_lt`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_lt` (`vendor/ruby/v3.3.11/compar.c:133`).
  */
 export function lessThan(this: Comparable, other: unknown): boolean {
@@ -300,6 +304,7 @@ export function lessThan(this: Comparable, other: unknown): boolean {
 
 /**
  * Ruby `Comparable#<=` (`vendor/ruby/v3.3.11/compar.c:147` `cmp_le`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_le` (`vendor/ruby/v3.3.11/compar.c:147`).
  */
 export function lessThanOrEqual(this: Comparable, other: unknown): boolean {
@@ -308,6 +313,7 @@ export function lessThanOrEqual(this: Comparable, other: unknown): boolean {
 
 /**
  * Ruby `Comparable#>` (`vendor/ruby/v3.3.11/compar.c:105` `cmp_gt`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_gt` (`vendor/ruby/v3.3.11/compar.c:105`).
  */
 export function greaterThan(this: Comparable, other: unknown): boolean {
@@ -316,6 +322,7 @@ export function greaterThan(this: Comparable, other: unknown): boolean {
 
 /**
  * Ruby `Comparable#>=` (`vendor/ruby/v3.3.11/compar.c:119` `cmp_ge`).
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_ge` (`vendor/ruby/v3.3.11/compar.c:119`).
  */
 export function greaterThanOrEqual(this: Comparable, other: unknown): boolean {
@@ -326,6 +333,7 @@ export function greaterThanOrEqual(this: Comparable, other: unknown): boolean {
  * Ruby `Comparable#==` (`vendor/ruby/v3.3.11/compar.c:79` `cmp_equal`), the one derived
  * operator that does NOT raise: a `nil` `<=>` is `false`, and an identical
  * object is `true` before `<=>` is sent at all.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_equal` (`vendor/ruby/v3.3.11/compar.c:79`).
  */
 export function equals(this: Comparable, other: unknown): boolean {
@@ -338,6 +346,7 @@ export function equals(this: Comparable, other: unknown): boolean {
 /**
  * Ruby `Comparable#between?` (`vendor/ruby/v3.3.11/compar.c:168` `cmp_between`), which
  * is `cmpint` on both ends and so raises for an operand `<=>` cannot place.
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_between` (`vendor/ruby/v3.3.11/compar.c:168`).
  */
 export function isBetween(this: Comparable, min: unknown, max: unknown): boolean {

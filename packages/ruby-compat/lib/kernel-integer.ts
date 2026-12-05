@@ -27,6 +27,7 @@ const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
  * so `"012"` is 10, `"0_1"` is 1, and `"1__0"`, `"08"`, `"1e3"` and a trailing
  * `_` all raise, none of which `Number.parseInt` reproduces.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Integer`
  * (`vendor/ruby/v3.3.11/object.c:3355`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
@@ -83,6 +84,7 @@ export function kernelInteger(
 /**
  * `NUM2INT` — `rb_num2int` (`vendor/ruby/v3.3.11/numeric.c:3241`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbNum2Int(val: unknown): number {
@@ -139,6 +141,7 @@ function rbCheckStringType(val: unknown): string | null {
  * answers an Integer, so a receiver whose `to_int` answers anything else falls
  * through to the `to_str` and `to_i` arms rather than being accepted.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbCheckToInt(val: unknown): number | bigint | null {

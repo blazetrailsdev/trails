@@ -19,6 +19,7 @@ interface PipeMessage {
  * the child holds a copy of, reached there as {@link rbForkedPipe}. Answers
  * the child's pid, which {@link rbWaitpidNohang} reports once it exits.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
  */
 export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): number {
@@ -49,6 +50,7 @@ export function rbFFork(entry: string, payload: unknown, pipes: PipeIO[] = []): 
  * `pipes` is a writer the worker holds a copy of, reached there as
  * {@link rbForkedPipe}, as {@link rbFFork} hands them.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbClusterFork(
@@ -85,6 +87,7 @@ export function rbClusterFork(
  * the part of the heap `rb_fork_ruby` (`vendor/ruby/v3.3.11/process.c:4249`)
  * would have copied that the child needs.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
  */
 export function rbForkPayload(): unknown {
@@ -98,6 +101,7 @@ export function rbForkPayload(): unknown {
  * the parent's reader, as `rb_fork_ruby` (`vendor/ruby/v3.3.11/process.c:4249`)
  * leaves the child both descriptors of every pipe.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#fork`.
  */
 export function rbForkedPipe(index: number): [PipeIO, PipeIO] {

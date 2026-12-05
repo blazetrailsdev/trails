@@ -6,6 +6,7 @@ const SOURCES = import.meta.glob([
   "../../*/{src,lib}/**/*.ts",
   "!**/*.test.ts",
   "!../../parity/**",
+  "!../../browser-runtime/**",
 ]);
 const TABLES = import.meta.glob("../../*/{src,lib}/constants.generated.ts");
 const MANIFESTS = import.meta.glob<{ exports?: Record<string, Exports> | string; main?: string }>(

@@ -504,6 +504,7 @@ function* _rangeStepValues<T>(range: Range<T>, step: number): Generator<T> {
 /**
  * `range_init` (`vendor/ruby/v3.3.11/range.c:47-64`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: boolean): void {
@@ -522,6 +523,7 @@ export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: 
 /**
  * `range_modify` (`vendor/ruby/v3.3.11/range.c:76-83`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rangeModify(range: Range): void {
@@ -538,6 +540,7 @@ export function rangeModify(range: Range): void {
 /**
  * `range_dumper` (`vendor/ruby/v3.3.11/range.c:2179-2188`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rangeDumper(range: Range): RObject {
@@ -552,6 +555,7 @@ export function rangeDumper(range: Range): RObject {
 /**
  * `range_loader` (`vendor/ruby/v3.3.11/range.c:2190-2206`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rangeLoader(range: Range, obj: RObject): Range {
