@@ -4,6 +4,8 @@ declare const keys: string | null;
 declare const problem: string | null;
 declare const gone: boolean;
 declare const upstream: number;
+declare const input: string;
+const raw = JSON.parse(input);
 
 export class PushTestsController {
   declare render: <J>(options: { json?: J; status?: string | number }) => Promise<void>;
@@ -22,6 +24,7 @@ export class PushTestsController {
 
   async retry(): Promise<void> {
     if (gone) return this._answer(false, "gone", 410);
+    if (raw) return this._answer(false, raw, 409);
     await this._answer(false, "upstream", upstream);
   }
 
