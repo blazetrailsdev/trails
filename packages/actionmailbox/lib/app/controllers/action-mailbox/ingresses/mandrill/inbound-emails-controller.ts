@@ -28,7 +28,7 @@ export class InboundEmailsController extends BaseController {
       }
       await this.head(":ok");
     } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
+      if (!(error instanceof JSON.ParserError)) throw error;
       (this as unknown as { logger?: Logger }).logger?.error(error.message);
       await this.head(ActionDispatch.Constants.UNPROCESSABLE_CONTENT);
     }

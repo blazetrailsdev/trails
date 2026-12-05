@@ -1,4 +1,5 @@
 import { Range } from "../../lib/range.js";
+import { Rational } from "../../lib/rational.js";
 import { rbInspect } from "../../lib/object.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";
@@ -32,7 +33,13 @@ const METHODS: Record<string, [(r: R, v: unknown, n: number) => unknown, string]
 };
 
 const int = gen.int({ min: -5, max: 8, edges: false });
-const end = gen.oneOf(int, gen.nil());
+const num = gen.oneOf(
+  int,
+  int,
+  gen.constant(...[-2.5, 0.5, 2.25, 7.75].map((v): Wire => ({ t: "float", v: String(v) }))),
+  gen.rational({ max: 8 }),
+);
+const end = gen.oneOf(num, gen.nil());
 
 export default defineSpec({
   name: "Range methods",
@@ -44,7 +51,7 @@ export default defineSpec({
     .join(", ")}}`,
   args: [
     gen.constant(...Object.keys(METHODS).map((v): Wire => ({ t: "str", v }))),
-    gen.oneOf(int, int, gen.nil()),
+    gen.oneOf(num, num, gen.nil()),
     end,
     gen.bool(),
     gen.oneOf(int, gen.float({ edges: false })),
@@ -54,12 +61,9 @@ export default defineSpec({
   permanent: [
     {
       match: ([m, b, e]: unknown[], ts, rb) =>
-        m === "step" &&
-        b === null &&
-        typeof e === "number" &&
-        !ts.ok &&
-        !rb.ok &&
-        rb.error_message === "nil can't be coerced into Integer",
+        ((m === "step" && !(Number.isInteger(b) && (e === null || Number.isInteger(e)))) ||
+          (m === "size" && (b instanceof Rational || e instanceof Rational))) &&
+        (ts.ok ? ts.inspect : ts.error_message) !== (rb.ok ? rb.inspect : rb.error_message),
       receipt: "CONVERGEABLE range-step-arithmetic-sequence",
     },
   ],

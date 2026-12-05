@@ -6,9 +6,9 @@ import { defineSpec } from "../spec.js";
 import type { Wire } from "../wire.js";
 
 type H = Hash<unknown, unknown>;
-const toH = (o: Record<string, unknown>): H => {
+const toH = (pairs: [unknown, unknown][]): H => {
   const h = new Hash<unknown, unknown>();
-  for (const [k, v] of Object.entries(o)) h.store(k, v);
+  for (const [k, v] of pairs) h.store(k, v);
   return h;
 };
 const first = (h: H): unknown => [...h.keys()][0] ?? null;
@@ -49,10 +49,7 @@ const METHODS: Record<string, [(h: H, g: H) => unknown, string]> = {
   store: [(h, g) => h.merge().store(first(g), 1), "h.merge.tap { |x| x.store(g.keys.first, 1) }"],
   to_h: [(h) => h.toH(), "h.to_h"],
   transform_values: [(h) => h.transformValues((v) => [v]), "h.transform_values { |v| [v] }"],
-  transform_keys: [
-    (h) => h.transformKeys((k) => `${String(k)}!`),
-    'h.transform_keys { |k| "#{k}!" }',
-  ],
+  transform_keys: [(h) => h.transformKeys((k) => [k, "!"]), 'h.transform_keys { |k| [k, "!"] }'],
   delete_if: [
     (h) => h.merge().deleteIf((_k, v) => v == null),
     "h.merge.delete_if { |_k, v| v.nil? }",
@@ -66,6 +63,51 @@ const METHODS: Record<string, [(h: H, g: H) => unknown, string]> = {
     (h) => h.merge().selectBang((_k, v) => v == null),
     "h.merge.select! { |_k, v| v.nil? }",
   ],
+  merge_bang: [(h, g) => h.merge().mergeBang(g), "h.merge.merge!(g)"],
+  transform_keys_bang: [
+    (h) => h.merge().transformKeysBang((k) => [k]),
+    "h.merge.transform_keys! { |k| [k] }",
+  ],
+  transform_values_bang: [
+    (h) => h.merge().transformValuesBang((v) => [v]),
+    "h.merge.transform_values! { |v| [v] }",
+  ],
+  has_key: [(h, g) => h.hasKey(first(g)), "h.has_key?(g.keys.first)"],
+  each: [
+    (h) => {
+      const out: unknown[] = [];
+      h.each((k: unknown, v: unknown) => out.push([v, k]));
+      return out;
+    },
+    "out = []; h.each { |k, v| out << [v, k] }; out",
+  ],
+  default: [
+    (h, g) => {
+      const u = h.merge();
+      u.setDefault(first(g));
+      return [u.default() ?? null, u.get(["missing"]) ?? null];
+    },
+    "u = h.merge; u.default = g.keys.first; [u.default, u[['missing']]]",
+  ],
+  to_hash: [(h) => h.toHash(), "h.to_hash"],
+  freeze: [
+    (h) => {
+      const u = h.merge().freeze();
+      return [
+        u.isFrozen(),
+        (() => {
+          try {
+            u.store(1, 1);
+            return "stored";
+          } catch (e) {
+            return (e as Error).constructor.name;
+          }
+        })(),
+      ];
+    },
+    "u = h.merge.freeze; [u.frozen?, (begin; u.store(1, 1); 'stored'; rescue => e; e.class.name; end)]",
+  ],
+  deconstruct_keys: [(h) => h.deconstructKeys(null), "h.deconstruct_keys(nil)"],
   compare_by_identity: [
     (h, g) => {
       const u = h.merge().compareByIdentity();
@@ -76,16 +118,23 @@ const METHODS: Record<string, [(h: H, g: H) => unknown, string]> = {
 };
 
 const value = gen.oneOf(gen.nil(), gen.int({ min: -3, max: 3 }), gen.string({ maxLen: 2 }));
-const hash = gen.hash(
+const key = gen.oneOf(
   gen.string({ charset: "alpha", maxLen: 1 }),
-  gen.oneOf(value, gen.array(value, 2)),
+  gen.int({ min: -2, max: 2, edges: false }),
+  gen.nil(),
+  gen.array(gen.int({ min: 0, max: 2, edges: false }), 2),
+);
+const entry = gen.oneOf(value, gen.array(value, 2));
+const hash = gen.array(
+  { edges: [], sample: (r) => ({ t: "arr", v: [key.sample(r), entry.sample(r)] }) },
+  4,
 );
 
 export default defineSpec({
   name: "Hash methods",
-  ts: (m: string, h: Record<string, unknown>, g: Record<string, unknown>) =>
+  ts: (m: string, h: [unknown, unknown][], g: [unknown, unknown][]) =>
     METHODS[m][0](toH(h), toH(g)),
-  rb: "->(m, h, g) { HASH_METHODS.fetch(m).call(h, g) }",
+  rb: "->(m, h, g) { HASH_METHODS.fetch(m).call(h.to_h, g.to_h) }",
   rbSetup: `HASH_METHODS = {${Object.entries(METHODS)
     .map(([k, [, rb]]) => `${JSON.stringify(k)} => ->(h, g) { ${rb} }`)
     .join(", ")}}`,

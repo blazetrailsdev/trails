@@ -29,7 +29,7 @@ export class MessageSerializer implements MessageSerializerLike {
     try {
       data = JSON.parse(serializedContent);
     } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
+      if (!(e instanceof JSON.ParserError)) throw e;
       throw new Encoding();
     }
     return this.parseMessage(data, 1);

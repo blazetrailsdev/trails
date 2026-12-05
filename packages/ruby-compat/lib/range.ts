@@ -18,6 +18,7 @@ import { NameError } from "./name-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
 import { rubyNumIntervalStepSize } from "./numeric.js";
+import { rbCNumeric } from "./numeric-class.js";
 
 const inspectRecursing = new Set<object>();
 
@@ -153,13 +154,14 @@ export class Range<T = unknown> {
 
   /**
    * @noRailsEquivalent PERMANENT — core Ruby `Range#max` (`vendor/ruby/v3.3.11/range.c:1558`
-   * `range_max`, its no-block, no-argument arm), read by
+   * `range_max`, its no-block, no-argument arm, whose `rb_call_super` is
+   * `Enumerable#max`'s `max_i` walk over `each`, `vendor/ruby/v3.3.11/enum.c:2442`), read by
    * `compare_range.rb:24,50`. No Rails file declares it, so `parity:api:extra`
    * has no Ruby name to credit it against.
    */
   max(): T | null {
     const e = this.end;
-    const nm = typeof e === "number" || typeof e === "bigint";
+    const nm = typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric;
 
     if (e === null) {
       throw new RangeError("cannot get the maximum of endless range");
@@ -173,8 +175,11 @@ export class Range<T = unknown> {
           "cannot get the maximum of beginless range with custom comparison method",
         );
       }
-      // boundary: Date endpoints, as above
-      return new Date((e as Date).getTime() - 1) as T;
+      let max: T | null = null;
+      for (const i of this.each()) {
+        if (max === null || rbCmpint(cmp(i, max), i, max) > 0) max = i;
+      }
+      return max;
     } else {
       const c = b === null ? -1 : rbCmpint(cmp(b, e), b, e);
 
@@ -315,6 +320,12 @@ export class Range<T = unknown> {
   each(block?: ((value: T) => unknown) | null): Generator<T> | this;
   each(block?: ((value: T) => unknown) | null): Generator<T> | this {
     if (this.begin === null) throw new TypeError("can't iterate from NilClass");
+    if (
+      (typeof this.begin === "number" && !Number.isInteger(this.begin)) ||
+      (typeof this.begin === "object" && this.begin instanceof rbCNumeric)
+    ) {
+      throw new TypeError(`can't iterate from ${rbObjClassname(this.begin)}`);
+    }
     if (block == null) return this.step(1);
     for (const v of this.step(1)) block(v);
     return this;
@@ -371,8 +382,8 @@ export class Range<T = unknown> {
       let current = this.begin as number;
       while (true) {
         if (this.end !== null) {
-          const end = this.end as number;
-          if (this.excludeEnd ? current >= end : current > end) break;
+          const c = rLess(current, this.end);
+          if (this.excludeEnd ? c >= 0 : c > 0) break;
         }
         yield current as T;
         current += n;

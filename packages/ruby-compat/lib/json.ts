@@ -44,6 +44,9 @@ export namespace JSON {
     return constant;
   }
 
+  /** The default state's `max_nesting` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:711`). */
+  const maxNesting: number = 100;
+
   /**
    * `JSON.parse` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:219`). The parser
    * takes the source through `StringValue` and `convert_encoding`
@@ -56,7 +59,8 @@ export namespace JSON {
    * (`parser.rl:139-143,179`). Between tokens the source is read through the
    * grammar's `ignore = ws | comment` (`parser.rl:100-108`): a block comment,
    * and a `//` comment running to and including its newline, each read as
-   * whitespace; a comment left open raises `ParserError`.
+   * whitespace; a comment left open raises `ParserError`. An Array or Object
+   * opened past `max_nesting` raises `NestingError` (`parser.rl:175,439`).
    *
    * V8's parser stands in for `parser.rl`, so its `SyntaxError` is raised as
    * the `ParserError` `parser.rl` raises.
@@ -84,10 +88,12 @@ export namespace JSON {
     if (typeof source !== "string") {
       throw new TypeError(`no implicit conversion of ${rbObjClassname(source)} into String`);
     }
+    let reviving = false;
     const reviver =
       opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
         ? undefined
         : (_key: string, value: unknown): unknown => {
+            reviving = true;
             if (Array.isArray(value)) return opts.freeze ? Object.freeze(value) : value;
             if (typeof value !== "object" || value === null) return value;
             const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
@@ -96,6 +102,7 @@ export namespace JSON {
             }
             return opts.freeze ? hash.freeze() : hash;
           };
+    let currentNesting = 0;
     let out = "";
     let start = 0;
     let index = 0;
@@ -118,13 +125,21 @@ export namespace JSON {
         out += source.slice(start, index) + " ";
         index = start = end + 1;
       } else {
+        if (char === "[" || char === "{") {
+          currentNesting++;
+          if (maxNesting && currentNesting > maxNesting) {
+            throw new NestingError(`nesting of ${currentNesting} is too deep`);
+          }
+        } else if (char === "]" || char === "}") {
+          currentNesting--;
+        }
         index++;
       }
     }
     try {
       return globalJSON.parse(start === 0 ? source : out + source.slice(start), reviver);
     } catch (error) {
-      if (error instanceof SyntaxError) throw new ParserError(error.message);
+      if (error instanceof SyntaxError && !reviving) throw new ParserError(error.message);
       throw error;
     }
   }
@@ -147,7 +162,6 @@ export namespace JSON {
       arrayNl = "\n",
     }: { indent?: string; space?: string; objectNl?: string; arrayNl?: string } = {},
   ): string {
-    const maxNesting: number = 100;
     const generate = (value: unknown, depth: number): string => {
       if (Array.isArray(value)) {
         depth += 1;
@@ -232,7 +246,6 @@ export namespace JSON {
    * `:924-930`).
    */
   function generateJson(obj: unknown, depth: number): string {
-    const maxNesting: number = 100;
     if (obj instanceof Hash) obj = obj.toJSON();
     if (
       obj !== null &&

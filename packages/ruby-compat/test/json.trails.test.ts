@@ -15,11 +15,11 @@ describe("JSON.parse", () => {
     expect(() => JSON.parse(42 as never)).toThrow(TypeError);
   });
 
-  it("raises JSON::ParserError for a malformed source", () => {
+  it("raises SyntaxError for a malformed source", () => {
     expect(() => JSON.parse("not json")).toThrow(JSON.ParserError);
   });
 
-  it("raises JSON::ParserError for a byte source that is not valid UTF-8", () => {
+  it("raises SyntaxError for a byte source that is not valid UTF-8", () => {
     expect(() => JSON.parse(Uint8Array.of(0x22, 0xff, 0x22))).toThrow(JSON.ParserError);
   });
 });
@@ -66,11 +66,11 @@ describe("JSON.parse comments", () => {
     expect(() => RbJSON.parse("1/*")).toThrow(RbJSON.ParserError);
   });
 
-  it("raises JSON::ParserError for a block comment left open", () => {
+  it("raises SyntaxError for a block comment left open", () => {
     expect(() => JSON.parse("[1 /* x ]")).toThrow(JSON.ParserError);
   });
 
-  it("raises JSON::ParserError for a line comment with no closing newline", () => {
+  it("raises SyntaxError for a line comment with no closing newline", () => {
     expect(() => JSON.parse("1 // x")).toThrow(JSON.ParserError);
   });
 

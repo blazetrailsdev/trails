@@ -288,13 +288,18 @@ export class BigDecimal extends rbCNumeric {
 
   /** `BigDecimal#round` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2473`
    * `BigDecimal_round`): with no argument, or one below 1 and no mode, the
-   * rounded value is answered `to_i`.
+   * rounded value is answered `to_i`; a lone options hash sets only the mode.
+   * `BigDecimal.mode` is not ported, so `VpGetRoundMode()` is its initial
+   * `ROUND_HALF_UP`, spelled `":default"`.
    *
    * @noRailsEquivalent PERMANENT */
   round(): number;
+  round(opts: { half?: string | null }): BigDecimal;
   round(n: number): BigDecimal | number;
-  round(n: number, mode: string): BigDecimal;
-  round(...argv: [] | [number] | [number, string]): BigDecimal | number {
+  round(n: number, mode: string | { half?: string | null }): BigDecimal;
+  round(
+    ...argv: [] | [number | { half?: string | null }] | [number, string | { half?: string | null }]
+  ): BigDecimal | number {
     let iLoc = 0;
     let roundToInt = false;
     let sw = ":default";
@@ -304,12 +309,20 @@ export class BigDecimal extends rbCNumeric {
         roundToInt = true;
         break;
       case 1:
-        iLoc = argv[0];
-        if (iLoc < 1) roundToInt = true;
+        if (typeof argv[0] === "object") {
+          sw = checkRoundingModeOption(argv[0]);
+        } else {
+          iLoc = argv[0];
+          if (iLoc < 1) roundToInt = true;
+        }
         break;
       case 2:
         iLoc = argv[0];
-        sw = argv[1];
+        if (typeof argv[1] === "object") {
+          sw = checkRoundingModeOption(argv[1]);
+        } else {
+          sw = argv[1];
+        }
         break;
     }
     const c = this.vpActiveRound(sw, iLoc);
@@ -457,6 +470,25 @@ export class BigDecimal extends rbCNumeric {
     const digits = group > 0 ? groupFromLeft(this.digits, group) : this.digits;
     return `0.${digits}e${this.exponent()}`;
   }
+}
+
+/** `check_rounding_mode_option` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:831`). */
+function checkRoundingModeOption(opts: { half?: string | null }): string {
+  const mode = opts.half;
+  if (mode === undefined || mode === null) return ":default";
+  const s = mode.replace(/^:/, "");
+  switch (s.length) {
+    case 2:
+      if (s.toLowerCase() === "up") return ":half_up";
+      break;
+    case 4:
+      if (s.toLowerCase() === "even") return ":half_even";
+      else if (s.toLowerCase() === "down") return ":half_down";
+      break;
+    default:
+      break;
+  }
+  throw new ArgumentError(`invalid rounding mode (${s})`);
 }
 
 function roundsAway(rest: string, kept: string, negative: boolean, mode: string): boolean {

@@ -229,6 +229,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(toD("-0.165e20").round(-3)).toBe(-16500000000000000000n);
     expect(toD("1.5").round()).toBe(2);
     expect(rbInspect(toD("1.25").round(1))).toBe("0.13e1");
+    expect(rbInspect(toD("2.5").round({ half: ":even" }))).toBe("0.2e1");
+    expect(rbInspect(toD("2.25").round(1, { half: ":down" }))).toBe("0.22e1");
   });
 
   it("Range#max, #last and #min raise and answer as range.c does", () => {
@@ -241,6 +243,12 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(() => new Range(1, null).last()).toThrow("cannot get the last element of endless range");
     expect(new Range(3, 1).min()).toBeNull();
     expect(new Range(1, 1, true).min()).toBeNull();
+    expect(() => new Range<unknown>(1, new Rational(3, 1), true).max()).toThrow(
+      "cannot exclude non Integer end value",
+    );
+    expect(new Range("a", "d", true).max()).toBe("c");
+    expect(() => new Range(1.5, 3).toA()).toThrow("can't iterate from Float");
+    expect(new Range<unknown>(1, new Rational(3, 1)).toA()).toEqual([1, 2, 3]);
   });
 
   it("JSON.generate raises NestingError for 101 nested arrays", () => {
@@ -250,5 +258,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(() => JSON.prettyGenerate(a)).toThrow(JSON.NestingError);
     expect(new JSON.NestingError("x")).toBeInstanceOf(JSON.ParserError);
     expect(() => JSON.parse("not json")).toThrow(JSON.ParserError);
+    expect(() => JSON.parse("[".repeat(101) + "]".repeat(101))).toThrow(
+      new JSON.NestingError("nesting of 101 is too deep"),
+    );
   });
 });
