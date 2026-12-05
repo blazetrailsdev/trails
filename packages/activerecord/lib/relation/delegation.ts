@@ -85,7 +85,7 @@ export class DelegateCache {
     }
   }
 
-  static generateRelationMethod(this: typeof Base, _method: string): void {
+  static generateRelationMethod(this: typeof Base, method: string): void {
     this.generatedRelationMethods();
   }
 

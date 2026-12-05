@@ -404,30 +404,6 @@ export function undefineAttributeMethods(this: AttributeMethodsHost): void {
   });
 }
 
-function isOwnedByGeneratedAttributeMethods(klass: any, name: string): boolean {
-  return instanceMethodOwner(klass, name) instanceof GeneratedAttributeMethods;
-}
-
-function instanceMethodOwner(klass: any, name: string): unknown {
-  for (let proto = klass.prototype; proto; proto = Object.getPrototypeOf(proto)) {
-    const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-    if (!descriptor) continue;
-    if ("value" in descriptor && descriptor.value === undefined) return undefined;
-    for (let c = klass; typeof c === "function"; c = Object.getPrototypeOf(c)) {
-      const mod = Object.hasOwn(c, "_generatedAttributeMethods")
-        ? c._generatedAttributeMethods
-        : undefined;
-      const entry =
-        mod instanceof GeneratedAttributeMethods
-          ? Object.getOwnPropertyDescriptor(mod, name)
-          : undefined;
-      if (entry && (entry.get ?? entry.value) === (descriptor.get ?? descriptor.value)) return mod;
-    }
-    return proto;
-  }
-  return undefined;
-}
-
 export function isInstanceMethodAlreadyImplemented(
   this: AttributeMethodsHost &
     ThisParameterType<typeof AMAttributeMethods.ClassMethods.isInstanceMethodAlreadyImplemented>,
@@ -448,7 +424,10 @@ export function isInstanceMethodAlreadyImplemented(
   } else {
     const defined =
       isMethodDefinedWithin.call(this, methodName, superclass, ActiveRecord.Base) &&
-      !isOwnedByGeneratedAttributeMethods(superclass, methodName);
+      !(
+        rbModInstanceMethod(superclass as { prototype: object }, methodName).owner instanceof
+        GeneratedAttributeMethods
+      );
     return (
       defined ||
       AMAttributeMethods.ClassMethods.isInstanceMethodAlreadyImplemented.call(this, methodName)
@@ -468,7 +447,7 @@ export function isMethodDefinedWithin(
 ): boolean {
   if (rbModMethodDefined(klass, name)) {
     if (rbModMethodDefined(superklass, name)) {
-      return instanceMethodOwner(klass, name) !== instanceMethodOwner(superklass, name);
+      return rbModInstanceMethod(klass, name).owner !== rbModInstanceMethod(superklass, name).owner;
     } else {
       return true;
     }

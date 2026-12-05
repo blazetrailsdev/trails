@@ -3411,6 +3411,25 @@ describe("include() of a reopenable module", () => {
     expect(rbModInstanceMethod(Klass, "wave").owner).toBe(mod);
   });
 
+  it("answers a writer held as an accessor's set half, owned by the module that wrote it", () => {
+    const mod = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "t",
+      set(this: Klass, v: unknown) {
+        this.written = v;
+      },
+    });
+    const writer = rbModInstanceMethod(Klass, "title=");
+    expect(writer.owner).toBe(mod);
+    const k = new Klass();
+    writer.bindCall(k, "x");
+    expect(k.written).toBe("x");
+  });
+
   it("seats an earlier-included module's copy as the super of a later one's", () => {
     const b = reopened();
     const a = reopened();
