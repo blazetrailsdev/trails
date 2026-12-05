@@ -20,14 +20,14 @@ export class BotsController extends ApplicationController {
   }
 
   async create(): Promise<void> {
-    await User.createBotBang(this.botParams() as never);
+    await User.createBotBang(this.botParams());
     await this.redirectTo(this.accountBotsUrl());
   }
 
   async edit(): Promise<void> {}
 
   async update(): Promise<void> {
-    await this.bot.updateBotBang(this.botParams() as never);
+    await this.bot.updateBotBang(this.botParams());
     await this.redirectTo(this.accountBotsUrl());
   }
 

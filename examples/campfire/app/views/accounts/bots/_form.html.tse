@@ -8,6 +8,7 @@
   </div>
 
   <div class="avatar input--file txt-xx-large" style="--avatar-size: var(--btn-size);">
+    <% await bot.avatar.load(); %>
     <%= imageTag(bot.avatar.isAttached() ? bot.avatar : "default-bot-avatar.svg", { alt: "Bot avatar", size: 48, data: { uploadPreviewTarget: "image" } }) %>
   </div>
 </label>

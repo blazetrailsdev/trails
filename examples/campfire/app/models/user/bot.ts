@@ -1,5 +1,7 @@
 import { defineModule, included, isPresent, extend } from "@blazetrails/activesupport";
 import { SecureRandom } from "@blazetrails/ruby-compat";
+import { ActionController, type Parameters } from "@blazetrails/actionpack";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import type { Base } from "@blazetrails/activerecord";
 import type { Message } from "../message.ts";
 import type { User } from "../user.ts";
@@ -10,13 +12,25 @@ type UserClass = typeof Base & {
   generateBotToken(): string;
 };
 
+type Attributes = Parameters | Record<string, unknown>;
+
+function deleteAttribute(attributes: Attributes, key: string): unknown {
+  return attributes instanceof ActionController.Parameters
+    ? attributes.delete(key)
+    : hashDelete(attributes, key);
+}
+
 export const ClassMethods = {
-  async createBotBang(this: UserClass, attributes: Record<string, unknown>): Promise<User> {
+  async createBotBang(this: UserClass, attributes: Attributes): Promise<User> {
     const botToken = this.generateBotToken();
-    const { webhook_url: webhookUrl, ...rest } = attributes;
+    const webhookUrl = deleteAttribute(attributes, "webhook_url");
 
     const { User } = await import("../user.ts");
-    const user = (await User.createBang({ ...rest, bot_token: botToken, role: "bot" })) as User;
+    const user = (await User.createBang({
+      ...(attributes instanceof ActionController.Parameters ? attributes.toHash() : attributes),
+      bot_token: botToken,
+      role: "bot",
+    })) as User;
     if (webhookUrl) await user.createWebhookBang({ url: webhookUrl });
     return user;
   },
@@ -48,11 +62,12 @@ export const Bot = defineModule(
       extend(base, ClassMethods);
     },
 
-    async updateBotBang(this: User, attributes: Record<string, unknown>): Promise<void> {
+    async updateBotBang(this: User, attributes: Attributes): Promise<void> {
       await this.transaction(async () => {
-        const { webhook_url: webhookUrl, ...rest } = attributes;
-        await this.updateWebhookUrlBang(webhookUrl as string | null | undefined);
-        await this.updateBang(rest);
+        await this.updateWebhookUrlBang(
+          deleteAttribute(attributes, "webhook_url") as string | null | undefined,
+        );
+        await this.updateBang(attributes);
       });
     },
 
