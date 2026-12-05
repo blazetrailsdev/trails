@@ -57,3 +57,6 @@ export class TimezoneProxy extends Timezone {
     return this._realTimezone;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneProxy, null, "TZInfo::TimezoneProxy"]]);

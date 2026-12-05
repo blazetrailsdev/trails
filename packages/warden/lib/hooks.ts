@@ -252,3 +252,6 @@ export const Hooks = {
 };
 
 Warden.Hooks = Hooks;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Hooks, null, "Warden::Hooks"]]);

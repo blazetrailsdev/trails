@@ -97,3 +97,9 @@ export class Country implements Comparable {
     return Country.get(data.valueOf());
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Country, null, "TZInfo::Country"],
+  [() => InvalidCountryCode, null, "TZInfo::InvalidCountryCode"],
+]);

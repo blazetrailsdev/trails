@@ -666,3 +666,12 @@ export class Timezone {
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => AmbiguousTime, null, "TZInfo::AmbiguousTime"],
+  [() => InvalidTimezoneIdentifier, null, "TZInfo::InvalidTimezoneIdentifier"],
+  [() => PeriodNotFound, null, "TZInfo::PeriodNotFound"],
+  [() => Timezone, null, "TZInfo::Timezone"],
+  [() => UnknownTimezone, null, "TZInfo::UnknownTimezone"],
+]);

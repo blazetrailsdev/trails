@@ -184,3 +184,6 @@ export class Manager {
 extend(Manager, Hooks);
 
 Warden.Manager = Manager;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Manager, null, "Warden::Manager"]]);

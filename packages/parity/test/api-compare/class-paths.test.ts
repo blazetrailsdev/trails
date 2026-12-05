@@ -6,6 +6,7 @@ import {
   constantResidue,
   isReceipted,
   renderSeatBlock,
+  seatedRows,
   splitKey,
   unreceiptedExclusions,
   walkedClassPaths,
@@ -240,6 +241,49 @@ describe("seat blocks", () => {
       const stale: string[] = [];
       await writeSeatBlocks(dir, [], true, stale);
       expect(stale).toHaveLength(1);
+    } finally {
+      await fs.rm(dir, { recursive: true });
+    }
+  });
+
+  it("moves a zero-import module's row to its namespace importer", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "seat-rows-"));
+    await fs.mkdir(path.join(dir, "deps"));
+    await fs.writeFile(path.join(dir, "deps/autoload.ts"), "export const Autoload = {};\n");
+    await fs.writeFile(
+      path.join(dir, "deps.ts"),
+      'import * as AutoloadMod from "./deps/autoload.js";\n',
+    );
+    try {
+      const rows = await seatedRows(
+        dir,
+        [{ file: "deps/autoload.ts", tsName: "Autoload", fqn: "A::Autoload" }],
+        ["deps/autoload.ts"],
+      );
+      expect(rows).toEqual([
+        {
+          file: "deps.ts",
+          tsName: "AutoloadMod.Autoload",
+          fqn: "A::Autoload",
+          from: "deps/autoload.ts",
+        },
+      ]);
+    } finally {
+      await fs.rm(dir, { recursive: true });
+    }
+  });
+
+  it("raises on a zero-import module with no namespace importer", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "seat-rows-"));
+    await fs.writeFile(path.join(dir, "autoload.ts"), "export const Autoload = {};\n");
+    try {
+      await expect(
+        seatedRows(
+          dir,
+          [{ file: "autoload.ts", tsName: "Autoload", fqn: "A::Autoload" }],
+          ["autoload.ts"],
+        ),
+      ).rejects.toThrow(/has no namespace importer to seat it/);
     } finally {
       await fs.rm(dir, { recursive: true });
     }

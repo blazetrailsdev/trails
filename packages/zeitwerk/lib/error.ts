@@ -16,3 +16,11 @@ export class SetupRequired extends Error {
     super("please, finish your configuration and call Zeitwerk::Loader#setup once all is ready");
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Error, null, "Zeitwerk::Error"],
+  [() => NameError, null, "Zeitwerk::NameError"],
+  [() => ReloadingDisabledError, null, "Zeitwerk::ReloadingDisabledError"],
+  [() => SetupRequired, null, "Zeitwerk::SetupRequired"],
+]);

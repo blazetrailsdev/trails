@@ -104,3 +104,6 @@ export const Encryption = {
 };
 
 WebPushSeat.Encryption = Encryption;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Encryption, null, "WebPush::Encryption"]]);

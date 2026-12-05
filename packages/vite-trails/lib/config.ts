@@ -25,3 +25,6 @@ export const Config = {
 ViteTrails.Config = Config;
 
 prepend({ prototype: ViteAssetsConfig }, Config);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Config, null, "ViteTrails::Config"]]);

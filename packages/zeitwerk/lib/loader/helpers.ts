@@ -172,3 +172,6 @@ Possible ways to address this:
     return cname;
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Helpers, null, "Zeitwerk::Loader::Helpers"]]);

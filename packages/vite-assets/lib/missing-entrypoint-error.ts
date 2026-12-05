@@ -72,3 +72,6 @@ Errors:
   - "autoBuild" is set to \`false\` in your config/vite.json for this environment.
 `;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => MissingEntrypointError, null, "ViteAssets::MissingEntrypointError"]]);

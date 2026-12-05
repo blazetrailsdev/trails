@@ -3,7 +3,6 @@ import { Request, type RequestOptions, type VapidOptions } from "./request.js";
 import { VapidKey } from "./vapid-key.js";
 import { VERSION } from "./version.js";
 import { WebPush as WebPushSeat } from "./namespaces.js";
-import "./constants.generated.js";
 
 export interface PayloadSendOptions extends RequestOptions {
   message?: string | null;

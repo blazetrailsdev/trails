@@ -60,3 +60,6 @@ export class SessionSerializer {
 }
 
 Warden.SessionSerializer = SessionSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => SessionSerializer, null, "Warden::SessionSerializer"]]);

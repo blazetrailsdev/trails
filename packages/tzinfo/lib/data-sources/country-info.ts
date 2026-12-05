@@ -22,3 +22,6 @@ export class CountryInfo {
     return `#<${rbModName(this.constructor)}: ${this.code}>`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CountryInfo, null, "TZInfo::DataSources::CountryInfo"]]);

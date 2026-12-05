@@ -38,3 +38,6 @@ export const WardenHelpers = {
   },
 };
 Warden.Test.WardenHelpers = WardenHelpers;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => WardenHelpers, null, "Warden::Test::WardenHelpers"]]);

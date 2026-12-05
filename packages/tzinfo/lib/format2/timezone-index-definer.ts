@@ -23,3 +23,6 @@ export class TimezoneIndexDefiner {
     this.linkedTimezones.push(this.stringDeduper.dedupe(identifier));
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneIndexDefiner, null, "TZInfo::Format2::TimezoneIndexDefiner"]]);

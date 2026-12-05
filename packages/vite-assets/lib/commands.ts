@@ -184,3 +184,6 @@ Make sure \`bundle exec vite install\` has run successfully before running depen
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Commands, null, "ViteAssets::Commands"]]);

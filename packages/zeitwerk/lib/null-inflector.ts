@@ -3,3 +3,6 @@ export class NullInflector {
     return basename;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => NullInflector, null, "Zeitwerk::NullInflector"]]);
