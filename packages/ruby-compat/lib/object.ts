@@ -1318,7 +1318,6 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
       if (!undefs) UNDEF_METHOD_NAMES.set(klass, (undefs = new Set()));
       undefs.add(name);
       rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
-      if (inherited.size === 0) continue;
       for (const proto of _reopenableIncluders(klass)) {
         const own = Object.getOwnPropertyDescriptor(proto, name);
         if (own && inherited.has(own.value ?? own.get)) {
@@ -1327,10 +1326,12 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
             writable: true,
             configurable: true,
           });
-          let protoUndefs = UNDEF_METHOD_NAMES.get(proto);
-          if (!protoUndefs) UNDEF_METHOD_NAMES.set(proto, (protoUndefs = new Set()));
-          protoUndefs.add(name);
         }
+        const entry = Object.getOwnPropertyDescriptor(proto, name);
+        if (!entry || !("value" in entry) || entry.value !== undefined) continue;
+        let protoUndefs = UNDEF_METHOD_NAMES.get(proto);
+        if (!protoUndefs) UNDEF_METHOD_NAMES.set(proto, (protoUndefs = new Set()));
+        protoUndefs.add(name);
       }
     }
     return klass;

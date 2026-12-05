@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { reopenable } from "../lib/include.js";
 import {
   NameError,
   NoMethodError,
@@ -11,6 +12,20 @@ import {
 } from "../lib/index.js";
 
 describe("rbModUndefMethod", () => {
+  it("raises on a reopenable module's undef written through to an includer", () => {
+    class Parent {
+      b(): string {
+        return "parent";
+      }
+    }
+    const Mod: Record<PropertyKey, unknown> = { b: () => "mod" };
+    Object.defineProperty(Mod, reopenable, { value: true });
+    class Sub extends Parent {}
+    include(Sub, Mod);
+    rbModUndefMethod(Mod, "b");
+    expect(() => rbFSend(new Sub(), "b")).toThrow(NoMethodError);
+  });
+
   it("records a plain module's undef per name, not for its whole table", () => {
     class Parent {
       a(): string {
