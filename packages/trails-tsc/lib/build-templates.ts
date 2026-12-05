@@ -1,12 +1,24 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
-import { compileJs, decodeLineMappings, generateSourceMap } from "@blazetrails/tse-compiler";
+import {
+  BLOCK_MARK,
+  compileJs,
+  decodeLineMappings,
+  generateSourceMap,
+} from "@blazetrails/tse-compiler";
 import ts from "typescript-5";
 import { chainLineMappings } from "./build-views.js";
 import { freeIdentifiers, tseLookupTransformer } from "./plugins/tse.js";
 
-const IMPORTED = new Set(["StringIO", "rbObjAsString", "NameError", "rbObjClassname", "TopLevel"]);
+const IMPORTED = new Set([
+  "StringIO",
+  "rbObjAsString",
+  "NameError",
+  "rbObjClassname",
+  "TopLevel",
+  BLOCK_MARK,
+]);
 
 /** @noRailsEquivalent PERMANENT */
 export async function buildTemplates(paths: readonly string[]): Promise<string[]> {
@@ -61,7 +73,7 @@ function compileTemplate(source: string, base: string): string {
   const body = compiled.code;
   const { outputText, sourceMapText } = ts.transpileModule(
     [
-      'import { StringIO, rbObjAsString, NameError, rbObjClassname, TopLevel } from "@blazetrails/ruby-compat";',
+      `import { StringIO, rbObjAsString, NameError, rbObjClassname, TopLevel, block as ${BLOCK_MARK} } from "@blazetrails/ruby-compat";`,
       body.replace(/^export default (?:async )?function render\(/mu, "async function render("),
       "export default async function () {",
       "  this.outputBuffer = new StringIO();",

@@ -74,9 +74,6 @@ function markedBlock(value: string): string {
 export const BLOCK_MARK = "_tseBlock";
 
 /** @noRailsEquivalent PERMANENT */
-export const BLOCK_MARK_SYMBOL = 'Symbol.for("@blazetrails/ruby-compat:block")';
-
-/** @noRailsEquivalent PERMANENT */
 export function unmarkBlocks(snippet: string, column: number): [string, number] {
   const mark = `${BLOCK_MARK}(`;
   let unmarked = "";
@@ -89,8 +86,6 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   }
   return [unmarked + snippet.slice(from), shifted];
 }
-
-const BLOCK_MARK_DEFINITION = `const ${BLOCK_MARK} = (fn) => Object.assign(fn, { [${BLOCK_MARK_SYMBOL}]: true });`;
 
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
@@ -347,7 +342,6 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
 
   push(`export default ${options.async ? "async " : ""}function render(context, locals) {`);
   push(`const _ob = ${bufvar};`);
-  if (ast.nodes.some((node) => node.kind === "blockExpr")) push(BLOCK_MARK_DEFINITION);
   if (options.preamble) push(options.preamble);
   for (const { node, bufRef, awaits, suffix } of emitSteps(ast.nodes, bufvar, options.async)) {
     if (node.kind === "blockExpr") {

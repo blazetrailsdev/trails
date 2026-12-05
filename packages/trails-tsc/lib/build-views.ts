@@ -476,7 +476,8 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
       ? null
       : shim.typesAnnotation.replace(
           /import\("(\.{1,2}\/[^"]+)"\)/gu,
-          (_whole, target: string) => `import("${path.resolve(sourceDir, target)}")`,
+          (_whole, target: string) =>
+            `import("${path.resolve(sourceDir, target).replace(/\.js$/u, "")}")`,
         );
   const scope: TseScope = {
     view: relocateImports(shim.view.join(" & "), shimDir),
@@ -668,6 +669,7 @@ function bindCheckedTypes(
       const site = ts.isCallExpression(node) ? renderSite(node, inController) : undefined;
       const targets: ViewShim[] = [];
       const bound = new Map<string, string>();
+      const boundFor = new Map<ViewShim, Map<string, string>>();
       let untyped = false;
       if (site === "unknown") unknownTarget = true;
       else if (site !== undefined && "assigns" in site) {
@@ -691,7 +693,10 @@ function bindCheckedTypes(
             targets.push(...reached);
             for (const partial of reached) {
               const name = path.basename(partial.rel).replace(/^_/u, "").replace(/\..*$/u, "");
-              bound.set(name, baseText(type));
+              const own = boundFor.get(partial) ?? new Map<string, string>();
+              const prior = own.get(name);
+              own.set(name, prior === undefined ? baseText(type) : `${prior} | ${baseText(type)}`);
+              boundFor.set(partial, own);
             }
           }
         }
@@ -756,7 +761,10 @@ function bindCheckedTypes(
             : [hash]) {
           seen.calls++;
           const passed = new Map(
-            [...bound].map(([name, type]) => [name, { type, optional: false }]),
+            [...(boundFor.get(target) ?? bound)].map(([name, type]) => [
+              name,
+              { type, optional: false },
+            ]),
           );
           if (
             except !== undefined &&

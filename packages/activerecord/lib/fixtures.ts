@@ -133,8 +133,9 @@ export class FixtureSet {
   static identify(label: string): number;
   static identify(label: string, columnType: string): number | string;
   static identify(label: string, columnType: string = ":integer"): number | string {
+    const string = String(label);
     /** @inventedArm startsWith — PERMANENT */
-    const name = String(label).startsWith(":") ? String(label).slice(1) : String(label);
+    const name = string.startsWith(":") ? string.slice(1) : string;
     if (columnType === ":uuid") {
       return uuidV5(OID_NAMESPACE, name);
     } else {

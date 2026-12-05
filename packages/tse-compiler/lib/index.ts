@@ -6,7 +6,6 @@ export {
   ARROW_BLOCK_RE,
   BLOCK_CLOSE_RE,
   BLOCK_MARK,
-  BLOCK_MARK_SYMBOL,
   unmarkBlocks,
   awaitFlowReads,
   FUNCTION_BLOCK_RE,

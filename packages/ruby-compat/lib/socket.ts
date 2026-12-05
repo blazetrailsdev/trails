@@ -8,7 +8,6 @@ import { IOError } from "./io-error.js";
 import { rbInspect, rbObjAsString } from "./object.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { getProcessAdapter } from "./process-adapter.js";
-import { IPAddr } from "./ipaddr.js";
 
 const HIGH_WATER_MARK = 64 * 1024;
 
@@ -485,42 +484,6 @@ export class Addrinfo {
   }
 }
 
-function inetAtonExact(text: string): string | null {
-  const parts = text.split(".");
-  if (parts.length < 1 || parts.length > 4) return null;
-  const values: number[] = [];
-  for (const part of parts) {
-    let m: RegExpMatchArray | null;
-    let v: number;
-    if ((m = part.match(/^0[xX]([0-9A-Fa-f]*)$/))) v = m[1] === "" ? 0 : parseInt(m[1], 16);
-    else if (/^0[0-7]*$/.test(part)) v = parseInt(part, 8);
-    else if (/^[1-9][0-9]*$/.test(part)) v = parseInt(part, 10);
-    else return null;
-    if (!Number.isFinite(v) || v > 0xffffffff) return null;
-    values.push(v);
-  }
-  const last = values.pop()!;
-  if (values.some((v) => v > 255)) return null;
-  if (last >= 2 ** (8 * (4 - values.length))) return null;
-  let addr = last;
-  values.forEach((v, i) => {
-    addr += v * 2 ** (8 * (3 - i));
-  });
-  return [24, 16, 8, 0].map((shift) => Math.floor(addr / 2 ** shift) % 256).join(".");
-}
-
-function inetPton6(text: string): string | null {
-  if (!text.includes(":") || /[^0-9A-Fa-f:.%]/.test(text.replace(/%.*$/, ""))) return null;
-  const [addr, zone] = text.split("%", 2);
-  try {
-    const ip = new IPAddr(addr);
-    if (!ip.isIpv6()) return null;
-    return zone === undefined ? ip.toString() : `${ip.toString()}%${zone}`;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * @noRailsEquivalent PERMANENT — Ruby core `Socket`
  * (`vendor/ruby/v3.3.11/ext/socket/socket.c:1983`).
@@ -528,49 +491,6 @@ function inetPton6(text: string): string | null {
 export class Socket extends BasicSocket {
   /** @noRailsEquivalent PERMANENT */
   static ResolutionError = ResolutionError;
-
-  /** @noRailsEquivalent PERMANENT */
-  static readonly AF_UNSPEC = 0;
-  /** @noRailsEquivalent PERMANENT */
-  static readonly AF_INET = 2;
-  /** @noRailsEquivalent PERMANENT */
-  static readonly AF_INET6 = 10;
-  /** @noRailsEquivalent PERMANENT */
-  static readonly SOCK_STREAM = 1;
-  /** @noRailsEquivalent PERMANENT */
-  static readonly AI_NUMERICHOST = 4;
-
-  /**
-   * `Socket.getaddrinfo` (`vendor/ruby/v3.3.11/ext/socket/socket.c:1213`), the
-   * `AI_NUMERICHOST` arm only: getaddrinfo(3) parses the host with glibc's
-   * `__inet_aton_exact` and `inet_pton(AF_INET6)` and never queries DNS, so it
-   * is answered synchronously here. Any other flag needs the resolver.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
-  static getaddrinfo(
-    host: string,
-    service: number | string | null = null,
-    family: number = Socket.AF_UNSPEC,
-    socktype: number = 0,
-    protocol: number = 0,
-    flags: number = 0,
-  ): [string, number, string, string, number, number, number][] {
-    if ((flags & Socket.AI_NUMERICHOST) === 0) {
-      throw new NotImplementedError("Socket.getaddrinfo needs AI_NUMERICHOST");
-    }
-    const port = service == null ? 0 : Number(service);
-    const proto = protocol || (socktype === Socket.SOCK_STREAM ? 6 : 0);
-    if (family !== Socket.AF_INET6) {
-      const v4 = inetAtonExact(host);
-      if (v4 !== null) return [["AF_INET", port, v4, v4, Socket.AF_INET, socktype, proto]];
-    }
-    if (family !== Socket.AF_INET) {
-      const v6 = inetPton6(host);
-      if (v6 !== null) return [["AF_INET6", port, v6, v6, Socket.AF_INET6, socktype, proto]];
-    }
-    throw new ResolutionError("getaddrinfo: Name or service not known");
-  }
 
   /**
    * @noRailsEquivalent PERMANENT — Ruby core `Socket.gethostname`

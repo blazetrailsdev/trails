@@ -139,7 +139,7 @@ export function rbSeatSuper(
 
 const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
 
-const displacedIncluded = new WeakMap<object, object>();
+const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedIncluded");
 
 /**
  * Symbol key marking a module reopenable: code is ported to define into it
@@ -259,10 +259,14 @@ export function rbModDefineMethod(
   };
   if (!isPlainModule) {
     const included = (table as Record<symbol, Set<string | symbol> | undefined>)[INCLUDED_KEYS];
-    let displaced = displacedIncluded.get(table);
+    let displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
+      ? (table as Record<symbol, object>)[DISPLACED_INCLUDED]
+      : undefined;
     if (Object.hasOwn(table, INCLUDED_KEYS) && included!.has(mid)) {
-      if (displaced === undefined)
-        displacedIncluded.set(table, (displaced = Object.create(null) as object));
+      if (displaced === undefined) {
+        displaced = Object.create(null) as object;
+        Object.defineProperty(table, DISPLACED_INCLUDED, { value: displaced });
+      }
       Object.defineProperty(displaced, mid, previous!);
       included!.delete(mid);
     }
