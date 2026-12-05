@@ -64,7 +64,10 @@ function tagText(decl: ts.Declaration): string | undefined {
  * has none.
  */
 export function exportedForms(): Map<string, NativeForm | string | typeof ORPHANED> {
-  const program = ts.createProgram([INDEX], { allowJs: false, noEmit: true });
+  const program = ts.createProgram(
+    [INDEX, ...ts.sys.readDirectory(LIB, [".ts"]).filter((f) => !f.endsWith(".test.ts"))],
+    { allowJs: false, noEmit: true },
+  );
   const checker = program.getTypeChecker();
   const sf = program.getSourceFile(INDEX)!;
   const forms = new Map<string, NativeForm | string | typeof ORPHANED>();
