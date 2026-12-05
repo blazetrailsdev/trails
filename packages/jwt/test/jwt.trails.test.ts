@@ -19,13 +19,16 @@ describe("JWT.encode ES256", () => {
       },
     );
     const [header, payload, signature] = token.split(".");
-    expect(JSON.parse(Base64.urlDecode(header))).toEqual({ typ: "JWT", alg: "ES256" });
-    expect(JSON.parse(Base64.urlDecode(payload))).toEqual({
+    expect(JSON.parse(new TextDecoder().decode(Base64.urlDecode(header)))).toEqual({
+      typ: "JWT",
+      alg: "ES256",
+    });
+    expect(JSON.parse(new TextDecoder().decode(Base64.urlDecode(payload)))).toEqual({
       aud: "https://push.example",
       exp: 1,
       sub: "mailto:a@b",
     });
-    const raw = Uint8Array.from(Base64.urlDecode(signature), (c) => c.charCodeAt(0));
+    const raw = Base64.urlDecode(signature);
     expect(raw).toHaveLength(64);
     expect(
       new Ecdsa("ES256", "sha256").verify({

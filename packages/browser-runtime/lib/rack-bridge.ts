@@ -1,3 +1,4 @@
+import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import type { RackBody, RackEnv, RackResponse } from "@blazetrails/rack";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
@@ -44,7 +45,8 @@ export async function rackResult(
   const [status, headers, body] = response;
   try {
     const pairs: [string, string][] = [];
-    for (const [name, value] of Object.entries(headers)) {
+    for (const name of keys(headers)) {
+      const value = hashAref(headers, name);
       for (const v of [value].flat()) {
         if (v != null) for (const line of String(v).split("\n")) pairs.push([name, line]);
       }

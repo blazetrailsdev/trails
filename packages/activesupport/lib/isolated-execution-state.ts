@@ -4,6 +4,7 @@ import {
   type AsyncContext,
   type AsyncContextAdapter,
 } from "@blazetrails/ruby-compat/async-context-adapter";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -175,12 +176,15 @@ export const IsolatedExecutionState = {
   },
   shareWith(
     other: Thread | Fiber,
-    { except = [] }: { except?: IsolatedKey | IsolatedKey[] } = {},
+    { except = [] }: { except?: IsolatedKey | IsolatedKey[] | null } = {},
   ): void {
     const state = rbObjDup(other.activeSupportExecutionState());
-    (Array.isArray(except) ? except : [except]).forEach((key) => state?.delete(key));
+    (rbFArray(except) as IsolatedKey[]).forEach((key) => state?.delete(key));
     IsolatedExecutionState.context().setActiveSupportExecutionState(state);
   },
 };
 
 IsolatedExecutionState.isolationLevel = "thread";
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => IsolatedExecutionState, null, "ActiveSupport::IsolatedExecutionState"]]);

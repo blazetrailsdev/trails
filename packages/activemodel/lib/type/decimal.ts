@@ -17,7 +17,7 @@ const BIGDECIMAL_PRECISION = 18;
 export interface DecimalType extends Omit<Numeric, "cast" | "serialize" | "serializeCastValue"> {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export class DecimalType extends ValueType<BigDecimal> {
+export class DecimalType extends ValueType<BigDecimal | number> {
   type(): string {
     return "decimal";
   }
@@ -28,7 +28,7 @@ export class DecimalType extends ValueType<BigDecimal> {
   }
 
   /** @internal */
-  protected castValue(value: unknown): BigDecimal | null {
+  protected castValue(value: unknown): BigDecimal | number | null {
     let castedValue: BigDecimal;
     if (rbFloatTypeP(value)) {
       castedValue = this.convertFloatToBigDecimal(value);
@@ -75,7 +75,7 @@ export class DecimalType extends ValueType<BigDecimal> {
 
   /** @internal */
   protected applyScale(value: number): number;
-  protected applyScale(value: BigDecimal): BigDecimal;
+  protected applyScale(value: BigDecimal): BigDecimal | number;
   protected applyScale(value: BigDecimal | number): BigDecimal | number {
     if (this.scale != null) {
       return round(value, this.scale);

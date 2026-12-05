@@ -125,7 +125,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
+import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 import {
@@ -144,7 +144,9 @@ import {
   type StaleTag,
 } from "./call-mismatch-baseline.js";
 import {
-  listJsonFiles,
+  listRegisterFiles,
+  packageRegisterDirs,
+  registerDirFor,
   pruneEmptyDirs,
   reportEmptyBaselines,
   reportNonCanonicalBaselines,
@@ -191,12 +193,14 @@ import {
 import type { ApiManifest, ClassInfo, MethodInfo } from "@blazetrails/parity/types";
 
 // The baseline is a directory of per-source-file JSON arrays (see header),
-// not a single file. Each entry lives at <BASELINE_DIR>/<package>/<tsFile
+// not a single file. Each entry lives at packages/<pkg>/parity/call-mismatches-exclude/<package>/<tsFile
 // with .ts→.json>.
 /** Exported so the call-ARGUMENT gate reads the SAME tree (RFC 0095). */
-export const BASELINE_DIR = path.join(SCRIPT_DIR, "call-mismatches-exclude");
+export const BASELINE_DIRS: readonly string[] = packageRegisterDirs("call-mismatches-exclude");
+/** How a message names the baseline tree. */
+export const BASELINE_LABEL = "packages/<pkg>/parity/call-mismatches-exclude";
 
-// Relative baseline path (under BASELINE_DIR) for an entry, mirroring its
+// Relative baseline path (under BASELINE_DIRS) for an entry, mirroring its
 // source tree: <package>/<tsFile with .ts→.json>. Every artifact tsFile ends in
 // `.ts`; guard anyway, because a path that kept a non-`.json` extension would be
 // written but then skipped by the `.json` glob on reload — a silent round-trip
@@ -218,7 +222,9 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 // Committed high-water marks for the unreviewed-reason counter (RFC 0083),
 // sharded per source file exactly like the baseline above so the two trees
 // share one merge-conflict boundary; see unreviewed-ratchet.ts.
-export const MARK_DIR = path.join(SCRIPT_DIR, "call-mismatches-unreviewed");
+export const MARK_DIRS: readonly string[] = packageRegisterDirs("call-mismatches-unreviewed");
+/** How a message names the unreviewed-mark tree. */
+export const MARK_LABEL = "packages/<pkg>/parity/call-mismatches-unreviewed";
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
 
@@ -231,10 +237,14 @@ async function readJson<T>(file: string): Promise<T> {
 // Concatenate every per-file baseline array under `dir` into one merged,
 // deterministically-sorted list. Duplicate-key and partial-scope guards then
 // run across the merged set exactly as they did against the monolith.
-export async function loadSplitBaseline(dir: string): Promise<ExcludeEntry[]> {
-  const files = (await listJsonFiles(dir)).sort();
+export async function loadSplitBaseline(
+  dirs: readonly string[],
+  root: string = ROOT_DIR,
+): Promise<ExcludeEntry[]> {
   const merged: ExcludeEntry[] = [];
-  for (const f of files) merged.push(...(await readJson<ExcludeEntry[]>(f)));
+  for (const { file } of await listRegisterFiles(dirs, root)) {
+    merged.push(...(await readJson<ExcludeEntry[]>(file)));
+  }
   return sortKeys(merged);
 }
 
@@ -243,7 +253,7 @@ export async function loadSplitBaseline(dir: string): Promise<ExcludeEntry[]> {
  *  stale here; RFC 0084's debt metric is exactly what this filter keeps.
  *  @internal */
 export async function loadBaseline(): Promise<ExcludeEntry[]> {
-  return rowsOfKind(await loadSplitBaseline(BASELINE_DIR), "calls");
+  return rowsOfKind(await loadSplitBaseline(BASELINE_DIRS), "calls");
 }
 
 /** The other dimensions' rows, which a reseed must write back untouched:
@@ -251,7 +261,7 @@ export async function loadBaseline(): Promise<ExcludeEntry[]> {
  *  them the first call-set reseed would delete every call-argument (RFC 0095)
  *  and ruby-compat (RFC 0129) row. */
 export async function loadForeignRows(): Promise<ExcludeEntry[]> {
-  const all = await loadSplitBaseline(BASELINE_DIR);
+  const all = await loadSplitBaseline(BASELINE_DIRS);
   return [...rowsOfKind(all, "args"), ...rowsOfKind(all, "rubyCompat")];
 }
 
@@ -261,25 +271,29 @@ export async function loadForeignRows(): Promise<ExcludeEntry[]> {
 // file whose entries all converged to zero (never leaving a `[]`), then prunes
 // parent directories emptied by those deletions. A post-reseed git diff
 // therefore reflects only real baseline changes.
-export async function writeSplitBaseline(entries: ExcludeEntry[], dir: string): Promise<void> {
+export async function writeSplitBaseline(
+  entries: ExcludeEntry[],
+  dirs: readonly string[],
+  root: string = ROOT_DIR,
+): Promise<void> {
   const byFile = new Map<string, ExcludeEntry[]>();
   for (const e of entries) {
     const rel = relPathFor(e);
     (byFile.get(rel) ?? byFile.set(rel, []).get(rel)!).push(e);
   }
 
-  const existing = new Set((await listJsonFiles(dir)).map((f) => path.relative(dir, f)));
+  const existing = new Set((await listRegisterFiles(dirs, root)).map((f) => f.file));
 
   for (const [rel, arr] of byFile) {
-    const dest = path.join(dir, rel);
+    const dest = path.join(registerDirFor(rel, dirs, root), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline([...arr].sort(compareShardKeys)));
-    existing.delete(rel);
+    existing.delete(dest);
   }
 
   // Whatever remains in `existing` no longer has any entries — delete it.
-  for (const rel of existing) await fs.rm(path.join(dir, rel));
-  await pruneEmptyDirs(dir);
+  for (const file of existing) await fs.rm(file);
+  for (const dir of dirs) await pruneEmptyDirs(dir);
 }
 
 async function loadArtifact(): Promise<Artifact> {
@@ -682,7 +696,7 @@ async function readJsonIfPresent<T>(file: string): Promise<T | undefined> {
  * is not a shard and is dropped.
  */
 export function shardsFromDiffPaths(paths: readonly string[]): Set<string> {
-  const roots = [BASELINE_DIR, MARK_DIR].map((d) => `${path.relative(ROOT_DIR, d)}/`);
+  const roots = [...BASELINE_DIRS, ...MARK_DIRS].map((d) => `${path.relative(ROOT_DIR, d)}/`);
   const out = new Set<string>();
   for (const p of paths) {
     const root = roots.find((r) => p.startsWith(r));
@@ -783,19 +797,17 @@ export async function gate(
 
   if (write) {
     const next = sortKeys([...reseed(current, baseline, DEFAULT_REASON), ...ledgeredBaseline]);
-    await writeSplitBaseline([...next, ...(await loadForeignRows())], BASELINE_DIR);
-    console.log(
-      `Wrote ${path.relative(ROOT_DIR, BASELINE_DIR)}/: ${next.length} baselined call mismatches`,
-    );
+    await writeSplitBaseline([...next, ...(await loadForeignRows())], BASELINE_DIRS);
+    console.log(`Wrote ${BASELINE_LABEL}/: ${next.length} baselined call mismatches`);
 
     const count = unreviewedCount(next);
     const newly = sortKeys(newlySeeded(next, allBaseline, DEFAULT_REASON));
     // Rows this reseed just seeded are held out of their own file's mark, so a
     // reseed can never buy unreviewed headroom (see unreviewed-ratchet.ts).
     const counts = unreviewedCounts(next, DEFAULT_REASON, relPathFor);
-    const marks = nextMarks(heldOutCounts(counts, newly, relPathFor), await loadMarks(MARK_DIR));
-    await writeMarks(MARK_DIR, marks);
-    console.log(renderWriteSummary(count, newly, marks, path.relative(ROOT_DIR, MARK_DIR)));
+    const marks = nextMarks(heldOutCounts(counts, newly, relPathFor), await loadMarks(MARK_DIRS));
+    await writeMarks(MARK_DIRS, marks);
+    console.log(renderWriteSummary(count, newly, marks, MARK_LABEL));
     const dropped = renderDroppedReviewed(droppedReviewed(next, allBaseline, DEFAULT_REASON));
     if (dropped) console.log(dropped);
     const seeded = renderDroppedSeeded(
@@ -808,7 +820,10 @@ export async function gate(
 
   // The marks are committed and `--write`-generated like the split baseline
   // files, so they are held to the same canonical form.
-  const files = [...(await listJsonFiles(BASELINE_DIR)), ...(await listJsonFiles(MARK_DIR))];
+  const files = [
+    ...(await listRegisterFiles(BASELINE_DIRS)),
+    ...(await listRegisterFiles(MARK_DIRS)),
+  ].map((f) => f.file);
   if (await reportNonCanonicalBaselines(files, "call-mismatches ratchet")) return 1;
   if (await reportEmptyBaselines(files, "call-mismatches ratchet")) return 1;
 
@@ -818,8 +833,8 @@ export async function gate(
 
   const unreviewed = unreviewedCount(allBaseline);
   const counts = unreviewedCounts(allBaseline, DEFAULT_REASON, relPathFor);
-  const marks = await loadMarks(MARK_DIR);
-  const markDir = path.relative(ROOT_DIR, MARK_DIR);
+  const marks = await loadMarks(MARK_DIRS);
+  const markDir = MARK_LABEL;
   // Both arms are PER FILE: a review in one source can no longer pay for a
   // seeded row added in another, and one stale-high shard is enough to fail.
   const excess = excessByPath(counts, marks);
@@ -833,7 +848,7 @@ export async function gate(
         marks,
         auto.map((d) => d.file),
       );
-      await writeMarks(MARK_DIR, next);
+      await writeMarks(MARK_DIRS, next);
       for (const [file, max] of next) marks.set(file, max);
       console.error(renderAutoTightened(auto, markDir));
     }
@@ -859,7 +874,7 @@ export async function gate(
       "A ported TS body omits a call Rails makes (population). Implement the " +
         "call, or — if it is satisfied by a different path — add it (with a " +
         "one-line reason) to its per-source baseline file under\n  " +
-        `${path.relative(ROOT_DIR, BASELINE_DIR)}/  (<package>/<tsFile .ts→.json>).\n`,
+        `${BASELINE_LABEL}/  (<package>/<tsFile .ts→.json>).\n`,
     );
     for (const k of sortKeys(added)) {
       console.error(`  + ${k.package}  ${k.tsFile}  ${k.rubyName}  ${k.call}  (${relPathFor(k)})`);
@@ -888,7 +903,7 @@ async function reportMain(top: number, unreviewedOnly: boolean): Promise<number>
     console.log(
       `call-mismatches: ${unreviewedCount(baseline)} of ${baseline.length} baselined ` +
         `entr(ies) still carry the seeded default reason (unreviewed); per-file high-water ` +
-        `marks total ${totalMark(await loadMarks(MARK_DIR))}.`,
+        `marks total ${totalMark(await loadMarks(MARK_DIRS))}.`,
     );
     return 0;
   }
@@ -911,7 +926,7 @@ async function reportMain(top: number, unreviewedOnly: boolean): Promise<number>
       sortKeys(entries),
       manifest && indexTsMembers(manifest),
       top,
-      totalMark(await loadMarks(MARK_DIR)),
+      totalMark(await loadMarks(MARK_DIRS)),
       artifact?.suppressed ?? [],
     ),
   );
@@ -942,13 +957,13 @@ async function setReasonMain(name: string, dryRun: boolean, force: boolean): Pro
   console.log(renderSetReason(cat, result, dryRun));
   if (dryRun || result.matched.length === 0) return 0;
 
-  await writeSplitBaseline(result.next, BASELINE_DIR);
+  await writeSplitBaseline(result.next, BASELINE_DIRS);
   const counts = unreviewedCounts(result.next, DEFAULT_REASON, relPathFor);
-  const marks = nextMarks(counts, await loadMarks(MARK_DIR));
-  await writeMarks(MARK_DIR, marks);
+  const marks = nextMarks(counts, await loadMarks(MARK_DIRS));
+  await writeMarks(MARK_DIRS, marks);
   console.log(
-    `\nWrote ${path.relative(ROOT_DIR, BASELINE_DIR)}/ and reseeded ` +
-      `${path.relative(ROOT_DIR, MARK_DIR)}/: ${unreviewedCount(result.next)} unreviewed, ` +
+    `\nWrote ${BASELINE_LABEL}/ and reseeded ` +
+      `${MARK_LABEL}/: ${unreviewedCount(result.next)} unreviewed, ` +
       `${marks.size} per-file mark(s) totalling ${totalMark(marks)}.`,
   );
   return 0;
@@ -967,8 +982,8 @@ async function setReasonMain(name: string, dryRun: boolean, force: boolean): Pro
 async function tightenMain(only: string[]): Promise<number> {
   const baseline = await loadBaseline();
   const counts = unreviewedCounts(baseline, DEFAULT_REASON, relPathFor);
-  const marks = await loadMarks(MARK_DIR);
-  const markDir = path.relative(ROOT_DIR, MARK_DIR);
+  const marks = await loadMarks(MARK_DIRS);
+  const markDir = MARK_LABEL;
 
   const unknown = only.filter((f) => !marks.has(f));
   if (unknown.length > 0) {
@@ -983,7 +998,7 @@ async function tightenMain(only: string[]): Promise<number> {
     return 0;
   }
 
-  await writeMarks(MARK_DIR, next);
+  await writeMarks(MARK_DIRS, next);
   console.log(
     `Tightened ${lowered.length} shard(s) under ${markDir}/ ` +
       `(now ${next.size} mark(s) totalling ${totalMark(next)}):\n` +

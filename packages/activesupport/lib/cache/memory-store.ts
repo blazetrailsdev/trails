@@ -253,3 +253,9 @@ export namespace DupCoder {
 }
 
 ActiveSupport.Cache.MemoryStore = MemoryStore;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => MemoryStore, null, "ActiveSupport::Cache::MemoryStore"],
+  [() => DupCoder, null, "ActiveSupport::Cache::MemoryStore::DupCoder"],
+]);

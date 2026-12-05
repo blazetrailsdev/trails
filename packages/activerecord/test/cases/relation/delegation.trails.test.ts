@@ -19,8 +19,8 @@ import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 const defineClassMethod = (model: object, name: string, fn: (...args: never[]) => unknown) =>
   Object.defineProperty(model, name, { value: fn, writable: true, configurable: true });
 
-describe("generated relation methods — per-model prototype carrier", () => {
-  it("installs a generated delegator as a real method on the per-model carrier", () => {
+describe("generated relation methods — answered by the miss path", () => {
+  it("generates no delegator, and a relation answers the class method through its miss", () => {
     defineClassMethod(Post, "somethingGenerated", () => "generated-result");
     Post.generateRelationMethod("somethingGenerated");
 
@@ -28,30 +28,9 @@ describe("generated relation methods — per-model prototype carrier", () => {
       string,
       unknown
     >;
-    expect("somethingGenerated" in carrier).toBe(true);
+    expect(Object.hasOwn(carrier, "somethingGenerated")).toBe(false);
     const rel = Post.all() as unknown as { somethingGenerated: () => string };
     expect(rel.somethingGenerated()).toBe("generated-result");
-  });
-
-  it("keeps the first generated delegator for a name (Rails' method_defined? memo)", () => {
-    defineClassMethod(Post, "memoizedGenerated", () => "first");
-    Post.generateRelationMethod("memoizedGenerated");
-    const carrier = relationClassFor.call(Relation, Post as never).prototype as Record<
-      string,
-      unknown
-    >;
-    const first = carrier.memoizedGenerated;
-    Post.generateRelationMethod("memoizedGenerated");
-
-    expect(carrier.memoizedGenerated).toBe(first);
-  });
-
-  it("resolves the generated method on a constructed relation via prototype lookup", () => {
-    defineClassMethod(Post, "anotherGenerated", () => 42);
-    Post.generateRelationMethod("anotherGenerated");
-    const rel = Post.all() as unknown as { anotherGenerated: () => number };
-    expect(typeof rel.anotherGenerated).toBe("function");
-    expect(rel.anotherGenerated()).toBe(42);
   });
 
   it("reports the base Relation class name (per-model carrier stays anonymous)", () => {
@@ -64,62 +43,25 @@ describe("generated relation methods — per-model prototype carrier", () => {
 
   it("gives distinct models distinct carriers (no cross-model leakage)", () => {
     defineClassMethod(Post, "postOnly", () => "post");
-    Post.generateRelationMethod("postOnly");
     expect(relationClassFor.call(Relation, Post as never)).not.toBe(
       relationClassFor.call(Relation, Comment as never),
     );
-    const commentCarrier = relationClassFor.call(Relation, Comment as never).prototype as Record<
-      string,
-      unknown
-    >;
-    expect("postOnly" in commentCarrier).toBe(false);
+    expect(rbObjRespondTo(Comment.all(), "postOnly")).toBe(false);
   });
 
-  it("never generates an uncacheable method onto the carrier (gate is load-bearing)", () => {
-    expect("target" in CollectionProxy.prototype).toBe(true);
-    const uncacheable = uncacheableMethods();
-    expect(uncacheable.has("target")).toBe(true);
-    const carrier = relationClassFor.call(Relation, Post as never).prototype as Record<
-      string,
-      unknown
-    >;
-    for (const name of uncacheable) {
-      expect(Object.hasOwn(Object.getPrototypeOf(carrier), name)).toBe(false);
-    }
-  });
-});
-
-describe("generated relation methods — remaining delegate-class carriers", () => {
-  const allCarriersFor = (model: never) => [
-    relationClassFor.call(Relation, model),
-    relationClassFor.call(AssociationRelation, model),
-    relationClassFor.call(DisableJoinsAssociationRelation, model),
-    relationClassFor.call(CollectionProxy, model),
-  ];
-
-  it("feeds one generated method to all four per-model carriers (propagation)", () => {
-    const carriers = allCarriersFor(Post as never);
-    defineClassMethod(Post, "sharedAcrossCarriers", () => "shared");
-    Post.generateRelationMethod("sharedAcrossCarriers");
-    const fn = (carriers[0].prototype as Record<string, unknown>).sharedAcrossCarriers;
-    for (const carrier of carriers) {
-      const proto = carrier.prototype as Record<string, unknown>;
-      expect("sharedAcrossCarriers" in proto).toBe(true);
-      expect(proto.sharedAcrossCarriers).toBe(fn);
-    }
-  });
-
-  it("installs already-generated methods when a carrier is created later (includeInto catch-up)", () => {
-    defineClassMethod(Comment, "lateCarrierGenerated", () => "late");
-    Comment.generateRelationMethod("lateCarrierGenerated");
-    for (const carrier of [
-      relationClassFor.call(AssociationRelation, Comment as never),
-      relationClassFor.call(DisableJoinsAssociationRelation, Comment as never),
-      relationClassFor.call(CollectionProxy, Comment as never),
-    ]) {
-      const proto = carrier.prototype as Record<string, unknown>;
-      expect("lateCarrierGenerated" in proto).toBe(true);
-    }
+  it("answers an STI base model's class method on the child's relation, and the child's own first", () => {
+    defineClassMethod(Company, "stiBaseGenerated", () => "base");
+    expect((Firm.all() as unknown as { stiBaseGenerated: () => string }).stiBaseGenerated()).toBe(
+      "base",
+    );
+    defineClassMethod(Firm, "stiOverridden", () => "child");
+    defineClassMethod(Company, "stiOverridden", () => "base");
+    expect((Firm.all() as unknown as { stiOverridden: () => string }).stiOverridden()).toBe(
+      "child",
+    );
+    expect((Company.all() as unknown as { stiOverridden: () => string }).stiOverridden()).toBe(
+      "base",
+    );
   });
 
   it("each carrier reports its base delegate class name (per-model subclass stays anonymous)", () => {
@@ -134,50 +76,9 @@ describe("generated relation methods — remaining delegate-class carriers", () 
     );
   });
 
-  it("inherits an STI base model's generated module onto the child carrier (include_relation_methods recursion)", () => {
-    defineClassMethod(Company, "stiBaseGenerated", () => "base");
-    Company.generateRelationMethod("stiBaseGenerated");
-    const firmCarrier = relationClassFor.call(Relation, Firm as never).prototype as Record<
-      string,
-      unknown
-    >;
-    expect("stiBaseGenerated" in firmCarrier).toBe(true);
-    expect((Firm.all() as unknown as { stiBaseGenerated: () => string }).stiBaseGenerated()).toBe(
-      "base",
-    );
-  });
-
-  it("lets a child model's own generated method win over an inherited one", () => {
-    defineClassMethod(Firm, "stiOverridden", () => "child");
-    defineClassMethod(Company, "stiOverridden", () => "base");
-    Firm.generateRelationMethod("stiOverridden");
-    Company.generateRelationMethod("stiOverridden");
-    expect((Firm.all() as unknown as { stiOverridden: () => string }).stiOverridden()).toBe(
-      "child",
-    );
-    expect((Company.all() as unknown as { stiOverridden: () => string }).stiOverridden()).toBe(
-      "base",
-    );
-  });
-
-  it("gives distinct models distinct carriers per delegate class (no cross-model leakage)", () => {
-    expect(relationClassFor.call(AssociationRelation, Post as never)).not.toBe(
-      relationClassFor.call(AssociationRelation, Comment as never),
-    );
-    expect(relationClassFor.call(CollectionProxy, Post as never)).not.toBe(
-      relationClassFor.call(CollectionProxy, Comment as never),
-    );
-  });
-
-  it("never generates an uncacheable method onto any of the four carriers", () => {
-    const uncacheable = uncacheableMethods();
-    expect(uncacheable.has("target")).toBe(true);
-    for (const carrier of allCarriersFor(Post as never)) {
-      const proto = carrier.prototype as Record<string, unknown>;
-      for (const name of uncacheable) {
-        expect(Object.hasOwn(Object.getPrototypeOf(proto), name)).toBe(false);
-      }
-    }
+  it("keeps uncacheable methods uncacheable", () => {
+    expect("target" in CollectionProxy.prototype).toBe(true);
+    expect(uncacheableMethods().has("target")).toBe(true);
   });
 });
 
@@ -235,7 +136,7 @@ describe("respond_to_missing? — `in` on the dispatch proxies", () => {
 
   it("answers a named scope, a class method and a delegated array method on a Relation", () => {
     const rel = Comment.all();
-    expect("containingTheLetterE" in rel).toBe(true);
+    expect(rbObjRespondTo(rel, "containingTheLetterE")).toBe(true);
     expect(rbObjRespondTo(rel, "whatAreYou")).toBe(true);
     expect("toSentence" in rel).toBe(true);
     expect("partition" in rel).toBe(true);
@@ -246,7 +147,7 @@ describe("respond_to_missing? — `in` on the dispatch proxies", () => {
     const post = await Post.find(1);
     const comments = post.comments as unknown as object;
     expect(comments).toBeInstanceOf(CollectionProxy);
-    expect("containingTheLetterE" in comments).toBe(true);
+    expect(rbObjRespondTo(comments, "containingTheLetterE")).toBe(true);
     expect(rbObjRespondTo(comments, "whatAreYou")).toBe(true);
     expect("toSentence" in comments).toBe(true);
     expect("partition" in comments).toBe(true);

@@ -107,9 +107,7 @@ const setTimeZoneAwareAttributes = (base: typeof Base): void => {
 };
 
 const pushTimestamptzToTimeZoneAwareTypes = (base: typeof Base): void => {
-  if (!base.timeZoneAwareTypes.includes("timestamptz")) {
-    base.timeZoneAwareTypes.push("timestamptz");
-  }
+  base.timeZoneAwareTypes.push("timestamptz");
 };
 
 const setLogSubscriberBacktraceCleaner = (): void => {
@@ -117,7 +115,7 @@ const setLogSubscriberBacktraceCleaner = (): void => {
 };
 
 const onPostgresqlAdapterLoadedPushTimestamptz = (): void => {
-  onLoad("active_record", { runOnce: true }, pushTimestamptzToTimeZoneAwareTypes);
+  onLoad("active_record", pushTimestamptzToTimeZoneAwareTypes);
 };
 
 const installEncryptionExtendedQueries = (): void => {

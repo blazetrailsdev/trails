@@ -107,3 +107,6 @@ export const ExecutionContext = {
     store().clear();
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ExecutionContext, null, "ActiveSupport::ExecutionContext"]]);

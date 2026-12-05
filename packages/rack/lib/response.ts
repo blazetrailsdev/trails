@@ -1,6 +1,6 @@
 import type { RackHeaders } from "./index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Hash, hashDelete, eachPair } from "@blazetrails/ruby-compat/hash";
+import { Hash, eachPair, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbFSend, toS } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
@@ -247,7 +247,7 @@ export class Response {
   }
 
   status: number;
-  headers: Record<string, RackHeaders[string]>;
+  headers: Record<string, string | string[]>;
   protected _body: any;
   length: number | null;
   private _buffered: boolean | null;

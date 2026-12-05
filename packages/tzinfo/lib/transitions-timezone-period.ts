@@ -56,3 +56,6 @@ export class TransitionsTimezonePeriod extends TimezonePeriod {
     return `#<${rbModName(this.constructor)}: @start_transition=${rbInspect(this.#startTransition)}, @end_transition=${rbInspect(this.#endTransition)}>`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TransitionsTimezonePeriod, null, "TZInfo::TransitionsTimezonePeriod"]]);

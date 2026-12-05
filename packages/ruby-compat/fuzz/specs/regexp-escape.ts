@@ -12,11 +12,4 @@ export default defineSpec({
       gen.string({ charset: "ascii" }),
     ),
   ],
-  permanent: [
-    {
-      match: (_args, ts, rb) =>
-        ts.ok && rb.ok && ts.inspect === rb.inspect.replace(/\\\\([ #-])/g, "$1"),
-      receipt: "CONVERGEABLE regexp-escape-escapes-dash-hash-space",
-    },
-  ],
 });

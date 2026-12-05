@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/tsc-core",
-  "version": "0.1.0-alpha0.7",
+  "version": "0.1.0-alpha0.8",
   "description": "Plugin, line remap and solution builder core shared by trails-tsc and activerecord-cli",
   "license": "MIT",
   "repository": {

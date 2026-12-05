@@ -54,3 +54,22 @@ export class NoMethodError extends NameError {
 
 classpaths.set(NoMethodError, { path: "NoMethodError", permanent: true });
 TopLevel.NoMethodError = NoMethodError;
+
+/**
+ * A method call on a Ruby `nil` receiver at a ported call site: `nil` answers
+ * no such method, so MRI's `raise_method_missing`
+ * (`vendor/ruby/v3.3.11/vm_eval.c:971`) raises `NoMethodError`
+ * "undefined method \`mid' for nil". Answers `recv` otherwise, so the call
+ * site reads `rbNilCheck(parts[0], "length").length`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbNilCheck<T>(recv: T, mid: string): NonNullable<T> {
+  if (recv == null) {
+    throw new NoMethodError(`undefined method \`${mid}' for nil`, mid, [], false, {
+      receiver: null,
+    });
+  }
+  return recv;
+}

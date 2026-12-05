@@ -22,6 +22,7 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
+const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
 
@@ -41,7 +42,7 @@ const appName = () =>
   apps.find((a) => a.id === example)?.name ??
   (Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].title : example);
 
-function templateFiles(): Record<string, string> {
+function templateFiles(): Promise<Record<string, string>> {
   const starter = apps.find((a) => a.id === example)?.starter ?? example;
   return exampleFiles(Object.hasOwn(EXAMPLES, starter) ? starter : "blog");
 }
@@ -274,6 +275,11 @@ function setStatus(text: string): void {
 
 function renderTree(): void {
   tree.replaceChildren();
+  const deleteFile = $<HTMLButtonElement>("delete-file");
+  deleteFile.disabled = Object.keys(files).length === 1;
+  deleteFile.title = deleteFile.disabled
+    ? "This is the app's only file. Reset files brings the example back."
+    : "";
   const broken = new Set(problems.map((p) => p.path));
   let lastDirs: string[] = [];
   for (const path of Object.keys(files).sort()) {
@@ -450,33 +456,67 @@ function isFilePath(path: string): boolean {
   );
 }
 
-function askPath(message: string, suggestion: string): string | null {
-  const answer = prompt(message, suggestion)?.trim();
-  if (!answer) return null;
-  const path = answer.startsWith("/") ? answer : `/${answer}`;
-  if (!isFilePath(path)) {
-    alert("That is not a file path.");
-    return null;
-  }
-  if (path in files) {
-    alert(`${path} already exists.`);
-    return null;
-  }
-  return path;
+const pathDialog = $<HTMLDialogElement>("path-dialog");
+const pathInput = pathDialog.querySelector<HTMLInputElement>("input[name=path]")!;
+const pathError = $("path-dialog-error");
+function askPath(
+  title: string,
+  ok: string,
+  suggestion: string,
+  then: (path: string) => void,
+): void {
+  $("path-dialog-title").textContent = title;
+  $("path-dialog-ok").textContent = ok;
+  pathInput.value = suggestion;
+  pathError.hidden = true;
+  pathDialog.onclose = () => {
+    if (pathDialog.returnValue === "ok") then(pathFrom(pathInput.value)!);
+  };
+  pathDialog.returnValue = "";
+  pathDialog.showModal();
+  pathInput.select();
 }
+function pathFrom(answer: string): string | null {
+  const trimmed = answer.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+pathDialog.querySelector("form")!.addEventListener("submit", (e) => {
+  if ((e.submitter as HTMLButtonElement | null)?.value !== "ok") return;
+  const path = pathFrom(pathInput.value);
+  const error =
+    !path || !isFilePath(path)
+      ? "That is not a file path."
+      : path in files
+        ? `${path} already exists.`
+        : null;
+  if (!error) return;
+  e.preventDefault();
+  pathError.textContent = error;
+  pathError.hidden = false;
+  pathInput.focus();
+});
+pathInput.addEventListener("input", () => (pathError.hidden = true));
+pathInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  pathInput.form!.requestSubmit($<HTMLButtonElement>("path-dialog-ok"));
+});
 
 $("new-file").onclick = () => {
   const dir = current.slice(0, current.lastIndexOf("/") + 1);
   const version = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
-  const path = askPath(
-    "Path of the new file",
+  askPath(
+    "New file",
+    "Create file",
     dir === "/db/migrate/" ? `${dir}${version}_create_things.ts` : dir,
+    (path) => {
+      write({ [path]: starter(path) });
+      open(path);
+      code?.focus();
+      if (!path.startsWith("/db/migrate/")) restart();
+    },
   );
-  if (!path) return;
-  write({ [path]: starter(path) });
-  open(path);
-  code?.focus();
-  if (!path.startsWith("/db/migrate/")) restart();
 };
 installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   ask,
@@ -499,21 +539,20 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   },
 });
 $("rename-file").onclick = () => {
-  const path = askPath(`New path for ${current}`, current);
-  if (!path) return;
-  write({ [path]: files[current], [current]: null });
-  open(path);
-  restart();
+  const from = current;
+  askPath(`Rename ${from}`, "Rename", from, (path) => {
+    write({ [path]: files[from], [from]: null });
+    open(path);
+    restart();
+  });
 };
 $("delete-file").onclick = () => {
-  if (Object.keys(files).length === 1) {
-    alert("This is the app's only file. Reset files brings the example back.");
-    return;
-  }
-  if (!confirm(`Delete ${current}?`)) return;
-  write({ [current]: null });
-  open(Object.keys(files).sort()[0]);
-  restart();
+  const path = current;
+  askToConfirm(`Delete ${path}?`, "The file is removed from this app.", "Delete file", () => {
+    write({ [path]: null });
+    open(Object.keys(files).sort()[0]);
+    restart();
+  });
 };
 
 const previewPath = `${import.meta.env.BASE_URL}preview/${tabId}`;
@@ -600,24 +639,38 @@ $("routes").onclick = () => navigate("/trails/info/routes");
 $("popout").onclick = () => window.open(`${previewPath}${previewLocation() ?? "/"}`, "_blank");
 $("clear").onclick = () => consoleEl.replaceChildren();
 $("run").onclick = () => restart();
-$("reset-db").onclick = () => {
-  if (!confirm("Delete the database and seed it again? Every row you added is lost.")) return;
+$("reset-db").onclick = () =>
+  askToConfirm(
+    "Reset database",
+    "Delete the database and seed it again? Every row you added is lost.",
+    "Reset database",
+    resetDatabase,
+  );
+function resetDatabase(): void {
   resetDb = true;
   cookies = {};
   store(COOKIES_KEY, null);
   hinted.clear();
   restart();
-};
-$("reset-files").onclick = () => {
-  if (!confirm("Replace every file with the starter's original? Your edits are lost.")) return;
-  const original = templateFiles();
+}
+$("reset-files").onclick = () =>
+  askToConfirm(
+    "Reset files",
+    "Replace every file with the starter's original? Your edits are lost.",
+    "Reset files",
+    () => resetFiles().catch((e: unknown) => log("error", String(e))),
+  );
+async function resetFiles(): Promise<void> {
+  const app = example;
+  const original = await templateFiles();
+  if (example !== app) return;
   write({
     ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
     ...original,
   });
   open(current in files ? current : Object.keys(files)[0]);
   restart();
-};
+}
 
 let asked = 0;
 const answers = new Map<number, (data: Record<string, unknown>) => void>();
@@ -773,6 +826,12 @@ for (const handle of document.querySelectorAll<HTMLElement>(".resizer")) {
     store(LAYOUT_KEY, JSON.stringify(layout));
   });
 }
+
+if (!localStorage.getItem(HINT_KEY) && example === "blog") $("hint").hidden = false;
+$("hint-close").onclick = () => {
+  $("hint").hidden = true;
+  store(HINT_KEY, "1");
+};
 
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
@@ -938,6 +997,7 @@ const appList = $<HTMLElement>("app-list");
 
 function renderApps(): void {
   $("app-name").textContent = appName();
+  $<HTMLButtonElement>("delete-app").disabled = !apps.some((a) => a.id !== example);
   const listed = apps.some((a) => a.id === example)
     ? apps
     : [...apps, { id: example, name: appName(), starter: example }];
@@ -1020,6 +1080,18 @@ starterChoices.append(
   }),
 );
 
+const confirmDialog = $<HTMLDialogElement>("confirm-dialog");
+function askToConfirm(title: string, message: string, ok: string, then: () => unknown): void {
+  $("confirm-dialog-title").textContent = title;
+  $("confirm-dialog-message").textContent = message;
+  $("confirm-dialog-ok").textContent = ok;
+  confirmDialog.onclose = () => {
+    if (confirmDialog.returnValue === "ok") then();
+  };
+  confirmDialog.returnValue = "";
+  confirmDialog.showModal();
+}
+
 function askForApp(kind: "new" | "duplicate", then: (fields: FormData) => void): void {
   appForm.reset();
   $("app-dialog-title").textContent = kind === "new" ? "New app" : `Duplicate ${appName()}`;
@@ -1054,14 +1126,42 @@ $("duplicate-app").onclick = () =>
     afterWrites(() => appRequest({ op: "fork", id, name, codeOnly }, () => switchTo(id)));
   });
 $("rename-app").onclick = () => {
-  const name = prompt("New name of the app", appName())?.trim();
-  if (name) appRequest({ op: "rename", id: example, name }, loadApps);
+  const input = Object.assign(document.createElement("input"), {
+    id: "app-name-input",
+    value: appName(),
+    spellcheck: false,
+    autocomplete: "off",
+  });
+  input.setAttribute("aria-label", "App name");
+  let done = false;
+  const finish = (save: boolean): void => {
+    if (done) return;
+    done = true;
+    const name = input.value.trim();
+    input.replaceWith(appButton);
+    appButton.focus();
+    if (save && name && name !== appName())
+      appRequest({ op: "rename", id: example, name }, loadApps);
+  };
+  input.onkeydown = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    finish(e.key === "Enter");
+  };
+  input.onblur = () => finish(true);
+  appButton.replaceWith(input);
+  input.focus();
+  input.select();
 };
 $("delete-app").onclick = () => {
   const next = apps.find((a) => a.id !== example);
-  if (!next) return alert("This is the only app.");
-  if (!confirm(`Delete ${appName()}, its files and its database?`)) return;
-  appRequest({ op: "remove", id: example }, () => switchTo(next.id));
+  if (!next) return;
+  askToConfirm(
+    `Delete ${appName()}`,
+    `Delete ${appName()}, its files and its database?`,
+    "Delete app",
+    () => appRequest({ op: "remove", id: example }, () => switchTo(next.id)),
+  );
 };
 
 async function start(): Promise<void> {
@@ -1093,13 +1193,14 @@ async function start(): Promise<void> {
     );
   }
   if (!navigator.serviceWorker.controller) {
-    const claimed = await new Promise<boolean>((resolve) => {
+    const claimed = new Promise<boolean>((resolve) => {
       navigator.serviceWorker.addEventListener("controllerchange", () => resolve(true), {
         once: true,
       });
       setTimeout(() => resolve(false), 2000);
     });
-    if (!claimed) {
+    (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
+    if (!(await claimed)) {
       location.reload();
       return;
     }

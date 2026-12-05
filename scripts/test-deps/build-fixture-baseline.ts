@@ -20,7 +20,7 @@ import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 
 import type { FileDeps } from "./rails-test-deps.js";
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../..");
 const DEPS_PATH = path.join(ROOT, "scripts/test-deps/output/activerecord-test-deps.json");
 const OUT_PATH = path.join(ROOT, "packages/parity/eslint/expected-fixtures-exclude.json");
 const AR_SRC = path.join(ROOT, "packages/activerecord/test/cases");

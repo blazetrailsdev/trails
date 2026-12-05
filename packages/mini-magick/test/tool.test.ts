@@ -1,3 +1,4 @@
+import { b } from "@blazetrails/ruby-compat/string/b";
 import type {} from "@blazetrails/vitest-matchers";
 import { File, block } from "@blazetrails/ruby-compat";
 import { MiniMagick } from "../lib/mini-magick.js";
@@ -32,7 +33,7 @@ describe("MiniMagick::Tool", () => {
     });
 
     it("accepts a block, and yields stdin, stdout and exit status", async () => {
-      vi.spyOn(Shell.prototype, "execute").mockResolvedValue(["stdout", "stderr", 0]);
+      vi.spyOn(Shell.prototype, "execute").mockResolvedValue([b("stdout"), "stderr", 0]);
       await expect((block: (...args: unknown[]) => unknown) =>
         subject.call({}, block),
       ).toYieldWithArgs("stdout", "stderr", 0);

@@ -2,24 +2,17 @@ import "./test-env.js";
 import { Pathname } from "@blazetrails/ruby-compat";
 import { afterAll } from "vitest";
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
-import {
-  runLoadHooks,
-  setTrailsRoot,
-  EnvironmentInquirer,
-  NullLogger,
-  TopLevel,
-} from "@blazetrails/activesupport";
+import { runLoadHooks, setTrailsRoot, NullLogger } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { GlobalID } from "@blazetrails/globalid";
-import { Configuration } from "@blazetrails/trailties/trailtie/configuration";
 import { ActiveRecord, Base } from "@blazetrails/activerecord";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
-import { Application } from "@blazetrails/trailties";
-import { Trailtie as ActiveSupportRailtie } from "@blazetrails/trailties/trailties/active-support";
-import { Trailtie as ActiveRecordRailtie } from "@blazetrails/trailties/trailties/active-record";
-import { Trailtie as GlobalIDRailtie } from "@blazetrails/trailties/trailties/global-id";
-import { Trailtie as ActionViewRailtie } from "@blazetrails/trailties/trailties/action-view";
-import { Trailtie as ActionControllerRailtie } from "@blazetrails/trailties/trailties/action-controller";
+import { Application, Trails } from "@blazetrails/trailties";
+import "@blazetrails/trailties/trailties/active-support";
+import "@blazetrails/trailties/trailties/active-record";
+import "@blazetrails/trailties/trailties/global-id";
+import "@blazetrails/trailties/trailties/action-view";
+import "@blazetrails/trailties/trailties/action-controller";
 import { File, Dir } from "@blazetrails/ruby-compat";
 import "../../../lib/constants.generated.js";
 import { ImageMagick } from "../../../lib/analyzer/image-analyzer/image-magick.js";
@@ -31,7 +24,7 @@ import { PopplerPDFPreviewer } from "../../../lib/previewer/poppler-pdf-previewe
 import { VideoPreviewer } from "../../../lib/previewer/video-previewer.js";
 import { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
 import { ActiveStorage } from "../../../lib/active-storage.js";
-import { Engine } from "../../../lib/engine.js";
+import "../../../lib/engine.js";
 import { Current } from "../../../lib/app/models/active-storage/current.js";
 import "../../../lib/service/configurator.js";
 import { Service } from "../../../lib/service.js";
@@ -50,66 +43,35 @@ ActiveStorage.previewers = [PopplerPDFPreviewer, MuPDFPreviewer, VideoPreviewer]
 
 const envName = String(ActiveRecord.ConnectionHandling.DEFAULT_ENV());
 
-const configuration = new Configuration();
-TopLevel.Trails = {
-  ...TopLevel.Trails,
-  env: TopLevel.Trails?.env ?? new EnvironmentInquirer(envName),
-  root: () => new Pathname(File.expandPath("..", import.meta.dirname)),
-  application: {
-    routes: () => app.routes(),
-    envConfig: () => ({}),
-    credentials: () => app.credentials(),
-    get executor() {
-      return app.executor;
-    },
-  },
-  configuration: {
-    generators: configuration.appGenerators.bind(configuration),
-    activeStorage: {
-      service: "local",
-      serviceConfigurations: {
-        ...SERVICE_CONFIGURATIONS,
-        local: { service: "Disk", root: File.join(Dir.tmpdir(), "active_storage_blobs") },
-        local_public: {
-          service: "Disk",
-          root: File.join(Dir.tmpdir(), "active_storage_public_blobs"),
-          public: true,
-        },
-        disk_mirror_1: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_1") },
-        disk_mirror_2: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_2") },
-        disk_mirror_3: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_3") },
-        mirror: {
-          service: "Mirror",
-          primary: "local",
-          mirrors: ["disk_mirror_1", "disk_mirror_2", "disk_mirror_3"],
-        },
-      },
-    },
-  },
-} as unknown as typeof TopLevel.Trails;
-
 class Dummy extends Application {}
 Application.register(Dummy, import.meta.dirname);
 export const app = Dummy.instance();
-app.config.setRoot(TopLevel.Trails!.root()!);
+app.config.setRoot(new Pathname(File.expandPath("..", import.meta.dirname)));
 app.config.loadDefaults("8.0");
-setTrailsRoot(TopLevel.Trails!.root()!.toString());
+app.config.activeStorage.service = "local";
+app.config.activeStorage.serviceConfigurations = {
+  ...SERVICE_CONFIGURATIONS,
+  local: { service: "Disk", root: File.join(Dir.tmpdir(), "active_storage_blobs") },
+  local_public: {
+    service: "Disk",
+    root: File.join(Dir.tmpdir(), "active_storage_public_blobs"),
+    public: true,
+  },
+  disk_mirror_1: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_1") },
+  disk_mirror_2: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_2") },
+  disk_mirror_3: { service: "Disk", root: Dir.mktmpdir("active_storage_tests_3") },
+  mirror: {
+    service: "Mirror",
+    primary: "local",
+    mirrors: ["disk_mirror_1", "disk_mirror_2", "disk_mirror_3"],
+  },
+};
+setTrailsRoot(Trails.root()!.toString());
 const configurations = Base.configurations();
 
-for (const railtie of [
-  ActiveSupportRailtie,
-  ActiveRecordRailtie,
-  GlobalIDRailtie,
-  ActionViewRailtie,
-  ActionControllerRailtie,
-  Engine,
-]) {
-  for (const initializer of railtie.initializers) {
-    await initializer.bind(railtie.instance()).run(app);
-  }
-}
+await app.initializeBang();
 
-DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
+DatabaseTasks.root = Trails.root()!.toString();
 await DatabaseTasks.purge(Base.configurations().configsFor({ envName, name: "primary" })!);
 
 await import("../../../lib/app/models/active-storage/blob.js");

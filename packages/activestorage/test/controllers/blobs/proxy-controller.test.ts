@@ -8,6 +8,11 @@ import { ActionController } from "@blazetrails/actionpack";
 import { ControllerTestRequest, IntegrationTest } from "@blazetrails/actionpack/testing";
 import { SecureRandom, StandardError } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
+import type { app } from "../../support/database/setup.js";
+import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
+import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
+import { ActionDispatch } from "@blazetrails/actionpack";
+import { Utils as RackUtils } from "@blazetrails/rack";
 import { ActiveStorage } from "../../../lib/active-storage.js";
 import { FileNotFoundError } from "../../../lib/errors.js";
 import { createBlob, createFileBlob } from "../../support/test-helper.js";
@@ -20,11 +25,23 @@ type Session = IntegrationTest & {
 
 function integrationTest(name: string): Session {
   const t = new IntegrationTest(name) as Session;
-  const routes = TopLevel.Trails!.application!.routes() as unknown as {
-    call(env: unknown): unknown;
-  };
-  t.app = { routes: () => routes, call: (env: unknown) => routes.call(env) };
   return t;
+}
+
+async function withEnvConfig(overrides: Record<string, unknown>, block: () => Promise<void>) {
+  const envConfig = (TopLevel.Trails!.application! as unknown as typeof app).envConfig();
+  const original = Object.fromEntries(
+    Object.keys(overrides)
+      .filter((key) => Object.hasOwn(envConfig, key))
+      .map((key) => [key, envConfig[key]]),
+  );
+  Object.assign(envConfig, overrides);
+  try {
+    await block();
+  } finally {
+    for (const key of Object.keys(overrides)) delete envConfig[key];
+    Object.assign(envConfig, original);
+  }
 }
 
 async function withStreamingChunkMaxSize(size: number, block: () => Promise<void>) {
@@ -305,6 +322,34 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
         ProxyController as unknown as { makeResponseBang(r: unknown): unknown }
       ).makeResponseBang(request),
     ).toBeInstanceOf(ActionController.LiveResponse);
+  });
+
+  it("a session cookie under a rotated secret is not rewritten", async () => {
+    const oldKeyGenerator = new KeyGenerator("old secret key base", { iterations: 1000 });
+    const oldSecret = oldKeyGenerator.generateKey("authenticated encrypted cookie", 32);
+    const application = TopLevel.Trails!.application! as unknown as typeof app;
+    const sessionKey = application.config.sessionOptions.key as string;
+
+    const oldCookieJar = new ActionDispatch.Request({
+      ...application.envConfig(),
+      "action_dispatch.key_generator": oldKeyGenerator,
+    }).cookieJar();
+    oldCookieJar.encrypted.set(sessionKey, { value: { session_id: SecureRandom.hex(16) } });
+
+    const rotations = new RotationConfiguration();
+    rotations.rotate("encrypted", oldSecret);
+
+    await withEnvConfig({ "action_dispatch.cookies_rotations": rotations }, async () => {
+      await t.get(
+        t.integrationSession.trailsStorageProxyUrl(
+          await createFileBlob({ filename: "racecar.jpg" }),
+        ),
+        { headers: { Cookie: `${sessionKey}=${RackUtils.escape(oldCookieJar.get(sessionKey))}` } },
+      );
+    });
+
+    t.assertResponse(":success");
+    expect(t.response.headers.get("Set-Cookie")).toBeUndefined();
   });
 });
 

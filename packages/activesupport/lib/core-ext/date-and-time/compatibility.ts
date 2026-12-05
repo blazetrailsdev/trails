@@ -32,3 +32,6 @@ export function setUtcToLocalReturnsUtcOffsetTimes(value: boolean): void {
 }
 
 (TopLevel.DateAndTime ??= { name: "DateAndTime" }).Compatibility = Compatibility;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Compatibility, null, "DateAndTime::Compatibility"]]);

@@ -249,3 +249,10 @@ export class MessageEncryptor extends Codec {
 
 Object.assign(MessageEncryptor.prototype, { rotate, onRotation, fallBackTo });
 prepend(MessageEncryptor, { readMessage: readMessageWithRotations });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => MessageEncryptor, null, "ActiveSupport::MessageEncryptor"],
+  [() => InvalidMessage, null, "ActiveSupport::MessageEncryptor::InvalidMessage"],
+  [() => NullSerializer, null, "ActiveSupport::MessageEncryptor::NullSerializer"],
+]);

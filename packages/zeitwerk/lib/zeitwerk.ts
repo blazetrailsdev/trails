@@ -1,7 +1,6 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import * as Zeitwerk from "./zeitwerk.js";
 import { Loader } from "./loader.js";
-import "./constants.generated.js";
 
 export { Inflector } from "./inflector.js";
 export { NullInflector } from "./null-inflector.js";

@@ -24,7 +24,6 @@ import {
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 import { block } from "@blazetrails/ruby-compat/hash";
-import { binaryBytes } from "@blazetrails/ruby-compat/io";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import type { NodeSet } from "@blazetrails/nokogiri";
@@ -1154,11 +1153,7 @@ describe("PerFormTokensControllerTest", () => {
     formToken: string,
     method = "post",
   ): Promise<void> {
-    const actual = rbFSend(
-      tc.controller,
-      "unmaskToken",
-      binaryBytes(Base64.urlsafeDecode64(formToken)),
-    );
+    const actual = rbFSend(tc.controller, "unmaskToken", Base64.urlsafeDecode64(formToken));
     const expected = await rbFSend(
       tc.controller,
       "perFormCsrfToken",
@@ -1305,11 +1300,7 @@ describe("PerFormTokensControllerTest", () => {
 
     const token = (await rbFSend(tc.controller, "formAuthenticityToken")) as string;
 
-    const unmaskedToken = rbFSend(
-      tc.controller,
-      "unmaskToken",
-      binaryBytes(Base64.urlsafeDecode64(token)),
-    );
+    const unmaskedToken = rbFSend(tc.controller, "unmaskToken", Base64.urlsafeDecode64(token));
 
     expect(unmaskedToken).not.toEqual(await rbFSend(tc.controller, "realCsrfToken"));
   });
@@ -1319,11 +1310,7 @@ describe("PerFormTokensControllerTest", () => {
 
     const token = (await rbFSend(tc.controller, "formAuthenticityToken")) as string;
 
-    const unmaskedToken = rbFSend(
-      tc.controller,
-      "unmaskToken",
-      binaryBytes(Base64.urlsafeDecode64(token)),
-    );
+    const unmaskedToken = rbFSend(tc.controller, "unmaskToken", Base64.urlsafeDecode64(token));
 
     expect(unmaskedToken).toEqual(await rbFSend(tc.controller, "globalCsrfToken"));
   });

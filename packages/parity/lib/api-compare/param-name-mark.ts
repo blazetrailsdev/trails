@@ -21,12 +21,10 @@
  * runtime deps.
  */
 
-import * as fs from "fs/promises";
-import * as path from "path";
-import { SCRIPT_DIR } from "./config.js";
-import { serializeBaseline } from "./baseline-json.js";
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 
-export const MARK_PATH = path.join(SCRIPT_DIR, "param-name-mark.json");
+/** The gate key of each package's `param-name-mark.json`. */
+export const MARK_GATE = "param-name";
 
 /** The packages this gate covers — see the module comment. */
 export const GATED_PACKAGES = [
@@ -178,8 +176,8 @@ export function unmarkedPackages(
   return gated.filter((name) => marks[name] === undefined);
 }
 
-export async function loadMarks(file = MARK_PATH): Promise<ParamNameMarks> {
-  return JSON.parse(await fs.readFile(file, "utf-8")) as ParamNameMarks;
+export async function loadMarks(gate = MARK_GATE): Promise<ParamNameMarks> {
+  return readPackageMarks(gate);
 }
 
 /** Write the mark down to `current`. Only-shrink by construction: a dimension
@@ -206,10 +204,8 @@ export function tightened(
   return next;
 }
 
-export async function writeMarks(marks: ParamNameMarks, file = MARK_PATH): Promise<void> {
-  const sorted: ParamNameMarks = {};
-  for (const name of Object.keys(marks).sort()) sorted[name] = marks[name]!;
-  await fs.writeFile(file, serializeBaseline(sorted));
+export async function writeMarks(marks: ParamNameMarks, gate = MARK_GATE): Promise<void> {
+  await writePackageMarks(gate, marks);
 }
 
 /**

@@ -131,3 +131,6 @@ export namespace NumberHelper {
   export const numberToHumanSize = _helpers.numberToHumanSize;
   export const numberToHuman = _helpers.numberToHuman;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => NumberHelper, null, "ActiveSupport::NumberHelper"]]);

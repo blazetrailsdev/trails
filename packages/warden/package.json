@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/warden",
-  "version": "0.1.0-alpha0.7",
+  "version": "0.1.0-alpha0.8",
   "description": "Rack middleware for authentication, mirroring Ruby's warden",
   "license": "MIT",
   "repository": {
@@ -23,6 +23,7 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {

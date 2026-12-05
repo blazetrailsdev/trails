@@ -4,6 +4,7 @@ import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbObjAsString, rbFSend, rbSetClassPathString } from "@blazetrails/ruby-compat/object";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { rbConstWarnIfDeprecated, rbModDeprecateConstant } from "@blazetrails/ruby-compat/variable";
 import type { Block } from "@blazetrails/ruby-compat/hash";
@@ -109,9 +110,11 @@ export class Tool {
     const shell = new Shell();
     const [stdout, stderr, status] = await shell.run(this.command(), { ...options });
     if (block != null) {
-      await block(stdout, stderr, status);
+      /** @inventedArm forceEncoding — PERMANENT */
+      await block(forceEncoding(stdout, "UTF-8"), stderr, status);
     }
-    return chomp(stdout, "\n");
+    /** @inventedArm forceEncoding — PERMANENT */
+    return chomp(forceEncoding(stdout, "UTF-8"), "\n");
   }
 
   command(): string[] {

@@ -324,3 +324,32 @@ describe("vendor/fetch.ts version directories", () => {
     }
   });
 });
+
+describe("runFetch over loaded sources", () => {
+  it("fetches into the given vendor dir and writes its lockfile there", async () => {
+    const vendorDir = await mkdtemp(join(tmpdir(), "fetch-vendor-"));
+    try {
+      const source = fakeSource("https://example.invalid/fake.git", "v1.0.0");
+      const dest = join(vendorDir, "fake", "v1.0.0");
+      await mkdir(join(dest, ".git"), { recursive: true });
+      await mkdir(join(dest, "lib"));
+      const lock = { sources: { fake: { ref: "v1.0.0", sha: "a".repeat(40) } } };
+      await writeFile(join(vendorDir, "sources.lock.json"), JSON.stringify(lock));
+      await runFetch({ sources: [source], vendorDir, offline: true });
+      expect(JSON.parse(await readFile(join(vendorDir, "sources.lock.json"), "utf8"))).toEqual(
+        lock,
+      );
+    } finally {
+      await rm(vendorDir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses --prune and --ref against another vendor dir", async () => {
+    await expect(runFetch({ sources: [], vendorDir: tmpdir(), prune: true })).rejects.toThrow(
+      /this checkout's vendor/,
+    );
+    await expect(runFetch({ sources: [], vendorDir: tmpdir(), ref: "v1" })).rejects.toThrow(
+      /this checkout's vendor/,
+    );
+  });
+});

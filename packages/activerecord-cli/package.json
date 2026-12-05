@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activerecord-cli",
-  "version": "0.1.0-alpha0.7",
+  "version": "0.1.0-alpha0.8",
   "description": "Generators, migrator, and the `ar` CLI for standalone @blazetrails/activerecord projects",
   "license": "MIT",
   "repository": {
@@ -65,6 +65,7 @@
   },
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/tse-compiler": "workspace:*",
     "@types/node": "25.3.5",
     "typescript-5": "npm:typescript@5.9.3"
   },

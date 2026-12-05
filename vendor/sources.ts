@@ -1578,7 +1578,7 @@ export function activeVersion(source: UpstreamSource): string {
   return versionDir(source.origin.ref);
 }
 
-function sourceRoot(source: UpstreamSource, vendorDir: string = VENDOR_DIR): string {
+export function sourceRoot(source: UpstreamSource, vendorDir: string = VENDOR_DIR): string {
   return join(vendorDir, source.name, activeVersion(source));
 }
 
@@ -1648,13 +1648,16 @@ export function resolveSourcePath(
  * declares `libEntryFile`. Feeds extract-ruby-api.rb via the
  * `LIB_ENTRY_FILES_JSON` env var, alongside `LIB_PATHS_JSON`.
  */
-export function libEntryFilesManifest(): Record<string, string> {
+export function libEntryFilesManifest(
+  sources: readonly UpstreamSource[] = SOURCES,
+  vendorDir: string = VENDOR_DIR,
+): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const source of SOURCES) {
+  for (const source of sources) {
     for (const pkg of source.packages) {
       if (pkg.compareApi === false) continue;
       if (!pkg.libEntryFile) continue;
-      out[pkg.name] = resolve(sourceRoot(source), pkg.libEntryFile);
+      out[pkg.name] = resolve(sourceRoot(source, vendorDir), pkg.libEntryFile);
     }
   }
   return out;
@@ -1682,17 +1685,20 @@ export function libPathsManifest(): Record<string, string> {
  * package with `compareApi !== false` that declares any. Feeds
  * extract-ruby-api.rb via the `LIB_EXTRA_PATHS_JSON` env var.
  */
-export function libExtraPathsManifest(): Record<string, string[]> {
+export function libExtraPathsManifest(
+  sources: readonly UpstreamSource[] = SOURCES,
+  vendorDir: string = VENDOR_DIR,
+): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const source of SOURCES) {
+  for (const source of sources) {
     for (const pkg of source.packages) {
       if (pkg.compareApi === false) continue;
       if (!pkg.extraLibPaths) continue;
       out[pkg.name] = pkg.extraLibPaths.map((p) => {
         const [root, kept] = p.split("/./");
         return kept === undefined
-          ? resolve(sourceRoot(source), p)
-          : `${resolve(sourceRoot(source), root)}/./${kept}`;
+          ? resolve(sourceRoot(source, vendorDir), p)
+          : `${resolve(sourceRoot(source, vendorDir), root)}/./${kept}`;
       });
     }
   }

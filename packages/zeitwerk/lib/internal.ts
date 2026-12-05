@@ -19,3 +19,6 @@ export const Internal = {
     });
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Internal, null, "Zeitwerk::Internal"]]);

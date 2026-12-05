@@ -1,5 +1,6 @@
 import type { Base, Relation } from "@blazetrails/activerecord";
 import { camelize, Concern, extend, isPresent, type Extended } from "@blazetrails/activesupport";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActionText } from "./action-text.js";
 import type { RichText } from "./rich-text.js";
@@ -41,7 +42,7 @@ function hasRichText(
     );
   }
 
-  mixin.defineMethod(`is${camelize(name)}`, async function (this: RichTextHost) {
+  rbModDefineMethod(mixin, `is${camelize(name)}`, async function (this: RichTextHost) {
     const richText = (await this[associationName]) as RichText | null;
     await richText?.toPlainText();
     return isPresent(richText);
@@ -67,15 +68,9 @@ function hasRichText(
       }
     };
   }
-  mixin.defineMethod(`set${camelize(name)}`, writer);
+  rbModDefineMethod(mixin, `set${camelize(name)}`, writer);
 
-  mixin.moduleEval((m) => {
-    Object.defineProperty(m, name, {
-      get: reader,
-      configurable: true,
-      enumerable: true,
-    });
-  });
+  rbModDefineMethod(mixin, name, { get: reader });
 
   const richTextClassName = encrypted ? "ActionText::EncryptedRichText" : "ActionText::RichText";
   this.hasOne(

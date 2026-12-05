@@ -267,3 +267,6 @@ extend(Config, Internal);
 const self = Config as typeof Config & Extended<typeof Internal>;
 self.internal("roots");
 self.internal("isIgnores");
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Config, null, "Zeitwerk::Loader::Config"]]);

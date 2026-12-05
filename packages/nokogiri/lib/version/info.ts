@@ -6,7 +6,6 @@ import {
   RUBY_PLATFORM,
   RUBY_VERSION,
 } from "@blazetrails/ruby-compat/ruby-platform";
-import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 
 import { Nokogiri } from "../namespaces.js";
@@ -236,26 +235,10 @@ export function isJruby(): string | null {
 
 export function libxml2Patches(): string[] {
   if (VersionInfo.instance().isLibxml2UsingPackaged()) {
-    return Nokogiri.VERSION_INFO["libxml"]!["patches"]!;
+    return Nokogiri.VERSION_INFO!["libxml"]!["patches"]!;
   } else {
     return [];
   }
 }
 
-Nokogiri.LIBXML_COMPILED_VERSION = "2.15.1";
-Nokogiri.LIBXML_LOADED_VERSION = "21501";
-Nokogiri.PACKAGED_LIBRARIES = true;
-Nokogiri.PRECOMPILED_LIBRARIES = true;
-Nokogiri.LIBXML2_PATCHES = [];
-Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";
-Nokogiri.LIBXML_ICONV_ENABLED = false;
-Nokogiri.LIBXML_ZLIB_ENABLED = false;
-Nokogiri.LIBXML_HTTP_ENABLED = false;
-
 Nokogiri.VersionInfo = VersionInfo;
-
-for (const warning of VersionInfo.instance().warnings()) {
-  warn(`WARNING: ${warning}`);
-}
-
-Nokogiri.VERSION_INFO = VersionInfo.instance().toHash();

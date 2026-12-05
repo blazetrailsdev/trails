@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 import {
   OptionRedirect,
@@ -106,7 +107,7 @@ describe("Redirect", () => {
       "rack.url_scheme": "http",
     });
     expect(status).toBe(302);
-    expect(headers["location"]).toBe("http://example.com/x");
+    expect(hashAref(headers, "location")).toBe("http://example.com/x");
   });
 
   it("redirect?() is true", () => {
@@ -147,7 +148,7 @@ describe("RouteSet#call through a Redirect endpoint", () => {
     const [status, headers, body] = await routes.call(env("/account"));
 
     expect(status).toBe(301);
-    expect(headers["location"]).toBe("http://example.com/dashboard");
+    expect(hashAref(headers, "location")).toBe("http://example.com/dashboard");
     expect([...(body as Iterable<string>)].join("")).toBe("");
   });
 
@@ -160,7 +161,7 @@ describe("RouteSet#call through a Redirect endpoint", () => {
     const [status, headers] = await routes.call(env("/old/42"));
 
     expect(status).toBe(301);
-    expect(headers["location"]).toBe("http://example.com/new/42");
+    expect(hashAref(headers, "location")).toBe("http://example.com/new/42");
   });
 
   it("falls through to the Journey 404 when nothing matches", async () => {
@@ -172,6 +173,6 @@ describe("RouteSet#call through a Redirect endpoint", () => {
     const [status, headers] = await routes.call(env("/nope"));
 
     expect(status).toBe(404);
-    expect(headers["x-cascade"]).toBe("pass");
+    expect(hashAref(headers, "x-cascade")).toBe("pass");
   });
 });

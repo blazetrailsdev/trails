@@ -15,6 +15,7 @@ import {
   NATIVE_CANDIDATES,
   NATIVE_REQUIRED,
   receiverNodeIsNative,
+  argumentNodesAreNative,
 } from "../../../eslint/ruby-compat-native-required.mjs";
 
 export const description =
@@ -97,6 +98,7 @@ export function count(files: readonly string[]): Counts {
           if (
             isCountedCall(entry, node.arguments.length, ts.isExpressionStatement(parent)) &&
             receiverNodeIsNative(program, receiver, entry) &&
+            argumentNodesAreNative(program, [...node.arguments], entry) &&
             !disabled(sf, node)
           ) {
             const pkg = packageOf(file);

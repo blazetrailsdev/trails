@@ -121,19 +121,22 @@ export function installGenerate(
     const focused = list.contains(document.activeElement)
       ? document.activeElement?.textContent
       : null;
-    list.replaceChildren(
-      ...shown().map((generator) => {
-        const item = document.createElement("li");
-        const pick = document.createElement("button");
-        pick.type = "button";
-        pick.textContent = generator.name;
-        pick.title = generator.description;
-        pick.setAttribute("aria-pressed", String(generator.name === chosen?.name));
-        pick.onclick = () => choose(generator);
-        item.append(pick);
-        return item;
-      }),
+    const items = new Map(
+      [...list.querySelectorAll("li")].map((item) => [item.textContent, item] as const),
     );
+    const next = shown().map((generator) => {
+      const item = items.get(generator.name) ?? document.createElement("li");
+      const pick = item.querySelector("button") ?? document.createElement("button");
+      pick.type = "button";
+      pick.textContent = generator.name;
+      pick.title = generator.description;
+      pick.setAttribute("aria-pressed", String(generator.name === chosen?.name));
+      pick.onclick = () => choose(generator);
+      if (!pick.parentNode) item.append(pick);
+      return item;
+    });
+    if (next.some((item, i) => list.children[i] !== item) || list.children.length !== next.length)
+      list.replaceChildren(...next);
     if (focused == null) return;
     ([...list.querySelectorAll("button")].find((b) => b.textContent === focused) ?? search).focus();
   };

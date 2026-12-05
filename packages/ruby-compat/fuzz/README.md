@@ -31,7 +31,7 @@ repeated exactly with `--seed`.
 
 `coverage` lists every top-level `lib/` export (function, class, each variable
 declarator, `export default`) whose JSDoc cites `vendor/ruby/`, whether a spec's
-`ts` call reaches it (a type-only import does not count), and per-file totals. `coverage-exclude.json` holds the exports that cannot be
+`ts` call reaches it, directly or through a declaration in the spec file (a type-only import does not count), and per-file totals. `coverage-exclude.json` holds the exports that cannot be
 fuzzed (I/O, threads, process, sockets), keyed `lib/<file>.ts#<name>`, each with
 a reason. It is only-shrink: `coverage` exits 1 on an entry that is no longer a
 cited export or that a spec now calls, so the entry is deleted.
@@ -88,7 +88,7 @@ the seeded random samples, deduplicated. Pass `edges: false` to turn them off.
 | `error_message`         | same class, different message                                                                              |
 | `ts_raised`/`rb_raised` | only one side raised                                                                                       |
 | `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array`                                  |
-| `int_float`             | TS returned an integer where Ruby returned an equal Float                                                  |
+| `int_float`             | TS returned an integer where Ruby returned an equal Float, alone or as an Array element                    |
 | `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol, a Hash with an integer-like key) |
 | `symbol`                | same value, but a String starting with `:` inspects as a Symbol                                            |
 | `permanent`             | mismatch a spec's `permanent` receipt matches                                                              |

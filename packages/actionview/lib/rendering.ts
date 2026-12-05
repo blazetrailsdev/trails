@@ -11,7 +11,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { include, Module, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Base, type ViewContextClass } from "./base.js";
 import { DetailsKey, type LookupContext } from "./lookup-context.js";
 import { Renderer } from "./renderer.js";
@@ -88,7 +88,7 @@ async function process(
   const oldConfig = I18n.config();
   I18n.setConfig(new I18nProxy(I18n.config(), this.lookupContext));
   try {
-    return await Rendering.superMethod(this, "process")!(...args);
+    return await rbCallSuper(this, process, ...args);
   } finally {
     I18n.setConfig(oldConfig);
   }
@@ -243,7 +243,7 @@ export function _processFormat(
   this: { lookupContext: LookupContext },
   format: { toSym?(): string | null; toString(): string },
 ): void {
-  Rendering.superMethod(this, "_processFormat")!(format);
+  rbCallSuper(this, _processFormat, format);
   if (format.toSym?.() != null) this.lookupContext.formats = [format.toSym() as string];
 }
 
@@ -253,10 +253,7 @@ export function _normalizeArgs(
   action: unknown = null,
   options: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  options = Rendering.superMethod(this, "_normalizeArgs")!(action, options) as Record<
-    string,
-    unknown
-  >;
+  options = rbCallSuper(this, _normalizeArgs, action, options) as Record<string, unknown>;
   if (action == null) {
     return options;
   } else if (isPlainObject(action) || action instanceof Hash) {
@@ -315,21 +312,20 @@ export const ClassMethods = {
   viewContextClass,
 };
 
-export const Rendering = new Module((mod) => {
-  extend(mod, Concern);
-  mod.include(ViewPaths);
-
-  mod.defineMethod("process", process);
-  mod.defineMethod("viewContextClass", function (this: { constructor: ViewContextClassMethods }) {
+export const Rendering = {
+  ClassMethods,
+  process,
+  viewContextClass(this: { constructor: ViewContextClassMethods }) {
     return this.constructor.viewContextClass();
-  });
-  mod.defineMethod("renderedFormat", renderedFormat);
-  mod.defineMethod("viewContext", viewContext);
-  mod.defineMethod("viewRenderer", viewRenderer);
-  mod.defineMethod("renderToBody", renderToBody);
-  mod.defineMethod("_renderTemplate", _renderTemplate);
-  mod.defineMethod("_processFormat", _processFormat);
-  mod.defineMethod("_normalizeArgs", _normalizeArgs);
-  mod.defineMethod("_processRenderTemplateOptions", _processRenderTemplateOptions);
-}) as Module & { ClassMethods: typeof ClassMethods };
-Rendering.ClassMethods = ClassMethods;
+  },
+  renderedFormat,
+  viewContext,
+  viewRenderer,
+  renderToBody,
+  _renderTemplate,
+  _processFormat,
+  _normalizeArgs,
+  _processRenderTemplateOptions,
+};
+extend(Rendering, Concern);
+include(Rendering, ViewPaths);

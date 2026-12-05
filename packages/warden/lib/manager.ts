@@ -21,12 +21,32 @@ export class Manager {
   declare static onRequest: Extended<typeof Hooks>["onRequest"];
   declare static afterSetUser: Extended<typeof Hooks>["afterSetUser"];
   declare static beforeFailure: Extended<typeof Hooks>["beforeFailure"];
+  declare static afterAuthentication: Extended<typeof Hooks>["afterAuthentication"];
+  declare static afterFetch: Extended<typeof Hooks>["afterFetch"];
+  declare static afterFailedFetch: Extended<typeof Hooks>["afterFailedFetch"];
+  declare static beforeLogout: Extended<typeof Hooks>["beforeLogout"];
+  declare static prependAfterSetUser: Extended<typeof Hooks>["prependAfterSetUser"];
+  declare static prependAfterAuthentication: Extended<typeof Hooks>["prependAfterAuthentication"];
+  declare static prependAfterFetch: Extended<typeof Hooks>["prependAfterFetch"];
+  declare static prependBeforeFailure: Extended<typeof Hooks>["prependBeforeFailure"];
+  declare static prependBeforeLogout: Extended<typeof Hooks>["prependBeforeLogout"];
+  declare static prependOnRequest: Extended<typeof Hooks>["prependOnRequest"];
+  declare static _afterSetUser: Extended<typeof Hooks>["_afterSetUser"];
+  declare static _afterFailedFetch: Extended<typeof Hooks>["_afterFailedFetch"];
+  declare static _beforeFailure: Extended<typeof Hooks>["_beforeFailure"];
+  declare static _beforeLogout: Extended<typeof Hooks>["_beforeLogout"];
+  declare static _onRequest: Extended<typeof Hooks>["_onRequest"];
 
   config: Config;
   /** @internal */
   private _app: RackApp;
 
-  constructor(app: RackApp, options: Options = {}, block?: (config: Config) => unknown) {
+  constructor(
+    app: RackApp,
+    options: Options | ((config: Config) => unknown) = {},
+    block?: (config: Config) => unknown,
+  ) {
+    if (typeof options === "function") [options, block] = [{}, options];
     const defaultStrategies = hashDelete(options, "defaultStrategies");
 
     [this._app, this.config] = [app, new Config(options)];
@@ -164,3 +184,6 @@ export class Manager {
 extend(Manager, Hooks);
 
 Warden.Manager = Manager;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Manager, null, "Warden::Manager"]]);

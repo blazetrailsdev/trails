@@ -25,6 +25,7 @@
     { "path": "../activemodel" },
     { "path": "../globalid" },
     { "path": "../tse-compiler" },
+    { "path": "../trails-tsc" },
     { "path": "../html-sanitizer" },
     { "path": "../nokogiri" },
     { "path": "../did-you-mean" },

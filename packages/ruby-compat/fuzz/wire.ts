@@ -1,3 +1,4 @@
+import { b } from "../lib/string/b.js";
 import { BigDecimal } from "../lib/big-decimal.js";
 import { Complex } from "../lib/complex.js";
 import { rbInspect, rbModName } from "../lib/object.js";
@@ -102,6 +103,7 @@ export function encode(x: unknown): Wire {
     return Number.isInteger(x) && !Object.is(x, -0) ? { t: "int", v: String(x) } : floatWire(x);
   }
   if (x instanceof Number) return floatWire(x.valueOf());
+  if (typeof x === "string" && /[\udc80-\udcff]/u.test(x)) return encode(b(x));
   if (typeof x === "string") return { t: "str", v: x };
   if (x instanceof Uint8Array) return { t: "bytes", v: Buffer.from(x).toString("base64") };
   if (Array.isArray(x)) return { t: "arr", v: x.map(encode) };

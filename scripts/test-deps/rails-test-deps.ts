@@ -20,9 +20,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolvePath } from "../../vendor/sources.js";
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../..");
 const CASES_DIR = resolvePath("activerecord", "test");
-const OUT_DIR = path.join(__dirname, "output");
+const OUT_DIR = path.join(import.meta.dirname, "output");
 const OUT_FILE = path.join(OUT_DIR, "activerecord-test-deps.json");
 
 export interface TestRecord {
@@ -265,4 +265,4 @@ function main(): void {
   console.log(`\nWrote ${path.relative(ROOT, OUT_FILE)}`);
 }
 
-if (require.main === module) main();
+if (import.meta.main) main();

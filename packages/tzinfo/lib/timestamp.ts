@@ -403,3 +403,6 @@ export class Timestamp implements Comparable {
 Timestamp.prototype.isBetween = isBetween;
 Timestamp.prototype.equals = equals;
 Timestamp.prototype.eql = equals;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Timestamp, null, "TZInfo::Timestamp"]]);

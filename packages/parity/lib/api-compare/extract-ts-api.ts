@@ -29,13 +29,19 @@
 import * as ts from "typescript-5";
 import * as path from "path";
 import * as fs from "fs";
+import * as fsp from "fs/promises";
+import { packageDir, type ParityPackage } from "../config.js";
 import { COMPARED_TS_FILES, walkTsFilesSync } from "./ts-file-walk.js";
 import { createHash } from "node:crypto";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { cpus } from "node:os";
 import { EXTERNAL_DECL_FILE, PKG_DECL_PREFIX } from "@blazetrails/parity/types";
-import { snakeToCamel } from "@blazetrails/parity/conventions";
+import {
+  TRAILS_CONVENTIONS,
+  snakeToCamel,
+  type Conventions,
+} from "@blazetrails/parity/conventions";
 import type {
   ApiManifest,
   PackageInfo,
@@ -288,6 +294,8 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
+let conventions: Conventions = TRAILS_CONVENTIONS;
+
 if (!isMainThread && parentPort) {
   const { package: pkgName, srcDir } = workerData as WorkerInput;
   const out: WorkerOutput = extractPackage(pkgName, srcDir);
@@ -462,12 +470,45 @@ async function runWithConcurrency<T>(tasks: (() => Promise<T>)[], limit: number)
  * each package is extracted from its own program, so a narrowed manifest holds
  * the same entry for a package that the whole-surface one does.
  */
-export async function main(packages: readonly string[] = TS_EXTRACT_PACKAGES) {
+/** A loaded `parity.config.ts`: the directory it sits in and its package table. */
+export interface ConfigRoot {
+  root: string;
+  packages: readonly ParityPackage[];
+  conventions: Conventions;
+}
+
+/**
+ * Extracts `packages` into `ts-api.json`. Given a `config` other than this
+ * checkout's, each package is compiled from the config's `tsRoot` into
+ * `outputDir`, with no cache: the caches are keyed by this checkout's tree.
+ */
+export async function main(
+  packages: readonly string[] = TS_EXTRACT_PACKAGES,
+  config?: ConfigRoot,
+  outputDir: string = OUTPUT_DIR,
+) {
   const manifest: ApiManifest = {
     source: "typescript",
     generatedAt: new Date().toISOString(),
     packages: {},
   };
+
+  if (config !== undefined) {
+    for (const pkg of packages) {
+      const row = config.packages.find((candidate) => candidate.name === pkg);
+      if (row === undefined)
+        throw new Error(`parity.config.ts in ${config.root} has no package ${pkg}`);
+      manifest.packages[pkg] = extractPackage(
+        pkg,
+        path.join(config.root, row.tsRoot),
+        undefined,
+        config,
+      ).package;
+    }
+    await fsp.mkdir(outputDir, { recursive: true });
+    await fsp.writeFile(path.join(outputDir, "ts-api.json"), JSON.stringify(manifest, null, 2));
+    return;
+  }
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   // Fail before any extraction if a sibling package's `dist` predates its
@@ -685,8 +726,15 @@ export function extractPackage(
   pkgName: string,
   srcDir: string,
   overrides?: ReadonlyMap<string, string | null>,
+  config?: ConfigRoot,
 ): WorkerOutput {
-  const subPackageDirs = overlappingSubDirs(pkgName);
+  const subPackageDirs =
+    config === undefined
+      ? overlappingSubDirs(pkgName)
+      : config.packages
+          .filter((other) => other.name !== pkgName)
+          .map((other) => path.join(config.root, other.tsRoot))
+          .filter((dir) => dir.startsWith(srcDir + path.sep));
   let files = walkTsFilesSync(srcDir, COMPARED_TS_FILES, subPackageDirs);
   if (overrides !== undefined) {
     const added = [...overrides].filter(([f, t]) => t !== null && f.startsWith(srcDir + path.sep));
@@ -697,7 +745,13 @@ export function extractPackage(
 
   // Create a TypeScript program
   const dirName = PACKAGE_DIR_OVERRIDES[pkgName] ?? pkgName;
-  const tsConfigPath = path.join(ROOT_DIR, "packages", dirName, "tsconfig.json");
+  const row = config?.packages.find((candidate) => candidate.name === pkgName);
+  if (config !== undefined && row === undefined)
+    throw new Error(`parity.config.ts in ${config.root} has no package ${pkgName}`);
+  const tsConfigPath =
+    config === undefined || row === undefined
+      ? path.join(ROOT_DIR, "packages", dirName, "tsconfig.json")
+      : path.join(config.root, packageDir(row), "tsconfig.json");
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.NodeNext,
@@ -735,10 +789,16 @@ export function extractPackage(
     };
   }
   const program = ts.createProgram(files, compilerOptions, host);
-  return {
-    package: extractFromProgram(program, srcDir, subPackageDirs),
-    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
-  };
+  const previous = conventions;
+  conventions = config?.conventions ?? TRAILS_CONVENTIONS;
+  try {
+    return {
+      package: extractFromProgram(program, srcDir, subPackageDirs),
+      inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+    };
+  } finally {
+    conventions = previous;
+  }
 }
 
 /**
@@ -3984,7 +4044,7 @@ function collectAttributeMacroMembers(
     if (!name || !ts.isStringLiteralLike(name)) continue;
     out.push({
       receiver: expr.expression.expression.text,
-      name: snakeToCamel(name.text),
+      name: snakeToCamel(name.text, conventions),
       node: name,
     });
   }
@@ -4040,7 +4100,7 @@ function collectDefineColumnMethodsMembers(
         if (!ts.isStringLiteralLike(arg)) continue;
         out.push({
           receiver: expr.expression.expression.text,
-          name: snakeToCamel(arg.text),
+          name: snakeToCamel(arg.text, conventions),
           line: lineOf(arg),
         });
       }
@@ -9327,7 +9387,7 @@ function spreadReceiverNames(receiver: ts.Expression): (string | undefined)[] {
     }
   }
   if (ts.isElementAccessExpression(e) && ts.isStringLiteral(e.argumentExpression)) {
-    return [snakeToCamel(e.argumentExpression.text)];
+    return [snakeToCamel(e.argumentExpression.text, conventions)];
   }
   return [receiverTailName(e)];
 }

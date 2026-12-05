@@ -12,12 +12,24 @@ import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
 import { verifyWildcard } from "../lib/openssl.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { rbInspect, rbModName, toSym } from "../lib/object.js";
 import { Shellwords } from "../lib/shellwords.js";
 import { JSON } from "../lib/json.js";
 import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
+import { Base64 } from "../lib/base64.js";
+import { pack, unpack, unpack1 } from "../lib/array.js";
+import { rbStrToI } from "../lib/string/convert.js";
+import { rbStrByteslice } from "../lib/string/byte-methods.js";
+import { stringInspect } from "../lib/string/inspect.js";
+import { stringSplit } from "../lib/string/split.js";
+import { sliceBang } from "../lib/string/slice.js";
+import { rbStrMatchMP } from "../lib/string/sub.js";
+import { Struct } from "../lib/struct.js";
+import { Hash } from "../lib/hash.js";
+import { Range } from "../lib/range.js";
 
 describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("String#succ increments within Onigmo's alnum classes", () => {
@@ -145,7 +157,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   });
 
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
-    expect(() => verifyWildcard("www", "")).toThrow(TypeError);
+    expect(() => verifyWildcard("www", "")).toThrow(NoMethodError);
+    expect(() => verifyWildcard("www", "")).toThrow("undefined method `length' for nil");
     expect(verifyWildcard("www", "w*")).toBe(true);
   });
 
@@ -167,5 +180,148 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("URI.parse answers URI::HTTP and URI::HTTPS", () => {
     expect(rbModName(URI.parse("http://h/").constructor)).toBe("URI::HTTP");
     expect(rbModName(URI.parse("https://h/").constructor)).toBe("URI::HTTPS");
+  });
+
+  it("Base64 decoders answer an ASCII-8BIT String, a Uint8Array", () => {
+    expect(Base64.decode64("w6k=")).toEqual(Uint8Array.of(0xc3, 0xa9));
+    expect(Base64.strictDecode64("AH+A/w==")).toEqual(Uint8Array.of(0x00, 0x7f, 0x80, 0xff));
+    expect(Base64.urlsafeDecode64("AH-A_w")).toEqual(Uint8Array.of(0x00, 0x7f, 0x80, 0xff));
+  });
+
+  it("String#unpack reads a String's UTF-8 bytes", () => {
+    expect(unpack("é", "C*")).toEqual([0xc3, 0xa9]);
+    expect(unpack1("Иa", "U*")).toBe(1048);
+    expect(unpack1("é", "v*")).toBe(43459);
+  });
+
+  it("Struct#inspect names its members and their values", () => {
+    const Pair = Struct.new("a", "b");
+    expect(rbInspect(new Pair(1, "x"))).toBe('#<struct a=1, b="x">');
+    expect(rbInspect(new Pair(new Pair(null, 2.5)))).toBe(
+      "#<struct a=#<struct a=nil, b=2.5>, b=nil>",
+    );
+  });
+  it("Hash#inspect elides a recursive hash, directly or through an Array", () => {
+    const h = new Hash<unknown, unknown>();
+    h.store("a", h);
+    expect(rbInspect(h)).toBe('{"a"=>{...}}');
+    const a: unknown[] = [];
+    const g = new Hash<unknown, unknown>();
+    g.store("x", a);
+    a.push(g);
+    expect(rbInspect(g)).toBe('{"x"=>[{...}]}');
+  });
+
+  it("Hash default procs and default values answer a miss", () => {
+    const d = new Hash<string, unknown>((hash: Hash<string, unknown>, key: string) => {
+      hash.store(key, key.length);
+      return key.length;
+    });
+    expect(d.get("abc")).toBe(3);
+    expect(rbInspect(d)).toBe('{"abc"=>3}');
+    expect(new Hash<string, unknown>(5).fetch("z", "q")).toBe("q");
+    expect(rbInspect(new Hash(5))).toBe("{}");
+  });
+
+  it("Rational#* takes a Rational, and #div and #% floor through num_div", () => {
+    expect(rbInspect(new Rational(-330, 643).mul(new Rational(9, 44)))).toBe("(-135/1286)");
+    expect(new Rational(-207, 248).div(new Rational(-29, 42))).toBe(1);
+    expect(new Rational(-734, 455).div(new Rational(2, 5))).toBe(-5);
+    expect(rbInspect(new Rational(301, 100).mod(new Rational(-7, 5)))).toBe("(-119/100)");
+    expect(() => new Rational(-602, 107).mod(0)).toThrow("divided by 0");
+    expect(new Rational(10n ** 20n + 1n, 3).div(1)).toBe(33333333333333333333n);
+  });
+
+  it("BigDecimal#to_i floors a negative past one base word, and #round answers an Integer below 1", () => {
+    expect(toD("-0.2203056023000851988005410797e15").toI()).toBe(-220305602300086);
+    expect(toD("-12.5").toI()).toBe(-12);
+    expect(toD("-0.165e20").round(-3)).toBe(-16500000000000000000n);
+    expect(toD("1.5").round()).toBe(2);
+    expect(rbInspect(toD("1.25").round(1))).toBe("0.13e1");
+    expect(rbInspect(toD("2.5").round({ half: ":even" }))).toBe("0.2e1");
+    expect(rbInspect(toD("2.25").round(1, { half: ":down" }))).toBe("0.22e1");
+  });
+
+  it("Range#max, #last and #min raise and answer as range.c does", () => {
+    expect(() => new Range(0, null).max()).toThrow("cannot get the maximum of endless range");
+    expect(new Range(1, 3.5).max()).toBe(3.5);
+    expect(() => new Range(1.5, 3, true).max()).toThrow(
+      "cannot exclude end value with non Integer begin value",
+    );
+    expect(new Range(null, 5).last()).toBe(5);
+    expect(() => new Range(1, null).last()).toThrow("cannot get the last element of endless range");
+    expect(new Range(3, 1).min()).toBeNull();
+    expect(new Range(1, 1, true).min()).toBeNull();
+    expect(() => new Range<unknown>(1, new Rational(3, 1), true).max()).toThrow(
+      "cannot exclude non Integer end value",
+    );
+    expect(new Range("a", "d", true).max()).toBe("c");
+    expect(() => new Range(1.5, 3).toA()).toThrow("can't iterate from Float");
+    expect(new Range<unknown>(1, new Rational(3, 1)).toA()).toEqual([1, 2, 3]);
+    expect(new Range<unknown>(1, new Rational(3, 1)).size()).toBe(3);
+    expect(new Range<unknown>(new Rational(1, 3), -2.5, true).size()).toBe(0);
+    expect(new Range<unknown>(new Rational(-1, 2), 2.25, true).size()).toBe(3);
+  });
+
+  it("JSON.generate raises NestingError for 101 nested arrays", () => {
+    let a: unknown[] = [];
+    for (let i = 0; i < 100; i++) a = [a];
+    expect(() => JSON.generate(a)).toThrow(new JSON.NestingError("nesting of 100 is too deep"));
+    expect(() => JSON.prettyGenerate(a)).toThrow(JSON.NestingError);
+    expect(new JSON.NestingError("x")).toBeInstanceOf(JSON.ParserError);
+    expect(() => JSON.parse("not json")).toThrow(JSON.ParserError);
+    expect(() => JSON.parse("[".repeat(101) + "]".repeat(101))).toThrow(
+      new JSON.NestingError("nesting of 101 is too deep"),
+    );
+  });
+
+  it("String#to_i reads only ASCII letters as digits", () => {
+    expect(rbStrToI("İ", 36)).toBe(0);
+    expect(rbStrToI("Zz", 36)).toBe(1295);
+  });
+
+  it("String#inspect prints a broken byte as one \\x escape", () => {
+    expect(stringInspect(rbStrByteslice("ǅ", -1, 20)!)).toBe('"\\x85"');
+  });
+
+  it("String#split keeps the trailing field a limit asks for and splits awk mode on ASCII space", () => {
+    expect(stringSplit("Ω", "", 4)).toEqual(["Ω", ""]);
+    expect(stringSplit("ab", "", -1)).toEqual(["a", "b", ""]);
+    expect(stringSplit("a\u00a0b c", " ")).toEqual(["a\u00a0b", "c"]);
+    expect(stringSplit(" ", " ", 2)).toEqual([""]);
+    expect(stringSplit(" ", " ")).toEqual([]);
+    expect(stringSplit("a😀b", new RegExp("\\-?"))).toEqual(["a", "😀", "b"]);
+  });
+
+  it("String#match? is false for a position past the end", () => {
+    expect(rbStrMatchMP({ string: "aaa" }, "a", 4)).toBe(false);
+    expect(rbStrMatchMP({ string: "aaa" }, "", 3)).toBe(true);
+  });
+
+  it("String#slice! reads two arguments as an index and a length", () => {
+    expect(() => sliceBang("ab", "a" as never, -1 as never)).toThrow(
+      "no implicit conversion of String into Integer",
+    );
+    expect(sliceBang("abc", 1, 1)).toEqual(["b", "ac"]);
+    expect(sliceBang("abc", /(b)/, -1)).toEqual(["b", "ac"]);
+    expect(sliceBang("abc", -1.5)).toEqual(["c", "ab"]);
+    expect(sliceBang("abc", /(b)(x)?/, 2)).toEqual(["", "abc"]);
+  });
+
+  it("pack and unpack answer every pack.c directive", () => {
+    expect(Array.from(pack([300, 0], "w*"))).toEqual([0x82, 0x2c, 0]);
+    expect(unpack(Uint8Array.of(0x82, 0x2c, 0), "w*")).toEqual([300, 0]);
+    expect(Array.from(pack(["10110"], "B*"))).toEqual([0xb0]);
+    expect(unpack(Uint8Array.of(0xb0), "b*")).toEqual(["00001101"]);
+    expect(unpack(Uint8Array.of(0xff, 0xfe), "s<")).toEqual([-257]);
+    expect(unpack(Uint8Array.of(1), "S2")).toEqual([null, null]);
+    expect(Array.from(pack([1.5], "g"))).toEqual([0x3f, 0xc0, 0, 0]);
+    expect(unpack1(Uint8Array.of(0x3f, 0xc0, 0, 0), "g")).toBe(1.5);
+    expect(Array.from(pack([null], "p"))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(unpack(new Uint8Array(8), "P")).toEqual([null]);
+    expect(unpack(Uint8Array.of(97, 0, 98), "Z*Z*")).toEqual([
+      Uint8Array.of(97),
+      Uint8Array.of(98),
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
@@ -28,7 +29,7 @@ export class ShowStatus {
   async call(env: Record<string, any>): Promise<[number, RackHeaders, any]> {
     const response = await (rbProcCall(this.app, env) as ReturnType<RackApp>);
     const [status, headers, body] = response;
-    const empty = Number(toI(headers[CONTENT_LENGTH])) <= 0;
+    const empty = Number(toI(hashAref(headers, CONTENT_LENGTH))) <= 0;
 
     if ((Math.trunc(status) >= 400 && empty) || env[RACK_SHOWSTATUS_DETAIL]) {
       const req = new Request(env);
@@ -44,8 +45,8 @@ export class ShowStatus {
         if (rbObjRespondTo(body, "close")) body.close();
       });
 
-      headers[CONTENT_TYPE] = "text/html";
-      headers[CONTENT_LENGTH] = String(size);
+      hashAset(headers, CONTENT_TYPE, "text/html");
+      hashAset(headers, CONTENT_LENGTH, String(size));
     }
 
     return response;

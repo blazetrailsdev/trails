@@ -10,10 +10,16 @@
 <% } -%>
   "files": ["app", "config", "db", "lib", "MIT-LICENSE", "Rakefile.ts", "README.md"],
   "dependencies": {
-<% const packages = ["activerecord", "activesupport", "actionpack", "activejob", "ruby-compat", "trailties"]; -%>
-<% packages.forEach((pkg, i) => { -%>
-    "@blazetrails/<%= pkg %>": <%= JSON.stringify([this.trailsVersionSpecifier()].flat().join(" ")) %><%= i < packages.length - 1 ? "," : "" %>
-<% }); -%>
+<%
+  const dependencies = [];
+  if (!this.trailsPrerelease()) {
+    for (const pkg of this.trailsPackages()) {
+      dependencies.push(`${JSON.stringify(pkg)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
+    }
+  }
+  dependencies.push(...this.packageEntries().map(String));
+-%>
+<%= dependencies.map((entry) => `    ${entry}`).join(",\n") %>
   },
   "devDependencies": {
 <% if (!this.skipEslint()) { -%>

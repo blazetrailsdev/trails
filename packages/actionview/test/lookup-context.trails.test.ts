@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
+import { include } from "@blazetrails/ruby-compat/include";
 import { DetailsKey, LookupContext } from "../lib/lookup-context.js";
 import { Handlers } from "../lib/template/handlers.js";
 
@@ -9,7 +10,8 @@ describe("LookupContext", () => {
     if (idx >= 0) registered.splice(idx, 1);
     if (LookupContext.Accessors.DEFAULT_PROCS.foo) {
       delete LookupContext.Accessors.DEFAULT_PROCS.foo;
-      LookupContext.Accessors.removeMethod("defaultFoo", "foo");
+      delete LookupContext.Accessors.defaultFoo;
+      delete LookupContext.Accessors.foo;
     }
   });
 
@@ -27,18 +29,22 @@ describe("LookupContext", () => {
 
   it("register_detail defines default_<name> for a later detail", () => {
     LookupContext.registerDetail("foo", () => [":bar"]);
-    const ctx = new LookupContext([]) as LookupContext & { defaultFoo(): string[] };
-    expect(ctx.defaultFoo()).toEqual([":bar"]);
+    expect((LookupContext.Accessors.defaultFoo as () => string[])()).toEqual([":bar"]);
   });
 
   it("register_detail defines the <name> reader and writer for a later detail", () => {
     LookupContext.registerDetail("foo", () => [":bar"]);
-    const ctx = new LookupContext([]) as LookupContext & { foo: unknown };
-    expect(ctx.foo).toEqual([":bar"]);
-    const key = ctx.detailsKey();
+    class Later {
+      _details: Record<string, unknown> = {};
+      _setDetail(name: string, value: unknown): void {
+        this._details = { ...this._details, [name]: value };
+      }
+    }
+    include(Later, LookupContext.Accessors);
+    const ctx = new Later() as Later & { foo: unknown };
+    expect(ctx.foo).toEqual([]);
     ctx.foo = ":baz";
     expect(ctx.foo).toEqual([":baz"]);
-    expect(ctx.detailsKey()).not.toBe(key);
     ctx.foo = null;
     expect(ctx.foo).toEqual([":bar"]);
   });

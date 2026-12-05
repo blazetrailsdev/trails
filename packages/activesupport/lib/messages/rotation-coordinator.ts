@@ -162,3 +162,8 @@ function valuesEqual(a: unknown, b: unknown): boolean {
   if (keys.length !== Object.keys(b).length) return false;
   return keys.every((key) => key in b && valuesEqual(a[key], b[key]));
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => RotationCoordinator, null, "ActiveSupport::Messages::RotationCoordinator"],
+]);

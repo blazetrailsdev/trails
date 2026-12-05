@@ -195,3 +195,6 @@ function graphemeClusters(string: string): string[] {
 function codepoints(string: string): number[] {
   return Array.from(string, (c) => c.codePointAt(0)!);
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Chars, null, "ActiveSupport::Multibyte::Chars"]]);

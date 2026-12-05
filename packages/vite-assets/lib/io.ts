@@ -42,3 +42,6 @@ export const IO = {
     return buffer;
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => IO, null, "ViteAssets::IO"]]);

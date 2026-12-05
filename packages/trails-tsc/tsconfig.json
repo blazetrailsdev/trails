@@ -14,6 +14,7 @@
     { "path": "../tse-compiler" },
     { "path": "../tsc-core" },
     { "path": "../zeitwerk" },
-    { "path": "../actionview" }
+    { "path": "../actionview" },
+    { "path": "../jbuilder/tsconfig.key-formatter.json" }
   ]
 }

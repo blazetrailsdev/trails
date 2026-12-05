@@ -40,3 +40,6 @@ export class DataTimezone extends InfoTimezone {
     return this;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DataTimezone, null, "TZInfo::DataTimezone"]]);

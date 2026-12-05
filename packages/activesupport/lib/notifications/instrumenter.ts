@@ -263,3 +263,11 @@ export class Wrapper {
     return this._notifier.finish!(...args);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Event, null, "ActiveSupport::Notifications::Event"],
+  [() => Instrumenter, null, "ActiveSupport::Notifications::Instrumenter"],
+  [() => LegacyHandle, null, "ActiveSupport::Notifications::Instrumenter::LegacyHandle"],
+  [() => Wrapper, null, "ActiveSupport::Notifications::Instrumenter::LegacyHandle::Wrapper"],
+]);

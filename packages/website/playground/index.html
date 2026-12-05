@@ -51,6 +51,13 @@
           <hr />
           <button id="delete-app" class="danger">Delete app…</button>
         </div>
+        <p id="hint" hidden>
+          <span
+            >A real trails app runs in this tab: edit a view and the preview restarts, or try
+            <code>await Post.count()</code> in the console.</span
+          >
+          <button id="hint-close" aria-label="Dismiss this hint">Got it</button>
+        </p>
         <span class="spacer"></span>
         <nav aria-label="Site">
           <a href="../docs/guides/">Guides</a>
@@ -202,6 +209,30 @@
         <menu>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="ok" id="app-dialog-ok" class="primary"></button>
+        </menu>
+      </form>
+    </dialog>
+    <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-dialog-title">
+      <form method="dialog">
+        <h2 id="confirm-dialog-title"></h2>
+        <p id="confirm-dialog-message"></p>
+        <menu>
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="ok" id="confirm-dialog-ok" class="danger"></button>
+        </menu>
+      </form>
+    </dialog>
+    <dialog id="path-dialog" class="modal" aria-labelledby="path-dialog-title">
+      <form method="dialog">
+        <h2 id="path-dialog-title"></h2>
+        <label class="field"
+          >Path
+          <input name="path" required autocomplete="off" spellcheck="false" />
+        </label>
+        <p id="path-dialog-error" class="error" role="alert" hidden></p>
+        <menu>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="ok" id="path-dialog-ok" class="primary"></button>
         </menu>
       </form>
     </dialog>

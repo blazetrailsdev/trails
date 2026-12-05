@@ -827,3 +827,9 @@ Object.defineProperty(rbCNumeric, Symbol.hasInstance, {
     return rbObjIsKindOf(other, this) || (other instanceof Duration && other.isA(this));
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Duration, null, "ActiveSupport::Duration"],
+  [() => Scalar, null, "ActiveSupport::Duration::Scalar"],
+]);

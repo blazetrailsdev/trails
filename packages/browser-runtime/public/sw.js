@@ -24,6 +24,8 @@ self.addEventListener("activate", (event) =>
 self.addEventListener("message", (event) => {
   if (event.data?.type === "sw:precache" && cacheName) {
     event.waitUntil(precache(event.data.except ?? []));
+  } else if (event.data?.type === "sw:claim") {
+    event.waitUntil(self.clients.claim());
   } else if (event.data?.type === "sw:socket") {
     event.waitUntil(socket(event.data, event.ports[0]));
   }

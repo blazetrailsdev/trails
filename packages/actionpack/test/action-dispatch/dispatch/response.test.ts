@@ -25,6 +25,7 @@ import { RackBody } from "../../../lib/action-dispatch/http/response.js";
 import { Mime } from "../../../lib/action-dispatch/http/mime-type.js";
 import { IntegrationTest } from "../../../lib/action-dispatch/testing/integration.js";
 import { CookieAssertions, HeadersAssertions } from "../../support/abstract-unit.js";
+import type { Headers } from "@blazetrails/rack";
 
 const self = {
   ...HeadersAssertions,
@@ -85,7 +86,7 @@ describe("ResponseTest", () => {
     const response = await Response.new();
     response.charset = "utf-16";
     const [, headers] = response.toA();
-    assertEqual("text/html; charset=utf-16", headers["content-type"]);
+    assertEqual("text/html; charset=utf-16", headers.get("content-type"));
   });
 
   it("utf8 output", async () => {
@@ -132,7 +133,7 @@ describe("ResponseTest", () => {
       const response = await Response.new();
       response.status = String(c);
       const [, headers] = response.toA();
-      assert(Object.hasOwn(headers, "content-type"), `${c} did not have Content-Type header`);
+      assert(headers.hasKey("content-type"), `${c} did not have Content-Type header`);
     }
   });
 
@@ -159,7 +160,7 @@ describe("ResponseTest", () => {
     const res = await Response.new();
     res.setCookie("user_name", { value: "david", path: "/" });
     const [, headers] = res.toA();
-    self.assertSetCookieHeader("user_name=david; path=/", headers["set-cookie"]);
+    self.assertSetCookieHeader("user_name=david; path=/", headers.get("set-cookie"));
     expect(res.cookies).toEqual({ user_name: "david" });
   });
 
@@ -174,7 +175,7 @@ describe("ResponseTest", () => {
     const [, headers] = res.toA();
     self.assertSetCookieHeader(
       "user_name=david; path=/\nlogin=foo%26bar; path=/; expires=Mon, 10 Oct 2005 05:00:00 GMT",
-      headers["set-cookie"],
+      headers.get("set-cookie"),
     );
     expect(res.cookies).toEqual({ login: "foo&bar", user_name: "david" });
   });
@@ -309,7 +310,7 @@ describe("ResponseTest", () => {
     const [status, headers, body] = response.toA();
 
     assertEqual(200, status);
-    assertEqual("foo", headers["x-foo"]);
+    assertEqual("foo", headers.get("x-foo"));
     const chunks: string[] = [];
     (body as { each(block: (chunk: string) => void): void }).each((c) => chunks.push(c));
     assertEqual("foo", chunks.join(""));
@@ -334,7 +335,7 @@ describe("ResponseTest", () => {
     assertEqual(200, status);
     assertEqual("", (body as RackBody).body);
 
-    assertEqual("Best of all possible worlds.", headers["x-header"]);
+    assertEqual("Best of all possible worlds.", headers.get("x-header"));
   });
 
   it("read body during action", async () => {
@@ -426,13 +427,9 @@ describe("ResponseTest", () => {
 
   it("can be explicitly destructured into status, headers and an enumerable body", async () => {
     const res = await Response.new(404, { "Content-Type": "text/plain" }, ["Not Found"]);
-    const [status, headers, body] = res.toA() as [
-      number,
-      Record<string, string>,
-      Iterable<unknown>,
-    ];
+    const [status, headers, body] = res.toA() as [number, Headers, Iterable<unknown>];
     expect(status).toBe(404);
-    expect(headers["content-type"]).toBe("text/plain");
+    expect(headers.get("content-type")).toBe("text/plain");
     expect([...body]).toEqual(["Not Found"]);
   });
 

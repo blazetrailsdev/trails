@@ -1,18 +1,20 @@
 import * as path from "path";
 
-import { apiComparePackages } from "../../../../vendor/sources.js";
+import parityConfig from "../../../../parity.config.js";
+import { libPathsFromConfig, type ParityConfig } from "../config.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
 export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
 export const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
 
 /**
- * Derived from vendor/sources.ts (single source of truth). Package entries
- * with `compareApi: false` are filtered out — vendored for test-compare
- * but excluded from api-compare. The flag exists for cases where the
- * extractor can't yet handle a gem's idioms; today no source sets it.
+ * Every package `parity.config.ts`'s `sources` compares: each source package
+ * whose `compareApi` is not `false`.
  */
-export const PACKAGES = apiComparePackages();
+export const PACKAGES: readonly string[] = parityConfig.sources
+  .flatMap((source) => source.packages)
+  .filter((pkg) => pkg.compareApi !== false)
+  .map((pkg) => pkg.name);
 
 /**
  * Packages the TS extractor reads but the Rails comparison never scores: they
@@ -31,27 +33,19 @@ export const PACKAGES = apiComparePackages();
  * population, and adding a Ruby port to it would put a package with no gem into
  * every coverage denominator in the repo.
  */
-export const TS_ONLY_PACKAGES = ["ruby-compat"] as const;
+export const TS_ONLY_PACKAGES: readonly string[] = parityConfig.packages
+  .filter((pkg) => !PACKAGES.includes(pkg.name))
+  .map((pkg) => pkg.name);
 
 /** Every package `extract-ts-api.ts` walks: the Rails population plus the Ruby ports. */
 export const TS_EXTRACT_PACKAGES: readonly string[] = [...PACKAGES, ...TS_ONLY_PACKAGES];
 
-/** Override package → directory mapping when they differ */
-export const PACKAGE_DIR_OVERRIDES: Record<string, string> = {
-  actiondispatch: "actionpack",
-  actioncontroller: "actionpack",
-  abstractcontroller: "actionpack",
-  actionpackversion: "actionpack",
-  "activerecord-test-support": "activerecord",
-  "rails-dom-testing": "actionview",
-  racc: "ruby-compat",
-  "rails-html-sanitizer": "html-sanitizer",
-  loofah: "html-sanitizer",
-  crass: "html-sanitizer",
-  erubi: "tse-compiler",
-  "turbo-rails": "turbo",
-  "stimulus-rails": "stimulus",
-};
+/** The package → directory mapping where the two differ, read off each `tsRoot`. */
+export const PACKAGE_DIR_OVERRIDES: Record<string, string> = Object.fromEntries(
+  parityConfig.packages
+    .map((pkg) => [pkg.name, pkg.tsRoot.split("/")[1]] as const)
+    .filter(([name, dir]) => name !== dir),
+);
 
 /**
  * Inverse of PACKAGE_DIR_OVERRIDES: directory name → api-compare package keys.
@@ -106,17 +100,13 @@ export function isTestHelperFile(file: string): boolean {
   return file.split(/[/\\]/)[0] === "test-helpers";
 }
 
-/** Override package → src subdirectory when package shares a dir */
-export const PACKAGE_SRC_SUBDIR: Record<string, string> = {
-  actiondispatch: "action-dispatch",
-  actioncontroller: "action-controller",
-  abstractcontroller: "abstract-controller",
-  actionpackversion: "action-pack",
-  "rails-dom-testing": "rails-dom-testing",
-  racc: "racc",
-  loofah: "loofah",
-  crass: "crass",
-};
+/** The package → src subdirectory, under `lib/`, where a package shares its dir. */
+export const PACKAGE_SRC_SUBDIR: Record<string, string> = Object.fromEntries(
+  parityConfig.packages.flatMap((pkg) => {
+    const [, dir, root, ...sub] = pkg.tsRoot.split("/");
+    return root === "lib" && sub.length > 0 && dir !== pkg.name ? [[pkg.name, sub.join("/")]] : [];
+  }),
+);
 
 /**
  * Src dirs of the packages nested inside `pkg`'s own src dir. The container's
@@ -179,77 +169,19 @@ export function apiComparePackageRoots(): PackageRoots[] {
   });
 }
 
-/** A package whose sources sit outside its directory's library root (RFC 0223). */
-export const PACKAGE_SRC_ROOT_OVERRIDES: Record<string, string> = {
-  "activerecord-test-support": "test/support",
-};
-
 export function packageSrcDir(pkg: string): string {
-  const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-  const root = PACKAGE_SRC_ROOT_OVERRIDES[pkg];
-  if (root) return path.join(ROOT_DIR, "packages", dirName, root);
-  const subDir = PACKAGE_SRC_SUBDIR[pkg];
-  return subDir
-    ? path.join(ROOT_DIR, "packages", dirName, "lib", subDir)
-    : path.join(ROOT_DIR, "packages", dirName, "lib");
+  const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot;
+  return path.join(ROOT_DIR, tsRoot ?? path.join("packages", pkg, "lib"));
 }
 
 /**
- * The api-compare packages `packages/parity/lib/api-compare/build-rails-privates-manifest.ts` projects
- * Rails visibility onto — every api-compared package of a Rails framework,
- * actionpack's four included, plus the four gem ports whose gem source is
- * vendored and extracted (`rack`, `rack-session`, `globalid`, `i18n`,
- * `did-you-mean`).
- *
- * This is `PACKAGES` in full: a package is projectable exactly when the Ruby
- * extractor runs over its vendored source, which is what `compareApi !== false`
- * already means. The ports with no Ruby side at all are listed in
- * `PACKAGES_OUTSIDE_MANIFEST`.
+ * The api-compare packages `packages/parity/lib/api-compare/build-rails-privates-manifest.ts`
+ * projects Rails visibility onto: those `parity.config.ts` marks `privates`.
+ * The ports with no Ruby side at all are listed in `PACKAGES_OUTSIDE_MANIFEST`.
  */
-export const MANIFEST_PACKAGES = [
-  "arel",
-  "activemodel",
-  "activerecord",
-  "activesupport",
-  "actiondispatch",
-  "actioncontroller",
-  "abstractcontroller",
-  "actionpackversion",
-  "actionview",
-  "actioncable",
-  "activejob",
-  "actionmailer",
-  "actionmailbox",
-  "actiontext",
-  "activestorage",
-  "trailties",
-  "rack",
-  "rack-cors",
-  "rack-proxy",
-  "rack-session",
-  "rack-cache",
-  "rack-test",
-  "warden",
-  "rackup",
-  "globalid",
-  "i18n",
-  "did-you-mean",
-  "bcrypt",
-  "msgpack",
-  "mysql2",
-  "pg",
-  "sqlite3",
-  "thor",
-  "mail",
-  "libxml-ruby",
-  "listen",
-  "mini-mime",
-  "net-smtp",
-  "rake",
-  "zeitwerk",
-  "vite-assets",
-  "vite-trails",
-] as const;
+export const MANIFEST_PACKAGES: readonly string[] = parityConfig.packages
+  .filter((pkg) => pkg.privates === true)
+  .map((pkg) => pkg.name);
 
 /**
  * Ports permanently outside `packages/parity/eslint/rails-private-methods.json`, because there
@@ -285,6 +217,43 @@ export const PACKAGE_DIRS: Record<string, string> = Object.fromEntries(
     path.relative(ROOT_DIR, packageSrcDir(pkg)).split(path.sep).join("/"),
   ]),
 );
+
+/** What the Rails manifest builders read and where they write, for one loaded config. */
+export interface ManifestRoot {
+  /** The directory the config sits in. */
+  root: string;
+  /** Package name → absolute Ruby source root (`libPathsFromConfig`). */
+  libPaths: Record<string, string>;
+  /** Manifest package → config-relative POSIX TS source dir. */
+  packageDirs: Record<string, string>;
+  railsApiPath: string;
+  /** Absolute directory the ESLint manifests are written to. */
+  manifestDir: string;
+}
+
+/**
+ * The {@link ManifestRoot} of a config loaded from `root` whose extract is in
+ * `outputDir`: every package it lists is a manifest package.
+ */
+export function manifestRootOf(
+  config: ParityConfig,
+  root: string,
+  outputDir: string,
+): ManifestRoot {
+  return {
+    root,
+    libPaths: libPathsFromConfig(config, root),
+    packageDirs: Object.fromEntries(config.packages.map((pkg) => [pkg.name, pkg.tsRoot])),
+    railsApiPath: path.join(outputDir, "rails-api.json"),
+    manifestDir: path.resolve(root, config.eslintManifestDir),
+  };
+}
+
+/** This checkout's {@link ManifestRoot}, over {@link PACKAGE_DIRS}. */
+export const MANIFEST_ROOT: ManifestRoot = {
+  ...manifestRootOf(parityConfig, ROOT_DIR, OUTPUT_DIR),
+  packageDirs: PACKAGE_DIRS,
+};
 
 /**
  * Classes whose readers a class-body `Klass.attribute("name")` call generates,

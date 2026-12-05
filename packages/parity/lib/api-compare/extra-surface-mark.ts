@@ -111,17 +111,16 @@
  * entry guard is the sole exception), async fs only, no third-party runtime deps.
  */
 
-import * as fs from "fs/promises";
-import * as path from "path";
-import { SCRIPT_DIR } from "./config.js";
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import { serializeBaseline } from "./baseline-json.js";
 
-export const MARK_PATH = path.join(SCRIPT_DIR, "extra-surface-mark.json");
+/** The gate key of each package's `extra-surface-mark.json`. */
+export const MARK_GATE = "extra-surface";
 
 /**
  * The `@internal` mark (RFC 0120): public declarations each gated package
  * hides through `internal: true`, ratcheted only-shrink. It lives apart from
- * {@link MARK_PATH} because a rowless package carries no row there, while this
+ * {@link MARK_GATE} because a rowless package carries no row there, while this
  * number is never pinned at 0 — most `@internal` uses are correct, and the
  * gate exists so a spike is visible, not so the count reaches zero.
  *
@@ -131,7 +130,7 @@ export const MARK_PATH = path.join(SCRIPT_DIR, "extra-surface-mark.json");
  * `@app`) IS counted: an ivar is no Ruby method, so nothing in the Rails
  * private set backs it, and the mark carries it as measured hidden state.
  */
-export const INTERNAL_MARK_PATH = path.join(SCRIPT_DIR, "extra-surface-internal-mark.json");
+export const INTERNAL_MARK_GATE = "extra-surface-internal";
 
 export type InternalMarks = Record<string, number>;
 
@@ -167,6 +166,7 @@ export const ROWLESS_PACKAGES = [
   "activemodel",
   "activerecord",
   "arel",
+  "autolink",
   "bcrypt",
   "builder",
   "chronic",
@@ -444,7 +444,7 @@ export function taggedOnlyViolations(current: SurfaceMarks): MarkViolation[] {
 }
 
 export async function loadMarks(): Promise<SurfaceMarks> {
-  return JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as SurfaceMarks;
+  return readPackageMarks<SurfaceMark>(MARK_GATE);
 }
 
 /**
@@ -478,7 +478,7 @@ export function serializeMarks(marks: SurfaceMarks): string {
 }
 
 export async function writeMarks(marks: SurfaceMarks): Promise<void> {
-  await fs.writeFile(MARK_PATH, serializeMarks(marks));
+  await writePackageMarks(MARK_GATE, marks);
 }
 
 /** {@link measure}'s `internal` twin, over every gated package. */
@@ -529,11 +529,9 @@ export function tightenedInternal(marks: InternalMarks, current: InternalMarks):
 }
 
 export async function loadInternalMarks(): Promise<InternalMarks> {
-  return JSON.parse(await fs.readFile(INTERNAL_MARK_PATH, "utf-8")) as InternalMarks;
+  return readPackageMarks<number>(INTERNAL_MARK_GATE);
 }
 
 export async function writeInternalMarks(marks: InternalMarks): Promise<void> {
-  const sorted: InternalMarks = {};
-  for (const name of Object.keys(marks).sort()) sorted[name] = marks[name]!;
-  await fs.writeFile(INTERNAL_MARK_PATH, serializeBaseline(sorted));
+  await writePackageMarks(INTERNAL_MARK_GATE, marks);
 }

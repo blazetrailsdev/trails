@@ -44,12 +44,13 @@
  *
  * Reporting is one diagnostic per file with a whole-file autofix.
  */
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MANIFEST_PATH = path.resolve(__dirname, "rails-file-structure-method-order.json");
+const manifestFile = () => parityManifestPath("rails-file-structure-method-order.json");
 
 /**
  * True when the manifest on disk carries real order data.
@@ -62,10 +63,10 @@ const MANIFEST_PATH = path.resolve(__dirname, "rails-file-structure-method-order
  * leave the rule unregistered for those runs rather than registering it
  * inert — see the tasks repo's `archive/trails-docs/infrastructure/rails-file-structure-mirror-plan.md`.
  */
-export function isManifestAvailable(manifestPath = MANIFEST_PATH) {
+export function isManifestAvailable(manifestPath = manifestFile()) {
   // The real manifest is megabytes; go through the cache for the default path
   // so config-time gating and rule-time lookups parse it once.
-  const manifest = manifestPath === MANIFEST_PATH ? loadManifest() : readManifest(manifestPath);
+  const manifest = manifestPath === manifestFile() ? loadManifest() : readManifest(manifestPath);
   return Object.keys(manifest.files ?? {}).length > 0;
 }
 
@@ -76,7 +77,7 @@ function readManifest(manifestPath) {
 
 let manifestCache = null;
 export function loadManifest() {
-  if (!manifestCache) manifestCache = readManifest(MANIFEST_PATH);
+  if (!manifestCache) manifestCache = readManifest(manifestFile());
   return manifestCache;
 }
 

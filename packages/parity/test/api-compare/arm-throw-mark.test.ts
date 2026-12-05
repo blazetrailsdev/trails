@@ -1,9 +1,8 @@
 import { describe, it, expect } from "vitest";
-import * as fs from "fs/promises";
 import {
   GATED_PACKAGES,
   GATED_TOKEN,
-  MARK_PATH,
+  loadMarks,
   exceedances,
   measure,
   staleMarks,
@@ -120,7 +119,7 @@ describe("enrolment guards", () => {
 
 describe("the committed mark", () => {
   it("holds every gated package", async () => {
-    const marks = JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as ArmThrowMarks;
+    const marks: ArmThrowMarks = await loadMarks();
     expect(unmarkedPackages(marks)).toEqual([]);
   });
 });

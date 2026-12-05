@@ -9,6 +9,7 @@ export interface NativeRow {
   elements?: string[];
   symbolAliases?: string[];
   void?: boolean;
+  argumentsDispatch?: boolean;
 }
 
 export const NATIVE_REQUIRED: Record<string, NativeRow>;
@@ -21,6 +22,12 @@ export function isCountedCall(
 export function receiverNodeIsNative(
   program: ts.Program,
   tsNode: ts.Node,
+  entry: NativeRow,
+): boolean;
+
+export function argumentNodesAreNative(
+  program: ts.Program,
+  tsArgs: readonly ts.Node[],
   entry: NativeRow,
 ): boolean;
 

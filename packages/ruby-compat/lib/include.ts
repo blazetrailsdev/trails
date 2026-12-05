@@ -28,6 +28,8 @@ import {
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
+  isWriteThroughCopy,
+  _writeThroughOwner,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -43,7 +45,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, markModuleObject } from "./classpath.js";
+import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -77,6 +79,7 @@ import {
   rbModName,
   rbModToS,
   UNDEF_METHOD_TABLES,
+  UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
   superSlots,
@@ -136,6 +139,7 @@ export function constSet<T>(
   if (
     value instanceof Module ||
     isPlainHash(value) ||
+    (typeof value === "object" && value !== null && isModuleObject(value)) ||
     (typeof value === "function" &&
       Object.getOwnPropertyDescriptor(value, "prototype")?.writable === false)
   ) {
@@ -922,7 +926,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache, reopenable };
+export { isWriteThroughCopy, methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -977,7 +981,7 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
 const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+/** @perf 1.8x — PERMANENT */
 function _extendedOwnersOf(obj: object): Map<string, object> {
   if (!Object.hasOwn(obj, extendedOwnersKey)) {
     Object.defineProperty(obj, extendedOwnersKey, {
@@ -1357,6 +1361,9 @@ function mnewUnbound(start: object | null, mid: string): UnboundMethod | null {
     owner: entryOwner(entry, mid),
     superMethod: () => mnewUnbound(Object.getPrototypeOf(entry) as object | null, mid),
     bindCall: (recv, ...args) => {
+      if (!Object.hasOwn(entry, mid)) {
+        return Object.getOwnPropertyDescriptor(entry, mid.slice(0, -1))!.set!.call(recv, args[0]);
+      }
       const desc = Object.getOwnPropertyDescriptor(entry, mid)!;
       if (typeof desc.value === "function") {
         return (desc.value as (...a: unknown[]) => unknown).apply(recv, args);
@@ -1373,8 +1380,18 @@ function methodEntry(start: object | null, mid: string): object | null {
     link = Object.getPrototypeOf(link) as object | null
   ) {
     if (Object.hasOwn(link, mid)) return link;
+    if (mid.endsWith("=") && Object.hasOwn(link, mid.slice(0, -1))) {
+      return _writerHalf(link, mid) === undefined ? null : link;
+    }
   }
   return null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _writerHalf(link: object, mid: string): PropertyDescriptor | undefined {
+  if (!mid.endsWith("=")) return undefined;
+  const set = Object.getOwnPropertyDescriptor(link, mid.slice(0, -1))?.set;
+  return set === undefined ? undefined : { set };
 }
 
 /**
@@ -1393,11 +1410,15 @@ export function methodOwner(start: object, mid: string): object | null {
 function entryOwner(link: object, mid: string): object {
   const table = link as Record<symbol, unknown>;
   if (Object.hasOwn(link, T_ICLASS)) return table[T_ICLASS] as object;
-  if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(mid)) {
+  const desc = Object.getOwnPropertyDescriptor(link, mid) ?? _writerHalf(link, mid);
+  const writer = desc === undefined ? undefined : _writeThroughOwner(desc);
+  if (writer !== undefined) return writer;
+  const key = Object.hasOwn(link, mid) ? mid : mid.slice(0, -1);
+  if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(key)) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
       if (m instanceof Module) return false;
-      if (typeof m === "function") return Object.hasOwn(m.prototype as object, mid);
+      if (typeof m === "function") return methodEntry(m.prototype as object, mid) === m.prototype;
       return methodEntry(m, mid) !== null;
     });
     if (owner !== undefined) return owner;
@@ -1711,7 +1732,7 @@ export function rbModAppendFeatures(
   if (klass instanceof Module) return appendPlainFeatures(klass, mod);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (!isModuleMethodTablePresent(klass, nested)) include(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModAppendFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);
@@ -1846,7 +1867,17 @@ export function rbModAppendFeatures(
         }
         if (modDesc === undefined || (typeof key === "string" && !modDesc.enumerable)) continue;
         if (key === "constructor" || (typeof key === "string" && /^[A-Z]/.test(key))) continue;
-        if ("value" in modDesc && typeof modDesc.value !== "function") continue;
+        if (
+          "value" in modDesc &&
+          typeof modDesc.value !== "function" &&
+          !(
+            modDesc.value === undefined &&
+            typeof key === "string" &&
+            UNDEF_METHOD_NAMES.get(ancestor)?.has(key)
+          )
+        ) {
+          continue;
+        }
         if (Object.hasOwn(descriptors, key)) continue;
         const origin =
           typeof key === "string" && typeof modDesc.value === "function"
@@ -1878,6 +1909,11 @@ export function rbModAppendFeatures(
         installed.add(key);
         descriptors[key] = { ...modDesc, configurable: true, enumerable: false };
         if (typeof key === "string") {
+          if ("value" in modDesc && modDesc.value === undefined) {
+            let undefs = UNDEF_METHOD_NAMES.get(klass.prototype);
+            if (!undefs) UNDEF_METHOD_NAMES.set(klass.prototype, (undefs = new Set()));
+            undefs.add(key);
+          }
           rbSeatSuper(klass.prototype, key, modDesc.value, descriptors);
           rbSeatSuper(klass.prototype, key, modDesc.get, descriptors, "get");
           rbSeatSuper(klass.prototype, key, modDesc.set, descriptors, "set");
@@ -2368,36 +2404,35 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 3.5x — PERMANENT */
+/** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
-  const keys = Object.keys(obj);
-  if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
-  const values: unknown[] = new Array(keys.length);
+  const keys = Object.getOwnPropertyNames(obj);
+  if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
+    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
     if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
       return null;
     }
-    values[i] = (obj as Record<string, unknown>)[key];
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
+  const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
-        value: values[i],
+        value: source[key],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     } else {
       try {
-        alloc[key] = values[i];
+        alloc[key] = source[key];
       } catch {
         Object.defineProperty(alloc, key, {
-          value: values[i],
+          value: source[key],
           writable: true,
           enumerable: true,
           configurable: true,
@@ -2506,7 +2541,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   if (mod instanceof Module) return Module.prototype.prependFeatures.call(mod, klass);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
-      if (!isModuleMethodTablePresent(klass, nested)) prepend(klass, nested);
+      if (!isModuleMethodTablePresent(klass, nested)) rbModPrependFeatures(klass, nested);
     }
   }
   trackIncludedModule(klass.prototype, mod);

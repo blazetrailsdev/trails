@@ -285,3 +285,6 @@ declare module "@blazetrails/ruby-compat/object" {
     Enumerable?: typeof Enumerable;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => SoleItemExpectedError, null, "Enumerable::SoleItemExpectedError"]]);

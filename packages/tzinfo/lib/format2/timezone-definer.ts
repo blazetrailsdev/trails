@@ -58,3 +58,6 @@ export class TimezoneDefiner {
     return null;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneDefiner, null, "TZInfo::Format2::TimezoneDefiner"]]);

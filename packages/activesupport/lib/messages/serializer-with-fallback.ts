@@ -231,3 +231,34 @@ extend(SerializerWithFallback, {
     return fetch(SERIALIZERS, format as Format) as Serializer;
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => SerializerWithFallback, null, "ActiveSupport::Messages::SerializerWithFallback"],
+  [() => AllowMarshal, null, "ActiveSupport::Messages::SerializerWithFallback::AllowMarshal"],
+  [
+    () => JsonWithFallback,
+    null,
+    "ActiveSupport::Messages::SerializerWithFallback::JsonWithFallback",
+  ],
+  [
+    () => JsonWithFallbackAllowMarshal,
+    null,
+    "ActiveSupport::Messages::SerializerWithFallback::JsonWithFallbackAllowMarshal",
+  ],
+  [
+    () => MarshalWithFallback,
+    null,
+    "ActiveSupport::Messages::SerializerWithFallback::MarshalWithFallback",
+  ],
+  [
+    () => MessagePackWithFallback,
+    null,
+    "ActiveSupport::Messages::SerializerWithFallback::MessagePackWithFallback",
+  ],
+  [
+    () => MessagePackWithFallbackAllowMarshal,
+    null,
+    "ActiveSupport::Messages::SerializerWithFallback::MessagePackWithFallbackAllowMarshal",
+  ],
+]);

@@ -90,3 +90,6 @@ export function benchmark<T>(
 }
 
 export const Benchmarkable = { benchmark };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Benchmarkable, null, "ActiveSupport::Benchmarkable"]]);

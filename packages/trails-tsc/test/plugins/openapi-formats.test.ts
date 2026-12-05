@@ -18,8 +18,27 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.resources("widgets", { only: ["show"] });
     this.resources("gadgets", { only: ["show"] });
     this.resources("doodads", { only: ["show"] });
-    this.resources("sprockets", { only: ["show"] });
+    this.resources("sprockets", { only: ["index", "show"] });
+    this.get("sprockets/options", { to: "sprockets#options" });
+    this.get("sprockets/listing", { to: "sprockets#listing" });
     this.resources("cogs", { only: ["index", "show"] });
+    this.resources("bolts", { only: ["index", "show"] });
+    this.get("bolts/raw", { to: "bolts#raw" });
+    this.get("bolts/plain", { to: "bolts#plain" });
+    for (const action of [
+      "indexed",
+      "optional",
+      "mapped",
+      "tupled",
+      "maybe",
+      "clash",
+      "nested",
+      "flat",
+      "partial",
+      "toggled",
+    ]) {
+      this.get(`bolts/${action}`, { to: `bolts#${action}` });
+    }
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -173,7 +192,128 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
     });
   });
 
-  it.each(["key-format.ts", "subclass.ts", "twice.ts"])(
+  it("applies a literal deep_format_keys! to jbuilder hash values", async () => {
+    const { document, warnings } = await generate();
+    const paths = document.paths as Paths;
+    const settings = (some: string, inner: string, deep: string) => ({
+      type: "object",
+      properties: {
+        [some]: { type: "string" },
+        [inner]: { type: "object", properties: { [deep]: { type: "number" } }, required: [deep] },
+      },
+      required: [some, inner],
+    });
+    const money = {
+      type: "object",
+      properties: { amount_cents: { type: "number" } },
+      required: ["amount_cents"],
+    };
+    expect(paths["/sprockets"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              settings: settings("someValue", "innerHash", "deepKey"),
+              scoped: {
+                type: "object",
+                properties: { rawSettings: settings("some_value", "inner_hash", "deep_key") },
+                required: ["rawSettings"],
+              },
+              afterScope: settings("someValue", "innerHash", "deepKey"),
+              priced: {
+                type: "object",
+                properties: { unitPrice: money, extraFee: { type: "number" } },
+                required: ["unitPrice", "extraFee"],
+              },
+              prices: { type: "array", items: money },
+              maybe: {
+                anyOf: [
+                  { type: "object", properties: { unitPrice: money }, required: ["unitPrice"] },
+                  { type: "null" },
+                ],
+              },
+              pair: {
+                type: "array",
+                items: [
+                  money,
+                  {
+                    type: "object",
+                    properties: { innerKey: { type: "number" } },
+                    required: ["innerKey"],
+                  },
+                ],
+                minItems: 2,
+                maxItems: 2,
+              },
+            },
+            required: ["settings", "scoped", "afterScope", "priced", "prices", "maybe", "pair"],
+          },
+        },
+      },
+    });
+    expect(paths["/sprockets/listing"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { someValue: { type: "string" } },
+              required: ["someValue"],
+            },
+          },
+        },
+      },
+    });
+    const options = paths["/sprockets/options"].get.responses["200"] as {
+      content: Record<string, { schema: { properties: { settings: { properties: object } } } }>;
+    };
+    expect(
+      Object.keys(options.content["application/json"].schema.properties.settings.properties),
+    ).toEqual(["inner_hash", "some_value"]);
+    expect(warnings.some((w) => /^SprocketsController#/u.test(w))).toBe(false);
+  });
+
+  it("applies a literal global Jbuilder.deep_format_keys to jbuilder hash values", async () => {
+    const global = getPath().resolve(
+      import.meta.dirname,
+      "fixtures/openapi-key-format-global/deep-format-keys.ts",
+    );
+    const { document } = await generate([global]);
+    const paths = document.paths as Paths;
+    const settings = (some: string, inner: string, deep: string) => ({
+      type: "object",
+      properties: {
+        [some]: { type: "string" },
+        [inner]: { type: "object", properties: { [deep]: { type: "number" } }, required: [deep] },
+      },
+      required: [some, inner],
+    });
+    expect(paths["/sprockets/options"].get.responses["200"]).toEqual({
+      description: "200",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              settings: settings("someValue", "innerHash", "deepKey"),
+              scoped: {
+                type: "object",
+                properties: { rawSettings: settings("some_value", "inner_hash", "deep_key") },
+                required: ["rawSettings"],
+              },
+            },
+            required: ["settings", "scoped"],
+          },
+        },
+      },
+    });
+  });
+
+  it.each(["key-format.ts", "subclass.ts", "twice.ts", "deep-format-keys.ts"])(
     "leaves jbuilder bodies untyped under a non-literal key_format! (%s)",
     async (file) => {
       const dynamic = getPath().resolve(
@@ -192,4 +332,72 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       );
     },
   );
+
+  it("types a jbuilder merge! of a hash or an array", async () => {
+    const { document } = await generate();
+    const paths = document.paths as Paths;
+    const schema = (path: string) =>
+      (
+        paths[path].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    expect(schema("/bolts/{id}")).toEqual({
+      type: "object",
+      properties: {
+        id: { type: "number" },
+        headSize: { type: "number" },
+        driveKind: { type: "string" },
+      },
+      required: ["id", "headSize", "driveKind"],
+    });
+    expect(schema("/bolts/plain")).toEqual({
+      type: "object",
+      properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+      required: ["head_size", "drive_kind"],
+    });
+    expect(schema("/bolts")).toEqual({
+      type: "array",
+      items: {
+        type: "object",
+        properties: { boltLength: { type: "number" } },
+        required: ["boltLength"],
+      },
+    });
+    expect(schema("/bolts/clash")).toEqual({
+      type: "object",
+      properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+      required: ["head_size", "drive_kind"],
+    });
+    expect(schema("/bolts/nested")).toEqual({
+      type: "object",
+      properties: {
+        head: {
+          type: "object",
+          properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+          required: ["head_size", "drive_kind"],
+        },
+      },
+      required: ["head"],
+    });
+    expect(schema("/bolts/toggled")).toEqual({
+      type: "object",
+      properties: {
+        head: {
+          type: "object",
+          properties: { headSize: { type: "number" }, drive_kind: { type: "string" } },
+          required: ["headSize", "drive_kind"],
+        },
+      },
+      required: ["head"],
+    });
+    expect(schema("/bolts/flat")).toEqual({
+      type: "object",
+      properties: { head: { type: "number" } },
+      required: ["head"],
+    });
+    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "partial"]) {
+      expect(schema(`/bolts/${action}`)).toBeUndefined();
+    }
+  });
 });

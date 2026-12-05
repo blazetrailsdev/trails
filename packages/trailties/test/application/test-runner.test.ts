@@ -884,11 +884,59 @@ describe("AccountsTest", () => {
     expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
   });
 
-  it("can exclude files from being tested via default trails command by setting DEFAULT_TEST_EXCLUDE env var", async (t) => {
+  it("can exclude files from being tested via default trails command by setting DEFAULT TEST EXCLUDE env var", async (t) => {
     await t.createTestFile("smoke", "smoke_foo");
 
     await t.switchEnv("DEFAULT_TEST_EXCLUDE", "test/smoke/**/*.test.ts", async () => {
       expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
     });
   });
+
+  it("run app without trails loaded", async (t) => {
+    await t.appFile("config/boot.ts", "// Set up anything that must run before trails loads.\n");
+
+    expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("pass TEST env on rake test", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("pass rake options", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake passes TESTOPTS to minitest", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake passes multiple TESTOPTS to minitest", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake runs multiple test tasks", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake db and test tasks parses args correctly", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake runs tests before other tasks when specified", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("rake exits on failure", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("system tests are not run through rake test", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("system tests are run through rake test when given in TEST", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("can exclude files from being tested via rake task by setting DEFAULT TEST EXCLUDE env var", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("running with ruby gets test env by default", async () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
+  it.skip("running with ruby can set env via cmdline", async () => {});
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": Ruby's parser warnings.
+  it.skip("warnings option", async () => {});
 });

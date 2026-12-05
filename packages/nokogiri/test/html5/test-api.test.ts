@@ -83,8 +83,7 @@ describe("TestHtml5API", () => {
     expect(frag.serialize()).toEqual("<span>아는 길도 물어가라</span>");
   });
 
-  // BLOCKED: ruby-compat-encode-big5
-  it.skip("serialization encoding", () => {
+  it("serialization encoding", () => {
     const html = "<!DOCUMENT html><span>ฉันไม่พูดภาษาไทย</span>";
     const doc = HTML5.parse(html);
     const span = doc.at("/html/body/span")!;

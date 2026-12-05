@@ -33,6 +33,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:packages/activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:packages/activesupport
       '@blazetrails/parity':
         specifier: workspace:*
         version: link:packages/parity
@@ -1066,6 +1069,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
+      '@blazetrails/tse-compiler':
+        specifier: workspace:*
+        version: link:../tse-compiler
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
@@ -1182,6 +1188,9 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
       generic-pool:
         specifier: ^3.9.0
         version: 3.9.0
@@ -1834,6 +1843,9 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
     devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
@@ -2175,6 +2187,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/jbuilder':
+        specifier: workspace:*
+        version: link:../jbuilder
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
@@ -2315,6 +2330,9 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
@@ -2494,6 +2512,9 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
     devDependencies:
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers

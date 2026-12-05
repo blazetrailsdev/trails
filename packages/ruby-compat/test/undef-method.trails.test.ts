@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { reopenable } from "../lib/include.js";
 import {
   NameError,
   NoMethodError,
+  include,
   rbFSend,
   rbModAttrReader,
   rbModAttrWriter,
@@ -10,6 +12,38 @@ import {
 } from "../lib/index.js";
 
 describe("rbModUndefMethod", () => {
+  it("raises on a reopenable module's undef written through to an includer", () => {
+    class Parent {
+      b(): string {
+        return "parent";
+      }
+    }
+    const Mod: Record<PropertyKey, unknown> = { b: () => "mod" };
+    Object.defineProperty(Mod, reopenable, { value: true });
+    class Sub extends Parent {}
+    include(Sub, Mod);
+    rbModUndefMethod(Mod, "b");
+    expect(() => rbFSend(new Sub(), "b")).toThrow(NoMethodError);
+  });
+
+  it("records a plain module's undef per name, not for its whole table", () => {
+    class Parent {
+      a(): string {
+        return "a";
+      }
+      b(): string {
+        return "b";
+      }
+    }
+    const Mod: Record<string, unknown> = { a: undefined, b() {} };
+    rbModUndefMethod(Mod, "b");
+    class Sub extends Parent {}
+    include(Sub, Mod);
+    expect(rbFSend(new Sub(), "a")).toBe("a");
+    expect(rbObjRespondTo(new Sub(), "b")).toBe(false);
+    expect(() => rbFSend(new Sub(), "b")).toThrow(NoMethodError);
+  });
+
   it("undefines both halves of an inherited accessor, in either order", () => {
     class Parent {}
     rbModAttrReader(Parent, "name");
@@ -93,5 +127,18 @@ describe("rbModUndefMethod", () => {
     const k = new Klass();
     expect(rbFSend(k, "name")).toBe(null);
     expect(() => rbFSend(k, "name=", 1)).toThrow(NoMethodError);
+  });
+
+  it("keeps an unrelated own undefined data member a reader", () => {
+    class Klass {
+      b(): number {
+        return 1;
+      }
+    }
+    (Klass.prototype as unknown as { x: undefined }).x = undefined;
+    rbModUndefMethod(Klass, "b");
+    const k = new Klass();
+    expect(rbFSend(k, "x")).toBe(undefined);
+    expect(rbObjRespondTo(k, "b")).toBe(false);
   });
 });

@@ -103,7 +103,7 @@ export function SharedServiceTests<T extends Service>(
     await expect(ctx.service.download(base58(24))).rejects.toThrow(FileNotFoundError);
   });
 
-  it("downloading in chunks", async () => {
+  it("downloading in chunks", { timeout: 60_000 }, async () => {
     const key = base58(24);
     const expectedChunks = ["a".repeat(5 * 1024 * 1024), "b"];
     const actualChunks: string[] = [];

@@ -30,10 +30,11 @@ import * as fs from "fs";
 import * as path from "path";
 import * as prettier from "prettier";
 import { resolvePath } from "../vendor/sources.js";
+import parityConfig from "../parity.config.js";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const CASES_DIR = resolvePath("activerecord", "test");
-const OUT_FILE = path.join(ROOT, "packages/parity/eslint/test-fixture-parity.json");
+const OUT_FILE = path.join(ROOT, parityConfig.eslintManifestDir, "test-fixture-parity.json");
 
 const SYM_OR_STR = /(?::([a-zA-Z_][\w-]*)|["']([^"']+)["'])/g;
 

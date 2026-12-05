@@ -2,7 +2,7 @@ const BLOG = "../../../../../examples/browser-sqlite/";
 const BOOKSHELF = "../../templates/bookshelf/";
 const NEW = "../../templates/new/";
 
-const EXAMPLES: Record<string, [string, Record<string, string>]> = {
+const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> = {
   blog: [
     BLOG,
     import.meta.glob<string>(
@@ -10,7 +10,7 @@ const EXAMPLES: Record<string, [string, Record<string, string>]> = {
         "../../../../../examples/browser-sqlite/{app,config,db}/**/*",
         "../../../../../examples/browser-sqlite/{config.ts,tsconfig.json}",
       ],
-      { query: "?raw", import: "default", eager: true },
+      { query: "?raw", import: "default" },
     ),
   ],
   bookshelf: [
@@ -18,7 +18,6 @@ const EXAMPLES: Record<string, [string, Record<string, string>]> = {
     import.meta.glob<string>("../../templates/bookshelf/**/*", {
       query: "?raw",
       import: "default",
-      eager: true,
     }),
   ],
   new: [
@@ -26,15 +25,19 @@ const EXAMPLES: Record<string, [string, Record<string, string>]> = {
     import.meta.glob<string>("../../templates/new/**/*", {
       query: "?raw",
       import: "default",
-      eager: true,
     }),
   ],
 };
 
 /** An example app's files, keyed by their path in the app (`/app/models/post.ts`). */
-export function templateFiles(example: string): Record<string, string> {
+export async function templateFiles(example: string): Promise<Record<string, string>> {
   const [prefix, files] = EXAMPLES[example];
   return Object.fromEntries(
-    Object.entries(files).map(([key, source]) => [`/${key.slice(prefix.length)}`, source]),
+    await Promise.all(
+      Object.entries(files).map(async ([key, load]) => [
+        `/${key.slice(prefix.length)}`,
+        await load(),
+      ]),
+    ),
   );
 }

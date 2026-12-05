@@ -140,11 +140,12 @@ export function fetch<V>(
 ): V;
 /**
  * `rb_hash_fetch_m` dispatches on `argc` and `rb_block_given_p`, so the arms
- * share one body over a rest parameter: an absent second argument is the
- * raising arm, and an explicitly-passed `undefined` is a default, exactly as
- * Ruby's `nil` is.
+ * share one body, counting its arguments with `arguments.length`: an absent
+ * second argument is the raising arm, and an explicitly-passed `undefined` is a
+ * default, exactly as Ruby's `nil` is. The default and a block take fixed
+ * parameters, and `more` holds only the surplus that raises `ArgumentError`.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176`).
- * @perf 2x — PERMANENT
+ * @perf 1.6x — PERMANENT
  */
 export function fetch(
   receiver:
@@ -153,11 +154,12 @@ export function fetch(
     | { fetch(key: string, ...rest: never): unknown },
   key: unknown,
   arg?: unknown,
+  last?: unknown,
   ...more: unknown[]
 ): unknown {
   const given = arguments.length;
   const plain = Object.getPrototypeOf(receiver) === Object.prototype;
-  if (plain && more.length === 0) {
+  if (plain && given <= 3) {
     const value = (receiver as Record<string, unknown>)[key as string];
     if (value !== undefined && Object.hasOwn(receiver, key as string)) return value;
   }
@@ -165,13 +167,15 @@ export function fetch(
     const own = ownMethod(receiver, "fetch");
     if (own) {
       if (given === 2) return own.call(receiver, key);
-      if (more.length === 0) return own.call(receiver, key, arg);
-      return own.call(receiver, key, arg, ...more);
+      if (given === 3) return own.call(receiver, key, arg);
+      if (given === 4) return own.call(receiver, key, arg, last);
+      return own.call(receiver, key, arg, last, ...more);
     }
   }
-  const rest = given === 2 ? [] : [arg, ...more];
-  const blockGiven = rbBlockGivenP(rest[rest.length - 1]);
-  const argc = 1 + rest.length - (blockGiven ? 1 : 0);
+  const tail: unknown =
+    given === 2 ? undefined : given === 3 ? arg : given === 4 ? last : more[more.length - 1];
+  const blockGiven = rbBlockGivenP(tail);
+  const argc = given - 1 - (blockGiven ? 1 : 0);
   if (argc > 2) {
     throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1..2)`);
   }
@@ -179,14 +183,14 @@ export function fetch(
   const isMap = !plain && hash instanceof Map;
   if (!(isMap ? hash.has(key) : hasKey(hash, key as string))) {
     if (blockGiven) {
-      return (rest[rest.length - 1] as (key: unknown) => unknown)(key);
+      return (tail as (key: unknown) => unknown)(key);
     } else if (argc === 1) {
       throw new KeyError(`key not found: ${strEllipsize(rbInspect(key), 65)}`, {
         receiver: hash,
         key,
       });
     } else {
-      return rest[0];
+      return arg;
     }
   }
   return isMap ? hash.get(key) : (hash as Record<string, unknown>)[key as string];
@@ -285,7 +289,7 @@ export type ConflictBlock<T> = ((key: string, oldValue: T, newValue: T) => T) & 
  * `rb_hash_update` over `rb_hash_dup(self)` — a NEW hash, the receiver
  * untouched, and it inherits `rb_hash_update`'s conflict-block arm through
  * that call.
- * @nativeForm `{ ...h, ...other }` maxArgs=2 enforced
+ * @nativeForm `{ ...h, ...other }` maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge` (`vendor/ruby/v3.3.11/hash.c:4144`).
  */
 export function merge<H extends object, const O extends object>(
@@ -331,7 +335,7 @@ export function rbToHashType<T>(
  * (`vendor/ruby/v3.3.11/hash.c:4012-4022`) yields for a key already in the receiver,
  * storing what it returns. Each argument goes through `rb_to_hash_type`, so a
  * `Hash` (a `Map`) is applied as readily as a plain object.
- * @nativeForm `Object.assign(h, other)` maxArgs=2 enforced
+ * @nativeForm `Object.assign(h, other)` maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export function update<T>(
@@ -378,7 +382,7 @@ export function update<T>(
 /**
  * Ruby `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:7247`), which MRI defines onto the
  * same `rb_hash_update` body as `update`, conflict-block arm included.
- * @nativeForm `Object.assign(h, other)` member=update maxArgs=2 enforced
+ * @nativeForm `Object.assign(h, other)` member=update maxArgs=2 argumentsDispatch enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#merge!` (`vendor/ruby/v3.3.11/hash.c:4028`).
  */
 export const mergeBang = update;

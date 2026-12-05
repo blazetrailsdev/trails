@@ -33,9 +33,15 @@ import { fileURLToPath } from "url";
 import ts from "typescript-5";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { SOURCES } from "../../../vendor/sources.js";
-import * as callMismatchBaselineModule from "./api-compare/call-mismatch-baseline.js";
+import {
+  PACKAGE_DIR_OVERRIDES,
+  TS_ONLY_PACKAGES,
+  packageSrcDir,
+  ROOT_DIR as API_ROOT_DIR,
+} from "./api-compare/config.js";
+import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-json.js";
+import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
-import * as apiCompareConfigModule from "./api-compare/config.js";
 import { measure as measureSends } from "./send-count.js";
 import { measure as measureModules, KINDS as MODULE_KINDS } from "./module-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
@@ -57,21 +63,6 @@ export const TAGS = [
 ] as const;
 export type Tag = (typeof TAGS)[number];
 export type Receipt = "PERMANENT" | "CONVERGEABLE" | null;
-
-/**
- * The api-compare modules are CommonJS (`__dirname`); under a `tsx -e` ESM entry
- * their exports arrive on `default`, under vitest as named exports.
- */
-function cjs<T extends object>(ns: T): T {
-  return "default" in ns ? (ns.default as T) : ns;
-}
-const { rowsOfKind } = cjs(callMismatchBaselineModule);
-const {
-  PACKAGE_DIR_OVERRIDES,
-  TS_ONLY_PACKAGES,
-  packageSrcDir,
-  ROOT_DIR: API_ROOT_DIR,
-} = cjs(apiCompareConfigModule);
 
 export function packageDirOf(key: string): string {
   return PACKAGE_DIR_OVERRIDES[key] ?? key;
@@ -357,7 +348,7 @@ function counterpartEntryOf(dir: string) {
 
 /** The `vendor/sources.ts` source holding the gem `dir` ports, keyed as in `sources.lock.json`. */
 export function vendorSourceOf(dir: string): string | null {
-  if ((TS_ONLY_PACKAGES as readonly string[]).includes(dir)) return null;
+  if (TS_ONLY_PACKAGES.includes(dir)) return null;
   return counterpartEntryOf(dir)?.source ?? null;
 }
 
@@ -368,7 +359,7 @@ export function vendorSourceOf(dir: string): string | null {
  * vite_ruby) the gem is the directory holding `lib/`.
  */
 export function railsCounterpartOf(dir: string): string | null {
-  if ((TS_ONLY_PACKAGES as readonly string[]).includes(dir)) return null;
+  if (TS_ONLY_PACKAGES.includes(dir)) return null;
   const pick = counterpartEntryOf(dir);
   if (pick === undefined) return null;
   return /^([^/]+)\/lib(\/|$)/.exec(pick.p.libPath)?.[1] ?? pick.source;
@@ -520,15 +511,12 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     call: string;
     kind?: RowKind;
   }[] = [];
-  for (const f of await listFiles(path.join(apiDir, "call-mismatches-exclude"), (n) =>
-    n.endsWith(".json"),
-  )) {
-    baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
+  for (const registerDir of packageRegisterDirs("call-mismatches-exclude", root)) {
+    for (const f of await listFiles(registerDir, (n) => n.endsWith(".json"))) {
+      baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
+    }
   }
-  const extraMark =
-    (await readJson<Record<string, { novel: number; total: number }>>(
-      path.join(apiDir, "extra-surface-mark.json"),
-    )) ?? {};
+  const extraMark = await readPackageMarks<{ novel: number; total: number }>("extra-surface", root);
   const comparison = await readJson<ApiComparison>(path.join(apiDir, "output/api-comparison.json"));
   const testComparison = await readJson<TestComparison>(
     path.join(root, "packages/parity/lib/test-compare/output/convention-comparison.json"),

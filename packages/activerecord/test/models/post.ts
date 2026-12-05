@@ -83,7 +83,7 @@ export class Post extends Base {
   declare static typographicallyInteresting: () => Relation<Post>;
   get firstComment(): Promise<string | null> {
     return Promise.resolve(
-      Reflect.get(Object.getPrototypeOf(Post.prototype), "firstComment", this),
+      rbCallSuper(this, Object.getOwnPropertyDescriptor(Post.prototype, "firstComment")!.get!),
     ).then((c: any) => c?.body ?? null);
   }
   declare commentsWithExtend: AssociationProxy<Comment>;

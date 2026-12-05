@@ -248,16 +248,18 @@ export class Encoding {
    * lookup, which `str_to_encindex` (`encoding.c:307-313`) raises
    * `ArgumentError: unknown encoding name - <name>` from when the name is not
    * registered. The lookup is case-insensitive, as `enc_registered`'s
-   * case-folding table is.
+   * case-folding table is. `str_to_encindex` reads the name's bytes whatever
+   * its encoding, so an ASCII-8BIT name, a `Uint8Array`, is read as its bytes.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Encoding.find` (`vendor/ruby/v3.3.11/encoding.c:1368`).
    */
-  static find(enc: string | Encoding): Encoding | null {
+  static find(enc: string | Uint8Array | Encoding): Encoding | null {
     if (enc instanceof Encoding) return enc;
     if (enc == null) throw new TypeError("no implicit conversion of nil into String");
-    const key = String(enc).toLowerCase();
+    const name = enc instanceof Uint8Array ? String.fromCharCode(...enc) : String(enc);
+    const key = name.toLowerCase();
     if (!Encoding.#registry.has(key)) {
-      throw new ArgumentError(`unknown encoding name - ${String(enc)}`);
+      throw new ArgumentError(`unknown encoding name - ${name}`);
     }
     return Encoding.#registry.get(key) ?? null;
   }

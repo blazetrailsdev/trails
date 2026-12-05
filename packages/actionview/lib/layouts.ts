@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
 import { Concern, classAttribute, dasherize, extend, underscore } from "@blazetrails/activesupport";
-import { include, Module } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import type { LookupContext } from "./lookup-context.js";
 import type { PathSet } from "./path-set.js";
 import type { RenderableTemplate } from "./renderer/abstract-renderer.js";
@@ -45,27 +45,24 @@ export type LayoutsClass = {
   _impliedLayoutName(): string;
 };
 
-export const LayoutConditions: Module = new Module((mod) => {
-  mod.defineMethod(
-    "_isConditionalLayout",
-    /** @internal */
-    function _isConditionalLayout(this: Layouts): boolean | undefined {
-      if (!LayoutConditions.superMethod(this, "_isConditionalLayout")!()) return undefined;
+export const LayoutConditions = {
+  /** @internal */
+  _isConditionalLayout(this: Layouts): boolean | undefined {
+    if (!rbCallSuper(this, LayoutConditions._isConditionalLayout)) return undefined;
 
-      const conditions = this._layoutConditions;
+    const conditions = this._layoutConditions;
 
-      let only: string[] | undefined;
-      let except: string[] | undefined;
-      if ((only = conditions["only"])) {
-        return only.includes(this.actionName);
-      } else if ((except = conditions["except"])) {
-        return !except.includes(this.actionName);
-      } else {
-        return true;
-      }
-    },
-  );
-});
+    let only: string[] | undefined;
+    let except: string[] | undefined;
+    if ((only = conditions["only"])) {
+      return only.includes(this.actionName);
+    } else if ((except = conditions["except"])) {
+      return !except.includes(this.actionName);
+    } else {
+      return true;
+    }
+  },
+};
 
 export function layout(
   this: LayoutsClass,
@@ -153,7 +150,7 @@ export function _processRenderTemplateOptions(
   this: Layouts,
   options: Record<string, unknown>,
 ): void {
-  Layouts.superMethod(this, "_processRenderTemplateOptions")!(options);
+  rbCallSuper(this, _processRenderTemplateOptions, options);
 
   if (_isIncludeLayout(options)) {
     const layout = "layout" in options ? options["layout"] : ":default";
@@ -251,29 +248,28 @@ export function _isIncludeLayout(options: Record<string, unknown>): boolean {
 
 export const ClassMethods = { layout, _writeLayoutMethod, _impliedLayoutName };
 
-export const Layouts = new Module((mod) => {
-  extend(mod, Concern);
-  mod.include(Rendering);
+export const Layouts = {
+  ClassMethods,
+  _processRenderTemplateOptions,
+  setActionHasLayout,
+  isActionHasLayout,
+  _isConditionalLayout,
+  _layout,
+  _layoutForOption,
+  _normalizeLayout,
+  _defaultLayout,
+  _isIncludeLayout,
+};
+extend(Layouts, Concern);
+include(Layouts, Rendering);
 
-  Concern.included.call(mod, null, function (this: LayoutsClass) {
-    classAttribute.call(this, "_layout", { instanceAccessor: false });
-    classAttribute.call(this, "_layoutConditions", {
-      instanceAccessor: false,
-      instanceReader: true,
-      default: {},
-    });
-
-    this._writeLayoutMethod();
+Concern.included.call(Layouts, null, function (this: LayoutsClass) {
+  classAttribute.call(this, "_layout", { instanceAccessor: false });
+  classAttribute.call(this, "_layoutConditions", {
+    instanceAccessor: false,
+    instanceReader: true,
+    default: {},
   });
 
-  mod.defineMethod("_processRenderTemplateOptions", _processRenderTemplateOptions);
-  mod.defineMethod("setActionHasLayout", setActionHasLayout);
-  mod.defineMethod("isActionHasLayout", isActionHasLayout);
-  mod.defineMethod("_isConditionalLayout", _isConditionalLayout);
-  mod.defineMethod("_layout", _layout);
-  mod.defineMethod("_layoutForOption", _layoutForOption);
-  mod.defineMethod("_normalizeLayout", _normalizeLayout);
-  mod.defineMethod("_defaultLayout", _defaultLayout);
-  mod.defineMethod("_isIncludeLayout", _isIncludeLayout);
-}) as Module & { ClassMethods: typeof ClassMethods };
-Layouts.ClassMethods = ClassMethods;
+  this._writeLayoutMethod();
+});

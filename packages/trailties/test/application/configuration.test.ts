@@ -515,6 +515,12 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     });
   });
 
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration", () => {});
+
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration for multiple DBs", () => {});
+
   it("config.to_prepare is forwarded to ActionDispatch", async () => {
     let prepared = false;
 
@@ -2362,6 +2368,42 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     );
   });
 
+  it("ActiveStorage.ffmpeg_allowed_formats restricts ffmpeg to common media formats by default", async () => {
+    await (await app("development")).initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toEqual(
+      "mov matroska avi mpeg mpegts flv asf ogg mp3 wav flac aac aiff caf".split(" "),
+    );
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be configured", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = ["mov"];
+    await application.initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toEqual(["mov"]);
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be extended", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = [
+      ...(application.config.activeStorage.ffmpegAllowedFormats as string[]),
+      "mxf",
+    ];
+    await application.initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toContain("mov");
+    expect(ActiveStorage.ffmpegAllowedFormats).toContain("mxf");
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be disabled", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = null;
+    await application.initializeBang();
+
+    assertNil(ActiveStorage.ffmpegAllowedFormats);
+  });
+
   it("ActiveStorage.variant_processor uses mini_magick without Rails 7 defaults", async () => {
     await (await app("development")).initializeBang();
 
@@ -3844,8 +3886,10 @@ ${POSTS_ROUTES}
   it("adds a time zone aware type if using PostgreSQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
@@ -3860,8 +3904,10 @@ ${POSTS_ROUTES}
   it("doesn't add a time zone aware type if using MySQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "mysql2" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
@@ -3876,8 +3922,10 @@ ${POSTS_ROUTES}
   it("can opt out of extra time zone aware types if using PostgreSQL", async () => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
+    const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
     onTestFinished(() => {
       ActiveRecord.Base.configurations(originalConfigurations);
+      ActiveRecord.Base.timeZoneAwareTypes = originalTimeZoneAwareTypes;
     });
     await t.appFile(
       "config/initializers/active-record.ts",
@@ -4306,6 +4354,50 @@ Trails.application.config.middleware.delete(CustomMiddlewareThree);
         (name) => name === "3rd custom middleware",
       ) ?? null,
     ).toBeNull();
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  it.skip("Regexp.timeout is set to 1s by default", async () => {
+    await app("development");
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  it.skip("Regexp.timeout can be configured", async () => {
+    await t.addToConfig("Regexp.timeout = 5");
+    await app("development");
+  });
+
+  it("config.action_controller.live_streaming_excluded_keys configures ActionController::Live", async () => {
+    await t.appFile(
+      "app/controllers/posts-controller.ts",
+      postsController(
+        `
+        static {
+          include(this, ActionController.Live);
+        }
+
+        async index() {
+          await this.render({
+            plain: rbInspect((this.constructor as unknown as { liveStreamingExcludedKeys: unknown }).liveStreamingExcludedKeys),
+          });
+        }
+`,
+        "ActionController.Base",
+        `import { include } from "@blazetrails/activesupport";
+  import { rbInspect } from "@blazetrails/ruby-compat/object";`,
+      ),
+    );
+    await t.addToConfig(`
+      this.routes().prepend(function () {
+        this.resources("posts");
+      });
+      this.config.actionController.liveStreamingExcludedKeys = ["active_record_connected_to_stack", "custom_key"];
+`);
+
+    await app("development");
+
+    await t.get("/posts");
+    expect(t.lastResponse().body).toBe('["active_record_connected_to_stack", "custom_key"]');
   });
 });
 

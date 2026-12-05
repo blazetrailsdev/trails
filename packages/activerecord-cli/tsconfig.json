@@ -27,7 +27,7 @@
       "path": "../tsc-core"
     },
     {
-      "path": "../trails-tsc"
+      "path": "../tse-compiler"
     }
   ]
 }

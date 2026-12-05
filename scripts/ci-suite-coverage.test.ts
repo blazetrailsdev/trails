@@ -337,7 +337,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  below. A scripts/tasks-only, website-only, or other tooling-only
  *  change can't move any comparison output, so it skips.
  *  packages/website/ is EXCLUDED: it's the SvelteKit docs site, never
- *  one of apiComparePackages() (vendor/sources.ts), so the comparison
+ *  one of parity.config.ts's compared packages, so the comparison
  *  never scans it — set_gate's exclusion argument drops it before
  *  the COMPARISON_RE `^packages/` clause is applied.
  *  NOTE: packages/parity/lib/conventions.ts regenerates
@@ -434,9 +434,8 @@ function gateRegex(yml: string, name: string): RegExp {
  *
  *  thor_only (scripts/ci/scoped-only.sh)
  *  True only on a pull_request whose EVERY changed path is in the thor-only
- *  set: packages/thor/, vendor/thor/, and thor's parity-register
- *  rows (packages/parity/lib/unported-files/thor.ts and the thor/ shards of
- *  packages/parity/lib/api-compare/call-mismatches-{exclude,unreviewed}/). Any other path
+ *  set: packages/thor/ (its call-mismatch shards included), vendor/thor/, and
+ *  packages/parity/lib/unported-files/thor.ts. Any other path
  *  — INFRA_RE included — leaves it false, and the push/schedule/
  *  workflow_dispatch arm never runs the script, so the flag is unset there.
  *  Thor imports nothing outside packages/thor/, but trailties imports Thor
@@ -1336,8 +1335,8 @@ describe("CI runs every tooling test suite", () => {
           "packages/thor/lib/actions.ts",
           "packages/thor/test/actions.test.ts",
           "packages/parity/lib/unported-files/thor.ts",
-          "packages/parity/lib/api-compare/call-mismatches-exclude/thor/actions.json",
-          "packages/parity/lib/api-compare/call-mismatches-unreviewed/thor/actions.json",
+          "packages/thor/parity/call-mismatches-exclude/thor/actions.json",
+          "packages/thor/parity/call-mismatches-unreviewed/thor/actions.json",
         ].join("\n"),
       );
       expect(thorOnly.thor_only).toBe("true");

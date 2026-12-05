@@ -27,12 +27,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 466639,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 473112,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "unpacked": {
-      "value": 2359133,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 2406814,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "entries": {
       "value": 758,
@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1000879,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
+      "value": 1012096,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140)"
     },
     "unpacked": {
-      "value": 4855549,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
+      "value": 4912281,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140)"
     },
     "entries": {
       "value": 639

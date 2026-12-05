@@ -23,9 +23,12 @@ import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 // Capture the full violation set: neutralize the committed exclude so already
 // excluded files are still re-evaluated (otherwise the baseline can never grow
 // to cover a newly-landed file, and stale entries could never be detected).
-process.env.TEST_FIXTURE_PARITY_EXCLUDE_PATH = path.join(__dirname, "__no-such-exclude__.json");
+process.env.TEST_FIXTURE_PARITY_EXCLUDE_PATH = path.join(
+  import.meta.dirname,
+  "__no-such-exclude__.json",
+);
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const OUT_PATH = path.join(ROOT, "packages/parity/eslint/test-fixture-parity-exclude.json");
 const RULE_ID = "blazetrails/test-fixture-parity";
 

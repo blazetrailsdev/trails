@@ -18,7 +18,10 @@ export class Exception extends Error {
   /**
    * `exc_init` (`vendor/ruby/v3.3.11/error.c:1402-1408`) seats the `mesg` and `bt`
    * ivars. `Error`'s constructor seats an own `message` instead, which would
-   * shadow `exc_message`'s getter, so it is moved to `mesg`.
+   * shadow `exc_message`'s getter, so it is moved to `mesg`. SpiderMonkey also
+   * seats own `fileName`, `lineNumber` and `columnNumber` on every `Error`,
+   * which would shadow a Ruby exception's methods of those names
+   * (`ActionView::Template::Error#line_number`), so they are removed.
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -29,6 +32,9 @@ export class Exception extends Error {
       mesg = Reflect.get(this, "message", this);
       delete (this as { message?: string }).message;
     }
+    delete (this as { fileName?: unknown }).fileName;
+    delete (this as { lineNumber?: unknown }).lineNumber;
+    delete (this as { columnNumber?: unknown }).columnNumber;
     hiddenIvarSet(this, "mesg", mesg);
     hiddenIvarSet(this, "bt", null);
   }

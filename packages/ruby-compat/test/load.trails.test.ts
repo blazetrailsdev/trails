@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   LOAD_PATH,
   isCompiledFile,
+  loadIseqEval,
   rbFLoad,
   rbFRequireFile,
   registerCompiledFiles,
   resolveTsThenJs,
+  setClassDefinedHook,
   setLoadImporter,
 } from "../lib/load.js";
 import { TopLevel } from "../lib/object.js";
@@ -30,6 +32,35 @@ describe("rbFLoad", () => {
       expect(rbModRemoveConst(Object, "RbFLoadProbe")).toBe(2);
       expect(() => rbModRemoveConst(Object, "RbFLoadProbe")).toThrow(/not defined/);
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("loadIseqEval", () => {
+  it("reports each class the file defines to the class-defined hook on its first evaluation only", async () => {
+    const root = await mkdtemp(join(tmpdir(), "trails-load-iseq-eval-"));
+    const fname = join(root, "probe.mjs");
+    const defined: Array<[object, object]> = [];
+    setClassDefinedHook((superclass, klass) => defined.push([superclass, klass]));
+    try {
+      await writeFile(
+        fname,
+        `export class LoadIseqParent {}\nexport class LoadIseqChild extends LoadIseqParent {}\nexport const lowerCase = class {};\n`,
+      );
+      const exports = await loadIseqEval(fname);
+      const child = defined.filter(([, klass]) => klass === exports.LoadIseqChild);
+      expect(child).toEqual([[exports.LoadIseqParent, exports.LoadIseqChild]]);
+      expect(defined.some(([, klass]) => klass === exports.lowerCase)).toBe(false);
+
+      const count = defined.length;
+      expect(await loadIseqEval(fname)).toBe(exports);
+      expect(defined.length).toBe(count);
+
+      const reloaded = await loadIseqEval(fname, true);
+      expect(defined.some(([, klass]) => klass === reloaded.LoadIseqChild)).toBe(true);
+    } finally {
+      setClassDefinedHook(null);
       await rm(root, { recursive: true, force: true });
     }
   });

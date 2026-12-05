@@ -6,8 +6,8 @@ import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { type Hash, hashAref, keys as hashKeys } from "@blazetrails/ruby-compat/hash";
 import {
   rbObjIsKindOf,
-  Module,
   include,
+  reopenable,
   constSet,
   rbCallSuper,
   inherited,
@@ -496,7 +496,7 @@ interface CoreHost {
   _findByStatementCache?: FindByStatementCache;
   initializeFindByCache(): FindByStatementCache;
   /** @internal */
-  _generatedAssociationMethods?: Module;
+  _generatedAssociationMethods?: object;
   /** @internal */
   _predicateBuilder?: any;
   /** @internal */
@@ -507,7 +507,7 @@ interface CoreHost {
   isScopeAttributes(): boolean;
   typeForAttribute(name: string): { cast(value: unknown): unknown };
   ensureSchemaLoaded(): Promise<void>;
-  generatedAttributeMethods(): Module;
+  generatedAttributeMethods(): object;
   attributeAliases?: Record<string, string>;
   where(...args: unknown[]): Relation<Base>;
 }
@@ -560,7 +560,7 @@ export type ConnectedToEntry = {
   preventWrites?: boolean;
 };
 
-const CONNECTED_TO_STACK_KEY = Symbol.for("ar_connected_to_stack");
+const CONNECTED_TO_STACK_KEY = "active_record_connected_to_stack";
 
 export function connectedToStack(): ConnectedToEntry[] {
   let connectedToStack = IsolatedExecutionState.get<ConnectedToEntry[]>(CONNECTED_TO_STACK_KEY);
@@ -706,8 +706,11 @@ export function initializeGeneratedModules(this: typeof Base): void {
   generatedAssociationMethods.call(this);
 }
 
-/** @inventedArm generatedAttributeMethods — PERMANENT */
-export function generatedAssociationMethods(this: CoreHost): Module {
+/**
+ * @inventedArm generatedAttributeMethods — PERMANENT
+ * @missingRailsName constructor — PERMANENT
+ */
+export function generatedAssociationMethods(this: CoreHost): object {
   this.generatedAttributeMethods();
   return (
     (Object.hasOwn(this, "_generatedAssociationMethods")
@@ -717,7 +720,7 @@ export function generatedAssociationMethods(this: CoreHost): Module {
       const mod = constSet(
         this as unknown as new (...args: unknown[]) => unknown,
         "GeneratedAssociationMethods",
-        new Module(),
+        Object.defineProperty({}, reopenable, { value: true }),
       );
       include(this, mod);
 

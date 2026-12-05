@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trails-tsc",
-  "version": "0.1.0-alpha0.7",
+  "version": "0.1.0-alpha0.8",
   "description": "Plugin-driven TypeScript compiler wrapper for trails framework packages",
   "license": "MIT",
   "repository": {
@@ -44,7 +44,8 @@
   "peerDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
-    "@blazetrails/activerecord-cli": "workspace:*"
+    "@blazetrails/activerecord-cli": "workspace:*",
+    "@blazetrails/jbuilder": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@blazetrails/activerecord-cli": {

@@ -27,3 +27,6 @@ export class OffsetTimezonePeriod extends TimezonePeriod {
     return this.offset.hash();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => OffsetTimezonePeriod, null, "TZInfo::OffsetTimezonePeriod"]]);

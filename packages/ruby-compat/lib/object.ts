@@ -21,6 +21,8 @@ import { NoMethodError } from "./no-method-error.js";
 import { Hash } from "./hash.js";
 import { toEnum } from "./enumerator.js";
 import {
+  _reopenableIncluders,
+  reopenable,
   _superSlot,
   methodCacheSerial,
   rbClearMethodCache,
@@ -194,7 +196,7 @@ export function reopened(klass: object): object {
 const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+/** @perf 1.8x — PERMANENT */
 function _isExtended(obj: object): boolean {
   return Object.hasOwn(obj, extendedKeys) && Object.hasOwn(obj, includedModulesKey);
 }
@@ -966,7 +968,11 @@ function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
       if (typeof value === "function") {
         return (self, ...args) => (value as AnyFunction).apply(self, args);
       }
-      if (value === undefined && UNDEF_METHOD_TABLES.has(o)) return false;
+      if (
+        value === undefined &&
+        (UNDEF_METHOD_TABLES.has(o) || UNDEF_METHOD_NAMES.get(o)?.has(mid))
+      )
+        return false;
       const reader: AnyFunction = (self, ...args) => {
         if (args.length > 0 && isPlainHash(self)) {
           throw new NoMethodError(
@@ -1192,6 +1198,36 @@ export function rbModMethodDefined(
   return [...(included ?? [])].some((m) => rbModMethodDefined(m, mid));
 }
 
+/**
+ * `Module#instance_methods` on a plain-object module
+ * (`rb_class_instance_methods`, `vendor/ruby/v3.3.11/class.c:1889`): its own
+ * instance methods, then with `includeSuper` those of the modules it recorded
+ * including, leaving out a name it undefines.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbClassInstanceMethods(mod: object, includeSuper = true): string[] {
+  if ("instanceMethods" in mod && typeof mod.instanceMethods === "function") {
+    return mod.instanceMethods(includeSuper) as string[];
+  }
+  const ary = Object.keys(mod).filter((mid) => rbModMethodDefined(mod, mid, false));
+  if (!includeSuper) return ary;
+  const included = (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey];
+  for (const m of included ?? []) {
+    const mids =
+      "prototype" in m
+        ? Object.getOwnPropertyNames(m.prototype).filter(
+            (mid) =>
+              mid !== "constructor" && checkDefinition(m as { prototype: object }, mid, false),
+          )
+        : rbClassInstanceMethods(m);
+    for (const mid of mids) {
+      if (!ary.includes(mid) && !Object.hasOwn(mod, mid)) ary.push(mid);
+    }
+  }
+  return ary;
+}
+
 const ABSENT_HALVES = new WeakSet<object>();
 const UNDEF_HALVES = new WeakSet<object>();
 
@@ -1284,17 +1320,66 @@ export function defineAccessorHalf(
  * `vendor/ruby/v3.3.11/vm_method.c:1973`). An undefined name raises `NameError`.
  * `name` and `name=` are one JS descriptor, so `name=` is undefined by a `"name="`
  * entry, which every lookup reads first, and `name` by a reader half that stops
- * the search and keeps the writer.
+ * the search and keeps the writer. On a plain-object module the undef entry
+ * is an enumerable `undefined` member, written through to a reopenable
+ * module's includers as {@link rbModDefineMethod} writes a method.
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModUndefMethod<K extends { prototype: object }>(klass: K, ...names: string[]): K {
-  const proto = klass.prototype;
+export function rbModUndefMethod<K extends object>(klass: K, ...names: string[]): K {
+  if ("undefMethod" in klass && typeof klass.undefMethod === "function") {
+    klass.undefMethod(...names);
+    return klass;
+  }
+  if (!("prototype" in klass)) {
+    for (const name of names) {
+      if (!rbModMethodDefined(klass, name)) {
+        throw new NameError(`undefined method '${name}' for module '${rbModName(klass)}'`, name);
+      }
+      const inherited = new Set<unknown>();
+      const ancestors: object[] = Object.hasOwn(klass, name) ? [] : [klass];
+      for (let mod = ancestors.pop(); mod !== undefined; mod = ancestors.pop()) {
+        if (!Object.hasOwn(mod, moduleIncludesKey)) continue;
+        for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
+          const table =
+            typeof nested === "function" ? (nested as { prototype: object }).prototype : nested;
+          const me = Object.getOwnPropertyDescriptor(table, name);
+          const copy: unknown = me?.value ?? me?.get;
+          if (copy !== undefined) inherited.add(copy);
+          ancestors.push(nested);
+        }
+      }
+      let undefs = UNDEF_METHOD_NAMES.get(klass);
+      if (!undefs) UNDEF_METHOD_NAMES.set(klass, (undefs = new Set()));
+      undefs.add(name);
+      rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
+      for (const proto of _reopenableIncluders(klass)) {
+        const own = Object.getOwnPropertyDescriptor(proto, name);
+        if (own && inherited.has(own.value ?? own.get)) {
+          Object.defineProperty(proto, name, {
+            value: undefined,
+            writable: true,
+            configurable: true,
+          });
+        }
+        const entry = Object.getOwnPropertyDescriptor(proto, name);
+        if (!entry || !("value" in entry) || entry.value !== undefined) continue;
+        let protoUndefs = UNDEF_METHOD_NAMES.get(proto);
+        if (!protoUndefs) UNDEF_METHOD_NAMES.set(proto, (protoUndefs = new Set()));
+        protoUndefs.add(name);
+      }
+    }
+    return klass;
+  }
+  const mod = klass as K & { prototype: object };
+  const proto = mod.prototype;
   for (const name of names) {
-    if (!checkDefinition(klass, name)) {
+    if (!checkDefinition(mod, name)) {
       throw new NameError(`undefined method '${name}' for class '${rbModName(klass)}'`, name);
     }
-    UNDEF_METHOD_TABLES.add(proto);
+    let undefs = UNDEF_METHOD_NAMES.get(proto);
+    if (!undefs) UNDEF_METHOD_NAMES.set(proto, (undefs = new Set()));
+    undefs.add(name);
     if (name.endsWith("=")) {
       Object.defineProperty(proto, name, { value: undefined, writable: true, configurable: true });
       continue;
@@ -1319,16 +1404,98 @@ export function rbModUndefMethod<K extends { prototype: object }>(klass: K, ...n
   return klass;
 }
 
+const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedIncluded");
+const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
+
+/**
+ * Mirrors: Ruby's Module#remove_method — vendor/ruby/v3.3.11/vm_method.c:1728
+ * `rb_mod_remove_method`, on a plain-object or class module. On a
+ * {@link reopenable} module `mid` also leaves every live includer whose own
+ * `mid` is still the module's copy, and the method that copy displaced, a
+ * lower module's or a prepender's own, is restored, as Ruby's includers share
+ * the module's method table (`rb_include_module`, vendor/ruby/v3.3.11/class.c:1179).
+ *
+ * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
+ */
+export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): M {
+  const table = (
+    typeof mod === "function" ? (mod as { prototype: object }).prototype : mod
+  ) as Record<string, unknown>;
+  for (const mid of mids) {
+    const removed = Object.getOwnPropertyDescriptor(table, mid);
+    if (
+      removed === undefined ||
+      mid === "constructor" ||
+      !(
+        typeof removed.value === "function" ||
+        removed.get !== undefined ||
+        removed.set !== undefined
+      ) ||
+      (table === mod && !removed.enumerable)
+    ) {
+      throw new NameError(`method '${mid}' not defined in ${rbModName(mod) ?? "#<Module>"}`, mid);
+    }
+    rbClearMethodCache();
+    delete table[mid];
+    const displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
+      ? (table as Record<symbol, Record<string, unknown>>)[DISPLACED_INCLUDED]
+      : undefined;
+    if (displaced !== undefined && Object.hasOwn(displaced, mid)) {
+      Object.defineProperty(table, mid, Object.getOwnPropertyDescriptor(displaced, mid)!);
+      delete displaced[mid];
+      (table as Record<symbol, Set<string>>)[INCLUDED_KEYS].add(mid);
+    }
+    for (const proto of _reopenableIncluders(mod)) {
+      const own = Object.getOwnPropertyDescriptor(proto, mid);
+      if (
+        own === undefined ||
+        own.value !== removed.value ||
+        own.get !== removed.get ||
+        own.set !== removed.set
+      ) {
+        continue;
+      }
+      const below = (half: "value" | "get" | "set"): unknown => {
+        const fn = removed[half] as unknown;
+        if (typeof fn !== "function") return undefined;
+        const slot = superSlotFor(fn as (...args: never[]) => unknown, mid).slot;
+        return Object.hasOwn(proto, slot) ? Reflect.get(proto, slot) : undefined;
+      };
+      const value = below("value");
+      const get = below("get");
+      const set = below("set");
+      if (typeof value === "function") {
+        Object.defineProperty(proto, mid, { value, writable: true, configurable: true });
+      } else if (typeof get === "function" || typeof set === "function") {
+        Object.defineProperty(proto, mid, {
+          get: get as (() => unknown) | undefined,
+          set: set as ((v: unknown) => void) | undefined,
+          configurable: true,
+        });
+      } else {
+        delete (proto as Record<string, unknown>)[mid];
+      }
+    }
+  }
+  return mod;
+}
+
 /**
  * `rb_attr` (`vendor/ruby/v3.3.11/vm_method.c:1863`). The half not being
  * defined is left to the next table ({@link defineAccessorHalf}); the ivar
  * lives in the `_`-prefixed field ({@link rbDeclareIvar}).
  */
-function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: boolean): void {
+function rbAttr(klass: object, id: string, read: boolean, write: boolean): void {
   const attriv = `_${id}`;
-  rbDeclareIvar(klass, `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`, attriv);
-  defineAccessorHalf(klass.prototype, id, {
-    enumerable: klass.prototype.constructor?.prototype !== klass.prototype,
+  const table: object = "prototype" in klass ? (klass.prototype as object) : klass;
+  rbDeclareIvar(
+    { prototype: table },
+    `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`,
+    attriv,
+  );
+  const previous = Object.getOwnPropertyDescriptor(table, id);
+  defineAccessorHalf(table, id, {
+    enumerable: table.constructor?.prototype !== table,
     ...(read
       ? {
           get(this: Record<string, unknown>) {
@@ -1344,6 +1511,19 @@ function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: 
         }
       : {}),
   });
+  if (table === klass && Object.hasOwn(klass, reopenable)) {
+    const next = Object.getOwnPropertyDescriptor(klass, id)!;
+    if (previous) Object.defineProperty(klass, id, previous);
+    else delete (klass as Record<string, unknown>)[id];
+    rbModDefineMethod(klass, id, next);
+    for (const proto of _reopenableIncluders(klass)) {
+      rbDeclareIvar(
+        { prototype: proto },
+        `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`,
+        attriv,
+      );
+    }
+  }
 }
 
 /**
@@ -1351,7 +1531,7 @@ function rbAttr(klass: { prototype: object }, id: string, read: boolean, write: 
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModAttrReader(klass: { prototype: object }, ...argv: string[]): void {
+export function rbModAttrReader(klass: object, ...argv: string[]): void {
   for (const id of argv) {
     rbAttr(klass, id, true, false);
   }
@@ -1362,7 +1542,7 @@ export function rbModAttrReader(klass: { prototype: object }, ...argv: string[])
  *
  * @noRailsEquivalent PERMANENT
  */
-export function rbModAttrWriter(klass: { prototype: object }, ...argv: string[]): void {
+export function rbModAttrWriter(klass: object, ...argv: string[]): void {
   for (const id of argv) {
     rbAttr(klass, id, false, true);
   }
@@ -1515,14 +1695,24 @@ function isComparable(recv: unknown): boolean {
 }
 
 /**
- * The method tables `Module#undef_method` writes its entries into: a data
- * property holding `undefined` on one of them is `VM_METHOD_TYPE_UNDEF`
+ * The `Module` carrier links whose copied data properties holding `undefined`
+ * are each `VM_METHOD_TYPE_UNDEF`
  * (`vendor/ruby/v3.3.11/vm_method.c:1973` `rb_mod_undef_method`), where the
  * lookup stops and `send` goes to `method_missing`.
  *
  * @noRailsEquivalent PERMANENT
  */
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
+
+/**
+ * A method table's undef entries (a plain-object module, a class prototype or
+ * an includer's prototype), one per name: `rb_undef` adds a
+ * `VM_METHOD_TYPE_UNDEF` entry for `id` alone (`vendor/ruby/v3.3.11/vm_method.c:1900-1923`),
+ * so an unrelated member holding `undefined` is not one.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const UNDEF_METHOD_NAMES = new WeakMap<object, Set<string>>();
 
 function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
   const vid = argv[0];
@@ -1974,7 +2164,7 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
     return `"${result}${binaryInspect(ascii)}"`;
   }
   if (Array.isArray(value)) return inspectAry(value, recursing);
-  if (isPlainHash(value) && classpaths.has(value)) {
+  if ((isPlainHash(value) || isModuleObject(value)) && classpaths.has(value)) {
     return rbModToS(value as unknown as abstract new (...args: never) => unknown);
   }
   if (isPlainHash(value) || value instanceof Map) return inspectHash(value, recursing);

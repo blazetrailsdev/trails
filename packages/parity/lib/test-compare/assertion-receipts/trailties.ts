@@ -11,6 +11,16 @@ export const trailties: Record<string, AssertionReceipt[]> = {
           'configuration_test.rb:2991 `assert_nothing_raised { add_index :posts, :non_existent }` passes only where SQLite re-enables double-quoted string literals; better-sqlite3 compiles SQLITE_DQS=0 (CLAUDE.md, "Runtime facts Node does not expose")',
       },
     ],
+  "trailties:application/configuration_test.rb › ConfigurationTest › config.action_controller.live_streaming_excluded_keys configures ActionController::Live":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:[:active_record_connected_to_stack, :custom_key]",
+        as: "assert_equal",
+        reason:
+          'configuration_test.rb:4996 inspects Symbol keys; a Ruby Symbol is a JS string, so the keys inspect as Strings (CLAUDE.md, "Ruby idioms that do not translate literally")',
+      },
+    ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:prepare does not dump schema when dumping is disabled":
     [
       {

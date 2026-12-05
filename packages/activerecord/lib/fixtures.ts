@@ -133,10 +133,13 @@ export class FixtureSet {
   static identify(label: string): number;
   static identify(label: string, columnType: string): number | string;
   static identify(label: string, columnType: string = ":integer"): number | string {
+    const string = String(label);
+    /** @inventedArm startsWith — PERMANENT */
+    const name = string.startsWith(":") ? string.slice(1) : string;
     if (columnType === ":uuid") {
-      return uuidV5(OID_NAMESPACE, String(label));
+      return uuidV5(OID_NAMESPACE, name);
     } else {
-      return Zlib.crc32(String(label)) % FixtureSet.MAX_ID;
+      return Zlib.crc32(name) % FixtureSet.MAX_ID;
     }
   }
 

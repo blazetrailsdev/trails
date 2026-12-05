@@ -1,3 +1,4 @@
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import "../support/abstract-unit.js";
 import { ActiveRecordTestCase } from "../support/active-record-unit.js";
@@ -141,7 +142,7 @@ class RenderPartialWithRecordIdentificationTest extends ActiveRecordTestCase {
   }
 
   override setup(): void {
-    super.setup();
+    rbCallSuper(this, RenderPartialWithRecordIdentificationTest.prototype.setup);
     DetailsKey.clear();
   }
 }

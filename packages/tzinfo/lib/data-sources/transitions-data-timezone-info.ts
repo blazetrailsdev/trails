@@ -146,3 +146,8 @@ export class TransitionsDataTimezoneInfo extends DataTimezoneInfo {
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TransitionsDataTimezoneInfo, null, "TZInfo::DataSources::TransitionsDataTimezoneInfo"],
+]);

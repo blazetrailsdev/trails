@@ -827,7 +827,7 @@ describe("ActiveStorage::OneAttachedTest", () => {
 
       expect(user.avatar).toBe("gpj.yknuf");
     } finally {
-      delete (User.prototype as unknown as { avatar?: unknown }).avatar;
+      Object.defineProperty(User.prototype, "avatar", descriptor);
     }
   });
 

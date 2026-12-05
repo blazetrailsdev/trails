@@ -1,7 +1,7 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { onLoad, TopLevel } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { constDefined, include } from "@blazetrails/ruby-compat/include";
+import { constDefined, include, type Included } from "@blazetrails/ruby-compat/include";
 import type { Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { ViteAssets } from "@blazetrails/vite-assets";
@@ -61,3 +61,11 @@ export class Engine extends TrailsEngine {
     });
   }
 }
+
+declare module "@blazetrails/actionview" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Base extends Included<typeof TagHelpers> {}
+}
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Engine, null, "ViteTrails::Engine"]]);

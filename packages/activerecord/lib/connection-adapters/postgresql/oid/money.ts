@@ -14,8 +14,8 @@ export class Money extends DecimalType {
     return 2;
   }
 
-  override castValue(value: unknown): BigDecimal | null {
-    if (typeof value !== "string") return value as BigDecimal | null;
+  override castValue(value: unknown): BigDecimal | number | null {
+    if (typeof value !== "string") return value as BigDecimal | number | null;
 
     value = value.replace(/^\((.+)\)$/, "-$1");
     if (/^-?[^0-9,.]*[\d,]+\.\d{2}$/.test(value as string)) {

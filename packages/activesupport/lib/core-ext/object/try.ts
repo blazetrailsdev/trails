@@ -62,3 +62,6 @@ export class Delegator implements Tryable {
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Tryable, null, "ActiveSupport::Tryable"]]);

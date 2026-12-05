@@ -1,4 +1,5 @@
 import type { TCPSocket } from "@blazetrails/ruby-compat/socket";
+import type { Headers } from "./headers.js";
 
 export { VERSION, RELEASE, release } from "./version.js";
 
@@ -7,6 +8,7 @@ export type RackEnv = Record<string, unknown>;
 export type RackBody = AsyncIterable<string | Uint8Array> | Iterable<string | Uint8Array>;
 
 export type RackHeaders =
+  | Headers
   | Record<string, string | string[]>
   | ({ "rack.hijack": (stream: TCPSocket) => unknown } & Record<
       string,

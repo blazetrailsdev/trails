@@ -81,13 +81,12 @@ import * as path from "path";
 import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
-import { libPathsManifest } from "../../../../vendor/sources.js";
 import {
   writeJsonManifest,
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { PACKAGE_DIRS } from "./config.js";
+import { MANIFEST_ROOT, type ManifestRoot } from "./config.js";
 import { railsApiAvailable } from "./require-rails-api.js";
 import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
@@ -97,12 +96,7 @@ import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
 
-const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-private-methods.json");
-
-const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-methods.json");
-
-// The `files` half of OUT, re-emitted as a committed TS module so a runtime
+// The `files` half of `rails-private-methods.json`, re-emitted as a committed TS module so a runtime
 // package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
 // is gitignored and only exists in the one CI job that has Ruby, and a runtime
 // package may not reach it: `node:*` imports and `process.*` are banned under
@@ -111,12 +105,11 @@ const DEPRECATED_OUT = path.join(ROOT, "packages/parity/eslint/rails-deprecated-
 // bytes with an empty map. `packages/parity/lib/write-json-manifest.ts` stages its
 // temp with a `.json` extension so prettier picks the JSON parser, which is
 // wrong for a `.ts` target; hence the direct spawn below.
-const RUNTIME_MODULE_PATH = path.join(
-  ROOT,
-  "packages/activesupport/test/support/rails-private-methods.generated.ts",
-);
+const RUNTIME_MODULE_FILE =
+  "packages/activesupport/test/support/rails-private-methods.generated.ts";
 
 function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
+  const RUNTIME_MODULE_PATH = path.join(ROOT, RUNTIME_MODULE_FILE);
   const source =
     `const DATA =\n  ${JSON.stringify(JSON.stringify(files))};\n\n` +
     `let parsed: Record<string, readonly string[]> | undefined;\n\n` +
@@ -143,355 +136,359 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
   fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
 }
 
-// `--check-deprecated` (CI): recompute the deprecation-parity manifest from the
-// vendored Ruby and fail if the committed file has drifted — in particular if
-// it has LOST entries. Runs before anything else because it must not depend on
-// rails-api.json, and it never writes.
-if (process.argv.slice(2).includes("--check-deprecated")) {
-  checkDeprecatedManifest();
-  process.exit(0);
-}
+export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
+  const OUT = path.join(loaded.manifestDir, "rails-private-methods.json");
+  // `--check-deprecated` (CI): recompute the deprecation-parity manifest from the
+  // vendored Ruby and fail if the committed file has drifted — in particular if
+  // it has LOST entries. Runs before anything else because it must not depend on
+  // rails-api.json, and it never writes.
+  if (argv.includes("--check-deprecated")) {
+    return checkDeprecatedManifest(loaded);
+  }
 
-// Resolved before any manifest is written: without `--allow-missing` this
-// throws, and we would rather abort than half-write the batch below.
-const hasRailsApi = railsApiAvailable({
-  scriptName: "build-rails-privates-manifest",
-  railsApiPath: RAILS_API_PATH,
-  manifestName: "packages/parity/eslint/rails-private-methods.json",
-  ruleName: "rails-private-jsdoc",
-  argv: process.argv.slice(2),
-});
+  // Resolved before any manifest is written: without `--allow-missing` this
+  // throws, and we would rather abort than half-write the batch below.
+  const hasRailsApi = railsApiAvailable({
+    scriptName: "build-rails-privates-manifest",
+    railsApiPath: loaded.railsApiPath,
+    manifestName: "packages/parity/eslint/rails-private-methods.json",
+    ruleName: "rails-private-jsdoc",
+    argv,
+  });
 
-const scope = scopeOf(process.argv.slice(2));
+  const scope = scopeOf(argv);
 
-// This script emits three manifests per run. Collect their writes and format
-// them all in one prettier spawn (~330ms of startup, once instead of thrice).
-beginManifestBatch();
+  // This script emits three manifests per run. Collect their writes and format
+  // them all in one prettier spawn (~330ms of startup, once instead of thrice).
+  beginManifestBatch();
 
-// The deprecation-parity manifest scans the vendored Ruby source directly and
-// does NOT depend on rails-api.json, so emit it up front — before the early
-// exit below that fires when rails-api.json is missing.
-if (scope === null) emitDeprecatedManifest();
+  // The deprecation-parity manifest scans the vendored Ruby source directly and
+  // does NOT depend on rails-api.json, so emit it up front — before the early
+  // exit below that fires when rails-api.json is missing.
+  if (scope === null) emitDeprecatedManifest(loaded);
 
-// The callback-invocation manifest likewise scans the vendored Ruby source
-// directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
-// so emit it here too — before the rails-api.json early exit.
-if (scope === null) emitCallbackInvocationsManifest();
+  // The callback-invocation manifest likewise scans the vendored Ruby source
+  // directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
+  // so emit it here too — before the rails-api.json early exit.
+  if (scope === null && loaded.root === ROOT) emitCallbackInvocationsManifest(loaded);
 
-if (!hasRailsApi) {
-  writeJsonManifest(OUT, {
+  if (!hasRailsApi) {
+    writeJsonManifest(OUT, {
+      files: {},
+      entities: {},
+      instanceFiles: {},
+      entityInstanceFiles: {},
+      ivarFiles: {},
+    });
+    flushManifestBatch();
+    return 0;
+  }
+
+  interface RubyMethod {
+    name: string;
+    visibility: "public" | "private" | "protected";
+    included?: boolean;
+    file?: string;
+  }
+  interface RubyEntity {
+    fqn: string;
+    file: string;
+    includes?: string[];
+    extends?: string[];
+    instanceMethods?: RubyMethod[];
+    classMethods?: RubyMethod[];
+    ivars?: string[];
+    __pkg?: string;
+  }
+
+  interface RubyPackage {
+    classes?: Record<string, RubyEntity>;
+    modules?: Record<string, RubyEntity>;
+  }
+  const railsApi = JSON.parse(fs.readFileSync(loaded.railsApiPath, "utf8"));
+
+  // Build a global entity index keyed by FQN. We need cross-package
+  // lookup so includes like `ActiveModel::API` resolve from activerecord
+  // into activemodel.
+  const entityByFqn = new Map<string, RubyEntity>();
+  for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
+    for (const e of [
+      ...Object.values<RubyEntity>(rubyPkg.classes ?? {}),
+      ...Object.values<RubyEntity>(rubyPkg.modules ?? {}),
+    ]) {
+      e.__pkg = pkg;
+      entityByFqn.set(e.fqn, e);
+    }
+  }
+
+  // Resolve a possibly-unqualified include reference to a full FQN.
+  // Walks parent namespaces of the host entity, then falls back to a
+  // global lookup. Returns null if no entity matches.
+  function resolveInclude(host: RubyEntity, ref: string): RubyEntity | null {
+    if (entityByFqn.has(ref)) return entityByFqn.get(ref)!;
+    const parts = host.fqn.split("::");
+    // Strip trailing namespace segments and try `<prefix>::<ref>`.
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const candidate = [...parts.slice(0, i), ref].join("::");
+      if (entityByFqn.has(candidate)) return entityByFqn.get(candidate)!;
+    }
+    return null;
+  }
+
+  // Walk the include / extend graph of `host` and return every entity
+  // that contributes methods to host's effective surface (host included).
+  // `kind` controls which graph edge to follow: "instance" walks
+  // `includes` (Module included into a class — adds instance methods),
+  // "class" walks `extends` (Module extended onto a class — adds class
+  // methods, plus the convention of `include FooModule` mixing in any
+  // nested `ClassMethods` module via `extended` hook).
+  function ancestorsFor(host: RubyEntity): { instance: RubyEntity[]; klass: RubyEntity[] } {
+    const seenI = new Set<string>([host.fqn]);
+    const seenC = new Set<string>([host.fqn]);
+    const instance: RubyEntity[] = [host];
+    const klass: RubyEntity[] = [host];
+
+    const queue: RubyEntity[] = [host];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const ref of cur.includes ?? []) {
+        const target = resolveInclude(host, ref);
+        if (!target || seenI.has(target.fqn)) continue;
+        seenI.add(target.fqn);
+        instance.push(target);
+        queue.push(target);
+        // The Rails convention: `include Foo` triggers `extend Foo::ClassMethods`
+        // automatically via the included hook. Mirror that.
+        const cmFqn = `${target.fqn}::ClassMethods`;
+        const cm = entityByFqn.get(cmFqn);
+        if (cm && !seenC.has(cm.fqn)) {
+          seenC.add(cm.fqn);
+          klass.push(cm);
+        }
+      }
+      for (const ref of cur.extends ?? []) {
+        const target = resolveInclude(host, ref);
+        if (!target || seenC.has(target.fqn)) continue;
+        seenC.add(target.fqn);
+        klass.push(target);
+      }
+    }
+    return { instance, klass };
+  }
+
+  interface Manifest {
+    files: Record<string, string[]>;
+    entities: Record<string, string[]>;
+    instanceFiles: Record<string, string[]>;
+    entityInstanceFiles: Record<string, Record<string, string[]>>;
+    ivarFiles: Record<string, string[]>;
+  }
+  const manifest: Manifest = {
     files: {},
     entities: {},
     instanceFiles: {},
     entityInstanceFiles: {},
     ivarFiles: {},
-  });
-  flushManifestBatch();
-  process.exit(0);
-}
+  };
 
-interface RubyMethod {
-  name: string;
-  visibility: "public" | "private" | "protected";
-  included?: boolean;
-  file?: string;
-}
-interface RubyEntity {
-  fqn: string;
-  file: string;
-  includes?: string[];
-  extends?: string[];
-  instanceMethods?: RubyMethod[];
-  classMethods?: RubyMethod[];
-  ivars?: string[];
-  __pkg?: string;
-}
+  for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
+    const pkgDir = loaded.packageDirs[pkg];
+    if (!pkgDir) continue;
 
-interface RubyPackage {
-  classes?: Record<string, RubyEntity>;
-  modules?: Record<string, RubyEntity>;
-}
-const railsApi = JSON.parse(fs.readFileSync(RAILS_API_PATH, "utf8"));
-
-// Build a global entity index keyed by FQN. We need cross-package
-// lookup so includes like `ActiveModel::API` resolve from activerecord
-// into activemodel.
-const entityByFqn = new Map<string, RubyEntity>();
-for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-  for (const e of [
-    ...Object.values<RubyEntity>(rubyPkg.classes ?? {}),
-    ...Object.values<RubyEntity>(rubyPkg.modules ?? {}),
-  ]) {
-    e.__pkg = pkg;
-    entityByFqn.set(e.fqn, e);
-  }
-}
-
-// Resolve a possibly-unqualified include reference to a full FQN.
-// Walks parent namespaces of the host entity, then falls back to a
-// global lookup. Returns null if no entity matches.
-function resolveInclude(host: RubyEntity, ref: string): RubyEntity | null {
-  if (entityByFqn.has(ref)) return entityByFqn.get(ref)!;
-  const parts = host.fqn.split("::");
-  // Strip trailing namespace segments and try `<prefix>::<ref>`.
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const candidate = [...parts.slice(0, i), ref].join("::");
-    if (entityByFqn.has(candidate)) return entityByFqn.get(candidate)!;
-  }
-  return null;
-}
-
-// Walk the include / extend graph of `host` and return every entity
-// that contributes methods to host's effective surface (host included).
-// `kind` controls which graph edge to follow: "instance" walks
-// `includes` (Module included into a class — adds instance methods),
-// "class" walks `extends` (Module extended onto a class — adds class
-// methods, plus the convention of `include FooModule` mixing in any
-// nested `ClassMethods` module via `extended` hook).
-function ancestorsFor(host: RubyEntity): { instance: RubyEntity[]; klass: RubyEntity[] } {
-  const seenI = new Set<string>([host.fqn]);
-  const seenC = new Set<string>([host.fqn]);
-  const instance: RubyEntity[] = [host];
-  const klass: RubyEntity[] = [host];
-
-  const queue: RubyEntity[] = [host];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    for (const ref of cur.includes ?? []) {
-      const target = resolveInclude(host, ref);
-      if (!target || seenI.has(target.fqn)) continue;
-      seenI.add(target.fqn);
-      instance.push(target);
-      queue.push(target);
-      // The Rails convention: `include Foo` triggers `extend Foo::ClassMethods`
-      // automatically via the included hook. Mirror that.
-      const cmFqn = `${target.fqn}::ClassMethods`;
-      const cm = entityByFqn.get(cmFqn);
-      if (cm && !seenC.has(cm.fqn)) {
-        seenC.add(cm.fqn);
-        klass.push(cm);
+    // For each entity in this package, project its own + ancestor methods
+    // onto its source file. Track per-file per-name visibility: a name is
+    // marked all-private if every contributor declares it private/protected.
+    // rubyFile → name → "all-private" | "mixed"
+    const fileVis = new Map<string, Map<string, "all-private" | "mixed">>();
+    // The same over the instance halves alone. rubyFile → name → status
+    const instanceVis = new Map<string, Map<string, "all-private" | "mixed">>();
+    // The TS entity names a Ruby file contributes — every segment of every
+    // contributing FQN, because the port folds a nested Ruby module onto the
+    // outer name (`I18n::Backend::KeyValue::Implementation` is class `KeyValue`).
+    // A TS class or interface outside this set is a local helper type Rails does
+    // not have, and `rails-private-jsdoc` leaves its members alone (RFC 0121).
+    const fileEntities = new Map<string, Set<string>>();
+    // rubyFile → entity → name → status; see `entityInstanceFiles` above.
+    const entityInstanceVis = new Map<string, Map<string, Map<string, "all-private" | "mixed">>>();
+    const record = (m: Map<string, "all-private" | "mixed">, name: string, isPriv: boolean) => {
+      const prev = m.get(name);
+      if (prev === undefined) m.set(name, isPriv ? "all-private" : "mixed");
+      else if (prev === "all-private" && !isPriv) m.set(name, "mixed");
+    };
+    const note = (file: string, name: string, vis: string) => {
+      let m = fileVis.get(file);
+      if (!m) {
+        m = new Map();
+        fileVis.set(file, m);
       }
-    }
-    for (const ref of cur.extends ?? []) {
-      const target = resolveInclude(host, ref);
-      if (!target || seenC.has(target.fqn)) continue;
-      seenC.add(target.fqn);
-      klass.push(target);
-    }
-  }
-  return { instance, klass };
-}
-
-interface Manifest {
-  files: Record<string, string[]>;
-  entities: Record<string, string[]>;
-  instanceFiles: Record<string, string[]>;
-  entityInstanceFiles: Record<string, Record<string, string[]>>;
-  ivarFiles: Record<string, string[]>;
-}
-const manifest: Manifest = {
-  files: {},
-  entities: {},
-  instanceFiles: {},
-  entityInstanceFiles: {},
-  ivarFiles: {},
-};
-
-for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
-  const pkgDir = PACKAGE_DIRS[pkg];
-  if (!pkgDir) continue;
-
-  // For each entity in this package, project its own + ancestor methods
-  // onto its source file. Track per-file per-name visibility: a name is
-  // marked all-private if every contributor declares it private/protected.
-  // rubyFile → name → "all-private" | "mixed"
-  const fileVis = new Map<string, Map<string, "all-private" | "mixed">>();
-  // The same over the instance halves alone. rubyFile → name → status
-  const instanceVis = new Map<string, Map<string, "all-private" | "mixed">>();
-  // The TS entity names a Ruby file contributes — every segment of every
-  // contributing FQN, because the port folds a nested Ruby module onto the
-  // outer name (`I18n::Backend::KeyValue::Implementation` is class `KeyValue`).
-  // A TS class or interface outside this set is a local helper type Rails does
-  // not have, and `rails-private-jsdoc` leaves its members alone (RFC 0121).
-  const fileEntities = new Map<string, Set<string>>();
-  // rubyFile → entity → name → status; see `entityInstanceFiles` above.
-  const entityInstanceVis = new Map<string, Map<string, Map<string, "all-private" | "mixed">>>();
-  const record = (m: Map<string, "all-private" | "mixed">, name: string, isPriv: boolean) => {
-    const prev = m.get(name);
-    if (prev === undefined) m.set(name, isPriv ? "all-private" : "mixed");
-    else if (prev === "all-private" && !isPriv) m.set(name, "mixed");
-  };
-  const note = (file: string, name: string, vis: string) => {
-    let m = fileVis.get(file);
-    if (!m) {
-      m = new Map();
-      fileVis.set(file, m);
-    }
-    record(m, name, vis !== "public");
-  };
-  const noteInstance = (file: string, name: string, vis: string) => {
-    let m = instanceVis.get(file);
-    if (!m) {
-      m = new Map();
-      instanceVis.set(file, m);
-    }
-    record(m, name, vis !== "public");
-  };
-  const noteEntityInstance = (file: string, entity: string, name: string, vis: string) => {
-    let byEntity = entityInstanceVis.get(file);
-    if (!byEntity) {
-      byEntity = new Map();
-      entityInstanceVis.set(file, byEntity);
-    }
-    let m = byEntity.get(entity);
-    if (!m) {
-      m = new Map();
-      byEntity.set(entity, m);
-    }
-    record(m, name, vis !== "public");
-  };
-  // rubyFile → ivar names set by its entities and their ancestors
-  const fileIvars = new Map<string, Set<string>>();
-  const noteEntity = (file: string, fqn: string) => {
-    let s = fileEntities.get(file);
-    if (!s) {
-      s = new Set();
-      fileEntities.set(file, s);
-    }
-    for (const seg of fqn.split("::")) s.add(seg);
-  };
-
-  const visit = (entities: Record<string, RubyEntity>) => {
-    for (const host of Object.values(entities)) {
-      if (!host.file) continue;
-      const { instance, klass } = ancestorsFor(host);
-      noteEntity(host.file, host.fqn);
-      for (const ent of [...instance, ...klass]) {
-        if (!ent.ivars?.length) continue;
-        let ivars = fileIvars.get(host.file);
-        if (!ivars) fileIvars.set(host.file, (ivars = new Set()));
-        for (const ivar of ent.ivars) ivars.add(ivar);
+      record(m, name, vis !== "public");
+    };
+    const noteInstance = (file: string, name: string, vis: string) => {
+      let m = instanceVis.get(file);
+      if (!m) {
+        m = new Map();
+        instanceVis.set(file, m);
       }
-      // A Concern's `ClassMethods` module is the class-method half: its
-      // *instance* methods become class methods on whoever includes the
-      // concern, so they contribute to the file-wide union but never to the
-      // instance fold.
-      const hostName = host.fqn.split("::").at(-1)!;
-      const isClassMethodsHalf = hostName === "ClassMethods";
-      for (const ent of instance) {
-        for (const m of ent.instanceMethods ?? []) {
-          note(host.file, m.name, m.visibility);
-          if (!isClassMethodsHalf) {
-            noteInstance(host.file, m.name, m.visibility);
-            noteEntityInstance(host.file, hostName, m.name, m.visibility);
-          }
+      record(m, name, vis !== "public");
+    };
+    const noteEntityInstance = (file: string, entity: string, name: string, vis: string) => {
+      let byEntity = entityInstanceVis.get(file);
+      if (!byEntity) {
+        byEntity = new Map();
+        entityInstanceVis.set(file, byEntity);
+      }
+      let m = byEntity.get(entity);
+      if (!m) {
+        m = new Map();
+        byEntity.set(entity, m);
+      }
+      record(m, name, vis !== "public");
+    };
+    // rubyFile → ivar names set by its entities and their ancestors
+    const fileIvars = new Map<string, Set<string>>();
+    const noteEntity = (file: string, fqn: string) => {
+      let s = fileEntities.get(file);
+      if (!s) {
+        s = new Set();
+        fileEntities.set(file, s);
+      }
+      for (const seg of fqn.split("::")) s.add(seg);
+    };
+
+    const visit = (entities: Record<string, RubyEntity>) => {
+      for (const host of Object.values(entities)) {
+        if (!host.file) continue;
+        const { instance, klass } = ancestorsFor(host);
+        noteEntity(host.file, host.fqn);
+        for (const ent of [...instance, ...klass]) {
+          if (!ent.ivars?.length) continue;
+          let ivars = fileIvars.get(host.file);
+          if (!ivars) fileIvars.set(host.file, (ivars = new Set()));
+          for (const ivar of ent.ivars) ivars.add(ivar);
         }
-        if (ent !== host) {
-          for (const m of ent.classMethods ?? []) {
-            if (m.included) note(host.file, m.name, m.visibility);
-          }
-        }
-      }
-      // Extend / extended-via-Concern: a module's *instance* methods
-      // become class methods on the host. Plus the host's own class
-      // methods.
-      for (const ent of klass) {
-        if (ent === host) {
-          for (const m of ent.classMethods ?? []) {
+        // A Concern's `ClassMethods` module is the class-method half: its
+        // *instance* methods become class methods on whoever includes the
+        // concern, so they contribute to the file-wide union but never to the
+        // instance fold.
+        const hostName = host.fqn.split("::").at(-1)!;
+        const isClassMethodsHalf = hostName === "ClassMethods";
+        for (const ent of instance) {
+          for (const m of ent.instanceMethods ?? []) {
             note(host.file, m.name, m.visibility);
-            if (m.file && m.file !== host.file) {
-              if (m.visibility !== "public") noteEntity(m.file, host.fqn);
-              note(m.file, m.name, m.visibility);
+            if (!isClassMethodsHalf) {
+              noteInstance(host.file, m.name, m.visibility);
+              noteEntityInstance(host.file, hostName, m.name, m.visibility);
             }
           }
-        } else {
-          for (const m of ent.instanceMethods ?? []) note(host.file, m.name, m.visibility);
-          for (const m of ent.classMethods ?? []) note(host.file, m.name, m.visibility);
+          if (ent !== host) {
+            for (const m of ent.classMethods ?? []) {
+              if (m.included) note(host.file, m.name, m.visibility);
+            }
+          }
+        }
+        // Extend / extended-via-Concern: a module's *instance* methods
+        // become class methods on the host. Plus the host's own class
+        // methods.
+        for (const ent of klass) {
+          if (ent === host) {
+            for (const m of ent.classMethods ?? []) {
+              note(host.file, m.name, m.visibility);
+              if (m.file && m.file !== host.file) {
+                if (m.visibility !== "public") noteEntity(m.file, host.fqn);
+                note(m.file, m.name, m.visibility);
+              }
+            }
+          } else {
+            for (const m of ent.instanceMethods ?? []) note(host.file, m.name, m.visibility);
+            for (const m of ent.classMethods ?? []) note(host.file, m.name, m.visibility);
+          }
         }
       }
-    }
-  };
-  visit(rubyPkg.classes ?? {});
-  visit(rubyPkg.modules ?? {});
+    };
+    visit(rubyPkg.classes ?? {});
+    visit(rubyPkg.modules ?? {});
 
-  const tsRelFor = (rubyFile: string) =>
-    path.posix.join(pkgDir, rubyFileToTs(rubyFile, pkg).split(path.sep).join("/"));
+    const tsRelFor = (rubyFile: string) =>
+      path.posix.join(pkgDir, rubyFileToTs(rubyFile, pkg).split(path.sep).join("/"));
 
-  for (const [rubyFile, names] of fileVis) {
-    const tsNames = projectPrivateNames(names);
-    if (tsNames.size === 0) continue;
-    const tsRel = tsRelFor(rubyFile);
-    const existing = manifest.files[tsRel] ?? [];
-    manifest.files[tsRel] = [...new Set([...existing, ...tsNames])].sort();
-  }
-
-  for (const [rubyFile, names] of instanceVis) {
-    const tsNames = projectPrivateNames(names);
-    if (tsNames.size === 0) continue;
-    const tsRel = tsRelFor(rubyFile);
-    const existing = manifest.instanceFiles[tsRel] ?? [];
-    manifest.instanceFiles[tsRel] = [...new Set([...existing, ...tsNames])].sort();
-  }
-
-  for (const [rubyFile, byEntity] of entityInstanceVis) {
-    const tsRel = tsRelFor(rubyFile);
-    for (const [entity, names] of byEntity) {
+    for (const [rubyFile, names] of fileVis) {
       const tsNames = projectPrivateNames(names);
       if (tsNames.size === 0) continue;
-      const perFile = (manifest.entityInstanceFiles[tsRel] ??= {});
-      perFile[entity] = [...new Set([...(perFile[entity] ?? []), ...tsNames])].sort();
+      const tsRel = tsRelFor(rubyFile);
+      const existing = manifest.files[tsRel] ?? [];
+      manifest.files[tsRel] = [...new Set([...existing, ...tsNames])].sort();
     }
+
+    for (const [rubyFile, names] of instanceVis) {
+      const tsNames = projectPrivateNames(names);
+      if (tsNames.size === 0) continue;
+      const tsRel = tsRelFor(rubyFile);
+      const existing = manifest.instanceFiles[tsRel] ?? [];
+      manifest.instanceFiles[tsRel] = [...new Set([...existing, ...tsNames])].sort();
+    }
+
+    for (const [rubyFile, byEntity] of entityInstanceVis) {
+      const tsRel = tsRelFor(rubyFile);
+      for (const [entity, names] of byEntity) {
+        const tsNames = projectPrivateNames(names);
+        if (tsNames.size === 0) continue;
+        const perFile = (manifest.entityInstanceFiles[tsRel] ??= {});
+        perFile[entity] = [...new Set([...(perFile[entity] ?? []), ...tsNames])].sort();
+      }
+    }
+
+    for (const [rubyFile, ivars] of fileIvars) {
+      const railsUnderscore = new Set(
+        [...(fileVis.get(rubyFile)?.keys() ?? [])]
+          .filter((n) => n.startsWith("_"))
+          .flatMap((n) => rubyMethodToTs(n) ?? []),
+      );
+      const tsNames = [...ivars]
+        .map((ivar) => `_${snakeToCamel(ivar)}`)
+        .filter((n) => /^_[A-Za-z][A-Za-z0-9]*$/.test(n) && !railsUnderscore.has(n));
+      if (tsNames.length === 0) continue;
+      const tsRel = tsRelFor(rubyFile);
+      manifest.ivarFiles[tsRel] = [
+        ...new Set([...(manifest.ivarFiles[tsRel] ?? []), ...tsNames]),
+      ].sort();
+    }
+
+    entitiesByTsFile(fileEntities, tsRelFor, manifest.entities);
   }
 
-  for (const [rubyFile, ivars] of fileIvars) {
-    const railsUnderscore = new Set(
-      [...(fileVis.get(rubyFile)?.keys() ?? [])]
-        .filter((n) => n.startsWith("_"))
-        .flatMap((n) => rubyMethodToTs(n) ?? []),
-    );
-    const tsNames = [...ivars]
-      .map((ivar) => `_${snakeToCamel(ivar)}`)
-      .filter((n) => /^_[A-Za-z][A-Za-z0-9]*$/.test(n) && !railsUnderscore.has(n));
-    if (tsNames.length === 0) continue;
-    const tsRel = tsRelFor(rubyFile);
-    manifest.ivarFiles[tsRel] = [
-      ...new Set([...(manifest.ivarFiles[tsRel] ?? []), ...tsNames]),
-    ].sort();
+  const sortedFiles: Record<string, string[]> = {};
+  for (const k of Object.keys(manifest.files).sort()) sortedFiles[k] = manifest.files[k];
+  const sortedEntities: Record<string, string[]> = {};
+  for (const k of Object.keys(manifest.entities).sort()) sortedEntities[k] = manifest.entities[k];
+  const sortedInstanceFiles: Record<string, string[]> = {};
+  for (const k of Object.keys(manifest.instanceFiles).sort())
+    sortedInstanceFiles[k] = manifest.instanceFiles[k];
+  const sortedEntityInstanceFiles: Record<string, Record<string, string[]>> = {};
+  for (const k of Object.keys(manifest.entityInstanceFiles).sort()) {
+    const byEntity = manifest.entityInstanceFiles[k];
+    const inner: Record<string, string[]> = {};
+    for (const e of Object.keys(byEntity).sort()) inner[e] = byEntity[e];
+    sortedEntityInstanceFiles[k] = inner;
   }
+  const sortedIvarFiles: Record<string, string[]> = {};
+  for (const k of Object.keys(manifest.ivarFiles).sort())
+    sortedIvarFiles[k] = manifest.ivarFiles[k];
+  const final: Manifest = {
+    files: sortedFiles,
+    entities: sortedEntities,
+    instanceFiles: sortedInstanceFiles,
+    entityInstanceFiles: sortedEntityInstanceFiles,
+    ivarFiles: sortedIvarFiles,
+  };
 
-  entitiesByTsFile(fileEntities, tsRelFor, manifest.entities);
+  writeJsonManifest(OUT, final);
+  flushManifestBatch();
+  if (scope === null && loaded.root === ROOT) emitRuntimePrivateMethods(final.files);
+  const fileCount = Object.keys(final.files).length;
+  const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
+  console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);
+  return 0;
 }
-
-const sortedFiles: Record<string, string[]> = {};
-for (const k of Object.keys(manifest.files).sort()) sortedFiles[k] = manifest.files[k];
-const sortedEntities: Record<string, string[]> = {};
-for (const k of Object.keys(manifest.entities).sort()) sortedEntities[k] = manifest.entities[k];
-const sortedInstanceFiles: Record<string, string[]> = {};
-for (const k of Object.keys(manifest.instanceFiles).sort())
-  sortedInstanceFiles[k] = manifest.instanceFiles[k];
-const sortedEntityInstanceFiles: Record<string, Record<string, string[]>> = {};
-for (const k of Object.keys(manifest.entityInstanceFiles).sort()) {
-  const byEntity = manifest.entityInstanceFiles[k];
-  const inner: Record<string, string[]> = {};
-  for (const e of Object.keys(byEntity).sort()) inner[e] = byEntity[e];
-  sortedEntityInstanceFiles[k] = inner;
-}
-const sortedIvarFiles: Record<string, string[]> = {};
-for (const k of Object.keys(manifest.ivarFiles).sort()) sortedIvarFiles[k] = manifest.ivarFiles[k];
-const final: Manifest = {
-  files: sortedFiles,
-  entities: sortedEntities,
-  instanceFiles: sortedInstanceFiles,
-  entityInstanceFiles: sortedEntityInstanceFiles,
-  ivarFiles: sortedIvarFiles,
-};
-
-writeJsonManifest(OUT, final);
-flushManifestBatch();
-if (scope === null) emitRuntimePrivateMethods(final.files);
-const fileCount = Object.keys(final.files).length;
-const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
-console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);
 
 // --- Deprecation-parity pass ---
 //
@@ -603,10 +600,10 @@ function walkRubyFiles(dir: string, out: string[]): void {
 // "Rails deprecates nothing here" and would quietly retire the
 // `rails-deprecated-jsdoc` coverage for those methods, so callers write
 // nothing rather than replace the committed file with a partial one.
-function buildDeprecatedManifest(): { files: Record<string, string[]> } | null {
-  const libPaths = libPathsManifest();
+function buildDeprecatedManifest(loaded: ManifestRoot): { files: Record<string, string[]> } | null {
+  const libPaths = loaded.libPaths;
   const files: Record<string, string[]> = {};
-  for (const [pkg, pkgDir] of Object.entries(PACKAGE_DIRS)) {
+  for (const [pkg, pkgDir] of Object.entries(loaded.packageDirs)) {
     const libDir = libPaths[pkg];
     if (!libDir || !fs.existsSync(libDir)) return null;
     const rubyFiles: string[] = [];
@@ -627,8 +624,13 @@ function buildDeprecatedManifest(): { files: Record<string, string[]> } | null {
   return { files: sorted };
 }
 
-function emitDeprecatedManifest(): void {
-  const manifest = buildDeprecatedManifest();
+function deprecatedOut(loaded: ManifestRoot): string {
+  return path.join(loaded.manifestDir, "rails-deprecated-methods.json");
+}
+
+function emitDeprecatedManifest(loaded: ManifestRoot): void {
+  const DEPRECATED_OUT = deprecatedOut(loaded);
+  const manifest = buildDeprecatedManifest(loaded);
   if (!manifest) {
     console.log(`Skipped ${DEPRECATED_OUT} — vendored Ruby incomplete (\`pnpm vendor:fetch\`)`);
     return;
@@ -641,12 +643,13 @@ function emitDeprecatedManifest(): void {
 
 // Compares the committed manifest against a full recompute (see
 // packages/parity/lib/api-compare/deprecated-manifest-diff.ts for the comparison itself).
-function checkDeprecatedManifest(): void {
-  const rel = path.relative(ROOT, DEPRECATED_OUT);
-  const expected = buildDeprecatedManifest();
+function checkDeprecatedManifest(loaded: ManifestRoot): number {
+  const DEPRECATED_OUT = deprecatedOut(loaded);
+  const rel = path.relative(loaded.root, DEPRECATED_OUT);
+  const expected = buildDeprecatedManifest(loaded);
   if (!expected) {
     console.error(`Cannot verify ${rel}: vendored Ruby is incomplete. Run \`pnpm vendor:fetch\`.`);
-    process.exit(1);
+    return 1;
   }
   const actual = fs.existsSync(DEPRECATED_OUT)
     ? JSON.parse(fs.readFileSync(DEPRECATED_OUT, "utf8"))
@@ -654,13 +657,13 @@ function checkDeprecatedManifest(): void {
   const { lost, extra, drifted } = diffDeprecatedManifest(expected, actual);
   if (!drifted) {
     console.log(`${rel} is up to date.`);
-    return;
+    return 0;
   }
   console.error(`${rel} is out of date.`);
   if (lost.length > 0) console.error(`Missing entries:\n  ${lost.join("\n  ")}`);
   if (extra.length > 0) console.error(`Stale entries:\n  ${extra.join("\n  ")}`);
   console.error("Regenerate with `pnpm rails-privates:manifest` and commit the result.");
-  process.exit(1);
+  return 1;
 }
 
 // --- Callback-invocation parity pass ---
@@ -729,12 +732,12 @@ function callbackTsNames(rubyMethod: string): string[] {
   return [];
 }
 
-function emitCallbackInvocationsManifest(): void {
-  const CALLBACK_OUT = path.join(ROOT, "packages/parity/eslint/rails-callback-invocations.json");
-  const libPaths = libPathsManifest();
+function emitCallbackInvocationsManifest(loaded: ManifestRoot): void {
+  const CALLBACK_OUT = path.join(loaded.manifestDir, "rails-callback-invocations.json");
+  const libPaths = loaded.libPaths;
   // Scoped to ActiveRecord (the ESLint rule scopes to packages/activerecord/lib).
   const libDir = libPaths.activerecord;
-  const pkgDir = PACKAGE_DIRS.activerecord;
+  const pkgDir = loaded.packageDirs.activerecord;
   // Keys are file-qualified `<repo-rel-ts-path>#<tsName>` so a requirement
   // sourced from one Rails class only lands on the ported method whose Rails
   // source fires `_run_<event>_callbacks`, not on same-named methods elsewhere.
@@ -773,3 +776,12 @@ function emitCallbackInvocationsManifest(): void {
   const ec = Object.values(sorted).reduce((n, a) => n + a.length, 0);
   console.log(`Wrote ${CALLBACK_OUT} — ${mc} methods (${ec} events)`);
 }
+
+function runAsScript(): void {
+  const self = fileURLToPath(import.meta.url);
+  const invoked = process.argv[1] ? path.resolve(process.argv[1]) : "";
+  if (path.resolve(self) !== invoked) return;
+  process.exit(main(process.argv.slice(2)));
+}
+
+runAsScript();

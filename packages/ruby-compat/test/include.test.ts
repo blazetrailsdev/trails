@@ -19,6 +19,7 @@ import {
   rbCString,
   rbCSymbol,
   rbModAttrReader,
+  rbModAttrWriter,
   rbDeclareIvar,
   rbObjIvarGet,
   rbObjIvarSet,
@@ -57,7 +58,9 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
+  rbModInstanceMethod,
 } from "../lib/include.js";
+import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -3355,6 +3358,166 @@ describe("include() of a reopenable module", () => {
     expect((new Copied() as unknown as { greet(): string }).greet()).toBe("new");
   });
 
+  it("seats a later method as the super of an includer's own method", () => {
+    const mod = reopened();
+    class Own {
+      wave(): string {
+        return `own ${rbCallSuper(this, Own.prototype.wave) as string}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "wave", () => "mod");
+    expect(new Own().wave()).toBe("own mod");
+  });
+
+  it("keeps an includer's own setter over a later writer of the same name", () => {
+    const mod = reopened();
+    class Own {
+      written: unknown = null;
+      set name(v: unknown) {
+        this.written = `own ${String(v)}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "name=", function (this: Own, v: unknown) {
+      this.written = v;
+    });
+    expect(Object.hasOwn(Own.prototype, "name=")).toBe(false);
+  });
+
+  it("answers the later-included module's method whichever defines it last", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a");
+
+    class Other {}
+    include(Other, a);
+    include(Other, b);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Other() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("reports the module as the owner of a method it wrote through", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(rbModInstanceMethod(Klass, "wave").owner).toBe(mod);
+  });
+
+  it("answers a writer held as an accessor's set half, owned by the module that wrote it", () => {
+    const mod = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "t",
+      set(this: Klass, v: unknown) {
+        this.written = v;
+      },
+    });
+    const writer = rbModInstanceMethod(Klass, "title=");
+    expect(writer.owner).toBe(mod);
+    const k = new Klass();
+    writer.bindCall(k, "x");
+    expect(k.written).toBe("x");
+  });
+
+  it("stops a writer lookup at a nearer getter-only reader", () => {
+    const mod = reopened();
+    class Parent {}
+    include(Parent, mod);
+    rbModDefineMethod(mod, "title", { get: () => "t", set() {} });
+    class Child extends Parent {
+      get title(): string {
+        return "child";
+      }
+    }
+    expect(() => rbModInstanceMethod(Child, "title=")).toThrow(NameError);
+  });
+
+  it("seats an earlier-included module's copy as the super of a later one's", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(b, "x", () => "b");
+    const ax = function (this: Klass): string {
+      return `a ${rbCallSuper(this, ax) as string}`;
+    };
+    rbModDefineMethod(a, "x", ax);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a b");
+    rbModRemoveMethod(a, "x");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("writes a later writer over an earlier-included module's setter copy", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, b);
+    include(Klass, a);
+    rbModAttrWriter(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = v;
+    });
+    const k = new Klass() as Klass & { title: unknown; "title="(v: unknown): void };
+    k["title="]("x");
+    expect(k.written).toBe("x");
+    k.title = "y";
+    expect(k.written).toBe("y");
+    rbModAttrReader(b, "title");
+    k.title = "z";
+    expect(k.written).toBe("z");
+  });
+
+  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+    const a = reopened();
+    const c = reopened();
+    const b = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, a);
+    include(Klass, c);
+    include(Klass, b);
+    rbModAttrReader(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = `a ${String(v)}`;
+    });
+    rbModDefineMethod(c, "title", {
+      get: () => "c",
+      set(this: Klass, v: unknown) {
+        this.written = `c ${String(v)}`;
+      },
+    });
+    const k = new Klass() as Klass & { title: unknown };
+    k.title = "x";
+    expect(k.written).toBe("c x");
+  });
+
+  it("writes attr_reader and attr_writer through to an existing includer", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModAttrReader(mod, "title");
+    rbModAttrWriter(mod, "title");
+    const k = new Klass() as unknown as { title: unknown };
+    k.title = "t";
+    expect(k.title).toBe("t");
+    expect(rbClassInstanceMethods(mod, false)).toEqual(["greet", "title"]);
+  });
+
   it("does not record a subclass that re-includes it", () => {
     const mod = reopened();
     class Parent {}
@@ -3532,6 +3695,144 @@ describe("include() of a reopenable module", () => {
     include(Klass, mod);
     include(mod, { label: () => "other" });
     expect((new Klass() as unknown as { label: string }).label).toBe("mod");
+  });
+
+  it("attaches a module nested in a later include without its included hook", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    const fired: unknown[] = [];
+    const nested = Object.defineProperty({ nested: () => "nested" }, included, {
+      value: (base: unknown) => fired.push(base),
+    });
+    const other = { other: () => "other" };
+    include(other, nested);
+    include(mod, other);
+    expect((new Klass() as unknown as { nested(): string }).nested()).toBe("nested");
+    expect(isModuleIncluded(Klass, nested)).toBe(true);
+    expect(fired).not.toContain(Klass);
+  });
+
+  it("removes a method from an includer that holds the module's copy", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModRemoveMethod(mod, "greet");
+    expect("greet" in Klass.prototype).toBe(false);
+    expect(() => rbModRemoveMethod(mod, "greet")).toThrow(NameError);
+  });
+
+  it("does not remove a class's own method", () => {
+    const mod = reopened();
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    include(Own, mod);
+    rbModRemoveMethod(mod, "greet");
+    expect(new Own().greet()).toBe("own");
+  });
+
+  it("does not remove a module's singleton member", () => {
+    const mod = reopened();
+    Object.defineProperty(mod, "add", { value: () => "add" });
+    expect(() => rbModRemoveMethod(mod, "add")).toThrow(NameError);
+    expect(Object.hasOwn(mod, "add")).toBe(true);
+  });
+
+  it("undefines a method on an includer, hiding its superclass's", () => {
+    const mod = reopened();
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    include(Klass, mod);
+    rbModUndefMethod(mod, "greet");
+    expect(new Klass().greet).toBeUndefined();
+    expect(rbModMethodDefined(mod, "greet")).toBe(false);
+  });
+
+  it("undefines a method for a class that includes the module afterwards", () => {
+    const mod = reopened();
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    rbModUndefMethod(mod, "greet");
+    class Klass extends Root {}
+    include(Klass, mod);
+    expect(new Klass().greet).toBeUndefined();
+  });
+
+  it("undefines a method the module takes from a nested module", () => {
+    const mod = reopened();
+    const nested = { wave: () => "nested" };
+    include(mod, nested);
+    class Klass {}
+    include(Klass, mod);
+    expect((new Klass() as unknown as { wave(): string }).wave()).toBe("nested");
+    rbModUndefMethod(mod, "wave");
+    expect((new Klass() as unknown as { wave?: unknown }).wave).toBeUndefined();
+  });
+
+  it("undefines the copy an includer resolves when two nested modules define it", () => {
+    const mod = reopened();
+    include(mod, { x: () => "A" });
+    include(mod, { x: () => "B" });
+    class Klass {}
+    include(Klass, mod);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("B");
+    rbModUndefMethod(mod, "x");
+    expect((new Klass() as unknown as { x?: unknown }).x).toBeUndefined();
+  });
+
+  it("restores a lower module's getter on removal", () => {
+    const lower = {};
+    Object.defineProperty(lower, "label", {
+      get: () => "lower",
+      enumerable: true,
+      configurable: true,
+    });
+    const mod = reopened();
+    Object.defineProperty(mod, "label", { get: () => "mod", enumerable: true, configurable: true });
+    class Klass {}
+    include(Klass, lower);
+    include(Klass, mod);
+    expect((new Klass() as unknown as { label: string }).label).toBe("mod");
+    rbModRemoveMethod(mod, "label");
+    expect((new Klass() as unknown as { label: string }).label).toBe("lower");
+  });
+
+  it("does not remove a class module's constructor", () => {
+    class Mod {}
+    expect(() => rbModRemoveMethod(Mod, "constructor")).toThrow(NameError);
+  });
+
+  it("does not read a module's undefined member as an undef entry", () => {
+    const mod = { greet: undefined };
+    class Root {
+      greet(): string {
+        return "root";
+      }
+    }
+    class Klass extends Root {}
+    include(Klass, mod);
+    expect(new Klass().greet()).toBe("root");
+  });
+
+  it("restores a lower module's copy on removal", () => {
+    const lower = { greet: () => "lower" };
+    const mod = reopened();
+    class Klass {}
+    include(Klass, lower);
+    include(Klass, mod);
+    expect((new Klass() as unknown as { greet(): string }).greet()).toBe("mod");
+    rbModRemoveMethod(mod, "greet");
+    expect((new Klass() as unknown as { greet(): string }).greet()).toBe("lower");
   });
 
   it("does not record or write through for a module without the mark", () => {

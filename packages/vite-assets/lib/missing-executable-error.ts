@@ -9,3 +9,6 @@ ${error ?? ""}
 `);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => MissingExecutableError, null, "ViteAssets::MissingExecutableError"]]);

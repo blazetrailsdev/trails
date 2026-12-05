@@ -77,6 +77,7 @@
  * `(node).eq(...)` failed at runtime despite a "100%" compare result.
  */
 
+import { packageDir, type ParityPackage } from "../config.js";
 import { receiptCounts } from "./invented-arm-tags.js";
 import * as fs from "fs";
 import * as path from "path";
@@ -106,8 +107,8 @@ import { DATA_LAYER_PACKAGES, filterFilesToClosure, writeArClosure } from "./ar-
 import {
   COPY_HOOKS,
   OPERATORS,
-  TOKEN_RENAMES,
-  TS_CLASS_RENAMES,
+  TRAILS_CONVENTIONS,
+  type Conventions,
   applyTokenRenames,
   isArityOverridden,
   isRubyOnlyClass,
@@ -939,8 +940,9 @@ function hasNativeFormAnalogue(
       .some((operand) => {
         const bare = operand.replace(/^@+/, "");
         return (
-          tsNativeForms.has(`${analogue.form}:${snakeToCamel(bare)}`) ||
-          (bare !== operand && tsNativeForms.has(`${analogue.form}:_${snakeToCamel(bare)}`)) ||
+          tsNativeForms.has(`${analogue.form}:${snakeToCamel(bare, conventions)}`) ||
+          (bare !== operand &&
+            tsNativeForms.has(`${analogue.form}:_${snakeToCamel(bare, conventions)}`)) ||
           (analogue.key === true &&
             /^[A-Z][A-Z0-9_]*$/.test(bare) &&
             tsNativeForms.has(`${analogue.form}:${bare}`)) ||
@@ -1005,7 +1007,8 @@ export function narrowPredicateCandidates(
   rubyCall: string,
   mapped: readonly string[],
   rubyCalls: readonly string[],
-  mapCall: (rubyCall: string) => string[] | null = rubyMethodToTs,
+  mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
+    rubyMethodToTs(rubyCall, undefined, undefined, conventions),
 ): string[] {
   if (!rubyCall.endsWith("?")) return [...mapped];
   const plain = rubyCall.slice(0, -1);
@@ -1057,7 +1060,8 @@ export function suppressedCallClaims(
   rubyCalls: readonly string[],
   tsCalls: Set<string>,
   isPortedWithArgs: (tsName: string) => boolean,
-  mapCall: (rubyCall: string) => string[] | null = rubyMethodToTs,
+  mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
+    rubyMethodToTs(rubyCall, undefined, undefined, conventions),
   significant: { has(value: string): boolean } = SIGNIFICANT_CALLS,
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
 ): Set<string> {
@@ -1105,7 +1109,8 @@ export function significantMissingCalls(
   rubyCalls: readonly string[],
   tsCalls: Set<string>,
   isPortedWithArgs: (tsName: string) => boolean,
-  mapCall: (rubyCall: string) => string[] | null = rubyMethodToTs,
+  mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
+    rubyMethodToTs(rubyCall, undefined, undefined, conventions),
   significant: { has(value: string): boolean } = SIGNIFICANT_CALLS,
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
   negatedTsCalls: Set<string> = new Set(),
@@ -1187,7 +1192,8 @@ export function significantMissingCalls(
  */
 export function ambiguousTsNames(
   rubyCalls: readonly string[],
-  mapCall: (rubyCall: string) => string[] | null = rubyMethodToTs,
+  mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
+    rubyMethodToTs(rubyCall, undefined, undefined, conventions),
 ): Set<string> {
   const owners = new Map<string, Set<string>>();
   for (const rc of new Set(rubyCalls)) {
@@ -1271,7 +1277,8 @@ export function reorderedCalls(
   rubyCalls: readonly string[],
   tsCalls: readonly string[],
   isPortedWithArgs: (tsName: string) => boolean,
-  mapCall: (rubyCall: string) => string[] | null = rubyMethodToTs,
+  mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
+    rubyMethodToTs(rubyCall, undefined, undefined, conventions),
   significant: { has(value: string): boolean } = SIGNIFICANT_CALLS,
   bodyRubyCalls: readonly string[] = rubyCalls,
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
@@ -1664,7 +1671,7 @@ export function rubyCallToTsForReceivers(
   receivers: Record<string, string[]> | undefined,
   fileDefinesInstanceNew: boolean,
 ): string[] | null {
-  const mapped = rubyCallToTs(rc, pkg);
+  const mapped = rubyCallToTs(rc, pkg, conventions);
   const kinds = receivers?.[rc];
   if (rc !== "new" || !fileDefinesInstanceNew || kinds === undefined || kinds.includes("const")) {
     return mapped;
@@ -2265,7 +2272,7 @@ export function rubyModuleInstanceNamesByTsFile(
   for (const [fqn, mod] of Object.entries(rubyModules)) {
     const short = fqn.split("::").at(-1) ?? fqn;
     if (!mod.file || short === "ClassMethods") continue;
-    const tsFile = rubyFileToTs(mod.file, pkg);
+    const tsFile = rubyFileToTs(mod.file, pkg, true, conventions);
     const byModule = byFile.get(tsFile) ?? new Map<string, Set<string>>();
     const names = byModule.get(short) ?? new Set<string>();
     for (const m of mod.instanceMethods) {
@@ -2693,7 +2700,7 @@ export function writerPairedWithReader(
   if (!rubyName.endsWith("=")) return false;
   const base = rubyName.slice(0, -1);
   if (!siblingRubyNames.has(base)) return false;
-  return (rubyMethodToTs(base) ?? []).includes(tsName);
+  return (rubyMethodToTs(base, undefined, undefined, conventions) ?? []).includes(tsName);
 }
 
 /**
@@ -2721,7 +2728,7 @@ export function predicatePairedWithBareTwin(
   if (!rubyName.endsWith("?")) return false;
   const base = rubyName.slice(0, -1);
   if (!twinRubyNames.has(base)) return false;
-  return (rubyMethodToTs(base) ?? []).includes(tsName);
+  return (rubyMethodToTs(base, undefined, undefined, conventions) ?? []).includes(tsName);
 }
 
 /**
@@ -2739,7 +2746,12 @@ export function predicateKindMismatch(
   admitsBoolean: readonly (boolean | undefined)[] | undefined,
 ): boolean {
   if (!rubyName.endsWith("?")) return false;
-  if (!(rubyMethodToTs(rubyName.slice(0, -1)) ?? []).includes(tsName)) return false;
+  if (
+    !(rubyMethodToTs(rubyName.slice(0, -1), undefined, undefined, conventions) ?? []).includes(
+      tsName,
+    )
+  )
+    return false;
   return (
     admitsBoolean !== undefined &&
     admitsBoolean.length > 0 &&
@@ -3294,8 +3306,15 @@ export const TS_PARENT_ALIASES: { transform: (ruby: string) => string }[] = [
 export function nameMatches(rubyName: string, tsName: string): boolean {
   if (rubyName === tsName) return true;
   if (RUBY_ERROR_BUILTINS.has(rubyName) && tsName === "Error") return true;
-  if (Object.hasOwn(TOKEN_RENAMES, rubyName) && tsName === TOKEN_RENAMES[rubyName]) return true;
-  if (Object.hasOwn(TS_CLASS_RENAMES, rubyName) && tsName === TS_CLASS_RENAMES[rubyName])
+  if (
+    Object.hasOwn(conventions.tables.tokenRenames, rubyName) &&
+    tsName === conventions.tables.tokenRenames[rubyName]
+  )
+    return true;
+  if (
+    Object.hasOwn(conventions.tables.tsClassRenames, rubyName) &&
+    tsName === conventions.tables.tsClassRenames[rubyName]
+  )
     return true;
   for (const { transform } of TS_PARENT_ALIASES) {
     if (tsName === transform(rubyName)) return true;
@@ -3345,7 +3364,7 @@ const TS_ROOT_INTERMEDIATE = new Map<string, string>([
  *   1. The direct short-name match in the expected file.
  *   2. The Trails rename aliases (`Abstract<X>`, `Base<X>`,
  *      `ActiveModel<X>`, `<X>Type`) in the same file.
- *   3. Explicit per-class renames (TS_CLASS_RENAMES).
+ *   3. Explicit per-class renames (conventions.tables.tsClassRenames).
  *
  * When both (1) and (2) hit, prefer whichever declares a superclass —
  * TS files sometimes keep a query-value helper under the plain Ruby
@@ -3371,11 +3390,11 @@ export function resolveTsClassForRuby(
     if (withSuper) resolved = withSuper;
   }
   if (!resolved) {
-    const rename = TS_CLASS_RENAMES[short];
+    const rename = conventions.tables.tsClassRenames[short];
     if (rename) resolved = tsByFileName.get(`${expectedFile}::${rename}`);
   }
   if (!resolved) {
-    const renamed = applyTokenRenames(short);
+    const renamed = applyTokenRenames(short, conventions);
     if (renamed !== short) resolved = tsByFileName.get(`${expectedFile}::${renamed}`);
   }
   return resolved;
@@ -3402,7 +3421,7 @@ export function primaryClassesPerFile(classes: Record<string, ClassInfo>): Map<s
 
   for (const [fqn, cls] of Object.entries(classes)) {
     if (!cls.file) continue;
-    if (isRubyOnlyClass(fqn) || isInheritanceSkipClass(fqn)) continue;
+    if (isRubyOnlyClass(fqn, conventions) || isInheritanceSkipClass(fqn, conventions)) continue;
     if (shorter(fqn, inheritance.get(cls.file))) inheritance.set(cls.file, fqn);
   }
   return inheritance;
@@ -3710,7 +3729,7 @@ export function mixinMethodCreditedToOwnFile(
   if (!rubyFileHasBucket(mixinFile)) return null;
   const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg);
   if (candidates === null) return null;
-  const tsFile = rubyFileToTs(mixinFile, pkg);
+  const tsFile = rubyFileToTs(mixinFile, pkg, true, conventions);
   const mixinTsMethods = tsMethodsByFile.get(tsFile);
   if (mixinTsMethods === undefined) return null;
   const tsName = candidates.find((c) => mixinTsMethods.has(c));
@@ -3748,7 +3767,7 @@ export function reopeningMethodCreditedToOwnFile(
   if (definedInFile === undefined || definedInFile === hostRubyFile) return null;
   const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg);
   if (candidates === null) return null;
-  const tsFile = rubyFileToTs(definedInFile, pkg);
+  const tsFile = rubyFileToTs(definedInFile, pkg, true, conventions);
   const reopeningTsMethods = tsMethodsByFile.get(tsFile);
   if (reopeningTsMethods === undefined) return null;
   const tsName = candidates.find((c) => reopeningTsMethods.has(c));
@@ -4046,7 +4065,7 @@ export function rubyMethodToTsForFqn(
   siblingRubyNames?: ReadonlySet<string>,
   pkg?: string,
 ): string[] | null {
-  return operatorSpelling(fqn, name) ?? rubyMethodToTs(name, siblingRubyNames, pkg);
+  return operatorSpelling(fqn, name) ?? rubyMethodToTs(name, siblingRubyNames, pkg, conventions);
 }
 
 /**
@@ -4071,12 +4090,16 @@ export function dedupeRubyMethodInto(
   pkg?: string,
 ): void {
   const tsMirrorNames =
-    rubyFile === undefined ? null : scopedSkipMirrorName(rm.name, rubyFile, pkg);
+    rubyFile === undefined ? null : scopedSkipMirrorName(rm.name, rubyFile, pkg, conventions);
   if (tsMirrorNames === null && rubyMethodToTsForFqn(itemFqn, rm.name, undefined, pkg) === null) {
     return;
   }
-  if (isRubyOnlyClass(itemFqn)) return;
-  if (rubyFile !== undefined && tsMirrorNames === null && isScopedSkip(rm.name, rubyFile, pkg))
+  if (isRubyOnlyClass(itemFqn, conventions)) return;
+  if (
+    rubyFile !== undefined &&
+    tsMirrorNames === null &&
+    isScopedSkip(rm.name, rubyFile, pkg, conventions)
+  )
     return;
   const level = rubyOwnerSeat(itemFqn, klass);
   const key = rubyLevelKey(level, rm.name);
@@ -4177,12 +4200,12 @@ function rubyDefinitionBucket(
   seen: Set<string>,
   pkg: string,
 ): DenominatorBucket {
-  const tsMirrorNames = scopedSkipMirrorName(name, file, pkg);
+  const tsMirrorNames = scopedSkipMirrorName(name, file, pkg, conventions);
   if (tsMirrorNames === null && rubyMethodToTsForFqn(fqn, name, undefined, pkg) === null) {
     return OPERATORS.has(name) ? "operator" : "globalSkip";
   }
-  if (isRubyOnlyClass(fqn)) return "rowlessFile";
-  if (tsMirrorNames === null && isScopedSkip(name, file, pkg)) return "scopedSkip";
+  if (isRubyOnlyClass(fqn, conventions)) return "rowlessFile";
+  if (tsMirrorNames === null && isScopedSkip(name, file, pkg, conventions)) return "scopedSkip";
   const key = rubyLevelKey(rubyOwnerSeat(fqn, klass), name);
   if (seen.has(key)) return "sameNameCollapse";
   seen.add(key);
@@ -4410,9 +4433,15 @@ export function selectMisplacedFile(
  * extends` AM `Model`), so the entity index and the arity candidate pool both
  * key on this set. Returns [] if package.json can't be read.
  */
-export function blazetrailsDepKeys(pkg: string): string[] {
-  const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-  const pkgJsonPath = path.join(ROOT_DIR, "packages", dirName, "package.json");
+export function blazetrailsDepKeys(
+  pkg: string,
+  pkgJsonPath: string = path.join(
+    ROOT_DIR,
+    "packages",
+    PACKAGE_DIR_OVERRIDES[pkg] ?? pkg,
+    "package.json",
+  ),
+): string[] {
   if (!fs.existsSync(pkgJsonPath)) return [];
   try {
     const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8")) as Record<
@@ -4437,6 +4466,7 @@ export function blazetrailsDepKeys(pkg: string): string[] {
     // container never shows up as a dependency — add it explicitly, or helpers
     // that extend a Rails class (FakeAdapter → AbstractAdapter) resolve
     // against nothing.
+    const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
     if (TEST_SUPPORT_PACKAGES.has(pkg) && dirName !== pkg) keys.push(dirName);
     return keys;
   } catch {
@@ -4459,6 +4489,7 @@ export function buildEntitiesByName(
   ts: ApiManifest,
   foreign?: Set<ClassInfo>,
   pkgOf?: Map<ClassInfo, string>,
+  depKeys: readonly string[] = blazetrailsDepKeys(pkg),
 ): Map<string, ClassInfo[]> {
   const map = new Map<string, ClassInfo[]>();
 
@@ -4478,7 +4509,7 @@ export function buildEntitiesByName(
   // Always include the current package first so same-package candidates beat
   // cross-package ones in the proximity tie-breaker.
   addPkg(pkg);
-  for (const depKey of blazetrailsDepKeys(pkg)) addPkg(depKey);
+  for (const depKey of depKeys) addPkg(depKey);
 
   return map;
 }
@@ -4627,7 +4658,43 @@ export function resolveEntityByDeclaringFile(
   return best;
 }
 
-export function main(args: string[] = process.argv.slice(2)) {
+let conventions: Conventions = TRAILS_CONVENTIONS;
+
+/** Where {@link main} compares: a loaded config's output directory, root, packages and conventions. */
+interface CompareOptions {
+  outputDir?: string;
+  root?: string;
+  packages?: readonly ParityPackage[];
+  conventions?: Conventions;
+}
+
+/**
+ * `parity api`'s comparison. `options` points it at a loaded config: the
+ * directory holding `rails-api.json` / `ts-api.json`, the config's root, its
+ * package table and its conventions. Omitted, it compares this checkout.
+ */
+export function main(args: string[] = process.argv.slice(2), options: CompareOptions = {}) {
+  const previous = conventions;
+  conventions = options.conventions ?? TRAILS_CONVENTIONS;
+  try {
+    return compareUnder(args, options);
+  } finally {
+    conventions = previous;
+  }
+}
+
+function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }: CompareOptions) {
+  const rowOf = (pkg: string): ParityPackage => {
+    const row = packages?.find((candidate) => candidate.name === pkg);
+    if (row === undefined) throw new Error(`parity.config.ts in ${root} has no package ${pkg}`);
+    return row;
+  };
+  const srcDirOf = (pkg: string): string =>
+    root === undefined ? packageSrcDir(pkg) : path.join(root, rowOf(pkg).tsRoot);
+  const depKeysOf = (pkg: string): string[] =>
+    root === undefined
+      ? blazetrailsDepKeys(pkg)
+      : blazetrailsDepKeys(pkg, path.join(root, packageDir(rowOf(pkg)), "package.json"));
   const pkgIndex = args.indexOf("--package");
   let filterPkg: string | null = null;
   if (pkgIndex !== -1) {
@@ -4636,11 +4703,12 @@ export function main(args: string[] = process.argv.slice(2)) {
       console.error("--package requires a package name (e.g. --package activerecord)");
       process.exit(1);
     }
-    if (!PACKAGES.includes(value)) {
-      const suggestions = new SpellChecker({ dictionary: PACKAGES }).correct(value);
+    const known = packages?.map((pkg) => pkg.name) ?? PACKAGES;
+    if (!known.includes(value)) {
+      const suggestions = new SpellChecker({ dictionary: [...known] }).correct(value);
       const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
       console.error(`--package: unknown package "${value}".${hint}`);
-      console.error(`Available: ${PACKAGES.join(", ")}`);
+      console.error(`Available: ${known.join(", ")}`);
       process.exit(1);
     }
     filterPkg = value;
@@ -4685,8 +4753,8 @@ export function main(args: string[] = process.argv.slice(2)) {
   const callsGate = args.includes("--calls") || process.env.API_COMPARE_CALLS === "1";
   const callsSignificant = SIGNIFICANT_CALLS;
 
-  const rubyPath = path.join(OUTPUT_DIR, "rails-api.json");
-  const tsPath = path.join(OUTPUT_DIR, "ts-api.json");
+  const rubyPath = path.join(outputDir, "rails-api.json");
+  const tsPath = path.join(outputDir, "ts-api.json");
 
   if (!fs.existsSync(rubyPath)) {
     console.error("Missing rails-api.json — run extract-ruby-api.rb first");
@@ -4845,7 +4913,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     const graphHosts = new Map<string, Map<string, Set<string>>>();
     const ctorForeign = new Set<ClassInfo>();
     const ctorPkgOf = new Map<ClassInfo, string>();
-    const ctorEntities = buildEntitiesByName(pkg, ts, ctorForeign, ctorPkgOf);
+    const ctorEntities = buildEntitiesByName(pkg, ts, ctorForeign, ctorPkgOf, depKeysOf(pkg));
     const inheritedConstructorSigs = (
       className: string,
       tsFile: string,
@@ -5099,7 +5167,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     // adds dep-parent method NAMES to tsMethodsByFile (so a Ruby method can
     // match an inherited dep method), and without the signature here its arity
     // would be silently skipped. Matching is unchanged; only the pool grows.
-    for (const depKey of blazetrailsDepKeys(pkg)) {
+    for (const depKey of depKeysOf(pkg)) {
       const depPkg = ts.packages[depKey];
       if (!depPkg) continue;
       for (const ent of [...Object.values(depPkg.classes), ...Object.values(depPkg.modules)]) {
@@ -5121,7 +5189,13 @@ export function main(args: string[] = process.argv.slice(2)) {
       // (e.g. AR Base extends AM Model).
       const foreignEntities = new Set<ClassInfo>();
       const entityPackages = new Map<ClassInfo, string>();
-      const entitiesByName = buildEntitiesByName(pkg, ts, foreignEntities, entityPackages);
+      const entitiesByName = buildEntitiesByName(
+        pkg,
+        ts,
+        foreignEntities,
+        entityPackages,
+        depKeysOf(pkg),
+      );
 
       const entityKey = (e: ClassInfo) => `${e.file}:${e.name}`;
 
@@ -5230,7 +5304,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     const rubyNamesByMirrorTs = new Map<string, Set<string>>();
     for (const { info } of allClassesAndModules) {
       if (!info.file) continue;
-      const mirror = rubyFileToTs(info.file, pkg);
+      const mirror = rubyFileToTs(info.file, pkg, true, conventions);
       const names = rubyNamesByMirrorTs.get(mirror) ?? new Set<string>();
       for (const m of [...(info.instanceMethods ?? []), ...(info.classMethods ?? [])]) {
         names.add(m.name);
@@ -5251,7 +5325,7 @@ export function main(args: string[] = process.argv.slice(2)) {
       if (includers) {
         for (const incFqn of includers) {
           const file = fqnToFile.get(incFqn);
-          if (file) files.add(rubyFileToTs(file, pkg));
+          if (file) files.add(rubyFileToTs(file, pkg, true, conventions));
           // Transitively: if incFqn is also a module, its includers count too
           for (const f of resolveIncluderFiles(incFqn, visited)) {
             files.add(f);
@@ -5284,7 +5358,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     }
 
     // Resolve package src directory for file existence checks
-    const pkgSrcDir = packageSrcDir(pkg);
+    const pkgSrcDir = srcDirOf(pkg);
 
     // Reverse index: TS method name → list of TS files defining it.
     // Used as a last-resort fallback when a Ruby file's expected TS path
@@ -5362,7 +5436,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     const tsMemberClaims = new Map<string, string>();
 
     for (const [rubyFile, items] of [...byFile.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const expectedTs = rubyFileToTs(rubyFile, pkg);
+      const expectedTs = rubyFileToTs(rubyFile, pkg, true, conventions);
       const tsMethods = tsMethodsByFile.get(expectedTs) || new Set<string>();
       const tsFileExists = fs.existsSync(path.join(pkgSrcDir, expectedTs));
       const missingMethods: MethodResult[] = [];
@@ -5939,7 +6013,7 @@ export function main(args: string[] = process.argv.slice(2)) {
             : ownsBody(rubyName)
               ? rubySkeletonByOwnerName.get(rubyBodyKey(rubyModule, level, rubyName))
               : rubySkeletonByName.get(rubyName);
-        const mirrorFile = rubyFileToTs(rubyFile, pkg, false);
+        const mirrorFile = rubyFileToTs(rubyFile, pkg, false, conventions);
         const mirrored =
           mirrorFile === tsFile
             ? []
@@ -6267,7 +6341,7 @@ export function main(args: string[] = process.argv.slice(2)) {
           checkCallArgs(rubyName, tsName, tsFile, rubyModule, level);
         }
         checkBody(rubyName, tsName, tsFile);
-        if (isArityOverridden(rubyName, rubyFile)) return;
+        if (isArityOverridden(rubyName, rubyFile, conventions)) return;
         // Ruby writers (`foo=`) map to a TS setter/assignable property; the name
         // match already confirms it exists and arity isn't meaningful here.
         if (rubyName.endsWith("=")) return;
@@ -6870,7 +6944,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     // Diff each Ruby file's literal constants against same-named TS constants.
     for (const [rubyFile, rubyConsts] of Object.entries(rubyPkg.fileConstants ?? {})) {
       if (isSourceUnported(rubyFile, pkg)) continue;
-      const expectedTs = rubyFileToTs(rubyFile, pkg);
+      const expectedTs = rubyFileToTs(rubyFile, pkg, true, conventions);
       const tsConsts = tsPkg?.fileConstants?.[expectedTs];
       if (!tsConsts) continue;
       const tsEntries = Object.entries(tsConsts);
@@ -6946,7 +7020,7 @@ export function main(args: string[] = process.argv.slice(2)) {
         // `allRuby` mixes classes and modules; modules don't carry superclass.
         if (!(fqn in rubyPkg.classes)) continue;
 
-        const expectedTs = rubyFileToTs(info.file, pkg);
+        const expectedTs = rubyFileToTs(info.file, pkg, true, conventions);
         const short = shortName(fqn)!;
         const rubySuper = shortName(info.superclass);
 
@@ -6958,7 +7032,7 @@ export function main(args: string[] = process.argv.slice(2)) {
           // don't double-count a ts-class-missing — the file-level signal
           // covers it. Only surface when the file exists but this class is
           // absent (a genuine inheritance blind spot).
-          const pkgSrcDir = packageSrcDir(pkg);
+          const pkgSrcDir = srcDirOf(pkg);
           const fileExists = fs.existsSync(path.join(pkgSrcDir, expectedTs));
           if (!fileExists) {
             inheritance.checked--; // don't score; file-missing is tracked elsewhere
@@ -7107,7 +7181,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // other when multiple runs land back-to-back in CI.
   const modeSuffix =
     mode === "private" ? "-privates-only" : mode === "public" ? "-public-only" : "";
-  const jsonPath = path.join(OUTPUT_DIR, `api-comparison${modeSuffix}.json`);
+  const jsonPath = path.join(outputDir, `api-comparison${modeSuffix}.json`);
   fs.writeFileSync(
     jsonPath,
     // Strip bodyHashes here: it's a large per-pair list that lives in its own
@@ -7125,7 +7199,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   // Advisory arity artifact — always written; flat across packages. Per-mode
   // filename so a public/privates run doesn't clobber the full-surface one.
-  const arityPath = path.join(OUTPUT_DIR, `arity-mismatches${modeSuffix}.json`);
+  const arityPath = path.join(outputDir, `arity-mismatches${modeSuffix}.json`);
   const arityFlat = results.flatMap((r) =>
     r.arity.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7146,7 +7220,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   );
 
   fs.writeFileSync(
-    path.join(OUTPUT_DIR, `ambiguous-parents${modeSuffix}.json`),
+    path.join(outputDir, `ambiguous-parents${modeSuffix}.json`),
     JSON.stringify(
       Object.fromEntries(
         results
@@ -7162,7 +7236,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // Advisory parameter-name artifact — always written; flat across packages;
   // same header shape as arity-mismatches.json. This is what the RFC 0126 mark
   // gate (lint-param-names.ts) measures.
-  const paramNamesPath = path.join(OUTPUT_DIR, `param-name-mismatches${modeSuffix}.json`);
+  const paramNamesPath = path.join(outputDir, `param-name-mismatches${modeSuffix}.json`);
   const paramNamesFlat = results.flatMap((r) =>
     r.paramNames.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7185,7 +7259,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     r.blockParams.mismatches.map((m) => ({ package: r.package, ...m })),
   );
   fs.writeFileSync(
-    path.join(OUTPUT_DIR, `block-param-mismatches${modeSuffix}.json`),
+    path.join(outputDir, `block-param-mismatches${modeSuffix}.json`),
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
@@ -7201,7 +7275,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   // Advisory option-key artifact — always written; flat across packages; same
   // header shape as arity-mismatches.json plus a `note` on the heuristic.
-  const optionKeysPath = path.join(OUTPUT_DIR, `options-key-mismatches${modeSuffix}.json`);
+  const optionKeysPath = path.join(outputDir, `options-key-mismatches${modeSuffix}.json`);
   const optionKeysFlat = results.flatMap((r) =>
     r.optionKeys.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7226,7 +7300,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   );
 
   // Advisory literal artifact — always written, flat across packages.
-  const literalsPath = path.join(OUTPUT_DIR, `literal-mismatches${modeSuffix}.json`);
+  const literalsPath = path.join(outputDir, `literal-mismatches${modeSuffix}.json`);
   const literalsFlat = results.flatMap((r) =>
     r.literals.mismatches.map((m) => ({ package: r.package, ...m })),
   );
@@ -7248,13 +7322,13 @@ export function main(args: string[] = process.argv.slice(2)) {
 
   if (callsGate) {
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, INLINED_FROM_PAIRS_FILE),
+      path.join(outputDir, INLINED_FROM_PAIRS_FILE),
       JSON.stringify(inlinedFromPairs, null, 2) + "\n",
     );
     // Advisory calls-parity artifact (RFC 0047), flat across packages. Written
     // only under `--calls`, the mode that computes the call sets at all —
     // a plain run would otherwise overwrite it with an empty result.
-    const callsPath = path.join(OUTPUT_DIR, `call-mismatches${modeSuffix}.json`);
+    const callsPath = path.join(outputDir, `call-mismatches${modeSuffix}.json`);
     const callsFlat = results.flatMap((r) =>
       r.calls.mismatches.map((m) => ({ package: r.package, ...m })),
     );
@@ -7295,7 +7369,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     // own ratchet will read to reject a partial-scope artifact. Written under
     // `--calls` for the same reason: a plain run computes no call arguments and
     // would overwrite this with an empty result.
-    const callArgsPath = path.join(OUTPUT_DIR, `call-arg-mismatches${modeSuffix}.json`);
+    const callArgsPath = path.join(outputDir, `call-arg-mismatches${modeSuffix}.json`);
     const callArgsFlat = results.flatMap((r) =>
       r.callArgs.mismatches.map((m) => ({ package: r.package, ...m })),
     );
@@ -7336,7 +7410,7 @@ export function main(args: string[] = process.argv.slice(2)) {
       ),
     );
 
-    const skeletonsPath = path.join(OUTPUT_DIR, `call-skeletons${modeSuffix}.json`);
+    const skeletonsPath = path.join(outputDir, `call-skeletons${modeSuffix}.json`);
     const skeletonsFlat = results.flatMap((r) =>
       r.calls.skeletons.map((s) => ({ package: r.package, ...s })),
     );
@@ -7359,7 +7433,7 @@ export function main(args: string[] = process.argv.slice(2)) {
 
     const setterDispatch = skeletonsFlat.filter(isSetterDispatchPortedAsDirectWrite);
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, `setter-dispatch${modeSuffix}.json`),
+      path.join(outputDir, `setter-dispatch${modeSuffix}.json`),
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
@@ -7383,7 +7457,7 @@ export function main(args: string[] = process.argv.slice(2)) {
     const stdlibMixins = stdlibMixinRows(ruby, ts, filterPkg);
     const gaps = stdlibMixins.filter(isStdlibMixinGap);
     fs.writeFileSync(
-      path.join(OUTPUT_DIR, "stdlib-mixin-surface.json"),
+      path.join(outputDir, "stdlib-mixin-surface.json"),
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
@@ -7407,7 +7481,7 @@ export function main(args: string[] = process.argv.slice(2)) {
   // (private-method bodies carry no public-contract obligation, matching the
   // call-set gate). Parity % is unchanged.
   if (mode !== "private") {
-    const bodyHashesPath = path.join(OUTPUT_DIR, "body-hashes.json");
+    const bodyHashesPath = path.join(outputDir, "body-hashes.json");
     const bodyHashesFlat = results.flatMap((r) =>
       r.bodyHashes.map((b) => ({ package: r.package, ...b })),
     );

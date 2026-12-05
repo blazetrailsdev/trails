@@ -54,6 +54,10 @@ tester.run("ruby-compat-native-required", rule, {
     valid("declare const h: { a: 1; delete(k: string): unknown }; hashDelete(h, 'a');"),
     valid("declare const h: Record<string, number> | Map<string, number>; hashDelete(h, 'a');"),
     valid("function f<T extends object>(h: T) { hashDelete(h, 'a'); }"),
+    {
+      code: 'import { merge } from "@blazetrails/ruby-compat";\ndeclare const a: Record<string, string>; declare const b: Map<string, string>; merge(a, b);',
+      filename,
+    },
     // the removed value is read, or a miss block is passed: no native form
     valid("declare const h: Record<string, number>; const v = hashDelete(h, 'a');"),
     valid("declare const h: Record<string, number>; hashDelete(h, 'a', () => 1);"),
@@ -87,6 +91,11 @@ tester.run("ruby-compat-native-required", rule, {
     },
   ],
   invalid: [
+    {
+      code: 'import { merge } from "@blazetrails/ruby-compat";\ndeclare const a: Record<string, string>; declare const b: Record<string, string>; merge(a, b);',
+      filename,
+      errors: [{ messageId: "nativeRequired" }],
+    },
     // plain objects
     invalid("declare const h: Record<string, number>; hashDelete(h, 'a');"),
     invalid("declare const h: { [k: string]: number }; hashDelete(h, 'a');"),

@@ -11,3 +11,8 @@ export const BigDecimalWithDefaultFormat = {
 prepend(BigDecimal, BigDecimalWithDefaultFormat);
 
 export { BigDecimal, toD } from "@blazetrails/ruby-compat/big-decimal";
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => BigDecimalWithDefaultFormat, null, "ActiveSupport::BigDecimalWithDefaultFormat"],
+]);

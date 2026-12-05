@@ -1,5 +1,5 @@
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import {
   rbInspect,
   rbFSend,
@@ -191,7 +191,7 @@ export class DebugExceptions {
       const response = await (rbProcCall(this.app, env) as Promise<RackResponse>);
       const [, headers, body] = response;
 
-      if (headers[X_CASCADE] === "pass") {
+      if (hashAref(headers, X_CASCADE) === "pass") {
         const closable = body as { close?: () => void };
         if (typeof closable.close === "function") closable.close();
         throw new RoutingError(

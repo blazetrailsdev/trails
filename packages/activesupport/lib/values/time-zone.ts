@@ -761,3 +761,6 @@ export class TimeZone {
 }
 
 export { MAPPING as ZONES_MAP };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimeZone, null, "ActiveSupport::TimeZone"]]);

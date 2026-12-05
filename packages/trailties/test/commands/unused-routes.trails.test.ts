@@ -10,12 +10,11 @@ import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbModRemoveConst, constGet } from "@blazetrails/ruby-compat/variable";
 import { Application } from "../../lib/application.js";
-import { invoke } from "../../lib/command.js";
+import { Command, invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { RouteInfo } from "../../lib/commands/unused-routes.js";
-import { lookupBang } from "../../lib/command/behavior.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 const exit = vi.hoisted(() => vi.fn());
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (importOriginal) => ({

@@ -50,3 +50,6 @@ export class CountryTimezone {
     return rbHash([this.identifier, this.latitude, this.longitude, this.description]);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CountryTimezone, null, "TZInfo::CountryTimezone"]]);

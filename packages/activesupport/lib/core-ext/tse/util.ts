@@ -3,6 +3,7 @@ import { binaryString } from "@blazetrails/ruby-compat/io";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
+import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { TSE } from "@blazetrails/ruby-compat/tse";
 import { Unicode } from "../../multibyte/unicode.js";
 
@@ -119,10 +120,10 @@ export function tokenize(source: string): [string, string][] {
     if (scanner.matched() === null)
       // @nie disposition=TODO
       throw new NotImplementedError();
-    const len = scanner.pos - scanner.matched()!.length - pos;
+    const len = scanner.pos - rbStrBytesize(scanner.matched()!) - pos;
 
     if (START_RE.test(scanner.matched()!)) {
-      if (len > 0) tokens.push([":TEXT", scanner.string.slice(pos, pos + len)]);
+      if (len > 0) tokens.push([":TEXT", rbStrByteslice(scanner.string, pos, len)!]);
       tokens.push([":OPEN", scanner.matched()!]);
       if (scanner.scan(CODE_RE) !== null) {
         if (scanner.matched()!.length !== 0) tokens.push([":CODE", scanner.matched()!]);
@@ -132,7 +133,7 @@ export function tokenize(source: string): [string, string][] {
         throw new NotImplementedError();
       }
     } else if (FINISH_RE.test(scanner.matched()!)) {
-      if (len > 0) tokens.push([":CODE", scanner.string.slice(pos, pos + len)]);
+      if (len > 0) tokens.push([":CODE", rbStrByteslice(scanner.string, pos, len)!]);
       tokens.push([":CLOSE", scanner.matched()!]);
     } else {
       // @nie disposition=TODO
@@ -169,3 +170,6 @@ declare module "@blazetrails/ruby-compat/object" {
     TSE?: typeof TSE;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Util, null, "TSE::Util"]]);

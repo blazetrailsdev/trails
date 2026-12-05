@@ -173,7 +173,7 @@ run the ratchet locally whenever you change a ported method body.
 The same gate carries a **second only-shrink counter** (RFC 0083): the number
 of baseline entries whose `reason` is still the verbatim seed string, held
 against the high-water mark committed in
-`packages/parity/lib/api-compare/call-mismatches-unreviewed.json`. Replacing a seeded
+`packages/<pkg>/parity/call-mismatches-unreviewed.json`. Replacing a seeded
 placeholder with a real one-line reason lowers the count — that is how review
 progress registers even when no entry converges. `--write` lowers the mark and
 never raises it, and it holds out rows the reseed itself seeded — so reseeding
@@ -235,7 +235,7 @@ RFC 0095 adds a second, independent gate over the same `--calls` extraction:
 `where` where Rails calls `where`, hand it a completely different argument list,
 and stay green. `pnpm parity:api:calls:args` (`lint-call-args.ts`, CI step
 "Call-argument ratchet") ratchets `output/call-arg-mismatches.json` against the
-**same** `packages/parity/lib/api-compare/call-mismatches-exclude/` shards the call-set gate
+**same** `packages/<pkg>/parity/call-mismatches-exclude/` shards the call-set gate
 uses — one shard file per source file, holding both dimensions. Its rows carry
 `kind: "args"` and are keyed `package + tsFile + rubyName + call + rubyArgs`;
 a row with `kind` absent or `"calls"` belongs to the call-set gate. Each gate
@@ -383,10 +383,11 @@ The exact Ruby→TypeScript naming rules `parity:api` matches on — predicate/b
 setter forms, token renames, file-path aliases, and the skip list with reasons —
 are catalogued in [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md).
 That file is **generated** from `explainConventions()` in
-`packages/parity/lib/conventions.ts` (regenerate with `pnpm parity:api:conventions`);
+`packages/parity/lib/conventions.ts`, over the tables in `parity/conventions.ts`
+that `parity.config.ts` loads (regenerate with `pnpm parity:api:conventions`);
 CI runs `tsx packages/parity/lib/conventions-doc.ts --check` and fails if it
-drifts, so it is always current — never hand-edit it, change the rule in
-`conventions.ts` instead.
+drifts, so it is always current — never hand-edit it, change the rule or the
+table instead.
 
 ### Body pins (source-hash pinning)
 

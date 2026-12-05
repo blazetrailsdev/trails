@@ -108,13 +108,13 @@ describe("lint-call-mismatches main", () => {
     const lint = await import("../../lib/api-compare/lint-call-mismatches.js");
     const { loadMarks } = await import("../../lib/api-compare/unreviewed-ratchet.js");
     const kept = { ...callRow(LEDGERED, lint.DEFAULT_REASON), call: "merge" };
-    await lint.writeSplitBaseline([kept], lint.BASELINE_DIR);
+    await lint.writeSplitBaseline([kept], lint.BASELINE_DIRS);
     await output("call-mismatches.json", mismatchArtifact([LEDGERED, UNLEDGERED]));
 
     expect(await lint.gate(true, false, false)).toBe(0);
 
     expect(await lint.loadBaseline()).toEqual([callRow(UNLEDGERED, lint.DEFAULT_REASON), kept]);
-    const marks = await loadMarks(lint.MARK_DIR);
+    const marks = await loadMarks(lint.MARK_DIRS);
     expect(marks.get(lint.relPathFor(kept))).toBe(1);
   });
 
@@ -130,7 +130,7 @@ describe("lint-call-mismatches main", () => {
 
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-mismatches.js");
-      await lint.writeSplitBaseline([callRow(rubyName, "reviewed")], lint.BASELINE_DIR);
+      await lint.writeSplitBaseline([callRow(rubyName, "reviewed")], lint.BASELINE_DIRS);
       await output("call-mismatches.json", mismatchArtifact([]));
       expect(await lint.gate(false, false, false)).toBe(code);
     });
@@ -175,10 +175,10 @@ describe("lint-call-args main", () => {
 
   it("--write keeps a ledgered baseline row and seeds no ledgered artifact row", async () => {
     const lint = await import("../../lib/api-compare/lint-call-args.js");
-    const { BASELINE_DIR, writeSplitBaseline } =
+    const { BASELINE_DIRS, writeSplitBaseline } =
       await import("../../lib/api-compare/lint-call-mismatches.js");
     const kept = { ...argRow(LEDGERED), call: "merge", reason: "reviewed" };
-    await writeSplitBaseline([kept], BASELINE_DIR);
+    await writeSplitBaseline([kept], BASELINE_DIRS);
     await output("call-arg-mismatches.json", argArtifact([LEDGERED, UNLEDGERED]));
 
     expect(await lint.gate(true)).toBe(0);
@@ -225,9 +225,9 @@ describe("lint-call-args main", () => {
 
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-call-args.js");
-      const { BASELINE_DIR, writeSplitBaseline } =
+      const { BASELINE_DIRS, writeSplitBaseline } =
         await import("../../lib/api-compare/lint-call-mismatches.js");
-      await writeSplitBaseline([{ ...argRow(rubyName), reason: "reviewed" }], BASELINE_DIR);
+      await writeSplitBaseline([{ ...argRow(rubyName), reason: "reviewed" }], BASELINE_DIRS);
       await output("call-arg-mismatches.json", argArtifact([]));
       expect(await lint.gate(false)).toBe(code);
     });
@@ -235,7 +235,7 @@ describe("lint-call-args main", () => {
 });
 
 const compatArtifact = (rubyNames: string[]) => ({
-  packages: PACKAGES,
+  packages: [...PACKAGES],
   mismatches: rubyNames.map((rubyName) => ({
     package: "activesupport",
     tsFile: "inflector/inflections.ts",
@@ -258,10 +258,10 @@ describe("lint-ruby-compat-calls main", () => {
     it(`gates a STALE row on ${rubyName} with exit ${code}`, async () => {
       const lint = await import("../../lib/api-compare/lint-ruby-compat-calls.js");
       const { reverseRows } = await import("../../lib/api-compare/report-ruby-compat.js");
-      const { BASELINE_DIR, writeSplitBaseline } =
+      const { BASELINE_DIRS, writeSplitBaseline } =
         await import("../../lib/api-compare/lint-call-mismatches.js");
       const [{ tsExport: _tsExport, ...row }] = reverseRows(compatArtifact([rubyName]));
-      await writeSplitBaseline([{ ...row, reason: "reviewed" }], BASELINE_DIR);
+      await writeSplitBaseline([{ ...row, reason: "reviewed" }], BASELINE_DIRS);
       await output("call-mismatches.json", compatArtifact([]));
       expect(await lint.gate()).toBe(code);
     });
