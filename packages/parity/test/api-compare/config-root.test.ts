@@ -76,6 +76,12 @@ describe("parity api over a loaded config root", () => {
     ]) {
       await stat(path.join(root, "eslint", manifest));
     }
+    for (const trailsOnly of [
+      "eslint/rails-callback-invocations.json",
+      "packages/activesupport/test/support/rails-private-methods.generated.ts",
+    ]) {
+      await expect(stat(path.join(root, trailsOnly))).rejects.toThrow(/ENOENT/);
+    }
     expect(results).toEqual([
       expect.objectContaining({
         package: "fixture-gem",

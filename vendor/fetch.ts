@@ -40,6 +40,7 @@ import {
   libEntryFilesManifest,
   libExtraPathsManifest,
   SOURCES,
+  sourceRoot,
   testPathsManifest,
   type UpstreamSource,
   vendoredRoot,
@@ -366,7 +367,13 @@ export async function runFetch(
     const names = sources.map((s) => s.name);
     const suggestions = new SpellChecker({ dictionary: names }).correct(opts.sourceFilter);
     const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
-    throw new Error(`--source: no entry named "${opts.sourceFilter}" in vendor/sources.ts.${hint}`);
+    throw new Error(
+      `--source: no entry named "${opts.sourceFilter}" in the loaded sources.${hint}`,
+    );
+  }
+
+  if (opts.vendorDir !== undefined && (opts.prune || opts.ref !== undefined)) {
+    throw new Error("--prune and --ref act on this checkout's vendor/ only");
   }
 
   if (opts.prune) {
@@ -405,7 +412,7 @@ export async function runFetch(
         refresh: opts.refresh ?? false,
         offline: opts.offline ?? false,
         lockEntry: lock.sources[source.name],
-        dest: join(vendorDir, source.name, activeVersion(source)),
+        dest: sourceRoot(source, vendorDir),
       }).then((entry) => ({ name: source.name, entry })),
     ),
   );

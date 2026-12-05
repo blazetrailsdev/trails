@@ -108,8 +108,8 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const RUNTIME_MODULE_FILE =
   "packages/activesupport/test/support/rails-private-methods.generated.ts";
 
-function emitRuntimePrivateMethods(files: Record<string, string[]>, root: string): void {
-  const RUNTIME_MODULE_PATH = path.join(root, RUNTIME_MODULE_FILE);
+function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
+  const RUNTIME_MODULE_PATH = path.join(ROOT, RUNTIME_MODULE_FILE);
   const source =
     `const DATA =\n  ${JSON.stringify(JSON.stringify(files))};\n\n` +
     `let parsed: Record<string, readonly string[]> | undefined;\n\n` +
@@ -170,7 +170,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // The callback-invocation manifest likewise scans the vendored Ruby source
   // directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
   // so emit it here too — before the rails-api.json early exit.
-  if (scope === null) emitCallbackInvocationsManifest(loaded);
+  if (scope === null && loaded.root === ROOT) emitCallbackInvocationsManifest(loaded);
 
   if (!hasRailsApi) {
     writeJsonManifest(OUT, {
@@ -483,7 +483,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
 
   writeJsonManifest(OUT, final);
   flushManifestBatch();
-  if (scope === null) emitRuntimePrivateMethods(final.files, loaded.root);
+  if (scope === null && loaded.root === ROOT) emitRuntimePrivateMethods(final.files);
   const fileCount = Object.keys(final.files).length;
   const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
   console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);

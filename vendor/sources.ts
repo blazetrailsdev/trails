@@ -1578,7 +1578,7 @@ export function activeVersion(source: UpstreamSource): string {
   return versionDir(source.origin.ref);
 }
 
-function sourceRoot(source: UpstreamSource, vendorDir: string = VENDOR_DIR): string {
+export function sourceRoot(source: UpstreamSource, vendorDir: string = VENDOR_DIR): string {
   return join(vendorDir, source.name, activeVersion(source));
 }
 
