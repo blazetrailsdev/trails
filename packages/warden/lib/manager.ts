@@ -62,7 +62,7 @@ export class Manager {
 
     env["warden"] = new Proxy(env, this);
     let result = await kernelCatch("warden", async () => {
-      (env["warden"] as Proxy).onRequest();
+      await (env["warden"] as Proxy).onRequest();
       return rbProcCall(this._app, env);
     });
 
@@ -77,8 +77,8 @@ export class Manager {
     return null;
   }
 
-  _runCallbacks(...args: Parameters<typeof Hooks._runCallbacks>): void {
-    (this.constructor as typeof Manager)._runCallbacks(...args);
+  async _runCallbacks(...args: Parameters<typeof Hooks._runCallbacks>): Promise<void> {
+    await (this.constructor as typeof Manager)._runCallbacks(...args);
   }
 
   static serializeIntoSession(
@@ -172,7 +172,7 @@ export class Manager {
       env["PATH_INFO"] = `/${options.action}`;
       env["warden.options"] = options;
 
-      this._runCallbacks("beforeFailure", env, options);
+      await this._runCallbacks("beforeFailure", env, options);
       const response = await rbProcCall(failureApp, env);
       return Array.isArray(response) ? response : (response as Response).toA();
     } else {

@@ -21,36 +21,36 @@ export class SessionSerializer {
     return key;
   }
 
-  store(user: unknown, scope: string): unknown {
+  async store(user: unknown, scope: string): Promise<unknown> {
     if (user == null || user === false) return null;
     const methodName = `${scope}_serialize`;
     const specialized = rbObjRespondTo(this, methodName);
-    return hashAset(
+    return await hashAset(
       this.session(),
       this.keyFor(scope),
-      specialized ? rbFSend(this, methodName, user) : this.serialize(user),
+      await (specialized ? rbFSend(this, methodName, user) : this.serialize(user)),
     );
   }
 
-  fetch(scope: string): unknown {
-    const key = hashAref(this.session(), this.keyFor(scope));
+  async fetch(scope: string): Promise<unknown> {
+    const key = await hashAref(this.session(), this.keyFor(scope));
     if (key == null || key === false) return null;
 
     const methodName = `${scope}_deserialize`;
-    const user = rbObjRespondTo(this, methodName)
+    const user = await (rbObjRespondTo(this, methodName)
       ? rbFSend(this, methodName, key)
-      : this.deserialize(key);
-    if (user == null || user === false) this.delete(scope);
+      : this.deserialize(key));
+    if (user == null || user === false) await this.delete(scope);
     return user;
   }
 
-  isStored(scope: string): boolean {
-    const value = hashAref(this.session(), this.keyFor(scope));
+  async isStored(scope: string): Promise<boolean> {
+    const value = await hashAref(this.session(), this.keyFor(scope));
     return value != null && value !== false;
   }
 
-  delete(scope: string, _user: unknown = null): unknown {
-    return hashDelete(this.session(), this.keyFor(scope));
+  async delete(scope: string, _user: unknown = null): Promise<unknown> {
+    return await hashDelete(this.session(), this.keyFor(scope));
   }
 
   session(): object {

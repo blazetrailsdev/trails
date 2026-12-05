@@ -32,8 +32,8 @@ export const Common = {
     return this.request().params;
   },
 
-  resetSessionBang(this: CommonHost & { rawSession(): object }): unknown {
-    return hashClear(this.rawSession());
+  async resetSessionBang(this: CommonHost & { rawSession(): object }): Promise<unknown> {
+    return await hashClear(this.rawSession());
   },
 };
 

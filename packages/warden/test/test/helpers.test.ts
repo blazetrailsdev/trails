@@ -24,10 +24,10 @@ describe("Warden::Test::Helpers", () => {
   it("should log me in as a user", async () => {
     const user = "A User";
     loginAs(user);
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       captures.push("run");
-      expect((e["warden"] as Proxy).isAuthenticated()).toBeTruthy();
-      expect((e["warden"] as Proxy).user()).toBe("A User");
+      expect(await (e["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      expect(await (e["warden"] as Proxy).user()).toBe("A User");
       return validResponse();
     };
     await setupRack(app).call(envWithParams());
@@ -37,11 +37,11 @@ describe("Warden::Test::Helpers", () => {
   it("should log me in as a user of a given scope", async () => {
     const user = { some: "user" };
     loginAs(user, { scope: "foo_scope" });
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       captures.push("run");
       const w = e["warden"] as Proxy;
-      expect(w.isAuthenticated("foo_scope")).toBeTruthy();
-      expect(w.user("foo_scope")).toEqual({ some: "user" });
+      expect(await w.isAuthenticated("foo_scope")).toBeTruthy();
+      expect(await w.user("foo_scope")).toEqual({ some: "user" });
     };
     await setupRack(app).call(envWithParams());
     expect(captures).toEqual(["run"]);
@@ -52,13 +52,13 @@ describe("Warden::Test::Helpers", () => {
     const fooUser = "A foo user";
     loginAs(user);
     loginAs(fooUser, { scope: "foo" });
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       captures.push("run");
       const w = e["warden"] as Proxy;
-      expect(w.user()).toBe("A user");
-      expect(w.user("foo")).toBe("A foo user");
-      expect(w.isAuthenticated()).toBeTruthy();
-      expect(w.isAuthenticated("foo")).toBeTruthy();
+      expect(await w.user()).toBe("A user");
+      expect(await w.user("foo")).toBe("A foo user");
+      expect(await w.isAuthenticated()).toBeTruthy();
+      expect(await w.isAuthenticated("foo")).toBeTruthy();
     };
     await setupRack(app).call(envWithParams());
     expect(captures).toEqual(["run"]);
@@ -69,16 +69,16 @@ describe("Warden::Test::Helpers", () => {
     const foo = "Foo";
     loginAs(user);
     loginAs(foo, { scope: "foo" });
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       captures.push("run");
       const w = e["warden"] as Proxy;
-      expect(w.user()).toBe("A user");
-      expect(w.user("foo")).toBe("Foo");
-      w.logout();
-      expect(w.user()).toBeNull();
-      expect(w.user("foo")).toBeNull();
-      expect(w.isAuthenticated()).toBeFalsy();
-      expect(w.isAuthenticated("foo")).toBeFalsy();
+      expect(await w.user()).toBe("A user");
+      expect(await w.user("foo")).toBe("Foo");
+      await w.logout();
+      expect(await w.user()).toBeNull();
+      expect(await w.user("foo")).toBeNull();
+      expect(await w.isAuthenticated()).toBeFalsy();
+      expect(await w.isAuthenticated("foo")).toBeFalsy();
     };
     await setupRack(app).call(envWithParams());
     expect(captures).toEqual(["run"]);
@@ -89,13 +89,13 @@ describe("Warden::Test::Helpers", () => {
     const foo = "Foo";
     loginAs(user);
     loginAs(foo, { scope: "foo" });
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       captures.push("run");
       const w = e["warden"] as Proxy;
-      w.logout("foo");
-      expect(w.user()).toBe("A User");
-      expect(w.user("foo")).toBeNull();
-      expect(w.isAuthenticated("foo")).toBeFalsy();
+      await w.logout("foo");
+      expect(await w.user()).toBe("A User");
+      expect(await w.user("foo")).toBeNull();
+      expect(await w.isAuthenticated("foo")).toBeFalsy();
     };
     await setupRack(app).call(envWithParams());
     expect(captures).toEqual(["run"]);

@@ -1,4 +1,4 @@
-import { Hash, hashAref, hashAset, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref, hashAset, hashDelete, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjDup, type Included } from "@blazetrails/ruby-compat/include";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
@@ -64,8 +64,8 @@ export class Proxy {
     this._strategies = new Hash((h, k) => hashAset(h, k, {}));
   }
 
-  onRequest(): void {
-    this.manager._runCallbacks("onRequest", this);
+  async onRequest(): Promise<void> {
+    await this.manager._runCallbacks("onRequest", this);
   }
 
   errors(): Errors {
@@ -94,39 +94,45 @@ export class Proxy {
     return (this._locked = true);
   }
 
-  authenticate(...args: unknown[]): unknown {
-    const [user] = this._performAuthentication(...args);
+  async authenticate(...args: unknown[]): Promise<unknown> {
+    const [user] = await this._performAuthentication(...args);
     return user;
   }
 
-  isAuthenticate(...args: unknown[]): boolean {
+  async isAuthenticate(...args: unknown[]): Promise<boolean> {
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as Block) : undefined;
-    const user = this.authenticate(...args);
+    const user = await this.authenticate(...args);
     const result = user != null && user !== false;
-    if (result && block) block();
+    if (result && block) await block();
     return result;
   }
 
-  authenticateBang(...args: unknown[]): unknown {
-    const [user, opts] = this._performAuthentication(...args);
+  async authenticateBang(...args: unknown[]): Promise<unknown> {
+    const [user, opts] = await this._performAuthentication(...args);
     if (user == null || user === false) kernelThrow("warden", opts);
     return user;
   }
 
-  isAuthenticated(scope: unknown = this.config.defaultScope, block?: Block): boolean {
-    const user = this.user(scope);
+  async isAuthenticated(
+    scope: unknown = this.config.defaultScope,
+    block?: Block,
+  ): Promise<boolean> {
+    const user = await this.user(scope);
     const result = user != null && user !== false;
-    if (block && result) block();
+    if (block && result) await block();
     return result;
   }
 
-  isUnauthenticated(scope: unknown = this.config.defaultScope, block?: Block): boolean {
-    const result = !this.isAuthenticated(scope);
-    if (block && result) block();
+  async isUnauthenticated(
+    scope: unknown = this.config.defaultScope,
+    block?: Block,
+  ): Promise<boolean> {
+    const result = !(await this.isAuthenticated(scope));
+    if (block && result) await block();
     return result;
   }
 
-  setUser(user: unknown, opts: Options = {}): unknown {
+  async setUser(user: unknown, opts: Options = {}): Promise<unknown> {
     if (opts.scope == null || opts.scope === false) opts.scope = this.config.defaultScope;
     const scope = opts.scope as string;
 
@@ -146,17 +152,17 @@ export class Proxy {
           options.renew = true;
         }
       }
-      this.sessionSerializer().store(user, scope);
+      await this.sessionSerializer().store(user, scope);
     }
 
     const runCallbacks = Object.hasOwn(opts, "runCallbacks") ? opts.runCallbacks : true;
     if (runCallbacks != null && runCallbacks !== false)
-      this.manager._runCallbacks("afterSetUser", user, this, opts);
+      await this.manager._runCallbacks("afterSetUser", user, this, opts);
 
     return this._users[scope];
   }
 
-  user(argument: unknown = {}): unknown {
+  async user(argument: unknown = {}): Promise<unknown> {
     const opts = (
       argument != null && typeof argument === "object" && !Array.isArray(argument)
         ? argument
@@ -168,34 +174,35 @@ export class Proxy {
     if (Object.hasOwn(this._users, scope)) {
       return this._users[scope];
     } else {
-      const user = this.sessionSerializer().fetch(scope);
+      const user = await this.sessionSerializer().fetch(scope);
       if (user == null || user === false) {
         const runCallbacks = Object.hasOwn(opts, "runCallbacks") ? opts.runCallbacks : true;
         if (runCallbacks != null && runCallbacks !== false) {
-          this.manager._runCallbacks("afterFailedFetch", user, this, { scope });
+          await this.manager._runCallbacks("afterFailedFetch", user, this, { scope });
         }
       }
 
       return (this._users[scope] =
-        user != null && user !== false ? this.setUser(user, { ...opts, event: "fetch" }) : null);
+        user != null && user !== false
+          ? await this.setUser(user, { ...opts, event: "fetch" })
+          : null);
     }
   }
 
-  session(scope: unknown = this.config.defaultScope): Record<string, unknown> {
-    if (!this.isAuthenticated(scope)) {
+  async session(scope: unknown = this.config.defaultScope): Promise<Record<string, unknown>> {
+    if (!(await this.isAuthenticated(scope))) {
       throw new NotAuthenticated(`${rbInspect(scope)} user is not logged in`);
     }
-    const rawSession = this.rawSession() as Record<string, unknown>;
+    const rawSession = this.rawSession() as object;
     const key = `warden.user.${scope}.session`;
-    const value = rawSession[key];
-    return (value != null && value !== false ? value : (rawSession[key] = {})) as Record<
-      string,
-      unknown
-    >;
+    const value = await hashAref(rawSession, key);
+    return (
+      value != null && value !== false ? value : await hashAset(rawSession, key, {})
+    ) as Record<string, unknown>;
   }
 
   /** @missingRailsName users — PERMANENT */
-  logout(...scopes: string[]): void {
+  async logout(...scopes: string[]): Promise<void> {
     let resetSession = false;
     if (scopes.length === 0) {
       scopes = Object.keys(this._users);
@@ -205,14 +212,14 @@ export class Proxy {
     for (const scope of scopes) {
       const user = this._users[scope];
       delete this._users[scope];
-      this.manager._runCallbacks("beforeLogout", user, this, { scope });
+      await this.manager._runCallbacks("beforeLogout", user, this, { scope });
 
-      const rawSession = this.rawSession() as Record<string, unknown> | null | undefined;
-      if (rawSession != null) delete rawSession[`warden.user.${scope}.session`];
-      this.sessionSerializer().delete(scope, user);
+      const rawSession = this.rawSession() as object | null | undefined;
+      if (rawSession != null) await hashDelete(rawSession, `warden.user.${scope}.session`);
+      await this.sessionSerializer().delete(scope, user);
     }
 
-    if (resetSession) this.resetSessionBang();
+    if (resetSession) await this.resetSessionBang();
   }
 
   result(): string | null {
@@ -251,15 +258,18 @@ export class Proxy {
    * @internal
    * @missingRailsArgs set_user — PERMANENT
    */
-  private _performAuthentication(...args: unknown[]): [unknown, Options] {
+  private async _performAuthentication(...args: unknown[]): Promise<[unknown, Options]> {
     const [scope, opts] = this._retrieveScopeAndOpts(args);
-    const user = this.user({ ...opts, scope });
+    const user = await this.user({ ...opts, scope });
     if (user != null && user !== false) return [user, opts];
     this._runStrategiesFor(scope, args);
 
     if (this.winningStrategy && this.winningStrategy.isSuccessful()) {
       opts.store = Object.hasOwn(opts, "store") ? opts.store : this.winningStrategy.isStore();
-      this.setUser(this.winningStrategy.user, Object.assign(opts, { event: "authentication" }));
+      await this.setUser(
+        this.winningStrategy.user,
+        Object.assign(opts, { event: "authentication" }),
+      );
     }
 
     return [this._users[scope], opts];

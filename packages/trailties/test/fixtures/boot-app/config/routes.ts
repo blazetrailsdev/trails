@@ -16,5 +16,7 @@ Trails.application!.routes().draw(function () {
   this.get("/ping", { to: "pings#show" });
   this.get("/setting", { to: "pings#setting" });
   this.get("/warden", { to: "pings#warden" });
+  this.get("/dashboard", { to: "dashboard#show" });
+  this.post("/session", { to: "sessions#create" });
   this.get("/posts/likes", { to: "posts/likes#show" });
 });
