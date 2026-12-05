@@ -128,4 +128,17 @@ describe("rbModUndefMethod", () => {
     expect(rbFSend(k, "name")).toBe(null);
     expect(() => rbFSend(k, "name=", 1)).toThrow(NoMethodError);
   });
+
+  it("keeps an unrelated own undefined data member a reader", () => {
+    class Klass {
+      b(): number {
+        return 1;
+      }
+    }
+    (Klass.prototype as unknown as { x: undefined }).x = undefined;
+    rbModUndefMethod(Klass, "b");
+    const k = new Klass();
+    expect(rbFSend(k, "x")).toBe(undefined);
+    expect(rbObjRespondTo(k, "b")).toBe(false);
+  });
 });
