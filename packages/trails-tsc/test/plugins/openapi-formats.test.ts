@@ -22,6 +22,9 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.get("sprockets/options", { to: "sprockets#options" });
     this.get("sprockets/listing", { to: "sprockets#listing" });
     this.resources("cogs", { only: ["index", "show"] });
+    this.resources("bolts", { only: ["index", "show"] });
+    this.get("bolts/raw", { to: "bolts#raw" });
+    this.get("bolts/plain", { to: "bolts#plain" });
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -49,7 +52,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   afterAll(() => Template.unregisterTemplateHandler("jbuilder"));
 
   it("splits a respond_to block's format arms and documents jbuilder renders", async () => {
-    const { document, warnings } = await generate();
+    const { document } = await generate();
     const paths = document.paths as Paths;
     const create = paths["/gizmos"].post.responses;
     expect(Object.keys(create).sort()).toEqual(["201", "302"]);
@@ -98,7 +101,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("finds a jbuilder template only an inherited controller prefix supplies", async () => {
-    const { document, warnings } = await generate();
+    const { document } = await generate();
     const paths = document.paths as Paths;
     expect(paths["/widgets/{id}"].get.responses["200"]).toEqual({
       description: "200",
@@ -115,7 +118,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("applies a literal key_format! to jbuilder keys", async () => {
-    const { document, warnings } = await generate();
+    const { document } = await generate();
     const paths = document.paths as Paths;
     expect(paths["/sprockets/{id}"].get.responses["200"]).toEqual({
       description: "200",
@@ -176,7 +179,7 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
   });
 
   it("applies a literal deep_format_keys! to jbuilder hash values", async () => {
-    const { document, warnings } = await generate();
+    const { document } = await generate();
     const paths = document.paths as Paths;
     const settings = (some: string, inner: string, deep: string) => ({
       type: "object",
@@ -315,4 +318,38 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       );
     },
   );
+
+  it("types a jbuilder merge! of a hash or an array", async () => {
+    const { document } = await generate();
+    const paths = document.paths as Paths;
+    const schema = (path: string) =>
+      (
+        paths[path].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    expect(schema("/bolts/{id}")).toEqual({
+      type: "object",
+      properties: {
+        id: { type: "number" },
+        headSize: { type: "number" },
+        driveKind: { type: "string" },
+      },
+      required: ["id", "headSize", "driveKind"],
+    });
+    expect(schema("/bolts/plain")).toEqual({
+      type: "object",
+      properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+      required: ["head_size", "drive_kind"],
+    });
+    expect(schema("/bolts")).toEqual({
+      type: "array",
+      items: {
+        type: "object",
+        properties: { boltLength: { type: "number" } },
+        required: ["boltLength"],
+      },
+    });
+    expect(schema("/bolts/raw")).toBeUndefined();
+  });
 });

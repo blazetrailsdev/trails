@@ -720,6 +720,33 @@ function jbuilderShape(
         if (shape === undefined || !("items" in shape)) return false;
         members.set("", shape);
         continue;
+      } else if (name === "mergeBang") {
+        const [object] = args;
+        if (object === undefined || args.length !== 1) return false;
+        const type = checker.getNonNullableType(checker.getTypeAtLocation(object));
+        if (checker.isArrayType(type)) {
+          if (members.size > 0) return false;
+          members.set("", {
+            items: _formatKeys({
+              type: checker.getTypeArguments(type as ts.TypeReference)[0],
+              node: object,
+            }),
+          });
+          continue;
+        }
+        const declarations = type.getSymbol()?.getDeclarations() ?? [];
+        if (
+          !(type.flags & ts.TypeFlags.Object) ||
+          type.getCallSignatures().length > 0 ||
+          declarations.some((d) => ts.isClassLike(d))
+        ) {
+          return false;
+        }
+        for (const prop of type.getProperties()) {
+          const key = builder.deepFormatKeys ? _key(prop.name) : prop.name;
+          members.set(key, _formatKeys({ type: checker.getTypeOfSymbol(prop), node: object }));
+        }
+        continue;
       } else if (name.endsWith("Bang") || name === "call") {
         return false;
       } else if (args.length === 1) {

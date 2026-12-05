@@ -25,9 +25,6 @@
     },
     {
       "path": "../tsc-core"
-    },
-    {
-      "path": "../trails-tsc"
     }
   ]
 }
