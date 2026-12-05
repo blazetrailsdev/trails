@@ -166,7 +166,21 @@ async function cloneRef(source: UpstreamSource, ref: string, dest: string): Prom
   await mkdir(dirname(dest), { recursive: true });
   for (let attempt = 1; ; attempt++) {
     try {
-      await execFileAsync("git", ["clone", "--depth=1", "--branch", ref, source.origin.url, dest]);
+      if (/^[0-9a-f]{40}$/.test(ref)) {
+        await mkdir(dest, { recursive: true });
+        await git(["init", "--quiet"], dest);
+        await git(["fetch", "--depth=1", source.origin.url, ref], dest);
+        await git(["checkout", "--quiet", "FETCH_HEAD"], dest);
+      } else {
+        await execFileAsync("git", [
+          "clone",
+          "--depth=1",
+          "--branch",
+          ref,
+          source.origin.url,
+          dest,
+        ]);
+      }
       break;
     } catch (error) {
       if (attempt >= CLONE_ATTEMPTS) throw error;

@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1000879,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
+      "value": 1001179,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4855549,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109)"
+      "value": 4908549,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 639

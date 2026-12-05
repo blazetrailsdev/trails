@@ -10,7 +10,12 @@ import {
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbStrEnumerateLines } from "@blazetrails/ruby-compat/string/each";
-import { compileJs, type EmitJsOptions, type EmitResult } from "@blazetrails/tse-compiler";
+import {
+  compileJs,
+  unmarkBlocks,
+  type EmitJsOptions,
+  type EmitResult,
+} from "@blazetrails/tse-compiler";
 import { ENCODING_FLAG } from "../../action-view.js";
 import { ActionView } from "../../namespaces.js";
 import { WrongEncodingError } from "../error.js";
@@ -76,12 +81,14 @@ export class TSE implements TemplateHandler {
     return true;
   }
 
+  /** @inventedArm unmarkBlocks — PERMANENT */
   translateLocation(spot: Spot, backtraceLocation: BacktraceLocation, source: string): Spot | null {
     try {
       const sourceLines = rbStrEnumerateLines(source, []);
       if (sourceLines.length < backtraceLocation.lineno) return null;
       const tokens = tokenize(sourceLines[backtraceLocation.lineno - 1]);
-      const newFirstColumn = this.findOffset(spot.snippet, tokens, spot.firstColumn);
+      const [snippet, errorColumn] = unmarkBlocks(spot.snippet, spot.firstColumn);
+      const newFirstColumn = this.findOffset(snippet, tokens, errorColumn);
       const linenoDelta = spot.firstLineno - backtraceLocation.lineno;
       spot.firstLineno -= linenoDelta;
       spot.lastLineno -= linenoDelta;
