@@ -633,7 +633,11 @@ function jbuilderShape(
     }
     return checker.isArrayType(type) ? { items: { members } } : { members };
   };
-  const hash = (type: ts.Type, node: ts.Node): Map<string, Shape> | undefined => {
+  const hash = (
+    type: ts.Type,
+    node: ts.Node,
+    keyFormatter: KeyFormatter | undefined,
+  ): Map<string, Shape> | undefined => {
     const declarations = type.getSymbol()?.getDeclarations() ?? [];
     if (
       !(type.flags & ts.TypeFlags.Object) ||
@@ -656,26 +660,41 @@ function jbuilderShape(
         return undefined;
       }
       merged.set(
-        builder.deepFormatKeys ? _key(prop.name) : prop.name,
-        _formatKeys({ type: value, node }),
+        keyFormatter ? keyFormatter.format(prop.name) : prop.name,
+        keyFormatter ? { type: value, node, keyFormatter } : { type: value, node },
       );
     }
     return merged;
   };
-  const deepMerge = (current: Shape, update: Shape): Shape => {
-    const members = (shape: Shape): Map<string, Shape> | undefined =>
+  const isHash = (type: ts.Type): boolean => {
+    if (type.isUnion()) return type.types.some(isHash);
+    const declarations = type.getSymbol()?.getDeclarations() ?? [];
+    return (
+      (type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) !== 0 &&
+      type.getCallSignatures().length === 0 &&
+      type.getConstructSignatures().length === 0 &&
+      !checker.isArrayType(type) &&
+      !checker.isTupleType(type) &&
+      !declarations.some((d) => ts.isClassLike(d))
+    );
+  };
+  const deepMerge = (current: Shape, update: Shape): Shape | undefined => {
+    const members = (shape: Shape): Map<string, Shape> | false | undefined =>
       "members" in shape
         ? shape.members
-        : "type" in shape
-          ? hash(shape.type, shape.node)
-          : undefined;
+        : "items" in shape || !isHash(shape.type)
+          ? false
+          : hash(shape.type, shape.node, shape.keyFormatter);
     const left = members(current);
     const right = members(update);
-    if (left === undefined || right === undefined) return update;
+    if (left === false || right === false) return update;
+    if (left === undefined || right === undefined) return undefined;
     const merged = new Map(left);
     for (const [key, member] of right) {
       const existing = merged.get(key);
-      merged.set(key, existing === undefined ? member : deepMerge(existing, member));
+      const value = existing === undefined ? member : deepMerge(existing, member);
+      if (value === undefined) return undefined;
+      merged.set(key, value);
     }
     return { members: merged };
   };
@@ -781,11 +800,17 @@ function jbuilderShape(
           });
           continue;
         }
-        const merged = hash(type, object);
+        const merged = hash(
+          type,
+          object,
+          builder.deepFormatKeys ? builder.keyFormatter : undefined,
+        );
         if (merged === undefined) return false;
         for (const [key, member] of merged) {
           const current = members.get(key);
-          members.set(key, current === undefined ? member : deepMerge(current, member));
+          const value = current === undefined ? member : deepMerge(current, member);
+          if (value === undefined) return false;
+          members.set(key, value);
         }
         continue;
       } else if (name.endsWith("Bang") || name === "call") {

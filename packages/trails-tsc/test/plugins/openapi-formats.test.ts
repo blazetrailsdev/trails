@@ -25,7 +25,17 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.resources("bolts", { only: ["index", "show"] });
     this.get("bolts/raw", { to: "bolts#raw" });
     this.get("bolts/plain", { to: "bolts#plain" });
-    for (const action of ["indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+    for (const action of [
+      "indexed",
+      "optional",
+      "mapped",
+      "tupled",
+      "maybe",
+      "clash",
+      "nested",
+      "flat",
+      "partial",
+    ]) {
       this.get(`bolts/${action}`, { to: `bolts#${action}` });
     }
   });
@@ -358,7 +368,23 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
       required: ["head_size", "drive_kind"],
     });
-    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe"]) {
+    expect(schema("/bolts/nested")).toEqual({
+      type: "object",
+      properties: {
+        head: {
+          type: "object",
+          properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+          required: ["head_size", "drive_kind"],
+        },
+      },
+      required: ["head"],
+    });
+    expect(schema("/bolts/flat")).toEqual({
+      type: "object",
+      properties: { head: { type: "number" } },
+      required: ["head"],
+    });
+    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "partial"]) {
       expect(schema(`/bolts/${action}`)).toBeUndefined();
     }
   });
