@@ -77,6 +77,7 @@ import {
 import {
   BASELINE_DIRS,
   BASELINE_LABEL,
+  MARK_LABEL,
   MARK_DIRS,
   loadSplitBaseline,
   relPathFor,
@@ -1053,7 +1054,7 @@ export async function main(argv: string[]): Promise<number> {
     const { marks, moved } = await lowerMarksForDropped(MARK_DIRS, droppedEntries, remaining);
     console.log(
       `parity:api:build: lowered ${moved.length} unreviewed high-water mark(s) under ` +
-        `${"packages/<pkg>/parity/call-mismatches-unreviewed"}/ for the source(s) rewritten above ` +
+        `${MARK_LABEL}/ for the source(s) rewritten above ` +
         `(${totalMark(marks)} unreviewed entr(ies) still marked repo-wide).`,
     );
     for (const rel of moved) console.log(`  - ${rel}`);

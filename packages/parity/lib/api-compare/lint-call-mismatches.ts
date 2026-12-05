@@ -223,7 +223,8 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 // sharded per source file exactly like the baseline above so the two trees
 // share one merge-conflict boundary; see unreviewed-ratchet.ts.
 export const MARK_DIRS: readonly string[] = packageRegisterDirs("call-mismatches-unreviewed");
-const MARK_LABEL = "packages/<pkg>/parity/call-mismatches-unreviewed";
+/** How a message names the unreviewed-mark tree. */
+export const MARK_LABEL = "packages/<pkg>/parity/call-mismatches-unreviewed";
 
 export { DEFAULT_REASON } from "./missing-rails-call-tags.js";
 
@@ -815,7 +816,10 @@ export async function gate(
 
   // The marks are committed and `--write`-generated like the split baseline
   // files, so they are held to the same canonical form.
-  const files = (await listRegisterFiles([...BASELINE_DIRS, ...MARK_DIRS])).map((f) => f.file);
+  const files = [
+    ...(await listRegisterFiles(BASELINE_DIRS)),
+    ...(await listRegisterFiles(MARK_DIRS)),
+  ].map((f) => f.file);
   if (await reportNonCanonicalBaselines(files, "call-mismatches ratchet")) return 1;
   if (await reportEmptyBaselines(files, "call-mismatches ratchet")) return 1;
 

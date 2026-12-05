@@ -52,9 +52,9 @@ export async function listJsonFiles(dir: string): Promise<string[]> {
 }
 
 /** The `packages/<dir>` workspace directory that holds compare package `pkg`. */
-export function packageHomeDir(pkg: string): string {
+export function packageHomeDir(pkg: string, root: string = ROOT_DIR): string {
   const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot ?? `packages/${pkg}`;
-  return path.join(ROOT_DIR, ...tsRoot.split("/").slice(0, 2));
+  return path.join(root, ...tsRoot.split("/").slice(0, 2));
 }
 
 /**
@@ -63,8 +63,8 @@ export function packageHomeDir(pkg: string): string {
  * `<package>/<tsFile .ts→.json>` path under the directory of the workspace
  * that holds `<package>`.
  */
-export function packageRegisterDirs(register: string): string[] {
-  const homes = new Set(parityConfig.packages.map((p) => packageHomeDir(p.name)));
+export function packageRegisterDirs(register: string, root: string = ROOT_DIR): string[] {
+  const homes = new Set(parityConfig.packages.map((p) => packageHomeDir(p.name, root)));
   return [...homes].sort().map((home) => path.join(home, "parity", register));
 }
 
@@ -78,20 +78,26 @@ export async function listRegisterFiles(
 ): Promise<{ dir: string; rel: string; file: string }[]> {
   const out: { dir: string; rel: string; file: string }[] = [];
   for (const dir of dirs) {
-    for (const file of await listJsonFiles(dir))
-      out.push({ dir, rel: path.relative(dir, file), file });
+    for (const file of await listJsonFiles(dir)) {
+      const rel = path.relative(dir, file);
+      if (registerDirFor(rel, dirs) !== dir) {
+        throw new Error(`${file}: shard for ${rel} is outside its package's register directory`);
+      }
+      out.push({ dir, rel, file });
+    }
   }
   return out.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
 }
 
 /**
  * The register directory a `<package>/…` shard is written under: the one in
- * `dirs` inside `<package>`'s workspace, or the only directory given.
+ * `dirs` under `<package>`'s workspace (`…/packages/<dir>/parity/`), or the
+ * only directory given, which then holds every package.
  */
 export function registerDirFor(rel: string, dirs: readonly string[]): string {
   if (dirs.length === 1) return dirs[0];
-  const home = packageHomeDir(rel.split(path.sep)[0]) + path.sep;
-  const dir = dirs.find((d) => d.startsWith(home));
+  const home = path.join(path.relative(ROOT_DIR, packageHomeDir(rel.split(path.sep)[0])), "parity");
+  const dir = dirs.find((d) => path.dirname(d).endsWith(path.sep + home));
   if (dir === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
   return dir;
 }

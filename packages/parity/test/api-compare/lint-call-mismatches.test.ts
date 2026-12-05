@@ -80,6 +80,56 @@ describe("relPathFor", () => {
   });
 });
 
+describe("split baseline across package register directories", () => {
+  let root: string;
+  let dirs: string[];
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "baseline-dirs-"));
+    dirs = ["actionpack", "activerecord"].map((w) =>
+      path.join(root, "packages", w, "parity", "call-mismatches-exclude"),
+    );
+  });
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it("writes each shard under its package's workspace and reads them back", async () => {
+    const entries = [
+      entry("actiondispatch", "http/param-builder.ts", "from", "new"),
+      entry("activerecord-test-support", "connection.ts", "connect", "establish"),
+      entry("activerecord", "model.ts", "save", "run"),
+    ];
+    await writeSplitBaseline(entries, dirs);
+    const [actionpack, activerecord] = dirs;
+    await fs.access(path.join(actionpack, "actiondispatch/http/param-builder.json"));
+    await fs.access(path.join(activerecord, "activerecord-test-support/connection.json"));
+    await fs.access(path.join(activerecord, "activerecord/model.json"));
+    expect(new Set((await loadSplitBaseline(dirs)).map(keyOf))).toEqual(
+      new Set(entries.map(keyOf)),
+    );
+  });
+
+  it("deletes a converged shard in another directory and prunes its parents", async () => {
+    await writeSplitBaseline(
+      [
+        entry("actiondispatch", "http/param-builder.ts", "from", "new"),
+        entry("activerecord", "model.ts", "save", "run"),
+      ],
+      dirs,
+    );
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dirs);
+    expect(await fs.readdir(dirs[0])).toEqual([]);
+    expect(await loadSplitBaseline(dirs)).toEqual([
+      entry("activerecord", "model.ts", "save", "run"),
+    ]);
+  });
+
+  it("refuses a shard outside its package's directory", async () => {
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dirs[0]]);
+    await expect(loadSplitBaseline(dirs)).rejects.toThrow(/outside its package's register/);
+  });
+});
+
 describe("split baseline round-trip", () => {
   let dir: string;
   beforeEach(async () => {

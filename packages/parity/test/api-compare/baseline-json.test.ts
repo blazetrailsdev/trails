@@ -125,7 +125,10 @@ describe("reportNonCanonicalBaselines", () => {
 // committed baselines honest in any plain `vitest` run.
 describe("committed api-compare baselines", () => {
   it("are all written in canonical form", async () => {
-    const files = (await listRegisterFiles([...BASELINE_DIRS, ...MARK_DIRS])).map((f) => f.file);
+    const files = [
+      ...(await listRegisterFiles(BASELINE_DIRS)),
+      ...(await listRegisterFiles(MARK_DIRS)),
+    ].map((f) => f.file);
     expect(await findNonCanonicalBaselines(files)).toEqual([]);
   });
 
@@ -155,7 +158,10 @@ describe("committed api-compare baselines", () => {
   // An empty shard is deleted by every reseed, so committing one makes the
   // mandatory reseed-drift check report a diff its caller did not cause.
   it("hold no empty shards", async () => {
-    const files = (await listRegisterFiles([...BASELINE_DIRS, ...MARK_DIRS])).map((f) => f.file);
+    const files = [
+      ...(await listRegisterFiles(BASELINE_DIRS)),
+      ...(await listRegisterFiles(MARK_DIRS)),
+    ].map((f) => f.file);
     expect(await findEmptyBaselines(files)).toEqual([]);
   });
 });

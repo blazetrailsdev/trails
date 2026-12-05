@@ -181,6 +181,35 @@ describe("parseMark", () => {
   );
 });
 
+describe("loadMarks / writeMarks across package register directories", () => {
+  let root: string;
+  let dirs: string[];
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "unreviewed-dirs-"));
+    dirs = ["actionpack", "activerecord"].map((w) =>
+      path.join(root, "packages", w, "parity", "call-mismatches-unreviewed"),
+    );
+  });
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it("keys each mark by its shard path, whichever directory holds it", async () => {
+    const dispatch = path.join("actiondispatch", "http", "param-builder.json");
+    const model = path.join("activerecord", "model.json");
+    await writeMarks(dirs, marks({ [dispatch]: 2, [model]: 1 }));
+    await fs.access(path.join(dirs[0], dispatch));
+    await fs.access(path.join(dirs[1], model));
+    expect([...(await loadMarks(dirs))]).toEqual([
+      [dispatch, 2],
+      [model, 1],
+    ]);
+    await writeMarks(dirs, marks({ [model]: 1 }));
+    expect(await fs.readdir(dirs[0])).toEqual([]);
+    expect([...(await loadMarks(dirs))]).toEqual([[model, 1]]);
+  });
+});
+
 describe("loadMarks / writeMarks", () => {
   let dir: string;
 

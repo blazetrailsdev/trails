@@ -39,6 +39,7 @@ import {
   packageSrcDir,
   ROOT_DIR as API_ROOT_DIR,
 } from "./api-compare/config.js";
+import { packageRegisterDirs } from "./api-compare/baseline-json.js";
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
@@ -510,8 +511,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     call: string;
     kind?: RowKind;
   }[] = [];
-  for (const d of (await fs.readdir(packagesDir)).sort()) {
-    const registerDir = path.join(packagesDir, d, "parity/call-mismatches-exclude");
+  for (const registerDir of packageRegisterDirs("call-mismatches-exclude", root)) {
     for (const f of await listFiles(registerDir, (n) => n.endsWith(".json"))) {
       baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
     }
