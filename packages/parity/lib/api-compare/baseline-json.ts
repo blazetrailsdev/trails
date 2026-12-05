@@ -65,8 +65,8 @@ export function registerDirOfKey(key: string): string {
 /**
  * Every package's `packageRegisterDir`/`<register>` directory, one per
  * distinct directory `parity.config.ts` names (RFC 0272). A register shard keeps its
- * `<package>/<tsFile .ts→.json>` path under the directory of the workspace
- * that holds `<package>`.
+ * `<package>/<tsFile .ts→.json>` path under the `packageRegisterDir` of the
+ * package that ports `<package>` ({@link registerDirOfKey}).
  */
 export function packageRegisterDirs(register: string, root: string = ROOT_DIR): string[] {
   const homes = new Set(parityConfig.packages.map((p) => packageRegisterDir(p)));
@@ -97,14 +97,18 @@ export async function listRegisterFiles(
 /**
  * The register directory a `<package>/…` shard is written under: the one in
  * `dirs` under the key's package's `packageRegisterDir`, or the
- * only directory given, which then holds every package.
+ * only directory given, which then holds every package. Throws when no
+ * directory, or more than one, sits under that `packageRegisterDir`.
  */
 export function registerDirFor(rel: string, dirs: readonly string[]): string {
   if (dirs.length === 1) return dirs[0];
   const home = path.normalize(registerDirOfKey(rel.split(path.sep)[0]));
-  const dir = dirs.find((d) => path.dirname(d).endsWith(path.sep + home));
-  if (dir === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
-  return dir;
+  const found = dirs.filter((d) => path.dirname(d).endsWith(path.sep + home));
+  if (found.length === 0) throw new Error(`no register directory for ${rel} under ${home}`);
+  if (found.length > 1) {
+    throw new Error(`${rel}: ${home} matches several register directories: ${found.join(", ")}`);
+  }
+  return found[0];
 }
 
 /**
