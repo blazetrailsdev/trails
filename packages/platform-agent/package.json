@@ -1,0 +1,56 @@
+{
+  "name": "@blazetrails/platform-agent",
+  "version": "0.1.0-alpha0.7",
+  "description": "Platform detection from user-agent strings for Trails, mirroring the platform_agent gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/platform-agent"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/platform-agent#readme",
+  "type": "module",
+  "main": "dist/platform-agent.js",
+  "types": "dist/platform-agent.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/platform-agent.d.ts",
+      "default": "./dist/platform-agent.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/useragent": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "platform_agent",
+      "ref": "v1.0.1",
+      "sha": "fc4b05267986bb49ae05b109a7a2a82c74fade73"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

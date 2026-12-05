@@ -1,0 +1,9 @@
+<% if (this.newMessages.length > 0) { %>
+  <%= await turboStream.append(domId(this.room, "messages"), null, {}, async () => { %>
+    <%= await render({ partial: "messages/message", collection: this.newMessages, cached: true }) %>
+  <% }) %>
+<% } %>
+
+<% for (const message of this.updatedMessages) { %>
+  <%= await turboStream.replace(domId(message), null, { partial: "messages/message", locals: { message } }) %>
+<% } %>
