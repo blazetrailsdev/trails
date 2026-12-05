@@ -19,9 +19,14 @@ import {
 } from "@blazetrails/activemodel";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { basicObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import {
+  basicObjRespondTo,
+  rbClassInstanceMethods,
+  rbInspect,
+  TopLevel,
+} from "@blazetrails/ruby-compat/object";
 import { Base, DangerousAttributeError, Type, UnknownAttributeError } from "../../lib/index.js";
 
 import { TimeZoneConverter } from "../../lib/attribute-methods/time-zone-conversion.js";
@@ -915,10 +920,10 @@ describe("AttributeMethodsTest", () => {
         this.tableName = "topics";
       }
       get title(): string {
-        return `${super.title}!`;
+        return `${rbCallSuper(this, Object.getOwnPropertyDescriptor(Klass.prototype, "title")!.get!) as string}!`;
       }
     }
-    assertEmpty((Klass as any).generatedAttributeMethods().instanceMethods());
+    assertEmpty(rbClassInstanceMethods((Klass as any).generatedAttributeMethods()));
 
     const realTopic = topics("first") as any;
     expect(((await (Klass as unknown as typeof Base).find(realTopic.id)) as any).title).toBe(
@@ -933,10 +938,13 @@ describe("AttributeMethodsTest", () => {
         this.tableName = "topics";
       }
       get hasTitle(): boolean {
-        return !super.hasTitle;
+        return !rbCallSuper(
+          this,
+          Object.getOwnPropertyDescriptor(Klass.prototype, "hasTitle")!.get!,
+        );
       }
     }
-    assertEmpty((Klass as any).generatedAttributeMethods().instanceMethods());
+    assertEmpty(rbClassInstanceMethods((Klass as any).generatedAttributeMethods()));
 
     const realTopic = topics("first") as any;
     expect(((await (Klass as unknown as typeof Base).find(realTopic.id)) as any).hasTitle).toBe(
@@ -954,7 +962,7 @@ describe("AttributeMethodsTest", () => {
   });
   it("generated attribute methods ancestors have correct module", async () => {
     const mod = (CanonicalTopic as any)._generatedAttributeMethods;
-    expect(mod.inspect()).toBe("Topic::GeneratedAttributeMethods");
+    expect(rbInspect(mod)).toBe("Topic::GeneratedAttributeMethods");
   });
   it("#alias_attribute override methods defined in parent models", async () => {
     class ParentModel extends Base {
@@ -1510,7 +1518,7 @@ describe("AttributeMethodsTest", () => {
     klass.tableName = "topics";
     block?.(klass);
 
-    assertEmpty((klass as any).generatedAttributeMethods().instanceMethods());
+    assertEmpty(rbClassInstanceMethods((klass as any).generatedAttributeMethods()));
     return klass;
   }
 
@@ -1729,7 +1737,7 @@ describe("AttributeMethodsTest", () => {
         (this as any).authorName = val;
       }
     }
-    assertEmpty((Topic as any).generatedAttributeMethods().instanceMethods());
+    assertEmpty(rbClassInstanceMethods((Topic as any).generatedAttributeMethods()));
 
     class SubTopic extends Topic {}
     (Topic as any).defineAttributeMethods();

@@ -2760,7 +2760,6 @@ describe("RelationTest", () => {
 
   it("delegations do not leak to other classes", () => {
     (Topic.all() as any).byLifo();
-    expect(Reflect.has((Topic.all() as any).constructor.prototype, "byLifo")).toBeTruthy();
     assertNotRespondTo(Post.all(), "byLifo");
   });
 

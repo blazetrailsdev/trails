@@ -19,11 +19,4 @@ export default defineSpec({
       ),
     ),
   ],
-  permanent: [
-    {
-      match: (_args, ts, rb) =>
-        !ts.ok && ts.error_class === "TypeError" && !rb.ok && rb.error_class === "NoMethodError",
-      receipt: "CONVERGEABLE ruby-compat-nil-receiver-raises-no-method-error",
-    },
-  ],
 });

@@ -1,7 +1,10 @@
+import { RangeError } from "./range-error.js";
+import { rbStrBytesize } from "./string/byte-methods.js";
+
 const HEADONLY = new WeakMap<RegExp, RegExp>();
 const SEARCH = new WeakMap<RegExp, RegExp>();
 const REGS = new WeakMap<StringScanner, RegExpExecArray | null>();
-const PREV = new WeakMap<StringScanner, number>();
+const PREV = new WeakMap<StringScanner, [number, number]>();
 
 /**
  * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:1667` `rb_define_class("StringScanner", rb_cObject)`.
@@ -11,6 +14,7 @@ const PREV = new WeakMap<StringScanner, number>();
 export class StringScanner {
   #str: string;
   #curr = 0;
+  #pos = 0;
 
   /**
    * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:233` `strscan_initialize`.
@@ -39,6 +43,7 @@ export class StringScanner {
   set string(str: string) {
     this.#str = str;
     this.#curr = 0;
+    this.#pos = 0;
     REGS.set(this, null);
   }
 
@@ -49,6 +54,7 @@ export class StringScanner {
    */
   reset(): this {
     this.#curr = 0;
+    this.#pos = 0;
     REGS.set(this, null);
     return this;
   }
@@ -59,7 +65,44 @@ export class StringScanner {
    * @noRailsEquivalent PERMANENT
    */
   get pos(): number {
-    return this.#curr;
+    return this.#pos;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:463` `strscan_set_pos`: `n` is
+   * a byte offset, stored as given. A JS string has no position inside a
+   * character, so a scan resumes at the next character boundary.
+   *
+   * @noRailsEquivalent PERMANENT
+   * @inventedArm loop — PERMANENT
+   */
+  set pos(v: number) {
+    const len = rbStrBytesize(this.#str);
+    let i = v;
+    if (i < 0) i += len;
+    if (i < 0) throw new RangeError("index out of range");
+    if (i > len) throw new RangeError("index out of range");
+    let curr = 0;
+    let bytes = 0;
+    for (const c of this.#str) {
+      if (bytes >= i) break;
+      bytes += rbStrBytesize(c);
+      curr += c.length;
+    }
+    this.#curr = curr;
+    this.#pos = i;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:441` `strscan_get_charpos`:
+   * `rb_enc_strlen` of the scanned part, its length in characters.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  charpos(): number {
+    let n = 0;
+    for (const _c of this.#str.slice(0, this.#curr)) n++;
+    return n;
   }
 
   /**
@@ -80,8 +123,9 @@ export class StringScanner {
     const m = re.exec(this.#str.slice(this.#curr));
     REGS.set(this, m);
     if (m === null) return null;
-    PREV.set(this, this.#curr);
+    PREV.set(this, [this.#curr, this.#pos]);
     this.#curr += m[0].length;
+    this.#pos += rbStrBytesize(m[0]);
     return m[0];
   }
 
@@ -105,7 +149,7 @@ export class StringScanner {
    */
   unscan(): this {
     if (!REGS.get(this)) throw new Error("unscan failed: previous match record not exist");
-    this.#curr = PREV.get(this)!;
+    [this.#curr, this.#pos] = PREV.get(this)!;
     REGS.set(this, null);
     return this;
   }
@@ -130,9 +174,11 @@ export class StringScanner {
     REGS.set(this, m);
     if (m === null) return null;
     const prev = this.#curr;
-    PREV.set(this, prev);
+    PREV.set(this, [prev, this.#pos]);
     this.#curr += m.index + m[0].length;
-    return this.#str.slice(prev, this.#curr);
+    const scanned = this.#str.slice(prev, this.#curr);
+    this.#pos += rbStrBytesize(scanned);
+    return scanned;
   }
 
   /**
@@ -164,7 +210,7 @@ export class StringScanner {
   matchedSize(): number | null {
     const regs = REGS.get(this) ?? null;
     if (regs === null) return null;
-    return regs[0].length;
+    return rbStrBytesize(regs[0]);
   }
 
   /**
@@ -190,7 +236,7 @@ export class StringScanner {
    */
   skip(pattern: RegExp): number | null {
     const matched = this.scan(pattern);
-    return matched === null ? null : matched.length;
+    return matched === null ? null : rbStrBytesize(matched);
   }
 
   /**
@@ -218,6 +264,7 @@ export class StringScanner {
    */
   terminate(): this {
     this.#curr = this.#str.length;
+    this.#pos = rbStrBytesize(this.#str);
     REGS.set(this, null);
     return this;
   }

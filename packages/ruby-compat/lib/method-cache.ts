@@ -169,6 +169,19 @@ export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
   const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
   return halves.length > 0 && halves.every((fn) => writeThroughCopies.has(fn as object));
 }
+
+/**
+ * The {@link reopenable} module that wrote `own` through to an includer, its
+ * `owner` (`method_owner`, `vendor/ruby/v3.3.11/proc.c:1988`), or `undefined`
+ * for an includer's own method.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function _writeThroughOwner(own: PropertyDescriptor): object | undefined {
+  if (!isWriteThroughCopy(own)) return undefined;
+  return writeThroughCopies.get((own.value ?? own.get ?? own.set) as object);
+}
 const prependers = new WeakMap<object, WeakSet<object>>();
 
 /**
@@ -395,9 +408,25 @@ export function rbModDefineMethod(
       }
     }
     const above = Object.getPrototypeOf(proto) as object;
-    rbSeatSuper(above, mid, method, seats);
-    rbSeatSuper(above, mid, descriptor.get, seats, "get");
-    rbSeatSuper(above, mid, descriptor.set, seats, "set");
+    for (const half of ["value", "get", "set"] as const) {
+      const fn = descriptor[half] as unknown;
+      const displaced = own?.[half] as unknown;
+      if (
+        typeof fn === "function" &&
+        typeof displaced === "function" &&
+        displaced !== fn &&
+        displaced !== previous?.[half] &&
+        writeThroughCopies.has(displaced)
+      ) {
+        const entry = superSlotFor(fn as (...args: never[]) => unknown, mid);
+        if (!Object.hasOwn(seats, entry.slot)) {
+          seats[entry.slot] = { value: displaced, configurable: true };
+          entry.seats = (entry.seats ?? 0) + 1;
+        }
+      } else {
+        rbSeatSuper(above, mid, fn, seats, half);
+      }
+    }
     Object.defineProperties(proto, seats);
   }
   rbClearMethodCache();

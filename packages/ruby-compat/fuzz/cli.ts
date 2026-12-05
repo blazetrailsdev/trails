@@ -179,9 +179,9 @@ function tasksStatus(id: string): string | null {
 
 function asStrings(inspect: string): string {
   return inspect
-    .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
+    .replace(/(?<=^|[[\s{(,>]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
     .replace(
-      /(?<![A-Za-z0-9_":]|\P{ASCII}):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|`]=?|<<|>>|[@$]{0,2}(?:[A-Za-z_]|\P{ASCII})(?:[A-Za-z0-9_]|\P{ASCII})*[?!=]?)(?=[,\]}=\s]|$)/gu,
+      /(?<=^|[[\s{(,>]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|`]=?|<<|>>|[@$]{0,2}(?:[A-Za-z_]|\P{ASCII})(?:[A-Za-z0-9_]|\P{ASCII})*[?!=]?)(?=[,\]}=\s]|$)/gu,
       '":$1"',
     );
 }
@@ -210,7 +210,8 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
       return "symbol";
     }
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
-    if (w && !i && asStrings(ts.inspect) === rb.inspect) return "symbol";
+    if (w && !i && asUnicodeEscapes(asStrings(ts.inspect)) === asUnicodeEscapes(rb.inspect))
+      return "symbol";
     return i && w ? "match" : i ? "wire" : w ? "inspect" : "both";
   }
   if (!ts.ok && !rb.ok) {
@@ -221,6 +222,13 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
 }
 
 function isIntegralFloat(ts: Wire, rb: Wire): boolean {
+  if (ts.t === "arr" && rb.t === "arr") {
+    return (
+      ts.v.length === rb.v.length &&
+      ts.v.some((t, i) => !wireEqual(t, rb.v[i])) &&
+      ts.v.every((t, i) => wireEqual(t, rb.v[i]) || isIntegralFloat(t, rb.v[i]))
+    );
+  }
   return ts.t === "int" && rb.t === "float" && Number(ts.v) === Number(rb.v);
 }
 

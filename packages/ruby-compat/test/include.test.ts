@@ -58,6 +58,7 @@ import {
   type ModuleVisibility,
   type Included,
   type Extended,
+  rbModInstanceMethod,
 } from "../lib/include.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
@@ -3400,6 +3401,49 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(a, "x", () => "a");
     rbModDefineMethod(b, "x", () => "b");
     expect((new Other() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("reports the module as the owner of a method it wrote through", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModDefineMethod(mod, "wave", () => "wave");
+    expect(rbModInstanceMethod(Klass, "wave").owner).toBe(mod);
+  });
+
+  it("answers a writer held as an accessor's set half, owned by the module that wrote it", () => {
+    const mod = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "t",
+      set(this: Klass, v: unknown) {
+        this.written = v;
+      },
+    });
+    const writer = rbModInstanceMethod(Klass, "title=");
+    expect(writer.owner).toBe(mod);
+    const k = new Klass();
+    writer.bindCall(k, "x");
+    expect(k.written).toBe("x");
+  });
+
+  it("seats an earlier-included module's copy as the super of a later one's", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(b, "x", () => "b");
+    const ax = function (this: Klass): string {
+      return `a ${rbCallSuper(this, ax) as string}`;
+    };
+    rbModDefineMethod(a, "x", ax);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a b");
+    rbModRemoveMethod(a, "x");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("b");
   });
 
   it("writes a later writer over an earlier-included module's setter copy", () => {
