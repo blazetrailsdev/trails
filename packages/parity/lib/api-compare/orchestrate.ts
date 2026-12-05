@@ -162,8 +162,10 @@ export async function main(argv: string[] = []): Promise<void> {
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous.
   runCompare(argv);
-  buildRailsPrivatesManifest(argv);
-  buildRailsFileStructureManifest(argv);
+  if (buildRailsPrivatesManifest(argv) !== 0 || buildRailsFileStructureManifest(argv) !== 0) {
+    process.exitCode = 1;
+    return;
+  }
 
   // Phase D — prune the shared cache. Best-effort housekeeping: content keys
   // are append-only and CACHE_VERSION bumps orphan whole dirs, so without this

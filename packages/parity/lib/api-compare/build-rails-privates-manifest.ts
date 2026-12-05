@@ -149,8 +149,7 @@ export function main(argv: string[]): number {
   // it has LOST entries. Runs before anything else because it must not depend on
   // rails-api.json, and it never writes.
   if (argv.includes("--check-deprecated")) {
-    checkDeprecatedManifest();
-    return 0;
+    return checkDeprecatedManifest();
   }
 
   // Resolved before any manifest is written: without `--allow-missing` this
@@ -160,7 +159,7 @@ export function main(argv: string[]): number {
     railsApiPath: RAILS_API_PATH,
     manifestName: "packages/parity/eslint/rails-private-methods.json",
     ruleName: "rails-private-jsdoc",
-    argv: argv,
+    argv,
   });
 
   const scope = scopeOf(argv);
@@ -645,12 +644,12 @@ function emitDeprecatedManifest(): void {
 
 // Compares the committed manifest against a full recompute (see
 // packages/parity/lib/api-compare/deprecated-manifest-diff.ts for the comparison itself).
-function checkDeprecatedManifest(): void {
+function checkDeprecatedManifest(): number {
   const rel = path.relative(ROOT, DEPRECATED_OUT);
   const expected = buildDeprecatedManifest();
   if (!expected) {
     console.error(`Cannot verify ${rel}: vendored Ruby is incomplete. Run \`pnpm vendor:fetch\`.`);
-    process.exit(1);
+    return 1;
   }
   const actual = fs.existsSync(DEPRECATED_OUT)
     ? JSON.parse(fs.readFileSync(DEPRECATED_OUT, "utf8"))
@@ -658,13 +657,13 @@ function checkDeprecatedManifest(): void {
   const { lost, extra, drifted } = diffDeprecatedManifest(expected, actual);
   if (!drifted) {
     console.log(`${rel} is up to date.`);
-    return;
+    return 0;
   }
   console.error(`${rel} is out of date.`);
   if (lost.length > 0) console.error(`Missing entries:\n  ${lost.join("\n  ")}`);
   if (extra.length > 0) console.error(`Stale entries:\n  ${extra.join("\n  ")}`);
   console.error("Regenerate with `pnpm rails-privates:manifest` and commit the result.");
-  process.exit(1);
+  return 1;
 }
 
 // --- Callback-invocation parity pass ---

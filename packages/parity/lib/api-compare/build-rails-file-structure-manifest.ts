@@ -54,7 +54,7 @@ export function main(argv: string[]): number {
       railsApiPath: RAILS_API_PATH,
       manifestName: "packages/parity/eslint/rails-file-structure-method-order.json",
       ruleName: "rails-file-structure-method-order",
-      argv: argv,
+      argv,
     })
   ) {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
