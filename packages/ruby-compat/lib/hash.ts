@@ -437,17 +437,18 @@ export function hashDelete<K, V, U = null>(
  * Either hash, where the caller holds one it cannot tell apart statically.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete` (`vendor/ruby/v3.3.11/hash.c:2441`).
  */
-export function hashDelete(hash: object, key: unknown): unknown;
+export function hashDelete(hash: object, key: unknown, block?: (key: never) => unknown): unknown;
 /**
  * An Array receiver takes `Array#delete` (`vendor/ruby/v3.3.11/array.c:3973`), as Ruby's
- * `delete` dispatches on the receiver.
+ * `delete` dispatches on the receiver. A receiver that is not a Hash is sent its own
+ * `delete`, with the block when one is given.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete` (`vendor/ruby/v3.3.11/hash.c:2441`).
  */
 export function hashDelete(hash: object, key: unknown, block?: (key: never) => unknown): unknown {
   if (Array.isArray(hash))
     return aryDelete<unknown, unknown>(hash, key, block as (item: unknown) => unknown) ?? null;
   const own = ownMethod(hash, "delete");
-  if (own) return own.call(hash, key);
+  if (own) return block ? own.call(hash, key, block) : own.call(hash, key);
   if (hash instanceof Map) {
     if (hash.has(key)) {
       const val = hash.get(key);
@@ -531,17 +532,28 @@ export function hashAref(hash: object, key: unknown): unknown {
 }
 
 /**
+ * A receiver whose own `[]=` (`set`) is async answers a promise of the value.
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`).
+ */
+export function hashAset<T>(
+  hash: { set(key: never, val: never): PromiseLike<unknown> },
+  key: unknown,
+  val: T,
+): Promise<T>;
+/** @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`). */
+export function hashAset<T>(hash: object, key: unknown, val: T): T;
+/**
  * Ruby `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018` `rb_hash_aset`) — stores the
  * pair and returns the value, as the assignment expression does. A receiver
  * that is not a Hash is sent its own `[]=`, spelled `set`.
  * @nativeForm `h[k] = v` member=aset maxArgs=3 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`).
  */
-export function hashAset<T>(hash: object, key: unknown, val: T): T {
+export function hashAset<T>(hash: object, key: unknown, val: T): T | Promise<T> {
   const own = ownMethod(hash, "set");
   if (own) {
     const result: unknown = own.call(hash, key, val);
-    return (result instanceof Promise ? result.then(() => val) : val) as T;
+    return result instanceof Promise ? result.then(() => val) : val;
   }
   if (hash instanceof Map) {
     hash.set(key, val);

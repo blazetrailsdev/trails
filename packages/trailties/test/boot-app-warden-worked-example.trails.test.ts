@@ -64,6 +64,7 @@ describe("warden worked example: password strategy, protected controller, failur
   });
 
   afterAll(() => {
+    Strategies.clearBang();
     Trails.application = null;
     Application.appClass = null;
   });
@@ -74,7 +75,10 @@ describe("warden worked example: password strategy, protected controller, failur
     const session = new WardenIntegrationTest(task.name);
     await session.get("/dashboard");
     expect(session.response.status).toBe(401);
-    expect(JSON.parse(session.response.body)).toEqual({ attemptedPath: "/dashboard" });
+    expect(JSON.parse(session.response.body)).toEqual({
+      attemptedPath: "/dashboard",
+      pathInfo: "/unauthenticated",
+    });
   });
 
   it("authenticates through the password strategy and serves the next request from the session", async ({

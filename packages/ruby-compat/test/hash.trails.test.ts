@@ -1480,3 +1480,37 @@ describe("hashClear on a receiver that answers clear", () => {
     expect(h).toEqual({});
   });
 });
+
+describe("hashAset / hashDelete on a receiver with its own async []= / delete", () => {
+  class AsyncStore {
+    data: Record<string, unknown> = {};
+    async set(key: string, value: unknown): Promise<void> {
+      await Promise.resolve();
+      this.data[key] = value;
+    }
+    delete(key: string, block?: (key: string) => unknown): unknown {
+      if (key in this.data) {
+        const value = this.data[key];
+        delete this.data[key];
+        return value;
+      }
+      return block ? block(key) : null;
+    }
+  }
+
+  it("hashAset answers the receiver's set promise, settling to the value once stored", async () => {
+    const store = new AsyncStore();
+    const result = hashAset(store, "a", 1);
+    expect(result).toBeInstanceOf(Promise);
+    expect(await result).toBe(1);
+    expect(store.data).toEqual({ a: 1 });
+  });
+
+  it("hashDelete sends the receiver its own delete, with the block", () => {
+    const store = new AsyncStore();
+    store.data.a = 1;
+    expect(hashDelete(store, "a")).toBe(1);
+    expect(store.data).toEqual({});
+    expect(hashDelete(store, "b", (k: never) => `missing ${k}`)).toBe("missing b");
+  });
+});
