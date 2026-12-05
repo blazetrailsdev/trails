@@ -16,6 +16,7 @@
  * Hard rules: no node:* imports, no process.*, async fs only. The entry point
  * throws on failure, which is the exit status.
  */
+import parityConfig from "../../../../parity.config.js";
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -29,17 +30,7 @@ import { labelNamingShapes } from "./naming-shape.js";
 export const description = "gate the naming-shape debt per changed file against the merge-base";
 
 /** Package directories the gate holds. Only grows: a package joins at 0. */
-export const ENROLLED: readonly string[] = [
-  "activerecord",
-  "actionpack",
-  "actionview",
-  "activemodel",
-  "activesupport",
-  "trailties",
-  "ruby-compat",
-  "warden",
-  "autolink",
-];
+export const ENROLLED: readonly string[] = parityConfig.enrollment!.namingShape;
 
 export const DIMENSIONS = [
   "invented",

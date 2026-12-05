@@ -2,7 +2,7 @@ import { access } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
-import type { UpstreamSource } from "../../../vendor/sources.js";
+import { activeVersion, type UpstreamSource } from "../../../vendor/sources.js";
 
 /**
  * The config file names the engine resolves, as ESLint and Vitest resolve
@@ -32,12 +32,49 @@ export interface ParityPackage {
   testGlobs?: readonly string[];
   /** Projected onto by the Rails privates manifest (`build-rails-privates-manifest.ts`). */
   privates?: boolean;
+  /**
+   * Config-relative Ruby source root the Ruby extractor reads. Omitted, it is
+   * the `libPath` of the `sources` package of the same name.
+   */
+  rubyRoot?: string;
+  /**
+   * The Ruby namespaces (register keys such as `actiondispatch`) this package
+   * ports. Omitted, the package ports the one namespace of its own name.
+   */
+  rubyNamespaces?: readonly string[];
+  /**
+   * Config-relative directory holding the package's registers. Omitted, it is
+   * `parity/` beside the package's `package.json`.
+   */
+  registerDir?: string;
+}
+
+/** The trails path and name tables, layered over the engine's language-level rules. */
+export interface ParityConventions {
+  /** Directory and basename aliases applied before kebab-casing a Ruby path. */
+  pathSegmentAliases: Readonly<Record<string, string>>;
+}
+
+/** One package list per gate. Every list is only-grow. */
+export interface ParityEnrollment {
+  /** Packages whose protocol-name definitions are scored (RFC 0156). */
+  protocolDefinition: readonly string[];
+  /** Packages whose Ruby calls to a protocol name are mapped in the call gate. */
+  protocolCall: readonly string[];
+  /** Packages `parity:api:ruby-compat-calls` holds (`lint-ruby-compat-calls.ts`). */
+  rubyCompatCalls: readonly string[];
+  /** Package directories `parity:api:naming-shape` holds (RFC 0208). */
+  namingShape: readonly string[];
+  /** Packages whose `naming` call-argument rows are gated (RFC 0153). */
+  callArgsNaming: readonly string[];
 }
 
 export interface ParityConfig {
   /** The vendored Ruby trees and their active versions. */
   sources: readonly UpstreamSource[];
   packages: readonly ParityPackage[];
+  conventions?: ParityConventions;
+  enrollment?: ParityEnrollment;
 }
 
 /** Identity: types a `parity.config.ts` default export. */
@@ -82,4 +119,58 @@ export function packageTestGlobs(pkg: ParityPackage): readonly string[] {
   if (pkg.testGlobs) return pkg.testGlobs;
   if (pkg.testRoot === undefined) return [];
   return [`${pkg.testRoot}**/*.test.ts`, `${pkg.testRoot}**/behaviors/*-behavior.ts`];
+}
+
+/**
+ * The absolute Ruby source root of `pkg`, for a config whose file sits in
+ * `root`: its `rubyRoot`, else its `sources` package's `libPath` inside the
+ * active vendored tree. `null` for a TS-only package.
+ */
+export function packageRubyRoot(
+  config: ParityConfig,
+  root: string,
+  pkg: ParityPackage,
+): string | null {
+  if (pkg.rubyRoot !== undefined) return path.resolve(root, pkg.rubyRoot);
+  for (const source of config.sources) {
+    const sourcePkg = source.packages.find((candidate) => candidate.name === pkg.name);
+    if (sourcePkg === undefined) continue;
+    return path.resolve(root, "vendor", source.name, activeVersion(source), sourcePkg.libPath);
+  }
+  return null;
+}
+
+/** The Ruby namespaces `pkg` ports. */
+export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
+  return pkg.rubyNamespaces ?? [pkg.name];
+}
+
+/** The config-relative directory holding `pkg`'s registers. */
+export function packageRegisterDir(pkg: ParityPackage): string {
+  return pkg.registerDir ?? `packages/${pkg.tsRoot.split("/")[1]}/parity`;
+}
+
+/**
+ * Package name → absolute Ruby source root for every package the config
+ * compares: the `LIB_PATHS_JSON` the Ruby extractor reads. A `sources` package
+ * with `compareApi: false` is left out, as is a TS-only package.
+ */
+export function libPathsFromConfig(config: ParityConfig, root: string): Record<string, string> {
+  const byName = new Map(config.packages.map((pkg) => [pkg.name, pkg]));
+  const sourceNames = new Set(
+    config.sources.flatMap((source) => source.packages.map((p) => p.name)),
+  );
+  const out: Record<string, string> = {};
+  for (const source of config.sources) {
+    for (const sourcePkg of source.packages) {
+      if (sourcePkg.compareApi === false) continue;
+      const pkg = byName.get(sourcePkg.name) ?? { name: sourcePkg.name, tsRoot: "" };
+      out[pkg.name] = packageRubyRoot(config, root, pkg)!;
+    }
+  }
+  for (const pkg of config.packages) {
+    if (sourceNames.has(pkg.name) || pkg.rubyRoot === undefined) continue;
+    out[pkg.name] = path.resolve(root, pkg.rubyRoot);
+  }
+  return out;
 }

@@ -4,6 +4,7 @@
  */
 
 import * as path from "path";
+import parityConfig from "../../../parity.config.js";
 import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
 
 /**
@@ -212,11 +213,8 @@ export function snakeToCamel(name: string): string {
  * that distinction (and avoids needing per-package overrides for every
  * framework that ships a `railtie.rb` or a `railties/` directory).
  */
-export const PATH_SEGMENT_ALIASES: Record<string, string> = {
-  yarn: "pnpm",
-  railtie: "trailtie",
-  railties: "trailties",
-};
+export const PATH_SEGMENT_ALIASES: Readonly<Record<string, string>> =
+  parityConfig.conventions!.pathSegmentAliases;
 
 /**
  * Ruby files whose TS counterpart does NOT follow the kebab-case path rule,
@@ -645,31 +643,9 @@ export const PROTOCOL_DEFINITION_NAMES = [
  * Only-grow: a package joins through its own burndown story, once every gate
  * is green with it enrolled, and is never removed to turn a red run green.
  */
-export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Set<string>([
-  "abstractcontroller",
-  "actioncontroller",
-  "actiondispatch",
-  "actionview",
-  "activemodel",
-  "activerecord",
-  "activerecord-test-support",
-  "activesupport",
-  "arel",
-  "bcrypt",
-  "did-you-mean",
-  "globalid",
-  "i18n",
-  "mysql2",
-  "pg",
-  "rack",
-  "rack-session",
-  "rack-test",
-  "ruby-compat",
-  "sqlite3",
-  "thor",
-  "trailties",
-  "warden",
-]);
+export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
+  parityConfig.enrollment!.protocolDefinition,
+);
 
 /**
  * Packages whose Ruby bodies' CALLS to a {@link PROTOCOL_DEFINITION_NAMES} name
@@ -679,31 +655,9 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Se
  * terms: a package joins through its own burndown story once its rows are
  * converged, and is never removed to turn a red run green.
  */
-export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set<string>([
-  "abstractcontroller",
-  "actioncontroller",
-  "actiondispatch",
-  "actionview",
-  "activemodel",
-  "activerecord",
-  "activerecord-test-support",
-  "activesupport",
-  "arel",
-  "bcrypt",
-  "did-you-mean",
-  "globalid",
-  "i18n",
-  "mysql2",
-  "pg",
-  "rack",
-  "rack-session",
-  "rack-test",
-  "ruby-compat",
-  "sqlite3",
-  "thor",
-  "trailties",
-  "warden",
-]);
+export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
+  parityConfig.enrollment!.protocolCall,
+);
 
 export const SKIP_GROUPS: SkipGroup[] = [
   {

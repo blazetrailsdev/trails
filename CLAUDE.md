@@ -23,10 +23,12 @@ Mirror, method by method and line by line:
 - **Names.** Method, class, module, constant, and field names come from Rails,
   translated by the rules in
   [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md) — that file is
-  generated from `packages/parity/lib/conventions.ts` and is what `parity:api`
-  actually matches on, so read it _before_ you pick a name, not after CI
-  disagrees. It also covers file paths (`PATH_SEGMENT_ALIASES`,
-  `RUBY_FILE_TS_OVERRIDES`). If your name isn't the one that table produces
+  generated from `packages/parity/lib/conventions.ts` plus the `conventions`
+  tables in the root `parity.config.ts`, and is what `parity:api` actually
+  matches on, so read it _before_ you pick a name, not after CI disagrees. It
+  also covers file paths (`pathSegmentAliases` in `parity.config.ts`,
+  `RUBY_FILE_TS_OVERRIDES`). Each gate's package enrollment list is the
+  config's `enrollment`. If your name isn't the one that table produces
   from the Ruby name, you have a bug, not a preference.
 - **Casing is translated, never mirrored.** trails uses Node casing
   everywhere: camelCase for code identifiers and option keys, kebab-case for

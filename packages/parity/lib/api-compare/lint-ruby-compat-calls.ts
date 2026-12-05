@@ -27,6 +27,7 @@
  * entry guard is the sole exception, matching lint-call-args.ts), async fs.
  */
 
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -81,82 +82,7 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
  * `URI_PARSER.escape` or an `Array#delete_if` reads as `Regexp.escape` /
  * `Hash#delete_if`.
  */
-export const ENROLLED_PACKAGES: readonly string[] = [
-  "abstractcontroller",
-  "actioncontroller",
-  "actioncable",
-  "actiondispatch",
-  "actionpackversion",
-  "actionview",
-  "activejob",
-  "actionmailer",
-  "actionmailbox",
-  "actiontext",
-  "activestorage",
-  "activemodel",
-  "activerecord",
-  "activerecord-test-support",
-  "activesupport",
-  "arel",
-  "bcrypt",
-  "builder",
-  "chronic",
-  "crass",
-  "date",
-  "did-you-mean",
-  "erubi",
-  "et-orbi",
-  "raabro",
-  "zeitwerk",
-  "fugit",
-  "globalid",
-  "i18n",
-  "image-processing",
-  "libxml-ruby",
-  "loofah",
-  "mail",
-  "marcel",
-  "mini-magick",
-  "listen",
-  "jwt",
-  "web-push",
-  "geared-pagination",
-  "addressable",
-  "autolink",
-  "chunky-png",
-  "rqrcode-core",
-  "jbuilder",
-  "rqrcode",
-  "mini-mime",
-  "net-smtp",
-  "msgpack",
-  "mysql2",
-  "nokogiri",
-  "pg",
-  "racc",
-  "rack",
-  "rack-cache",
-  "rack-cors",
-  "rack-proxy",
-  "rack-session",
-  "rack-test",
-  "rackup",
-  "rails-dom-testing",
-  "rails-html-sanitizer",
-  "rake",
-  "solid-cable",
-  "solid-cache",
-  "solid-queue",
-  "sqlite3",
-  "stimulus-rails",
-  "thor",
-  "trailties",
-  "turbo-rails",
-  "tzinfo",
-  "vite-assets",
-  "vite-trails",
-  "warden",
-];
+export const ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment!.rubyCompatCalls;
 
 /** One row as the gate prints it — the shard key plus the export the body
  *  should have called, which is not part of the identity since one Ruby call

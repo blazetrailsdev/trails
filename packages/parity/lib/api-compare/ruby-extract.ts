@@ -8,11 +8,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import {
-  libEntryFilesManifest,
-  libExtraPathsManifest,
-  libPathsManifest,
-} from "../../../../vendor/sources.js";
+import { libEntryFilesManifest, libExtraPathsManifest } from "../../../../vendor/sources.js";
+import { findParityConfig, libPathsFromConfig, loadParityConfig } from "../config.js";
 
 export const description = "run the Ruby API extractor over the vendored sources";
 
@@ -21,11 +18,13 @@ const execFileAsync = promisify(execFile);
 const DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(DIR, "../../../..");
 
-export async function runRubyExtract(): Promise<void> {
+export async function runRubyExtract(cwd: string = ROOT): Promise<void> {
+  const config = await loadParityConfig(cwd);
+  const configRoot = dirname((await findParityConfig(cwd))!);
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
     env: {
       ...process.env,
-      LIB_PATHS_JSON: JSON.stringify(libPathsManifest()),
+      LIB_PATHS_JSON: JSON.stringify(libPathsFromConfig(config, configRoot)),
       LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest()),
       LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest()),
       LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),

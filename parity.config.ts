@@ -81,4 +81,15 @@ export default defineParityConfig({
     { name: "geared-pagination", tsRoot: "packages/geared-pagination/lib", testRoot: "packages/geared-pagination/test/" },
     { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },
   ],
+  conventions: {
+    pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
+  },
+  // prettier-ignore
+  enrollment: {
+    protocolDefinition: ["abstractcontroller", "actioncontroller", "actiondispatch", "actionview", "activemodel", "activerecord", "activerecord-test-support", "activesupport", "arel", "bcrypt", "did-you-mean", "globalid", "i18n", "mysql2", "pg", "rack", "rack-session", "rack-test", "ruby-compat", "sqlite3", "thor", "trailties", "warden"],
+    protocolCall: ["abstractcontroller", "actioncontroller", "actiondispatch", "actionview", "activemodel", "activerecord", "activerecord-test-support", "activesupport", "arel", "bcrypt", "did-you-mean", "globalid", "i18n", "mysql2", "pg", "rack", "rack-session", "rack-test", "ruby-compat", "sqlite3", "thor", "trailties", "warden"],
+    rubyCompatCalls: ["abstractcontroller", "actioncontroller", "actioncable", "actiondispatch", "actionpackversion", "actionview", "activejob", "actionmailer", "actionmailbox", "actiontext", "activestorage", "activemodel", "activerecord", "activerecord-test-support", "activesupport", "arel", "bcrypt", "builder", "chronic", "crass", "date", "did-you-mean", "erubi", "et-orbi", "raabro", "zeitwerk", "fugit", "globalid", "i18n", "image-processing", "libxml-ruby", "loofah", "mail", "marcel", "mini-magick", "listen", "jwt", "web-push", "geared-pagination", "addressable", "autolink", "chunky-png", "rqrcode-core", "jbuilder", "rqrcode", "mini-mime", "net-smtp", "msgpack", "mysql2", "nokogiri", "pg", "racc", "rack", "rack-cache", "rack-cors", "rack-proxy", "rack-session", "rack-test", "rackup", "rails-dom-testing", "rails-html-sanitizer", "rake", "solid-cable", "solid-cache", "solid-queue", "sqlite3", "stimulus-rails", "thor", "trailties", "turbo-rails", "tzinfo", "vite-assets", "vite-trails", "warden"],
+    namingShape: ["activerecord", "actionpack", "actionview", "activemodel", "activesupport", "trailties", "ruby-compat", "warden", "autolink"],
+    callArgsNaming: ["abstractcontroller", "actioncable", "actioncontroller", "activemodel", "activesupport", "activerecord", "activerecord-test-support", "arel", "bcrypt", "builder", "chronic", "did-you-mean", "et-orbi", "raabro", "zeitwerk", "fugit", "globalid", "i18n", "marcel", "mini-magick", "rack", "rack-session", "rack-test", "rails-dom-testing", "warden"],
+  },
 });
