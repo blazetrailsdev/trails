@@ -282,9 +282,6 @@
       "helpers/tags/collection-helpers.ts::CollectionHelpers",
       "helpers/text-helper.ts::TextHelper",
       "helpers/translation-helper.ts::TranslationHelper",
-      "layouts.ts::Layouts",
-      "lookup-context.ts::Accessors",
-      "rendering.ts::Rendering",
       "template/sources.ts::Sources"
     ],
     "residue": {
