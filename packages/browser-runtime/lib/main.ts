@@ -101,8 +101,13 @@ if (!navigator.serviceWorker.controller) {
     navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
     setTimeout(resolve, 2000);
   });
-  (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
-  await controlled;
+  await Promise.race([
+    controlled,
+    navigator.serviceWorker.ready.then((registration) => {
+      registration.active?.postMessage({ type: "sw:claim" });
+      return controlled;
+    }),
+  ]);
 }
 
 const files = await new Promise<HostMessage>((resolve) => {
