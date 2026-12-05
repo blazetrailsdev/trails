@@ -326,7 +326,7 @@ export async function main(argv: string[]): Promise<number> {
       console.error("exports gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writePackageMarks(MARK_GATE, tightened(allMarks, current));
+    await writePackageMarks(MARK_GATE, tightened(allMarks, current), Object.keys(allMarks));
     console.log(
       `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );

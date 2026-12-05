@@ -206,7 +206,7 @@ async function gate(
       console.error("returns-block gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writePackageMarks(RETURNS_BLOCK_MARK_GATE, tightened(marks, current));
+    await writePackageMarks(RETURNS_BLOCK_MARK_GATE, tightened(marks, current), Object.keys(marks));
     console.log(`returns-block gate: narrowed ${stale.length} package(s).`);
     return 0;
   }

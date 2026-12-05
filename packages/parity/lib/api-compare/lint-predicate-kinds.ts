@@ -69,7 +69,7 @@ export async function main(argv: string[]): Promise<number> {
       console.error("\npredicate-kind gate: refusing to tighten while the mark is EXCEEDED.\n");
       return 1;
     }
-    await writePackageMarks(PREDICATE_MARK_GATE, tightened(marks, current));
+    await writePackageMarks(PREDICATE_MARK_GATE, tightened(marks, current), Object.keys(marks));
     console.log(
       `Wrote each package's ${PREDICATE_MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );

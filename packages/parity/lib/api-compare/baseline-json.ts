@@ -129,22 +129,31 @@ export async function readPackageMarks<V>(
 }
 
 /**
- * Writes each key of `marks` into its package's `<gate>-mark.json`, keeping the
- * keys `marks` does not name, so a scoped `--tighten` leaves every other
- * package's mark as it was. The caller's only-shrink check runs before it.
+ * Writes each key of `marks` into its package's `<gate>-mark.json`. A key in
+ * `governed` that `marks` no longer holds is retired; every other key is kept,
+ * so a scoped `--tighten` leaves every other package's mark as it was. A file
+ * left with no key is removed. The caller's only-shrink check runs before it.
  */
 export async function writePackageMarks<V>(
   gate: string,
   marks: Record<string, V>,
+  governed: readonly string[] = Object.keys(marks),
   root: string = ROOT_DIR,
 ): Promise<void> {
   const byFile = new Map<string, Record<string, V>>();
-  for (const key of Object.keys(marks)) {
+  for (const key of [...governed, ...Object.keys(marks)]) {
     const file = packageMarkFileOf(gate, key, root);
-    byFile.set(file, { ...byFile.get(file), [key]: marks[key] });
+    const rows = byFile.get(file) ?? {};
+    if (Object.hasOwn(marks, key)) rows[key] = marks[key];
+    byFile.set(file, rows);
   }
   for (const [file, rows] of byFile) {
     const next: Record<string, V> = { ...(await readMarkFile<V>(file)), ...rows };
+    for (const key of governed) if (!Object.hasOwn(marks, key)) delete next[key];
+    if (Object.keys(next).length === 0) {
+      await fs.rm(file, { force: true });
+      continue;
+    }
     const sorted = Object.fromEntries(
       Object.keys(next)
         .sort()

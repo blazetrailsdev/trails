@@ -85,8 +85,11 @@ export async function loadMarks(): Promise<AmbiguousParentCounts> {
   return readPackageMarks(MARK_GATE);
 }
 
-export async function writeMarks(marks: AmbiguousParentCounts): Promise<void> {
-  await writePackageMarks(MARK_GATE, marks);
+export async function writeMarks(
+  marks: AmbiguousParentCounts,
+  governed: readonly string[] = Object.keys(marks),
+): Promise<void> {
+  await writePackageMarks(MARK_GATE, marks, governed);
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -118,7 +121,7 @@ export async function main(argv: string[]): Promise<number> {
       );
       return 1;
     }
-    await writeMarks(tightened(marks, current));
+    await writeMarks(tightened(marks, current), Object.keys(marks));
     console.log(
       `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );
