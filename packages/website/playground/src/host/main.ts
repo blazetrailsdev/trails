@@ -1022,6 +1022,11 @@ function appRequest(request: Record<string, unknown>, then: () => void): void {
 
 const appDialog = $<HTMLDialogElement>("app-dialog");
 const appForm = appDialog.querySelector("form")!;
+(appForm.elements.namedItem("name") as HTMLInputElement).addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  appForm.requestSubmit($<HTMLButtonElement>("app-dialog-ok"));
+});
 const starterChoices = $<HTMLFieldSetElement>("starter-choices");
 starterChoices.append(
   ...Object.entries(EXAMPLES).map(([id, e], i) => {
