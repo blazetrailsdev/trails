@@ -3493,6 +3493,18 @@ describe("include() of a reopenable module", () => {
     expect(new Klass().title()).toBe("own");
   });
 
+  it("keeps a class's own accessor over a later reopened method", () => {
+    const mod = reopened();
+    class Klass {
+      get title(): string {
+        return "own";
+      }
+    }
+    include(Klass, mod);
+    rbModDefineMethod(mod, "title", () => "mod");
+    expect(new Klass().title).toBe("own");
+  });
+
   it("decides each accessor half by include order", () => {
     const a = reopened();
     const c = reopened();

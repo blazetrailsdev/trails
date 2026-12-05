@@ -414,9 +414,9 @@ export function rbModDefineMethod(
       const fn = descriptor[half] as unknown;
       if (typeof fn !== "function" || fn === ownHalf) continue;
       const entry = superSlotFor(ownHalf, mid);
-      if (Object.getOwnPropertyDescriptor(proto, entry.slot) === undefined) {
-        entry.seats = (entry.seats ?? 0) + 1;
-      }
+      const seated = Object.getOwnPropertyDescriptor(proto, entry.slot)?.value as unknown;
+      if (seated !== undefined && seated !== previous?.[half]) continue;
+      if (seated === undefined) entry.seats = (entry.seats ?? 0) + 1;
       seats[entry.slot] = { value: fn, configurable: true };
     }
     for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
