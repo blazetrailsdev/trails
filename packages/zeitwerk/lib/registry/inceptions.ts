@@ -24,3 +24,6 @@ export class Inceptions {
     this.#inceptions.clear();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Inceptions, null, "Zeitwerk::Registry::Inceptions"]]);

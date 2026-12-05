@@ -14,3 +14,6 @@ export class InfoTimezone extends Timezone {
     return this.info.identifier;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => InfoTimezone, null, "TZInfo::InfoTimezone"]]);

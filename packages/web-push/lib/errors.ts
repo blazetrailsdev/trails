@@ -43,3 +43,16 @@ WebPushSeat.Unauthorized = Unauthorized;
 WebPushSeat.PayloadTooLarge = PayloadTooLarge;
 WebPushSeat.TooManyRequests = TooManyRequests;
 WebPushSeat.PushServiceError = PushServiceError;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ConfigurationError, null, "WebPush::ConfigurationError"],
+  [() => Error, null, "WebPush::Error"],
+  [() => ExpiredSubscription, null, "WebPush::ExpiredSubscription"],
+  [() => InvalidSubscription, null, "WebPush::InvalidSubscription"],
+  [() => PayloadTooLarge, null, "WebPush::PayloadTooLarge"],
+  [() => PushServiceError, null, "WebPush::PushServiceError"],
+  [() => ResponseError, null, "WebPush::ResponseError"],
+  [() => TooManyRequests, null, "WebPush::TooManyRequests"],
+  [() => Unauthorized, null, "WebPush::Unauthorized"],
+]);

@@ -44,3 +44,6 @@ You may upgrade both by running:
     }
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CompatibilityCheck, null, "ViteAssets::CompatibilityCheck"]]);

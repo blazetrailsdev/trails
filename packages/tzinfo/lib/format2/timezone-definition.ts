@@ -59,3 +59,9 @@ Object.defineProperty(TimezoneDefinition, "appendFeatures", {
     extend(base, ClassMethods);
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TimezoneDefinition, null, "TZInfo::Format2::TimezoneDefinition"],
+  [() => ClassMethods, null, "TZInfo::Format2::TimezoneDefinition::ClassMethods"],
+]);

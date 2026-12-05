@@ -212,3 +212,10 @@ export class DataSource {
     return null;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => DataSource, null, "TZInfo::DataSource"],
+  [() => DataSourceNotFound, null, "TZInfo::DataSourceNotFound"],
+  [() => InvalidDataSource, null, "TZInfo::InvalidDataSource"],
+]);

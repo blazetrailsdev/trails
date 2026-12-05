@@ -130,3 +130,6 @@ export class Base {
 include(Base, Common);
 
 Strategies.Base = Base;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Base, null, "Warden::Strategies::Base"]]);

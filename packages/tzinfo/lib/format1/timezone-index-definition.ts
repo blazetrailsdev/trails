@@ -49,3 +49,9 @@ Object.defineProperty(TimezoneIndexDefinition, "appendFeatures", {
     Object.assign(base, { _timezones: [], _dataTimezones: [], _linkedTimezones: [] });
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TimezoneIndexDefinition, null, "TZInfo::Format1::TimezoneIndexDefinition"],
+  [() => ClassMethods, null, "TZInfo::Format1::TimezoneIndexDefinition::ClassMethods"],
+]);

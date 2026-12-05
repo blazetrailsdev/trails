@@ -33,3 +33,6 @@ export class Loaders {
     this.#loaders.length = 0;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Loaders, null, "Zeitwerk::Registry::Loaders"]]);

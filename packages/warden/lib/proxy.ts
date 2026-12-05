@@ -335,3 +335,9 @@ Proxy.Errors = Errors;
 
 Warden.Proxy = Proxy;
 Warden.UserNotSet = UserNotSet;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Proxy, null, "Warden::Proxy"],
+  [() => UserNotSet, null, "Warden::UserNotSet"],
+]);

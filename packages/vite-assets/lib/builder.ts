@@ -166,3 +166,6 @@ export class Builder {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Builder, null, "ViteAssets::Builder"]]);

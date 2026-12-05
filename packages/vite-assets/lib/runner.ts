@@ -92,3 +92,6 @@ export class Runner {
     return [...x, ...execArgs, "vite"];
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Runner, null, "ViteAssets::Runner"]]);

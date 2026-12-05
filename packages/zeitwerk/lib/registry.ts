@@ -70,3 +70,6 @@ export const Registry = {
     });
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Registry, null, "Zeitwerk::Registry"]]);
