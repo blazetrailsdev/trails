@@ -31,8 +31,11 @@ describe("Warden::Proxy", () => {
     const proxy = new Proxy(env, new Manager(null, { defaultStrategies: ["deferred"] }));
     env["warden"] = proxy;
 
-    expect(await proxy.authenticate()).toBe("fred");
-    expect(await proxy.user()).toBe("fred");
-    Strategies.clearBang();
+    try {
+      expect(await proxy.authenticate()).toBe("fred");
+      expect(await proxy.user()).toBe("fred");
+    } finally {
+      Strategies.clearBang();
+    }
   });
 });
