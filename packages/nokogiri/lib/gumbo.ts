@@ -100,9 +100,12 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
   walk(xmlOutputNode, null);
 }
 
+const InsertionMode = { INITIAL: 0 } as const;
+
 type GumboError = {
   code: string;
   offset: number;
+  end: number;
   line: number;
   column: number;
   parser: {
@@ -115,17 +118,17 @@ type GumboError = {
 
 function handleTokenizerError(error: GumboError, input: string): string {
   const codepoint = input.codePointAt(error.offset) ?? 0;
-  const originalText = input.slice(input.lastIndexOf("&", error.offset), error.offset);
+  const originalText = input.slice(error.offset, error.end);
   const digits = /^&#([xX]?)([0-9a-fA-F]*)/.exec(originalText);
   const reference = digits ? parseInt(digits[2] || "0", digits[1] ? 16 : 10) : 0;
   const u = (cp: number) => cp.toString(16).toUpperCase().padStart(4, "0");
   switch (error.code) {
     case "abrupt-closing-of-empty-comment":
-      return `Empty comment abruptly closed by '${input[error.offset - 1] === "-" ? "->" : ">"}', use '-->'.`;
+      return `Empty comment abruptly closed by '${input.slice(error.offset - 4, error.offset) === "<!--" ? ">" : "->"}', use '-->'.`;
     case "abrupt-doctype-public-identifier":
-      return `DOCTYPE public identifier missing closing ${input.lastIndexOf('"', error.offset) > input.lastIndexOf("'", error.offset) ? 'quotation mark (")' : "apostrophe (')"}.`;
+      return `DOCTYPE public identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
     case "abrupt-doctype-system-identifier":
-      return `DOCTYPE system identifier missing closing ${input.lastIndexOf('"', error.offset) > input.lastIndexOf("'", error.offset) ? 'quotation mark (")' : "apostrophe (')"}.`;
+      return `DOCTYPE system identifier missing closing ${/(?:PUBLIC|SYSTEM)\s*(["'])[^]*$/i.exec(input.slice(0, error.offset))?.[1] === '"' ? 'quotation mark (")' : "apostrophe (')"}.`;
     case "absence-of-digits-in-numeric-character-reference":
       return `Numeric character reference '${originalText}' does not contain any ${digits?.[1] ? "hexadecimal " : ""}digits.`;
     case "cdata-in-html-content":
@@ -322,6 +325,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     this.errors.push({
       code: tokenizerError ? err.code : "generic-parser",
       offset: err.startOffset,
+      end: err.startOffset,
       line: err.startLine,
       column: err.startCol,
       parser: tokenizerError
@@ -332,7 +336,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
             tagStack: this.openElements.items
               .slice(0, this.openElements.stackTop + 1)
               .map((el) => defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"])),
-            initial: this.insertionMode === 0,
+            initial: this.insertionMode === InsertionMode.INITIAL,
           },
     });
   }
@@ -351,24 +355,22 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onEndTag(token: Token.TagToken): void {
-    const inBody = this.insertionMode === IN_BODY;
+    const insertionMode = this.insertionMode;
     const stackTop = this.openElements.stackTop;
     const current = this.openElements.current;
     const errCount = this.errCount;
     super.onEndTag(token);
     if (
-      inBody &&
-      this.insertionMode === IN_BODY &&
       this.errCount === errCount &&
-      this.openElements.stackTop === stackTop &&
-      this.openElements.current === current
+      (token.tagName === "br" ||
+        (this.insertionMode === insertionMode &&
+          this.openElements.stackTop === stackTop &&
+          this.openElements.current === current))
     ) {
       this._err(token, "end-tag-without-matching-open-element" as ErrorCodes);
     }
   }
 }
-
-const IN_BODY = 6;
 
 /**
  * @internal
@@ -400,6 +402,15 @@ function addErrors(
   if (errors.length > 0) {
     const rerrors: SyntaxError[] = [];
     for (const err of errors) {
+      if (/character-reference/.test(err.code)) {
+        err.offset = input.lastIndexOf("&", err.end);
+      }
+      const lineStart = input.lastIndexOf("\n", err.offset - 1) + 1;
+      err.column = 1;
+      for (let i = lineStart; i < err.offset; i++) {
+        if (input[i] === "\t") err.column = (Math.trunc(err.column / 8) + 1) * 8;
+        else err.column++;
+      }
       const errStr = caretDiagnosticToString(err, input);
       rerrors.push(
         Object.assign(new SyntaxError(errStr), {
