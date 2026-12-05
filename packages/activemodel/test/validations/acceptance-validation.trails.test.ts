@@ -27,6 +27,23 @@ describe("AcceptanceValidationTest (trails-only)", () => {
     expect(await new Terms({ terms: "no" }).isValid()).toBe(false);
   });
 
+  it("an attribute declared after validates_acceptance_of reads through the generated reader", () => {
+    class Agreement extends Model {
+      declare static attribute: AttributesClassHalf["attribute"];
+
+      static {
+        include(this, Attributes);
+        this.validatesAcceptanceOf("terms");
+        this.attribute("terms", "boolean");
+      }
+    }
+    interface Agreement extends Attributes {}
+
+    const agreement = new Agreement({ terms: "1" }) as Agreement & { terms: unknown };
+    expect(agreement.terms).toBe(true);
+    expect(agreement.attribute("terms")).toBe(true);
+  });
+
   it("setup! auto-defines attribute when not explicitly declared", async () => {
     class Agreement extends Model {
       declare static attribute: AttributesClassHalf["attribute"];

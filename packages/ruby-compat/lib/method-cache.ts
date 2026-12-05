@@ -150,6 +150,27 @@ export function rbSeatSuper(
 export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
 
 const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
+const writeThroughCopies = new WeakMap<object, object>();
+const includeOrder = new WeakMap<object, Map<object, number>>();
+let includeSerial = 0;
+
+function includedNearer(proto: object, copy: PropertyDescriptor, mod: object): boolean {
+  const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
+  const order = includeOrder.get(proto);
+  return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
+}
+
+/**
+ * Whether every method half of `own` is a copy a {@link reopenable} module
+ * wrote through to an includer, so it is the module's method and not the
+ * includer's own (`rb_include_module`, `vendor/ruby/v3.3.11/class.c:1179`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
+  const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
+  return halves.length > 0 && halves.every((fn) => writeThroughCopies.has(fn as object));
+}
 const prependers = new WeakMap<object, WeakSet<object>>();
 
 /**
@@ -176,6 +197,9 @@ export function _recordReopenableIncluder(mod: object, proto: object, isPrepend 
     if (!protos) prependers.set(mod, (protos = new WeakSet()));
     protos.add(proto);
   }
+  let order = includeOrder.get(proto);
+  if (!order) includeOrder.set(proto, (order = new Map()));
+  order.set(mod, ++includeSerial);
   let includers = reopenableIncluders.get(mod);
   if (!includers) reopenableIncluders.set(mod, (includers = new Set()));
   includers.add(new WeakRef(proto));
@@ -228,7 +252,10 @@ export function _reopenableIncluders(mod: object): object[] {
  * the module's method table (`rb_include_module`,
  * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
  * other than the module's previous copy: a class's own method outranks the
- * module's. On a class that prepended `mod`, `mid` outranks the class's own,
+ * module's (a method another reopenable module wrote through counts as
+ * the class's own only when that module was included later, and so sits
+ * nearer in the ancestry), which is seated as that method's `super` ({@link rbCallSuper}), and an own
+ * `name` setter is the includer's own `name=`. On a class that prepended `mod`, `mid` outranks the class's own,
  * whose method its `super` reaches, as a prepended module sits before the
  * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
  *
@@ -299,16 +326,55 @@ export function rbModDefineMethod(
       Object.defineProperties(proto, seats);
       continue;
     }
+    if (mid.endsWith("=")) {
+      const reader = mid.slice(0, -1);
+      const ownSet = Object.getOwnPropertyDescriptor(proto, reader)?.set;
+      if (
+        typeof ownSet === "function" &&
+        ownSet !== Object.getOwnPropertyDescriptor(table, reader)?.set &&
+        (!writeThroughCopies.has(ownSet) || includedNearer(proto, { set: ownSet }, mod))
+      ) {
+        continue;
+      }
+    }
     if (
       own &&
+      (!isWriteThroughCopy(own) || includedNearer(proto, own, mod)) &&
       (previous === undefined ||
         own.value !== previous.value ||
         own.get !== previous.get ||
         own.set !== previous.set)
     ) {
+      const below: PropertyDescriptorMap = {};
+      for (const half of ["value", "get", "set"] as const) {
+        const ownHalf = own[half] as unknown;
+        const fn = descriptor[half] as unknown;
+        if (typeof ownHalf !== "function" || typeof fn !== "function" || ownHalf === fn) continue;
+        const entry = superSlotFor(ownHalf as (...args: never[]) => unknown, mid);
+        const seated = Object.getOwnPropertyDescriptor(proto, entry.slot)?.value as unknown;
+        if (seated !== undefined && seated !== previous?.[half]) continue;
+        below[entry.slot] = { value: fn, configurable: true };
+        if (seated === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      }
+      Object.defineProperties(proto, below);
       continue;
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+    for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
+      const kept = own?.[half] as unknown;
+      if (typeof kept === "function" && includedNearer(proto, { [half]: kept }, mod)) {
+        (seats[mid] as Record<string, unknown>)[half] = kept;
+      }
+    }
+    for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
+      if (typeof fn === "function") writeThroughCopies.set(fn as object, mod);
+    }
+    if (mid.endsWith("=") && typeof descriptor.value === "function") {
+      const reader = Object.getOwnPropertyDescriptor(proto, mid.slice(0, -1));
+      if (reader?.set !== undefined && writeThroughCopies.has(reader.set)) {
+        seats[mid.slice(0, -1)] = { ...reader, set: descriptor.value as (v: unknown) => void };
+      }
+    }
     const above = Object.getPrototypeOf(proto) as object;
     rbSeatSuper(above, mid, method, seats);
     rbSeatSuper(above, mid, descriptor.get, seats, "get");
