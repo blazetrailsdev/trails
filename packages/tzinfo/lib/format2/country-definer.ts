@@ -63,3 +63,6 @@ export class CountryDefiner {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CountryDefiner, null, "TZInfo::Format2::CountryDefiner"]]);

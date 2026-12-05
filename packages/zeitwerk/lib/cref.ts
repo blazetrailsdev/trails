@@ -66,3 +66,6 @@ export class Cref {
 
 Cref.prototype.toString = Cref.prototype.path;
 include(Cref, RealModName);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Cref, null, "Zeitwerk::Cref"]]);

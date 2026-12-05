@@ -23,3 +23,6 @@ export class Inflector {
     return (this._overrides ??= Object.create(null) as Record<string, string>);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Inflector, null, "Zeitwerk::Inflector"]]);

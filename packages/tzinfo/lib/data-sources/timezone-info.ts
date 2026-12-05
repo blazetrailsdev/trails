@@ -24,3 +24,6 @@ export class TimezoneInfo {
     throw new NotImplementedError(`Subclasses must override ${methodName}`);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneInfo, null, "TZInfo::DataSources::TimezoneInfo"]]);

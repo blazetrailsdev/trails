@@ -63,3 +63,6 @@ export class Errors {
 /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Errors, Enumerable);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Errors, null, "Warden::Proxy::Errors"]]);

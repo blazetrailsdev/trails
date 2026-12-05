@@ -55,3 +55,6 @@ export class TimezoneOffset {
     return `#<${rbModName(this.constructor)}: @base_utc_offset=${this.baseUtcOffset}, @std_offset=${this.stdOffset}, @abbreviation=${this.abbreviation}>`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneOffset, null, "TZInfo::TimezoneOffset"]]);

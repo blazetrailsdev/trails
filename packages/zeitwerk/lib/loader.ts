@@ -709,3 +709,6 @@ include(Loader, Helpers);
 include(Loader, Config);
 include(Loader, EagerLoad);
 Registry.Loader = Loader;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Loader, null, "Zeitwerk::Loader"]]);

@@ -19,3 +19,6 @@ export class LinkedTimezoneInfo extends TimezoneInfo {
     return new LinkedTimezone(this);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LinkedTimezoneInfo, null, "TZInfo::DataSources::LinkedTimezoneInfo"]]);

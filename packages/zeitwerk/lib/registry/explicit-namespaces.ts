@@ -29,3 +29,6 @@ export class ExplicitNamespaces {
     this.#loaders.clear();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ExplicitNamespaces, null, "Zeitwerk::Registry::ExplicitNamespaces"]]);

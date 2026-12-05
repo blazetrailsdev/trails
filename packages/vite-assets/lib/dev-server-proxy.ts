@@ -109,3 +109,6 @@ export class DevServerProxy extends Proxy {
         : `/${this.config().publicOutputDir}/`);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DevServerProxy, null, "ViteAssets::DevServerProxy"]]);

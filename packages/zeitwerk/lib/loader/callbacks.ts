@@ -85,3 +85,6 @@ const self = Callbacks as typeof Callbacks & Extended<typeof Internal>;
 self.internal("onFileAutoloaded");
 self.internal("onDirAutoloaded");
 self.internal("onNamespaceLoaded");
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Callbacks, null, "Zeitwerk::Loader::Callbacks"]]);

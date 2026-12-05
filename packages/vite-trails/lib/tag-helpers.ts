@@ -178,3 +178,6 @@ export const TagHelpers = {
 };
 
 ViteTrails.TagHelpers = TagHelpers;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TagHelpers, null, "ViteTrails::TagHelpers"]]);

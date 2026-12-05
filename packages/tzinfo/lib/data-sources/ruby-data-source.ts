@@ -155,3 +155,9 @@ export class RubyDataSource extends DataSource {
     return `tzdb v${Data.Version.TZDATA}${constDefined(Data, "VERSION") ? `, tzinfo-data v${Data.VERSION}` : ""}`;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => RubyDataSource, null, "TZInfo::DataSources::RubyDataSource"],
+  [() => TZInfoDataNotFound, null, "TZInfo::DataSources::TZInfoDataNotFound"],
+]);

@@ -6,7 +6,6 @@ export { Common, Mixins } from "./mixins/common.js";
 export { Strategies } from "./strategies.js";
 export { Base as StrategiesBase } from "./strategies/base.js";
 export { SessionSerializer } from "./session-serializer.js";
-import "./constants.generated.js";
 export { NotAuthenticated, testModeBang } from "./warden.js";
 export { WardenHelpers } from "./test/warden-helpers.js";
 export { Helpers } from "./test/helpers.js";

@@ -298,3 +298,6 @@ for (const option of [...Config.CONFIGURABLE_WITH_ENV, ...Config.NOT_CONFIGURABL
   });
   rbClearMethodCache();
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Config, null, "ViteAssets::Config"]]);

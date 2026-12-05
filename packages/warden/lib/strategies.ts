@@ -52,3 +52,6 @@ export class Strategies {
 }
 
 Warden.Strategies = Strategies;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Strategies, null, "Warden::Strategies"]]);
