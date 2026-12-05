@@ -68,8 +68,8 @@ export namespace ActiveSupportJSON {
 
   export const load = decode;
 
-  export function parseError(): typeof SyntaxError {
-    return SyntaxError;
+  export function parseError(): typeof RbJSON.ParserError {
+    return RbJSON.ParserError;
   }
 }
 

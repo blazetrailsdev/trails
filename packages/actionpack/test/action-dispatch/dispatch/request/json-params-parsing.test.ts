@@ -1,6 +1,7 @@
 import { describe, it, afterEach, beforeEach, vi } from "vitest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { JSON } from "@blazetrails/ruby-compat/json";
 import { stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "@blazetrails/activesupport";
@@ -111,7 +112,7 @@ describe("JsonParamsParsingTest", () => {
             },
           }),
         );
-        assertEqual(SyntaxError, (exception.cause as Error).constructor);
+        assertEqual(JSON.ParserError, (exception.cause as Error).constructor);
         assertEqual("Error occurred while parsing request parameters", exception.message);
       } finally {
         suppress.mockRestore();

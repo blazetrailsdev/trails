@@ -16,11 +16,11 @@ describe("JSON.parse", () => {
   });
 
   it("raises SyntaxError for a malformed source", () => {
-    expect(() => JSON.parse("not json")).toThrow(SyntaxError);
+    expect(() => JSON.parse("not json")).toThrow(JSON.ParserError);
   });
 
   it("raises SyntaxError for a byte source that is not valid UTF-8", () => {
-    expect(() => JSON.parse(Uint8Array.of(0x22, 0xff, 0x22))).toThrow(SyntaxError);
+    expect(() => JSON.parse(Uint8Array.of(0x22, 0xff, 0x22))).toThrow(JSON.ParserError);
   });
 });
 
@@ -62,16 +62,16 @@ describe("JSON.parse comments", () => {
   it("reads a comment as whitespace, so it cannot join two tokens", async () => {
     const { JSON: RbJSON } = await import("../lib/json.js");
     expect(RbJSON.parse("[1, /* x */ 2] // y\n")).toEqual([1, 2]);
-    expect(() => RbJSON.parse("[1/*x*/2]")).toThrow(SyntaxError);
-    expect(() => RbJSON.parse("1/*")).toThrow(SyntaxError);
+    expect(() => RbJSON.parse("[1/*x*/2]")).toThrow(RbJSON.ParserError);
+    expect(() => RbJSON.parse("1/*")).toThrow(RbJSON.ParserError);
   });
 
   it("raises SyntaxError for a block comment left open", () => {
-    expect(() => JSON.parse("[1 /* x ]")).toThrow(SyntaxError);
+    expect(() => JSON.parse("[1 /* x ]")).toThrow(JSON.ParserError);
   });
 
   it("raises SyntaxError for a line comment with no closing newline", () => {
-    expect(() => JSON.parse("1 // x")).toThrow(SyntaxError);
+    expect(() => JSON.parse("1 // x")).toThrow(JSON.ParserError);
   });
 
   it("takes quirksMode without parsing an object into a Hash", () => {

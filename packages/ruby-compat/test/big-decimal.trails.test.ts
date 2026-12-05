@@ -325,8 +325,8 @@ describe("BigDecimal", () => {
     expect(new BigDecimal(0.9999, 2).toString("F")).toBe("1.0");
     expect(new BigDecimal(-9.999, 3).toString("F")).toBe("-10.0");
     expect(new BigDecimal(99999, 3).toString("F")).toBe("100000.0");
-    expect(new BigDecimal("1.005").round(2).toString("F")).toBe("1.01");
-    expect(new BigDecimal("-1.005").round(2).toString("F")).toBe("-1.01");
+    expect((new BigDecimal("1.005").round(2) as BigDecimal).toString("F")).toBe("1.01");
+    expect((new BigDecimal("-1.005").round(2) as BigDecimal).toString("F")).toBe("-1.01");
   });
 
   it("BigDecimal(rational, ndigits) expands the fraction exactly", () => {
@@ -385,8 +385,8 @@ describe("BigDecimalTrails", () => {
   });
 
   it("round is identity, zero? and negative? follow MRI", () => {
-    expect(BigDecimal.INFINITY.round(2).toString("F")).toBe("Infinity");
-    expect(BigDecimal.NAN.round(2).isNan()).toBe(true);
+    expect((BigDecimal.INFINITY.round(2) as BigDecimal).toString("F")).toBe("Infinity");
+    expect((BigDecimal.NAN.round(2) as BigDecimal).isNan()).toBe(true);
     expect(BigDecimal.INFINITY.isZero()).toBe(false);
     expect(BigDecimal.NAN.isZero()).toBe(false);
     expect(BigDecimal.INFINITY.isNegative()).toBe(false);
@@ -427,7 +427,7 @@ describe("BigDecimalTrails", () => {
     expect(bigger.compare(big)).toBe(1);
     expect(big.compare(new BigDecimal("1e10000000"))).toBe(0);
     expect(new BigDecimal("-1e10000000").compare(big)).toBe(-1);
-    expect(big.round(0).compare(big)).toBe(0);
+    expect((big.round(1) as BigDecimal).compare(big)).toBe(0);
   });
 
   it("carries a Rational's exponent without expanding the digits", () => {
