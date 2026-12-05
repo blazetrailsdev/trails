@@ -59,10 +59,8 @@ async function run(name, args) {
     }
     return 0;
   }
-  const file = path.join(LIB, command.module);
-  const mod = await import(pathToFileURL(file).href);
+  const mod = await import(pathToFileURL(path.join(LIB, command.module)).href);
   const argv = [...(command.args ?? []), ...args];
-  process.argv = [process.argv[0], file, ...argv];
   const result = await mod.main(argv);
   if (typeof result === "string") console.log(result);
   return typeof result === "number" ? result : (process.exitCode ?? 0);
