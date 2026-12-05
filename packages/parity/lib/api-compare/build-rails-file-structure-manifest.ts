@@ -459,8 +459,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // the manifest is written, so the emitted order is still correct/usable and the
   // failure is purely the signal.
   // A package with no `packageDirs` row is never walked, so its entries cannot
-  // resolve and are unvisited rather than dead. The table is this checkout's,
-  // so another config's extract cannot judge it.
+  // resolve and are unvisited rather than dead.
   if (loaded !== MANIFEST_ROOT) return 0;
   const unwalkedFqns = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
