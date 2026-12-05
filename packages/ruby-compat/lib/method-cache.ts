@@ -395,9 +395,25 @@ export function rbModDefineMethod(
       }
     }
     const above = Object.getPrototypeOf(proto) as object;
-    rbSeatSuper(above, mid, method, seats);
-    rbSeatSuper(above, mid, descriptor.get, seats, "get");
-    rbSeatSuper(above, mid, descriptor.set, seats, "set");
+    for (const half of ["value", "get", "set"] as const) {
+      const fn = descriptor[half] as unknown;
+      const displaced = own?.[half] as unknown;
+      if (
+        typeof fn === "function" &&
+        typeof displaced === "function" &&
+        displaced !== fn &&
+        displaced !== previous?.[half] &&
+        writeThroughCopies.has(displaced)
+      ) {
+        const entry = superSlotFor(fn as (...args: never[]) => unknown, mid);
+        if (!Object.hasOwn(seats, entry.slot)) {
+          seats[entry.slot] = { value: displaced, configurable: true };
+          entry.seats = (entry.seats ?? 0) + 1;
+        }
+      } else {
+        rbSeatSuper(above, mid, fn, seats, half);
+      }
+    }
     Object.defineProperties(proto, seats);
   }
   rbClearMethodCache();

@@ -6,7 +6,6 @@ import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { type Hash, hashAref, keys as hashKeys } from "@blazetrails/ruby-compat/hash";
 import {
   rbObjIsKindOf,
-  Module,
   include,
   reopenable,
   constSet,
@@ -508,7 +507,7 @@ interface CoreHost {
   isScopeAttributes(): boolean;
   typeForAttribute(name: string): { cast(value: unknown): unknown };
   ensureSchemaLoaded(): Promise<void>;
-  generatedAttributeMethods(): Module;
+  generatedAttributeMethods(): object;
   attributeAliases?: Record<string, string>;
   where(...args: unknown[]): Relation<Base>;
 }

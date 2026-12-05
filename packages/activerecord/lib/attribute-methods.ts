@@ -1,4 +1,5 @@
-import { CodeGenerator, include, indexWith, Module } from "@blazetrails/activesupport";
+import { CodeGenerator, include, indexWith } from "@blazetrails/activesupport";
+import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { AttributeMethods as AMAttributeMethods, Model } from "@blazetrails/activemodel";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
 import type { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
@@ -6,6 +7,7 @@ import { type Hash, hasKey, keys as hashKeys } from "@blazetrails/ruby-compat/ha
 import {
   constSet,
   rbModInstanceMethod,
+  reopenable,
   type UnboundMethod,
 } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
@@ -173,12 +175,20 @@ export function accessedFields(this: AttributeRecord): string[] {
   return this._attributes.accessed();
 }
 
-export class GeneratedAttributeMethods extends Module {
+/** @noRailsEquivalent PERMANENT */
+export class GeneratedAttributeMethods {
+  [method: string]: unknown;
+
   static LOCK = {
     synchronize<T>(block: () => T): T {
       return block();
     },
   };
+
+  constructor() {
+    Object.defineProperty(this, reopenable, { value: true });
+    markModuleObject(this);
+  }
 }
 
 export interface AttributeMethodsHost {
@@ -205,7 +215,7 @@ export interface AttributeMethodsHost {
   /** @internal */
   attributeMethodPatternsCache(): InstanceType<typeof Concurrent.Map<string, unknown>>;
   /** @internal */
-  generatedAttributeMethods(): Module;
+  generatedAttributeMethods(): GeneratedAttributeMethods;
   defineAttributeMethodPattern(
     pattern: AttributeMethodPattern,
     attrName: string,
@@ -270,7 +280,7 @@ export function initializeGeneratedModules(this: AttributeMethodsHost): void {
 }
 
 /** @internal */
-export function generatedAttributeMethods(this: AttributeMethodsHost): Module {
+export function generatedAttributeMethods(this: AttributeMethodsHost): GeneratedAttributeMethods {
   if (!Object.hasOwn(this, "_generatedAttributeMethods")) {
     initializeGeneratedModules.call(this);
   }
@@ -395,7 +405,7 @@ export function undefineAttributeMethods(this: AttributeMethodsHost): void {
 }
 
 function isOwnedByGeneratedAttributeMethods(klass: any, name: string): boolean {
-  return instanceMethodOwner(klass, name) instanceof Module;
+  return instanceMethodOwner(klass, name) instanceof GeneratedAttributeMethods;
 }
 
 function instanceMethodOwner(klass: any, name: string): unknown {
@@ -403,12 +413,14 @@ function instanceMethodOwner(klass: any, name: string): unknown {
     const descriptor = Object.getOwnPropertyDescriptor(proto, name);
     if (!descriptor) continue;
     if ("value" in descriptor && descriptor.value === undefined) return undefined;
-    if (Object.hasOwn(proto, "constructor")) return proto;
     for (let c = klass; typeof c === "function"; c = Object.getPrototypeOf(c)) {
       const mod = Object.hasOwn(c, "_generatedAttributeMethods")
         ? c._generatedAttributeMethods
         : undefined;
-      const entry = mod instanceof Module ? mod.instanceMethod(name) : undefined;
+      const entry =
+        mod instanceof GeneratedAttributeMethods
+          ? Object.getOwnPropertyDescriptor(mod, name)
+          : undefined;
       if (entry && (entry.get ?? entry.value) === (descriptor.get ?? descriptor.value)) return mod;
     }
     return proto;

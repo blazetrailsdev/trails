@@ -14,7 +14,7 @@ import {
 import { ArgumentError, RuntimeError, ValueType, defaultValue } from "@blazetrails/activemodel";
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
 import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
-import { Module, include, reopenable } from "@blazetrails/ruby-compat/include";
+import { include, rbCModule, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
   rbModDefineMethod,
@@ -338,7 +338,7 @@ export function detectEnumConflictBang(
     raiseConflictError.call(this, enumName, methodName);
   } else if (
     !klassMethod &&
-    isMethodDefinedWithin.call(this, methodName, this._enumMethodsModule(), Module)
+    isMethodDefinedWithin.call(this, methodName, this._enumMethodsModule(), rbCModule)
   ) {
     raiseConflictError.call(this, enumName, methodName, { source: "another enum" });
   }
