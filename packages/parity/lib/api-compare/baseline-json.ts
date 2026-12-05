@@ -22,7 +22,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import parityConfig from "../../../../parity.config.js";
-import { packageRegisterDir, packageRubyNamespaces } from "../config.js";
+import { packageDir, packageRegisterDir, packageRubyNamespaces } from "../config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
@@ -83,11 +83,15 @@ function packageMarkFiles(gate: string, root: string): string[] {
   );
 }
 
-/** The `<gate>-mark.json` that holds `key`: its package's, else the root `parity/` one. */
+/**
+ * The `<gate>-mark.json` that holds `key`, a package name, Ruby namespace or
+ * `packages/<dir>` name: its package's, else the root `parity/` one.
+ */
 function packageMarkFileOf(gate: string, key: string, root: string): string {
   const pkg =
     parityConfig.packages.find((p) => p.name === key) ??
-    parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+    parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key)) ??
+    parityConfig.packages.find((p) => packageDir(p) === `packages/${key}`);
   return path.join(
     root,
     pkg === undefined ? "parity" : packageRegisterDir(pkg),

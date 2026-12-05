@@ -8,33 +8,31 @@
 // excuse a port bug: a converged assertion that fails is parked and filed under
 // RFC 0155, not receipted here. Every row names the Rails `file:line` it covers.
 
-import { actioncontroller } from "./assertion-receipts/actioncontroller.js";
-import { actiondispatch } from "./assertion-receipts/actiondispatch.js";
-import { actionview } from "./assertion-receipts/actionview.js";
-import { autolink } from "./assertion-receipts/autolink.js";
-import { didYouMean } from "./assertion-receipts/did-you-mean.js";
-import { erubi } from "./assertion-receipts/erubi.js";
-import { activejob } from "./assertion-receipts/activejob.js";
-import { activemodel } from "./assertion-receipts/activemodel.js";
-import { activerecord } from "./assertion-receipts/activerecord.js";
-import { activestorage } from "./assertion-receipts/activestorage.js";
-import { activesupport } from "./assertion-receipts/activesupport.js";
-import { imageProcessing } from "./assertion-receipts/image-processing.js";
-import { jbuilder } from "./assertion-receipts/jbuilder.js";
-import { loofah } from "./assertion-receipts/loofah.js";
-import { mail } from "./assertion-receipts/mail.js";
-import { msgpack } from "./assertion-receipts/msgpack.js";
-import { rack } from "./assertion-receipts/rack.js";
-import { railsDomTesting } from "./assertion-receipts/rails-dom-testing.js";
-import { rake } from "./assertion-receipts/rake.js";
-import { rubyCompat } from "./assertion-receipts/ruby-compat.js";
-import { solidCache } from "./assertion-receipts/solid-cache.js";
-import { solidQueue } from "./assertion-receipts/solid-queue.js";
-import { sqlite3 } from "./assertion-receipts/sqlite3.js";
-import { trailties } from "./assertion-receipts/trailties.js";
-import { turboRails } from "./assertion-receipts/turbo-rails.js";
-import { tzinfo } from "./assertion-receipts/tzinfo.js";
-import { viteTrails } from "./assertion-receipts/vite-trails.js";
+import { actioncontroller, actiondispatch } from "../../../actionpack/parity/assertion-receipts.js";
+import { actionview, railsDomTesting } from "../../../actionview/parity/assertion-receipts.js";
+import { autolink } from "../../../autolink/parity/assertion-receipts.js";
+import { didYouMean } from "../../../did-you-mean/parity/assertion-receipts.js";
+import { erubi } from "../../../tse-compiler/parity/assertion-receipts.js";
+import { activejob } from "../../../activejob/parity/assertion-receipts.js";
+import { activemodel } from "../../../activemodel/parity/assertion-receipts.js";
+import { activerecord } from "../../../activerecord/parity/assertion-receipts.js";
+import { activestorage } from "../../../activestorage/parity/assertion-receipts.js";
+import { activesupport } from "../../../activesupport/parity/assertion-receipts.js";
+import { imageProcessing } from "../../../image-processing/parity/assertion-receipts.js";
+import { jbuilder } from "../../../jbuilder/parity/assertion-receipts.js";
+import { loofah } from "../../../html-sanitizer/parity/assertion-receipts.js";
+import { mail } from "../../../mail/parity/assertion-receipts.js";
+import { msgpack } from "../../../msgpack/parity/assertion-receipts.js";
+import { rack } from "../../../rack/parity/assertion-receipts.js";
+import { rake } from "../../../rake/parity/assertion-receipts.js";
+import { rubyCompat } from "../../../ruby-compat/parity/assertion-receipts.js";
+import { solidCache } from "../../../solid-cache/parity/assertion-receipts.js";
+import { solidQueue } from "../../../solid-queue/parity/assertion-receipts.js";
+import { sqlite3 } from "../../../sqlite3/parity/assertion-receipts.js";
+import { trailties } from "../../../trailties/parity/assertion-receipts.js";
+import { turboRails } from "../../../turbo/parity/assertion-receipts.js";
+import { tzinfo } from "../../../tzinfo/parity/assertion-receipts.js";
+import { viteTrails } from "../../../vite-trails/parity/assertion-receipts.js";
 
 /** One Rails assertion the port cannot make. */
 export interface AssertionReceipt {
@@ -57,7 +55,7 @@ export interface AssertionReceipt {
   reason: string;
 }
 
-/** One record per file in `assertion-receipts/`, keyed by the file's package. */
+/** One record per Rails package, from `packages/<pkg>/parity/assertion-receipts.ts`, keyed by that Rails package. */
 export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, AssertionReceipt[]>> = {
   actioncontroller,
   actiondispatch,
@@ -90,7 +88,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
 
 /**
  * Keyed by `<package>:<rails file> › <ancestors joined by " › "> › <test>`. Rows
- * live in `assertion-receipts/<package>.ts`, sorted by key.
+ * live in `packages/<pkg>/parity/assertion-receipts.ts`, sorted by key.
  */
 export const ASSERTION_RECEIPTS: Record<string, AssertionReceipt[]> = Object.assign(
   {},

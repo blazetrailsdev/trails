@@ -92,7 +92,7 @@ describe("UNPORTED_FILES per-test entries do not name a ported test", () => {
               offenders.push(
                 `"${e.testFile}"${e.className ? ` (class ${e.className})` : ""} excludes ` +
                   `"${tc.description}", which ${tsPath}:${tc.line} defines as a live test.\n` +
-                  "  Retire the entry (and its unported-files/baseline.json row) if the " +
+                  "  Retire the entry (and its parity/unported-files-baseline.json row) if the " +
                   "test really is ported, scope it with `className`, or record a " +
                   "`liveTsCounterpart` receipt saying why the TS test of that name is " +
                   "not the Rails test.",
