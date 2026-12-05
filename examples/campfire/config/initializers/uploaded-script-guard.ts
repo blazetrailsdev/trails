@@ -1,6 +1,7 @@
 import { ActiveStorage } from "@blazetrails/activestorage";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { constSet, rbProcCall, TopLevel } from "@blazetrails/ruby-compat";
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { Trails } from "@blazetrails/trailties";
 
 export class UploadedScriptGuard {
@@ -16,14 +17,14 @@ export class UploadedScriptGuard {
   async call(env: RackEnv): Promise<RackResponse> {
     const [status, headers, body] = (await rbProcCall(this.app, env)) as RackResponse;
 
-    const type = headers["content-type"] as string | undefined;
+    const type = hashAref(headers, "content-type") as string | null;
     if (
       ["GET", "HEAD"].includes(env["REQUEST_METHOD"] as string) &&
       (env["PATH_INFO"] as string).startsWith(`${ActiveStorage.routesPrefix}/`) &&
       type != null
     ) {
       if (!UploadedScriptGuard.SERVABLE.test(type.split(";")[0].trim().toLowerCase())) {
-        headers["content-type"] = ActiveStorage.binaryContentType;
+        hashAset(headers, "content-type", ActiveStorage.binaryContentType);
       }
     }
 
