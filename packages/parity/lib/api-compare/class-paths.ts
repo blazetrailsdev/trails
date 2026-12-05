@@ -56,6 +56,16 @@ const SKIPPED = new Set(["activerecord-test-support"]);
  */
 const SEATED_PACKAGES = new Set(["activesupport"]);
 /**
+ * A zero-import module (§ "Call-time constant resolution") in a seated
+ * package: it can take no seat block, so the barrel table keeps its rows.
+ */
+const ZERO_IMPORT_MODULES: Record<string, string[]> = {
+  activesupport: ["dependencies/autoload.ts"],
+};
+/** Whether `e` is seated beside its class rather than by the barrel table. */
+const isSeatedBeside = (dir: string, e: ClassPathEntry) =>
+  SEATED_PACKAGES.has(dir) && !e.excluded && !(ZERO_IMPORT_MODULES[dir] ?? []).includes(e.file);
+/**
  * The first line of a module's generated seat block, which runs to the end of
  * the file: hand-written code never imports `defineConstants`.
  */
@@ -1299,11 +1309,7 @@ export async function main(argv: string[]): Promise<void> {
       [...tables]
         .filter(([dir]) => dir !== "ruby-compat")
         .map(async ([dir, entries]) => [
-          [
-            dir,
-            GENERATED,
-            SEATED_PACKAGES.has(dir) ? [] : entries.filter((e) => !e.excluded),
-          ] as const,
+          [dir, GENERATED, entries.filter((e) => !e.excluded && !isSeatedBeside(dir, e))] as const,
           [dir, EXCLUDED_GENERATED, entries.filter((e) => e.excluded && !e.table)] as const,
           ...[
             ...new Set([
@@ -1347,7 +1353,7 @@ export async function main(argv: string[]): Promise<void> {
     if (!SEATED_PACKAGES.has(dir)) continue;
     await writeSeatBlocks(
       path.join(ROOT_DIR, "packages", dir, "lib"),
-      entries.filter((e) => !e.excluded),
+      entries.filter((e) => isSeatedBeside(dir, e)),
       check,
       stale,
     );
@@ -1397,7 +1403,7 @@ export async function main(argv: string[]): Promise<void> {
   if (check) {
     for (const [dir, entries] of tables) {
       if (SEATED_PACKAGES.has(dir)) {
-        const seated = entries.filter((e) => !e.excluded);
+        const seated = entries.filter((e) => isSeatedBeside(dir, e));
         for (const row of await checkSeatsAlone(dir, seated)) {
           console.error(`${dir}: class not seated by its own module: ${row}`);
           process.exitCode = 1;
