@@ -21,8 +21,37 @@ const PACK = [
   "a*",
   "A*",
   "Z*",
+  "Z3",
+  "a5",
+  "c*",
+  "s*",
+  "s>*",
+  "V*",
+  "i*",
+  "I<*",
+  "j*",
+  "J>*",
+  "w*",
+  "f*",
+  "F*",
+  "e*",
+  "E*",
+  "d*",
+  "D*",
+  "g*",
+  "G*",
+  "b*",
+  "B*",
+  "b5",
+  "B12",
+  "h*",
+  "h3",
 ];
-const UNPACK = ["C*", "N*", "v*", "S*", "l<*", "L>*", "q>*", "U*", "m", "m0", "u", "M", "H*", "h*"];
+const UNPACK = [
+  ...["C*", "N*", "v*", "S*", "l<*", "L>*", "q>*", "U*", "m", "m0", "u", "M", "H*", "h*"],
+  ...["c*", "s*", "s>*", "n*", "V*", "i*", "I*", "j<*", "J*", "w*", "a*", "a3", "A*", "A4"],
+  ...["Z*", "Z2", "b*", "B*", "b5", "B9", "f*", "F*", "e*", "E*", "d*", "D*", "g*", "G*"],
+];
 const OPS = [
   ...PACK.map((f) => `pack ${f}`),
   ...UNPACK.flatMap((f) => [`unpack ${f}`, `unpack1 ${f}`]),
@@ -33,16 +62,17 @@ export default defineSpec({
   name: "Array#pack / String#unpack",
   ts: (opFmt: string, ints: number[], s: string) => {
     const [op, fmt] = opFmt.split(" ");
-    if (op === "unpack") return unpack(s, fmt);
-    if (op === "unpack1") return unpack1(s, fmt);
-    return pack(/[mHhaAZMu]/.test(fmt) ? [s] : ints, fmt);
+    const float = (v: unknown) => (v != null && /[fFeEdDgG]/.test(fmt) ? new Number(v) : v);
+    if (op === "unpack") return unpack(s, fmt).map(float);
+    if (op === "unpack1") return float(unpack1(s, fmt));
+    return pack(/[mHhaAZMubB]/.test(fmt) ? [s] : ints, fmt);
   },
   rb: `->(op_fmt, ints, s) {
     op, fmt = op_fmt.split(" ")
     case op
     when "unpack" then s.unpack(fmt)
     when "unpack1" then s.unpack1(fmt)
-    else (/[mHhaAZMu]/.match?(fmt) ? [s] : ints).pack(fmt)
+    else (/[mHhaAZMubB]/.match?(fmt) ? [s] : ints).pack(fmt)
     end
   }`,
   args: [

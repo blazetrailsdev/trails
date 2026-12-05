@@ -651,6 +651,7 @@ export abstract class Store {
     return this.namespaceKey(strKey, options);
   }
 
+  /** @inventedArm replace — PERMANENT */
   protected keyMatcher(pattern: RegExp, options: StoreOptions): RegExp {
     const prefix =
       typeof options.namespace === "function"
@@ -663,7 +664,10 @@ export abstract class Store {
       } else {
         source = `.*${source.slice(0, source.length)}`;
       }
-      return new RegExp(`^${regexpEscape(prefix)}:${source}`, pattern.flags);
+      return new RegExp(
+        `^${regexpEscape(prefix).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))}:${source}`,
+        pattern.flags,
+      );
     } else {
       return pattern;
     }

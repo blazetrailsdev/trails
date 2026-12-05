@@ -16,6 +16,7 @@ export interface ParameterFilterOptions {
 export class ParameterFilter {
   static readonly FILTERED = "[FILTERED]";
 
+  /** @inventedArm replace — PERMANENT */
   static precompileFilters(filters: Filter[]): Array<FilterProc | RegExp> {
     const patterns: Array<{
       source: string;
@@ -35,7 +36,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscape(String(filter))})`,
+          source: `(?i:${regexpEscape(String(filter)).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m))})`,
           unicode: false,
           unicodeSets: false,
         });
