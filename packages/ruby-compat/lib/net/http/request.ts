@@ -350,7 +350,7 @@ export class HTTPRequest {
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/generic_request.rb:210-237`. */
-  updateUri(addr: string, port: number, ssl: boolean): void {
+  updateUri(addr: string, port: number | bigint, ssl: boolean): void {
     if (this.uri == null) return;
 
     let scheme: string;
