@@ -1630,8 +1630,8 @@ function isComparable(recv: unknown): boolean {
 }
 
 /**
- * The method tables `Module#undef_method` writes its entries into: a data
- * property holding `undefined` on one of them is `VM_METHOD_TYPE_UNDEF`
+ * The `Module` carrier links whose copied data properties holding `undefined`
+ * are each `VM_METHOD_TYPE_UNDEF`
  * (`vendor/ruby/v3.3.11/vm_method.c:1973` `rb_mod_undef_method`), where the
  * lookup stops and `send` goes to `method_missing`.
  *
@@ -1640,7 +1640,8 @@ function isComparable(recv: unknown): boolean {
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
 /**
- * A plain-object module's undef entries, one per name: `rb_undef` adds a
+ * A method table's undef entries (a plain-object module, a class prototype or
+ * an includer's prototype), one per name: `rb_undef` adds a
  * `VM_METHOD_TYPE_UNDEF` entry for `id` alone (`vendor/ruby/v3.3.11/vm_method.c:1900-1923`),
  * so an unrelated member holding `undefined` is not one.
  *
