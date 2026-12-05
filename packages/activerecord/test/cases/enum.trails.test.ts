@@ -1,6 +1,6 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbModMethodDefined, TopLevel } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, afterEach, afterAll, beforeAll, vi } from "vitest";
 import {
@@ -475,8 +475,8 @@ describe("Enum acronym method name consistency", () => {
     expect(typeof proto.isApiKey).toBe("function");
     expect(proto.isAPIKey).toBeUndefined();
     const recorded = (AcroBook as typeof Base)._enumMethodsModule();
-    expect(recorded.isMethodDefined("isApiKey")).toBe(true);
-    expect(recorded.isMethodDefined("isAPIKey")).toBe(false);
+    expect(rbModMethodDefined(recorded, "isApiKey")).toBe(true);
+    expect(rbModMethodDefined(recorded, "isAPIKey")).toBe(false);
   });
 
   it("detects a conflict on the name it actually generates for an acronym label", () => {

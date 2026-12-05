@@ -88,7 +88,7 @@ the seeded random samples, deduplicated. Pass `edges: false` to turn them off.
 | `error_message`         | same class, different message                                                                              |
 | `ts_raised`/`rb_raised` | only one side raised                                                                                       |
 | `encoding`              | same text, but one side is a binary (ASCII-8BIT) String or a `Uint8Array`                                  |
-| `int_float`             | TS returned an integer where Ruby returned an equal Float                                                  |
+| `int_float`             | TS returned an integer where Ruby returned an equal Float, alone or as an Array element                    |
 | `lossy_input`           | mismatch on an input JS cannot hold faithfully (integral Float, a Symbol, a Hash with an integer-like key) |
 | `symbol`                | same value, but a String starting with `:` inspects as a Symbol                                            |
 | `permanent`             | mismatch a spec's `permanent` receipt matches                                                              |

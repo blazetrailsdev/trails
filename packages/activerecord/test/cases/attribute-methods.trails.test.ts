@@ -1,5 +1,5 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
-import { Module, constSet } from "@blazetrails/ruby-compat/include";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, vi } from "vitest";
 import { Base, DangerousAttributeError, ReadonlyAttributeError } from "../../lib/index.js";
@@ -55,7 +55,7 @@ describe("AttributeMethodsTest (trails)", () => {
 
     expect(Object.hasOwn(Leaf, "_generatedAttributeMethods")).toBe(true);
     expect(Leaf._generatedAttributeMethods).toBeInstanceOf(GeneratedAttributeMethods);
-    expect(Leaf._generatedAttributeMethods!.inspect()).toBe("Leaf::GeneratedAttributeMethods");
+    expect(rbInspect(Leaf._generatedAttributeMethods)).toBe("Leaf::GeneratedAttributeMethods");
   });
 
   it("defineAttributeMethods cascades to the superclass", async () => {
@@ -666,9 +666,7 @@ describe("initialize_generated_modules", () => {
       }
     }
     Topic.initializeGeneratedModules();
-    expect(
-      (Topic as unknown as { _generatedAssociationMethods: unknown })._generatedAssociationMethods,
-    ).toBeInstanceOf(Module);
+    expect(Object.hasOwn(Topic, "_generatedAssociationMethods")).toBe(true);
   });
 });
 

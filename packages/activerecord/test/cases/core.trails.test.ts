@@ -761,10 +761,13 @@ describe("Base's inherited chain is deferred to own-property memo guards", () =>
     const root = await read(Topic);
     expect(ownMemos(Middle)).toEqual(memos);
     for (const memo of Object.keys(leaf) as (keyof typeof leaf)[]) {
-      expect(middle[memo]).not.toBe(leaf[memo]);
-      expect(middle[memo]).not.toBe(root[memo]);
+      expect([memo, middle[memo] === leaf[memo]]).toEqual([memo, false]);
+      expect([memo, middle[memo] === root[memo]]).toEqual([memo, false]);
     }
-    expect(await read(Leaf)).toEqual(leaf);
+    const again = await read(Leaf);
+    for (const memo of Object.keys(leaf) as (keyof typeof leaf)[]) {
+      expect([memo, again[memo] === leaf[memo]]).toEqual([memo, true]);
+    }
   });
 
   it("drops an ancestor's cached find-by statements when a subclass is registered", async () => {
