@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+OLD_REF="${OLD_REF:?set OLD_REF}"
+NEW_REF="${NEW_REF:?set NEW_REF}"
+RUN_TAG="${RUN_TAG:-${GITHUB_RUN_ID:-local-$(date +%s)-$$}}"
+INSTANCE_TYPE="${INSTANCE_TYPE:-c7i.4xlarge}"
+MARKET="${MARKET:-spot}"
+OUT="${OUT:-$(mktemp -d -t conduit-rig.XXXXXX)}"
+REPO="${REPO:-https://github.com/blazetrailsdev/trails}"
+here="$(cd "$(dirname "$0")" && pwd)"
+name="trails-bench-$RUN_TAG"
+mkdir -p "$OUT"
+tags() { echo "ResourceType=$1,Tags=[{Key=Name,Value=$name},{Key=trails-bench-run,Value=$RUN_TAG}]"; }
+
+work="$(mktemp -d -t conduit-rig-key.XXXXXX)"
+key="$work/key"
+ssh-keygen -q -t ed25519 -N '' -C "$name" -f "$key"
+started="$(date +%s)"
+teardown() {
+  bash "$here/rig-teardown.sh" "$RUN_TAG" || true
+  rm -rf "$work"
+  echo "rig ran $(( ($(date +%s) - started) / 60 )) min" >&2
+}
+trap teardown EXIT
+
+aws ec2 import-key-pair --key-name "$name" --public-key-material "fileb://$key.pub" \
+  --tag-specifications "$(tags key-pair)" >/dev/null
+cidr="$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')/32"
+sg="$(aws ec2 create-security-group --group-name "$name" --description "trails bench run $RUN_TAG" \
+  --tag-specifications "$(tags security-group)" --query GroupId --output text)"
+aws ec2 authorize-security-group-ingress --group-id "$sg" --protocol tcp --port 22 --cidr "$cidr" >/dev/null
+ami="$(aws ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+  --query Parameter.Value --output text)"
+market=()
+[ "$MARKET" != spot ] || market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
+id="$(aws ec2 run-instances --image-id "$ami" --instance-type "$INSTANCE_TYPE" --key-name "$name" \
+  --security-group-ids "$sg" "${market[@]}" --instance-initiated-shutdown-behavior terminate \
+  --metadata-options HttpTokens=required \
+  --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=40,VolumeType=gp3,DeleteOnTermination=true}' \
+  --user-data "$(sed "s|__TRAILS_REPO__|$REPO|" "$here/rig/user-data.sh")" \
+  --tag-specifications "$(tags instance)" "$(tags volume)" "$(tags spot-instances-request)" \
+  --query 'Instances[0].InstanceId' --output text)"
+aws ec2 wait instance-status-ok --instance-ids "$id"
+host="$(aws ec2 describe-instances --instance-ids "$id" \
+  --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)"
+ssh_rig() {
+  ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" \
+    -o ServerAliveInterval=30 -i "$key" "ubuntu@$host" "$@"
+}
+until ssh_rig test -f setup.done; do
+  ssh_rig 'sudo cloud-init status' | grep -q error && { ssh_rig tail -50 setup.log >&2; exit 1; }
+  sleep 30
+done
+
+status=0
+ssh_rig bash -s -- "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-4000}" "${DURATION:-3m}" \
+  "${BENCH_RELEASE:-}" <<'REMOTE' || status=$?
+set -euo pipefail
+export PATH="/opt/node/bin:$PATH"
+repo=$1
+for side in old new; do
+  ref=$([ $side = old ] && echo "$2" || echo "$3")
+  git -C ~/trails-$side fetch -q "$repo" "$ref"
+  git -C ~/trails-$side checkout -q -f FETCH_HEAD
+  app=~/trails-$side/examples/conduit
+  [ -f "$app/build.sh" ] || app=~/trails-$side/examples/twelve-dollar-server
+  bash "$app/build.sh" >/tmp/build-$side.log 2>&1
+done
+rm -rf ~/results/release
+CHALLENGE_DIR=~/tdsc OLD_DIR=~/trails-old NEW_DIR=~/trails-new OUT=~/results/release \
+  ROUNDS=$4 VUS=$5 DURATION=$6 BENCH_RELEASE=$7 bash ~/trails-new/scripts/bench/conduit/paired.sh
+REMOTE
+scp -q -r -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" -i "$key" \
+  "ubuntu@$host:results/release/." "$OUT/"
+exit "$status"
