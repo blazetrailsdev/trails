@@ -35,6 +35,7 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
       "nested",
       "flat",
       "partial",
+      "toggled",
     ]) {
       this.get(`bolts/${action}`, { to: `bolts#${action}` });
     }
@@ -375,6 +376,17 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
           type: "object",
           properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
           required: ["head_size", "drive_kind"],
+        },
+      },
+      required: ["head"],
+    });
+    expect(schema("/bolts/toggled")).toEqual({
+      type: "object",
+      properties: {
+        head: {
+          type: "object",
+          properties: { headSize: { type: "number" }, drive_kind: { type: "string" } },
+          required: ["headSize", "drive_kind"],
         },
       },
       required: ["head"],

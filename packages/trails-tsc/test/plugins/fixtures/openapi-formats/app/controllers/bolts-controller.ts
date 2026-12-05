@@ -40,4 +40,6 @@ export class BoltsController {
   flat(): void {}
 
   partial(): void {}
+
+  toggled(): void {}
 }
