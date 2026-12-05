@@ -3424,6 +3424,31 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("z");
   });
 
+  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+    const a = reopened();
+    const c = reopened();
+    const b = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, a);
+    include(Klass, c);
+    include(Klass, b);
+    rbModAttrReader(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = `a ${String(v)}`;
+    });
+    rbModDefineMethod(c, "title", {
+      get: () => "c",
+      set(this: Klass, v: unknown) {
+        this.written = `c ${String(v)}`;
+      },
+    });
+    const k = new Klass() as Klass & { title: unknown };
+    k.title = "x";
+    expect(k.written).toBe("c x");
+  });
+
   it("writes attr_reader and attr_writer through to an existing includer", () => {
     const mod = reopened();
     class Klass {}
