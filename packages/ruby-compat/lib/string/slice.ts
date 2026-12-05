@@ -58,7 +58,8 @@ export function sliceBang(
     if (start < 0) start += n;
     if (start < 0 || start > n || len < 0) return [null, string];
   } else if (typeof indx === "number") {
-    start = indx < 0 ? indx + n : indx;
+    start = num2long(indx);
+    if (start < 0) start += n;
     if (start < 0 || start >= n) return [null, string];
   } else if (typeof indx === "string" && typeof string === "string") {
     const index = string.indexOf(indx);
