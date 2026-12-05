@@ -5,7 +5,7 @@ import { presence } from "@blazetrails/activesupport";
 import { Correctable, SpellChecker } from "@blazetrails/did-you-mean";
 import { rbAryReplace } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { include, rbObjDup, type Extended } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { env, rbArgv, stdout } from "@blazetrails/ruby-compat/process-adapter";
@@ -14,7 +14,7 @@ import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { APP_PATH } from "./app-path.js";
 import type { ThorClass } from "@blazetrails/thor";
 import type { Base } from "./command/base.js";
-import { lookup, lookupBang, subclasses } from "./command/behavior.js";
+import { Behavior, type ClassMethods } from "./command/behavior.js";
 
 export const HELP_MAPPINGS: ReadonlySet<string> = new Set(["-h", "-?", "--help"]);
 export const VERSION_MAPPINGS: ReadonlySet<string> = new Set(["-v", "--version"]);
@@ -114,17 +114,17 @@ export async function findByNamespace(
   if (commandName) lookups.push(`${namespace}:${commandName.replaceAll("_", "-")}`);
   lookups.push(...lookups.map((lookup) => `trails:${lookup}`));
 
-  await lookup(lookups);
+  await Command.lookup(lookups);
 
-  const namespaces = new Map(subclasses().map((klass) => [klass.namespace(), klass]));
+  const namespaces = new Map(Command.subclasses().map((klass) => [klass.namespace(), klass]));
   const first = lookups.find((lookup) => namespaces.has(lookup));
   return first === undefined ? undefined : namespaces.get(first);
 }
 
 export async function printingCommands(): Promise<[string, string | null][]> {
-  await lookupBang();
+  await Command.lookupBang();
   const commands = await Promise.all(
-    subclasses()
+    Command.subclasses()
       .filter((klass) => !hiddenCommands().includes(klass))
       .map((klass) => klass.printingCommands()),
   );
@@ -167,8 +167,6 @@ async function invokeRake(
   await (await findByNamespace("rake"))!.perform(task, args, config);
 }
 
-Trails.Command = { invoke };
-
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -190,3 +188,23 @@ export function lookupPaths(): string[] {
 export function fileLookupPaths(): string[] {
   return (_fileLookupPaths ??= [`{${lookupPaths().join(",")}}`, "**", `*${EXTENSION}`]);
 }
+
+const commandMethods = {
+  hiddenCommands,
+  environment,
+  root,
+  applicationRoot,
+  invoke,
+  findByNamespace,
+  printingCommands,
+  commandType,
+  lookupPaths,
+  fileLookupPaths,
+};
+
+export const Command = commandMethods as typeof commandMethods &
+  Omit<Extended<typeof ClassMethods>, "subclasses"> & { subclasses(): (typeof Base)[] };
+
+include(Command, Behavior);
+
+Trails.Command = Command;

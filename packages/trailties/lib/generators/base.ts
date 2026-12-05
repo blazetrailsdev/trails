@@ -11,7 +11,7 @@ import {
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
-import { include, constDefined } from "@blazetrails/ruby-compat/include";
+import { include, constDefined, inherited } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
@@ -215,6 +215,13 @@ export abstract class Base extends (Group as unknown as (abstract new (
       }
     }
     return klass._desc;
+  }
+
+  /** @missingRailsCall sourceRoot — PERMANENT */
+  static [inherited](base: GeneratorClass): void {
+    if (base.name && !base.name.endsWith("Base")) {
+      Generators.subclasses().push(base);
+    }
   }
 
   static hideBang(): void {

@@ -20,7 +20,6 @@ import { Application } from "../lib/application.js";
 import { Generators } from "../lib/generators.js";
 import { Trails } from "../lib/trails.js";
 import "../lib/trailties/active-record.js";
-import { noColorBang } from "../lib/command/behavior.js";
 
 let ModelGenerator: typeof import("../lib/generators/trails/model/model-generator.js").ModelGenerator;
 
@@ -253,7 +252,7 @@ describe("GeneratorsTest", () => {
 
   it("no color sets proper shell", () => {
     try {
-      noColorBang();
+      Generators.noColorBang();
       expect(ThorBase.shell).toBe(Basic);
     } finally {
       ThorBase.shell = Color;
