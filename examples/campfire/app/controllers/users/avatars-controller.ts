@@ -20,12 +20,14 @@ export class AvatarsController extends ApplicationController {
   async show(): Promise<void> {
     this.user = await User.fromAvatarToken(this.params.get("user_id") as string);
 
-    if (await this.isStale({ etag: this.user })) {
+    if (await this.isStale(undefined, { etag: this.user })) {
       this.expiresIn(minutes(30), { public: true, staleWhileRevalidate: weeks(1) });
 
-      const avatarVariant = (await this.user.avatarVariant()) as { key: string } | null;
+      const avatarVariant = (await this.user.avatarVariant()) as {
+        key: string | Promise<string>;
+      } | null;
       if (avatarVariant != null) {
-        await this.sendWebpBlobFile(avatarVariant.key);
+        await this.sendWebpBlobFile(await avatarVariant.key);
       } else if (this.user.isBot()) {
         await this.renderDefaultBot();
       } else {
@@ -54,6 +56,6 @@ export class AvatarsController extends ApplicationController {
   }
 
   private async renderInitials(): Promise<void> {
-    await this.render({ formats: "svg" });
+    await this.render({ formats: ":svg" });
   }
 }

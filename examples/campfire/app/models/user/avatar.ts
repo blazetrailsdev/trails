@@ -26,6 +26,9 @@ export const Avatar = defineModule({
 
   async avatarVariant(this: User): Promise<unknown> {
     await this.avatar.load();
+    await (
+      await this.avatar.attachment
+    )?.blob;
     if (this.avatar.isVariable()) return await this.avatar.variant("square")!.processed();
     return null;
   },

@@ -14,7 +14,7 @@ export class LogosController extends ApplicationController {
 
   async show(): Promise<void> {
     const account = await Current.account();
-    if (await this.isStale({ etag: account })) {
+    if (await this.isStale(undefined, { etag: account })) {
       this.expiresIn(minutes(5), { public: true, staleWhileRevalidate: weeks(1) });
 
       const logoVariant = (await account?.logoVariant(this.logoSize())) as { key: string } | null;
