@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Parameters } from "../../../../lib/action-controller/metal/strong-parameters.js";
 import { Base } from "../../../../lib/action-controller/base.js";
+import "../../../../lib/action-controller/log-subscriber.js";
 
 describe("LogOnUnpermittedParamsTest", () => {
   let log: string[];

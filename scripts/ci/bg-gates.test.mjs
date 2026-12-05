@@ -136,7 +136,9 @@ describe("ci.yml's bg-gates specs", () => {
         }
         return seen;
       };
-      const vitest = gates.filter((g) => /\bvitest\b/.test(g.command));
+      const vitest = gates.filter((g) =>
+        /\bvitest\b|\bpnpm (?:test|parity:test)\b/.test(g.command),
+      );
       for (const [i, a] of vitest.entries()) {
         for (const b of vitest.slice(i + 1)) {
           if (!ancestors(a.id).has(b.id) && !ancestors(b.id).has(a.id)) {
