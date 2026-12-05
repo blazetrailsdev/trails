@@ -92,6 +92,10 @@ const session = () =>
   page.evaluate(() =>
     new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
   );
+const answerPath = async (path) => {
+  await page.locator("#path-dialog input[name=path]").fill(path);
+  await page.locator("#path-dialog-ok").click();
+};
 const confirmAndReboot = async () => {
   const before = await session();
   await page.locator("#confirm-dialog-ok").click();
@@ -286,8 +290,23 @@ try {
 
   await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
   const controller = await source();
-  page.once("dialog", (d) => d.accept("/app/controllers/smoke-helper.ts"));
   await page.locator("#new-file").click();
+  await answerPath("/app/controllers/posts-controller.ts");
+  await page
+    .locator("#path-dialog-error", {
+      hasText: "/app/controllers/posts-controller.ts already exists.",
+    })
+    .waitFor();
+  if (!(await page.locator("#path-dialog").evaluate((d) => d.open))) {
+    throw new Error("the path dialog closed on an existing path");
+  }
+  await answerPath("/app/controllers/smoke-helper-draft.ts");
+  await page.locator("#tree .file", { hasText: "smoke-helper-draft.ts" }).waitFor();
+  await page.locator("#rename-file").click();
+  await answerPath("/app/controllers/smoke-helper.ts");
+  await page
+    .locator("#tree .file", { hasText: "smoke-helper-draft.ts" })
+    .waitFor({ state: "detached" });
   await page.waitForFunction(() =>
     /smoke-helper/.test(document.getElementById("tree").textContent),
   );
@@ -328,8 +347,8 @@ try {
   await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
   await type(controller);
   await page.locator("#tree .file", { hasText: "smoke-helper.ts" }).click();
-  page.once("dialog", (d) => d.accept());
   await page.locator("#delete-file").click();
+  await page.locator("#confirm-dialog-ok").click();
   await page.locator("#tree .file", { hasText: "smoke-helper.ts" }).waitFor({ state: "detached" });
   await see("h1", "Edited posts");
   console.log("an extensionless app import reloads after its file is edited");
@@ -487,8 +506,8 @@ try {
     await rebooted(before);
     await page.locator("#autorun").uncheck();
     before = await session();
-    page.once("dialog", (prompt) => prompt.accept("/config/cable.ts"));
     await page.locator("#new-file").click();
+    await answerPath("/config/cable.ts");
     await file("/config/cable.ts").waitFor();
     await rebooted(before);
     await type('export default {\n  development: { adapter: "async" },\n};\n');

@@ -381,19 +381,27 @@ header nav {
 #confirm-dialog {
   width: min(28rem, 95vw);
 }
-#app-dialog {
+#app-dialog,
+#path-dialog {
   width: min(32rem, 95vw);
 }
-#app-dialog form {
+#path-dialog .error {
+  margin: 0;
+  color: var(--error);
+}
+#app-dialog form,
+#path-dialog form {
   display: grid;
   gap: 1rem;
 }
-#app-dialog .field {
+#app-dialog .field,
+#path-dialog .field {
   display: grid;
   gap: 0.3rem;
   font-weight: 600;
 }
-#app-dialog input[name="name"] {
+#app-dialog input[name="name"],
+#path-dialog input[name="path"] {
   font-weight: 400;
 }
 #app-dialog fieldset {
