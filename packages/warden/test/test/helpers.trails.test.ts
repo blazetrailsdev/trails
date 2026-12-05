@@ -4,6 +4,6 @@ import { Warden } from "../../lib/index.js";
 
 describe("Warden::Test", () => {
   it("answers its Ruby path", () => {
-    expect(rbModName(Warden.Test)).toBe("Warden::Test");
+    expect(rbModName(Warden.Test!)).toBe("Warden::Test");
   });
 });
