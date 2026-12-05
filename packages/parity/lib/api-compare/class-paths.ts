@@ -57,14 +57,40 @@ const SKIPPED = new Set(["activerecord-test-support"]);
 const SEATED_PACKAGES = new Set(["activesupport"]);
 /**
  * A zero-import module (§ "Call-time constant resolution") in a seated
- * package: it can take no seat block, so the barrel table keeps its rows.
+ * package: it can take no seat block, so each module that imports it as a
+ * namespace seats its rows. Imported alone, it answers no path.
  */
 const ZERO_IMPORT_MODULES: Record<string, string[]> = {
   activesupport: ["dependencies/autoload.ts"],
 };
-/** Whether `e` is seated beside its class rather than by the barrel table. */
-const isSeatedBeside = (dir: string, e: ClassPathEntry) =>
-  SEATED_PACKAGES.has(dir) && !e.excluded && !(ZERO_IMPORT_MODULES[dir] ?? []).includes(e.file);
+
+/**
+ * A seated package's rows, by the module whose seat block holds them: a
+ * zero-import module's rows move to each module that imports it as
+ * `import * as X`, read through `X`, with `from` naming the module itself.
+ */
+async function seatedRows(dir: string, entries: readonly ClassPathEntry[]) {
+  const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+  const zero = ZERO_IMPORT_MODULES[dir] ?? [];
+  const rows = entries.filter((e) => !e.excluded && !zero.includes(e.file));
+  const moved = entries.filter((e) => !e.excluded && zero.includes(e.file));
+  if (moved.length === 0) return rows;
+  for (const file of await fs.readdir(srcRoot, { recursive: true })) {
+    if (!file.endsWith(".ts") || /(^|\/)(index|constants\..*)\.ts$/.test(file)) continue;
+    const source = await fs.readFile(path.join(srcRoot, file), "utf8");
+    for (const e of moved) {
+      const spec = path.relative(path.dirname(file), e.file).replace(/\.ts$/, ".js");
+      const rel = spec.startsWith(".") ? spec : `./${spec}`;
+      const ns = new RegExp(
+        `^import\\s+\\*\\s+as\\s+(\\w+)\\s+from\\s+"${rel.replaceAll(".", "\\.")}"`,
+        "m",
+      ).exec(source)?.[1];
+      if (ns !== undefined)
+        rows.push({ file, tsName: `${ns}.${e.tsName}`, fqn: e.fqn, from: e.file });
+    }
+  }
+  return rows;
+}
 /**
  * The first line of a module's generated seat block, which runs to the end of
  * the file: hand-written code never imports `defineConstants`.
@@ -221,6 +247,8 @@ export interface ClassPathEntry {
   table?: string;
   /** The module is the file's own namespace object, which the file `include`s (`DateAndTime::Calculations`). */
   namespace?: boolean;
+  /** The zero-import module the row's class lives in, which `file` imports as `tsName`'s head. */
+  from?: string;
 }
 
 async function readJson<T>(name: string): Promise<T> {
@@ -970,12 +998,18 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
   const worker = async () => {
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
       const [file, rows] = next;
-      const reads = rows.map((e) => [e.fqn, e.namespace ? [] : e.tsName.split(".")]);
+      const dist = (f: string) => `./dist/${f.replace(/\.ts$/, ".js")}`;
+      const reads = rows.map((e) => [
+        e.fqn,
+        e.from === undefined ? null : dist(e.from),
+        e.namespace ? [] : e.tsName.split(".").slice(e.from === undefined ? 0 : 1),
+      ]);
       const script = [
-        `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
+        `const m = await import(${JSON.stringify(dist(file))});`,
         'const { rbModName } = await import("@blazetrails/ruby-compat");',
-        `for (const [fqn, segs] of ${JSON.stringify(reads)}) {`,
-        "  const name = rbModName(segs.reduce((o, s) => o[s], m));",
+        `for (const [fqn, from, segs] of ${JSON.stringify(reads)}) {`,
+        "  const o0 = from === null ? m : await import(from);",
+        "  const name = rbModName(segs.reduce((o, s) => o[s], o0));",
         "  if (name !== fqn) console.log(`${fqn}: ${name}`);",
         "}",
       ].join("\n");
@@ -1309,7 +1343,11 @@ export async function main(argv: string[]): Promise<void> {
       [...tables]
         .filter(([dir]) => dir !== "ruby-compat")
         .map(async ([dir, entries]) => [
-          [dir, GENERATED, entries.filter((e) => !e.excluded && !isSeatedBeside(dir, e))] as const,
+          [
+            dir,
+            GENERATED,
+            SEATED_PACKAGES.has(dir) ? [] : entries.filter((e) => !e.excluded),
+          ] as const,
           [dir, EXCLUDED_GENERATED, entries.filter((e) => e.excluded && !e.table)] as const,
           ...[
             ...new Set([
@@ -1353,7 +1391,7 @@ export async function main(argv: string[]): Promise<void> {
     if (!SEATED_PACKAGES.has(dir)) continue;
     await writeSeatBlocks(
       path.join(ROOT_DIR, "packages", dir, "lib"),
-      entries.filter((e) => isSeatedBeside(dir, e)),
+      await seatedRows(dir, entries),
       check,
       stale,
     );
@@ -1403,7 +1441,7 @@ export async function main(argv: string[]): Promise<void> {
   if (check) {
     for (const [dir, entries] of tables) {
       if (SEATED_PACKAGES.has(dir)) {
-        const seated = entries.filter((e) => isSeatedBeside(dir, e));
+        const seated = await seatedRows(dir, entries);
         for (const row of await checkSeatsAlone(dir, seated)) {
           console.error(`${dir}: class not seated by its own module: ${row}`);
           process.exitCode = 1;

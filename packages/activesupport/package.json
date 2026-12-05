@@ -167,7 +167,6 @@
     "./dist/configuration-file.js",
     "./dist/constants.excluded.generated.js",
     "./dist/constants.file-store.generated.js",
-    "./dist/constants.generated.js",
     "./dist/constants.mem-cache-store.generated.js",
     "./dist/constants.redis-cache-store.generated.js",
     "./dist/constants.test-helper.generated.js",
