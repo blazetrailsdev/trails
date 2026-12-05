@@ -1342,7 +1342,9 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
     if (!checkDefinition(mod, name)) {
       throw new NameError(`undefined method '${name}' for class '${rbModName(klass)}'`, name);
     }
-    UNDEF_METHOD_TABLES.add(proto);
+    let undefs = UNDEF_METHOD_NAMES.get(proto);
+    if (!undefs) UNDEF_METHOD_NAMES.set(proto, (undefs = new Set()));
+    undefs.add(name);
     if (name.endsWith("=")) {
       Object.defineProperty(proto, name, { value: undefined, writable: true, configurable: true });
       continue;
