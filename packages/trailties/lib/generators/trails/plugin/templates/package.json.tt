@@ -11,12 +11,13 @@
   "files": ["app", "config", "db", "lib", "MIT-LICENSE", "Rakefile.ts", "README.md"],
   "dependencies": {
 <%
-  const dependencies = this.packageEntries().filter((entry) => !entry.commentedOut).map(String);
-  if (!this.options.skipGemspec) {
+  const dependencies = [];
+  if (!this.trailsPrerelease()) {
     for (const pkg of ["activerecord", "activesupport", "actionpack", "activejob", "ruby-compat", "trailties"]) {
       dependencies.push(`${JSON.stringify(`@blazetrails/${pkg}`)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
     }
   }
+  dependencies.push(...this.packageEntries().map(String));
 -%>
 <%= dependencies.map((entry) => `    ${entry}`).join(",\n") %>
   },

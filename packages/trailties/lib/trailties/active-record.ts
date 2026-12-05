@@ -115,7 +115,7 @@ const setLogSubscriberBacktraceCleaner = (): void => {
 };
 
 const onPostgresqlAdapterLoadedPushTimestamptz = (): void => {
-  onLoad("active_record", { runOnce: true }, pushTimestamptzToTimeZoneAwareTypes);
+  onLoad("active_record", pushTimestamptzToTimeZoneAwareTypes);
 };
 
 const installEncryptionExtendedQueries = (): void => {
