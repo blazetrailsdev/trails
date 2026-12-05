@@ -34,3 +34,12 @@ describe("HTML5 foreign namespaces", () => {
     }
   });
 });
+
+describe("HTML5::Document#collect_namespaces", () => {
+  it("collects the foreign namespaces declared on the root", () => {
+    expect(HTML5.parse("<svg><circle/></svg><math/>").collectNamespaces()).toEqual({
+      "xmlns:math": "http://www.w3.org/1998/Math/MathML",
+      "xmlns:svg": "http://www.w3.org/2000/svg",
+    });
+  });
+});
