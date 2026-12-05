@@ -10,11 +10,11 @@ import {
   type Schema,
 } from "ts-json-schema-generator";
 import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
-import { isPlainObject } from "@blazetrails/activesupport/hash-utils";
+import { KeyFormatter } from "@blazetrails/jbuilder/key-formatter";
 import { statusCode as rackStatusCode } from "@blazetrails/rack";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
-import { TopLevel, rbFSend } from "@blazetrails/ruby-compat/object";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { openapiClient } from "./openapi-client.js";
 
 export interface OpenapiRoute {
@@ -942,34 +942,6 @@ function formatKeys(
     }
   }
   return formatted;
-}
-
-class KeyFormatter {
-  private _formats: string[];
-  private _formatsWithOptions: Record<string, string | string[]>;
-
-  constructor(...formats: unknown[]) {
-    const formatsWithOptions = isPlainObject(formats.at(-1))
-      ? (formats.pop() as Record<string, string | string[]>)
-      : {};
-    this._formats = formats as string[];
-    this._formatsWithOptions = formatsWithOptions;
-  }
-
-  format(key: string): string {
-    let value = key;
-
-    this._formats.forEach((func) => {
-      value = rbFSend(value, func) as string;
-    });
-
-    for (const [func, params] of Object.entries(this._formatsWithOptions)) {
-      const args = Array.isArray(params) ? params : [params];
-      value = rbFSend(value, func, ...args) as string;
-    }
-
-    return value;
-  }
 }
 
 function literalKeyFormatter(args: readonly ts.Expression[]): KeyFormatter | undefined {
