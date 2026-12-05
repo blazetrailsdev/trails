@@ -978,7 +978,7 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
 const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+/** @perf 1.8x — PERMANENT */
 function _extendedOwnersOf(obj: object): Map<string, object> {
   if (!Object.hasOwn(obj, extendedOwnersKey)) {
     Object.defineProperty(obj, extendedOwnersKey, {

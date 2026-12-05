@@ -41,7 +41,9 @@ import {
   xmlUnlinkNode,
 } from "libxml2-wasm/lib/libxml2.mjs";
 import { createNode } from "libxml2-wasm/lib/nodes.mjs";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
+import { VersionInfo } from "./version/info.js";
 
 declare module "libxml2-wasm/lib/libxml2.mjs" {
   export function addFunction(func: (...args: number[]) => number, sig: string): number;
@@ -119,3 +121,22 @@ Nokogiri.LibXml2 = {
   xmlSetNs,
   xmlUnlinkNode,
 } as LibXml2;
+
+Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";
+
+Nokogiri.LIBXML_COMPILED_VERSION = "2.15.1";
+Nokogiri.LIBXML_LOADED_VERSION = "21501";
+
+Nokogiri.PACKAGED_LIBRARIES = true;
+Nokogiri.PRECOMPILED_LIBRARIES = true;
+Nokogiri.LIBXML2_PATCHES = [];
+
+Nokogiri.LIBXML_ICONV_ENABLED = false;
+Nokogiri.LIBXML_ZLIB_ENABLED = false;
+Nokogiri.LIBXML_HTTP_ENABLED = false;
+
+for (const warning of VersionInfo.instance().warnings()) {
+  warn(`WARNING: ${warning}`);
+}
+
+Nokogiri.VERSION_INFO = VersionInfo.instance().toHash();

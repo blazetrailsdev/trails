@@ -195,7 +195,7 @@ export function reopened(klass: object): object {
 const includedModulesKey = Symbol.for("@blazetrails/ruby-compat:includedModules");
 const extendedKeys = Symbol.for("@blazetrails/ruby-compat:extendedKeys");
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+/** @perf 1.8x — PERMANENT */
 function _isExtended(obj: object): boolean {
   return Object.hasOwn(obj, extendedKeys) && Object.hasOwn(obj, includedModulesKey);
 }
