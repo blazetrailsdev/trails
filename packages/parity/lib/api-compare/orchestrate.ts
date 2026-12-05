@@ -47,6 +47,7 @@ import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
+import { findParityConfig, importParityConfig } from "../config.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
 import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
@@ -69,13 +70,15 @@ const refresh = process.env.API_COMPARE_REFRESH === "1";
 
 const OUTPUT_DIR = join(DIR, "output");
 
-// The three inputs the Ruby extractor's mtime gate watches: the lockfile
-// (re-fetch), sources.ts (registry edits), and the extractor script
+// The inputs the Ruby extractor's mtime gate watches: the lockfile
+// (re-fetch), sources.ts (registry edits), parity.config.ts (package Ruby
+// roots), and the extractor script
 // (output-shape changes). The shared cache keys on their CONTENT instead, so a
 // key computed in one worktree matches another's.
 const RAILS_INPUTS = [
   join(ROOT, "vendor/sources.lock.json"),
   join(ROOT, "vendor/sources.ts"),
+  join(ROOT, "parity.config.ts"),
   join(DIR, "extract-ruby-api.rb"),
 ];
 
@@ -87,7 +90,7 @@ async function railsCacheKey(): Promise<string | null> {
 }
 
 /**
- * True when `output/rails-api.json` is already newer than all three inputs the
+ * True when `output/rails-api.json` is already newer than every input the
  * Ruby extractor's mtime gate watches — i.e. this same worktree is warm and
  * Ruby would no-op. We check it before touching the shared cache so the common
  * warm path stays a few stats, not a multi-MB read+rewrite that bumps mtime.
@@ -108,7 +111,7 @@ async function railsOutputFresh(railsOut: string): Promise<boolean> {
  * extractor's own mtime gate satisfied) and skips the subprocess; a miss runs
  * Ruby and publishes the result for sibling worktrees.
  */
-async function runRubyExtractShared(): Promise<void> {
+async function runRubyExtractShared(cwd: string): Promise<void> {
   const railsOut = join(OUTPUT_DIR, "rails-api.json");
   // Warm same-worktree path: local output already current → Ruby would no-op,
   // so skip the shared cache entirely (no redundant read/rewrite of the file).
@@ -126,7 +129,7 @@ async function runRubyExtractShared(): Promise<void> {
     }
   }
 
-  await runRubyExtract();
+  await runRubyExtract(cwd);
 
   if (sharedDir && key) {
     const produced = await readFile(railsOut, "utf-8").catch(() => null);
@@ -136,10 +139,10 @@ async function runRubyExtractShared(): Promise<void> {
 }
 
 /** RFC 0208: the `shape` label needs both manifests, so it is stamped once both exist. */
-async function labelTsApiShapes(): Promise<void> {
-  const tsOut = join(OUTPUT_DIR, "ts-api.json");
+async function labelTsApiShapes(outputDir: string = OUTPUT_DIR): Promise<void> {
+  const tsOut = join(outputDir, "ts-api.json");
   const [ts, rails] = await Promise.all(
-    [tsOut, join(OUTPUT_DIR, "rails-api.json")].map(async (p) =>
+    [tsOut, join(outputDir, "rails-api.json")].map(async (p) =>
       JSON.parse(await readFile(p, "utf-8")),
     ),
   );
@@ -147,7 +150,40 @@ async function labelTsApiShapes(): Promise<void> {
   await writeFile(tsOut, JSON.stringify(ts, null, 2));
 }
 
-export async function main(argv: string[] = []): Promise<void> {
+/**
+ * `parity api`: fetch, extract both sides and compare, for the
+ * `parity.config.ts` nearest `cwd` (default: this checkout).
+ *
+ * A config other than this checkout's is extracted and compared into its own
+ * `outputDir` (default `<config root>/parity/output`), uncached: the fetch,
+ * the shared cache and the privates and file-structure manifests are keyed by
+ * this checkout's `vendor/sources.ts` and are left alone.
+ */
+export async function main(
+  argv: string[] = [],
+  cwd: string = ROOT,
+  outputDir?: string,
+): Promise<void> {
+  const configFile = await findParityConfig(cwd);
+  if (configFile === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
+  const config = await importParityConfig(configFile);
+  const configRoot = dirname(configFile);
+  if (configRoot !== ROOT) {
+    const loaded = { root: configRoot, packages: config.packages };
+    const out = outputDir ?? join(configRoot, "parity", "output");
+    await Promise.all([
+      runRubyExtract(cwd, join(out, "rails-api.json")),
+      extractTsApi(
+        config.packages.map((pkg) => pkg.name),
+        loaded,
+        out,
+      ),
+    ]);
+    await labelTsApiShapes(out);
+    runCompare(argv, { outputDir: out, ...loaded });
+    return;
+  }
+
   // Phase A — fetch. On warm runs use the offline fast-path (trust the
   // lockfile pins, skip per-source `git rev-parse`); FORCE/REFRESH take the
   // full verifying path. The offline path never rewrites the lockfile, so the
@@ -156,12 +192,12 @@ export async function main(argv: string[] = []): Promise<void> {
 
   // Phase B — ruby (subprocess) and ts (in-process worker threads) in parallel.
   // Both only need fetch's vendored sources, which Phase A just produced.
-  await Promise.all([runRubyExtractShared(), extractTsApi()]);
+  await Promise.all([runRubyExtractShared(cwd), extractTsApi()]);
   await labelTsApiShapes();
 
   // Phase C — compare needs both extracts; the two manifests need only
   // ruby-api.json. All in-process and synchronous.
-  runCompare(argv);
+  runCompare(argv, { root: configRoot, packages: config.packages });
   if (buildRailsPrivatesManifest(argv) !== 0 || buildRailsFileStructureManifest(argv) !== 0) {
     process.exitCode = 1;
     return;
