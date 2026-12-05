@@ -138,16 +138,6 @@ export function rbStrEachLine(self: StringReceiver, ...argv: unknown[]): unknown
   return eachOrEnumerator(self, block, rbStrEnumerateLines(self.string, args));
 }
 
-function cc(...tables: (readonly number[])[]): string {
-  let body = "";
-  for (const data of tables) {
-    for (let i = 0; i < data.length; i += 2) {
-      body += `\\u{${data[i].toString(16)}}-\\u{${data[i + 1].toString(16)}}`;
-    }
-  }
-  return body;
-}
-
 let regGraphemeCluster: RegExp | null = null;
 
 /**
@@ -157,6 +147,15 @@ let regGraphemeCluster: RegExp | null = null;
  * `\r\n | [Control CR LF] | precore* core postcore* | (?m:.)`.
  */
 function getRegGraphemeCluster(): RegExp {
+  const cc = (...tables: (readonly number[])[]): string => {
+    let body = "";
+    for (const data of tables) {
+      for (let i = 0; i < data.length; i += 2) {
+        body += `\\u{${data[i].toString(16)}}-\\u{${data[i + 1].toString(16)}}`;
+      }
+    }
+    return body;
+  };
   const control = cc(CR_GRAPHEME_CLUSTER_BREAK_CONTROL) + "\\n\\r";
   const xp = `[${cc(CR_EXTENDED_PICTOGRAPHIC)}]`;
   const extend = `[${cc(CR_GRAPHEME_CLUSTER_BREAK_EXTEND)}]`;
