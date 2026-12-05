@@ -12,6 +12,7 @@ import { kernelFloat } from "../lib/kernel-float.js";
 import { kernelHash } from "../lib/kernel-hash.js";
 import { RFC3986Parser } from "../lib/uri/rfc3986-parser.js";
 import { verifyWildcard } from "../lib/openssl.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { rbInspect, rbModName, toSym } from "../lib/object.js";
 import { Shellwords } from "../lib/shellwords.js";
 import { JSON } from "../lib/json.js";
@@ -19,7 +20,7 @@ import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 import { Base64 } from "../lib/base64.js";
-import { unpack, unpack1 } from "../lib/array.js";
+import { pack, unpack, unpack1 } from "../lib/array.js";
 import { rbStrToI } from "../lib/string/convert.js";
 import { rbStrByteslice } from "../lib/string/byte-methods.js";
 import { stringInspect } from "../lib/string/inspect.js";
@@ -156,7 +157,8 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
   });
 
   it("verify_wildcard splits an empty SAN component into no parts and raises", () => {
-    expect(() => verifyWildcard("www", "")).toThrow(TypeError);
+    expect(() => verifyWildcard("www", "")).toThrow(NoMethodError);
+    expect(() => verifyWildcard("www", "")).toThrow("undefined method `length' for nil");
     expect(verifyWildcard("www", "w*")).toBe(true);
   });
 
@@ -304,5 +306,22 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(sliceBang("abc", /(b)/, -1)).toEqual(["b", "ac"]);
     expect(sliceBang("abc", -1.5)).toEqual(["c", "ab"]);
     expect(sliceBang("abc", /(b)(x)?/, 2)).toEqual(["", "abc"]);
+  });
+
+  it("pack and unpack answer every pack.c directive", () => {
+    expect(Array.from(pack([300, 0], "w*"))).toEqual([0x82, 0x2c, 0]);
+    expect(unpack(Uint8Array.of(0x82, 0x2c, 0), "w*")).toEqual([300, 0]);
+    expect(Array.from(pack(["10110"], "B*"))).toEqual([0xb0]);
+    expect(unpack(Uint8Array.of(0xb0), "b*")).toEqual(["00001101"]);
+    expect(unpack(Uint8Array.of(0xff, 0xfe), "s<")).toEqual([-257]);
+    expect(unpack(Uint8Array.of(1), "S2")).toEqual([null, null]);
+    expect(Array.from(pack([1.5], "g"))).toEqual([0x3f, 0xc0, 0, 0]);
+    expect(unpack1(Uint8Array.of(0x3f, 0xc0, 0, 0), "g")).toBe(1.5);
+    expect(Array.from(pack([null], "p"))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(unpack(new Uint8Array(8), "P")).toEqual([null]);
+    expect(unpack(Uint8Array.of(97, 0, 98), "Z*Z*")).toEqual([
+      Uint8Array.of(97),
+      Uint8Array.of(98),
+    ]);
   });
 });

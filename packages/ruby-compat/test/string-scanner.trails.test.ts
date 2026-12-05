@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rbStrBytesize } from "../lib/string/byte-methods.js";
 import { StringScanner } from "../lib/string-scanner.js";
 
 describe("StringScanner", () => {
@@ -66,5 +67,32 @@ describe("StringScanner", () => {
     expect(s.get(0)).toBeNull();
     expect(s.scanUntil(/z/)).toBeNull();
     expect(s.matchedSize()).toBeNull();
+  });
+});
+
+describe("StringScanner byte offsets", () => {
+  it("pos is a byte offset and charpos a character offset", () => {
+    const s = new StringScanner("abcädeföghi");
+    expect(s.charpos()).toBe(0);
+    expect(s.scanUntil(/ä/)).toBe("abcä");
+    expect(s.pos).toBe(5);
+    expect(s.charpos()).toBe(4);
+    s.pos = 0;
+    expect(s.rest()).toBe("abcädeföghi");
+    s.pos = 5;
+    expect(s.rest()).toBe("deföghi");
+  });
+
+  it("pos= keeps a byte offset inside a character", () => {
+    const s = new StringScanner("abcä");
+    s.pos = 4;
+    expect(s.pos).toBe(4);
+  });
+
+  it("a scan after pos= inside a character counts bytes from the next boundary", () => {
+    const s = new StringScanner("abcädd");
+    s.pos = 4;
+    s.scan(/d/);
+    expect(s.pos).toBe(rbStrBytesize(s.string) - rbStrBytesize(s.rest()));
   });
 });

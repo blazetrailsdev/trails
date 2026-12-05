@@ -3787,7 +3787,6 @@
 {"package":"activerecord","rubyFile":"relation/calculations.rb","rubyName":"type_for","digest":"9d37a4bda0b2e434","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"create","digest":"5f80ca7ab960aee4","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"delegated_classes","digest":"8908c96e942643e1","ref":"v8.0.2"},
-{"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"generate_method","digest":"51ba942fef51274e","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"generate_relation_method","digest":"74e53606ddfb7052","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"generated_relation_methods","digest":"7f65acdbb02e1387","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"relation/delegation.rb","rubyName":"include_relation_methods","digest":"18e3150a7aa1203e","ref":"v8.0.2"},

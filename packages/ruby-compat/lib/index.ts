@@ -366,7 +366,7 @@ export { Resolv } from "./resolv.js";
 export { KERNEL_METHODS, PROTOCOL_PROBES, methodMissingPrototype } from "./method-missing-proxy.js";
 export { NameError } from "./name-error.js";
 export { NilClass } from "./nil-class.js";
-export { NoMethodError } from "./no-method-error.js";
+export { NoMethodError, rbNilCheck } from "./no-method-error.js";
 export {
   FLOAT_DIG,
   anybits,

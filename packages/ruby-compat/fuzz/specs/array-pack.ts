@@ -5,24 +5,94 @@ import type { Wire } from "../wire.js";
 
 const PACK = [
   "C*",
+  "c*",
   "n*",
   "N*",
   "v*",
+  "V*",
+  "s*",
   "S*",
+  "i*",
+  "I*",
   "l<*",
   "L>*",
   "q>*",
+  "j*",
+  "J>*",
+  "w*",
   "U*",
+  "d*",
+  "D*",
+  "f*",
+  "F*",
+  "e*",
+  "E*",
+  "g*",
+  "G*",
+  "p",
+  "P",
   "m",
   "m0",
   "u",
   "M",
   "H*",
+  "h*",
+  "B*",
+  "b*",
+  "B5",
+  "b13",
   "a*",
   "A*",
   "Z*",
 ];
-const UNPACK = ["C*", "N*", "v*", "S*", "l<*", "L>*", "q>*", "U*", "m", "m0", "u", "M", "H*", "h*"];
+const UNPACK = [
+  "C*",
+  "c*",
+  "n*",
+  "N*",
+  "v*",
+  "V*",
+  "s*",
+  "S*",
+  "S3",
+  "i*",
+  "I*",
+  "l<*",
+  "L>*",
+  "q>*",
+  "j*",
+  "J>*",
+  "w*",
+  "U*",
+  "d*",
+  "D*",
+  "f*",
+  "F*",
+  "e*",
+  "E*",
+  "g*",
+  "G*",
+  "e2",
+  "p*",
+  "P",
+  "m",
+  "m0",
+  "u",
+  "M",
+  "H*",
+  "h*",
+  "B*",
+  "b*",
+  "B5",
+  "a*",
+  "a3",
+  "A*",
+  "A4",
+  "Z*",
+  "Z3",
+  "x2a*",
+  "a3X2a*",
+];
 const OPS = [
   ...PACK.map((f) => `pack ${f}`),
   ...UNPACK.flatMap((f) => [`unpack ${f}`, `unpack1 ${f}`]),
@@ -35,14 +105,14 @@ export default defineSpec({
     const [op, fmt] = opFmt.split(" ");
     if (op === "unpack") return unpack(s, fmt);
     if (op === "unpack1") return unpack1(s, fmt);
-    return pack(/[mHhaAZMu]/.test(fmt) ? [s] : ints, fmt);
+    return pack(/[mHhBbaAZMu]/.test(fmt) ? [s] : ints, fmt);
   },
   rb: `->(op_fmt, ints, s) {
     op, fmt = op_fmt.split(" ")
     case op
     when "unpack" then s.unpack(fmt)
     when "unpack1" then s.unpack1(fmt)
-    else (/[mHhaAZMu]/.match?(fmt) ? [s] : ints).pack(fmt)
+    else (/[mHhBbaAZMu]/.match?(fmt) ? [s] : ints).pack(fmt)
     end
   }`,
   args: [

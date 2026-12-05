@@ -42,7 +42,7 @@ function dump(b: number[]): string {
  * and ISO-8859-1 hold no invalid byte, so their scrub is the receiver. The
  * converters here are the ones between UTF-8, US-ASCII, ASCII-8BIT and
  * ISO-8859-1, from any encoding `TextDecoder` has a label for, or UTF-32, to
- * those through UTF-8, and from UTF-8 to UTF-16BE, UTF-16LE and ISO-2022-JP; `replace` is the `:replace` option; any other pair raises `Encoding::ConverterNotFoundError`, as
+ * those through UTF-8, and from UTF-8 to UTF-16BE, UTF-16LE, ISO-2022-JP and Big5; `replace` is the `:replace` option; any other pair raises `Encoding::ConverterNotFoundError`, as
  * `rb_econv_open_exc` (`transcode.c:2097`) does for a pair MRI has no
  * transcoder for.
  *
@@ -162,6 +162,42 @@ export function encode(
     shift(false);
     return forceEncoding(Uint8Array.from(dest), denc);
   }
+  if (typeof str === "string" && denc.name === "Big5") {
+    const table = _big5Table();
+    const dest: number[] = [];
+    const put = (text: string, replacing = false): void => {
+      for (const char of text) {
+        const c = char.codePointAt(0)!;
+        const cell = table.get(c);
+        if (c < 0x80) {
+          dest.push(c);
+        } else if (cell !== undefined) {
+          dest.push(cell >> 8, cell & 0xff);
+        } else if (replacing) {
+          throw new ConverterNotFoundError(`code converter not found (${senc} to ${denc})`);
+        } else if (undefReplace) {
+          put(opts.replace ?? "?", true);
+        } else {
+          const rep = opts.fallback?.(char);
+          if (rep == null) {
+            const u = `U+${c.toString(16).toUpperCase().padStart(4, "0")}`;
+            throw new UndefinedConversionError(`${u} from ${senc} to ${denc}`);
+          }
+          if (
+            !Array.from(rep).every((r) => {
+              const code = r.codePointAt(0)!;
+              return code < 0x80 || table.has(code);
+            })
+          ) {
+            throw new ArgumentError("too big fallback string");
+          }
+          put(rep);
+        }
+      }
+    };
+    put(str);
+    return forceEncoding(Uint8Array.from(dest), denc);
+  }
   if (
     !(unicode(senc) || senc.name in SINGLE_BYTE) ||
     !(unicode(denc) || denc.name in SINGLE_BYTE)
@@ -258,6 +294,40 @@ function _jisX0208Table(): Map<number, number> {
     }
   }
   return jisX0208;
+}
+
+/**
+ * The pairs `glibc-BIG5-2.3.3.ucm` marks `|3`, a reverse fallback: Big5 decodes
+ * them, but `transcode_tblgen "UTF-8", "Big5"` (`vendor/ruby/v3.3.11/enc/trans/big5.trans:8`)
+ * leaves them out of the encoder.
+ */
+const BIG5_REVERSE_FALLBACKS = new Set([
+  0xa2cc, 0xa2ce, 0xf9e9, 0xf9ea, 0xf9eb, 0xf9f9, 0xf9fa, 0xf9fb, 0xf9fc, 0xf9fd,
+]);
+
+let big5: Map<number, number> | null = null;
+
+/** @perf 15ms — PERMANENT */
+function _big5Table(): Map<number, number> {
+  if (big5 === null) {
+    const decoder = new TextDecoder("big5", { fatal: true });
+    big5 = new Map();
+    for (let lead = 0xa1; lead <= 0xf9; lead++) {
+      for (let trail = 0x40; trail <= 0xfe; trail++) {
+        if (trail > 0x7e && trail < 0xa1) continue;
+        const cell = (lead << 8) | trail;
+        if (BIG5_REVERSE_FALLBACKS.has(cell)) continue;
+        let text: string;
+        try {
+          text = decoder.decode(Uint8Array.of(lead, trail));
+        } catch {
+          continue;
+        }
+        big5.set(text.codePointAt(0)!, cell);
+      }
+    }
+  }
+  return big5;
 }
 
 /** `make_econv_exception`'s invalid-byte-sequence arm (`vendor/ruby/v3.3.11/transcode.c:2108-2144`). */

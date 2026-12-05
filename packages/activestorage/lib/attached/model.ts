@@ -12,7 +12,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { block, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModDefineMethod, rbModName } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveStorage } from "../active-storage.js";
 import { Attached, type AttachedRecord } from "../attached.js";
@@ -45,17 +45,14 @@ function hasOneAttached(
   if (typeof service !== "function") Model.validateServiceConfiguration(service, this, name);
 
   const mixin = this.generatedAssociationMethods();
-  mixin.moduleEval((m) => {
-    Object.defineProperty(m, name, {
-      get(this: ModelHost & AttachedRecord) {
-        this._activeStorageAttached ??= {};
-        return (this._activeStorageAttached[name] ??= new One(name, this));
-      },
-      configurable: true,
-      enumerable: true,
-    });
+  rbModDefineMethod(mixin, name, {
+    get(this: ModelHost & AttachedRecord) {
+      this._activeStorageAttached ??= {};
+      return (this._activeStorageAttached[name] ??= new One(name, this));
+    },
   });
-  mixin.defineMethod(
+  rbModDefineMethod(
+    mixin,
     `set${camelize(name)}`,
     async function (this: AttachedRecord, attachable: unknown) {
       if (attachable == null || attachable === "") {
@@ -135,17 +132,14 @@ function hasManyAttached(
   if (typeof service !== "function") Model.validateServiceConfiguration(service, this, name);
 
   const mixin = this.generatedAssociationMethods();
-  mixin.moduleEval((m) => {
-    Object.defineProperty(m, name, {
-      get(this: ModelHost & AttachedRecord) {
-        this._activeStorageAttached ??= {};
-        return (this._activeStorageAttached[name] ??= new Many(name, this));
-      },
-      configurable: true,
-      enumerable: true,
-    });
+  rbModDefineMethod(mixin, name, {
+    get(this: ModelHost & AttachedRecord) {
+      this._activeStorageAttached ??= {};
+      return (this._activeStorageAttached[name] ??= new Many(name, this));
+    },
   });
-  mixin.defineMethod(
+  rbModDefineMethod(
+    mixin,
     `set${camelize(name)}`,
     async function (this: AttachedRecord, attachables: unknown) {
       attachables = compactBlank(rbFArray(attachables));

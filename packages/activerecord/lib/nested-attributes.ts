@@ -15,7 +15,7 @@ import {
 } from "@blazetrails/activesupport";
 import { except, hashAref, keys as hashKeys, size } from "@blazetrails/ruby-compat/hash";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { defineAutosaveValidationCallbacks } from "./autosave-association.js";
 import { ArgumentError, BooleanType, capturingAssignment } from "@blazetrails/activemodel";
@@ -202,22 +202,20 @@ export function generateAssociationWriter(
 ): void {
   const attrName = `${associationName}_attributes`;
 
-  this.generatedAssociationMethods().moduleEval((m) => {
-    for (const methodName of [`set${camelize(attrName, true)}`, `${attrName}=`]) {
-      Object.defineProperty(m, methodName, {
-        value(this: Base, attributes: unknown): Promise<void> | void {
-          return rbFSend(
-            this,
-            `assignNestedAttributesFor${camelize(type)}Association`,
-            associationName,
-            attributes,
-          ) as Promise<void> | void;
-        },
-        writable: true,
-        configurable: true,
-      });
-    }
-  });
+  for (const methodName of [`set${camelize(attrName, true)}`, `${attrName}=`]) {
+    rbModDefineMethod(
+      this.generatedAssociationMethods(),
+      methodName,
+      function (this: Base, attributes: unknown): Promise<void> | void {
+        return rbFSend(
+          this,
+          `assignNestedAttributesFor${camelize(type)}Association`,
+          associationName,
+          attributes,
+        ) as Promise<void> | void;
+      },
+    );
+  }
 }
 
 /** @internal */
