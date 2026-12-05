@@ -55,7 +55,10 @@ export function rstructGet(st: StructInstance, k: number): unknown {
 
 /**
  * `rb_struct_initialize` (`vendor/ruby/v3.3.11/struct.c:795`), over
- * `rb_struct_initialize_m` (`struct.c:742`).
+ * `rb_struct_initialize_m` (`struct.c:742`). A JS call carries no keyword
+ * splat, so `rb_keyword_given_p` is false and, with `keyword_init: nil`, a
+ * sole Hash stays positional, as `Struct.new(:author).new({ ... })` passes it
+ * (`vendor/jbuilder/v2.14.1/test/jbuilder_test.rb:714`).
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -70,7 +73,7 @@ export function rbStructInitialize(self: StructInstance, values: unknown[]): voi
 
   const arg0 = values[0];
   const isHash = arg0 instanceof Hash;
-  const isKeywordGiven =
+  const isPlainHash =
     !isHash &&
     typeof arg0 === "object" &&
     arg0 !== null &&
@@ -78,7 +81,7 @@ export function rbStructInitialize(self: StructInstance, values: unknown[]): voi
   let keywordInit = false;
   switch (klass.keywordInit?.() ?? null) {
     default:
-      if (argc > 1 || !(isHash || isKeywordGiven)) {
+      if (argc > 1 || !(isHash || isPlainHash)) {
         throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 0)`);
       }
       keywordInit = true;
@@ -86,10 +89,10 @@ export function rbStructInitialize(self: StructInstance, values: unknown[]): voi
     case false:
       break;
     case null:
-      if (argc > 1 || !(isHash || isKeywordGiven)) {
+      if (argc > 1 || !(isHash || isPlainHash)) {
         break;
       }
-      keywordInit = isKeywordGiven;
+      keywordInit = false;
       break;
   }
   if (keywordInit) {

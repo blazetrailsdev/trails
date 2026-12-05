@@ -55,7 +55,7 @@ const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]>
   keyword_init_positional: [(v) => new Kw(...v).toA(), "KW.new(*v).to_a"],
   keyword_init_nil: [
     (v) => (v.length ? new Pair(kw(v)) : new Pair()).toA(),
-    "PAIR.new(**v.each_with_index.to_h { |x, i| [%i[a b c][i], x] }).to_a",
+    "(v.empty? ? PAIR.new : PAIR.new(v.each_with_index.to_h { |x, i| [%w[a b c][i], x] })).to_a",
   ],
   keyword_init_p: [
     () => [Kw.keywordInit(), Pair.keywordInit()],

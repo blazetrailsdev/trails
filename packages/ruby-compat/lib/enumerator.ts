@@ -757,18 +757,46 @@ export function enumChain<T = unknown>(obj: object, ...enums: object[]): Enumera
  * @noRailsEquivalent PERMANENT
  */
 export class ArithmeticSequence extends Enumerator<unknown> {
+  /**
+   * `arith_seq_begin` (`vendor/ruby/v3.3.11/enumerator.c:3777`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly begin: unknown;
+  /**
+   * `arith_seq_end` (`vendor/ruby/v3.3.11/enumerator.c:3788`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly end: unknown;
+  /**
+   * `arith_seq_step` (`vendor/ruby/v3.3.11/enumerator.c:3800`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly step: unknown;
+  /**
+   * `arith_seq_exclude_end` (`vendor/ruby/v3.3.11/enumerator.c:3811`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly excludeEnd: boolean;
   /** @noRailsEquivalent PERMANENT */
   constructor(
     obj: object,
     meth: string,
     args: unknown[],
     sizeFn: ((...args: unknown[]) => unknown) | null,
-    readonly begin: unknown,
-    readonly end: unknown,
-    readonly step: unknown,
-    readonly excludeEnd: boolean,
+    begin: unknown,
+    end: unknown,
+    step: unknown,
+    excludeEnd: boolean,
   ) {
     super(obj, meth, args, sizeFn);
+    this.begin = begin;
+    this.end = end;
+    this.step = step;
+    this.excludeEnd = excludeEnd;
   }
 
   /**
@@ -909,6 +937,13 @@ export class ArithmeticSequence extends Enumerator<unknown> {
       }
     }
 
+    /** `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`. */
+    function numIdiv(x: unknown, y: unknown): unknown {
+      if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
+      if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
+      return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
+    }
+
     const len1 = numIdiv(numericMinus(e, c), s);
     let last = numericPlus(c, numericMul(s, len1));
     if (x && rbEqualV(last, e)) {
@@ -929,13 +964,6 @@ export class ArithmeticSequence extends Enumerator<unknown> {
 
     return this;
   }
-}
-
-/** `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`. */
-function numIdiv(x: unknown, y: unknown): unknown {
-  if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
-  if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
-  return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
 }
 
 Enumerator.Lazy = Lazy;

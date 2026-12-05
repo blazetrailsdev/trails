@@ -385,6 +385,23 @@ export class Range<T = unknown> {
     const e = this.end;
     const argc = arguments.length > 0 ? 1 : 0;
     const argv = argc ? [n] : [];
+    const isNumeric = (x: unknown): boolean =>
+      typeof x === "number" || typeof x === "bigint" || x instanceof rbCNumeric;
+    /** `range_step_size` (`vendor/ruby/v3.3.11/range.c:386`). */
+    function rangeStepSize(range: Range<unknown>, args: unknown[]): unknown {
+      const b = range.begin;
+      const e = range.end;
+      let step: unknown = 1;
+      if (args.length) {
+        step = args[0];
+        checkStepDomain(step as number);
+      }
+
+      if (isNumeric(b) && isNumeric(e)) {
+        return rubyNumIntervalStepSize(b, e, step, range.excludeEnd);
+      }
+      return null;
+    }
 
     if (block == null) {
       if (rbEqual(n, 0)) {
@@ -421,26 +438,6 @@ export class Range<T = unknown> {
   }
 }
 
-function isNumeric(x: unknown): boolean {
-  return typeof x === "number" || typeof x === "bigint" || x instanceof rbCNumeric;
-}
-
-/** `range_step_size` (`vendor/ruby/v3.3.11/range.c:386`). */
-function rangeStepSize(range: Range<unknown>, args: unknown[]): unknown {
-  const b = range.begin;
-  const e = range.end;
-  let step: unknown = 1;
-  if (args.length) {
-    step = args[0];
-    checkStepDomain(step as number);
-  }
-
-  if (isNumeric(b) && isNumeric(e)) {
-    return rubyNumIntervalStepSize(b, e, step, range.excludeEnd);
-  }
-  return null;
-}
-
 /**
  * `range_step`'s block arms past `ruby_float_step` (`vendor/ruby/v3.3.11/range.c:465-540`), as the
  * elements they yield.
@@ -448,6 +445,8 @@ function rangeStepSize(range: Range<unknown>, args: unknown[]): unknown {
  * @noRailsEquivalent PERMANENT
  */
 function* rangeStepValues<T>(range: Range<T>, step: number): Generator<T> {
+  const isNumeric = (x: unknown): boolean =>
+    typeof x === "number" || typeof x === "bigint" || x instanceof rbCNumeric;
   checkStepDomain(step);
   let b: unknown = range.begin;
   const e = range.end;

@@ -349,7 +349,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(() => new Kw(1, 2)).toThrow("wrong number of arguments (given 2, expected 0)");
     const Any = Struct.new("a", "b");
     expect(Any.keywordInit()).toBe(null);
-    expect(new Any({ a: 1 }).toA()).toEqual([1, null]);
+    expect(new Any({ a: 1 }).toA()).toEqual([{ a: 1 }, null]);
   });
 
   it("Range#size over BigDecimal endpoints runs ruby_num_interval_step_size's generic arm", () => {
