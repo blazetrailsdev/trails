@@ -481,15 +481,15 @@ export function pack(
       }
       while (len-- > 0) {
         let t: bigint;
-        const from = nextfrom();
+        let from: string | Uint8Array | null = nextfrom() as string | Uint8Array | null;
         if (from == null) {
           t = 0n;
         } else {
-          if (!(from instanceof Uint8Array)) stringValue(from);
+          if (!(from instanceof Uint8Array)) from = stringValue(from);
           t = nextPointer++;
         }
         associates ??= [];
-        associates.push([from as string | Uint8Array | null, t]);
+        associates.push([from, t]);
         let addr = "";
         for (let i = 0n; i < 8n; i++) addr += String.fromCharCode(Number((t >> (8n * i)) & 0xffn));
         res.push(addr);

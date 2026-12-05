@@ -4,6 +4,7 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
+import { rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
 import { stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
@@ -245,7 +246,7 @@ export class BigDecimal extends rbCNumeric {
    */
   plus(r: unknown): BigDecimal {
     let b: BigDecimal | null;
-    if (typeof r === "number" && !Number.isInteger(r)) {
+    if (rbFloatTypeP(r)) {
       b = new BigDecimal(r);
     } else if (r instanceof Rational) {
       b = new BigDecimal(r, this.prec() * BASE_FIG);
@@ -258,7 +259,8 @@ export class BigDecimal extends rbCNumeric {
     if (b.isNan()) return b;
     if (this.isNan()) return this;
 
-    return this.vpAddSub(b, 1);
+    const mx = BigDecimal.getAddSubPrec(this, b);
+    return this.vpAddSub(b, 1, mx === -1 ? BASE_FIG + 1 : mx * (BASE_FIG + 1));
   }
 
   /**
@@ -268,7 +270,7 @@ export class BigDecimal extends rbCNumeric {
    */
   minus(r: unknown): BigDecimal {
     let b: BigDecimal | null;
-    if (typeof r === "number" && !Number.isInteger(r)) {
+    if (rbFloatTypeP(r)) {
       b = new BigDecimal(r);
     } else if (r instanceof Rational) {
       b = new BigDecimal(r, this.prec() * BASE_FIG);
@@ -281,7 +283,8 @@ export class BigDecimal extends rbCNumeric {
     if (b.isNan()) return b;
     if (this.isNan()) return this;
 
-    return this.vpAddSub(b, -1);
+    const mx = BigDecimal.getAddSubPrec(this, b);
+    return this.vpAddSub(b, -1, mx === -1 ? BASE_FIG + 1 : mx * (BASE_FIG + 1));
   }
 
   /**
@@ -295,10 +298,10 @@ export class BigDecimal extends rbCNumeric {
     let rr: BigDecimal | null;
     if (b instanceof BigDecimal) {
       rr = b;
-    } else if (typeof b === "bigint" || (typeof b === "number" && Number.isInteger(b))) {
+    } else if (rbIntegerTypeP(b)) {
       rr = new BigDecimal(b);
-    } else if (typeof b === "number") {
-      rr = new BigDecimal(b);
+    } else if (rbFloatTypeP(b)) {
+      rr = new BigDecimal(b.valueOf());
     } else if (b instanceof Rational) {
       rr = new BigDecimal(b, this.prec() * BASE_FIG);
     } else {
@@ -533,6 +536,20 @@ export class BigDecimal extends rbCNumeric {
     return roomof(nlz10 + this.digits.length, BASE_FIG);
   }
 
+  /** `GetAddSubPrec` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1118`). */
+  private static getAddSubPrec(a: BigDecimal, b: BigDecimal): number {
+    let mx = a.prec();
+
+    if (a.nonFinite !== null || b.nonFinite !== null) return -1;
+    if (mx < b.prec()) mx = b.prec();
+    const aExponent = Math.ceil(a.exp / BASE_FIG);
+    const bExponent = Math.ceil(b.exp / BASE_FIG);
+    if (aExponent !== bExponent) {
+      mx = mx + Math.abs(aExponent - bExponent);
+    }
+    return mx;
+  }
+
   private unscaled(scale: number): bigint {
     if (this.digits === "") return 0n;
     const magnitude = BigInt(this.digits) * 10n ** BigInt(scale + this.exp - this.digits.length);
@@ -540,8 +557,7 @@ export class BigDecimal extends rbCNumeric {
   }
 
   /** `VpAddSub` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:5487`). */
-  private vpAddSub(b: BigDecimal, operation: 1 | -1): BigDecimal {
-    const mx = (Math.max(this.prec(), b.prec()) + 1) * (BASE_FIG + 1);
+  private vpAddSub(b: BigDecimal, operation: 1 | -1, mx: number): BigDecimal {
     if (this.nonFinite !== null || b.nonFinite !== null) {
       const aRank = this.isInfinite() ?? 0;
       const bRank = (b.isInfinite() ?? 0) * operation;
@@ -820,7 +836,7 @@ TopLevel.BigDecimal = BigDecimal;
 /** `GetVpValue(v, 0)` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:465`): an Integer or a BigDecimal. */
 function getVpValue(v: unknown): BigDecimal | null {
   if (v instanceof BigDecimal) return v;
-  if (typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v))) {
+  if (rbIntegerTypeP(v)) {
     return new BigDecimal(v);
   }
   return null;

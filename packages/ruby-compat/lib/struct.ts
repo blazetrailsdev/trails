@@ -228,6 +228,12 @@ export const Struct = {
     const memberNames = args as M[];
     let keywordInit: boolean | null = null;
     if (opt !== null) {
+      const unknown = Object.keys(opt).filter((k) => k !== "keywordInit");
+      if (unknown.length > 0) {
+        throw new ArgumentError(
+          `unknown keyword${unknown.length > 1 ? "s" : ""}: ${unknown.map((k) => `:${k}`).join(", ")}`,
+        );
+      }
       if (opt.keywordInit === undefined) {
         keywordInit = null;
       } else if (opt.keywordInit !== null && opt.keywordInit !== false) {

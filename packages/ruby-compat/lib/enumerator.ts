@@ -13,10 +13,11 @@ import {
   rbDbl2num,
   rbFloatTypeP,
   rbIntegerTypeP,
+  rbNum2dbl,
   rubyFloatStep,
   rubyFloatStepSize,
 } from "./numeric.js";
-import { cmp } from "./comparable.js";
+import { cmp, rbCmpint } from "./comparable.js";
 import { rbEqual as rbEqualV } from "./rb-equal.js";
 import { Rational } from "./rational.js";
 import { BigDecimal } from "./big-decimal.js";
@@ -787,11 +788,11 @@ export class ArithmeticSequence extends Enumerator<unknown> {
         return null;
       }
       if (e != null) {
-        const r = Math.sign(cmp(s, 0) ?? 0);
-        if (r > 0 && (cmp(b, e) ?? 0) > 0) {
+        const r = rbCmpint(cmp(s, 0), s, 0);
+        if (r > 0 && rbCmpint(cmp(b, e), b, e) > 0) {
           return null;
         }
-        if (r < 0 && (cmp(b, e) ?? 0) < 0) {
+        if (r < 0 && rbCmpint(cmp(b, e), b, e) < 0) {
           return null;
         }
       }
@@ -808,7 +809,7 @@ export class ArithmeticSequence extends Enumerator<unknown> {
 
     const x = this.excludeEnd;
 
-    if (rbIntegerTypeP(b) && e == null && rbIntegerTypeP(s)) {
+    if (Number.isSafeInteger(b) && e == null && Number.isSafeInteger(s)) {
       const ary: unknown[] = [];
       let i: unknown = b;
       while (n > 0) {
@@ -817,11 +818,11 @@ export class ArithmeticSequence extends Enumerator<unknown> {
         --n;
       }
       return ary;
-    } else if (rbIntegerTypeP(b) && rbIntegerTypeP(e) && rbIntegerTypeP(s)) {
+    } else if (Number.isSafeInteger(b) && Number.isSafeInteger(e) && Number.isSafeInteger(s)) {
       const ary: unknown[] = [];
-      let i = BigInt(b);
-      let end = BigInt(e);
-      const unit = BigInt(s);
+      let i = BigInt(b as number);
+      let end = BigInt(e as number);
+      const unit = BigInt(s as number);
       if (unit >= 0n) {
         if (!x) end += 1n;
         while (n > 0 && i < end) {
@@ -839,9 +840,9 @@ export class ArithmeticSequence extends Enumerator<unknown> {
       }
       return ary;
     } else if (rbFloatTypeP(b) || rbFloatTypeP(e) || rbFloatTypeP(s)) {
-      const unit = num2dbl(s);
-      const beg = num2dbl(b);
-      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : num2dbl(e);
+      const unit = rbNum2dbl(s);
+      const beg = rbNum2dbl(b);
+      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : rbNum2dbl(e);
       const len = rubyFloatStepSize(beg, end, unit, x);
       const ary: unknown[] = [];
 
@@ -885,9 +886,9 @@ export class ArithmeticSequence extends Enumerator<unknown> {
     const x = this.excludeEnd;
 
     if (rbFloatTypeP(c) || rbFloatTypeP(e) || rbFloatTypeP(s)) {
-      const beg = num2dbl(c);
-      const unit = num2dbl(s);
-      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : num2dbl(e);
+      const beg = rbNum2dbl(c);
+      const unit = rbNum2dbl(s);
+      const end = e == null ? (unit < 0 ? -1 : 1) * Infinity : rbNum2dbl(e);
       rubyFloatStep(beg, end, unit, x, (d) => block(rbDbl2num(d)));
       return this;
     }
@@ -898,7 +899,7 @@ export class ArithmeticSequence extends Enumerator<unknown> {
         c =
           rbIntegerTypeP(c) || !rbIntegerTypeP(s)
             ? numericPlus(c, s)
-            : numericPlus(rbDbl2num(num2dbl(c)), rbDbl2num(num2dbl(s)));
+            : numericPlus(rbDbl2num(rbNum2dbl(c)), rbDbl2num(rbNum2dbl(s)));
       }
     }
 
@@ -914,13 +915,13 @@ export class ArithmeticSequence extends Enumerator<unknown> {
       last = numericMinus(last, s);
     }
 
-    if ((cmp(s, 0) ?? 0) < 0) {
-      while ((cmp(c, last) ?? -1) >= 0) {
+    if (rbCmpint(cmp(s, 0), s, 0) < 0) {
+      while (rbCmpint(cmp(c, last), c, last) >= 0) {
         block(c);
         c = numericPlus(c, s);
       }
     } else {
-      while ((cmp(last, c) ?? -1) >= 0) {
+      while (rbCmpint(cmp(last, c), last, c) >= 0) {
         block(c);
         c = numericPlus(c, s);
       }
@@ -930,17 +931,11 @@ export class ArithmeticSequence extends Enumerator<unknown> {
   }
 }
 
-/** `NUM2DBL` (`vendor/ruby/v3.3.11/include/ruby/internal/arithmetic/double.h:27`). */
-function num2dbl(x: unknown): number {
-  if (x == null) throw new TypeError("no implicit conversion to float from nil");
-  return x instanceof Rational || x instanceof BigDecimal ? x.toF() : Number(x);
-}
-
 /** `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`. */
 function numIdiv(x: unknown, y: unknown): unknown {
   if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
   if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
-  return Math.floor(num2dbl(x) / num2dbl(y));
+  return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
 }
 
 Enumerator.Lazy = Lazy;

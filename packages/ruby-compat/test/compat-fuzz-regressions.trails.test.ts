@@ -334,8 +334,11 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(() => unpack(Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0), "p")).toThrow(
       "no associated pointer",
     );
-    const other = Uint8Array.of(1, 0, 0, 0, 0, 0, 0, 0);
-    expect(() => unpack(packed, "p") && unpack(other, "P")).toThrow("no associated pointer");
+    packed[0] ^= 0xff;
+    expect(() => unpack(packed, "p")).toThrow("non associated pointer");
+    expect(() => Struct.new("a", { foo: 1 } as { keywordInit?: unknown })).toThrow(
+      "unknown keyword: :foo",
+    );
   });
 
   it("Struct.new keyword_init assigns by name and rejects unknown keywords", () => {
@@ -364,6 +367,10 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     ]);
     const out: unknown[] = [];
     new Range(7, 7.75, true).step(1, (x) => out.push(x));
+    const big = 2n ** 70n;
+    expect(new Range(big, big + 2n).step(1).first(2)).toEqual([big, big + 1n]);
+    expect(new BigDecimal("7").div(1.5)).toBe(4);
+    expect(new BigDecimal("7").div(0.1)).toBe(70);
     expect(out.map((x) => rbInspect(x))).toEqual(["7.0"]);
   });
 

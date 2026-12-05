@@ -16,8 +16,6 @@ import { succ } from "./string/succ.js";
 import { rbEqual } from "./rb-equal.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
-import { Rational } from "./rational.js";
-import { BigDecimal } from "./big-decimal.js";
 import { FrozenError } from "./frozen-error.js";
 import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
 import {
@@ -26,7 +24,8 @@ import {
   rbDbl2num,
   rbFloatTypeP,
   rbIntegerTypeP,
-  rubyFloatStepSize,
+  rbNum2dbl,
+  rubyFloatStep,
   rubyNumIntervalStepSize,
 } from "./numeric.js";
 import { ArithmeticSequence, Enumerator } from "./enumerator.js";
@@ -410,6 +409,13 @@ export class Range<T = unknown> {
       return new Enumerator<T>(this, "step", argv, () => rangeStepSize(this, argv));
     }
 
+    if (rbFloatTypeP(b) || rbFloatTypeP(e) || rbFloatTypeP(n)) {
+      checkStepDomain(n);
+      const unit = rbNum2dbl(n);
+      const end = e === null ? (unit < 0 ? -1 : 1) * Infinity : rbNum2dbl(e);
+      rubyFloatStep(rbNum2dbl(b), end, unit, this.excludeEnd, (d) => block(rbDbl2num(d) as T));
+      return this;
+    }
     for (const v of rangeStepValues(this, n)) block(v);
     return this;
   }
@@ -436,7 +442,7 @@ function rangeStepSize(range: Range<unknown>, args: unknown[]): unknown {
 }
 
 /**
- * `range_step`'s block arms (`vendor/ruby/v3.3.11/range.c:465-540`), as the
+ * `range_step`'s block arms past `ruby_float_step` (`vendor/ruby/v3.3.11/range.c:465-540`), as the
  * elements they yield.
  *
  * @noRailsEquivalent PERMANENT
@@ -446,26 +452,12 @@ function* rangeStepValues<T>(range: Range<T>, step: number): Generator<T> {
   let b: unknown = range.begin;
   const e = range.end;
 
-  if (rbIntegerTypeP(b) && e === null && rbIntegerTypeP(step)) {
+  if (Number.isSafeInteger(b) && e === null && Number.isSafeInteger(step)) {
     for (; ; b = numericPlus(b, step)) yield b as T;
-  } else if (rbIntegerTypeP(b) && rbIntegerTypeP(e) && rbIntegerTypeP(step)) {
-    let end = BigInt(e);
+  } else if (Number.isSafeInteger(b) && Number.isSafeInteger(e) && Number.isSafeInteger(step)) {
+    let end = BigInt(e as number);
     if (!range.excludeEnd) end += 1n;
-    for (let i = BigInt(b); i < end; i += BigInt(step)) yield Number(i) as T;
-  } else if (rbFloatTypeP(b) || rbFloatTypeP(e) || rbFloatTypeP(step)) {
-    const num2dbl = (x: unknown): number => {
-      if (x == null) throw new TypeError("no implicit conversion to float from nil");
-      return x instanceof Rational || x instanceof BigDecimal ? x.toF() : Number(x);
-    };
-    const unit = num2dbl(step);
-    const beg = num2dbl(b);
-    const end = e === null ? (unit < 0 ? -1 : 1) * Infinity : num2dbl(e);
-    const n = rubyFloatStepSize(beg, end, unit, range.excludeEnd);
-    for (let i = 0; i < n; i++) {
-      let d = i * unit + beg;
-      if (unit >= 0 ? end < d : d < end) d = end;
-      yield rbDbl2num(d) as T;
-    }
+    for (let i = BigInt(b as number); i < end; i += BigInt(step)) yield Number(i) as T;
   } else if (isNumeric(b) || isNumeric(e)) {
     const op = range.excludeEnd ? "<" : "<=";
     let v = b;
