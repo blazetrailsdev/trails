@@ -380,7 +380,11 @@ export function rbModDefineMethod(
     };
     if (
       own &&
-      ("value" in own || "value" in descriptor
+      ("value" in own ||
+      "value" in descriptor ||
+      (["get", "set"] as const).some(
+        (half) => present(half) && !writeThroughCopies.has(own[half] as object),
+      )
         ? !isWriteThroughCopy(own) || includedNearer(proto, own)
         : (["get", "set"] as const).every((half) =>
             present(half) ? keeps(half) : typeof descriptor[half] !== "function",
