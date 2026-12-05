@@ -221,6 +221,7 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(new Rational(-734, 455).div(new Rational(2, 5))).toBe(-5);
     expect(rbInspect(new Rational(301, 100).mod(new Rational(-7, 5)))).toBe("(-119/100)");
     expect(() => new Rational(-602, 107).mod(0)).toThrow("divided by 0");
+    expect(new Rational(10n ** 20n + 1n, 3).div(1)).toBe(33333333333333333333n);
   });
 
   it("BigDecimal#to_i floors a negative past one base word, and #round answers an Integer below 1", () => {

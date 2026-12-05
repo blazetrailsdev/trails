@@ -2801,7 +2801,7 @@ function fAdd(
 }
 
 function fIdiv(x: number | bigint | Rational, y: number): number {
-  if (x instanceof Rational) return x.div(y);
+  if (x instanceof Rational) return Number(x.div(y));
   if (typeof x === "bigint") {
     const d = BigInt(y);
     const q = x / d;
@@ -3025,13 +3025,13 @@ function secToNs(s: number | bigint | Rational): number | bigint | Rational {
 
 /** @internal */
 function divDay(d: Rational): [number, Rational] {
-  return [d.div(1), d.mod(1)];
+  return [Number(d.div(1)), d.mod(1)];
 }
 
 /** @internal */
 function divDf(d: Rational): [number, Rational] {
   const s = dayToSec(d);
-  return [s.div(1), s.mod(1)];
+  return [Number(s.div(1)), s.mod(1)];
 }
 
 /** @internal */
@@ -3108,7 +3108,7 @@ function addFrac(
   df: number,
   fr2: number | Rational,
 ): [jd: number, df: number, sf: Rational] {
-  df += fr2 instanceof Rational ? fr2.div(1) : Math.floor(fr2);
+  df += fr2 instanceof Rational ? Number(fr2.div(1)) : Math.floor(fr2);
   if (df >= DAY_IN_SECONDS) {
     jd += 1;
     df -= DAY_IN_SECONDS;
@@ -3608,7 +3608,7 @@ function num2intWithFrac(
   argcGtN: boolean,
 ): [whole: number, fr: number | Rational] {
   if (v instanceof Rational) {
-    const whole = v.div(1);
+    const whole = Number(v.div(1));
     const fr = v.mod(1);
     if (!fr.isZero()) {
       if (argcGtN) throw new DateError("invalid fraction");
@@ -5295,11 +5295,11 @@ export class Date extends rbCDate {
       nth = BigInt(other.div(CM_PERIOD));
       let t = other.mod(CM_PERIOD);
 
-      jd = t.div(1);
+      jd = Number(t.div(1));
       t = t.mod(1);
 
       t = t.mul(DAY_IN_SECONDS);
-      df = t.div(1);
+      df = Number(t.div(1));
       t = t.mod(1);
 
       sf = t.mul(SECOND_IN_NANOSECONDS);

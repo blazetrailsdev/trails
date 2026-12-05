@@ -1018,9 +1018,10 @@ export function rubyNumIntervalStepSize(
     const f = from instanceof Rational ? from : new Rational(from, 1);
     const t = to instanceof Rational ? to : new Rational(to, 1);
     if (f.cmp(t) > 0) return 0;
-    let result = t.add(f.mul(-1)).div(1);
-    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1;
-    return result;
+    let result = BigInt(t.add(f.mul(-1)).div(1));
+    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1n;
+    const num = Number(result);
+    return Number.isSafeInteger(num) ? num : result;
   }
   if (
     typeof from === "bigint" ||

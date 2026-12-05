@@ -242,29 +242,28 @@ export class Rational extends rbCNumeric {
 
   /** `vendor/ruby/v3.3.11/numeric.c:659` `num_div` (`Rational#div`, inherited from
    * Numeric): `rb_num_zerodiv` on a zero divisor, else `(x / y).floor` — the
-   * method `date_core.c`'s `f_idiv` macro sends (`date_core.c:43`).
+   * method `date_core.c`'s `f_idiv` macro sends (`date_core.c:43`). The floor
+   * is an Integer of any size: a `number` while it is safe, else a `bigint`.
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
-  div(other: number | bigint | Rational): number {
+  div(other: number | bigint | Rational): number | bigint {
     if (other instanceof Rational ? other.numerator === 0n : BigInt(other) === 0n) {
       throw new ZeroDivisionError("divided by 0");
     }
     const q = this.quo(other);
     const i = q.numerator / q.denominator;
-    return Number(q.numerator % q.denominator !== 0n && q.numerator < 0n ? i - 1n : i);
+    const floor = q.numerator % q.denominator !== 0n && q.numerator < 0n ? i - 1n : i;
+    const num = Number(floor);
+    return Number.isSafeInteger(num) ? num : floor;
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:700` `num_modulo` (`Rational#%`, inherited from
-   * Numeric): `x - y * x.div(y)`, its quotient floored as an Integer of any
-   * size, as `x.div(y)` answers one — what `date_core.c`'s `f_mod` dispatches to
+   * Numeric): `x - y * x.div(y)` — what `date_core.c`'s `f_mod` dispatches to
    * for a Rational — for the Integer and Rational divisors (`time.c`'s `modv`).
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mod(other: number | bigint | Rational): Rational {
-    const x = this.quo(other);
-    const q =
-      x.numerator / x.denominator -
-      (x.numerator % x.denominator !== 0n && x.numerator < 0n ? 1n : 0n);
+    const q = this.div(other);
     const y = other instanceof Rational ? other : new Rational(other, 1);
-    return this.add(y.mul(-q));
+    return this.add(y.mul(-BigInt(q)));
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:1278` `nurat_truncate` (`Rational#to_i`), which

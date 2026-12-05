@@ -116,7 +116,7 @@ function zoneAbbreviation(zoned: Temporal.ZonedDateTime): string {
 function subsecNanoseconds(sec: number | Rational): number {
   const fraction = (sec instanceof Rational ? sec : fToR(sec)).mod(1);
   if (fraction.isZero()) return 0;
-  return fraction.mul(1_000_000_000).div(1);
+  return Number(fraction.mul(1_000_000_000).div(1));
 }
 
 /**
@@ -1467,7 +1467,7 @@ export class Time extends rbCTime {
     const integralSec = typeof sec === "number" && Number.isSafeInteger(sec);
     const nsec = integralSec ? 0 : subsecNanoseconds(sec);
     this.#subnano = integralSec ? NO_SUBNANO : numExact(sec).mod(1).mul(1_000_000_000).add(-nsec);
-    const wholeSec = sec instanceof Rational ? sec.div(1) : Math.floor(sec);
+    const wholeSec = sec instanceof Rational ? Number(sec.div(1)) : Math.floor(sec);
     obj2ubits(month, 4);
     obj2ubits(day, 5);
     obj2ubits(hour, 5);
