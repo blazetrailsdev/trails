@@ -13,8 +13,8 @@
 <%
   const dependencies = [];
   if (!this.trailsPrerelease()) {
-    for (const pkg of ["activerecord", "activesupport", "actionpack", "activejob", "ruby-compat", "trailties"]) {
-      dependencies.push(`${JSON.stringify(`@blazetrails/${pkg}`)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
+    for (const pkg of this.trailsPackages()) {
+      dependencies.push(`${JSON.stringify(pkg)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
     }
   }
   dependencies.push(...this.packageEntries().map(String));

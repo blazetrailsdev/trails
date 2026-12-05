@@ -555,11 +555,19 @@ ${requireStatements.join("\n")}`;
 
   /**
    * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected trailsPackages(): string[] {
+    return TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => name);
+  }
+
+  /**
+   * @internal
    * @missingRailsArgs github — PERMANENT
    * @missingRailsArgs version — PERMANENT
    */
   trailsPackageEntry(): PackageEntry[] {
-    return TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => {
+    return this.trailsPackages().map((name) => {
       let entry: PackageEntry;
       if (this.options.dev) {
         entry = PackageEntry.path(

@@ -468,6 +468,21 @@ export class PluginGenerator extends AppBase {
       .filter((entry) => entry != null);
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected override trailsPackages(): string[] {
+    return [
+      "@blazetrails/activerecord",
+      "@blazetrails/activesupport",
+      "@blazetrails/actionpack",
+      "@blazetrails/activejob",
+      "@blazetrails/ruby-compat",
+      "@blazetrails/trailties",
+    ];
+  }
+
   /** @internal */
   override trailsPackageEntry(): PackageEntry[] {
     if (this.options.skipGemspec) {
