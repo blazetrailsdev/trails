@@ -59,7 +59,12 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
-import { listJsonFiles, pruneEmptyDirs, serializeBaseline } from "./baseline-json.js";
+import {
+  listRegisterFiles,
+  pruneEmptyDirs,
+  registerDirFor,
+  serializeBaseline,
+} from "./baseline-json.js";
 import { keyOf, type CallMismatchKey, type ExcludeEntry } from "./call-mismatch-baseline.js";
 
 export interface UnreviewedMark {
@@ -212,10 +217,10 @@ export function parseMark(text: string): number {
  * the last seeded reason is reviewed, and an empty tree cannot survive a clone
  * anyway (git does not track empty directories).
  */
-export async function loadMarks(dir: string): Promise<MarkSet> {
+export async function loadMarks(dirs: readonly string[]): Promise<MarkSet> {
   const marks: MarkSet = new Map();
-  for (const f of (await listJsonFiles(dir)).sort()) {
-    marks.set(path.relative(dir, f), parseMark(await fs.readFile(f, "utf-8")));
+  for (const { rel, file } of await listRegisterFiles(dirs)) {
+    marks.set(rel, parseMark(await fs.readFile(file, "utf-8")));
   }
   return marks;
 }
@@ -290,17 +295,17 @@ export function tightenMarks(counts: MarkSet, marks: MarkSet, only?: string[]): 
  * and a negative one would fail {@link parseMark} on the next read — so its
  * file falls to the deletion pass instead.
  */
-export async function writeMarks(dir: string, marks: MarkSet): Promise<void> {
-  const existing = new Set((await listJsonFiles(dir)).map((f) => path.relative(dir, f)));
+export async function writeMarks(dirs: readonly string[], marks: MarkSet): Promise<void> {
+  const existing = new Set((await listRegisterFiles(dirs)).map((f) => f.file));
   for (const [rel, max] of marks) {
     if (max <= 0) continue;
-    const dest = path.join(dir, rel);
+    const dest = path.join(registerDirFor(rel, dirs), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline({ max } satisfies UnreviewedMark));
-    existing.delete(rel);
+    existing.delete(dest);
   }
-  for (const rel of existing) await fs.rm(path.join(dir, rel));
-  await pruneEmptyDirs(dir);
+  for (const file of existing) await fs.rm(file);
+  for (const dir of dirs) await pruneEmptyDirs(dir);
 }
 
 function compareFiles(a: MarkDelta, b: MarkDelta): number {

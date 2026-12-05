@@ -510,10 +510,11 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     call: string;
     kind?: RowKind;
   }[] = [];
-  for (const f of await listFiles(path.join(apiDir, "call-mismatches-exclude"), (n) =>
-    n.endsWith(".json"),
-  )) {
-    baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
+  for (const d of (await fs.readdir(packagesDir)).sort()) {
+    const registerDir = path.join(packagesDir, d, "parity/call-mismatches-exclude");
+    for (const f of await listFiles(registerDir, (n) => n.endsWith(".json"))) {
+      baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
+    }
   }
   const extraMark =
     (await readJson<Record<string, { novel: number; total: number }>>(

@@ -21,6 +21,7 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
+import parityConfig from "../../../../parity.config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
@@ -48,6 +49,51 @@ export async function listJsonFiles(dir: string): Promise<string[]> {
     else if (d.name.endsWith(".json")) out.push(full);
   }
   return out;
+}
+
+/** The `packages/<dir>` workspace directory that holds compare package `pkg`. */
+export function packageHomeDir(pkg: string): string {
+  const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot ?? `packages/${pkg}`;
+  return path.join(ROOT_DIR, ...tsRoot.split("/").slice(0, 2));
+}
+
+/**
+ * Every workspace's `packages/<dir>/parity/<register>` directory, one per
+ * package `parity.config.ts` names (RFC 0272). A register shard keeps its
+ * `<package>/<tsFile .ts→.json>` path under the directory of the workspace
+ * that holds `<package>`.
+ */
+export function packageRegisterDirs(register: string): string[] {
+  const homes = new Set(parityConfig.packages.map((p) => packageHomeDir(p.name)));
+  return [...homes].sort().map((home) => path.join(home, "parity", register));
+}
+
+/**
+ * Every *.json shard under each register directory, with its path relative to
+ * the directory that holds it: the `<package>/<tsFile .ts→.json>` key a split
+ * register is read and written by.
+ */
+export async function listRegisterFiles(
+  dirs: readonly string[],
+): Promise<{ dir: string; rel: string; file: string }[]> {
+  const out: { dir: string; rel: string; file: string }[] = [];
+  for (const dir of dirs) {
+    for (const file of await listJsonFiles(dir))
+      out.push({ dir, rel: path.relative(dir, file), file });
+  }
+  return out.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+}
+
+/**
+ * The register directory a `<package>/…` shard is written under: the one in
+ * `dirs` inside `<package>`'s workspace, or the only directory given.
+ */
+export function registerDirFor(rel: string, dirs: readonly string[]): string {
+  if (dirs.length === 1) return dirs[0];
+  const home = packageHomeDir(rel.split(path.sep)[0]) + path.sep;
+  const dir = dirs.find((d) => d.startsWith(home));
+  if (dir === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
+  return dir;
 }
 
 /**

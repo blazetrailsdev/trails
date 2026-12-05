@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-THOR_ONLY_RE='^(packages/thor/|vendor/thor/|packages/parity/lib/unported-files/thor\.ts$|packages/parity/lib/api-compare/call-mismatches-(exclude|unreviewed)/thor/)'
+THOR_ONLY_RE='^(packages/thor/|vendor/thor/|packages/parity/lib/unported-files/thor\.ts$)'
 ACTIONCABLE_ONLY_RE='^(packages/actioncable/|packages/parity/lib/unported-files/actioncable\.ts$)'
 WEBSITE_ONLY_RE='^packages/website/'
 files="${1:-}"
