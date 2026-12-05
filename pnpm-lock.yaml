@@ -2512,6 +2512,9 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
     devDependencies:
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers

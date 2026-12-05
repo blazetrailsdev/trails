@@ -1824,12 +1824,13 @@
     }
   },
   "warden": {
-    "rows": 12,
+    "rows": 16,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "errors.ts::Errors": "Warden::Proxy::Errors",
-      "mixins/common.ts::Mixins": "Warden::Mixins"
+      "mixins/common.ts::Mixins": "Warden::Mixins",
+      "test/mock.ts::Session": "Warden::Test::Mock::Session"
     }
   },
   "web-push": {
