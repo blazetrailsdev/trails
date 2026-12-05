@@ -110,3 +110,8 @@ export class NumberToHumanConverter extends NumberConverter<NumberToHumanOptions
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => NumberToHumanConverter, null, "ActiveSupport::NumberHelper::NumberToHumanConverter"],
+]);

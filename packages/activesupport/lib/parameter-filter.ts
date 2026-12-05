@@ -1,5 +1,5 @@
 import { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscapeUnicode, regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 export type FilterProc = (
   key: string,
@@ -35,7 +35,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscape(String(filter))})`,
+          source: `(?i:${regexpEscapeUnicode(regexpEscape(String(filter)))})`,
           unicode: false,
           unicodeSets: false,
         });
@@ -182,3 +182,6 @@ function isHash(value: unknown): value is Record<string, unknown> {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ParameterFilter, null, "ActiveSupport::ParameterFilter"]]);

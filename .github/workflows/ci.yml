@@ -2323,8 +2323,14 @@ jobs:
       # Service containers can't mount /docker-entrypoint-initdb.d, so feed the
       # compose init script by hand — same file, so CI and local provisioning
       # can't drift.
+      # MariaDB 11.6.2+ defaults innodb_snapshot_isolation=ON, which raises error
+      # 1020 on solid_queue's Semaphore.lock.find_by after release_one's snapshot
+      # read. solid_queue v1.7.2 tests on mysql:8.0.31 and does not handle 1020;
+      # OFF gives MySQL 8 locking-read semantics. maria-prepared-tests does the same.
       - name: Provision Rails' test user
-        run: mysql -h 127.0.0.1 -uroot < scripts/db-init/mysql/01-rails-user.sql
+        run: |
+          mysql -h 127.0.0.1 -uroot < scripts/db-init/mysql/01-rails-user.sql
+          mysql -h 127.0.0.1 -uroot -e "SET GLOBAL innodb_snapshot_isolation = OFF;"
       # Trailing slash is load-bearing: the bare `packages/activerecord` filter
       # is a substring match that also sweeps in packages/activerecord-cli/**.
       # Those already run in the dedicated step below, so the slash avoids a
@@ -2410,6 +2416,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
+      # innodb_snapshot_isolation = OFF: see maria-tests' provisioning step.
       - name: Provision Rails' test user
         run: |
           mysql -h 127.0.0.1 -uroot -e "
@@ -2417,7 +2424,8 @@ jobs:
             GRANT ALL PRIVILEGES ON *.* TO 'rails'@'%';
             CREATE USER IF NOT EXISTS 'rails'@'localhost';
             GRANT ALL PRIVILEGES ON *.* TO 'rails'@'localhost';
-            FLUSH PRIVILEGES;"
+            FLUSH PRIVILEGES;
+            SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/lexxy/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/turbo/ --project '!system'
         env:

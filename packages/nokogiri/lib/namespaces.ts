@@ -194,7 +194,7 @@ export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML5, CSS } as {
   ClassResolver: typeof ClassResolver;
   VersionInfo: typeof VersionInfo;
   VERSION: string;
-  VERSION_INFO: ReturnType<VersionInfo["toHash"]>;
+  VERSION_INFO?: ReturnType<VersionInfo["toHash"]>;
   LIBXML_MEMORY_MANAGEMENT?: string;
   LIBXSLT_PATCHES?: string[] | null;
   OTHER_LIBRARY_VERSIONS?: string;

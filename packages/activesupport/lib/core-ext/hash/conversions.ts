@@ -210,3 +210,9 @@ export class XMLConverter {
     return value.length > 1 ? value : value[0];
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => XMLConverter, null, "ActiveSupport::XMLConverter"],
+  [() => DisallowedType, null, "ActiveSupport::XMLConverter::DisallowedType"],
+]);

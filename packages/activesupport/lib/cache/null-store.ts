@@ -66,3 +66,6 @@ export class NullStore extends Store implements CacheStore {
 }
 
 ActiveSupport.Cache.NullStore = NullStore;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => NullStore, null, "ActiveSupport::Cache::NullStore"]]);

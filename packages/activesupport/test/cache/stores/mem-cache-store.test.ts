@@ -390,6 +390,14 @@ describe("MemCacheStoreTest", () => {
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
+  it("falls back to default value when client raises connection pool error", async () => {
+    const cache = lookupStore();
+    vi.spyOn(client(cache), "get").mockRejectedValue(
+      new Error("pool is draining and cannot accept work"),
+    );
+    expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
+  });
+
   it("pool options work", () => {
     const cache = cacheLookupStore(":mem_cache_store", {
       pool: { size: 2, timeout: 1 },

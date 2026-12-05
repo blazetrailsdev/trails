@@ -176,7 +176,6 @@ describe("compileJs", () => {
     expect(code).toBe(
       [
         "export default function render(context, locals) { const _ob = context.outputBuffer;" +
-          ' const _tseBlock = (fn) => Object.assign(fn, { [Symbol.for("@blazetrails/ruby-compat:block")]: true });' +
           " _ob.append( forEach(items, _tseBlock((item) => { " +
           ' context.outputBuffer.safeAppend("<li>"); context.outputBuffer.append( item );' +
           ' context.outputBuffer.safeAppend("</li>");  }) ));',

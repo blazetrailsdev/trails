@@ -59,6 +59,7 @@ import {
   rbObjClassname,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
+  rbModRemoveMethod,
 } from "../lib/object.js";
 import {
   Kernel,
@@ -984,6 +985,26 @@ describe("rbModDefineMethod", () => {
     define();
     define();
     expect(new Child().greet()).toBe("child:module:parent");
+  });
+
+  it("remove_method of a define_method over an included copy exposes the module's method again", () => {
+    class Parent {
+      greet(): string {
+        return "parent";
+      }
+    }
+    class Child extends Parent {}
+    const Greeting = {
+      greet(this: object): string {
+        return `module:${rbCallSuper(this, Greeting.greet) as string}`;
+      },
+    };
+    include(Child, Greeting);
+    rbModDefineMethod(Child, "greet", function greet(this: object): unknown {
+      return `child:${rbCallSuper(this, greet) as string}`;
+    });
+    rbModRemoveMethod(Child, "greet");
+    expect(new Child().greet()).toBe("module:parent");
   });
 
   it("defines an instance method on the class, which method_defined? sees without its ancestors", () => {

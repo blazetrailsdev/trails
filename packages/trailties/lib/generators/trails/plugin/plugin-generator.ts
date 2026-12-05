@@ -1,7 +1,7 @@
 import "../../../constants.trails-plugin-plugin-generator.generated.js";
 import type { ThorClass } from "@blazetrails/thor";
 import { File } from "@blazetrails/ruby-compat/file";
-import { constDefined } from "@blazetrails/ruby-compat/include";
+import { constDefined, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import {
@@ -333,6 +333,7 @@ export class PluginGenerator extends AppBase {
     this.noCommands(() => this.methodAdded("pluginPath"));
     this.methodAdded("targetTrailsPrerelease");
     this.methodAdded("packageEntries");
+    this.methodAdded("trailsPackageEntry");
   }
 
   private _dummyPath: string | null;
@@ -465,6 +466,34 @@ export class PluginGenerator extends AppBase {
     return [this.trailsPackageEntry(), this.simplifyPackageEntries(this.databasePackageEntry())]
       .flat()
       .filter((entry) => entry != null);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected override trailsPackages(): string[] {
+    return [
+      "@blazetrails/activerecord",
+      "@blazetrails/activesupport",
+      "@blazetrails/actionpack",
+      "@blazetrails/activejob",
+      "@blazetrails/ruby-compat",
+      "@blazetrails/trailties",
+    ];
+  }
+
+  /** @internal */
+  override trailsPackageEntry(): PackageEntry[] {
+    if (this.trailsPrerelease()) {
+      return super.trailsPackageEntry().map((entry) => {
+        const dup = rbObjDup(entry);
+        dup.comment =
+          "Your gem is dependent on a prerelease version of Trails. Once you can lock this\ndependency down to a specific version, move it to your gemspec.\n";
+        return dup;
+      });
+    }
+    return [];
   }
 
   /** @internal */

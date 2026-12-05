@@ -345,7 +345,7 @@ export function change(
 
   newSec = newSec.add(newUsec.quo(1_000_000));
 
-  const secFloor = newSec.div(1);
+  const secFloor = Number(newSec.div(1));
   const newNsecOfSec = newSec.add(-secFloor).mul(1_000_000_000).toI();
   const newComponents = {
     year: newYear,

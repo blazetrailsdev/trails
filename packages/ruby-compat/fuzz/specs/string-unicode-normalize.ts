@@ -1,0 +1,13 @@
+import { rbStrSend } from "../../lib/string/method-table.js";
+import { gen } from "../gen.js";
+import { defineSpec } from "../spec.js";
+
+export default defineSpec({
+  name: "String#unicode_normalize",
+  ts: (s: string, form: string) => rbStrSend(s, "unicodeNormalize", `:${form}`),
+  rb: "->(s, form) { s = s.dup; [s.unicode_normalize(form.to_sym), s] }",
+  args: [
+    gen.string(),
+    gen.constant(...["nfc", "nfd", "nfkc", "nfkd"].map((v) => ({ t: "str" as const, v }))),
+  ],
+});

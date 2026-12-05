@@ -54,3 +54,6 @@ export interface Disallowed {
   /** @internal */
   _explicitlyAllowedWarnings: ThreadLocalVar<AllowMatcher[] | ":all" | null>;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Disallowed, null, "ActiveSupport::Deprecation::Disallowed"]]);

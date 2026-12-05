@@ -4,7 +4,6 @@ import {
   awaitFlowReads,
   emitSteps,
   BLOCK_MARK,
-  BLOCK_MARK_SYMBOL,
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
@@ -150,13 +149,23 @@ function emitNode(
   }
 }
 
-function buildPreamble(needsNoExtraKeys: boolean, withTopLevel: boolean): string {
+function buildPreamble(
+  needsNoExtraKeys: boolean,
+  withTopLevel: boolean,
+  withBlock: boolean,
+): string {
   const actionviewImports = needsNoExtraKeys
     ? "TemplateRegistry, TemplateLocals, NoExtraKeys"
     : "TemplateRegistry, TemplateLocals";
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
+    ...(withBlock
+      ? [
+          'import { block as __blockMark } from "@blazetrails/ruby-compat";',
+          `const ${BLOCK_MARK} = __blockMark as <F extends (...args: any[]) => unknown>(fn: F) => F;`,
+        ]
+      : []),
     ...(withTopLevel
       ? [
           'import { TopLevel } from "@blazetrails/actionview";',
@@ -249,7 +258,13 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   const emitted = emitNodes(ast.nodes, scope?.escapeIgnore === true);
   const body = emitted.map(([code]) => code);
 
-  const header: string[] = [buildPreamble(needsNoExtraKeys, scope !== undefined)];
+  const header: string[] = [
+    buildPreamble(
+      needsNoExtraKeys,
+      scope !== undefined,
+      ast.nodes.some((node) => node.kind === "blockExpr"),
+    ),
+  ];
   if (scope !== undefined) {
     header.push(...scopeTypes(scope, ast.localsSignature !== null || scope.resolved === true));
   }
@@ -265,7 +280,6 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     "  const __view = context;",
     '  context = Object.create(__view, { yield: { value: (...name: [] | [string]) => (name.length > 0 ? __block!(...name) : __block !== undefined ? __block() : Reflect.get(__view, "yield")) } });',
     "  const _ob = context.outputBuffer;",
-    `  const ${BLOCK_MARK} = ${scope === undefined ? "(fn: any): any" : "<F extends (...args: any[]) => unknown>(fn: F): F"} => Object.assign(fn, { [${BLOCK_MARK_SYMBOL}]: true }); void ${BLOCK_MARK};`,
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {

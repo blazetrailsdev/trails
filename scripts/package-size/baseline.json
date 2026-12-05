@@ -27,12 +27,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 466639,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 473112,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "unpacked": {
-      "value": 2359133,
-      "reason": "MemCacheStore over memjs, in .js, .d.ts and maps (trails#10984)"
+      "value": 2406814,
+      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "entries": {
       "value": 758,
@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1001179,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1012396,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 4908549,
-      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 4965281,
+      "reason": "reopenable modules: include() records includers, rbModDefineMethod and later includes write through (RFC 0275, trails#11109), with IPAddr predicates, Net::HTTP content_type and define_method over an included copy (trails#11140), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 639

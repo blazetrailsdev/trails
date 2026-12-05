@@ -906,3 +906,6 @@ YAML.loadTags["!ruby/object:ActiveSupport::TimeWithZone"] = "ActiveSupport::Time
 YAML.dumpTags.set(TimeWithZone, "!ruby/object:ActiveSupport::TimeWithZone");
 
 ActiveSupport.TimeWithZone = TimeWithZone;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimeWithZone, null, "ActiveSupport::TimeWithZone"]]);

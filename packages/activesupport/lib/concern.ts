@@ -129,3 +129,10 @@ export const Concern = {
     classMethodsModuleDefinition(mod);
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Concern, null, "ActiveSupport::Concern"],
+  [() => MultipleIncludedBlocks, null, "ActiveSupport::Concern::MultipleIncludedBlocks"],
+  [() => MultiplePrependBlocks, null, "ActiveSupport::Concern::MultiplePrependBlocks"],
+]);

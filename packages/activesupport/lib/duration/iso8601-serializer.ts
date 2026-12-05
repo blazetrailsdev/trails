@@ -62,3 +62,6 @@ export class ISO8601Serializer {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ISO8601Serializer, null, "ActiveSupport::Duration::ISO8601Serializer"]]);

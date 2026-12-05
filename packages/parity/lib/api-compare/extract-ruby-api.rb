@@ -32,6 +32,19 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # `__FILE__ == $PROGRAM_NAME` so the file can be `require`d from a unit test
 # (extract-ruby-api.test.ts) to exercise ApiExtractor directly without the
 # LIB_PATHS_JSON/LOCKFILE_PATH env vars or kicking off a full manifest build.
+# The files a manifest is current against: the lockfile and `sources.ts` beside
+# it (LOCKFILE_PATH, set wherever the config vendors sources), the
+# `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH),
+# and this extractor.
+def ruby_api_inputs
+  inputs = []
+  if (lockfile = ENV["LOCKFILE_PATH"])
+    inputs << lockfile << File.join(File.dirname(lockfile), "sources.ts")
+  end
+  inputs << ENV["PARITY_CONFIG_PATH"] if ENV["PARITY_CONFIG_PATH"]
+  inputs << __FILE__
+end
+
 if __FILE__ == $PROGRAM_NAME
   LIB_PATHS_JSON = ENV.fetch("LIB_PATHS_JSON") do
     abort "extract-ruby-api.rb: LIB_PATHS_JSON env var not set. Caller must export " \
@@ -96,16 +109,9 @@ if __FILE__ == $PROGRAM_NAME
   # A custom destination always regenerates — its mtime can't be reasoned about
   # against the canonical lockfile — so the gate is skipped when it's set.
   output_path = ENV.fetch("RUBY_API_OUTPUT_PATH", File.join(OUTPUT_DIR, "rails-api.json"))
-  lockfile_path = ENV.fetch("LOCKFILE_PATH") do
-    abort "extract-ruby-api.rb: LOCKFILE_PATH env var not set. Caller must export " \
-          "it (e.g. LOCKFILE_PATH=\"$ROOT/vendor/sources.lock.json\")."
-  end
-  sources_ts_path = File.join(File.dirname(lockfile_path), "sources.ts")
+  gate_inputs = ruby_api_inputs
   if !ENV.key?("RUBY_API_OUTPUT_PATH") && ENV["API_COMPARE_FORCE"] != "1" && File.exist?(output_path) &&
-     File.exist?(lockfile_path) && File.exist?(sources_ts_path) &&
-     File.mtime(output_path) >= File.mtime(lockfile_path) &&
-     File.mtime(output_path) >= File.mtime(sources_ts_path) &&
-     File.mtime(output_path) >= File.mtime(__FILE__)
+     gate_inputs.all? { |f| File.exist?(f) && File.mtime(output_path) >= File.mtime(f) }
     puts "Rails manifest #{output_path} is up to date (set API_COMPARE_FORCE=1 to regenerate)"
     exit 0
   end
@@ -274,7 +280,7 @@ def strip_sexp_positions(node)
 end
 
 INLINED_HOOKS = %w[initialize new].freeze
-VENDOR_ROOT = File.expand_path("../../../../vendor", __dir__)
+VENDOR_ROOT = ENV.fetch("VENDOR_ROOT") { File.expand_path("../../../../vendor", __dir__) }
 
 class DefEndLines < Ripper
   attr_reader :ends
@@ -2678,7 +2684,7 @@ class ApiExtractor
     end
 
     files.each do |filepath, source|
-      vendor_file = filepath.delete_prefix("#{VENDOR_ROOT}/")
+      vendor_file = filepath.start_with?("#{VENDOR_ROOT}/") ? filepath.delete_prefix("#{VENDOR_ROOT}/") : nil
       source.each_line.with_index(1) do |text, line|
         text.scan(/rb_define_const\(\s*(\w+)\s*,\s*"(\w+)"/) do |owner_var, name|
           owner = @classes[vars[owner_var]] || @modules[vars[owner_var]]
@@ -5900,7 +5906,7 @@ def run
     generatedAt: Time.now.utc.iso8601,
     extractorHash: EXTRACTOR_HASH,
     inputsHash: Digest::SHA256.hexdigest(
-      [ENV.fetch("LOCKFILE_PATH"), File.join(File.dirname(ENV.fetch("LOCKFILE_PATH")), "sources.ts"), __FILE__].map { |f| File.binread(f) }.join
+      ruby_api_inputs.map { |f| File.binread(f) }.join
     )[0, 16],
     packages: {},
   }

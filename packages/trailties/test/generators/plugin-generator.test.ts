@@ -714,6 +714,12 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("bin/trails", /APP_PATH/);
   });
 
+  it("custom database dependency", async () => {
+    await t.runGenerator([t.destinationRoot, "-d", "mysql"]);
+    await t.assertFile("test/dummy/config/database.ts", /mysql/);
+    await t.assertFile("package.json", /mysql/);
+  });
+
   it("ensure that skip active record option is passed to app generator", async () => {
     await t.runGenerator([t.destinationRoot, "--skip_active_record"]);
     await t.assertFile("test/test_helper.ts", (contents: string) => {

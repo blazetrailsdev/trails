@@ -3,8 +3,21 @@ import { excSetBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-l
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { block, fetch, Hash, isInclude } from "@blazetrails/ruby-compat/hash";
-import { rbClearMethodCache, constDefined, constSet } from "@blazetrails/ruby-compat/include";
-import { basicObjRespondTo, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbClearMethodCache,
+  constDefined,
+  constSet,
+  isWriteThroughCopy,
+  reopenable,
+} from "@blazetrails/ruby-compat/include";
+import {
+  basicObjRespondTo,
+  rbClassInstanceMethods,
+  rbFSend,
+  rbModMethodDefined,
+  rbModUndefMethod,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import {
@@ -16,7 +29,6 @@ import {
   included,
   type Extended,
   type Included,
-  Module,
   upcaseFirst,
 } from "@blazetrails/activesupport";
 import { NoMethodError } from "./attribute-assignment.js";
@@ -137,7 +149,7 @@ export interface AttributeMethodHost {
   /** @internal */
   _aliasesByAttributeName: Hash<string, string[]>;
   /** @internal */
-  _generatedAttributeMethods?: Module;
+  _generatedAttributeMethods?: Record<string, unknown>;
 }
 
 export interface ClassMethodsHost extends AttributeMethodHost, Extended<typeof ClassMethods> {}
@@ -275,7 +287,7 @@ export const ClassMethods = {
   defineAttributeMethod(
     this: ClassMethodsHost,
     attrName: string,
-    options: { _owner?: Module | CodeGenerator; as?: string } = {},
+    options: { _owner?: Record<string, unknown> | CodeGenerator; as?: string } = {},
   ): void {
     const { _owner = this.generatedAttributeMethods(), as = attrName } = options;
     CodeGenerator.batch(_owner, __FILE__, __LINE__, (owner) => {
@@ -328,7 +340,7 @@ export const ClassMethods = {
 
   undefineAttributeMethods(this: ClassMethodsHost): void {
     const mod = this.generatedAttributeMethods();
-    mod.undefMethod(...mod.instanceMethods());
+    rbModUndefMethod(mod, ...rbClassInstanceMethods(mod));
     this.attributeMethodPatternsCache().clear();
   },
 
@@ -357,9 +369,9 @@ export const ClassMethods = {
    * @internal
    * @inventedArm if — PERMANENT
    */
-  generatedAttributeMethods(this: ClassMethodsHost): Module {
+  generatedAttributeMethods(this: ClassMethodsHost): Record<string, unknown> {
     if (!Object.hasOwn(this, "_generatedAttributeMethods")) {
-      const mod = new Module();
+      const mod: Record<string, unknown> = Object.defineProperty({}, reopenable, { value: true });
       include(this, mod);
       this._generatedAttributeMethods = mod;
     }
@@ -368,7 +380,7 @@ export const ClassMethods = {
 
   /** @internal */
   isInstanceMethodAlreadyImplemented(this: ClassMethodsHost, methodName: string): boolean {
-    return this.generatedAttributeMethods().isMethodDefined(methodName);
+    return rbModMethodDefined(this.generatedAttributeMethods(), methodName);
   },
 
   /**
@@ -598,7 +610,8 @@ function isDefinedByAClassBody(klass: unknown, name: string): boolean {
     link;
     link = Object.getPrototypeOf(link) as object | null
   ) {
-    if (!Object.hasOwn(link, name)) continue;
+    const own = Object.getOwnPropertyDescriptor(link, name);
+    if (own === undefined || isWriteThroughCopy(own)) continue;
     return Object.hasOwn(link, "constructor");
   }
   return false;

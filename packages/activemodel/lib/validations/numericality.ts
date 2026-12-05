@@ -168,7 +168,7 @@ function isNumeric(value: unknown): boolean {
 export function round(rawValue: number, scale?: number | null): number {
   if (scale === undefined || scale === null) return rawValue;
   if (!Number.isFinite(rawValue)) return rawValue;
-  return Number(new BigDecimal(String(rawValue)).round(scale).toString("F"));
+  return Number(new BigDecimal(String(rawValue)).round(scale).toString());
 }
 
 /** @internal */

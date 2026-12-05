@@ -59,6 +59,11 @@ export class IPAddr {
     return this.family === coerced.family && this._addr === coerced.toI();
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:160` */
+  mask(prefixlen: string | number): IPAddr {
+    return rbObjClone(this).maskBang(prefixlen);
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:176`, aliased `===` */
   includes(other: unknown): boolean {
     const coerced = this.coerceOther(other);
@@ -134,6 +139,61 @@ export class IPAddr {
     return this.family === AF_INET6;
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:250` */
+  isLoopback(): boolean {
+    switch (this.family) {
+      case AF_INET:
+        return (this._addr! & 0xff000000n) === 0x7f000000n;
+      case AF_INET6:
+        return this._addr === 1n;
+      default:
+        throw new IPAddr.AddressFamilyError("unsupported address family");
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:266` */
+  isPrivate(): boolean {
+    switch (this.family) {
+      case AF_INET:
+        return (
+          (this._addr! & 0xff000000n) === 0x0a000000n ||
+          (this._addr! & 0xfff00000n) === 0xac100000n ||
+          (this._addr! & 0xffff0000n) === 0xc0a80000n
+        );
+      case AF_INET6:
+        return (
+          (this._addr! & 0xfe00_0000_0000_0000_0000_0000_0000_0000n) ===
+            0xfc00_0000_0000_0000_0000_0000_0000_0000n ||
+          ((this._addr! & 0xffff_0000_0000n) === 0xffff_0000_0000n &&
+            ((this._addr! & 0xff000000n) === 0x0a000000n ||
+              (this._addr! & 0xfff00000n) === 0xac100000n ||
+              (this._addr! & 0xffff0000n) === 0xc0a80000n))
+        );
+      default:
+        throw new IPAddr.AddressFamilyError("unsupported address family");
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:288` */
+  isLinkLocal(): boolean {
+    switch (this.family) {
+      case AF_INET:
+        return (this._addr! & 0xffff0000n) === 0xa9fe0000n;
+      case AF_INET6:
+        return (
+          (this._addr! & 0xffc0_0000_0000_0000_0000_0000_0000_0000n) ===
+          0xfe80_0000_0000_0000_0000_0000_0000_0000n
+        );
+      default:
+        throw new IPAddr.AddressFamilyError("unsupported address family");
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:300` */
+  isIpv4Mapped(): boolean {
+    return this.isIpv6() && this._addr! >> 32n === 0xffffn;
+  }
+
   /**
    * Ruby compares `hash` (`vendor/ruby/v3.3.11/lib/ipaddr.rb:401-403`, built from
    * `@addr`, `@mask_addr`, `@zone_id` and the family); JS has no `hash`
@@ -160,67 +220,6 @@ export class IPAddr {
       new klass(this.beginAddr(), this.family!),
       new klass(this.endAddr(), this.family!),
     );
-  }
-
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:160` */
-  mask(prefixlen: string | number): IPAddr {
-    return rbObjClone(this).maskBang(prefixlen);
-  }
-
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:250` */
-  isLoopback(): boolean {
-    switch (this.family) {
-      case AF_INET:
-        return (this._addr! & 0xff000000n) === 0x7f000000n;
-      case AF_INET6:
-        return this._addr === 1n;
-      default:
-        throw new IPAddr.AddressFamilyError("unsupported address family");
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:266` */
-  isPrivate(): boolean {
-    const addr = this._addr!;
-    switch (this.family) {
-      case AF_INET:
-        return (
-          (addr & 0xff000000n) === 0x0a000000n ||
-          (addr & 0xfff00000n) === 0xac100000n ||
-          (addr & 0xffff0000n) === 0xc0a80000n
-        );
-      case AF_INET6:
-        return (
-          (addr & 0xfe00_0000_0000_0000_0000_0000_0000_0000n) ===
-            0xfc00_0000_0000_0000_0000_0000_0000_0000n ||
-          ((addr & 0xffff_0000_0000n) === 0xffff_0000_0000n &&
-            ((addr & 0xff000000n) === 0x0a000000n ||
-              (addr & 0xfff00000n) === 0xac100000n ||
-              (addr & 0xffff0000n) === 0xc0a80000n))
-        );
-      default:
-        throw new IPAddr.AddressFamilyError("unsupported address family");
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:288` */
-  isLinkLocal(): boolean {
-    switch (this.family) {
-      case AF_INET:
-        return (this._addr! & 0xffff0000n) === 0xa9fe0000n;
-      case AF_INET6:
-        return (
-          (this._addr! & 0xffc0_0000_0000_0000_0000_0000_0000_0000n) ===
-          0xfe80_0000_0000_0000_0000_0000_0000_0000n
-        );
-      default:
-        throw new IPAddr.AddressFamilyError("unsupported address family");
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:300` */
-  isIpv4Mapped(): boolean {
-    return this.isIpv6() && this._addr! >> 32n === 0xffffn;
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:411` */

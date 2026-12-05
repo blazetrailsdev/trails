@@ -72,7 +72,7 @@ export class BigDecimal extends rbCNumeric {
     this.nonFinite = parsed.nonFinite;
     this.#maxPrec = parsed.maxPrec;
     if (parsed.nonFinite === null && ndigits > 0 && (isRational || isFloat)) {
-      const rounded = this.round(ndigits - this.exponent());
+      const rounded = this.round(ndigits - this.exponent(), ":default");
       this._sign = rounded._sign;
       this.digits = rounded.digits;
       this.exp = rounded.exp;
@@ -155,7 +155,12 @@ export class BigDecimal extends rbCNumeric {
     return this.toString("F");
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /** `BigDecimal#to_i` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1250`
+   * `BigDecimal_to_i`): an exponent within one base word answers that word,
+   * truncated; past it the signed digits are `div`ed by a power of ten, which
+   * floors a negative.
+   *
+   * @noRailsEquivalent PERMANENT */
   toI(): number {
     if (this.isNan()) {
       throw new FloatDomainError("Computation results in 'NaN' (Not a Number)");
@@ -163,15 +168,26 @@ export class BigDecimal extends rbCNumeric {
     if (this.nonFinite !== null) {
       throw new FloatDomainError(`Computation results in '${this._sign}Infinity'`);
     }
-    const magnitude =
-      this.exp <= 0
-        ? 0n
-        : this.exp >= this.digits.length
-          ? BigInt(this.digits) * 10n ** BigInt(this.exp - this.digits.length)
-          : BigInt(this.digits.slice(0, this.exp));
-    const signed = this._sign === "-" ? -magnitude : magnitude;
-    const num = Number(signed);
-    return Number.isSafeInteger(num) ? num : (signed as unknown as number);
+    const e = this.exponent();
+    if (e <= 0) return 0;
+    const nf = BASE_FIG;
+    let ret: bigint;
+    if (e <= nf) {
+      ret = BigInt(this.digits.slice(0, e).padEnd(e, "0"));
+      if (this._sign === "-") ret = -ret;
+    } else {
+      let numerator = BigInt(this.digits);
+      const dpower = e - this.digits.length;
+      if (this._sign === "-") numerator = numerator * -1n;
+      if (dpower < 0) {
+        const d = 10n ** BigInt(-dpower);
+        ret = numerator / d - (numerator % d !== 0n && numerator < 0n ? 1n : 0n);
+      } else {
+        ret = numerator * 10n ** BigInt(dpower);
+      }
+    }
+    const num = Number(ret);
+    return Number.isSafeInteger(num) ? num : (ret as unknown as number);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -270,28 +286,89 @@ export class BigDecimal extends rbCNumeric {
     return left === right ? 0 : left < right ? -thisSign : thisSign;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  round(n = 0, mode = ":default"): BigDecimal {
-    const mx = this.prec() * (BASE_FIG + 1);
-    if (this.nonFinite !== null) return this.vpAsgn(mx);
-    if (n >= this.scale()) return this.vpAsgn(mx);
-    const negative = this._sign === "-";
-    const f = mode.replace(/^:/, "");
-    const exponent = Math.ceil(this.exp / BASE_FIG);
-    const frac = "0".repeat(exponent * BASE_FIG - this.exp) + this.digits;
-    let nf = n + exponent * BASE_FIG;
-    if (nf < 0) {
-      if (f !== "ceiling" && f !== "ceil" && f !== "floor") {
-        return BigDecimal.fromUnscaled(0n, 0, negative, mx);
+  /** `BigDecimal#round` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:2473`
+   * `BigDecimal_round`): with no argument, or one below 1 and no mode, the
+   * rounded value is answered `to_i`; a lone options hash sets only the mode
+   * (`check_rounding_mode_option`, `:831`). The rounding is `VpActiveRound`
+   * (`:7461`).
+   * `BigDecimal.mode` is not ported, so `VpGetRoundMode()` is its initial
+   * `ROUND_HALF_UP`, spelled `":default"`.
+   *
+   * @noRailsEquivalent PERMANENT */
+  round(): number;
+  round(opts: { half?: string | null }): BigDecimal;
+  round(n: number): BigDecimal | number;
+  round(n: number, mode: string | { half?: string | null }): BigDecimal;
+  round(
+    ...argv: [] | [number | { half?: string | null }] | [number, string | { half?: string | null }]
+  ): BigDecimal | number {
+    const checkRoundingModeOption = (opts: { half?: string | null }): string => {
+      const mode = opts.half;
+      if (mode === undefined || mode === null) return ":default";
+      const s = mode.replace(/^:/, "");
+      switch (s.length) {
+        case 2:
+          if (s.toLowerCase() === "up") return ":half_up";
+          break;
+        case 4:
+          if (s.toLowerCase() === "even") return ":half_even";
+          else if (s.toLowerCase() === "down") return ":half_down";
+          break;
+        default:
+          break;
       }
-      nf = 0;
+      throw new ArgumentError(`invalid rounding mode (${s})`);
+    };
+    const vpActiveRound = (mode: string, n: number): BigDecimal => {
+      const mx = this.prec() * (BASE_FIG + 1);
+      if (this.nonFinite !== null) return this.vpAsgn(mx);
+      if (n >= this.scale()) return this.vpAsgn(mx);
+      const negative = this._sign === "-";
+      const f = mode.replace(/^:/, "");
+      const exponent = Math.ceil(this.exp / BASE_FIG);
+      const frac = "0".repeat(exponent * BASE_FIG - this.exp) + this.digits;
+      let nf = n + exponent * BASE_FIG;
+      if (nf < 0) {
+        if (f !== "ceiling" && f !== "ceil" && f !== "floor") {
+          return BigDecimal.fromUnscaled(0n, 0, negative, mx);
+        }
+        nf = 0;
+      }
+      const kept = frac.padEnd(nf, "0").slice(0, nf);
+      const rest = frac.slice(nf);
+      let value = BigInt(kept === "" ? "0" : kept);
+      if (roundsAway(rest, kept, negative, mode)) value += 1n;
+      if (n < 0) value *= 10n ** BigInt(-n);
+      return BigDecimal.fromUnscaled(negative ? -value : value, Math.max(n, 0), negative, mx);
+    };
+    let iLoc = 0;
+    let roundToInt = false;
+    let sw = ":default";
+    switch (argv.length) {
+      case 0:
+        iLoc = 0;
+        roundToInt = true;
+        break;
+      case 1:
+        if (typeof argv[0] === "object") {
+          sw = checkRoundingModeOption(argv[0]);
+        } else {
+          iLoc = argv[0];
+          if (iLoc < 1) roundToInt = true;
+        }
+        break;
+      case 2:
+        iLoc = argv[0];
+        if (typeof argv[1] === "object") {
+          sw = checkRoundingModeOption(argv[1]);
+        } else {
+          sw = argv[1];
+        }
+        break;
     }
-    const kept = frac.padEnd(nf, "0").slice(0, nf);
-    const rest = frac.slice(nf);
-    let value = BigInt(kept === "" ? "0" : kept);
-    if (roundsAway(rest, kept, negative, mode)) value += 1n;
-    if (n < 0) value *= 10n ** BigInt(-n);
-    return BigDecimal.fromUnscaled(negative ? -value : value, Math.max(n, 0), negative, mx);
+    const c = vpActiveRound(sw, iLoc);
+    if (roundToInt) return c.toI();
+    return c;
   }
 
   /** @noRailsEquivalent PERMANENT */

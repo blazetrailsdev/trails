@@ -28,6 +28,7 @@ import {
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
+  isWriteThroughCopy,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -77,6 +78,7 @@ import {
   rbModName,
   rbModToS,
   UNDEF_METHOD_TABLES,
+  UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
   superSlots,
@@ -922,7 +924,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache, reopenable };
+export { isWriteThroughCopy, methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -977,7 +979,7 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
 const includedForSubclassesKey = Symbol.for("@blazetrails/ruby-compat:includedForSubclasses");
 const extendedOwnersKey = Symbol("@blazetrails/ruby-compat:extendedOwners");
 
-/** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+/** @perf 1.8x — PERMANENT */
 function _extendedOwnersOf(obj: object): Map<string, object> {
   if (!Object.hasOwn(obj, extendedOwnersKey)) {
     Object.defineProperty(obj, extendedOwnersKey, {
@@ -1849,7 +1851,11 @@ export function rbModAppendFeatures(
         if (
           "value" in modDesc &&
           typeof modDesc.value !== "function" &&
-          !(modDesc.value === undefined && UNDEF_METHOD_TABLES.has(ancestor))
+          !(
+            modDesc.value === undefined &&
+            typeof key === "string" &&
+            UNDEF_METHOD_NAMES.get(ancestor)?.has(key)
+          )
         ) {
           continue;
         }
@@ -1884,6 +1890,11 @@ export function rbModAppendFeatures(
         installed.add(key);
         descriptors[key] = { ...modDesc, configurable: true, enumerable: false };
         if (typeof key === "string") {
+          if ("value" in modDesc && modDesc.value === undefined) {
+            let undefs = UNDEF_METHOD_NAMES.get(klass.prototype);
+            if (!undefs) UNDEF_METHOD_NAMES.set(klass.prototype, (undefs = new Set()));
+            undefs.add(key);
+          }
           rbSeatSuper(klass.prototype, key, modDesc.value, descriptors);
           rbSeatSuper(klass.prototype, key, modDesc.get, descriptors, "get");
           rbSeatSuper(klass.prototype, key, modDesc.set, descriptors, "set");
@@ -2374,36 +2385,35 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 3.5x — PERMANENT */
+/** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
-  const keys = Object.keys(obj);
-  if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
-  const values: unknown[] = new Array(keys.length);
+  const keys = Object.getOwnPropertyNames(obj);
+  if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
+    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
     if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
       return null;
     }
-    values[i] = (obj as Record<string, unknown>)[key];
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
+  const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
-        value: values[i],
+        value: source[key],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     } else {
       try {
-        alloc[key] = values[i];
+        alloc[key] = source[key];
       } catch {
         Object.defineProperty(alloc, key, {
-          value: values[i],
+          value: source[key],
           writable: true,
           enumerable: true,
           configurable: true,

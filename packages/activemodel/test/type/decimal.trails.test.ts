@@ -45,13 +45,13 @@ describe("DecimalTypeTrails", () => {
 
   it("apply_scale does not OOM on adversarial exponents", () => {
     const type = new Types.DecimalType({ scale: 2 });
-    expect(type.cast("1e10000000")!.exponent()).toBe(10000001);
+    expect((type.cast("1e10000000") as BigDecimal).exponent()).toBe(10000001);
   });
 
   it("apply_scale rounds to a multiple of ten for a negative scale", () => {
-    expect(new Types.DecimalType({ scale: -1 }).cast("14")).toEqual(bd("10"));
-    expect(new Types.DecimalType({ scale: -1 }).cast("15")).toEqual(bd("20"));
-    expect(new Types.DecimalType({ scale: -1 }).cast("-15")).toEqual(bd("-20"));
+    expect(new Types.DecimalType({ scale: -1 }).cast("14")).toBe(10);
+    expect(new Types.DecimalType({ scale: -1 }).cast("15")).toBe(20);
+    expect(new Types.DecimalType({ scale: -1 }).cast("-15")).toBe(-20);
   });
 
   it("apply_scale rounds half away from zero", () => {
@@ -139,16 +139,16 @@ describe("DecimalType cast and serialize coverage", () => {
 
   it("casts NaN (BigDecimal NaN sentinel) — number and string forms", () => {
     const type = new Types.DecimalType();
-    expect(type.cast(NaN)!.isNan()).toBe(true);
-    expect(type.cast("NaN")!.isNan()).toBe(true);
+    expect((type.cast(NaN) as BigDecimal).isNan()).toBe(true);
+    expect((type.cast("NaN") as BigDecimal).isNan()).toBe(true);
   });
 
   it("casts ±Infinity (BigDecimal Infinity sentinel) — number and string forms", () => {
     const type = new Types.DecimalType();
-    expect(type.cast(Infinity)!.isInfinite()).toBe(1);
-    expect(type.cast(-Infinity)!.isInfinite()).toBe(-1);
-    expect(type.cast("Infinity")!.isInfinite()).toBe(1);
-    expect(type.cast("-Infinity")!.isInfinite()).toBe(-1);
+    expect((type.cast(Infinity) as BigDecimal).isInfinite()).toBe(1);
+    expect((type.cast(-Infinity) as BigDecimal).isInfinite()).toBe(-1);
+    expect((type.cast("Infinity") as BigDecimal).isInfinite()).toBe(1);
+    expect((type.cast("-Infinity") as BigDecimal).isInfinite()).toBe(-1);
   });
 
   it("serialize bridges to BigDecimal F-form for quoting", () => {
@@ -170,13 +170,13 @@ describe("DecimalType cast and serialize coverage", () => {
 
   it("applyScale leaves the NaN sentinel untouched", () => {
     const type = new Types.DecimalType({ precision: 10, scale: 2 });
-    expect(type.cast(NaN)!.isNan()).toBe(true);
-    expect(type.cast("NaN")!.isNan()).toBe(true);
+    expect((type.cast(NaN) as BigDecimal).isNan()).toBe(true);
+    expect((type.cast("NaN") as BigDecimal).isNan()).toBe(true);
   });
 
   it("applyScale leaves the Infinity sentinel untouched", () => {
     const type = new Types.DecimalType({ precision: 10, scale: 2 });
-    expect(type.cast(Infinity)!.isInfinite()).toBe(1);
-    expect(type.cast(-Infinity)!.isInfinite()).toBe(-1);
+    expect((type.cast(Infinity) as BigDecimal).isInfinite()).toBe(1);
+    expect((type.cast(-Infinity) as BigDecimal).isInfinite()).toBe(-1);
   });
 });

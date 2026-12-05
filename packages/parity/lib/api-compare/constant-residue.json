@@ -81,7 +81,6 @@
       "abstract-controller/collector.ts::Collector",
       "abstract-controller/helpers.ts::ClassMethods",
       "abstract-controller/helpers.ts::Helpers",
-      "abstract-controller/rendering.ts::Rendering",
       "abstract-controller/trailties/routes-helpers.ts::RoutesHelpers",
       "action-controller/metal/http-authentication.ts::HttpAuthentication",
       "action-controller/metal/http-authentication.ts::HttpAuthentication.Basic",
@@ -282,9 +281,6 @@
       "helpers/tags/collection-helpers.ts::CollectionHelpers",
       "helpers/text-helper.ts::TextHelper",
       "helpers/translation-helper.ts::TranslationHelper",
-      "layouts.ts::Layouts",
-      "lookup-context.ts::Accessors",
-      "rendering.ts::Rendering",
       "template/sources.ts::Sources"
     ],
     "residue": {
@@ -1846,12 +1842,13 @@
     }
   },
   "warden": {
-    "rows": 12,
+    "rows": 16,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "errors.ts::Errors": "Warden::Proxy::Errors",
-      "mixins/common.ts::Mixins": "Warden::Mixins"
+      "mixins/common.ts::Mixins": "Warden::Mixins",
+      "test/mock.ts::Session": "Warden::Test::Mock::Session"
     }
   },
   "web-push": {

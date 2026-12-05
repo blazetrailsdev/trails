@@ -474,7 +474,9 @@ async function handleBuildMode(args: string[]): Promise<void> {
   process.exit(status);
 }
 
-type TrailsTsc = typeof import("@blazetrails/trails-tsc");
+interface TrailsTsc {
+  decodeLineMappings: typeof import("@blazetrails/tse-compiler").decodeLineMappings;
+}
 
 async function importTrailsTsc(): Promise<TrailsTsc | undefined> {
   const specifier = "@blazetrails/trails-tsc";

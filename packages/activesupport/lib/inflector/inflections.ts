@@ -1,6 +1,6 @@
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { I18n } from "../i18n.js";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 
@@ -38,7 +38,7 @@ export class Uncountables extends Array<string> {
   }
 
   private toRegex(string: string): RegExp {
-    return new RegExp(`(?<![\\p{L}\\p{N}_])${regexpEscape(string)}$`, "iu");
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${regexpEscapeUnicode(regexpEscape(string))}$`, "iu");
   }
 }
 
@@ -277,3 +277,9 @@ const defaultInflections = Inflections.instance("en");
 loadDefaults(defaultInflections);
 
 export { Inflections as Inflector };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Inflections, null, "ActiveSupport::Inflector::Inflections"],
+  [() => Uncountables, null, "ActiveSupport::Inflector::Inflections::Uncountables"],
+]);

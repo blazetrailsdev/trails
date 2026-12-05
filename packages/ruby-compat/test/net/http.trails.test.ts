@@ -739,3 +739,17 @@ describe("Net::HTTP over Net::BufferedIO", () => {
     expect(new Errno.ENETUNREACH("a").message).toBe("Network is unreachable - a");
   });
 });
+
+describe("Net::HTTPResponse content_type (trails)", () => {
+  it("joins main_type and sub_type, without parameters", () => {
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    expect(res.contentType).toBeNull();
+    res.set("Content-Type", " Text/HTML ; charset=utf-8");
+    expect(res.mainType()).toBe("Text");
+    expect(res.subType()).toBe("HTML");
+    expect(res.contentType).toBe("Text/HTML");
+    res.set("Content-Type", "text");
+    expect(res.subType()).toBeNull();
+    expect(res.contentType).toBe("text");
+  });
+});

@@ -19,6 +19,7 @@ import {
   rbCString,
   rbCSymbol,
   rbModAttrReader,
+  rbModAttrWriter,
   rbDeclareIvar,
   rbObjIvarGet,
   rbObjIvarSet,
@@ -58,7 +59,7 @@ import {
   type Included,
   type Extended,
 } from "../lib/include.js";
-import { rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
+import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -3354,6 +3355,110 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(mod, "greet", () => "new");
     expect(new Own().greet()).toBe("own");
     expect((new Copied() as unknown as { greet(): string }).greet()).toBe("new");
+  });
+
+  it("seats a later method as the super of an includer's own method", () => {
+    const mod = reopened();
+    class Own {
+      wave(): string {
+        return `own ${rbCallSuper(this, Own.prototype.wave) as string}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "wave", () => "mod");
+    expect(new Own().wave()).toBe("own mod");
+  });
+
+  it("keeps an includer's own setter over a later writer of the same name", () => {
+    const mod = reopened();
+    class Own {
+      written: unknown = null;
+      set name(v: unknown) {
+        this.written = `own ${String(v)}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "name=", function (this: Own, v: unknown) {
+      this.written = v;
+    });
+    expect(Object.hasOwn(Own.prototype, "name=")).toBe(false);
+  });
+
+  it("answers the later-included module's method whichever defines it last", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a");
+
+    class Other {}
+    include(Other, a);
+    include(Other, b);
+    rbModDefineMethod(a, "x", () => "a");
+    rbModDefineMethod(b, "x", () => "b");
+    expect((new Other() as unknown as { x(): string }).x()).toBe("b");
+  });
+
+  it("writes a later writer over an earlier-included module's setter copy", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, b);
+    include(Klass, a);
+    rbModAttrWriter(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = v;
+    });
+    const k = new Klass() as Klass & { title: unknown; "title="(v: unknown): void };
+    k["title="]("x");
+    expect(k.written).toBe("x");
+    k.title = "y";
+    expect(k.written).toBe("y");
+    rbModAttrReader(b, "title");
+    k.title = "z";
+    expect(k.written).toBe("z");
+  });
+
+  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+    const a = reopened();
+    const c = reopened();
+    const b = reopened();
+    class Klass {
+      written: unknown = null;
+    }
+    include(Klass, a);
+    include(Klass, c);
+    include(Klass, b);
+    rbModAttrReader(b, "title");
+    rbModDefineMethod(a, "title=", function (this: Klass, v: unknown) {
+      this.written = `a ${String(v)}`;
+    });
+    rbModDefineMethod(c, "title", {
+      get: () => "c",
+      set(this: Klass, v: unknown) {
+        this.written = `c ${String(v)}`;
+      },
+    });
+    const k = new Klass() as Klass & { title: unknown };
+    k.title = "x";
+    expect(k.written).toBe("c x");
+  });
+
+  it("writes attr_reader and attr_writer through to an existing includer", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModAttrReader(mod, "title");
+    rbModAttrWriter(mod, "title");
+    const k = new Klass() as unknown as { title: unknown };
+    k.title = "t";
+    expect(k.title).toBe("t");
+    expect(rbClassInstanceMethods(mod, false)).toEqual(["greet", "title"]);
   });
 
   it("does not record a subclass that re-includes it", () => {

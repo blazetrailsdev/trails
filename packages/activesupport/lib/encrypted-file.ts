@@ -197,3 +197,11 @@ export class EncryptedFile {
     return this.resolvedContentPath;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => EncryptedFile, null, "ActiveSupport::EncryptedFile"],
+  [() => InvalidKeyLengthError, null, "ActiveSupport::EncryptedFile::InvalidKeyLengthError"],
+  [() => MissingContentError, null, "ActiveSupport::EncryptedFile::MissingContentError"],
+  [() => MissingKeyError, null, "ActiveSupport::EncryptedFile::MissingKeyError"],
+]);

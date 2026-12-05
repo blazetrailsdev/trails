@@ -1008,6 +1008,51 @@ describe("runCli", { timeout: 30_000 }, () => {
     expect(locals).not.toContain("undefined");
   });
 
+  it("binds each partial a union-typed object render reaches only its own local", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
+    write(cwd, "app/models/comment.ts", 'export class Comment { body = ""; }');
+    write(
+      cwd,
+      "app/controllers/items-controller.ts",
+      [
+        'import { Post } from "../models/post.js";',
+        'import { Comment } from "../models/comment.js";',
+        "export class ItemsController {",
+        "  items: (Post | Comment)[] = [];",
+        "  render(..._args: unknown[]): void {}",
+        "  index(): void { this.render(this.items); }",
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/posts/_post.html.tse", "<%= post.title %>");
+    write(cwd, "app/views/comments/_comment.html.tse", "<%= comment.body %>");
+    await buildViews({ cwd });
+    const post = fs.readFileSync(path.join(cwd, ".trails/views/posts/_post.html.tse.ts"), "utf8");
+    const comment = fs.readFileSync(
+      path.join(cwd, ".trails/views/comments/_comment.html.tse.ts"),
+      "utf8",
+    );
+    expect(post).toMatch(/type ObjectLocals = \{ post: [^;]*models\/post\.js"\)\.Post \};/);
+    expect(comment).toMatch(
+      /type ObjectLocals = \{ comment: [^;]*models\/comment\.js"\)\.Comment \};/,
+    );
+  });
+
+  it("resolves a types annotation's .js-suffixed relative import against the template", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
+    write(
+      cwd,
+      "app/views/posts/show.html.tse",
+      '<%! types: { post: import("../../models/post.js").Post } !%><%= post.title %>',
+    );
+    await buildViews({ cwd });
+    const shim = fs.readFileSync(path.join(cwd, ".trails/views/posts/show.html.tse.ts"), "utf8");
+    expect(shim).toMatch(/import\("(?:\.\.\/)+app\/models\/post\.js"\)\.Post/);
+    expect(shim).not.toContain("post.js.js");
+  });
+
   it("types a template's locals from view and controller renders that pass a hash", async () => {
     const cwd = mkScratch();
     write(

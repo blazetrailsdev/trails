@@ -1,10 +1,11 @@
 import { NameError } from "./core-ext/name-error.js";
 import { block as rbBlock, eachValue, fetch } from "@blazetrails/ruby-compat/hash";
 import { Module, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
 
-type Owner = Module | { prototype: object };
+type Owner = Module | { prototype: object } | Record<string, unknown>;
 
 export class MethodSet {
   static METHOD_CACHES = new Map<string, Record<string, unknown>>();
@@ -68,7 +69,11 @@ export class MethodSet {
       }
     };
     if (owner instanceof Module) owner.moduleEval((mod) => defineMethods(mod));
-    else defineMethods(owner.prototype);
+    else if (!("prototype" in owner)) {
+      for (const [as, instanceMethod] of instanceMethods) {
+        rbModDefineMethod(owner, as, instanceMethod);
+      }
+    } else defineMethods((owner as { prototype: object }).prototype);
     rbClearMethodCache();
   }
 }
@@ -130,8 +135,23 @@ export class CodeGenerator {
           for (const source of this.sources) source(mod);
         });
       } else {
-        for (const source of this.sources) source(this.owner.prototype as Record<string, unknown>);
+        if ("prototype" in this.owner) {
+          for (const source of this.sources)
+            source(this.owner.prototype as Record<string, unknown>);
+        } else {
+          const mod: Record<string, unknown> = {};
+          for (const source of this.sources) source(mod);
+          for (const [mid, method] of Object.entries(Object.getOwnPropertyDescriptors(mod))) {
+            rbModDefineMethod(this.owner, mid, method);
+          }
+        }
       }
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => CodeGenerator, null, "ActiveSupport::CodeGenerator"],
+  [() => MethodSet, null, "ActiveSupport::CodeGenerator::MethodSet"],
+]);

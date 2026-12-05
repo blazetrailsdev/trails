@@ -217,3 +217,9 @@ export class Coder {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Coder, null, "ActiveSupport::Cache::Coder"],
+  [() => LazyEntry, null, "ActiveSupport::Cache::Coder::LazyEntry"],
+]);
