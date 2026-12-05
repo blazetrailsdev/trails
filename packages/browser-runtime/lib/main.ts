@@ -96,6 +96,20 @@ addEventListener("unhandledrejection", (e) =>
 
 const status = (text: string) => post({ type: "status", text });
 
+if (!navigator.serviceWorker.controller) {
+  const controlled = new Promise((resolve) => {
+    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+    setTimeout(resolve, 2000);
+  });
+  await Promise.race([
+    controlled,
+    navigator.serviceWorker.ready.then((registration) => {
+      registration.active?.postMessage({ type: "sw:claim" });
+      return controlled;
+    }),
+  ]);
+}
+
 const files = await new Promise<HostMessage>((resolve) => {
   addEventListener("message", function listen(event: MessageEvent) {
     if (event.origin !== location.origin || event.data?.type !== "host:image") return;
