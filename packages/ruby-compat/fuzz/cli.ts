@@ -222,6 +222,13 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
 }
 
 function isIntegralFloat(ts: Wire, rb: Wire): boolean {
+  if (ts.t === "arr" && rb.t === "arr") {
+    return (
+      ts.v.length === rb.v.length &&
+      ts.v.some((t, i) => !wireEqual(t, rb.v[i])) &&
+      ts.v.every((t, i) => wireEqual(t, rb.v[i]) || isIntegralFloat(t, rb.v[i]))
+    );
+  }
   return ts.t === "int" && rb.t === "float" && Number(ts.v) === Number(rb.v);
 }
 
