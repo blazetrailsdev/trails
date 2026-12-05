@@ -233,3 +233,6 @@ export const EagerLoad = {
     for (const dir of dirs) await this.actualEagerLoadDir(dir, child);
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => EagerLoad, null, "Zeitwerk::Loader::EagerLoad"]]);

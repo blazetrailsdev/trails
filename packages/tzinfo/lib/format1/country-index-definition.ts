@@ -48,3 +48,9 @@ Object.defineProperty(CountryIndexDefinition, "appendFeatures", {
     Object.assign(base, { _countries: {} });
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => CountryIndexDefinition, null, "TZInfo::Format1::CountryIndexDefinition"],
+  [() => ClassMethods, null, "TZInfo::Format1::CountryIndexDefinition::ClassMethods"],
+]);

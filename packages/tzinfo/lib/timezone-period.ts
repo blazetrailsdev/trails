@@ -74,3 +74,6 @@ export class TimezonePeriod {
     return transition ? transition.at() : null;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezonePeriod, null, "TZInfo::TimezonePeriod"]]);

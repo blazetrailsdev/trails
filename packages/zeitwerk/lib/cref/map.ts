@@ -153,3 +153,6 @@ export class Map<V = unknown> {
     return result;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Map, null, "Zeitwerk::Cref::Map"]]);

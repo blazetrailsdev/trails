@@ -17,3 +17,6 @@ export class Error extends StandardError {
     return this.#message.replace(":troubleshooting:", TROUBLESHOOTING);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Error, null, "ViteAssets::Error"]]);

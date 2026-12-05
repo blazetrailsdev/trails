@@ -36,3 +36,6 @@ export class TimezoneTransition {
     return rbHash([this.offset, this.previousOffset, this.timestampValue]);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimezoneTransition, null, "TZInfo::TimezoneTransition"]]);

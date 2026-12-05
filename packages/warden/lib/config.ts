@@ -111,3 +111,6 @@ export class Config extends Hash<string, unknown> {
 /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 Warden.Config = Config;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Config, null, "Warden::Config"]]);

@@ -5,3 +5,6 @@ export const RealModName = {
     return rbModName(mod);
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => RealModName, null, "Zeitwerk::RealModName"]]);

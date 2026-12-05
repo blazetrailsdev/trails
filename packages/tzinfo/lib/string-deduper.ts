@@ -46,3 +46,10 @@ export class UnaryMinusGlobalStringDeduper {
 }
 
 StringDeduper.global = new UnaryMinusGlobalStringDeduper();
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ConcurrentStringDeduper, null, "TZInfo::ConcurrentStringDeduper"],
+  [() => StringDeduper, null, "TZInfo::StringDeduper"],
+  [() => UnaryMinusGlobalStringDeduper, null, "TZInfo::UnaryMinusGlobalStringDeduper"],
+]);

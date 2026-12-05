@@ -10,3 +10,6 @@ export class CountryDefiner extends Format2CountryDefiner {
     super(null, identifierDeduper, descriptionDeduper);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => CountryDefiner, null, "TZInfo::Format1::CountryDefiner"]]);

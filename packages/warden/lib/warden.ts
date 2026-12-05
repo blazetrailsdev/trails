@@ -25,3 +25,6 @@ export function testModeBang(): boolean {
 
 Warden.NotAuthenticated = NotAuthenticated;
 Warden.testModeBang = testModeBang;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => NotAuthenticated, null, "Warden::NotAuthenticated"]]);

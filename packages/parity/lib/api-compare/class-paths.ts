@@ -54,7 +54,15 @@ const SKIPPED = new Set(["activerecord-test-support"]);
  * `Init_*` seats are: any subpath that loads the class seats its path, with no
  * barrel table and no extra module.
  */
-const SEATED_PACKAGES = new Set(["activesupport"]);
+const SEATED_PACKAGES = new Set([
+  "activesupport",
+  "tzinfo",
+  "vite-assets",
+  "vite-trails",
+  "warden",
+  "web-push",
+  "zeitwerk",
+]);
 /**
  * A zero-import module (§ "Call-time constant resolution") in a seated
  * package: it can take no seat block, so each module that imports it as a
@@ -69,9 +77,11 @@ const ZERO_IMPORT_MODULES: Record<string, string[]> = {
  * zero-import module's rows move to each module that imports it as
  * `import * as X`, read through `X`, with `from` naming the module itself.
  */
-async function seatedRows(dir: string, entries: readonly ClassPathEntry[]) {
-  const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
-  const zero = ZERO_IMPORT_MODULES[dir] ?? [];
+export async function seatedRows(
+  srcRoot: string,
+  entries: readonly ClassPathEntry[],
+  zero: readonly string[],
+) {
   const rows = entries.filter((e) => !e.excluded && !zero.includes(e.file));
   const moved = entries.filter((e) => !e.excluded && zero.includes(e.file));
   if (moved.length === 0) return rows;
@@ -91,9 +101,7 @@ async function seatedRows(dir: string, entries: readonly ClassPathEntry[]) {
   }
   for (const e of moved) {
     if (!rows.some((r) => r.from === e.file && r.fqn === e.fqn)) {
-      throw new globalThis.Error(
-        `${dir}/lib/${e.file}: ${e.fqn} has no namespace importer to seat it`,
-      );
+      throw new globalThis.Error(`${e.file}: ${e.fqn} has no namespace importer to seat it`);
     }
   }
   return rows;
@@ -1398,7 +1406,11 @@ export async function main(argv: string[]): Promise<void> {
     if (!SEATED_PACKAGES.has(dir)) continue;
     await writeSeatBlocks(
       path.join(ROOT_DIR, "packages", dir, "lib"),
-      await seatedRows(dir, entries),
+      await seatedRows(
+        path.join(ROOT_DIR, "packages", dir, "lib"),
+        entries,
+        ZERO_IMPORT_MODULES[dir] ?? [],
+      ),
       check,
       stale,
     );
@@ -1448,7 +1460,11 @@ export async function main(argv: string[]): Promise<void> {
   if (check) {
     for (const [dir, entries] of tables) {
       if (SEATED_PACKAGES.has(dir)) {
-        const seated = await seatedRows(dir, entries);
+        const seated = await seatedRows(
+          path.join(ROOT_DIR, "packages", dir, "lib"),
+          entries,
+          ZERO_IMPORT_MODULES[dir] ?? [],
+        );
         for (const row of await checkSeatsAlone(dir, seated)) {
           console.error(`${dir}: class not seated by its own module: ${row}`);
           process.exitCode = 1;
