@@ -1,5 +1,5 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
-import { Module, constSet } from "@blazetrails/ruby-compat/include";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, vi } from "vitest";
 import { Base, DangerousAttributeError, ReadonlyAttributeError } from "../../lib/index.js";
@@ -666,9 +666,7 @@ describe("initialize_generated_modules", () => {
       }
     }
     Topic.initializeGeneratedModules();
-    expect(
-      (Topic as unknown as { _generatedAssociationMethods: unknown })._generatedAssociationMethods,
-    ).toBeInstanceOf(Module);
+    expect(Object.hasOwn(Topic, "_generatedAssociationMethods")).toBe(true);
   });
 });
 

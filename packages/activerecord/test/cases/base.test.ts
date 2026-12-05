@@ -61,7 +61,7 @@ import { MultiparameterAssignmentErrors, type AttributeAssignmentError } from ".
 import { sort } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Range as ArRange } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
@@ -254,12 +254,12 @@ describe("BasicsTest", async () => {
 
   it("generated association methods module name", () => {
     const mod = Post.generatedAssociationMethods();
-    assertEqual("Post::GeneratedAssociationMethods", mod.inspect());
+    assertEqual("Post::GeneratedAssociationMethods", rbInspect(mod));
   });
 
   it("generated relation methods module name", () => {
     const mod = Post.generatedRelationMethods();
-    assertEqual("Post::GeneratedRelationMethods", mod.inspect());
+    assertEqual("Post::GeneratedRelationMethods", rbInspect(mod));
   });
 
   it("arel attribute normalization", () => {

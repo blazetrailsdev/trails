@@ -142,22 +142,22 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
  * (`vendor/ruby/v3.3.11/pack.c:197`).
  */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint>,
+  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: "m" | "m0" | "M" | "u" | "U" | "U*",
 ): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint>,
+  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: `${"a" | "A" | "Z" | "b" | "B" | "h" | "H" | "c" | "C" | "s" | "S" | "l" | "L" | "q" | "Q" | "j" | "J" | "i" | "I" | "n" | "N" | "v" | "V" | "f" | "F" | "e" | "E" | "d" | "D" | "g" | "G" | "x" | "X" | "@" | "w" | "p" | "P"}${string}`,
 ): Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint>,
+  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: string,
 ): string | Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint>,
+  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: string,
 ): string | Uint8Array {
   const res: string[] = [];
@@ -166,7 +166,7 @@ export function pack(
   const pend = fmt.length;
   let idx = 0;
 
-  const nextfrom = (): string | Uint8Array | number | bigint => {
+  const nextfrom = (): string | Uint8Array | number | bigint | null => {
     if (idx >= ary.length) throw new ArgumentError(toofew);
     return ary[idx++];
   };
@@ -653,7 +653,7 @@ export function unpack(
   str: string | Uint8Array,
   fmt: string,
   { offset = 0 }: { offset?: number } = {},
-): (number | bigint | string | Uint8Array)[] {
+): (number | bigint | string | Uint8Array | null)[] {
   return packUnpackInternal(str, fmt, UNPACK_ARRAY, offset);
 }
 
@@ -666,8 +666,8 @@ function packUnpackInternal(
   fmt: string,
   mode: number,
   offset: number,
-): (number | bigint | string | Uint8Array)[] {
-  const ary: (number | bigint | string | Uint8Array)[] = [];
+): (number | bigint | string | Uint8Array | null)[] {
+  const ary: (number | bigint | string | Uint8Array | null)[] = [];
   if (offset < 0) throw new ArgumentError("offset can't be negative");
   const ptr = typeof str === "string" ? b(str) : str;
   const send = ptr.length;

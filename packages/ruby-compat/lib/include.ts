@@ -44,7 +44,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, markModuleObject } from "./classpath.js";
+import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -138,6 +138,7 @@ export function constSet<T>(
   if (
     value instanceof Module ||
     isPlainHash(value) ||
+    (typeof value === "object" && value !== null && isModuleObject(value)) ||
     (typeof value === "function" &&
       Object.getOwnPropertyDescriptor(value, "prototype")?.writable === false)
   ) {
