@@ -560,7 +560,7 @@ export type ConnectedToEntry = {
   preventWrites?: boolean;
 };
 
-const CONNECTED_TO_STACK_KEY = Symbol.for("ar_connected_to_stack");
+const CONNECTED_TO_STACK_KEY = "active_record_connected_to_stack";
 
 export function connectedToStack(): ConnectedToEntry[] {
   let connectedToStack = IsolatedExecutionState.get<ConnectedToEntry[]>(CONNECTED_TO_STACK_KEY);
