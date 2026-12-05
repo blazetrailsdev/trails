@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { changedPackages, plan } from "../lib/changed.js";
+import { changedPackages, plan, steps } from "../lib/changed.js";
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -28,5 +28,20 @@ describe("plan", () => {
     expect(p.run).toEqual(["activesupport", "thor"]);
     expect(p.skipped).toEqual(["ruby-compat"]);
     expect(p.shared).toEqual(["activesupport", "ruby-compat"]);
+  });
+});
+
+describe("steps", () => {
+  it("runs the forced unscoped compare before any scoped run overwrites the manifest", () => {
+    const p = plan(
+      ["packages/ruby-compat/lib/a.ts", "packages/thor/lib/b.ts"],
+      new Set(["ruby-compat", "thor"]),
+    );
+    expect(steps(p, true).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
+      "env API_COMPARE_FORCE=1 pnpm parity:api",
+      "bash scripts/ci/scoped-comparison.sh ruby-compat",
+      "bash scripts/ci/scoped-comparison.sh thor",
+    ]);
+    expect(steps(p, false).map((s) => s.label)).toEqual(["ruby-compat", "thor"]);
   });
 });
