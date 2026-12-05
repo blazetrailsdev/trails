@@ -27,17 +27,25 @@ The comparison tools live in four directories, two here and two still under
 Ruby→TS name and path translation table, and the source `docs/ruby-ts-conventions.md`
 is generated from), `unported-files/`, and the manifest writer.
 
-`unported-files/` is the exclusion register. One module per `package` value
-plus `unscoped.ts` for the entries that carry no `package` (those match across
-every package — that is what "unscoped" means, and it is why they cannot be
-filed under a package name). `index.ts` concatenates them into `UNPORTED_FILES`
+`unported-files/` assembles the exclusion register. Its entries live in the
+package they describe, `packages/<pkg>/parity/unported-files.ts` (one exported
+array per `package` value, so `packages/html-sanitizer` holds crass's, loofah's
+and rails-html-sanitizer's), plus the root `parity/unscoped.ts`
+for the entries that carry no `package` (those match across every package —
+that is what "unscoped" means, and it is why they cannot be filed under a
+package name). `index.ts` concatenates them into `UNPORTED_FILES`
 and owns the three `is*Unported` predicates every consumer imports through the
 `@blazetrails/parity/unported-files` subpath; `types.ts` is the single home for
 the entry schema and the `UnportedFile` type. Never move an entry between
 modules by adding or removing its `package` field — that changes what
-parity:api and parity:test exclude.
+parity:api and parity:test exclude. A `tests:` entry names the extracted
+description, which is the `def test_` name with its `test_` prefix stripped
+(`test_memsize` is `memsize`); a `test_`-prefixed entry matches nothing. A `testFile` keeps enough of its leading path to miss
+a ported namesake: activerecord's `cases/binary_test.rb` must not match
+activemodel's `cases/type/binary_test.rb` or arel's
+`cases/arel/nodes/binary_test.rb`.
 
-`baseline.json` is the pre-split snapshot of the register, held to an
+`parity/baseline.json` is the pre-split snapshot of the register, held to an
 only-shrink rule: adding an exclusion never touches it, and retiring a
 pre-split entry means deleting that one row by hand in the same commit.
 

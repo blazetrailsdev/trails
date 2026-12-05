@@ -48,7 +48,7 @@ import { TOOLING_PACKAGES } from "./tooling-packages.js";
 export const description = "gate module-eval import cycles (--list, --tighten)";
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const MARK_FILE = path.join(ROOT_DIR, "packages/parity/lib/import-cycles-mark.json");
+export const MARK_FILE = path.join(ROOT_DIR, "parity/import-cycles-mark.json");
 
 export interface Mark {
   story: string;

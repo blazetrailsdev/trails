@@ -3,7 +3,8 @@
  *
  * Counts, per package and per rule in {@link RULES}, the ESLint findings, and
  * fails when a package is above its committed mark in
- * `promise-count-mark.json`. `eslint.config.mjs` holds the rules at `warn`
+ * each package's `parity/promise-count-mark.json`
+ * (`scripts`, `website` and `parity` in the root `parity/` one). `eslint.config.mjs` holds the rules at `warn`
  * repo-wide, so a package with findings lints clean; this gate is what makes a
  * new finding red.
  *
@@ -29,12 +30,14 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
+import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
 
 export const description =
   "gate the floating, swallowed and constructor promise marks (--tighten narrows)";
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const MARK_PATH = path.join(ROOT_DIR, "packages/parity/lib/promise-count-mark.json");
+export const MARK_GATE = "promise-count";
+const LEGACY_MARK_FILE = "packages/parity/lib/promise-count-mark.json";
 
 export const RULES = [
   "@typescript-eslint/no-floating-promises",
@@ -117,6 +120,7 @@ export function changesEveryPackage(file: string): boolean {
     file === "package.json" ||
     file === "pnpm-lock.yaml" ||
     file.startsWith("packages/parity/lib/promise-count") ||
+    path.basename(file) === `${MARK_GATE}-mark.json` ||
     /(?:^|\/)tsconfig[^/]*\.json$/.test(file)
   );
 }
@@ -140,12 +144,50 @@ export function raisedMarks(base: Counts, mark: Counts): string[] {
   return rows;
 }
 
-/** The mark committed at `ref`, or null where `ref` has no mark file; any other git failure throws. */
+/** A package-major mark (`{ pkg: { rule: n } }`, as each file holds it) read rule-major, every rule present. */
+export function ruleMajor(byPackage: Record<string, Record<string, number>>): Counts {
+  const out: Counts = Object.fromEntries(RULES.map((rule) => [rule, {}]));
+  for (const [pkg, row] of Object.entries(byPackage)) {
+    for (const [rule, n] of Object.entries(row)) (out[rule] ??= {})[pkg] = n;
+  }
+  return out;
+}
+
+/** A rule-major mark as the package-major rows the mark files hold; a package with no count has no row. */
+export function packageMajor(mark: Counts): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [rule, row] of Object.entries(mark)) {
+    for (const [pkg, n] of Object.entries(row)) if (n > 0) (out[pkg] ??= {})[rule] = n;
+  }
+  return out;
+}
+
+/**
+ * The mark committed at `ref`: its per-package mark files, else the pre-move
+ * `packages/parity/lib/promise-count-mark.json`, else null; any other git failure throws.
+ */
 async function markAt(ref: string): Promise<Counts | null> {
-  const file = "packages/parity/lib/promise-count-mark.json";
-  const listed = await git(["ls-tree", "--name-only", ref, "--", file]);
+  const files = (await git(["ls-tree", "-r", "--name-only", ref, "--", "packages", "parity"]))
+    .split("\n")
+    .filter((f) => f !== LEGACY_MARK_FILE && path.basename(f) === `${MARK_GATE}-mark.json`);
+  if (files.length > 0) {
+    const byPackage: Record<string, Record<string, number>> = {};
+    for (const file of files) {
+      const rows = JSON.parse(await git(["show", `${ref}:${file}`])) as Record<
+        string,
+        Record<string, number>
+      >;
+      for (const [pkg, row] of Object.entries(rows)) {
+        if (Object.hasOwn(byPackage, pkg))
+          throw new Error(`${ref}:${file}: ${MARK_GATE} mark ${pkg} is held twice`);
+        byPackage[pkg] = row;
+      }
+    }
+    return ruleMajor(byPackage);
+  }
+  const listed = await git(["ls-tree", "--name-only", ref, "--", LEGACY_MARK_FILE]);
   if (listed.trim() === "") return null;
-  return JSON.parse(await git(["show", `${ref}:${file}`])) as Counts;
+  return JSON.parse(await git(["show", `${ref}:${LEGACY_MARK_FILE}`])) as Counts;
 }
 
 /** One package's findings, linted in this process. */
@@ -189,7 +231,8 @@ export async function measure(packages: string[]): Promise<Counts> {
 }
 
 export async function main(args: string[] = []): Promise<string> {
-  const mark = JSON.parse(await fs.readFile(MARK_PATH, "utf8")) as Counts;
+  const byPackage = await readPackageMarks<Record<string, number>>(MARK_GATE);
+  const mark = ruleMajor(byPackage);
   const changed = args.indexOf("--changed");
   const ref = changed >= 0 ? args[changed + 1] : undefined;
   const listAfter = (flag: string) => {
@@ -216,9 +259,10 @@ export async function main(args: string[] = []): Promise<string> {
   }
   const current = await measure(packages);
   if (args.includes("--tighten")) {
-    await fs.writeFile(
-      MARK_PATH,
-      `${JSON.stringify(tightened(mark, current, packages), null, 2)}\n`,
+    await writePackageMarks(
+      MARK_GATE,
+      packageMajor(tightened(mark, current, packages)),
+      Object.keys(byPackage),
     );
     return `promise-count: mark tightened over ${packages.length} package(s)`;
   }

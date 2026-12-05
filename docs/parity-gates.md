@@ -260,6 +260,10 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    the manifest `pnpm parity:api` builds. Without a compare run it silently
    passes everything, then fails in the `Rails API/Test Comparison` CI job.
 7. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
+   Both leave out the files a package's `parity/unported-files.ts` names (the
+   root `parity/unscoped.ts` for an entry with no `package`),
+   and `parity:test` drops the Rails assertions a package's
+   `parity/assertion-receipts.ts` receipts.
 8. **Left a promise unawaited, or started one in a constructor?**
    `pnpm parity:promises` (RFC 0234) counts, per package, the
    `@typescript-eslint/no-floating-promises` findings (repo-wide, sources and
@@ -271,7 +275,9 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    which upstream skips), and the `@typescript-eslint/no-misused-promises`
    findings (RFC 0269: an async function handed to a void-returning slot, a
    promise in a condition, a promise spread into an object), against
-   `packages/parity/lib/promise-count-mark.json`. All five rules are `warn` in
+   each package's `parity/promise-count-mark.json` (package-major,
+   `{ "<pkg>": { "<rule>": n } }`; `scripts`, `website` and `parity` in the
+   root `parity/promise-count-mark.json`). All five rules are `warn` in
    `eslint.config.mjs`; this gate is what reds. It is **only-shrink** with no
    reseed: a package absent from the mark is held at 0, a finding converges by
    awaiting, returning or handing the promise to a `Thread` (async

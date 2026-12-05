@@ -6,9 +6,9 @@
  * `export … from` statements naming `Module` from `@blazetrails/ruby-compat`,
  * or from `@blazetrails/activesupport`, which re-exports it, or one of their
  * subpaths in the `.ts` files under its `lib` and `test`, and fails when any count is above its mark in
- * `module-count-mark.json`, or below it (a stale mark). The marks only go down: `--tighten`
+ * each package's `parity/module-count-mark.json`, or below it (a stale mark). The marks only go down: `--tighten`
  * writes each one DOWN to the current count and never up, and there is no
- * reseed. The file is deleted together with the class
+ * reseed. The files are deleted together with the class
  * (`delete-ruby-compat-module-class-final`).
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
@@ -18,12 +18,13 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
 export const description = "gate the per-package ruby-compat Module counts (--tighten narrows)";
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const MARK_FILE = path.join(ROOT_DIR, "packages/parity/lib/module-count-mark.json");
+export const MARK_GATE = "module-count";
 
 export const KINDS = ["newModule", "superMethod", "moduleImport", "extendsModule"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -117,12 +118,11 @@ export function tighten(marks: Marks, current: Marks): Marks {
 }
 
 export async function main(args: string[] = [], root = ROOT_DIR): Promise<string> {
-  const markFile = path.join(root, path.relative(ROOT_DIR, MARK_FILE));
-  const marks = JSON.parse(await fs.readFile(markFile, "utf-8")) as Marks;
+  const marks = await readPackageMarks<Counts>(MARK_GATE, root);
   const current = await measure(root);
   if (args.includes("--tighten")) {
-    await fs.writeFile(markFile, JSON.stringify(tighten(marks, current), null, 2) + "\n");
-    return `module-count: marks tightened in ${path.relative(root, markFile)}`;
+    await writePackageMarks(MARK_GATE, tighten(marks, current), Object.keys(marks), root);
+    return `module-count: marks tightened in each package's ${MARK_GATE}-mark.json`;
   }
   const grew = exceedances(marks, current);
   if (grew.length > 0) {

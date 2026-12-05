@@ -1,0 +1,7 @@
+{
+  "activerecord": {
+    "@typescript-eslint/no-floating-promises": 1,
+    "blazetrails/constructor-creates-no-promise": 1,
+    "blazetrails/no-floating-maybe-promise": 67
+  }
+}
