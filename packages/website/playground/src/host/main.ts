@@ -498,7 +498,7 @@ pathDialog.querySelector("form")!.addEventListener("submit", (e) => {
 });
 pathInput.addEventListener("input", () => (pathError.hidden = true));
 pathInput.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return;
+  if (e.key !== "Enter" || e.isComposing) return;
   e.preventDefault();
   pathInput.form!.requestSubmit($<HTMLButtonElement>("path-dialog-ok"));
 });

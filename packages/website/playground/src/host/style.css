@@ -381,8 +381,13 @@ header nav {
 #confirm-dialog {
   width: min(28rem, 95vw);
 }
-#app-dialog {
+#app-dialog,
+#path-dialog {
   width: min(32rem, 95vw);
+}
+#path-dialog .error {
+  margin: 0;
+  color: var(--error);
 }
 #app-dialog form,
 #path-dialog form {
@@ -884,9 +889,4 @@ body.resizing {
   #generate-dialog menu code {
     flex-basis: 100%;
   }
-}
-
-#path-dialog .error {
-  margin: 0;
-  color: var(--error);
 }

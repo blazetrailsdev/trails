@@ -291,7 +291,22 @@ try {
   await page.locator("#tree .file", { hasText: "posts-controller.ts" }).click();
   const controller = await source();
   await page.locator("#new-file").click();
+  await answerPath("/app/controllers/posts-controller.ts");
+  await page
+    .locator("#path-dialog-error", {
+      hasText: "/app/controllers/posts-controller.ts already exists.",
+    })
+    .waitFor();
+  if (!(await page.locator("#path-dialog").evaluate((d) => d.open))) {
+    throw new Error("the path dialog closed on an existing path");
+  }
+  await answerPath("/app/controllers/smoke-helper-draft.ts");
+  await page.locator("#tree .file", { hasText: "smoke-helper-draft.ts" }).waitFor();
+  await page.locator("#rename-file").click();
   await answerPath("/app/controllers/smoke-helper.ts");
+  await page
+    .locator("#tree .file", { hasText: "smoke-helper-draft.ts" })
+    .waitFor({ state: "detached" });
   await page.waitForFunction(() =>
     /smoke-helper/.test(document.getElementById("tree").textContent),
   );
