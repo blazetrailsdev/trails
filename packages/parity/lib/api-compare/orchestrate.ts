@@ -25,8 +25,7 @@
  * spawning three parallel processes that each re-pay the cold start.
  *
  * Args (`--package`, `--public-only`, `--files`, etc.) are main's `argv`,
- * handed on to compare's main(); the two manifest builders, which run at
- * import, read them off process.argv, which the parity bin sets.
+ * handed on to compare's main() and to the two manifest builders' main().
  *
  * `API_COMPARE_FORCE=1` forces full regeneration end-to-end (ts-extract and
  * ruby-extract honor it via their own gates; fetch drops its offline
@@ -48,6 +47,8 @@ import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
+import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
+import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
 import {
   sharedCacheDir,
@@ -159,11 +160,12 @@ export async function main(argv: string[] = []): Promise<void> {
   await labelTsApiShapes();
 
   // Phase C — compare needs both extracts; the two manifests need only
-  // ruby-api.json. All in-process and synchronous. The manifest scripts run
-  // their work at module load, so importing them executes them.
+  // ruby-api.json. All in-process and synchronous.
   runCompare(argv);
-  await import("./build-rails-privates-manifest.js");
-  await import("./build-rails-file-structure-manifest.js");
+  if (buildRailsPrivatesManifest(argv) !== 0 || buildRailsFileStructureManifest(argv) !== 0) {
+    process.exitCode = 1;
+    return;
+  }
 
   // Phase D — prune the shared cache. Best-effort housekeeping: content keys
   // are append-only and CACHE_VERSION bumps orphan whole dirs, so without this
