@@ -176,10 +176,10 @@ export const IsolatedExecutionState = {
   },
   shareWith(
     other: Thread | Fiber,
-    { except = [] }: { except?: IsolatedKey | IsolatedKey[] } = {},
+    { except = [] }: { except?: IsolatedKey | IsolatedKey[] | null } = {},
   ): void {
     const state = rbObjDup(other.activeSupportExecutionState());
-    rbFArray(except).forEach((key) => state?.delete(key));
+    (rbFArray(except) as IsolatedKey[]).forEach((key) => state?.delete(key));
     IsolatedExecutionState.context().setActiveSupportExecutionState(state);
   },
 };

@@ -515,6 +515,12 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     });
   });
 
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration", () => {});
+
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration for multiple DBs", () => {});
+
   it("config.to_prepare is forwarded to ActionDispatch", async () => {
     let prepared = false;
 
@@ -3528,45 +3534,6 @@ ${POSTS_ROUTES}
     );
   });
 
-  // BLOCKED: pending-migration-error-run-pending-migrations-action
-  it.skip("renders an exception on pending migration", () => {});
-
-  // BLOCKED: pending-migration-error-run-pending-migrations-action
-  it.skip("renders an exception on pending migration for multiple DBs", () => {});
-
-  it("config.action_controller.live_streaming_excluded_keys configures ActionController::Live", async () => {
-    await t.appFile(
-      "app/controllers/posts-controller.ts",
-      postsController(
-        `
-        static {
-          include(this, ActionController.Live);
-        }
-
-        async index() {
-          await this.render({
-            plain: rbInspect((this.constructor as unknown as { liveStreamingExcludedKeys: unknown }).liveStreamingExcludedKeys),
-          });
-        }
-`,
-        "ActionController.Base",
-        `import { include } from "@blazetrails/activesupport";
-  import { rbInspect } from "@blazetrails/ruby-compat/object";`,
-      ),
-    );
-    await t.addToConfig(`
-      this.routes().prepend(function () {
-        this.resources("posts");
-      });
-      this.config.actionController.liveStreamingExcludedKeys = [":active_record_connected_to_stack", ":custom_key"];
-`);
-
-    await app("development");
-
-    await t.get("/posts");
-    expect(t.lastResponse().body).toBe("[:active_record_connected_to_stack, :custom_key]");
-  });
-
   it("config.action_controller.action_on_unpermitted_parameters is :log by default in development", async () => {
     await app("development");
 
@@ -4392,6 +4359,39 @@ Trails.application.config.middleware.delete(CustomMiddlewareThree);
   it.skip("Regexp.timeout can be configured", async () => {
     await t.addToConfig("Regexp.timeout = 5");
     await app("development");
+  });
+
+  it("config.action_controller.live_streaming_excluded_keys configures ActionController::Live", async () => {
+    await t.appFile(
+      "app/controllers/posts-controller.ts",
+      postsController(
+        `
+        static {
+          include(this, ActionController.Live);
+        }
+
+        async index() {
+          await this.render({
+            plain: rbInspect((this.constructor as unknown as { liveStreamingExcludedKeys: unknown }).liveStreamingExcludedKeys),
+          });
+        }
+`,
+        "ActionController.Base",
+        `import { include } from "@blazetrails/activesupport";
+  import { rbInspect } from "@blazetrails/ruby-compat/object";`,
+      ),
+    );
+    await t.addToConfig(`
+      this.routes().prepend(function () {
+        this.resources("posts");
+      });
+      this.config.actionController.liveStreamingExcludedKeys = ["active_record_connected_to_stack", "custom_key"];
+`);
+
+    await app("development");
+
+    await t.get("/posts");
+    expect(t.lastResponse().body).toBe('["active_record_connected_to_stack", "custom_key"]');
   });
 });
 

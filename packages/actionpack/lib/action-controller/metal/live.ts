@@ -247,7 +247,7 @@ export async function process(this: LiveControllerHost, name: string): Promise<v
 
     locals.forEach(([k, v]) => t2.set(k, v));
     IsolatedExecutionState.shareWith(t1, {
-      except: (this.constructor as typeof Base & { liveStreamingExcludedKeys: string[] })
+      except: (this.constructor as typeof Base & { liveStreamingExcludedKeys: string[] | null })
         .liveStreamingExcludedKeys,
     });
 

@@ -1,6 +1,16 @@
 import type { AssertionReceipt } from "../assertion-receipts.js";
 
 export const trailties: Record<string, AssertionReceipt[]> = {
+  "trailties:application/configuration_test.rb › ConfigurationTest › config.action_controller.live_streaming_excluded_keys configures ActionController::Live":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:[:active_record_connected_to_stack, :custom_key]",
+        as: "assert_equal",
+        reason:
+          'configuration_test.rb:4996 inspects Symbol keys; a Ruby Symbol is a JS string, so the keys inspect as Strings (CLAUDE.md, "Ruby idioms that do not translate literally")',
+      },
+    ],
   "trailties:application/configuration_test.rb › ConfigurationTest › SQLite3Adapter.strict_strings_by_default is false by default for upgraded apps":
     [
       {
