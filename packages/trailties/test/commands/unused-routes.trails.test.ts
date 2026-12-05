@@ -13,9 +13,9 @@ import { Application } from "../../lib/application.js";
 import { invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { RouteInfo } from "../../lib/commands/unused-routes.js";
-import { lookupBang } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 const exit = vi.hoisted(() => vi.fn());
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (importOriginal) => ({

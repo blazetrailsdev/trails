@@ -8,9 +8,9 @@ import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application } from "../../lib/application.js";
 import { invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
-import { lookupBang } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 describe("RoutesCommand", () => {
   let savedEnv: string | undefined;

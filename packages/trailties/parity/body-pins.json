@@ -1048,8 +1048,6 @@
 {"package":"trailties","rubyFile":"generators/resource_helpers.rb","rubyName":"initialize","digest":"c7f4a5c5af55fdec","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"generators/resource_helpers.rb","rubyName":"orm_class","digest":"0d686a3450c4b5c3","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"generators/resource_helpers.rb","rubyName":"orm_instance","digest":"9fc7561d0e855646","ref":"v8.0.2"},
-{"package":"trailties","rubyFile":"generators/test_case.rb","rubyName":"setup","digest":"e1d2bcce82a1aff4","ref":"v8.0.2"},
-{"package":"trailties","rubyFile":"generators/test_case.rb","rubyName":"teardown","digest":"3a80b9d3ecb680b9","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"generators/test_unit/authentication/authentication_generator.rb","rubyName":"create_mailer_preview_files","digest":"e7ae2bbe986c0630","ref":"v8.0.5.2"},
 {"package":"trailties","rubyFile":"generators/test_unit/authentication/authentication_generator.rb","rubyName":"create_user_test_files","digest":"f75dc5552fbe8f56","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"generators/test_unit/channel_generator.rb","rubyName":"create_test_files","digest":"9b408d91d6413123","ref":"v8.0.2"},

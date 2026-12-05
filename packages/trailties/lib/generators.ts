@@ -1,15 +1,11 @@
 import { dasherize, deepMergeBang, mattrAccessor, underscore } from "@blazetrails/activesupport";
 import "@blazetrails/activesupport/core-ext/string/inflections";
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
-import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import type { Base, GeneratorConfig } from "./generators/base.js";
-import { noColorBang, printList as behaviorPrintList } from "./command/behavior.js";
+import { include, type Extended } from "@blazetrails/ruby-compat/include";
+import { Behavior, ClassMethods } from "./command/behavior.js";
 import { CorrectableNameError } from "./command.js";
 import { Trails } from "./trails.js";
 import type {
@@ -32,7 +28,6 @@ const HIDDEN_FROM_LISTING = [
   "db:system:change",
 ];
 
-let _subclasses: GeneratorClass[] | undefined;
 let _hiddenNamespaces: string[] | undefined;
 let _commandType: string | undefined;
 let _lookupPaths: string[] | undefined;
@@ -53,6 +48,14 @@ function urlToPath(url: URL): string {
 
 export class Generators {
   declare static namespace: { readonly name: string } | null;
+  declare static noColorBang: Extended<typeof ClassMethods>["noColorBang"];
+  declare static subclasses: () => GeneratorClass[];
+  /** @internal */
+  declare static namespacesToPaths: Extended<typeof ClassMethods>["namespacesToPaths"];
+  /** @internal */
+  declare static lookup: Extended<typeof ClassMethods>["lookup"];
+  /** @internal */
+  declare static lookupBang: Extended<typeof ClassMethods>["lookupBang"];
 
   static readonly DEFAULT_ALIASES: Record<string, Record<string, unknown>> = {
     trails: {
@@ -99,7 +102,7 @@ export class Generators {
 
   static configureBang(config: GeneratorsConfiguration): void {
     if (config.apiOnly) Generators.apiOnlyBang();
-    if (!config.colorizeLogging) noColorBang();
+    if (!config.colorizeLogging) Generators.noColorBang();
     deepMergeBang(Generators.aliases(), config.aliases as never);
     deepMergeBang(Generators.options(), config.options as never);
     Object.assign(Generators.fallbacks(), config.fallbacks);
@@ -127,66 +130,6 @@ export class Generators {
 
   static fallbacks(): Record<string, unknown> {
     return (_fallbacks ??= {});
-  }
-
-  static subclasses(): readonly GeneratorClass[] {
-    return _subclasses ?? [];
-  }
-
-  /** @internal */
-  static async lookup(namespaces: string[]): Promise<void> {
-    const paths = Generators.namespacesToPaths(namespaces);
-
-    for (const rawPath of paths) {
-      for (const base of Generators.lookupPaths()) {
-        const path = `${base}/${dasherize(rawPath)}-${Generators.commandType()}`;
-
-        try {
-          let found: string | undefined;
-          for (const dir of LOAD_PATH) {
-            if (await File.isExistAsync(File.join(dir, `${path}${EXTENSION}`))) {
-              found = dir;
-              break;
-            }
-          }
-          if (found === undefined) throw new LoadError(`cannot load such file -- ${path}`);
-          await requireGenerator(File.join(found, `${path}${EXTENSION}`));
-          return;
-        } catch (e) {
-          if (e instanceof LoadError) {
-            if (!new RegExp(`${regexpEscape(path)}$`).test(e.message)) throw e;
-          } else if (e instanceof Error) {
-            console.warn(
-              `[WARNING] Could not load ${Generators.commandType()} ${JSON.stringify(path)}. Error: ${e.message}.\n${e.stack}`,
-            );
-          }
-        }
-      }
-    }
-  }
-
-  /** @internal */
-  static async lookupBang(): Promise<void> {
-    for (const dir of LOAD_PATH) {
-      for (const path of await Dir.globAsync(File.join(dir, ...Generators.fileLookupPaths()))) {
-        const base = Generators.lookupPaths().find((b) =>
-          path.startsWith(File.join(dir, b) + "/"),
-        )!;
-        await requireGenerator(path).catch(() => undefined);
-      }
-    }
-  }
-
-  /** @internal */
-  static namespacesToPaths(namespaces: string[]): string[] {
-    const paths: string[] = [];
-    for (const namespace of namespaces) {
-      const pieces = namespace.split(":");
-      const path = pieces.join("/");
-      paths.push(`${path}/${pieces.at(-1)}`);
-      paths.push(path);
-    }
-    return [...new Set(paths)];
   }
 
   /** @inventedArm map — PERMANENT */
@@ -403,24 +346,12 @@ export class Generators {
 
   private static printList(base: string, namespaces: string[]): void {
     namespaces = namespaces.filter((n) => !Generators.hiddenNamespaces().includes(n));
-    behaviorPrintList(base, namespaces);
-  }
-}
-
-async function requireGenerator(path: string): Promise<void> {
-  if (!File.isExist(path)) throw new LoadError(`cannot load such file -- ${path}`);
-  const { Base } = await import("./generators/base.js");
-  const mod = (await import(getPath().pathToFileURL!(path).href)) as Record<string, unknown>;
-  for (const value of Object.values(mod)) {
-    if (typeof value === "function" && value.prototype instanceof Base) {
-      const klass = value as unknown as GeneratorClass;
-      _subclasses ??= [];
-      if (!_subclasses.includes(klass)) _subclasses.push(klass);
-      return;
-    }
+    ClassMethods.printList.call(this, base, namespaces);
   }
 }
 
 mattrAccessor.call(Generators, "namespace");
+
+include(Generators, Behavior);
 
 Trails.Generators = Generators;

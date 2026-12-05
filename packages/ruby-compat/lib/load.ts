@@ -143,10 +143,6 @@ export async function rbFLoad(fname: string): Promise<true> {
   const exports = await loadIseqEval(path, true);
   for (const [id, val] of Object.entries(exports)) {
     if (!/^[\p{Lu}\p{Lt}]/u.test(id)) continue;
-    if (classDefined !== null && typeof val === "function") {
-      const superclass = rbClassSuperclass(val);
-      if (superclass !== null) classDefined(superclass, val);
-    }
     constSet(TopLevel, id, val);
   }
   return true;
@@ -155,7 +151,7 @@ export async function rbFLoad(fname: string): Promise<true> {
 let classDefined: ((superclass: object, klass: object) => void) | null = null;
 
 /**
- * Sets the record a class an {@link rbFLoad}ed file defines is added to under
+ * Sets the record a class an {@link loadIseqEval}ed file defines is added to under
  * its superclass, the list `rb_class_subclass_add`
  * (`vendor/ruby/v3.3.11/class.c:99`) keeps for `Class#subclasses` as a
  * class is created. JS has no hook at `class X extends Y`, so the class is
@@ -211,6 +207,13 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
     throw new LoadError(`cannot load such file -- ${missing?.[1] ?? fname}`);
   }
   loadedFiles.set(full, exports);
+  if (classDefined !== null) {
+    for (const [id, val] of Object.entries(exports)) {
+      if (!/^[\p{Lu}\p{Lt}]/u.test(id) || typeof val !== "function") continue;
+      const superclass = rbClassSuperclass(val);
+      if (superclass !== null) classDefined(superclass, val);
+    }
+  }
   return exports;
 }
 

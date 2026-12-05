@@ -3,14 +3,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { DestroyCommand } from "../../lib/commands/destroy.js";
-import { lookupBang } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
 
 class DestroyCommandTestApp extends Application {}
 
-await lookupBang();
+await Command.lookupBang();
 Trails.application = DestroyCommandTestApp.instance();
 await Trails.application.loadGenerators();
 
