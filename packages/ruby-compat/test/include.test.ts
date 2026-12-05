@@ -3419,6 +3419,9 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("x");
     k.title = "y";
     expect(k.written).toBe("y");
+    rbModAttrReader(b, "title");
+    k.title = "z";
+    expect(k.written).toBe("z");
   });
 
   it("writes attr_reader and attr_writer through to an existing includer", () => {
