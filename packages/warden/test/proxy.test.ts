@@ -379,7 +379,7 @@ describe("Warden::Proxy", () => {
     it("should store the user into the session", async () => {
       const app = (env: Env) => {
         (env["warden"] as Proxy).authenticate("pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBe(true);
+        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect((env["warden"] as Proxy).user()).toBe("Valid User");
         expect((env["rack.session"] as Env)["warden.user.default.key"]).toBe("Valid User");
         return validResponse();
@@ -390,7 +390,7 @@ describe("Warden::Proxy", () => {
     it("should not store the user if the :store option is set to false", async () => {
       const app = (env: Env) => {
         (env["warden"] as Proxy).authenticate("pass", { store: false });
-        expect((env["warden"] as Proxy).isAuthenticated()).toBe(true);
+        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect((env["warden"] as Proxy).user()).toBe("Valid User");
         expect((env["rack.session"] as Env)["warden.user.default.key"] ?? null).toBeNull();
         return validResponse();
@@ -402,7 +402,7 @@ describe("Warden::Proxy", () => {
       const app = (env: Env) => {
         env["rack.session"] = null;
         (env["warden"] as Proxy).authenticate("pass", { store: false });
-        expect((env["warden"] as Proxy).isAuthenticated()).toBe(true);
+        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect((env["warden"] as Proxy).user()).toBe("Valid User");
         return validResponse();
       };
@@ -449,8 +449,8 @@ describe("Warden::Proxy", () => {
 
       await setupRack(app).call(env);
 
-      expect(env["rack.session.options"]).toMatchObject({ renew: true });
-      expect(Object.isFrozen(env["rack.session.options"])).toBe(false);
+      expect(env["rack.session.options"]).toInclude({ renew: true });
+      expect(Object.isFrozen(env["rack.session.options"])).toBeFalsy();
     });
 
     it("should not modify attempt to modify a frozen rack.session.options", async () => {
@@ -464,9 +464,9 @@ describe("Warden::Proxy", () => {
 
       await setupRack(app).call(env);
 
-      expect(originalOptions).toEqual({});
-      expect(env["rack.session.options"]).toMatchObject({ renew: true });
-      expect(Object.isFrozen(env["rack.session.options"])).toBe(true);
+      expect(originalOptions).toBeEmpty();
+      expect(env["rack.session.options"]).toInclude({ renew: true });
+      expect(Object.isFrozen(env["rack.session.options"])).toBeTruthy();
     });
   });
 
@@ -646,7 +646,7 @@ describe("Warden::Proxy", () => {
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect(env["rack.session"]).toEqual({});
+      expect(env["rack.session"]).toBeEmpty();
     });
 
     it("should not raise exception if raw_session is nil", async () => {
@@ -661,7 +661,7 @@ describe("Warden::Proxy", () => {
       const app = (e: Env) => {
         expect((e["warden"] as Proxy).user()).not.toBeNull();
         (e["warden"] as Proxy).logout();
-        expect((e["warden"] as Proxy).isAuthenticated()).toBe(false);
+        expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         expect((e["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
@@ -735,7 +735,7 @@ describe("Warden::Proxy", () => {
       env["rack.session"] = {};
       const app = (e: Env) => {
         expect((e["warden"] as Proxy).authenticate("invalid")).toBeNull();
-        expect((e["warden"] as Proxy).isAuthenticated()).toBe(false);
+        expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
       };
       await setupRack(app).call(env);
     });
@@ -777,7 +777,7 @@ describe("Warden::Proxy", () => {
 
       it("should return true when authenticated in the session", async () => {
         const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isAuthenticated()).toBe(true);
+          expect((e["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         };
         await setupRack(app).call(env);
       });
@@ -812,7 +812,7 @@ describe("Warden::Proxy", () => {
 
       it("should return false when authenticated in the session", async () => {
         const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isAuthenticated()).toBe(false);
+          expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         };
         await setupRack(app).call(env);
       });
@@ -865,7 +865,7 @@ describe("Warden::Proxy", () => {
 
       it("should return false when authenticated in the session", async () => {
         const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isUnauthenticated()).toBe(false);
+          expect((e["warden"] as Proxy).isUnauthenticated()).toBeFalsy();
         };
         const _result = await setupRack(app).call(env);
       });
@@ -900,7 +900,7 @@ describe("Warden::Proxy", () => {
 
       it("should return false when unauthenticated in the session", async () => {
         const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isUnauthenticated()).toBe(true);
+          expect((e["warden"] as Proxy).isUnauthenticated()).toBeTruthy();
         };
         await setupRack(app).call(env);
       });
@@ -1146,7 +1146,7 @@ describe("dynamic default_strategies", () => {
       const proxy = env["warden"] as Proxy;
 
       expect(proxy.env["PATH_INFO"]).toMatch(assetRegex);
-      expect(proxy.isAssetRequest()).toBe(true);
+      expect(proxy.isAssetRequest()).toBeTruthy();
     });
 
     it("should return false if PATH_INFO is not in asset list", async () => {
@@ -1155,7 +1155,7 @@ describe("dynamic default_strategies", () => {
       const proxy = env["warden"] as Proxy;
 
       expect(proxy.env["PATH_INFO"]).not.toMatch(assetRegex);
-      expect(proxy.isAssetRequest()).toBe(false);
+      expect(proxy.isAssetRequest()).toBeFalsy();
     });
   });
 });
