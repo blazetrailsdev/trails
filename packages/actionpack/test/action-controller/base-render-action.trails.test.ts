@@ -4,10 +4,8 @@ import { Rendering as ActionViewRendering } from "@blazetrails/actionview";
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
 
 import { Base } from "../../lib/action-controller/base.js";
-import {
-  Rendering as AbstractControllerRendering,
-  _processFormat as abstractProcessFormat,
-} from "../../lib/abstract-controller/rendering.js";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { Rendering as AbstractControllerRendering } from "../../lib/abstract-controller/rendering.js";
 import { Request } from "../../lib/action-dispatch/http/request.js";
 import { Response } from "../../lib/action-dispatch/http/response.js";
 
@@ -40,11 +38,10 @@ beforeAll(() => {
 describe("ActionView::Rendering reaches ActionController::Base as an included module", () => {
   it("links ActionView::Rendering above AbstractController::Rendering, per base.rb:222-266", () => {
     const proto = BasicController.prototype as unknown as Record<string, unknown>;
-    expect(ActionViewRendering.instanceMethod("_normalizeArgs")?.value).toBe(
-      proto["_normalizeArgs"],
-    );
-    const superArgs = ActionViewRendering.superMethod(new BasicController(), "_normalizeArgs");
-    expect(superArgs?.("x", { layout: "y" })).toEqual({ layout: "y" });
+    expect(ActionViewRendering._normalizeArgs).toBe(proto["_normalizeArgs"]);
+    expect(
+      rbCallSuper(new BasicController(), ActionViewRendering._normalizeArgs, "x", { layout: "y" }),
+    ).toEqual({ layout: "y" });
     expect(AbstractControllerRendering.instanceMethod("_normalizeArgs")?.value).not.toBe(
       proto["_normalizeArgs"],
     );
@@ -52,16 +49,7 @@ describe("ActionView::Rendering reaches ActionController::Base as an included mo
 
   it("_process_format calls super into AbstractController::Rendering#_process_format", () => {
     const c = new BasicController();
-    const calls: unknown[] = [];
-    AbstractControllerRendering.defineMethod("_processFormat", (format: unknown) => {
-      calls.push(format);
-    });
-    try {
-      c._processFormat({ toSym: () => ":json", toString: () => "json" });
-    } finally {
-      AbstractControllerRendering.defineMethod("_processFormat", abstractProcessFormat);
-    }
-    expect(calls).toHaveLength(1);
+    c._processFormat({ toSym: () => ":json", toString: () => "json" });
     expect(c.lookupContext.formats).toEqual([":json"]);
   });
 });

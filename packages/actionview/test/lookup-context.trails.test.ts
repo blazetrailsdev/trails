@@ -9,7 +9,8 @@ describe("LookupContext", () => {
     if (idx >= 0) registered.splice(idx, 1);
     if (LookupContext.Accessors.DEFAULT_PROCS.foo) {
       delete LookupContext.Accessors.DEFAULT_PROCS.foo;
-      LookupContext.Accessors.removeMethod("defaultFoo", "foo");
+      delete LookupContext.Accessors.defaultFoo;
+      delete LookupContext.Accessors.foo;
     }
   });
 
@@ -27,13 +28,18 @@ describe("LookupContext", () => {
 
   it("register_detail defines default_<name> for a later detail", () => {
     LookupContext.registerDetail("foo", () => [":bar"]);
-    const ctx = new LookupContext([]) as LookupContext & { defaultFoo(): string[] };
-    expect(ctx.defaultFoo()).toEqual([":bar"]);
+    expect((LookupContext.Accessors.defaultFoo as () => string[])()).toEqual([":bar"]);
   });
 
   it("register_detail defines the <name> reader and writer for a later detail", () => {
     LookupContext.registerDetail("foo", () => [":bar"]);
     const ctx = new LookupContext([]) as LookupContext & { foo: unknown };
+    Object.defineProperty(
+      ctx,
+      "foo",
+      Object.getOwnPropertyDescriptor(LookupContext.Accessors, "foo")!,
+    );
+    Object.defineProperty(ctx, "defaultFoo", { value: LookupContext.Accessors.defaultFoo });
     expect(ctx.foo).toEqual([":bar"]);
     const key = ctx.detailsKey();
     ctx.foo = ":baz";

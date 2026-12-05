@@ -58,7 +58,11 @@ class RenderingController extends AbstractController.Base {
     if (typeof options === "string") {
       options = { _templateName: options };
     }
-    return Rendering.superMethod(this, "render")!(options);
+    return (
+      Reflect.get(Object.getPrototypeOf(RenderingController.prototype), "render") as (
+        options: unknown,
+      ) => unknown
+    ).call(this, options);
   }
 }
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
@@ -265,7 +269,7 @@ class WithLayouts extends PrefixedViews {
 
   /** @internal */
   override renderToBody(options: Record<string, unknown> = {}): unknown {
-    return Layouts.superMethod(this, "renderToBody")!(options);
+    return super.renderToBody(options);
   }
 }
 include(WithLayouts, Layouts);

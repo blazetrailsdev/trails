@@ -1,6 +1,6 @@
 import { I18n, camelize, isPresent, kernelArray, presence } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Module, include } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -24,7 +24,9 @@ type DetailWriter = DetailValue | string | symbol | null | undefined;
 
 const DEFAULT_PROCS: Record<string, DefaultProc> = {};
 
-export const Accessors = Object.assign(new Module(), { DEFAULT_PROCS });
+export const Accessors = Object.defineProperty({}, "DEFAULT_PROCS", {
+  value: DEFAULT_PROCS,
+}) as Record<string, unknown> & { readonly DEFAULT_PROCS: typeof DEFAULT_PROCS };
 
 interface Accessors {
   defaultLocale(): DetailValue;
@@ -152,20 +154,24 @@ export class LookupContext {
     Accessors.DEFAULT_PROCS[name] = block;
 
     const defaultName = camelize(`default_${name}`, false);
-    Accessors.defineMethod(defaultName, block);
-    Accessors.moduleEval((mod) => {
-      Object.defineProperty(mod, camelize(name, false), {
-        get(this: LookupContext): DetailValue {
-          return this._details[name] ?? [];
-        },
-        set(this: LookupContext, value: DetailWriter) {
-          const detail: DetailValue = isPresent(value)
-            ? kernelArray(value as (string | symbol)[])
-            : (this as unknown as Record<string, DefaultProc>)[defaultName]();
-          if (!rbEqual(detail, this._details[name])) this._setDetail(name, detail);
-        },
-        configurable: true,
-      });
+    Object.defineProperty(Accessors, defaultName, {
+      value: block,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(Accessors, camelize(name, false), {
+      get(this: LookupContext): DetailValue {
+        return this._details[name] ?? [];
+      },
+      set(this: LookupContext, value: DetailWriter) {
+        const detail: DetailValue = isPresent(value)
+          ? kernelArray(value as (string | symbol)[])
+          : (this as unknown as Record<string, DefaultProc>)[defaultName]();
+        if (!rbEqual(detail, this._details[name])) this._setDetail(name, detail);
+      },
+      enumerable: true,
+      configurable: true,
     });
   }
 
@@ -416,7 +422,6 @@ LookupContext.prototype.isAnyTemplates = LookupContext.prototype.isAny;
 
 (LookupContext as { DetailsKey: typeof DetailsKey }).DetailsKey = DetailsKey;
 LookupContext.Accessors = Accessors;
-include(LookupContext, Accessors);
 
 LookupContext.registerDetail("locale", () => {
   const locales: (string | symbol)[] = [stringToSym(I18n.locale() as string)];
@@ -435,3 +440,4 @@ LookupContext.registerDetail(
 );
 LookupContext.registerDetail("variants", () => []);
 LookupContext.registerDetail("handlers", () => Handlers.extensions());
+include(LookupContext, Accessors);
