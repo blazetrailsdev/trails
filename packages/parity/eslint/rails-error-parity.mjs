@@ -29,16 +29,13 @@
  * silently. `rails-error-parity-unported.test.mjs` backstops that gap from the
  * manifest side, against the `rails-error-parity-unported.json` allowlist.
  */
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Resolved lazily so the rule's own unit test can point at tmp fixtures via
 // env vars without import-time ordering games.
 const manifestPath = () =>
-  process.env.RAILS_ERROR_CLASSES_PATH ?? path.join(__dirname, "rails-error-classes.json");
+  process.env.RAILS_ERROR_CLASSES_PATH ?? parityManifestPath("rails-error-classes.json");
 
 // Global error constructors. `throw new <one of these>(…)` is the bare-throw
 // the rule bans; ported subclasses (RecordNotFound, …) are not in this set.
