@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1033305,
-      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164)"
+      "value": 1033605,
+      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 5055173,
-      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164)"
+      "value": 5108173,
+      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 639
