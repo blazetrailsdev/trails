@@ -299,7 +299,7 @@ export function rbStrPlus(str1: Uint8Array, str2: unknown): Uint8Array | string 
  * (`vendor/ruby/v3.3.11/encoding.c:1038`) admits a UTF-8 needle only where one
  * side is 7-bit.
  *
- * @nativeForm `s.includes(t)` member=isInclude maxArgs=2 kinds=string
+ * @nativeForm `s.includes(t)` member=isInclude maxArgs=2 kinds=string argumentsDispatch
  * @noRailsEquivalent PERMANENT — Ruby core `String#include?`
  * (`vendor/ruby/v3.3.11/string.c:6558`).
  */
