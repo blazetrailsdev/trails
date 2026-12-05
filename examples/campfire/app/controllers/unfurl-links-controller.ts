@@ -23,10 +23,15 @@ export class UnfurlLinksController extends ApplicationController {
   /** @missingRailsArgs timeout — PERMANENT */
   private async unfurl(url: string): Promise<Metadata | null> {
     try {
-      return await Timeout.timeout(UnfurlLinksController.DEADLINE.toI(), null, null, async () => {
-        const opengraph = await Metadata.fromUrl(url);
-        return (await opengraph.isValid()) ? opengraph : null;
-      });
+      return await Timeout.timeout(
+        UnfurlLinksController.DEADLINE.inSeconds(),
+        null,
+        null,
+        async () => {
+          const opengraph = await Metadata.fromUrl(url);
+          return (await opengraph.isValid()) ? opengraph : null;
+        },
+      );
     } catch (e) {
       if (!(e instanceof Timeout.Error)) throw e;
       Trails.logger!.warn(

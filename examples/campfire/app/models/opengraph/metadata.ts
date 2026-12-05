@@ -3,6 +3,7 @@ import { SanitizeHelper } from "@blazetrails/actionview";
 import type { sanitize, stripTags } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { Model, ValidationsCallbacks } from "@blazetrails/activemodel";
 import { extend, include, isPresent } from "@blazetrails/activesupport";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Fetching } from "./metadata/fetching.ts";
 import { Location } from "./location.ts";
 
@@ -26,6 +27,7 @@ export class Metadata extends Model {
     include(this, ValidationsCallbacks);
     include(this, SanitizeHelper);
     extend(this, Fetching.ClassMethods);
+    for (const name of this.ATTRIBUTES) rbDeclareIvar(this, `@${name}`, `_${name}`);
 
     this.beforeValidation(":sanitizeFields");
 

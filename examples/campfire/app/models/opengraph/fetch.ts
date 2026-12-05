@@ -67,7 +67,7 @@ export class Fetch {
   }
 
   private timeouts(): Record<string, number> {
-    const timeout = Fetch.TIMEOUT.toI();
+    const timeout = Fetch.TIMEOUT.inSeconds();
     return { openTimeout: timeout, readTimeout: timeout, writeTimeout: timeout, maxRetries: 0 };
   }
 
