@@ -39,6 +39,7 @@ export interface ActionControllerConfig {
   permitAllParameters?: boolean;
   alwaysPermittedParameters?: string[] | null;
   actionOnUnpermittedParameters?: false | "log" | "raise" | null;
+  liveStreamingExcludedKeys?: string[] | null;
   /** @noRailsEquivalent PERMANENT */
   openapiDriftCheck?: boolean | "log" | "raise";
 }
@@ -76,6 +77,14 @@ export class Trailtie extends BaseTrailtie {
 
     this.initializer("action_controller.set_helpers_path", async (app) => {
       ActionController.setHelpersPath(await app.helpersPaths());
+    });
+
+    this.initializer("action_controller.live_streaming_excluded_keys", (app) => {
+      (
+        ActionController.Live as typeof ActionController.Live & {
+          liveStreamingExcludedKeys: string[] | null;
+        }
+      ).liveStreamingExcludedKeys = app.config.actionController.liveStreamingExcludedKeys ?? null;
     });
 
     this.initializer("action_controller.parameters_config", (app) => {
@@ -128,6 +137,7 @@ export class Trailtie extends BaseTrailtie {
           "actionOnUnpermittedParameters",
           "alwaysPermittedParameters",
           "wrapParametersByDefault",
+          "liveStreamingExcludedKeys",
           "openapiDriftCheck",
         );
 

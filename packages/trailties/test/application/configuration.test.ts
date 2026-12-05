@@ -2362,6 +2362,42 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     );
   });
 
+  it("ActiveStorage.ffmpeg_allowed_formats restricts ffmpeg to common media formats by default", async () => {
+    await (await app("development")).initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toEqual(
+      "mov matroska avi mpeg mpegts flv asf ogg mp3 wav flac aac aiff caf".split(" "),
+    );
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be configured", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = ["mov"];
+    await application.initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toEqual(["mov"]);
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be extended", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = [
+      ...(application.config.activeStorage.ffmpegAllowedFormats as string[]),
+      "mxf",
+    ];
+    await application.initializeBang();
+
+    expect(ActiveStorage.ffmpegAllowedFormats).toContain("mov");
+    expect(ActiveStorage.ffmpegAllowedFormats).toContain("mxf");
+  });
+
+  it("ActiveStorage.ffmpeg_allowed_formats can be disabled", async () => {
+    const application = await app("development");
+    application.config.activeStorage.ffmpegAllowedFormats = null;
+    await application.initializeBang();
+
+    assertNil(ActiveStorage.ffmpegAllowedFormats);
+  });
+
   it("ActiveStorage.variant_processor uses mini_magick without Rails 7 defaults", async () => {
     await (await app("development")).initializeBang();
 
@@ -3490,6 +3526,45 @@ ${POSTS_ROUTES}
     expect(t.lastResponse().body).toMatch(
       "The server cannot process the request due to a client error",
     );
+  });
+
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration", () => {});
+
+  // BLOCKED: pending-migration-error-run-pending-migrations-action
+  it.skip("renders an exception on pending migration for multiple DBs", () => {});
+
+  it("config.action_controller.live_streaming_excluded_keys configures ActionController::Live", async () => {
+    await t.appFile(
+      "app/controllers/posts-controller.ts",
+      postsController(
+        `
+        static {
+          include(this, ActionController.Live);
+        }
+
+        async index() {
+          await this.render({
+            plain: rbInspect((this.constructor as unknown as { liveStreamingExcludedKeys: unknown }).liveStreamingExcludedKeys),
+          });
+        }
+`,
+        "ActionController.Base",
+        `import { include } from "@blazetrails/activesupport";
+  import { rbInspect } from "@blazetrails/ruby-compat/object";`,
+      ),
+    );
+    await t.addToConfig(`
+      this.routes().prepend(function () {
+        this.resources("posts");
+      });
+      this.config.actionController.liveStreamingExcludedKeys = ["active_record_connected_to_stack", "custom_key"];
+`);
+
+    await app("development");
+
+    await t.get("/posts");
+    expect(t.lastResponse().body).toBe('["active_record_connected_to_stack", "custom_key"]');
   });
 
   it("config.action_controller.action_on_unpermitted_parameters is :log by default in development", async () => {

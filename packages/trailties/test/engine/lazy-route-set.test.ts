@@ -110,6 +110,7 @@ describe("Engine", () => {
         routes.draw(function () {
           this.root({ to: () => [200, {}, []] });
           this.resources("products");
+          this.resolve("Comment", () => "https://example.org");
         });
         return true;
       });
@@ -138,6 +139,19 @@ describe("Engine", () => {
       assertNotOperator("rootPath", "in", appUrlHelpers);
       const response = await routes.call(MockRequest.envFor("/"));
       expect(response[0]).toBe(200);
+    });
+
+    describe("app lazily loads routes when polymorphic_url is called", () => {
+      it("polymorphic_url works", () => {
+        class Comment {}
+        constSet(TopLevel, "Comment", Comment);
+        loadRoutesLazily();
+        const appUrlHelpers = routes.urlHelpers() as unknown as {
+          polymorphicUrl(record: object): string;
+        };
+
+        expect(appUrlHelpers.polymorphicUrl(new Comment())).toMatch("https://example.org");
+      });
     });
 
     it("app lazily loads routes when url_for is used", () => {
