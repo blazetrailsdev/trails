@@ -1,6 +1,7 @@
 {
   "name": "trails",
   "private": true,
+  "type": "module",
   "license": "SEE LICENSE IN LICENSES.md",
   "packageManager": "pnpm@12.3.4",
   "scripts": {
@@ -154,6 +155,7 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/parity": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",

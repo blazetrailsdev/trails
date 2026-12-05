@@ -7,12 +7,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
-import {
-  camelize,
-  pluralize,
-  singularize,
-  underscore,
-} from "../../packages/activesupport/lib/index.js";
+import { camelize, pluralize, singularize, underscore } from "@blazetrails/activesupport";
 import { parse as tseParse } from "../../packages/tse-compiler/lib/index.js";
 import {
   ARUNIT2_SCHEMA,
