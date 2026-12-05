@@ -1,6 +1,6 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { Trails } from "@blazetrails/trailties";
-import { Proxy } from "@blazetrails/warden";
+import { NotAuthenticated, Proxy } from "@blazetrails/warden";
 
 export class PingsController extends ActionController.API {
   async show(): Promise<void> {
@@ -13,6 +13,15 @@ export class PingsController extends ActionController.API {
 
   async warden(): Promise<void> {
     const warden = this.request.env["warden"];
+    let notAuthenticated = false;
+    if (warden instanceof Proxy) {
+      try {
+        await warden.session();
+      } catch (e) {
+        if (!(e instanceof NotAuthenticated)) throw e;
+        notAuthenticated = true;
+      }
+    }
     await this.render({
       json: {
         proxy: warden instanceof Proxy,
@@ -20,6 +29,8 @@ export class PingsController extends ActionController.API {
           warden instanceof Proxy &&
           this.request.env["rack.session"] != null &&
           warden.rawSession() === this.request.env["rack.session"],
+        authenticated: warden instanceof Proxy && (await warden.isAuthenticated()),
+        notAuthenticated,
       },
     });
   }

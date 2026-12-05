@@ -446,6 +446,8 @@ export function hashDelete(hash: object, key: unknown): unknown;
 export function hashDelete(hash: object, key: unknown, block?: (key: never) => unknown): unknown {
   if (Array.isArray(hash))
     return aryDelete<unknown, unknown>(hash, key, block as (item: unknown) => unknown) ?? null;
+  const own = ownMethod(hash, "delete");
+  if (own) return own.call(hash, key);
   if (hash instanceof Map) {
     if (hash.has(key)) {
       const val = hash.get(key);
@@ -538,8 +540,8 @@ export function hashAref(hash: object, key: unknown): unknown {
 export function hashAset<T>(hash: object, key: unknown, val: T): T {
   const own = ownMethod(hash, "set");
   if (own) {
-    own.call(hash, key, val);
-    return val;
+    const result: unknown = own.call(hash, key, val);
+    return (result instanceof Promise ? result.then(() => val) : val) as T;
   }
   if (hash instanceof Map) {
     hash.set(key, val);
