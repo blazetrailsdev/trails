@@ -97,13 +97,6 @@ export class StringScanner {
     this.#unaligned = bytes !== i;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  #realign(): void {
-    if (!this.#unaligned) return;
-    this.#pos = rbStrBytesize(this.#str.slice(0, this.#curr));
-    this.#unaligned = false;
-  }
-
   /**
    * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:441` `strscan_get_charpos`:
    * `rb_enc_strlen` of the scanned part, its length in characters.
@@ -134,7 +127,10 @@ export class StringScanner {
     const m = re.exec(this.#str.slice(this.#curr));
     REGS.set(this, m);
     if (m === null) return null;
-    this.#realign();
+    if (this.#unaligned) {
+      this.#pos = rbStrBytesize(this.#str.slice(0, this.#curr));
+      this.#unaligned = false;
+    }
     PREV.set(this, [this.#curr, this.#pos]);
     this.#curr += m[0].length;
     this.#pos += rbStrBytesize(m[0]);
@@ -185,7 +181,10 @@ export class StringScanner {
     const m = re.exec(rest);
     REGS.set(this, m);
     if (m === null) return null;
-    this.#realign();
+    if (this.#unaligned) {
+      this.#pos = rbStrBytesize(this.#str.slice(0, this.#curr));
+      this.#unaligned = false;
+    }
     const prev = this.#curr;
     PREV.set(this, [prev, this.#pos]);
     this.#curr += m.index + m[0].length;
