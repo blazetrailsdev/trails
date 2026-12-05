@@ -405,7 +405,7 @@ export class XmlDocument extends XmlNode {
     return this._decorators.get(key)!;
   }
 
-  /** @perf 1.8x — CONVERGEABLE document-decorate-extends-each-node-with-a-singleton-class */
+  /** @perf 1.9x — PERMANENT */
   decorate(node: object): void {
     if (this._decorators == null) return;
 
