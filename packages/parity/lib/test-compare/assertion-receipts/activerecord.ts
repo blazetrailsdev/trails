@@ -135,4 +135,13 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
           'fixtures_test.rb:771 `assert_equal false, respond_to?(:topics, false)` — a JS method entry carries no visibility, so a fixture accessor answers `respond_to?` at both `include_private` values (CLAUDE.md, "Method visibility is compile-time only")',
       },
     ],
+  "activerecord:relations_test.rb › RelationTest › delegations do not leak to other classes": [
+    {
+      kind: "assert",
+      value: null,
+      as: null,
+      reason:
+        "relations_test.rb:2263 `assert Topic.all.class.method_defined?(:by_lifo)` — trails generates no relation delegator; a delegated class method answers through the Relation Proxy's miss path (RFC 0266, question 2, option C)",
+    },
+  ],
 };

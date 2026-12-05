@@ -47,7 +47,6 @@ const _storedAttributes = new WeakMap<typeof Base, Record<string, string[]>>();
 
 const _storeAccessorsModules = new WeakMap<typeof Base, object>();
 
-/** @noRailsEquivalent PERMANENT */
 function _storeAccessorsModule(this: typeof Base): object {
   let mod = _storeAccessorsModules.get(this);
   if (!mod) {

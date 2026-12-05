@@ -81,4 +81,10 @@ describe("StringScanner byte offsets", () => {
     s.pos = 5;
     expect(s.rest()).toBe("deföghi");
   });
+
+  it("pos= keeps a byte offset inside a character", () => {
+    const s = new StringScanner("abcä");
+    s.pos = 4;
+    expect(s.pos).toBe(4);
+  });
 });

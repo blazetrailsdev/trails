@@ -708,7 +708,7 @@ export function initializeGeneratedModules(this: typeof Base): void {
 
 /**
  * @inventedArm generatedAttributeMethods — PERMANENT
- * @missingRailsName Module — PERMANENT
+ * @missingRailsName constructor — PERMANENT
  */
 export function generatedAssociationMethods(this: CoreHost): object {
   this.generatedAttributeMethods();

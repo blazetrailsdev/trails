@@ -15,8 +15,11 @@ describe("ActiveRecord.marshalling_format_version", () => {
     setMarshallingFormatVersion(7.1);
     expect(marshallingFormatVersion()).toBe(7.1);
     expect((Methods as { marshalDump?: unknown }).marshalDump).toBe(Methods._marshalDump71);
-    expect("marshalDump" in Base.prototype).toBe(false);
+    expect(typeof (Base.prototype as unknown as Record<string, unknown>).marshalDump).toBe(
+      "function",
+    );
     setMarshallingFormatVersion(6.1);
+    expect("marshalDump" in Base.prototype).toBe(false);
     expect(rbModMethodDefined(Methods, "marshalDump")).toBe(false);
   });
 

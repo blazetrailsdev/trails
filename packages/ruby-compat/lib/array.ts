@@ -25,7 +25,9 @@ import {
 } from "./enumerable.js";
 import { rbBigNorm, rbPlus } from "./numeric.js";
 import { NoMethodError } from "./no-method-error.js";
+import { FloatDomainError } from "./float-domain-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
+import { rbStrBytesize } from "./string/byte-methods.js";
 import {
   conversionMismatch,
   isPlainHash,
@@ -38,7 +40,7 @@ import {
 import { Base64 } from "./base64.js";
 import { Range } from "./range.js";
 import { b } from "./string/b.js";
-import { num2long } from "./string/support.js";
+import { num2long, stringValue } from "./string/support.js";
 import { TypeError } from "./type-error.js";
 
 /** `toofew` (`vendor/ruby/v3.3.11/pack.c:120`). */
@@ -47,14 +49,10 @@ const toofew = "too few arguments";
 /** `endstr` (`vendor/ruby/v3.3.11/pack.c:42`), the types `<` / `>` may follow. */
 const endstr = "sSiIlLqQjJ";
 
-/** `BIGENDIAN_P()` (`vendor/ruby/v3.3.11/pack.c:58-75`): the host byte order. */
+/** `FLT_MAX` (`<float.h>`), the bound `VALUE_TO_FLOAT` clamps to (`vendor/ruby/v3.3.11/pack.c:111-117`). */
 const FLT_MAX = 3.4028234663852886e38;
 
-function _stringValue(from: unknown): string | Uint8Array {
-  if (typeof from === "string" || from instanceof Uint8Array) return from;
-  throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into String`);
-}
-
+/** `BIGENDIAN_P()` (`vendor/ruby/v3.3.11/pack.c:58-75`): the host byte order. */
 const BIGENDIAN_P = new Uint8Array(new Uint16Array([1]).buffer)[0] === 0;
 
 /** `uu_table` (`vendor/ruby/v3.3.11/pack.c:785`). */
@@ -155,7 +153,10 @@ export function pack(
   ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: string,
 ): string | Uint8Array;
-/** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`).
+ * @inventedArm NotImplementedError — PERMANENT
+ */
 export function pack(
   ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
   fmt: string,
@@ -448,7 +449,7 @@ export function pack(
         if (idx >= ary.length) throw new ArgumentError(toofew);
         const from = ary[idx];
         if (from != null) {
-          const plen = _stringValue(from).length;
+          const plen = from instanceof Uint8Array ? from.length : rbStrBytesize(stringValue(from));
           if (plen < len) {
             throw new ArgumentError(`too short buffer for P(${plen} for ${len})`);
           }
@@ -458,8 +459,8 @@ export function pack(
       while (len-- > 0) {
         const from = nextfrom();
         if (from != null) {
-          _stringValue(from);
-          throw new NotImplementedError(`${type}() function is unimplemented on this machine`);
+          stringValue(from);
+          throw new NotImplementedError("pack() function is unimplemented on this platform");
         }
         res.push("\0".repeat(8));
       }
@@ -470,6 +471,9 @@ export function pack(
         const from = nextfrom();
         if (typeof from !== "number" && typeof from !== "bigint") {
           throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(from)} into Integer`);
+        }
+        if (typeof from === "number" && !Number.isFinite(from)) {
+          throw new FloatDomainError(String(from));
         }
         let v = BigInt(typeof from === "number" ? Math.trunc(from) : from);
         if (v < 0n) throw new ArgumentError("can't compress negative numbers");
