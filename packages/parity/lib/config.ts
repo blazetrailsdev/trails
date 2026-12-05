@@ -6,9 +6,9 @@ import type { UpstreamSource } from "../../../vendor/sources.js";
 
 /**
  * The config file names the engine resolves, as ESLint and Vitest resolve
- * theirs (RFC 0272). `.mts` is the spelling a CommonJS package root needs.
+ * theirs (RFC 0272).
  */
-export const PARITY_CONFIG_FILES = ["parity.config.ts", "parity.config.mts"] as const;
+export const PARITY_CONFIG_FILES = ["parity.config.ts"] as const;
 
 /**
  * One TS package the engine extracts. A package named in `sources` is compared

@@ -17,7 +17,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const PKG_SRC = path.join(ROOT, "packages/activerecord/lib");
 
 type RubyParam = { name: string; kind: string };

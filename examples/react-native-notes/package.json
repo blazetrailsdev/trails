@@ -2,6 +2,7 @@
   "name": "@blazetrails/example-react-native-notes",
   "version": "0.0.0",
   "private": true,
+  "type": "commonjs",
   "main": "index.ts",
   "description": "An Expo (React Native) notes app on @blazetrails/activerecord and expo-sqlite",
   "scripts": {
