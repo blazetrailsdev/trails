@@ -188,7 +188,6 @@ export function installGenerate(
     loading ??= hooks
       .ask<{ generators: GeneratorInfo[] }>("host:generators")
       .then(({ generators }) => {
-        // Rebuilding an unchanged list under a pointer would swallow its click.
         if (JSON.stringify(generators) === JSON.stringify(all)) return false;
         all = generators;
         return true;

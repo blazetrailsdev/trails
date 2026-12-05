@@ -1155,9 +1155,6 @@ async function start(): Promise<void> {
     );
   }
   if (!navigator.serviceWorker.controller) {
-    // A force-reload leaves the page uncontrolled under an active worker, and
-    // under Playwright's Firefox so does every later navigation, so a reload
-    // could loop: the worker claims the page instead.
     (await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL))?.active?.postMessage({
       type: "sw:claim",
     });
