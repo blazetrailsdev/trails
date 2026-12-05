@@ -1,11 +1,9 @@
 import { afterEach } from "vitest";
 import { setAppPath, setEngineRoot } from "../lib/app-path.js";
-import { root } from "../lib/command.js";
 import type { Base } from "../lib/command/base.js";
 import { Rake } from "@blazetrails/rake";
 import { describe, it, expect, onTestFinished, vi } from "vitest";
-import { findByNamespace, hiddenCommands, invoke } from "../lib/command.js";
-import { Command } from "../lib/command.js";
+import { Command, findByNamespace, hiddenCommands, invoke, root } from "../lib/command.js";
 
 const loaded = vi.hoisted(() => [] as string[]);
 vi.mock(

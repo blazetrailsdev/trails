@@ -116,9 +116,7 @@ export async function findByNamespace(
 
   await Command.lookup(lookups);
 
-  const namespaces = new Map(
-    (Command.subclasses() as (typeof Base)[]).map((klass) => [klass.namespace(), klass]),
-  );
+  const namespaces = new Map(Command.subclasses().map((klass) => [klass.namespace(), klass]));
   const first = lookups.find((lookup) => namespaces.has(lookup));
   return first === undefined ? undefined : namespaces.get(first);
 }
@@ -126,7 +124,7 @@ export async function findByNamespace(
 export async function printingCommands(): Promise<[string, string | null][]> {
   await Command.lookupBang();
   const commands = await Promise.all(
-    (Command.subclasses() as (typeof Base)[])
+    Command.subclasses()
       .filter((klass) => !hiddenCommands().includes(klass))
       .map((klass) => klass.printingCommands()),
   );
@@ -204,7 +202,8 @@ const commandMethods = {
   fileLookupPaths,
 };
 
-export const Command = commandMethods as typeof commandMethods & Extended<typeof ClassMethods>;
+export const Command = commandMethods as typeof commandMethods &
+  Omit<Extended<typeof ClassMethods>, "subclasses"> & { subclasses(): (typeof Base)[] };
 
 include(Command, Behavior);
 

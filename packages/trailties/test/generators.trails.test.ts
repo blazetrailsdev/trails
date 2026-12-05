@@ -121,11 +121,9 @@ describe("GeneratorsTest", () => {
   });
 
   it("an enum class option rejects an undeclared value with Thor's message", async () => {
-    const { Generators: freshGenerators } = await import("../lib/generators.js");
-    const devcontainer = (await freshGenerators.findByNamespace("devcontainer"))!;
-    const { capture: freshCapture } = await import("@blazetrails/activesupport/testing/stream");
+    const devcontainer = (await Generators.findByNamespace("devcontainer"))!;
     expect(
-      await freshCapture("stderr", () =>
+      await capture("stderr", () =>
         devcontainer.start(["--database", "oracle"], { destinationRoot: "/tmp" }),
       ),
     ).toContain(`Expected '--database' to be one of ${DATABASES.join(", ")}; got oracle`);

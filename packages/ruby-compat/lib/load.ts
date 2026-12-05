@@ -206,8 +206,9 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
     const missing = /Cannot find (?:module|package) '([^']+)'/.exec((e as Error).message);
     throw new LoadError(`cannot load such file -- ${missing?.[1] ?? fname}`);
   }
+  const evaluated = loadedFiles.get(full) !== exports;
   loadedFiles.set(full, exports);
-  if (classDefined !== null) {
+  if (evaluated && classDefined !== null) {
     for (const [id, val] of Object.entries(exports)) {
       if (!/^[\p{Lu}\p{Lt}]/u.test(id) || typeof val !== "function") continue;
       const superclass = rbClassSuperclass(val);
