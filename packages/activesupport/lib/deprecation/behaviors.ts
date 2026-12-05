@@ -146,3 +146,9 @@ export interface Behavior {
   /** @internal */
   _disallowedBehavior?: DeprecationBehaviorCallable[];
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Behavior, null, "ActiveSupport::Deprecation::Behavior"],
+  [() => DeprecationException, null, "ActiveSupport::DeprecationException"],
+]);

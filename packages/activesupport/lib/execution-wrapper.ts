@@ -307,3 +307,10 @@ export class CompleteHook {
 
 ExecutionWrapper.RunHook = RunHook;
 ExecutionWrapper.CompleteHook = CompleteHook;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ExecutionWrapper, null, "ActiveSupport::ExecutionWrapper"],
+  [() => CompleteHook, null, "ActiveSupport::ExecutionWrapper::CompleteHook"],
+  [() => RunHook, null, "ActiveSupport::ExecutionWrapper::RunHook"],
+]);

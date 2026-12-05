@@ -50,3 +50,12 @@ export class NumberToDelimitedConverter extends NumberConverter<NumberWithDelimi
     return pattern.global ? pattern : new RegExp(pattern.source, `${pattern.flags}g`);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [
+    () => NumberToDelimitedConverter,
+    null,
+    "ActiveSupport::NumberHelper::NumberToDelimitedConverter",
+  ],
+]);

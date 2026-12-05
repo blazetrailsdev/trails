@@ -135,3 +135,9 @@ export class CodeGenerator {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => CodeGenerator, null, "ActiveSupport::CodeGenerator"],
+  [() => MethodSet, null, "ActiveSupport::CodeGenerator::MethodSet"],
+]);

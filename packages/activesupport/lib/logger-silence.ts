@@ -23,3 +23,6 @@ export const LoggerSilence = {
     return this.silencer ? this.logAt(severity, () => fn?.(this)) : fn?.(this);
   },
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LoggerSilence, null, "ActiveSupport::LoggerSilence"]]);

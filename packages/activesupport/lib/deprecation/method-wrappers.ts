@@ -40,3 +40,6 @@ export class MethodWrapper {
     return targetModule;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => MethodWrapper, null, "ActiveSupport::Deprecation::MethodWrapper"]]);

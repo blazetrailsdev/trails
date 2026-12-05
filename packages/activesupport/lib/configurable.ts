@@ -115,3 +115,10 @@ Object.defineProperty(Configurable, included, {
     extend(base, Configurable.ClassMethods);
   },
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Configurable, null, "ActiveSupport::Configurable"],
+  [() => Configurable, "ClassMethods", "ActiveSupport::Configurable::ClassMethods"],
+  [() => Configuration, null, "ActiveSupport::Configurable::Configuration"],
+]);

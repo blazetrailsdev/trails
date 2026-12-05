@@ -11,3 +11,6 @@ export namespace Multibyte {
     return (_proxyClass ||= Chars);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Multibyte, null, "ActiveSupport::Multibyte"]]);

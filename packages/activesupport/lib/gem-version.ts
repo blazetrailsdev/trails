@@ -16,3 +16,6 @@ export const VERSION = {
   PRE,
   STRING: [MAJOR, MINOR, TINY, PRE].filter((p) => p != null).join("."),
 };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => VERSION, null, "ActiveSupport::VERSION"]]);
