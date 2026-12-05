@@ -203,12 +203,19 @@ export class Rational extends rbCNumeric {
     throw new TypeError(`${rbObjClassname(other)} can't be coerced into Rational`);
   }
 
-  /** `vendor/ruby/v3.3.11/rational.c:861` `rb_rational_mul` (`Rational#*`), for the
-   * Integer multiplier this port needs. `f_muldiv`
-   * (`vendor/ruby/v3.3.11/rational.c:794`) cancels the multiplier against the
-   * denominator BEFORE it multiplies.
+  /** `vendor/ruby/v3.3.11/rational.c:861` `rb_rational_mul` (`Rational#*`), its
+   * Integer and Rational arms. `f_muldiv` (`vendor/ruby/v3.3.11/rational.c:794`)
+   * cancels the operands against each other's denominators BEFORE it multiplies.
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
-  mul(other: number | bigint): Rational {
+  mul(other: number | bigint | Rational): Rational {
+    if (other instanceof Rational) {
+      const g1 = iGcd(this.numerator, other.denominator);
+      const g2 = iGcd(other.numerator, this.denominator);
+      return new Rational(
+        (this.numerator / g1) * (other.numerator / g2),
+        (this.denominator / g2) * (other.denominator / g1),
+      );
+    }
     const o = BigInt(other);
     const g = iGcd(o, this.denominator);
     return new Rational(this.numerator * (o / g), this.denominator / g);
@@ -234,26 +241,29 @@ export class Rational extends rbCNumeric {
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:659` `num_div` (`Rational#div`, inherited from
-   * Numeric), the floored quotient — the method `date_core.c`'s `f_idiv` macro
-   * sends (`date_core.c:43`) — for the Integer divisor this port needs.
+   * Numeric): `rb_num_zerodiv` on a zero divisor, else `(x / y).floor` — the
+   * method `date_core.c`'s `f_idiv` macro sends (`date_core.c:43`). The floor
+   * is an Integer of any size: a `number` while it is safe, else a `bigint`.
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
-  div(other: number | bigint): number {
-    const den = this.denominator * BigInt(other);
-    const q = this.numerator / den;
-    return Number(this.numerator % den !== 0n && this.numerator < 0n !== den < 0n ? q - 1n : q);
+  div(other: number | bigint | Rational): number | bigint {
+    if (other instanceof Rational ? other.numerator === 0n : BigInt(other) === 0n) {
+      throw new ZeroDivisionError("divided by 0");
+    }
+    const q = this.quo(other);
+    const i = q.numerator / q.denominator;
+    const floor = q.numerator % q.denominator !== 0n && q.numerator < 0n ? i - 1n : i;
+    const num = Number(floor);
+    return Number.isSafeInteger(num) ? num : floor;
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:700` `num_modulo` (`Rational#%`, inherited from
-   * Numeric), which is `self - other * (self.div other)` there too — what
-   * `date_core.c`'s `f_mod` dispatches to for a Rational — for the Integer
-   * and Rational divisors this port needs (`time.c`'s `modv`).
+   * Numeric): `x - y * x.div(y)` — what `date_core.c`'s `f_mod` dispatches to
+   * for a Rational — for the Integer and Rational divisors (`time.c`'s `modv`).
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mod(other: number | bigint | Rational): Rational {
-    const b = other instanceof Rational ? other : new Rational(other, 1);
-    const num = this.numerator * b.denominator;
-    const den = this.denominator * b.numerator;
-    const q = num / den - (num % den !== 0n && num < 0n !== den < 0n ? 1n : 0n);
-    return this.add(new Rational(-b.numerator * q, b.denominator));
+    const q = this.div(other);
+    const y = other instanceof Rational ? other : new Rational(other, 1);
+    return this.add(y.mul(-BigInt(q)));
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:1278` `nurat_truncate` (`Rational#to_i`), which

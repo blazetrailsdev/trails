@@ -5,6 +5,7 @@ import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { isPlainHash, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { JSON } from "@blazetrails/ruby-compat/json";
 
 type Values = Record<string, unknown>;
 
@@ -13,7 +14,7 @@ export class Cursor {
     try {
       return isPresent(key) ? this.decode(key!) : new this();
     } catch (error) {
-      if (error instanceof ArgumentError || error instanceof SyntaxError) return new this();
+      if (error instanceof ArgumentError || error instanceof JSON.ParserError) return new this();
       throw error;
     }
   }

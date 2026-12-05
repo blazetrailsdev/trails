@@ -18,6 +18,8 @@ import { NameError } from "./name-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
 import { rubyNumIntervalStepSize } from "./numeric.js";
+import { rbCNumeric } from "./numeric-class.js";
+import type { Rational } from "./rational.js";
 
 const inspectRecursing = new Set<object>();
 
@@ -106,12 +108,18 @@ export class Range<T = unknown> {
   size(): number | bigint | null {
     const b = this.begin;
     const e = this.end;
-    if (typeof b === "number" || typeof b === "bigint") {
-      if (typeof e === "number" || typeof e === "bigint")
-        return rubyNumIntervalStepSize(b, e, this.excludeEnd);
+    if (typeof b === "number" || typeof b === "bigint" || b instanceof rbCNumeric) {
+      if (typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric) {
+        return rubyNumIntervalStepSize(
+          b as number | bigint | Rational,
+          e as number | bigint | Rational,
+          this.excludeEnd,
+        );
+      }
       if (e === null) return Infinity;
     } else if (b === null) {
-      if (typeof e === "number" || typeof e === "bigint") return Infinity;
+      if (typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric)
+        return Infinity;
     }
     return null;
   }
@@ -125,48 +133,76 @@ export class Range<T = unknown> {
     return this.begin;
   }
 
-  /** `vendor/ruby/v3.3.11/range.c:1349` `range_last`. */
-  last(): T | null {
+  /** `vendor/ruby/v3.3.11/range.c:1349` `range_last`, its no-argument arm. */
+  last(): T {
+    if (this.end === null) {
+      throw new RangeError("cannot get the last element of endless range");
+    }
     return this.end;
   }
 
   /**
-   * Ruby answers nil for an empty range and raises for a beginless one, since
-   * there is no least element to report.
-   *
-   * @noRailsEquivalent PERMANENT — core Ruby `Range#min` (`vendor/ruby/v3.3.11/range.c:1450`), read by
-   * `length.rb:18`. No Rails file declares it, so `parity:api:extra` has no
-   * Ruby name to credit it against.
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#min` (`vendor/ruby/v3.3.11/range.c:1450`
+   * `range_min`, its no-block, no-argument arm), read by `length.rb:18`. No
+   * Rails file declares it, so `parity:api:extra` has no Ruby name to credit it
+   * against.
    */
   min(): T | null {
     if (this.begin === null) {
       throw new RangeError("cannot get the minimum of beginless range");
     }
-    /* `vendor/ruby/v3.3.11/range.c:1450` — Ruby answers nil for an empty range, and an
-       exclusive end makes `begin == end` empty: `(1...1).min` is nil where
-       `(1..1).min` is 1. */
-    if (this.end !== null && rLess(this.begin, this.end) >= (this.excludeEnd ? 0 : 1)) return null;
-    return this.begin;
+    const b = this.begin;
+    const e = this.end;
+    const c = e === null ? -1 : rbCmpint(cmp(b, e), b, e);
+
+    if (c > 0 || (c === 0 && this.excludeEnd)) return null;
+    return b;
   }
 
   /**
-   * Ruby raises `TypeError` for a non-Integer excluded end rather than
-   * silently reporting a fractional maximum.
-   *
-   * @noRailsEquivalent PERMANENT — core Ruby `Range#max` (`vendor/ruby/v3.3.11/range.c:1558`), read by
-   * `compare_range.rb:24,50`. No Rails file declares it, so `parity:api:extra` has
-   * no Ruby name to credit it against.
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#max` (`vendor/ruby/v3.3.11/range.c:1558`
+   * `range_max`, its no-block, no-argument arm, whose `rb_call_super` is
+   * `Enumerable#max`'s `max_i` walk over `each`, `vendor/ruby/v3.3.11/enum.c:2442`), read by
+   * `compare_range.rb:24,50`. No Rails file declares it, so `parity:api:extra`
+   * has no Ruby name to credit it against.
    */
   max(): T | null {
-    const end = this.end;
-    if (!this.excludeEnd || end === null) return end;
-    if (typeof end === "number") {
-      // `vendor/ruby/v3.3.11/range.c:1558` — Ruby's own `Range#max` message.
-      if (!Number.isInteger(end)) throw new TypeError("cannot exclude non Integer end value");
-      return (end - 1) as T;
+    const e = this.end;
+    const nm = typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric;
+
+    if (e === null) {
+      throw new RangeError("cannot get the maximum of endless range");
     }
-    // boundary: Date endpoints, as above
-    return new Date((end as Date).getTime() - 1) as T;
+
+    const b = this.begin;
+
+    if (this.excludeEnd && !nm) {
+      if (b === null) {
+        throw new RangeError(
+          "cannot get the maximum of beginless range with custom comparison method",
+        );
+      }
+      let max: T | null = null;
+      for (const i of this.each()) {
+        if (max === null || rbCmpint(cmp(i, max), i, max) > 0) max = i;
+      }
+      return max;
+    } else {
+      const c = b === null ? -1 : rbCmpint(cmp(b, e), b, e);
+
+      if (c > 0) return null;
+      if (this.excludeEnd) {
+        if (!Number.isInteger(e) && typeof e !== "bigint") {
+          throw new TypeError("cannot exclude non Integer end value");
+        }
+        if (c === 0) return null;
+        if (!Number.isInteger(b) && typeof b !== "bigint") {
+          throw new TypeError("cannot exclude end value with non Integer begin value");
+        }
+        return (typeof e === "bigint" ? e - 1n : (e as number) - 1) as T;
+      }
+      return e;
+    }
   }
 
   /**
@@ -291,6 +327,12 @@ export class Range<T = unknown> {
   each(block?: ((value: T) => unknown) | null): Generator<T> | this;
   each(block?: ((value: T) => unknown) | null): Generator<T> | this {
     if (this.begin === null) throw new TypeError("can't iterate from NilClass");
+    if (
+      (typeof this.begin === "number" && !Number.isInteger(this.begin)) ||
+      (typeof this.begin === "object" && this.begin instanceof rbCNumeric)
+    ) {
+      throw new TypeError(`can't iterate from ${rbObjClassname(this.begin)}`);
+    }
     if (block == null) return this.step(1);
     for (const v of this.step(1)) block(v);
     return this;
@@ -343,11 +385,12 @@ export class Range<T = unknown> {
         return;
       }
 
-      let current = this.first() as number;
+      if (this.begin === null) throw new TypeError("can't iterate from NilClass");
+      let current = this.begin as number;
       while (true) {
         if (this.end !== null) {
-          const end = this.end as number;
-          if (this.excludeEnd ? current >= end : current > end) break;
+          const c = rLess(current, this.end);
+          if (this.excludeEnd ? c >= 0 : c > 0) break;
         }
         yield current as T;
         current += n;

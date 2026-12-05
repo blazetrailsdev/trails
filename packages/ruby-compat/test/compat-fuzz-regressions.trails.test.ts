@@ -21,6 +21,8 @@ import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 import { Base64 } from "../lib/base64.js";
 import { unpack, unpack1 } from "../lib/array.js";
 import { Struct } from "../lib/struct.js";
+import { Hash } from "../lib/hash.js";
+import { Range } from "../lib/range.js";
 
 describe("compat-fuzz regressions against MRI 3.3.11", () => {
   it("String#succ increments within Onigmo's alnum classes", () => {
@@ -189,6 +191,79 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(rbInspect(new Pair(1, "x"))).toBe('#<struct a=1, b="x">');
     expect(rbInspect(new Pair(new Pair(null, 2.5)))).toBe(
       "#<struct a=#<struct a=nil, b=2.5>, b=nil>",
+    );
+  });
+  it("Hash#inspect elides a recursive hash, directly or through an Array", () => {
+    const h = new Hash<unknown, unknown>();
+    h.store("a", h);
+    expect(rbInspect(h)).toBe('{"a"=>{...}}');
+    const a: unknown[] = [];
+    const g = new Hash<unknown, unknown>();
+    g.store("x", a);
+    a.push(g);
+    expect(rbInspect(g)).toBe('{"x"=>[{...}]}');
+  });
+
+  it("Hash default procs and default values answer a miss", () => {
+    const d = new Hash<string, unknown>((hash: Hash<string, unknown>, key: string) => {
+      hash.store(key, key.length);
+      return key.length;
+    });
+    expect(d.get("abc")).toBe(3);
+    expect(rbInspect(d)).toBe('{"abc"=>3}');
+    expect(new Hash<string, unknown>(5).fetch("z", "q")).toBe("q");
+    expect(rbInspect(new Hash(5))).toBe("{}");
+  });
+
+  it("Rational#* takes a Rational, and #div and #% floor through num_div", () => {
+    expect(rbInspect(new Rational(-330, 643).mul(new Rational(9, 44)))).toBe("(-135/1286)");
+    expect(new Rational(-207, 248).div(new Rational(-29, 42))).toBe(1);
+    expect(new Rational(-734, 455).div(new Rational(2, 5))).toBe(-5);
+    expect(rbInspect(new Rational(301, 100).mod(new Rational(-7, 5)))).toBe("(-119/100)");
+    expect(() => new Rational(-602, 107).mod(0)).toThrow("divided by 0");
+    expect(new Rational(10n ** 20n + 1n, 3).div(1)).toBe(33333333333333333333n);
+  });
+
+  it("BigDecimal#to_i floors a negative past one base word, and #round answers an Integer below 1", () => {
+    expect(toD("-0.2203056023000851988005410797e15").toI()).toBe(-220305602300086);
+    expect(toD("-12.5").toI()).toBe(-12);
+    expect(toD("-0.165e20").round(-3)).toBe(-16500000000000000000n);
+    expect(toD("1.5").round()).toBe(2);
+    expect(rbInspect(toD("1.25").round(1))).toBe("0.13e1");
+    expect(rbInspect(toD("2.5").round({ half: ":even" }))).toBe("0.2e1");
+    expect(rbInspect(toD("2.25").round(1, { half: ":down" }))).toBe("0.22e1");
+  });
+
+  it("Range#max, #last and #min raise and answer as range.c does", () => {
+    expect(() => new Range(0, null).max()).toThrow("cannot get the maximum of endless range");
+    expect(new Range(1, 3.5).max()).toBe(3.5);
+    expect(() => new Range(1.5, 3, true).max()).toThrow(
+      "cannot exclude end value with non Integer begin value",
+    );
+    expect(new Range(null, 5).last()).toBe(5);
+    expect(() => new Range(1, null).last()).toThrow("cannot get the last element of endless range");
+    expect(new Range(3, 1).min()).toBeNull();
+    expect(new Range(1, 1, true).min()).toBeNull();
+    expect(() => new Range<unknown>(1, new Rational(3, 1), true).max()).toThrow(
+      "cannot exclude non Integer end value",
+    );
+    expect(new Range("a", "d", true).max()).toBe("c");
+    expect(() => new Range(1.5, 3).toA()).toThrow("can't iterate from Float");
+    expect(new Range<unknown>(1, new Rational(3, 1)).toA()).toEqual([1, 2, 3]);
+    expect(new Range<unknown>(1, new Rational(3, 1)).size()).toBe(3);
+    expect(new Range<unknown>(new Rational(1, 3), -2.5, true).size()).toBe(0);
+    expect(new Range<unknown>(new Rational(-1, 2), 2.25, true).size()).toBe(3);
+  });
+
+  it("JSON.generate raises NestingError for 101 nested arrays", () => {
+    let a: unknown[] = [];
+    for (let i = 0; i < 100; i++) a = [a];
+    expect(() => JSON.generate(a)).toThrow(new JSON.NestingError("nesting of 100 is too deep"));
+    expect(() => JSON.prettyGenerate(a)).toThrow(JSON.NestingError);
+    expect(new JSON.NestingError("x")).toBeInstanceOf(JSON.ParserError);
+    expect(() => JSON.parse("not json")).toThrow(JSON.ParserError);
+    expect(() => JSON.parse("[".repeat(101) + "]".repeat(101))).toThrow(
+      new JSON.NestingError("nesting of 101 is too deep"),
     );
   });
 });

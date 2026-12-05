@@ -33,12 +33,15 @@ import { isSymbol } from "./symbol.js";
  */
 export function round(x: number, ndigits?: number): number;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
-export function round<T extends { round(ndigits?: number): T }>(x: T, ndigits?: number): T;
+export function round<T extends { round(ndigits: number): unknown }>(
+  x: T,
+  ndigits?: number,
+): ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
-export function round<T extends { round(ndigits?: number): T }>(
+export function round<T extends { round(ndigits: number): unknown }>(
   x: number | T,
   ndigits?: number,
-): number | T;
+): number | ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
 export function round(x: number | { round(ndigits?: number): unknown }, ndigits = 0): unknown {
   if (typeof x !== "number" && !(x instanceof Number)) return x.round(ndigits);
@@ -996,10 +999,30 @@ function rubyFloatStep(
  * @noRailsEquivalent PERMANENT
  */
 export function rubyNumIntervalStepSize(
-  from: number | bigint,
-  to: number | bigint,
+  from: number | bigint | Rational,
+  to: number | bigint | Rational,
   excl: boolean,
 ): number | bigint {
+  if (from instanceof Rational || to instanceof Rational) {
+    if (
+      (typeof from === "number" && !Number.isInteger(from)) ||
+      (typeof to === "number" && !Number.isInteger(to))
+    ) {
+      return rubyFloatStepSize(
+        from instanceof Rational ? from.toF() : Number(from),
+        to instanceof Rational ? to.toF() : Number(to),
+        1,
+        excl,
+      );
+    }
+    const f = from instanceof Rational ? from : new Rational(from, 1);
+    const t = to instanceof Rational ? to : new Rational(to, 1);
+    if (f.cmp(t) > 0) return 0;
+    let result = BigInt(t.add(f.mul(-1)).div(1));
+    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1n;
+    const num = Number(result);
+    return Number.isSafeInteger(num) ? num : result;
+  }
   if (
     typeof from === "bigint" ||
     typeof to === "bigint" ||
