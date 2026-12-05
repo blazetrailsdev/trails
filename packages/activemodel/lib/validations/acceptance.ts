@@ -1,9 +1,8 @@
 import { EachValidator } from "../validator.js";
 import type { ValidatableRecord } from "../validator.js";
-import { include, included, kernelArray } from "@blazetrails/activesupport";
+import { include, included, kernelArray, Module } from "@blazetrails/activesupport";
 import { aryIncludes } from "@blazetrails/ruby-compat/array";
-import { includedModules, reopenable } from "@blazetrails/ruby-compat/include";
-import { rbModAttrReader, rbModAttrWriter } from "@blazetrails/ruby-compat/object";
+import { includedModules } from "@blazetrails/ruby-compat/include";
 import type { AttrNameArg, HelperMethodsHost } from "./helper-methods.js";
 
 interface AttributeMethodQueryable {
@@ -36,16 +35,14 @@ export class AcceptanceValidator extends EachValidator {
   }
 }
 
-export class LazilyDefineAttributes {
-  declare protected readonly attributes: readonly string[];
+export class LazilyDefineAttributes extends Module {
+  protected readonly attributes: readonly string[];
 
   #lock: object | null = null;
 
   constructor(attributes: readonly string[]) {
-    Object.defineProperties(this, {
-      [reopenable]: { value: true },
-      attributes: { value: attributes.map((name) => String(name)) },
-    });
+    super();
+    this.attributes = attributes.map((name) => String(name));
   }
 
   matches(methodName: string): boolean {
@@ -59,8 +56,8 @@ export class LazilyDefineAttributes {
     const attrReaders = this.attributes.filter((name) => !klass.isAttributeMethod(name));
     const attrWriters = this.attributes.filter((name) => !klass.isAttributeMethod(`${name}=`));
 
-    rbModAttrReader(this, ...attrReaders);
-    rbModAttrWriter(this, ...attrWriters);
+    this.attrReader(...attrReaders);
+    this.attrWriter(...attrWriters);
 
     this.#lock = null;
   }

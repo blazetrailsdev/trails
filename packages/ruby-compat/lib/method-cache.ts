@@ -150,6 +150,19 @@ export function rbSeatSuper(
 export const reopenable = Symbol.for("@blazetrails/ruby-compat:reopenable");
 
 const reopenableIncluders = new WeakMap<object, Set<WeakRef<object>>>();
+const writeThroughCopies = new WeakSet<object>();
+
+/**
+ * Whether every method half of `own` is a copy a {@link reopenable} module
+ * wrote through to an includer, so it is the module's method and not the
+ * includer's own (`rb_include_module`, `vendor/ruby/v3.3.11/class.c:1179`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
+  const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
+  return halves.length > 0 && halves.every((fn) => writeThroughCopies.has(fn as object));
+}
 const prependers = new WeakMap<object, WeakSet<object>>();
 
 /**
@@ -228,7 +241,8 @@ export function _reopenableIncluders(mod: object): object[] {
  * the module's method table (`rb_include_module`,
  * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
  * other than the module's previous copy: a class's own method outranks the
- * module's, which is seated as that method's `super` ({@link rbCallSuper}), and an own
+ * module's (a method another reopenable module wrote through is not the
+ * class's own), which is seated as that method's `super` ({@link rbCallSuper}), and an own
  * `name` setter is the includer's own `name=`. On a class that prepended `mod`, `mid` outranks the class's own,
  * whose method its `super` reaches, as a prepended module sits before the
  * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
@@ -312,6 +326,7 @@ export function rbModDefineMethod(
     }
     if (
       own &&
+      !isWriteThroughCopy(own) &&
       (previous === undefined ||
         own.value !== previous.value ||
         own.get !== previous.get ||
@@ -332,6 +347,9 @@ export function rbModDefineMethod(
       continue;
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+    for (const fn of [descriptor.value, descriptor.get, descriptor.set]) {
+      if (typeof fn === "function") writeThroughCopies.add(fn as object);
+    }
     const above = Object.getPrototypeOf(proto) as object;
     rbSeatSuper(above, mid, method, seats);
     rbSeatSuper(above, mid, descriptor.get, seats, "get");

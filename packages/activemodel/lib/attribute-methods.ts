@@ -7,6 +7,7 @@ import {
   rbClearMethodCache,
   constDefined,
   constSet,
+  isWriteThroughCopy,
   reopenable,
 } from "@blazetrails/ruby-compat/include";
 import {
@@ -148,7 +149,7 @@ export interface AttributeMethodHost {
   /** @internal */
   _aliasesByAttributeName: Hash<string, string[]>;
   /** @internal */
-  _generatedAttributeMethods?: object;
+  _generatedAttributeMethods?: Record<string, unknown>;
 }
 
 export interface ClassMethodsHost extends AttributeMethodHost, Extended<typeof ClassMethods> {}
@@ -286,7 +287,7 @@ export const ClassMethods = {
   defineAttributeMethod(
     this: ClassMethodsHost,
     attrName: string,
-    options: { _owner?: object; as?: string } = {},
+    options: { _owner?: Record<string, unknown> | CodeGenerator; as?: string } = {},
   ): void {
     const { _owner = this.generatedAttributeMethods(), as = attrName } = options;
     CodeGenerator.batch(_owner, __FILE__, __LINE__, (owner) => {
@@ -368,9 +369,9 @@ export const ClassMethods = {
    * @internal
    * @inventedArm if — PERMANENT
    */
-  generatedAttributeMethods(this: ClassMethodsHost): object {
+  generatedAttributeMethods(this: ClassMethodsHost): Record<string, unknown> {
     if (!Object.hasOwn(this, "_generatedAttributeMethods")) {
-      const mod = Object.defineProperty({}, reopenable, { value: true });
+      const mod: Record<string, unknown> = Object.defineProperty({}, reopenable, { value: true });
       include(this, mod);
       this._generatedAttributeMethods = mod;
     }
@@ -609,7 +610,8 @@ function isDefinedByAClassBody(klass: unknown, name: string): boolean {
     link;
     link = Object.getPrototypeOf(link) as object | null
   ) {
-    if (!Object.hasOwn(link, name)) continue;
+    const own = Object.getOwnPropertyDescriptor(link, name);
+    if (own === undefined || isWriteThroughCopy(own)) continue;
     return Object.hasOwn(link, "constructor");
   }
   return false;

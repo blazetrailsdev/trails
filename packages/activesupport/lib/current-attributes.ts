@@ -256,14 +256,14 @@ const CURRENT_ATTRIBUTES_INSTANCES = "current_attributes_instances";
 
 type CurrentAttributesClass = typeof CurrentAttributes & {
   defaults: Record<string, AttributeValue>;
-  _generatedAttributeMethods?: object;
+  _generatedAttributeMethods?: Record<string, unknown>;
   _currentInstancesKey?: string;
 };
 
 /** @internal */
-function generatedAttributeMethods(this: CurrentAttributesClass): object {
+function generatedAttributeMethods(this: CurrentAttributesClass): Record<string, unknown> {
   if (!Object.hasOwn(this, "_generatedAttributeMethods")) {
-    const mod = Object.defineProperty({}, reopenable, { value: true });
+    const mod: Record<string, unknown> = Object.defineProperty({}, reopenable, { value: true });
     include(this, mod);
     this._generatedAttributeMethods = mod;
   }

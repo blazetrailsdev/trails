@@ -36,6 +36,7 @@ describe("CurrentAttributesIntegrationTest", { timeout: 120_000 }, () => {
       "app/models/current.ts",
       `
         import { CurrentAttributes, setZone } from "@blazetrails/activesupport";
+        import { rbCallSuper } from "@blazetrails/ruby-compat/include";
         export class Current extends CurrentAttributes {
           static {
             this.attribute("customer");
@@ -44,10 +45,10 @@ describe("CurrentAttributesIntegrationTest", { timeout: 120_000 }, () => {
           }
 
           get customer() {
-            return super.customer;
+            return rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "customer").get);
           }
           set customer(customer) {
-            super.customer = customer;
+            rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "customer").set, customer);
             setZone(customer?.timeZone ?? null);
           }
         }

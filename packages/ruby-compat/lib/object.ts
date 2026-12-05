@@ -1214,7 +1214,14 @@ export function rbClassInstanceMethods(mod: object, includeSuper = true): string
   if (!includeSuper) return ary;
   const included = (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey];
   for (const m of included ?? []) {
-    for (const mid of rbClassInstanceMethods(m)) {
+    const mids =
+      "prototype" in m
+        ? Object.getOwnPropertyNames(m.prototype).filter(
+            (mid) =>
+              mid !== "constructor" && checkDefinition(m as { prototype: object }, mid, false),
+          )
+        : rbClassInstanceMethods(m);
+    for (const mid of mids) {
       if (!ary.includes(mid) && !Object.hasOwn(mod, mid)) ary.push(mid);
     }
   }
@@ -1496,6 +1503,13 @@ function rbAttr(klass: object, id: string, read: boolean, write: boolean): void 
     if (previous) Object.defineProperty(klass, id, previous);
     else delete (klass as Record<string, unknown>)[id];
     rbModDefineMethod(klass, id, next);
+    for (const proto of _reopenableIncluders(klass)) {
+      rbDeclareIvar(
+        { prototype: proto },
+        `@${id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`,
+        attriv,
+      );
+    }
   }
 }
 

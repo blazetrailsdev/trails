@@ -5,7 +5,7 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
 
-type Owner = Module | { prototype: object } | object;
+type Owner = Module | { prototype: object } | Record<string, unknown>;
 
 export class MethodSet {
   static METHOD_CACHES = new Map<string, Record<string, unknown>>();
@@ -73,7 +73,7 @@ export class MethodSet {
       for (const [as, instanceMethod] of instanceMethods) {
         rbModDefineMethod(owner, as, instanceMethod);
       }
-    } else defineMethods(owner.prototype);
+    } else defineMethods((owner as { prototype: object }).prototype);
     rbClearMethodCache();
   }
 }
@@ -135,8 +135,16 @@ export class CodeGenerator {
           for (const source of this.sources) source(mod);
         });
       } else {
-        const table = "prototype" in this.owner ? this.owner.prototype : this.owner;
-        for (const source of this.sources) source(table as Record<string, unknown>);
+        if ("prototype" in this.owner) {
+          for (const source of this.sources)
+            source(this.owner.prototype as Record<string, unknown>);
+        } else {
+          const mod: Record<string, unknown> = {};
+          for (const source of this.sources) source(mod);
+          for (const [mid, method] of Object.entries(Object.getOwnPropertyDescriptors(mod))) {
+            rbModDefineMethod(this.owner, mid, method);
+          }
+        }
       }
     }
   }
