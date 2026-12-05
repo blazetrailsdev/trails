@@ -967,7 +967,11 @@ function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
       if (typeof value === "function") {
         return (self, ...args) => (value as AnyFunction).apply(self, args);
       }
-      if (value === undefined && UNDEF_METHOD_TABLES.has(o)) return false;
+      if (
+        value === undefined &&
+        (UNDEF_METHOD_TABLES.has(o) || UNDEF_METHOD_NAMES.get(o)?.has(mid))
+      )
+        return false;
       const reader: AnyFunction = (self, ...args) => {
         if (args.length > 0 && isPlainHash(self)) {
           throw new NoMethodError(
@@ -1310,7 +1314,9 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
           ancestors.push(nested);
         }
       }
-      UNDEF_METHOD_TABLES.add(klass);
+      let undefs = UNDEF_METHOD_NAMES.get(klass);
+      if (!undefs) UNDEF_METHOD_NAMES.set(klass, (undefs = new Set()));
+      undefs.add(name);
       rbModDefineMethod(klass, name, { value: undefined, writable: true, enumerable: true });
       if (inherited.size === 0) continue;
       for (const proto of _reopenableIncluders(klass)) {
@@ -1626,6 +1632,15 @@ function isComparable(recv: unknown): boolean {
  * @noRailsEquivalent PERMANENT
  */
 export const UNDEF_METHOD_TABLES = new WeakSet<object>();
+
+/**
+ * A plain-object module's undef entries, one per name: `rb_undef` adds a
+ * `VM_METHOD_TYPE_UNDEF` entry for `id` alone (`vendor/ruby/v3.3.11/vm_method.c:1900-1923`),
+ * so an unrelated member holding `undefined` is not one.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const UNDEF_METHOD_NAMES = new WeakMap<object, Set<string | symbol>>();
 
 function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
   const vid = argv[0];

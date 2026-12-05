@@ -77,6 +77,7 @@ import {
   rbModName,
   rbModToS,
   UNDEF_METHOD_TABLES,
+  UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
   superSlots,
@@ -1849,7 +1850,10 @@ export function rbModAppendFeatures(
         if (
           "value" in modDesc &&
           typeof modDesc.value !== "function" &&
-          !(modDesc.value === undefined && UNDEF_METHOD_TABLES.has(ancestor))
+          !(
+            modDesc.value === undefined &&
+            (UNDEF_METHOD_TABLES.has(ancestor) || UNDEF_METHOD_NAMES.get(ancestor)?.has(key))
+          )
         ) {
           continue;
         }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   NameError,
   NoMethodError,
+  include,
   rbFSend,
   rbModAttrReader,
   rbModAttrWriter,
@@ -10,6 +11,23 @@ import {
 } from "../lib/index.js";
 
 describe("rbModUndefMethod", () => {
+  it("records a plain module's undef per name, not for its whole table", () => {
+    class Parent {
+      a(): string {
+        return "a";
+      }
+      b(): string {
+        return "b";
+      }
+    }
+    const Mod: Record<string, unknown> = { a: undefined, b() {} };
+    rbModUndefMethod(Mod, "b");
+    class Sub extends Parent {}
+    include(Sub, Mod);
+    expect(rbFSend(new Sub(), "a")).toBe("a");
+    expect(rbObjRespondTo(new Sub(), "b")).toBe(false);
+  });
+
   it("undefines both halves of an inherited accessor, in either order", () => {
     class Parent {}
     rbModAttrReader(Parent, "name");
