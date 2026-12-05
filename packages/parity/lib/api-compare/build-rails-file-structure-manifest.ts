@@ -40,12 +40,17 @@ import {
 } from "./rails-file-structure-collisions.js";
 import { railsApiAvailable } from "./require-rails-api.js";
 import { PACKAGE_DIRS } from "./config.js";
+import parityConfig from "../../../../parity.config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
 
 const RAILS_API_PATH = path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json");
-const OUT = path.join(ROOT, "packages/parity/eslint/rails-file-structure-method-order.json");
+const OUT = path.join(
+  ROOT,
+  parityConfig.eslintManifestDir,
+  "rails-file-structure-method-order.json",
+);
 
 export function main(argv: string[]): number {
   if (

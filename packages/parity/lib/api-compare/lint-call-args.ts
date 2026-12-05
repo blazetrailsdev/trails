@@ -70,7 +70,7 @@ import {
   rowsOfKind,
 } from "./call-mismatch-baseline.js";
 import {
-  listJsonFiles,
+  listRegisterFiles,
   reportEmptyBaselines,
   reportNonCanonicalBaselines,
 } from "./baseline-json.js";
@@ -82,7 +82,8 @@ import {
   staleArtifactMessage,
 } from "./gate-regen.js";
 import {
-  BASELINE_DIR,
+  BASELINE_DIRS,
+  BASELINE_LABEL,
   loadBaseline as loadCallSetRows,
   relPathFor,
   writeSplitBaseline,
@@ -223,8 +224,10 @@ async function readJson<T>(file: string): Promise<T> {
 
 /** This gate's rows — the `kind: "args"` half of the shared shards; the
  *  call-set rows in the same files would read as stale here. @internal */
-export async function loadBaseline(dir: string = BASELINE_DIR): Promise<CallArgExcludeEntry[]> {
-  const files = (await listJsonFiles(dir)).sort();
+export async function loadBaseline(
+  dirs: readonly string[] = BASELINE_DIRS,
+): Promise<CallArgExcludeEntry[]> {
+  const files = (await listRegisterFiles(dirs)).map((f) => f.file);
   const merged: CallMismatchKeyed[] = [];
   for (const f of files) merged.push(...(await readJson<CallMismatchKeyed[]>(f)));
   return sortKeys(rowsOfKind(merged, "args") as CallArgExcludeEntry[]);
@@ -301,9 +304,9 @@ export async function gate(write: boolean, scope: string | null = null): Promise
   if (write) {
     const next = sortKeys([...reseed(current, baseline, DEFAULT_REASON), ...ledgeredBaseline]);
     // The call-set rows share these shards and are not this gate's to rewrite.
-    await writeSplitBaseline([...next, ...(await loadCallSetRows())], BASELINE_DIR);
+    await writeSplitBaseline([...next, ...(await loadCallSetRows())], BASELINE_DIRS);
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, BASELINE_DIR)}/: ${next.length} baselined call-argument ` +
+      `Wrote ${BASELINE_LABEL}/: ${next.length} baselined call-argument ` +
         `mismatch(es) (shape only; ${namingRows} naming row(s) are never baselined)`,
     );
     return 0;
@@ -318,7 +321,7 @@ export async function gate(write: boolean, scope: string | null = null): Promise
     return 1;
   }
 
-  const files = await listJsonFiles(BASELINE_DIR);
+  const files = (await listRegisterFiles(BASELINE_DIRS)).map((f) => f.file);
   if (await reportNonCanonicalBaselines(files, "call-args ratchet")) return 1;
   if (await reportEmptyBaselines(files, "call-args ratchet")) return 1;
 
@@ -343,7 +346,7 @@ export async function gate(write: boolean, scope: string | null = null): Promise
       "A ported TS call site passes a different argument list than Rails' — a different " +
         "count, order, literal value or kwarg key. Pass what Rails passes, or — if the " +
         "deviation is justified — add it (with a one-line reason) to its per-source " +
-        `baseline file under\n  ${path.relative(ROOT_DIR, BASELINE_DIR)}/  ` +
+        `baseline file under\n  ${BASELINE_LABEL}/  ` +
         "(<package>/<tsFile .ts→.json>).\n",
     );
     for (const k of sortKeys(added)) console.error(`  + ${renderKey(k)}  (${relPathFor(k)})`);

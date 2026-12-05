@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import {
   type BodyPin,
   comparePinKeys,
@@ -13,9 +12,11 @@ import { type LedgerRow, LEDGER_DIR, serializeLedger } from "../../lib/api-compa
 import {
   findEmptyBaselines,
   findNonCanonicalBaselines,
+  listRegisterFiles,
   reportNonCanonicalBaselines,
   serializeBaseline,
 } from "../../lib/api-compare/baseline-json.js";
+import { BASELINE_DIRS, MARK_DIRS } from "../../lib/api-compare/lint-call-mismatches.js";
 
 describe("serializeBaseline", () => {
   const entry = { reason: "Converged (RFC 0032) \u2014 no include? call exists to match." };
@@ -123,25 +124,8 @@ describe("reportNonCanonicalBaselines", () => {
 // The gate arm above only runs where a compare artifact exists; this keeps the
 // committed baselines honest in any plain `vitest` run.
 describe("committed api-compare baselines", () => {
-  const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-  async function jsonFilesUnder(dir: string): Promise<string[]> {
-    const out: string[] = [];
-    for (const d of await fs.readdir(dir, { withFileTypes: true })) {
-      const full = path.join(dir, d.name);
-      if (d.isDirectory()) out.push(...(await jsonFilesUnder(full)));
-      else if (d.name.endsWith(".json")) out.push(full);
-    }
-    return out;
-  }
-
   it("are all written in canonical form", async () => {
-    const files = [
-      ...(await jsonFilesUnder(path.join(HERE, "../../lib/api-compare/call-mismatches-exclude"))),
-      ...(await jsonFilesUnder(
-        path.join(HERE, "../../lib/api-compare/call-mismatches-unreviewed"),
-      )),
-    ];
+    const files = (await listRegisterFiles([...BASELINE_DIRS, ...MARK_DIRS])).map((f) => f.file);
     expect(await findNonCanonicalBaselines(files)).toEqual([]);
   });
 
@@ -171,12 +155,7 @@ describe("committed api-compare baselines", () => {
   // An empty shard is deleted by every reseed, so committing one makes the
   // mandatory reseed-drift check report a diff its caller did not cause.
   it("hold no empty shards", async () => {
-    const files = [
-      ...(await jsonFilesUnder(path.join(HERE, "../../lib/api-compare/call-mismatches-exclude"))),
-      ...(await jsonFilesUnder(
-        path.join(HERE, "../../lib/api-compare/call-mismatches-unreviewed"),
-      )),
-    ];
+    const files = (await listRegisterFiles([...BASELINE_DIRS, ...MARK_DIRS])).map((f) => f.file);
     expect(await findEmptyBaselines(files)).toEqual([]);
   });
 });

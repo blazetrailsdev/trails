@@ -100,7 +100,7 @@ beforeEach(async () => {
   await write("packages/minitest/package.json", '{"description":"Minitest for Trails"}');
   await write("packages/not-a-package/README.md", "");
   await write(
-    "packages/parity/lib/api-compare/call-mismatches-exclude/activerecord/a.json",
+    "packages/activerecord/parity/call-mismatches-exclude/activerecord/a.json",
     JSON.stringify([
       { package: "activerecord", tsFile: "a.ts" },
       { package: "activerecord", tsFile: "a.ts", kind: "args" },

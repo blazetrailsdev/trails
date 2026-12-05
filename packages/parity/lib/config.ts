@@ -38,6 +38,11 @@ export interface ParityConfig {
   /** The vendored Ruby trees and their active versions. */
   sources: readonly UpstreamSource[];
   packages: readonly ParityPackage[];
+  /**
+   * Repo-relative directory the parity ESLint rules read their generated
+   * manifests from, and the manifest builders write them to.
+   */
+  eslintManifestDir: string;
 }
 
 /** Identity: types a `parity.config.ts` default export. */

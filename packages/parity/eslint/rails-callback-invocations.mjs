@@ -20,17 +20,14 @@
  *   pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
  * (refreshed on every `pnpm parity:api`).
  */
+import { manifestPath as parityManifestPath } from "./manifest-dir.mjs";
 import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Resolved lazily so the unit test can point at a tmp fixture via an env var
 // without import-time ordering games.
 const manifestPath = () =>
   process.env.RAILS_CALLBACK_INVOCATIONS_PATH ??
-  path.join(__dirname, "rails-callback-invocations.json");
+  parityManifestPath("rails-callback-invocations.json");
 
 // Callee names that fire callbacks in the TS port. `runCallbacks("event")` is
 // the direct equivalent of Rails' `run_callbacks(:event)`; `runAllCallbacks`

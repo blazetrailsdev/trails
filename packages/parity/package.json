@@ -10,6 +10,7 @@
   "exports": {
     "./config": "./lib/config.ts",
     "./conventions": "./lib/conventions.ts",
+    "./eslint": "./eslint/index.mjs",
     "./shared-cache": "./lib/shared-cache.ts",
     "./types": "./lib/types.ts",
     "./unported-files": "./lib/unported-files/index.ts",
