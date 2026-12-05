@@ -5,10 +5,12 @@ import { TimeLimitedVideoPreviewer } from "../../lib/trails-ext/time-limited-vid
 
 onLoad("active_storage_blob", () => {
   DiskController.afterAction(
-    { only: "show" },
-    function (this: { response: { setHeader(name: string, value: string): void } }) {
-      this.response.setHeader("Cache-Control", "max-age=3600, public");
+    (c) => {
+      (
+        c as unknown as { response: { setHeader(name: string, value: string): void } }
+      ).response.setHeader("Cache-Control", "max-age=3600, public");
     },
+    { only: "show" },
   );
 });
 
