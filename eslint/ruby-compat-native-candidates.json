@@ -29,18 +29,6 @@
     "maxArgs": 2,
     "kinds": ["array"]
   },
-  "greaterThan": {
-    "member": "greaterThan",
-    "native": "a > b",
-    "maxArgs": 2,
-    "kinds": ["number", "string"]
-  },
-  "greaterThanOrEqual": {
-    "member": "greaterThanOrEqual",
-    "native": "a >= b",
-    "maxArgs": 2,
-    "kinds": ["number", "string"]
-  },
   "groupBy": {
     "member": "groupBy",
     "native": "Map.groupBy(xs, fn)",
@@ -59,18 +47,6 @@
     "maxArgs": 3,
     "kinds": ["object"]
   },
-  "isAll": {
-    "member": "isAll",
-    "native": "xs.every(fn)",
-    "maxArgs": 2,
-    "kinds": ["array"]
-  },
-  "isAny": {
-    "member": "isAny",
-    "native": "xs.some(fn)",
-    "maxArgs": 2,
-    "kinds": ["array"]
-  },
   "isEmpty": {
     "member": "isEmpty",
     "native": "xs.length === 0 / Object.keys(h).length === 0",
@@ -88,30 +64,6 @@
     "native": "Number.isNaN(x)",
     "maxArgs": 1,
     "kinds": ["number"]
-  },
-  "lessThan": {
-    "member": "lessThan",
-    "native": "a < b",
-    "maxArgs": 2,
-    "kinds": ["number", "string"]
-  },
-  "lessThanOrEqual": {
-    "member": "lessThanOrEqual",
-    "native": "a <= b",
-    "maxArgs": 2,
-    "kinds": ["number", "string"]
-  },
-  "map": {
-    "member": "map",
-    "native": "xs.map(fn)",
-    "maxArgs": 2,
-    "kinds": ["array"]
-  },
-  "rbAryFirst": {
-    "member": "first",
-    "native": "a[0] ?? null",
-    "maxArgs": 1,
-    "kinds": ["array"]
   },
   "rbEqual": {
     "member": "rbEqual",
@@ -138,14 +90,8 @@
     "kinds": ["string", "number"]
   },
   "rbStrInclude": {
-    "member": "include",
+    "member": "isInclude",
     "native": "s.includes(t)",
-    "maxArgs": 2,
-    "kinds": ["string"]
-  },
-  "rbStrStartWith": {
-    "member": "startWith",
-    "native": "s.startsWith(t)",
     "maxArgs": 2,
     "kinds": ["string"]
   },

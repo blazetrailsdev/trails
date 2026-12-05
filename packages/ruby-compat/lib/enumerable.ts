@@ -367,7 +367,7 @@ export function filterMap<T, R, E = unknown>(
  * breaking out of `each` at the first element whose block result `RTEST`s
  * (`find_i`, `:324`). The block is the last argument.
  * @noRailsEquivalent PERMANENT
- * @nativeForm `xs.find(fn)` maxArgs=2 kinds=array
+ * @nativeForm none
  */
 export function find<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
@@ -404,7 +404,7 @@ export function find<T, E = unknown>(
  * With no block it answers the enumerator
  * `RETURN_SIZED_ENUMERATOR` builds.
  * @noRailsEquivalent PERMANENT
- * @nativeForm `xs.map(fn)` maxArgs=2 kinds=array
+ * @nativeForm none
  */
 export function map<A extends unknown[], R, E = unknown>(
   obj: Enumerator<A, E>,
@@ -522,7 +522,7 @@ export function takeWhile<T, E = unknown>(
  * Mirrors: Ruby's Enumerable#drop — `vendor/ruby/v3.3.11/enum.c:3603` `enum_drop`, whose
  * `drop_i` (`:3571`) counts `n` elements down before it pushes.
  * @noRailsEquivalent PERMANENT
- * @nativeForm `xs.slice(n)` maxArgs=2 kinds=array
+ * @nativeForm none
  */
 export function drop<T, E = unknown>(obj: Iterable<T> | Each<T, E>, n: number): Enumerated<E, T[]> {
   let len = n;
@@ -939,7 +939,7 @@ function enumfunc<T>(args: unknown[]): (i: T) => unknown {
  * breaking on the first element whose `pattern === element`, or the element
  * itself with no argument, fails `RTEST`.
  * @noRailsEquivalent PERMANENT
- * @nativeForm `xs.every(fn)` maxArgs=2 kinds=array
+ * @nativeForm none
  */
 export function isAll<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,
@@ -964,7 +964,7 @@ export function isAll<T, E = unknown>(
  * Mirrors: Ruby's Enumerable#any? — `vendor/ruby/v3.3.11/enum.c:1861` `enum_any`,
  * `RTEST`ing `pattern === element`, or the element itself with no argument.
  * @noRailsEquivalent PERMANENT
- * @nativeForm `xs.some(fn)` maxArgs=2 kinds=array
+ * @nativeForm none
  */
 export function isAny<T, E = unknown>(
   obj: Iterable<T> | Each<T, E>,

@@ -18,6 +18,9 @@ const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
 const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
 const LIB = `${ROOT}packages/ruby-compat/lib/`;
 
+/** A form-tagged declaration the ruby-compat entry does not export: it writes no row. */
+export const ORPHANED = Symbol("orphaned");
+
 export interface NativeForm {
   row: NativeRow | null;
   enforced: boolean;
@@ -60,11 +63,12 @@ function tagText(decl: ts.Declaration): string | undefined {
  * `@nativeForm` tag, or the `lib/`-relative file of its declaration where it
  * has none.
  */
-export function exportedForms(): Map<string, NativeForm | string> {
+export function exportedForms(): Map<string, NativeForm | string | typeof ORPHANED> {
   const program = ts.createProgram([INDEX], { allowJs: false, noEmit: true });
   const checker = program.getTypeChecker();
   const sf = program.getSourceFile(INDEX)!;
-  const forms = new Map<string, NativeForm | string>();
+  const forms = new Map<string, NativeForm | string | typeof ORPHANED>();
+  const reached = new Set<ts.Declaration>();
   for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
     const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
     const decls = (target.declarations ?? []).filter(
@@ -72,6 +76,7 @@ export function exportedForms(): Map<string, NativeForm | string> {
     );
     if (decls.length === 0) continue;
     if (checker.getTypeOfSymbol(target).getCallSignatures().length === 0) continue;
+    for (const d of decls) reached.add(d);
     const text = decls.map(tagText).find((t) => t !== undefined);
     forms.set(
       sym.name,
@@ -79,6 +84,21 @@ export function exportedForms(): Map<string, NativeForm | string> {
         ? decls[0].getSourceFile().fileName.slice(LIB.length)
         : parseNativeForm(sym.name, text),
     );
+  }
+  for (const file of program.getSourceFiles()) {
+    if (!file.fileName.startsWith(LIB)) continue;
+    for (const stmt of file.statements) {
+      const decls = ts.isFunctionDeclaration(stmt)
+        ? [stmt]
+        : ts.isVariableStatement(stmt)
+          ? stmt.declarationList.declarations
+          : [];
+      for (const d of decls) {
+        const text = tagText(d);
+        if (text === undefined || text.trim() === "none" || reached.has(d)) continue;
+        forms.set(`${d.name?.getText() ?? "?"} (${file.fileName.slice(LIB.length)})`, ORPHANED);
+      }
+    }
   }
   return forms;
 }
@@ -91,16 +111,23 @@ function render(rows: [string, NativeRow][]): string {
 /**
  * The two files' contents as the tags write them, and the untagged exports.
  */
-export function nativeFormFiles(): { required: string; candidates: string; untagged: string[] } {
+export function nativeFormFiles(): {
+  required: string;
+  candidates: string;
+  untagged: string[];
+  orphaned: string[];
+} {
   const required: [string, NativeRow][] = [];
   const candidates: [string, NativeRow][] = [];
   const untagged: string[] = [];
+  const orphaned: string[] = [];
   for (const [name, form] of exportedForms()) {
-    if (typeof form === "string") {
+    if (form === ORPHANED) orphaned.push(name);
+    else if (typeof form === "string") {
       untagged.push(`${name} (${form})`);
     } else if (form.row) (form.enforced ? required : candidates).push([name, form.row]);
   }
-  return { required: render(required), candidates: render(candidates), untagged };
+  return { required: render(required), candidates: render(candidates), untagged, orphaned };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -119,6 +146,11 @@ export async function main(argv: readonly string[] = []): Promise<string> {
     if (ts.sys.readFile(file) === next) continue;
     if (argv.includes("--check")) stale.push(file.slice(ROOT.length));
     else ts.sys.writeFile(file, next);
+  }
+  if (files.orphaned.length > 0) {
+    throw new Error(
+      `@nativeForm on a declaration the entry does not export:\n  ${files.orphaned.join("\n  ")}`,
+    );
   }
   if (files.untagged.length > 0) {
     throw new Error(`Exported with no @nativeForm tag:\n  ${files.untagged.join("\n  ")}`);

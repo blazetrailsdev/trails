@@ -296,7 +296,7 @@ export function cmpint(this: Comparable, other: unknown): number {
 /**
  * Ruby `Comparable#<` (`vendor/ruby/v3.3.11/compar.c:133` `cmp_lt`).
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_lt` (`vendor/ruby/v3.3.11/compar.c:133`).
- * @nativeForm `a < b` maxArgs=2 kinds=number,string
+ * @nativeForm none
  */
 export function lessThan(this: Comparable, other: unknown): boolean {
   return cmpint.call(this, other) < 0;
@@ -305,7 +305,7 @@ export function lessThan(this: Comparable, other: unknown): boolean {
 /**
  * Ruby `Comparable#<=` (`vendor/ruby/v3.3.11/compar.c:147` `cmp_le`).
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_le` (`vendor/ruby/v3.3.11/compar.c:147`).
- * @nativeForm `a <= b` maxArgs=2 kinds=number,string
+ * @nativeForm none
  */
 export function lessThanOrEqual(this: Comparable, other: unknown): boolean {
   return cmpint.call(this, other) <= 0;
@@ -314,7 +314,7 @@ export function lessThanOrEqual(this: Comparable, other: unknown): boolean {
 /**
  * Ruby `Comparable#>` (`vendor/ruby/v3.3.11/compar.c:105` `cmp_gt`).
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_gt` (`vendor/ruby/v3.3.11/compar.c:105`).
- * @nativeForm `a > b` maxArgs=2 kinds=number,string
+ * @nativeForm none
  */
 export function greaterThan(this: Comparable, other: unknown): boolean {
   return cmpint.call(this, other) > 0;
@@ -323,7 +323,7 @@ export function greaterThan(this: Comparable, other: unknown): boolean {
 /**
  * Ruby `Comparable#>=` (`vendor/ruby/v3.3.11/compar.c:119` `cmp_ge`).
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_ge` (`vendor/ruby/v3.3.11/compar.c:119`).
- * @nativeForm `a >= b` maxArgs=2 kinds=number,string
+ * @nativeForm none
  */
 export function greaterThanOrEqual(this: Comparable, other: unknown): boolean {
   return cmpint.call(this, other) >= 0;

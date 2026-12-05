@@ -1212,7 +1212,7 @@ export function rbAryInitialize<T = null>(size: number, val: T = null as T): T[]
  * `ArgumentError` for a negative `n`.
  *
  * @noRailsEquivalent PERMANENT
- * @nativeForm `a[0] ?? null` member=first kinds=array
+ * @nativeForm none
  */
 export function rbAryFirst<T>(ary: readonly T[], n: number): T[] {
   const len = num2long(n);

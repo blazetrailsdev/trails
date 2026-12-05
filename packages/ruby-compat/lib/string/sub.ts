@@ -364,7 +364,7 @@ export function rbStrRpartition(str: string, sep: unknown): [string, string, str
  * side is 7-bit.
  *
  * @noRailsEquivalent PERMANENT
- * @nativeForm `s.startsWith(t)` member=startWith maxArgs=2 kinds=string
+ * @nativeForm none
  */
 export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[]): boolean {
   if (str instanceof Uint8Array) {
@@ -395,7 +395,7 @@ export function rbStrStartWith(str: string | Uint8Array, ...prefixes: unknown[])
  * `String#end_with?` (`vendor/ruby/v3.3.11/string.c:10691` `rb_str_end_with`).
  *
  * @noRailsEquivalent PERMANENT
- * @nativeForm `s.endsWith(t)` member=endWith maxArgs=2 kinds=string
+ * @nativeForm none
  */
 export function rbStrEndWith(str: string, ...suffixes: unknown[]): boolean {
   return suffixes.some((suffix) => str.endsWith(stringValue(suffix)));

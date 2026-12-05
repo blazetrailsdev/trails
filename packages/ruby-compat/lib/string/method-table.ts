@@ -301,7 +301,7 @@ export function rbStrPlus(str1: Uint8Array, str2: unknown): Uint8Array | string 
  *
  * @noRailsEquivalent PERMANENT — Ruby core `String#include?`
  * (`vendor/ruby/v3.3.11/string.c:6558`).
- * @nativeForm `s.includes(t)` member=include maxArgs=2 kinds=string
+ * @nativeForm `s.includes(t)` member=isInclude maxArgs=2 kinds=string
  */
 export function rbStrInclude(str: string | Uint8Array, arg: unknown): boolean {
   if (typeof str === "string") return str.includes(stringValue(arg));
