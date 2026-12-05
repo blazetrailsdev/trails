@@ -30,6 +30,7 @@ if [[ ! -f "$API_JSON" ]]; then
   LIB_ENTRY_FILES_JSON="$(pnpm --silent vendor:fetch --print-lib-entry-files)" \
   LIB_EXTRA_PATHS_JSON="$(pnpm --silent vendor:fetch --print-lib-extra-paths)" \
     LOCKFILE_PATH="$ROOT/vendor/sources.lock.json" \
+    PARITY_CONFIG_PATH="$ROOT/parity.config.ts" \
     ruby "$ROOT/packages/parity/lib/api-compare/extract-ruby-api.rb" >&2
 fi
 

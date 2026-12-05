@@ -2502,7 +2502,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
@@ -2510,7 +2510,7 @@ jobs:
         run: |
           node scripts/ci/bg-gates.mjs start <<'SPEC'
           ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts
-          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json ruby extract-ruby-api.rb; fi
+          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb; fi
           ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else cd packages/parity/lib/test-compare && TEST_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/test-paths.json) ruby extract-ruby-tests.rb; fi
           deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --check-deprecated
           eslint-excludes: pnpm exec tsx scripts/test-deps/rails-test-deps.ts && pnpm exec tsx scripts/test-deps/build-fixture-baseline.ts

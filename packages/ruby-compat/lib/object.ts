@@ -30,6 +30,8 @@ import {
   rbSeatSuper,
   superSlotFor,
   superSlots,
+  ABSENT_HALVES,
+  isAbsentHalf,
 } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
 import { env } from "./process-adapter.js";
@@ -1228,21 +1230,7 @@ export function rbClassInstanceMethods(mod: object, includeSuper = true): string
   return ary;
 }
 
-const ABSENT_HALVES = new WeakSet<object>();
 const UNDEF_HALVES = new WeakSet<object>();
-
-/**
- * Whether `half` is the getter or setter {@link defineAccessorHalf} seats for
- * a method the table does not define. Ruby keeps `x` and `x=` as two method
- * entries (`rb_add_method`, `vendor/ruby/v3.3.11/vm_method.c:1146`), so a table
- * with only one of them leaves the other to the next table in the ancestry;
- * every method lookup reads such a half as no entry and keeps walking.
- *
- * @noRailsEquivalent PERMANENT
- */
-export function isAbsentHalf(half: unknown): boolean {
-  return typeof half === "function" && ABSENT_HALVES.has(half);
-}
 
 function nextHalf(
   start: object | null,
@@ -2662,3 +2650,4 @@ export function rbObjRemoveInstanceVariable(obj: object, iv: string): unknown {
   }
   throw new NameError(`instance variable ${iv} not defined`, iv, { receiver: obj });
 }
+export { isAbsentHalf };
