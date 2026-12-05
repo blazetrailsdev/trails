@@ -4,7 +4,7 @@ import { Rendering as ActionViewRendering } from "@blazetrails/actionview";
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
 
 import { Base } from "../../lib/action-controller/base.js";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Rendering as AbstractControllerRendering } from "../../lib/abstract-controller/rendering.js";
 import { Request } from "../../lib/action-dispatch/http/request.js";
 import { Response } from "../../lib/action-dispatch/http/response.js";
@@ -48,8 +48,19 @@ describe("ActionView::Rendering reaches ActionController::Base as an included mo
   });
 
   it("_process_format calls super into AbstractController::Rendering#_process_format", () => {
-    const c = new BasicController();
-    c._processFormat({ toSym: () => ":json", toString: () => "json" });
+    const calls: unknown[] = [];
+    class Recording {
+      lookupContext = { formats: [] as string[] };
+      _processFormat(format: unknown): void {
+        calls.push(format);
+      }
+    }
+    class Including extends Recording {}
+    include(Including, ActionViewRendering);
+    const c = new Including() as Including & { _processFormat(format: unknown): void };
+    const format = { toSym: () => ":json", toString: () => "json" };
+    c._processFormat(format);
+    expect(calls).toEqual([format]);
     expect(c.lookupContext.formats).toEqual([":json"]);
   });
 });

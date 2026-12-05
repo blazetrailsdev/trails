@@ -6,9 +6,9 @@
     "extendsModule": 0
   },
   "actionview": {
-    "newModule": 1,
-    "superMethod": 1,
-    "moduleImport": 2,
+    "newModule": 0,
+    "superMethod": 0,
+    "moduleImport": 1,
     "extendsModule": 0
   },
   "activejob": {

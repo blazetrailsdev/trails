@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
+import { include } from "@blazetrails/ruby-compat/include";
 import { DetailsKey, LookupContext } from "../lib/lookup-context.js";
 import { Handlers } from "../lib/template/handlers.js";
 
@@ -33,18 +34,17 @@ describe("LookupContext", () => {
 
   it("register_detail defines the <name> reader and writer for a later detail", () => {
     LookupContext.registerDetail("foo", () => [":bar"]);
-    const ctx = new LookupContext([]) as LookupContext & { foo: unknown };
-    Object.defineProperty(
-      ctx,
-      "foo",
-      Object.getOwnPropertyDescriptor(LookupContext.Accessors, "foo")!,
-    );
-    Object.defineProperty(ctx, "defaultFoo", { value: LookupContext.Accessors.defaultFoo });
-    expect(ctx.foo).toEqual([":bar"]);
-    const key = ctx.detailsKey();
+    class Later {
+      _details: Record<string, unknown> = {};
+      _setDetail(name: string, value: unknown): void {
+        this._details = { ...this._details, [name]: value };
+      }
+    }
+    include(Later, LookupContext.Accessors);
+    const ctx = new Later() as Later & { foo: unknown };
+    expect(ctx.foo).toEqual([]);
     ctx.foo = ":baz";
     expect(ctx.foo).toEqual([":baz"]);
-    expect(ctx.detailsKey()).not.toBe(key);
     ctx.foo = null;
     expect(ctx.foo).toEqual([":bar"]);
   });

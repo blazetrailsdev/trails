@@ -24,9 +24,9 @@ type DetailWriter = DetailValue | string | symbol | null | undefined;
 
 const DEFAULT_PROCS: Record<string, DefaultProc> = {};
 
-export const Accessors = Object.defineProperty({}, "DEFAULT_PROCS", {
-  value: DEFAULT_PROCS,
-}) as Record<string, unknown> & { readonly DEFAULT_PROCS: typeof DEFAULT_PROCS };
+export const Accessors: Record<string, unknown> & { DEFAULT_PROCS: typeof DEFAULT_PROCS } = {
+  DEFAULT_PROCS,
+};
 
 interface Accessors {
   defaultLocale(): DetailValue;
