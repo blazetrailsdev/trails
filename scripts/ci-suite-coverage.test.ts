@@ -1336,8 +1336,8 @@ describe("CI runs every tooling test suite", () => {
           "packages/thor/lib/actions.ts",
           "packages/thor/test/actions.test.ts",
           "packages/parity/lib/unported-files/thor.ts",
-          "packages/parity/lib/api-compare/call-mismatches-exclude/thor/actions.json",
-          "packages/parity/lib/api-compare/call-mismatches-unreviewed/thor/actions.json",
+          "packages/thor/parity/call-mismatches-exclude/thor/actions.json",
+          "packages/thor/parity/call-mismatches-unreviewed/thor/actions.json",
         ].join("\n"),
       );
       expect(thorOnly.thor_only).toBe("true");

@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import {
   findDuplicateKeys,
   keyOf,
@@ -26,7 +25,8 @@ import {
   DEFAULT_REASON,
   bucketFor,
   indexTsMembers,
-  BASELINE_DIR,
+  BASELINE_DIRS,
+  MARK_DIRS,
   loadBaseline,
   loadForeignRows,
   loadSplitBaseline,
@@ -109,8 +109,8 @@ describe("split baseline round-trip", () => {
       entry("activerecord", "model.ts", "save", "run"),
       entry("arel", "visitors/to-sql.ts", "visit", "accept"),
     ];
-    await writeSplitBaseline(entries, dir);
-    const loaded = await loadSplitBaseline(dir);
+    await writeSplitBaseline(entries, [dir]);
+    const loaded = await loadSplitBaseline([dir]);
     expect(new Set(loaded.map(keyOf))).toEqual(new Set(entries.map(keyOf)));
     expect(findDuplicateKeys(loaded)).toEqual([]);
   });
@@ -122,7 +122,7 @@ describe("split baseline round-trip", () => {
         entry("activerecord", "relation.ts", "where", "build"),
         entry("activerecord", "model.ts", "save", "run"),
       ],
-      dir,
+      [dir],
     );
     expect(await listFiles()).toEqual([
       path.join("activerecord", "model.json"),
@@ -140,10 +140,10 @@ describe("split baseline round-trip", () => {
         entry("activerecord", "model.ts", "save", "run"),
         entry("activerecord", "connection-adapters/sqlite3/database-statements.ts", "q", "p"),
       ],
-      dir,
+      [dir],
     );
     // model.ts still flags; the deep sqlite3 source fully converges.
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dir);
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dir]);
 
     expect(await listFiles()).toEqual([path.join("activerecord", "model.json")]);
     // The now-empty connection-adapters/sqlite3 dir chain is pruned, not left behind.
@@ -153,29 +153,29 @@ describe("split baseline round-trip", () => {
   });
 
   it("creates a brand-new file for a newly-flagged source", async () => {
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dir);
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dir]);
     await writeSplitBaseline(
       [
         entry("activerecord", "model.ts", "save", "run"),
         entry("arel", "visitors/to-sql.ts", "visit", "accept"),
       ],
-      dir,
+      [dir],
     );
     expect(await listFiles()).toContain(path.join("arel", "visitors/to-sql.json"));
   });
 
   it("emptying the whole baseline leaves a clean directory (no stray files)", async () => {
-    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], dir);
-    await writeSplitBaseline([], dir);
+    await writeSplitBaseline([entry("activerecord", "model.ts", "save", "run")], [dir]);
+    await writeSplitBaseline([], [dir]);
     expect(await listFiles()).toEqual([]);
-    expect(await loadSplitBaseline(dir)).toEqual([]);
+    expect(await loadSplitBaseline([dir])).toEqual([]);
   });
 });
 
 describe("loadSplitBaseline on a missing directory", () => {
   it("returns an empty baseline rather than throwing", async () => {
     const missing = path.join(os.tmpdir(), "baseline-does-not-exist-xyz");
-    expect(await loadSplitBaseline(missing)).toEqual([]);
+    expect(await loadSplitBaseline([missing])).toEqual([]);
   });
 });
 
@@ -198,7 +198,7 @@ describe("emission order", () => {
         entry("actioncontroller", "metal/strong-parameters.ts", "permit_any_in_array", "each"),
         entry("actioncontroller", "metal/strong-parameters.ts", "permit!", "wrap"),
       ],
-      dir,
+      [dir],
     );
     const written = await read(path.join("actioncontroller", "metal/strong-parameters.json"));
     expect(written.map((e: ExcludeEntry) => e.rubyName)).toEqual([
@@ -213,9 +213,9 @@ describe("emission order", () => {
       entry("activerecord", "relation.ts", "_substitute_values", "build_bind_attribute"),
       entry("activerecord", "relation.ts", "empty?", "loaded?"),
     ];
-    await writeSplitBaseline(entries, dir);
+    await writeSplitBaseline(entries, [dir]);
     const first = await fs.readFile(path.join(dir, "activerecord", "relation.json"), "utf-8");
-    await writeSplitBaseline([...entries].reverse(), dir);
+    await writeSplitBaseline([...entries].reverse(), [dir]);
     const second = await fs.readFile(path.join(dir, "activerecord", "relation.json"), "utf-8");
     expect(second).toBe(first);
   });
@@ -379,15 +379,10 @@ describe("renderStaleTags", () => {
 // that reviews reasons in one source rewrites one small file that no sibling PR
 // touches. Pins that the shards stay in step with the baseline they measure.
 describe("the committed per-file unreviewed marks", () => {
-  const HERE = path.dirname(fileURLToPath(import.meta.url));
-  const MARK_DIR_REL = "packages/parity/lib/api-compare/call-mismatches-unreviewed";
+  const MARK_DIR_REL = "packages/<pkg>/parity/call-mismatches-unreviewed";
   const load = async () => ({
-    counts: unreviewedCounts(
-      await loadSplitBaseline(path.join(HERE, "../../lib/api-compare/call-mismatches-exclude")),
-      DEFAULT_REASON,
-      relPathFor,
-    ),
-    marks: await loadMarks(path.join(HERE, "../../lib/api-compare/call-mismatches-unreviewed")),
+    counts: unreviewedCounts(await loadSplitBaseline(BASELINE_DIRS), DEFAULT_REASON, relPathFor),
+    marks: await loadMarks(MARK_DIRS),
   });
 
   it("sit at or below their own source file's seeded-reason count", async () => {
@@ -455,8 +450,8 @@ describe("a rebase that restores a higher mark", () => {
     try {
       await fs.mkdir(path.dirname(path.join(dir, SHARD)), { recursive: true });
       await fs.writeFile(path.join(dir, SHARD), '{\n  "max": 8\n}\n');
-      await writeMarks(dir, tightenMarks(new Map([[SHARD, 0]]), marks));
-      expect(await loadMarks(dir)).toEqual(new Map());
+      await writeMarks([dir], tightenMarks(new Map([[SHARD, 0]]), marks));
+      expect(await loadMarks([dir])).toEqual(new Map());
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -497,8 +492,8 @@ describe("auto-tightening the shards a branch's own diff modifies", () => {
   it("reaches the shard through the EXCLUDE tree a converged row is deleted from", () => {
     expect(
       shardsFromDiffPaths([
-        `packages/parity/lib/api-compare/call-mismatches-exclude/${MINE}`,
-        `packages/parity/lib/api-compare/call-mismatches-unreviewed/${THEIRS}`,
+        `packages/activerecord/parity/call-mismatches-exclude/${MINE}`,
+        `packages/activerecord/parity/call-mismatches-unreviewed/${THEIRS}`,
         "packages/activerecord/lib/base.ts",
         "packages/parity/lib/api-compare/lint-call-mismatches.ts",
       ]),
@@ -599,14 +594,14 @@ describe("--set-reason categories", () => {
         cat,
         false,
       );
-      await writeSplitBaseline(next, dir);
+      await writeSplitBaseline(next, [dir]);
       const text = await fs.readFile(path.join(dir, "activerecord", "model.json"), "utf-8");
       expect(text).toContain("—");
       expect(text).not.toContain("\\u2014");
       expect(
         await findNonCanonicalBaselines([path.join(dir, "activerecord", "model.json")]),
       ).toEqual([]);
-      expect((await loadSplitBaseline(dir))[0].reason).toBe(cat.reason);
+      expect((await loadSplitBaseline([dir]))[0].reason).toBe(cat.reason);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -658,7 +653,7 @@ describe("--set-reason categories", () => {
 
 describe("the shared shards", () => {
   it("partitions into exactly the call-set rows and the RFC 0095/0129 foreign rows", async () => {
-    const all = await loadSplitBaseline(BASELINE_DIR);
+    const all = await loadSplitBaseline(BASELINE_DIRS);
     const foreign = await loadForeignRows();
     expect(foreign.every((r) => r.kind === "args" || r.kind === "rubyCompat")).toBe(true);
     expect((await loadBaseline()).length + foreign.length).toBe(all.length);
