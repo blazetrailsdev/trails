@@ -218,7 +218,7 @@ export const Struct = {
    */
   new<M extends string, T extends Record<M, unknown> = Record<M, unknown>>(
     ...args: M[] | [...M[], { keywordInit?: unknown }]
-  ): (new (...values: unknown[]) => StructInstance & T) & { keywordInit(): boolean | null } {
+  ): (new (...values: unknown[]) => StructInstance & T) & { keywordInit?(): boolean | null } {
     let opt: { keywordInit?: unknown } | null = null;
     const last = args.at(-1);
     if (typeof last === "object" && last !== null) {
@@ -399,7 +399,7 @@ export const Struct = {
     structClasses.add(klass.prototype);
     Object.defineProperty(klass, "name", { value: "" });
     return klass as unknown as (new (...values: unknown[]) => StructInstance & T) & {
-      keywordInit(): boolean | null;
+      keywordInit?(): boolean | null;
     };
   },
 };

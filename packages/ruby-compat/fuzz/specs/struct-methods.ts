@@ -58,7 +58,7 @@ const METHODS: Record<string, [(v: unknown[], w: unknown[]) => unknown, string]>
     "PAIR.new(**v.each_with_index.to_h { |x, i| [%i[a b c][i], x] }).to_a",
   ],
   keyword_init_p: [
-    () => [Kw.keywordInit(), Pair.keywordInit()],
+    () => [Kw.keywordInit?.(), Pair.keywordInit?.()],
     "[KW.keyword_init?, PAIR.keyword_init?]",
   ],
   reader: [(v) => (pair(v) as unknown as { b: unknown }).b, "PAIR.new(*v).b"],
