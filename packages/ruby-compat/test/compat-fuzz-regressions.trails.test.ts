@@ -249,6 +249,9 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(new Range("a", "d", true).max()).toBe("c");
     expect(() => new Range(1.5, 3).toA()).toThrow("can't iterate from Float");
     expect(new Range<unknown>(1, new Rational(3, 1)).toA()).toEqual([1, 2, 3]);
+    expect(new Range<unknown>(1, new Rational(3, 1)).size()).toBe(3);
+    expect(new Range<unknown>(new Rational(1, 3), -2.5, true).size()).toBe(0);
+    expect(new Range<unknown>(new Rational(-1, 2), 2.25, true).size()).toBe(3);
   });
 
   it("JSON.generate raises NestingError for 101 nested arrays", () => {

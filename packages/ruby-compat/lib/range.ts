@@ -19,6 +19,7 @@ import { FrozenError } from "./frozen-error.js";
 import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
 import { rubyNumIntervalStepSize } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
+import type { Rational } from "./rational.js";
 
 const inspectRecursing = new Set<object>();
 
@@ -107,12 +108,18 @@ export class Range<T = unknown> {
   size(): number | bigint | null {
     const b = this.begin;
     const e = this.end;
-    if (typeof b === "number" || typeof b === "bigint") {
-      if (typeof e === "number" || typeof e === "bigint")
-        return rubyNumIntervalStepSize(b, e, this.excludeEnd);
+    if (typeof b === "number" || typeof b === "bigint" || b instanceof rbCNumeric) {
+      if (typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric) {
+        return rubyNumIntervalStepSize(
+          b as number | bigint | Rational,
+          e as number | bigint | Rational,
+          this.excludeEnd,
+        );
+      }
       if (e === null) return Infinity;
     } else if (b === null) {
-      if (typeof e === "number" || typeof e === "bigint") return Infinity;
+      if (typeof e === "number" || typeof e === "bigint" || e instanceof rbCNumeric)
+        return Infinity;
     }
     return null;
   }

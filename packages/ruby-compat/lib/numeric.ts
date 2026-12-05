@@ -999,10 +999,29 @@ function rubyFloatStep(
  * @noRailsEquivalent PERMANENT
  */
 export function rubyNumIntervalStepSize(
-  from: number | bigint,
-  to: number | bigint,
+  from: number | bigint | Rational,
+  to: number | bigint | Rational,
   excl: boolean,
 ): number | bigint {
+  if (from instanceof Rational || to instanceof Rational) {
+    if (
+      (typeof from === "number" && !Number.isInteger(from)) ||
+      (typeof to === "number" && !Number.isInteger(to))
+    ) {
+      return rubyFloatStepSize(
+        from instanceof Rational ? from.toF() : Number(from),
+        to instanceof Rational ? to.toF() : Number(to),
+        1,
+        excl,
+      );
+    }
+    const f = from instanceof Rational ? from : new Rational(from, 1);
+    const t = to instanceof Rational ? to : new Rational(to, 1);
+    if (f.cmp(t) > 0) return 0;
+    let result = t.add(f.mul(-1)).div(1);
+    if (!excl || t.cmp(f.add(result)) > 0) result = result + 1;
+    return result;
+  }
   if (
     typeof from === "bigint" ||
     typeof to === "bigint" ||

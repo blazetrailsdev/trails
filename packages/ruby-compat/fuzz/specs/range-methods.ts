@@ -1,5 +1,4 @@
 import { Range } from "../../lib/range.js";
-import { Rational } from "../../lib/rational.js";
 import { rbInspect } from "../../lib/object.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";
@@ -61,8 +60,8 @@ export default defineSpec({
   permanent: [
     {
       match: ([m, b, e]: unknown[], ts, rb) =>
-        ((m === "step" && !(Number.isInteger(b) && (e === null || Number.isInteger(e)))) ||
-          (m === "size" && (b instanceof Rational || e instanceof Rational))) &&
+        m === "step" &&
+        !(Number.isInteger(b) && (e === null || Number.isInteger(e))) &&
         (ts.ok ? ts.inspect : ts.error_message) !== (rb.ok ? rb.inspect : rb.error_message),
       receipt: "CONVERGEABLE range-step-arithmetic-sequence",
     },
