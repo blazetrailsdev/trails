@@ -182,3 +182,6 @@ function isHash(value: unknown): value is Record<string, unknown> {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ParameterFilter, null, "ActiveSupport::ParameterFilter"]]);

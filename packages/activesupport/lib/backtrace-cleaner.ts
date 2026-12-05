@@ -126,3 +126,6 @@ export class BacktraceCleaner {
     return backtrace.filter((line) => this._silencers.some((s) => s(rbObjAsString(line))));
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => BacktraceCleaner, null, "ActiveSupport::BacktraceCleaner"]]);

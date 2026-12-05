@@ -39,3 +39,6 @@ export class Dependencies {
     return this._eagerLoadPaths.has(path);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Dependencies, null, "ActiveSupport::Dependencies"]]);

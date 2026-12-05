@@ -184,3 +184,6 @@ function byteLength(value: string): number {
   }
   return bytes;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Entry, null, "ActiveSupport::Cache::Entry"]]);

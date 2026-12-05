@@ -85,3 +85,9 @@ export class ActionableError extends Error {
     ActionableError.register(this);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => ActionableError, null, "ActiveSupport::ActionableError"],
+  [() => NonActionable, null, "ActiveSupport::ActionableError::NonActionable"],
+]);

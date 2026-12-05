@@ -50,3 +50,6 @@ export class Interlock {
     return this.lock.rawState(block);
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Interlock, null, "ActiveSupport::Dependencies::Interlock"]]);

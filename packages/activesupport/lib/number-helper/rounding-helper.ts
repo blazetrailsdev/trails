@@ -66,3 +66,6 @@ export class RoundingHelper {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => RoundingHelper, null, "ActiveSupport::NumberHelper::RoundingHelper"]]);

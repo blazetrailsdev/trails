@@ -188,3 +188,9 @@ export class MessageVerifier extends Codec {
 
 Object.assign(MessageVerifier.prototype, { rotate, onRotation, fallBackTo });
 prepend(MessageVerifier, { readMessage: readMessageWithRotations });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => MessageVerifier, null, "ActiveSupport::MessageVerifier"],
+  [() => InvalidSignature, null, "ActiveSupport::MessageVerifier::InvalidSignature"],
+]);

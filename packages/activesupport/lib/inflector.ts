@@ -235,3 +235,6 @@ export function ordinalize(number: number): string {
 export { parameterize } from "./transliterate.js";
 
 ActiveSupport.Inflector = { ...Inflector };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Inflector, null, "ActiveSupport::Inflector"]]);

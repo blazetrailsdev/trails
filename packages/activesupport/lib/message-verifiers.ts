@@ -11,3 +11,6 @@ export class MessageVerifiers extends RotationCoordinator<MessageVerifier> {
     );
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => MessageVerifiers, null, "ActiveSupport::MessageVerifiers"]]);

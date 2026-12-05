@@ -258,3 +258,6 @@ export class ShareLock {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ShareLock, null, "ActiveSupport::Concurrency::ShareLock"]]);

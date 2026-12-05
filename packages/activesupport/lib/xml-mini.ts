@@ -506,3 +506,9 @@ export class IndentedXmlStringBuilder implements XmlBuilder {
 _backend = XmlMini_REXML;
 
 ActiveSupport.XmlMini = XmlMini;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => XmlMini, null, "ActiveSupport::XmlMini"],
+  [() => FileLike, null, "ActiveSupport::XmlMini::FileLike"],
+]);

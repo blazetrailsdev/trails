@@ -117,3 +117,6 @@ export class Codec extends Metadata {
     return !this.forceLegacyMetadataSerializer && super.useMessageSerializerForMetadata();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Codec, null, "ActiveSupport::Messages::Codec"]]);

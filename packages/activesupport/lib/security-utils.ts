@@ -24,3 +24,6 @@ export class SecurityUtils {
   static fixedLengthSecureCompare = SecurityUtils.prototype.fixedLengthSecureCompare;
   static secureCompare = SecurityUtils.prototype.secureCompare;
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => SecurityUtils, null, "ActiveSupport::SecurityUtils"]]);
