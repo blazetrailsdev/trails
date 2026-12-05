@@ -2387,34 +2387,33 @@ const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unkn
 
 /** @perf 3.5x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
-  const keys = Object.keys(obj);
-  if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
-  const values: unknown[] = new Array(keys.length);
+  const keys = Object.getOwnPropertyNames(obj);
+  if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
+    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
     if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
       return null;
     }
-    values[i] = (obj as Record<string, unknown>)[key];
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
+  const values = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
-        value: values[i],
+        value: values[key],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     } else {
       try {
-        alloc[key] = values[i];
+        alloc[key] = values[key];
       } catch {
         Object.defineProperty(alloc, key, {
-          value: values[i],
+          value: values[key],
           writable: true,
           enumerable: true,
           configurable: true,
@@ -2452,12 +2451,15 @@ function initCopyHook(
   hook: "initializeClone" | "initializeDup",
   orig: unknown,
 ): void {
-  for (const mid of [hook, "initializeCopy"]) {
+  for (let pass = 0; pass < 2; pass++) {
+    const mid = pass === 0 ? hook : "initializeCopy";
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
       if (!Object.hasOwn(o, mid)) continue;
-      const me = Object.getOwnPropertyDescriptor(o, mid)!;
-      if (typeof me.value !== "function") break;
-      (me.value as (orig: unknown) => unknown).call(copy, orig);
+      if (_lookupGetter.call(o, mid) !== undefined || _lookupSetter.call(o, mid) !== undefined)
+        break;
+      const me = (o as Record<string, unknown>)[mid];
+      if (typeof me !== "function") break;
+      (me as (orig: unknown) => unknown).call(copy, orig);
       return;
     }
   }

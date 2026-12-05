@@ -1385,6 +1385,35 @@ describe("Hash#fetch dispatch", () => {
     expect(seen).toEqual([1, 2, 2]);
   });
 
+  it("forwards every argument to a receiver's own fetch past the default and block", () => {
+    const seen: unknown[][] = [];
+    const row = new (class {
+      fetch(...args: unknown[]): unknown {
+        seen.push(args);
+        return "own";
+      }
+    })();
+    const blk = (k: unknown) => k;
+    expect((fetch as (...a: unknown[]) => unknown)(row, "a", 1, blk, 9)).toBe("own");
+    expect(seen).toEqual([["a", 1, blk, 9]]);
+  });
+
+  it("raises ArgumentError for a third positional, as rb_hash_fetch_m does", () => {
+    const f = fetch as (...a: unknown[]) => unknown;
+    expect(() => f({ a: 1 }, "b", 1, 2)).toThrow(
+      "wrong number of arguments (given 3, expected 1..2)",
+    );
+    expect(() =>
+      f(
+        { a: 1 },
+        "b",
+        1,
+        2,
+        block(() => 0),
+      ),
+    ).toThrow("wrong number of arguments (given 3, expected 1..2)");
+  });
+
   it("does not read Object.prototype as a stored __proto__ key", () => {
     expect(fetch({}, "__proto__", 0)).toBe(0);
     expect(() => fetch({}, "__proto__")).toThrow(KeyError);
