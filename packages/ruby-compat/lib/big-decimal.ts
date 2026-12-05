@@ -260,7 +260,13 @@ export class BigDecimal extends rbCNumeric {
     if (this.isNan()) return this;
 
     const mx = BigDecimal.getAddSubPrec(this, b);
-    return this.vpAddSub(b, 1, mx === -1 ? BASE_FIG + 1 : mx * (BASE_FIG + 1));
+    if (mx === -1) {
+      return this.vpAddSub(b, 1, BASE_FIG + 1);
+    }
+    if (!mx) {
+      return new BigDecimal(this.isNegative() ? "-Infinity" : "Infinity");
+    }
+    return this.vpAddSub(b, 1, mx * (BASE_FIG + 1));
   }
 
   /**
@@ -284,7 +290,13 @@ export class BigDecimal extends rbCNumeric {
     if (this.isNan()) return this;
 
     const mx = BigDecimal.getAddSubPrec(this, b);
-    return this.vpAddSub(b, -1, mx === -1 ? BASE_FIG + 1 : mx * (BASE_FIG + 1));
+    if (mx === -1) {
+      return this.vpAddSub(b, -1, BASE_FIG + 1);
+    }
+    if (!mx) {
+      return new BigDecimal(this.isNegative() ? "-Infinity" : "Infinity");
+    }
+    return this.vpAddSub(b, -1, mx * (BASE_FIG + 1));
   }
 
   /**
@@ -545,7 +557,11 @@ export class BigDecimal extends rbCNumeric {
     const aExponent = Math.ceil(a.exp / BASE_FIG);
     const bExponent = Math.ceil(b.exp / BASE_FIG);
     if (aExponent !== bExponent) {
+      const mxs = mx;
       mx = mx + Math.abs(aExponent - bExponent);
+      if (mx < mxs) {
+        return 0;
+      }
     }
     return mx;
   }

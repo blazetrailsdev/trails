@@ -1050,6 +1050,7 @@ export function rubyNumIntervalStepSize(
     return rubyFloatStepSize(rbNum2dbl(from), rbNum2dbl(to), rbNum2dbl(step), excl);
   } else {
     let result: unknown;
+    let sum: unknown;
     let cmpSign = 1;
     switch (rbCmpint(cmp(step, 0), step, 0)) {
       case 0:
@@ -1062,7 +1063,7 @@ export function rubyNumIntervalStepSize(
     result = (numericMinus(to, from) as { div(step: unknown): number | bigint }).div(step);
     if (
       !excl ||
-      rbCmpint(cmp(to, numericPlus(from, numericMul(result, step))), to, from) === cmpSign
+      rbCmpint(cmp(to, (sum = numericPlus(from, numericMul(result, step)))), to, sum) === cmpSign
     ) {
       result = numericPlus(result, 1);
     }

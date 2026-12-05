@@ -343,12 +343,12 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
 
   it("Struct.new keyword_init assigns by name and rejects unknown keywords", () => {
     const Kw = Struct.new("a", "b", { keywordInit: true });
-    expect(Kw.keywordInit?.()).toBe(true);
+    expect(Kw.keywordInit()).toBe(true);
     expect(new Kw({ b: 2, a: 1 }).toA()).toEqual([1, 2]);
     expect(() => new Kw({ c: 1 })).toThrow("unknown keywords: c");
     expect(() => new Kw(1, 2)).toThrow("wrong number of arguments (given 2, expected 0)");
     const Any = Struct.new("a", "b");
-    expect(Any.keywordInit?.()).toBe(null);
+    expect(Any.keywordInit()).toBe(null);
     expect(new Any({ a: 1 }).toA()).toEqual([1, null]);
   });
 
