@@ -20,7 +20,7 @@ export class FirstRunsController extends ApplicationController {
 
   async create(): Promise<void> {
     try {
-      const user = await FirstRun.createBang(this.userParams() as never);
+      const user = await FirstRun.createBang(this.userParams());
       await this.startNewSessionFor(user);
 
       await this.redirectTo(this.rootUrl());

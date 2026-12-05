@@ -17,10 +17,14 @@ export class LogosController extends ApplicationController {
     if (await this.isStale(undefined, { etag: account })) {
       this.expiresIn(minutes(5), { public: true, staleWhileRevalidate: weeks(1) });
 
-      const logoVariant = (await account?.logoVariant(this.logoSize())) as { key: string } | null;
+      const logoVariant = (await account?.logoVariant(this.logoSize())) as {
+        key: string | Promise<string>;
+      } | null;
       if (logoVariant != null) {
         await this.sendPngFile(
-          (Blob.service as unknown as { pathFor(key: string): string }).pathFor(logoVariant.key),
+          (Blob.service as unknown as { pathFor(key: string): string }).pathFor(
+            await logoVariant.key,
+          ),
         );
       } else {
         await this.sendStockIcon();
@@ -29,7 +33,9 @@ export class LogosController extends ApplicationController {
   }
 
   async destroy(): Promise<void> {
-    await (await Current.account())!.logo.destroy();
+    const logo = (await Current.account())!.logo;
+    await logo.load();
+    await logo.destroy();
     await this.redirectTo(this.editAccountUrl());
   }
 
