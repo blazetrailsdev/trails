@@ -2164,7 +2164,7 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
     return `"${result}${binaryInspect(ascii)}"`;
   }
   if (Array.isArray(value)) return inspectAry(value, recursing);
-  if (isPlainHash(value) && classpaths.has(value)) {
+  if ((isPlainHash(value) || isModuleObject(value)) && classpaths.has(value)) {
     return rbModToS(value as unknown as abstract new (...args: never) => unknown);
   }
   if (isPlainHash(value) || value instanceof Map) return inspectHash(value, recursing);

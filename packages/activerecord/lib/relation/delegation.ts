@@ -5,7 +5,6 @@ import type { SerializeOptions } from "@blazetrails/activemodel";
 import {
   type RenameKeyOptions,
   Concern,
-  Delegation as ActiveSupportDelegation,
   inGroups,
   inGroupsOf,
   publicInstanceMethods,
@@ -18,7 +17,8 @@ import { toFs, toXml } from "@blazetrails/activesupport/core-ext/array/conversio
 import { NotImplementedError } from "../errors.js";
 import { ARRAY_METHOD_TABLE, arySlice } from "@blazetrails/ruby-compat/array";
 import { fetch } from "@blazetrails/ruby-compat/hash";
-import { Module, extend, include, constSet } from "@blazetrails/ruby-compat/include";
+import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
+import { extend, include, constSet } from "@blazetrails/ruby-compat/include";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
@@ -30,7 +30,6 @@ import {
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
-import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import type { Psych } from "@blazetrails/ruby-compat/psych";
 import { ActiveRecord, Associations } from "../namespaces.js";
 
@@ -87,7 +86,7 @@ export class DelegateCache {
   }
 
   static generateRelationMethod(this: typeof Base, method: string): void {
-    this.generatedRelationMethods().generateMethod(method);
+    this.generatedRelationMethods();
   }
 
   /** @internal */
@@ -115,35 +114,12 @@ export class DelegateCache {
   }
 }
 
-export class GeneratedRelationMethods extends Module {
+export class GeneratedRelationMethods {
   static MUTEX = new Mutex();
 
-  /** @inventedArm if — PERMANENT */
-  generateMethod(method: string): void {
-    let raised = false;
-    const synchronized = GeneratedRelationMethods.MUTEX.synchronize(() => {
-      if (raised) return;
-      if (this.isMethodDefined(method)) return;
-
-      if (
-        /^[a-zA-Z_]\w*[!?]?$/.test(method) &&
-        !ActiveSupportDelegation.RESERVED_METHOD_NAMES.has(String(method))
-      ) {
-        this.moduleEval((mod) => {
-          mod[method] = function (this: any, ...args: any[]) {
-            return this.scoping(() => this._model[method](...args));
-          };
-        });
-      } else {
-        this.defineMethod(method, function (this: any, ...args: any[]) {
-          return this.scoping(() => rbFSend(this._model, method, ...args));
-        });
-      }
-    });
-    if (synchronized instanceof Promise) {
-      raised = true;
-      throw new ThreadError("deadlock; synchronize contended in a synchronous caller");
-    }
+  /** @noRailsEquivalent PERMANENT */
+  constructor() {
+    markModuleObject(this);
   }
 }
 

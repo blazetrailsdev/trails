@@ -1,5 +1,5 @@
-import { Module, constSet } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { assigningSynchronously } from "@blazetrails/activemodel";
 import { camelize, classAttribute, kernelArray, singularize } from "@blazetrails/activesupport";
 import {
@@ -92,30 +92,31 @@ export class CollectionAssociation extends Association {
     model[fullCallbackName] = callbacks;
   }
 
-  static override defineReaders(mixin: Module, name: string): void {
+  static override defineReaders(mixin: object, name: string): void {
     super.defineReaders(mixin, name);
 
-    mixin.moduleEval((m) => {
-      Object.defineProperty(m, idsName(name), {
-        get(this: AssociationInstanceHost) {
-          return this.association(name).idsReader();
-        },
-        configurable: true,
-      });
+    rbModDefineMethod(mixin, idsName(name), {
+      get(this: AssociationInstanceHost) {
+        return this.association(name).idsReader();
+      },
     });
   }
 
   /** @inventedArm if — PERMANENT */
-  static override defineWriters(mixin: Module, name: string): void {
+  static override defineWriters(mixin: object, name: string): void {
     super.defineWriters(mixin, name);
 
-    mixin.defineMethod(`${idsName(name)}=`, function (this: SyncAssignmentHost, value: unknown) {
-      const association = this.association(name);
-      if (this[assigningSynchronously]) {
-        return association.syncIdsWrite(value);
-      }
-      return association.idsWriter(value);
-    });
+    rbModDefineMethod(
+      mixin,
+      `${idsName(name)}=`,
+      function (this: SyncAssignmentHost, value: unknown) {
+        const association = this.association(name);
+        if (this[assigningSynchronously]) {
+          return association.syncIdsWrite(value);
+        }
+        return association.idsWriter(value);
+      },
+    );
   }
 }
 
