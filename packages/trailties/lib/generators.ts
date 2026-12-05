@@ -133,10 +133,7 @@ export class Generators {
     return (_fallbacks ??= {});
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE generators-lookup-through-command-behavior
-   */
+  /** @internal */
   static async lookup(namespaces: string[]): Promise<void> {
     const paths = Generators.namespacesToPaths(namespaces);
 
@@ -168,10 +165,7 @@ export class Generators {
     }
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE generators-lookup-through-command-behavior
-   */
+  /** @internal */
   static async lookupBang(): Promise<void> {
     for (const dir of LOAD_PATH) {
       for (const path of await Dir.globAsync(File.join(dir, ...Generators.fileLookupPaths()))) {
