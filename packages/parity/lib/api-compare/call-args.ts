@@ -16,6 +16,8 @@ import {
   JS_RESERVED_WORDS,
   rubyMethodToTsIgnoringSkip,
   snakeToCamel,
+  type Conventions,
+  TRAILS_CONVENTIONS,
 } from "@blazetrails/parity/conventions";
 import { stripThis, isReceiverParam } from "./arity.js";
 import { decodeRubyString, normalizeConstantSpelling, normalizeLiteral } from "./literals.js";
@@ -169,13 +171,13 @@ const KERNEL_CONVERSION_METHODS = new Set([
  * time, where the Ruby side is known; a TS identifier can carry none of the
  * three marks, so only the Ruby side is ever spelled this way.
  */
-function normalizeRef(rawName: string): string {
+function normalizeRef(rawName: string, conventions: Conventions): string {
   if (rawName === "new") return "constructor";
   if (rawName === "Module.constructor") return rawName;
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;
-  return /[?!=]$/.test(name) ? name : snakeToCamel(name);
+  return /[?!=]$/.test(name) ? name : snakeToCamel(name, conventions);
 }
 
 /**
@@ -217,7 +219,7 @@ function normalizeRef(rawName: string): string {
  * unproven on the Ruby side, so every export {@link rubyCompatAliases} names
  * for an `expr` receiver is the same call.
  */
-function refKeysEqual(rubyKey: string, tsKey: string): boolean {
+function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (rubyKey === tsKey) return true;
   const rubyName = rubyKey.slice("ref:".length);
   const tsName = tsKey.slice("ref:".length);
@@ -226,7 +228,7 @@ function refKeysEqual(rubyKey: string, tsKey: string): boolean {
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
   if (!/[?!=]$/.test(rubyName)) return false;
-  return (rubyMethodToTsIgnoringSkip(rubyName) ?? []).includes(tsName);
+  return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);
 }
 
 /** A path argument names the port's file: `routes.rb` is `routes.ts` and
@@ -244,8 +246,12 @@ const RUBY_FILE_EXTENSION = /\.e?rb(?![A-Za-z0-9_])/g;
  * body's control flow turns on Symbol-vs-String — so `":dump"` and `"dump"` are
  * the same value here and must compare equal.
  */
-function normalizeLiteralArg(kind: LiteralValue["kind"], value: string): string | ArgFailure {
-  const key = normalizeLiteral({ kind, value });
+function normalizeLiteralArg(
+  kind: LiteralValue["kind"],
+  value: string,
+  conventions: Conventions,
+): string | ArgFailure {
+  const key = normalizeLiteral({ kind, value }, conventions);
   // A token the numeric arm cannot parse is uncomparable, not the value NaN: the
   // TS extractor records a BigInt literal with its `n` suffix (`123n`), which no
   // Ruby token ever spells, so comparing it would manufacture a shape row.
@@ -253,7 +259,7 @@ function normalizeLiteralArg(kind: LiteralValue["kind"], value: string): string 
   if (!key.startsWith("str:")) return key;
   const text = key.slice("str:".length);
   const bare = text.startsWith(":") ? text.slice(1) : text;
-  if (IDENTIFIER_STRING.test(bare)) return `str:${snakeToCamel(bare)}`;
+  if (IDENTIFIER_STRING.test(bare)) return `str:${snakeToCamel(bare, conventions)}`;
   const path = text.replace(RUBY_FILE_EXTENSION, (ext) => RUBY_FILE_EXTENSIONS[ext]);
   return `str:${FILE_PATH.test(path) ? path.replaceAll("_", "-") : path}`;
 }
@@ -337,13 +343,13 @@ function unescapeDescriptorText(text: string): string {
  *  significant — a Ruby hash literal and a TS object literal carry the same
  *  kwargs whatever order they are written in — so the pairs are sorted. A pair
  *  with no `=` is the `**splat` marker, which has no comparable arity. */
-function normalizeKwargs(descriptor: string): string | ArgFailure {
+function normalizeKwargs(descriptor: string, conventions: Conventions): string | ArgFailure {
   const body = descriptor.slice("kwargs{".length, -1);
   const pairs: string[] = [];
   for (const pair of splitPairs(body)) {
     const eq = pair.indexOf("=");
     if (eq === -1) return OPAQUE;
-    const value = normalizeArgOrFailure(pair.slice(eq + 1));
+    const value = normalizeArgOrFailure(pair.slice(eq + 1), conventions);
     if (typeof value !== "string") return value;
     pairs.push(`${normalizeRubyKey(pair.slice(0, eq))}=${value}`);
   }
@@ -370,17 +376,17 @@ const UNPARSEABLE_LITERAL: ArgFailure = { failure: "unparseableLiteral" };
  * tell a local read from a zero-arg self-send, the same information loss the
  * weak-call set already works around (extract-ruby-api.rb#inert_receiver?).
  */
-function normalizeArgOrFailure(descriptor: string): string | ArgFailure {
+function normalizeArgOrFailure(descriptor: string, conventions: Conventions): string | ArgFailure {
   if (OPAQUE_DESCRIPTORS.has(descriptor)) return OPAQUE;
   if (descriptor === "nil") return "nil";
-  if (descriptor.startsWith("kwargs{")) return normalizeKwargs(descriptor);
+  if (descriptor.startsWith("kwargs{")) return normalizeKwargs(descriptor, conventions);
   if (descriptor.startsWith("binop:") || descriptor.startsWith("unary")) return OPAQUE;
 
   const sep = descriptor.indexOf(":");
   if (sep === -1) return OPAQUE;
   const kind = descriptor.slice(0, sep);
   const value = descriptor.slice(sep + 1);
-  if (kind === "id" || kind === "call") return `ref:${normalizeRef(value)}`;
+  if (kind === "id" || kind === "call") return `ref:${normalizeRef(value, conventions)}`;
   if (kind === "const") return normalizeConstantSpelling(value) ?? `const:${value}`;
   if (kind === "rstr" || kind === "rsym") {
     const openerEnd = value.indexOf(":");
@@ -389,25 +395,28 @@ function normalizeArgOrFailure(descriptor: string): string | ArgFailure {
       unescapeDescriptorText(value.slice(openerEnd + 1)),
       opener || undefined,
     );
-    return normalizeLiteralArg(kind === "rstr" ? "string" : "symbol", text);
+    return normalizeLiteralArg(kind === "rstr" ? "string" : "symbol", text, conventions);
   }
   const literalKind = LITERAL_KINDS[kind];
   return literalKind === undefined
     ? OPAQUE
-    : normalizeLiteralArg(literalKind, unescapeDescriptorText(value));
+    : normalizeLiteralArg(literalKind, unescapeDescriptorText(value), conventions);
 }
 
-export function normalizeArg(descriptor: string): string | null {
-  const key = normalizeArgOrFailure(descriptor);
+export function normalizeArg(
+  descriptor: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): string | null {
+  const key = normalizeArgOrFailure(descriptor, conventions);
   return typeof key === "string" ? key : null;
 }
 
 /** Normalize a whole argument list, or the failure of its first uncomparable
  *  member — which reason it was is the tally's key (RFC 0095). */
-function normalizeArgsOrFailure(args: string[]): string[] | ArgFailure {
+function normalizeArgsOrFailure(args: string[], conventions: Conventions): string[] | ArgFailure {
   const out: string[] = [];
   for (const arg of args) {
-    const key = normalizeArgOrFailure(arg);
+    const key = normalizeArgOrFailure(arg, conventions);
     if (typeof key !== "string") return key;
     out.push(key);
   }
@@ -415,8 +424,11 @@ function normalizeArgsOrFailure(args: string[]): string[] | ArgFailure {
 }
 
 /** Normalize a whole argument list, or null when any member is opaque. */
-export function normalizeArgs(args: string[]): string[] | null {
-  const keys = normalizeArgsOrFailure(args);
+export function normalizeArgs(
+  args: string[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): string[] | null {
+  const keys = normalizeArgsOrFailure(args, conventions);
   return Array.isArray(keys) ? keys : null;
 }
 
@@ -439,11 +451,11 @@ function hasUncomparableFlag(site: CallSite): boolean {
 /** A mismatch differing only in `ref:` spellings is `naming`; everything else —
  *  a different count, a reordering, a changed literal, a changed kwarg key — is
  *  `shape`. */
-function classify(rubyArgs: string[], tsArgs: string[]): CallArgClass {
+function classify(rubyArgs: string[], tsArgs: string[], conventions: Conventions): CallArgClass {
   if (rubyArgs.length !== tsArgs.length) return "shape";
   for (let i = 0; i < rubyArgs.length; i++) {
-    if (argKeysEqual(rubyArgs[i], tsArgs[i])) continue;
-    if (kwargsDifferByRefOnly(rubyArgs[i], tsArgs[i])) continue;
+    if (argKeysEqual(rubyArgs[i], tsArgs[i], conventions)) continue;
+    if (kwargsDifferByRefOnly(rubyArgs[i], tsArgs[i], conventions)) continue;
     if (!rubyArgs[i].startsWith("ref:") || !tsArgs[i].startsWith("ref:")) return "shape";
   }
   // A list carrying the SAME refs in a different order is the reordering this
@@ -452,14 +464,14 @@ function classify(rubyArgs: string[], tsArgs: string[]): CallArgClass {
   // ref-for-ref as two renames and is the argument-ORDER defect RFC 0095 exists
   // to catch. Only the gated class sees it, so it must not fall through to
   // `naming`.
-  return isPermutation(rubyArgs, tsArgs) ? "shape" : "naming";
+  return isPermutation(rubyArgs, tsArgs, conventions) ? "shape" : "naming";
 }
 
 /** Two `kwargs{…}` descriptors with the same keys whose every differing value
  *  is a `ref:` on both sides: `owner: owner.class` ported as
  *  `owner: this.owner.constructor` (association.rb:250) is the rename its
  *  positional twin would be, not a changed kwarg. */
-function kwargsDifferByRefOnly(rubyKey: string, tsKey: string): boolean {
+function kwargsDifferByRefOnly(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (!rubyKey.startsWith("kwargs{") || !tsKey.startsWith("kwargs{")) return false;
   const ruby = kwargPairs(rubyKey);
   const ts = kwargPairs(tsKey);
@@ -469,22 +481,22 @@ function kwargsDifferByRefOnly(rubyKey: string, tsKey: string): boolean {
   for (const [key, rubyValue] of ruby) {
     const tsValue = ts.get(key);
     if (tsValue === undefined) return false;
-    if (argKeysEqual(rubyValue, tsValue)) continue;
+    if (argKeysEqual(rubyValue, tsValue, conventions)) continue;
     if (!rubyValue.startsWith("ref:") || !tsValue.startsWith("ref:")) return false;
     rubyRefs.push(rubyValue);
     tsRefs.push(tsValue);
   }
-  return !isPermutation(rubyRefs, tsRefs);
+  return !isPermutation(rubyRefs, tsRefs, conventions);
 }
 
 /** Whether the two lists hold the same argument keys in a different order.
  *  Greedy, not a set difference: {@link argKeysEqual} is not transitive (a Ruby
  *  `empty?` matches both `isEmpty` and `empty`), so a key must be consumed by
  *  the partner it matched. */
-function isPermutation(rubyArgs: string[], tsArgs: string[]): boolean {
+function isPermutation(rubyArgs: string[], tsArgs: string[], conventions: Conventions): boolean {
   const remaining = [...tsArgs];
   for (const rubyArg of rubyArgs) {
-    const i = remaining.findIndex((tsArg) => argKeysEqual(rubyArg, tsArg));
+    const i = remaining.findIndex((tsArg) => argKeysEqual(rubyArg, tsArg, conventions));
     if (i === -1) return false;
     remaining.splice(i, 1);
   }
@@ -536,11 +548,11 @@ function resolveCalleeRefs(args: string[], enclosingRubyName: string | undefined
  *  through the Ruby→TS name conventions, so `eager_load` also matches
  *  `"eagerLoad"`, and a `?`/`!`/`=` name matches each spelling the table
  *  sanctions. */
-function calleeKeys(enclosingRubyName: string): string[] {
-  const names = [enclosingRubyName, ...tsCallNameKeys(enclosingRubyName)];
+function calleeKeys(enclosingRubyName: string, conventions: Conventions): string[] {
+  const names = [enclosingRubyName, ...tsCallNameKeys(enclosingRubyName, conventions)];
   const keys = names.map((name) => `ref:${name}`);
   for (const name of names) {
-    const literal = normalizeLiteralArg("string", name);
+    const literal = normalizeLiteralArg("string", name, conventions);
     if (typeof literal === "string") keys.push(literal);
   }
   return keys;
@@ -705,6 +717,7 @@ function alignReceiverArgs(
   ts: CallSite,
   tsArgs: string[],
   calleeSigs: ParamInfo[][] | undefined,
+  conventions: Conventions,
 ): { rubyArgs: string[]; tsArgs: string[] } {
   const stripped = stripCalleeReceiverArg(
     ruby,
@@ -714,9 +727,11 @@ function alignReceiverArgs(
   );
   const aligned = alignPortedReceiver(ruby, alignBuiltinReceiver(ruby, ts, ruby.args, stripped));
   if (ts.recv === undefined || aligned.rubyArgs.length === ruby.args.length) return aligned;
-  const [rubyRecv] = normalizeArgs(aligned.rubyArgs.slice(0, 1)) ?? [];
-  const [tsFirst] = normalizeArgs(aligned.tsArgs.slice(0, 1)) ?? [];
-  return rubyRecv !== undefined && tsFirst !== undefined && argKeysEqual(rubyRecv, tsFirst)
+  const [rubyRecv] = normalizeArgs(aligned.rubyArgs.slice(0, 1), conventions) ?? [];
+  const [tsFirst] = normalizeArgs(aligned.tsArgs.slice(0, 1), conventions) ?? [];
+  return rubyRecv !== undefined &&
+    tsFirst !== undefined &&
+    argKeysEqual(rubyRecv, tsFirst, conventions)
     ? aligned
     : { rubyArgs: ruby.args, tsArgs: stripped };
 }
@@ -910,18 +925,23 @@ const RUBY_MANIFEST_FILES: Record<string, readonly string[]> = {
 /** Two argument keys naming the same value. Only `ref:` keys and a Ruby gem
  *  manifest ({@link RUBY_MANIFEST_FILES}) have more than one spelling; any other
  *  literal key is already canonical. */
-function argKeysEqual(rubyKey: string, tsKey: string): boolean {
+function argKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (Object.hasOwn(RUBY_MANIFEST_FILES, rubyKey) && RUBY_MANIFEST_FILES[rubyKey].includes(tsKey)) {
     return true;
   }
   if (rubyKey.startsWith(CALLEE_PREFIX)) {
-    return calleeKeys(rubyKey.slice(CALLEE_PREFIX.length)).includes(tsKey);
+    return calleeKeys(rubyKey.slice(CALLEE_PREFIX.length), conventions).includes(tsKey);
   }
-  if (rubyKey.startsWith("ref:") && tsKey.startsWith("ref:")) return refKeysEqual(rubyKey, tsKey);
+  if (rubyKey.startsWith("ref:") && tsKey.startsWith("ref:"))
+    return refKeysEqual(rubyKey, tsKey, conventions);
   if (rubyKey.startsWith("kwargs{") && tsKey.startsWith("kwargs{")) {
-    return kwargsKeysEqual(rubyKey, tsKey);
+    return kwargsKeysEqual(rubyKey, tsKey, conventions);
   }
-  return rubyKey === tsKey || keptSymbolColon(rubyKey, tsKey) || markedMethodName(rubyKey, tsKey);
+  return (
+    rubyKey === tsKey ||
+    keptSymbolColon(rubyKey, tsKey) ||
+    markedMethodName(rubyKey, tsKey, conventions)
+  );
 }
 
 /**
@@ -929,11 +949,13 @@ function argKeysEqual(rubyKey: string, tsKey: string): boolean {
  * method: `to_enum(:transform_keys!)` (strong_parameters.rb:911) is
  * `toEnum(this, "transformKeysBang")`, by the table {@link refKeysEqual} asks.
  */
-function markedMethodName(rubyKey: string, tsKey: string): boolean {
+function markedMethodName(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (!rubyKey.startsWith("str:") || !tsKey.startsWith("str:")) return false;
   const rubyName = rubyKey.slice("str:".length);
   if (!/^[a-z_][a-z0-9_]*[?!=]$/.test(rubyName)) return false;
-  return (rubyMethodToTsIgnoringSkip(rubyName) ?? []).includes(tsKey.slice("str:".length));
+  return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(
+    tsKey.slice("str:".length),
+  );
 }
 
 /**
@@ -945,13 +967,13 @@ function markedMethodName(rubyKey: string, tsKey: string): boolean {
  * {@link argKeysEqual} rather than by the raw string equality that would class
  * a nested-only difference as a `shape` row.
  */
-function kwargsKeysEqual(rubyKey: string, tsKey: string): boolean {
+function kwargsKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   const ruby = kwargPairs(rubyKey);
   const ts = kwargPairs(tsKey);
   if (ruby.size !== ts.size) return false;
   for (const [key, rubyValue] of ruby) {
     const tsValue = ts.get(key);
-    if (tsValue === undefined || !argKeysEqual(rubyValue, tsValue)) return false;
+    if (tsValue === undefined || !argKeysEqual(rubyValue, tsValue, conventions)) return false;
   }
   return true;
 }
@@ -1053,9 +1075,10 @@ function withRegexpFlagKeys(ruby: CallSite, args: string[]): string[] {
   return flag === undefined ? args : [args[0], flag, ...args.slice(2)];
 }
 
-function argsEqual(rubyArgs: string[], tsArgs: string[]): boolean {
+function argsEqual(rubyArgs: string[], tsArgs: string[], conventions: Conventions): boolean {
   return (
-    rubyArgs.length === tsArgs.length && rubyArgs.every((arg, i) => argKeysEqual(arg, tsArgs[i]))
+    rubyArgs.length === tsArgs.length &&
+    rubyArgs.every((arg, i) => argKeysEqual(arg, tsArgs[i], conventions))
   );
 }
 
@@ -1063,14 +1086,15 @@ function argsEqual(rubyArgs: string[], tsArgs: string[]): boolean {
  *  table {@link refKeysEqual} asks — so a `?` / `!` / `=` name pairs against the
  *  spelling the port actually chose. `new` is `constructor`, exactly as the
  *  call-set gate credits `new Foo()` (extract-ts-api.ts#callSiteName). */
-function tsCallNameKeys(rubyName: string): string[] {
+function tsCallNameKeys(rubyName: string, conventions: Conventions): string[] {
   const quantity = NATIVE_FORM_ANALOGUES.get(rubyName)?.argument;
   if (quantity !== undefined) return [quantity.tsCall];
   if (rubyName === "new") return ["constructor"];
   const keyed = keyedFormName(rubyName);
   const forms = keyed === undefined ? [] : [keyed];
-  if (/[?!=]$/.test(rubyName)) return [...(rubyMethodToTsIgnoringSkip(rubyName) ?? []), ...forms];
-  return [snakeToCamel(rubyName), ...forms];
+  if (/[?!=]$/.test(rubyName))
+    return [...(rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []), ...forms];
+  return [snakeToCamel(rubyName, conventions), ...forms];
 }
 
 function keyedFormName(rubyName: string): string | undefined {
@@ -1078,10 +1102,10 @@ function keyedFormName(rubyName: string): string | undefined {
   return analogue?.key === true ? `${NATIVE_FORM_PREFIX}${analogue.form}` : undefined;
 }
 
-function onSameHash(ruby: CallSite, ts: CallSite): boolean {
+function onSameHash(ruby: CallSite, ts: CallSite, conventions: Conventions): boolean {
   const [, ivar, tail] = ruby.recv?.match(/^(?:id|call):(@*)(\w+)$/) ?? [];
   if (tail === undefined) return false;
-  const name = snakeToCamel(tail);
+  const name = snakeToCamel(tail, conventions);
   return ts.recv === `id:${name}` || (ivar !== "" && ts.recv === `id:_${name}`);
 }
 
@@ -1163,9 +1187,9 @@ function blockAffinity(ruby: CallSite, ts: CallSite): number {
  * that happens to have the same raw count — the wrong one — and the greedy
  * assignment takes it whenever the key matches tie.
  */
-function argSimilarity(ruby: CallSite, ts: CallSite): number {
+function argSimilarity(ruby: CallSite, ts: CallSite, conventions: Conventions): number {
   const forwarded = stripForwardedBlockArg(ruby, ts);
-  const aligned = alignReceiverArgs(ruby, ts, forwarded, undefined);
+  const aligned = alignReceiverArgs(ruby, ts, forwarded, undefined, conventions);
   const sameArity =
     aligned.rubyArgs.length === aligned.tsArgs.length &&
     (!receiverIsFirstArg(ruby, ts) ||
@@ -1174,15 +1198,15 @@ function argSimilarity(ruby: CallSite, ts: CallSite): number {
       forwarded.length === ruby.args.length + 1)
       ? 1
       : 0;
-  const rubyArgs = normalizeArgs(aligned.rubyArgs);
-  const tsArgs = normalizeArgs(aligned.tsArgs);
+  const rubyArgs = normalizeArgs(aligned.rubyArgs, conventions);
+  const tsArgs = normalizeArgs(aligned.tsArgs, conventions);
   if (rubyArgs === null || tsArgs === null) {
     return sameArity * 1_000 + Math.min(aligned.rubyArgs.length, aligned.tsArgs.length);
   }
-  if (argsEqual(rubyArgs, tsArgs)) return 1_000_000;
+  if (argsEqual(rubyArgs, tsArgs, conventions)) return 1_000_000;
   let matches = 0;
   for (let i = 0; i < Math.min(rubyArgs.length, tsArgs.length); i++) {
-    if (argKeysEqual(rubyArgs[i], tsArgs[i])) matches++;
+    if (argKeysEqual(rubyArgs[i], tsArgs[i], conventions)) matches++;
   }
   return sameArity * 1_000 + matches;
 }
@@ -1201,11 +1225,11 @@ function argSimilarity(ruby: CallSite, ts: CallSite): number {
  * whose empty argument list would otherwise agree exactly with `@attributes`.
  * Only a real Ruby `recv` counts: Ruby's argument 1 is never its receiver.
  */
-function receiverAffinity(ruby: CallSite, ts: CallSite): number {
+function receiverAffinity(ruby: CallSite, ts: CallSite, conventions: Conventions): number {
   const rubyRef = ruby.recv?.match(/^id:@?(\w+)$/)?.[1];
   if (rubyRef === undefined) return 0;
   const tsRef = (ts.recv ?? ts.args[0])?.match(/^id:_?(\w+)$/)?.[1];
-  if (tsRef !== snakeToCamel(rubyRef)) return 0;
+  if (tsRef !== snakeToCamel(rubyRef, conventions)) return 0;
   return ts.recv !== undefined ? 2 : 1;
 }
 
@@ -1280,6 +1304,7 @@ function isSelfReaderAgainstLocalSend(ruby: CallSite, ts: CallSite): boolean {
 export function pairCallSites(
   rubySites: readonly CallSite[],
   tsSites: readonly CallSite[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): { ruby: CallSite; ts: CallSite }[] {
   const candidates: {
     rubyIdx: number;
@@ -1289,18 +1314,18 @@ export function pairCallSites(
     receiver: number;
   }[] = [];
   rubySites.forEach((ruby, rubyIdx) => {
-    const keys = new Set(tsCallNameKeys(ruby.name));
+    const keys = new Set(tsCallNameKeys(ruby.name, conventions));
     tsSites.forEach((ts, tsIdx) => {
       if (!keys.has(ts.name)) return;
       if (TS_CALL_HOMONYMS.has(ts.name)) return;
-      if (ts.name.startsWith(NATIVE_FORM_PREFIX) && !onSameHash(ruby, ts)) return;
+      if (ts.name.startsWith(NATIVE_FORM_PREFIX) && !onSameHash(ruby, ts, conventions)) return;
       if (isSelfReaderAgainstLocalSend(ruby, ts)) return;
       candidates.push({
         rubyIdx,
         tsIdx,
-        score: argSimilarity(ruby, ts),
+        score: argSimilarity(ruby, ts, conventions),
         block: blockAffinity(ruby, ts),
-        receiver: receiverAffinity(ruby, ts),
+        receiver: receiverAffinity(ruby, ts, conventions),
       });
     });
   });
@@ -1358,11 +1383,12 @@ export function comparableRubySites(
   rubySites: readonly CallSite[],
   tsSites: readonly CallSite[],
   declaredInComparedFile: (rubyName: string) => boolean,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): CallSite[] {
   const budget = new Map<string, number>();
   for (const ts of tsSites) budget.set(ts.name, (budget.get(ts.name) ?? 0) + 1);
   const consume = (name: string): boolean => {
-    for (const key of tsCallNameKeys(name)) {
+    for (const key of tsCallNameKeys(name, conventions)) {
       const left = budget.get(key) ?? 0;
       if (left > 0) {
         budget.set(key, left - 1);
@@ -1380,7 +1406,7 @@ export function comparableRubySites(
       (!TS_CALL_HOMONYMS.has(ruby.name) &&
         declaredInComparedFile(ruby.name) &&
         consume(ruby.name)) ||
-      hasNativeFormSite(ruby, tsSites),
+      hasNativeFormSite(ruby, tsSites, conventions),
   );
 }
 
@@ -1396,6 +1422,7 @@ export function comparableRubySites(
 export function foldReaderProcCalls(
   rubySites: readonly CallSite[],
   tsSites: readonly CallSite[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): CallSite[] {
   const folded: CallSite[] = [];
   for (const site of rubySites) {
@@ -1408,7 +1435,8 @@ export function foldReaderProcCalls(
       site.recv === `call:${reader.name}` &&
       tsSites.some(
         (ts) =>
-          ts.args.length === site.args.length && tsCallNameKeys(reader.name).includes(ts.name),
+          ts.args.length === site.args.length &&
+          tsCallNameKeys(reader.name, conventions).includes(ts.name),
       )
     ) {
       folded[folded.length - 1] = { ...reader, args: site.args, flags: site.flags };
@@ -1428,9 +1456,16 @@ function isStringNew(ruby: CallSite): boolean {
 
 const STRING_RECEIVER = "const:String";
 
-function hasNativeFormSite(ruby: CallSite, tsSites: readonly CallSite[]): boolean {
+function hasNativeFormSite(
+  ruby: CallSite,
+  tsSites: readonly CallSite[],
+  conventions: Conventions,
+): boolean {
   const keyed = keyedFormName(ruby.name);
-  return keyed !== undefined && tsSites.some((ts) => ts.name === keyed && onSameHash(ruby, ts));
+  return (
+    keyed !== undefined &&
+    tsSites.some((ts) => ts.name === keyed && onSameHash(ruby, ts, conventions))
+  );
 }
 
 interface Quantity {
@@ -1438,7 +1473,7 @@ interface Quantity {
   refs: string[];
 }
 
-function quantityOf(site: CallSite, index: number): Quantity | undefined {
+function quantityOf(site: CallSite, index: number, conventions: Conventions): Quantity | undefined {
   const arg = site.args[index];
   if (arg === undefined) return undefined;
   let factors = [arg];
@@ -1451,7 +1486,8 @@ function quantityOf(site: CallSite, index: number): Quantity | undefined {
   for (const factor of factors) {
     if (factor.startsWith("num:"))
       quantity.coefficient *= Number(factor.slice(4).replace(/_/g, ""));
-    else if (factor.startsWith("id:")) quantity.refs.push(normalizeRef(factor.slice(3)));
+    else if (factor.startsWith("id:"))
+      quantity.refs.push(normalizeRef(factor.slice(3), conventions));
     else return undefined;
   }
   if (!Number.isFinite(quantity.coefficient)) return undefined;
@@ -1514,13 +1550,13 @@ function symbolDiscriminatedKwarg(params: ParamInfo[] | undefined, key: string):
 
 /** A Ruby Symbol descriptor is `sym:<name>`; the port keeps the colon, so the
  *  only faithful TS spelling is the string `":<name>"` — `str::<name>` raw. */
-function colonKeptSymbolMatches(rubyRaw: string, tsRaw: string): boolean {
+function colonKeptSymbolMatches(rubyRaw: string, tsRaw: string, conventions: Conventions): boolean {
   const name = unescapeDescriptorText(rubyRaw.slice("sym:".length));
   if (!tsRaw.startsWith("str:")) return false;
   const text = unescapeDescriptorText(tsRaw.slice("str:".length));
   if (!text.startsWith(":")) return false;
   const bare = text.slice(1);
-  return bare === name || bare === snakeToCamel(name);
+  return bare === name || bare === snakeToCamel(name, conventions);
 }
 
 /**
@@ -1532,6 +1568,7 @@ function symbolSpellingsHold(
   rubyRaw: string[],
   tsRaw: string[],
   calleeRubyParams: ParamInfo[] | undefined,
+  conventions: Conventions,
 ): boolean {
   if (calleeRubyParams === undefined) return true;
   let positional = 0;
@@ -1548,14 +1585,15 @@ function symbolSpellingsHold(
         if (!value.startsWith("sym:")) continue;
         if (!symbolDiscriminatedKwarg(calleeRubyParams, key)) continue;
         const tsValue = kwargValue(tsArg, key);
-        if (tsValue === undefined || !colonKeptSymbolMatches(value, tsValue)) return false;
+        if (tsValue === undefined || !colonKeptSymbolMatches(value, tsValue, conventions))
+          return false;
       }
       continue;
     }
     const index = positional++;
     if (!rubyArg.startsWith("sym:")) continue;
     if (!symbolDiscriminatedAt(calleeRubyParams, index)) continue;
-    if (!colonKeptSymbolMatches(rubyArg, tsArg)) return false;
+    if (!colonKeptSymbolMatches(rubyArg, tsArg, conventions)) return false;
   }
   return true;
 }
@@ -1606,6 +1644,7 @@ export function compareCallArgs(
   enclosingRubyName?: string,
   calleeSigs?: ParamInfo[][],
   calleeRubyParams?: ParamInfo[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): CallArgResult {
   const skipped = (reason: CallArgSkipReason): CallArgResult => ({
     verdict: "skip",
@@ -1628,9 +1667,9 @@ export function compareCallArgs(
 
   const quantity = NATIVE_FORM_ANALOGUES.get(ruby.name)?.argument;
   if (quantity !== undefined) {
-    const rubyQuantity = quantityOf(ruby, quantity.rubyIndex);
+    const rubyQuantity = quantityOf(ruby, quantity.rubyIndex, conventions);
     if (rubyQuantity === undefined) return skipped("opaqueRubyArg");
-    const tsQuantity = quantityOf(ts, quantity.tsIndex);
+    const tsQuantity = quantityOf(ts, quantity.tsIndex, conventions);
     if (tsQuantity === undefined) return skipped("opaqueTsArg");
     const rubyArgs = [
       quantityKey(rubyQuantity, quantity.factor),
@@ -1642,13 +1681,14 @@ export function compareCallArgs(
       : { verdict: "mismatch", class: "shape", rubyArgs, tsArgs };
   }
 
-  const aligned = alignReceiverArgs(ruby, ts, ts.args, calleeSigs);
-  const rubyArgs = normalizeArgsOrFailure(aligned.rubyArgs);
+  const aligned = alignReceiverArgs(ruby, ts, ts.args, calleeSigs, conventions);
+  const rubyArgs = normalizeArgsOrFailure(aligned.rubyArgs, conventions);
   if (!Array.isArray(rubyArgs)) {
     return skipped(rubyArgs.failure === "opaque" ? "opaqueRubyArg" : "unparseableLiteral");
   }
   const normalizedTs = normalizeArgsOrFailure(
     kebabSymbolSpellings(aligned.rubyArgs, aligned.tsArgs),
+    conventions,
   );
   if (!Array.isArray(normalizedTs)) {
     return skipped(normalizedTs.failure === "opaque" ? "opaqueTsArg" : "unparseableLiteral");
@@ -1669,15 +1709,20 @@ export function compareCallArgs(
 
   const compared = withRegexpFlagKeys(ruby, resolveCalleeRefs(rubyArgs, enclosingRubyName));
   const comparedTs = withRegexpFlagKeys(ruby, tsArgs);
-  if (argsEqual(compared, comparedTs)) {
+  if (argsEqual(compared, comparedTs, conventions)) {
     const alignedRuby = aligned.rubyArgs === ruby.args ? aligned.rubyArgs : undefined;
     if (
       alignedRuby === undefined ||
-      symbolSpellingsHold(alignedRuby, aligned.tsArgs, calleeRubyParams)
+      symbolSpellingsHold(alignedRuby, aligned.tsArgs, calleeRubyParams, conventions)
     ) {
       return { verdict: "match", rubyArgs, tsArgs };
     }
     return { verdict: "mismatch", class: "shape", rubyArgs, tsArgs };
   }
-  return { verdict: "mismatch", class: classify(compared, comparedTs), rubyArgs, tsArgs };
+  return {
+    verdict: "mismatch",
+    class: classify(compared, comparedTs, conventions),
+    rubyArgs,
+    tsArgs,
+  };
 }

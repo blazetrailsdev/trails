@@ -6,6 +6,8 @@ import {
   matchParamNamesAgainst,
 } from "../../lib/api-compare/param-names.js";
 import type { ParamInfo } from "@blazetrails/parity/types";
+import { TRAILS_CONVENTIONS, compileConventions } from "@blazetrails/parity/conventions";
+import parityConfig from "../../../../parity.config.js";
 
 const req = (name: string, type?: string): ParamInfo => ({ name, kind: "required", type });
 const opt = (name: string): ParamInfo => ({ name, kind: "optional", default: "…" });
@@ -228,5 +230,23 @@ describe("isNestedConstructorHomonym", () => {
 
   it("keeps a TS class the Ruby file never names", () => {
     expect(isNestedConstructorHomonym("Base", declared, defineInitialize)).toBe(false);
+  });
+});
+
+describe("compareParamNames under a loaded config", () => {
+  it("reads the config's own tokenRenames row", () => {
+    const foreign = compileConventions({
+      ...parityConfig,
+      conventions: {
+        ...parityConfig.conventions,
+        tokenRenames: { ...parityConfig.conventions.tokenRenames, widget: "gadget" },
+      },
+    });
+    const ruby = [req("widget_name")];
+    const ts = [req("gadgetName")];
+    expect(compareParamNames(ruby, ts, TRAILS_CONVENTIONS)).toEqual([
+      { position: 0, ruby: "widgetName", ts: "gadgetName" },
+    ]);
+    expect(compareParamNames(ruby, ts, foreign)).toEqual([]);
   });
 });

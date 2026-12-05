@@ -19,6 +19,8 @@ import {
   JS_RESERVED_WORDS,
   rubyMethodToTsIgnoringSkip,
   snakeToCamel,
+  type Conventions,
+  TRAILS_CONVENTIONS,
 } from "@blazetrails/parity/conventions";
 import { RUBY_COMPAT_EXPORTS } from "../ruby-compat.js";
 import { IDENTIFIER_STRING, RECEIVER_DROPPING_CONVERSIONS } from "./call-args.js";
@@ -269,8 +271,8 @@ export const RUBY_COMPAT_CHAIN_EXPORTS: Record<string, string> = {
  * the TS identifier through {@link snakeToCamel} too, whose token renames turn
  * an `rb` prefix into `js` (`rbObjClassname` records as `jsObjClassname`).
  */
-function recordedExport(tsExport: string): string {
-  return snakeToCamel(tsExport);
+function recordedExport(tsExport: string, conventions: Conventions): string {
+  return snakeToCamel(tsExport, conventions);
 }
 
 /** The bare identifier behind a recorded `ref:` argument, or undefined. */
@@ -279,7 +281,7 @@ export function refName(arg: string): string | undefined {
 }
 
 /** Split a `kwargs{…}` body into its top-level `key=value` entries. */
-function kwargEntries(descriptor: string): Map<string, string> {
+function kwargEntries(descriptor: string, conventions: Conventions): Map<string, string> {
   const entries = new Map<string, string>();
   const body = descriptor.slice("kwargs{".length, -1);
   let depth = 0;
@@ -291,7 +293,7 @@ function kwargEntries(descriptor: string): Map<string, string> {
     else if (i === body.length || (c === "," && depth === 0)) {
       const pair = body.slice(start, i);
       const eq = pair.indexOf("=");
-      if (eq !== -1) entries.set(snakeToCamel(pair.slice(0, eq)), pair.slice(eq + 1));
+      if (eq !== -1) entries.set(snakeToCamel(pair.slice(0, eq), conventions), pair.slice(eq + 1));
       start = i + 1;
     }
   }
@@ -308,15 +310,19 @@ function kwargEntries(descriptor: string): Map<string, string> {
  * riding a row some OTHER argument opened (sqlite3_adapter.rb:128-129,
  * `@config.merge(database: @config[:database].to_s, …)`).
  */
-export function differingRefPairs(rubyArgs: string[], tsArgs: string[]): [string, string][] {
+export function differingRefPairs(
+  rubyArgs: string[],
+  tsArgs: string[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): [string, string][] {
   const pairs: [string, string][] = [];
   for (let i = 0; i < Math.max(rubyArgs.length, tsArgs.length); i++) {
     const rubyArg = rubyArgs[i] ?? "";
     const tsArg = tsArgs[i] ?? "";
     if (rubyArg.startsWith("kwargs{") && tsArg.startsWith("kwargs{")) {
-      const ts = kwargEntries(tsArg);
-      for (const [key, rubyValue] of kwargEntries(rubyArg)) {
-        pairs.push(...differingRefPairs([rubyValue], [ts.get(key) ?? ""]));
+      const ts = kwargEntries(tsArg, conventions);
+      for (const [key, rubyValue] of kwargEntries(rubyArg, conventions)) {
+        pairs.push(...differingRefPairs([rubyValue], [ts.get(key) ?? ""], conventions));
       }
       continue;
     }
@@ -337,9 +343,13 @@ export function differingRefPairs(rubyArgs: string[], tsArgs: string[]): [string
  * the file it is assigned into, not the one it is defined in (relation.ts calls
  * timestamp.ts' `touchAttributesWithTime`).
  */
-function isThisTypedFunction(rubyRef: string, thisTypedFunctions?: ReadonlySet<string>): boolean {
+function isThisTypedFunction(
+  rubyRef: string,
+  thisTypedFunctions?: ReadonlySet<string>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): boolean {
   if (thisTypedFunctions === undefined) return false;
-  const camel = snakeToCamel(rubyRef);
+  const camel = snakeToCamel(rubyRef, conventions);
   return thisTypedFunctions.has(camel) || thisTypedFunctions.has(camel.replace(/^_/, ""));
 }
 
@@ -381,6 +391,7 @@ export function classifyPair(
   rubyRef: string,
   tsRef: string,
   thisTypedFunctions?: ReadonlySet<string>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): NamingClass {
   if (rubyRef === "self" || rubyRef === "this") return "module-mixin-receiver";
   if (JS_RESERVED_WORDS.has(rubyRef)) return "js-reserved-word";
@@ -390,13 +401,13 @@ export function classifyPair(
     : NO_JS_EQUIVALENT_BY_CAMEL.get(rubyRef);
   if (noJsEquivalent?.includes(tsRef)) return "no-js-equivalent";
   const rubyCompatExport = RUBY_COMPAT_EXPORT_BY_REF.get(rubyRef);
-  if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport) === tsRef) {
+  if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport, conventions) === tsRef) {
     return "no-js-equivalent";
   }
   const chainExport = Object.hasOwn(RUBY_COMPAT_CHAIN_EXPORTS, rubyRef)
     ? RUBY_COMPAT_CHAIN_EXPORTS[rubyRef]
     : undefined;
-  if (chainExport !== undefined && recordedExport(chainExport) === tsRef) {
+  if (chainExport !== undefined && recordedExport(chainExport, conventions) === tsRef) {
     return "no-js-equivalent";
   }
   if ((rubyRef === "b" && tsRef === "path") || (rubyRef === "part" && tsRef === "from")) {
@@ -405,18 +416,22 @@ export function classifyPair(
   if (tsRef === "toS" || tsRef === "toString" || rubyRef === "toS" || rubyRef === "to_s") {
     return "implicit-to-s";
   }
-  if (!rubyRef.startsWith("@") && tsRef === `_${snakeToCamel(rubyRef)}`) return "ivar-underscore";
-  if (IVAR_METHOD_COLLISION_RUBY_REFS.has(rubyRef) && tsRef === `__${snakeToCamel(rubyRef)}`) {
+  if (!rubyRef.startsWith("@") && tsRef === `_${snakeToCamel(rubyRef, conventions)}`)
+    return "ivar-underscore";
+  if (
+    IVAR_METHOD_COLLISION_RUBY_REFS.has(rubyRef) &&
+    tsRef === `__${snakeToCamel(rubyRef, conventions)}`
+  ) {
     return "ivar-method-collision";
   }
-  if (tsRef === "call" && isThisTypedFunction(rubyRef, thisTypedFunctions)) {
+  if (tsRef === "call" && isThisTypedFunction(rubyRef, thisTypedFunctions, conventions)) {
     return "module-mixin-call";
   }
   if (tsRef === "block" && BLOCK_IDIOM_RUBY_REFS.has(rubyRef)) return "block-idiom";
   const ivar = rubyRef.startsWith("@");
   const bare = ivar ? rubyRef.slice(1) : rubyRef;
-  const converted = rubyMethodToTsIgnoringSkip(bare);
-  const camel = snakeToCamel(bare.replace(/[?!]$/, ""));
+  const converted = rubyMethodToTsIgnoringSkip(bare, undefined, conventions);
+  const camel = snakeToCamel(bare.replace(/[?!]$/, ""), conventions);
   const allowed = new Set([
     ...(Array.isArray(converted) ? converted : [converted]),
     camel,
@@ -434,10 +449,11 @@ export function classifyRow(
   rubyArgs: string[],
   tsArgs: string[],
   thisTypedFunctions?: ReadonlySet<string>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): NamingClass {
   const seen: NamingClass[] = [];
-  for (const [r, t] of differingRefPairs(rubyArgs, tsArgs)) {
-    seen.push(classifyPair(r, t, thisTypedFunctions));
+  for (const [r, t] of differingRefPairs(rubyArgs, tsArgs, conventions)) {
+    seen.push(classifyPair(r, t, thisTypedFunctions, conventions));
   }
   if (seen.length === 0) return "burndown";
   const permanent = new Set(NAMING_CLASSES.filter((c) => c.permanent).map((c) => c.name));
