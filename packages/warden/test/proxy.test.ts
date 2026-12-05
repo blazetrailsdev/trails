@@ -1,12 +1,10 @@
 import { Pool } from "@blazetrails/rack-session";
-import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
+import { Hash, block, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Builder, Request, Response } from "@blazetrails/rack";
-import { block } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Manager, SessionSerializer, Strategies, type Config, type Proxy } from "../lib/index.js";
 import { Warden } from "../lib/namespaces.js";
 import { testModeBang } from "../lib/warden.js";
@@ -411,7 +409,9 @@ describe("Warden::Proxy", () => {
 
     it("should not run the callbacks when :run_callbacks is false", async () => {
       const app = (env: Env) => {
-        const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+        const spy = vi
+          .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+          .mockImplementation(() => undefined);
         (env["warden"] as Proxy).authenticate({ runCallbacks: false, scope: "pass" });
         expect(spy).not.toHaveBeenCalled();
         return validResponse();
@@ -421,7 +421,9 @@ describe("Warden::Proxy", () => {
 
     it("should run the callbacks when :run_callbacks is true", async () => {
       const app = (env: Env) => {
-        const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+        const spy = vi
+          .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+          .mockImplementation(() => undefined);
         (env["warden"] as Proxy).authenticate("pass");
         expect(spy).toHaveBeenCalled();
         return validResponse();
@@ -431,7 +433,9 @@ describe("Warden::Proxy", () => {
 
     it("should run the callbacks by default", async () => {
       const app = (env: Env) => {
-        const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+        const spy = vi
+          .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+          .mockImplementation(() => undefined);
         (env["warden"] as Proxy).authenticate("pass");
         expect(spy).toHaveBeenCalled();
         return validResponse();
@@ -522,7 +526,7 @@ describe("Warden::Proxy", () => {
     });
 
     it("should cache unfound user", async () => {
-      const spy = vi.spyOn(SessionSerializer.prototype, "fetch");
+      const spy = vi.spyOn(SessionSerializer.prototype, "fetch").mockReturnValue(null);
       const app = (env: Env) => {
         expect((env["warden"] as Proxy).user()).toBeNull();
         expect((env["warden"] as Proxy).user()).toBeNull();
@@ -571,7 +575,9 @@ describe("Warden::Proxy", () => {
       describe("run callback option", () => {
         it("should not call run_callbacks when we pass a :run_callback => false", async () => {
           const app = (env: Env) => {
-            const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+            const spy = vi
+              .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+              .mockImplementation(() => undefined);
             (env["warden"] as Proxy).user({ runCallbacks: false });
             expect(spy).not.toHaveBeenCalled();
             return validResponse();
@@ -581,7 +587,9 @@ describe("Warden::Proxy", () => {
 
         it("should call run_callbacks when we pass a :run_callback => true", async () => {
           const app = (env: Env) => {
-            const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+            const spy = vi
+              .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+              .mockImplementation(() => undefined);
             (env["warden"] as Proxy).user({ runCallbacks: true });
             expect(spy).toHaveBeenCalled();
             return validResponse();
@@ -591,7 +599,9 @@ describe("Warden::Proxy", () => {
 
         it("should call run_callbacks by default", async () => {
           const app = (env: Env) => {
-            const spy = vi.spyOn((env["warden"] as Proxy).manager, "_runCallbacks");
+            const spy = vi
+              .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
+              .mockImplementation(() => undefined);
             (env["warden"] as Proxy).user();
             expect(spy).toHaveBeenCalled();
             return validResponse();
