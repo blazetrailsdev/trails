@@ -15,6 +15,6 @@
     { "path": "../tsc-core" },
     { "path": "../zeitwerk" },
     { "path": "../actionview" },
-    { "path": "../jbuilder" }
+    { "path": "../jbuilder/tsconfig.key-formatter.json" }
   ]
 }
