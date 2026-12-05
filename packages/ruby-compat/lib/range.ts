@@ -406,6 +406,7 @@ export class Range<T = unknown> {
  * `range_init` (`vendor/ruby/v3.3.11/range.c:47-64`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: boolean): void {
   if ((!Number.isInteger(beg) || !Number.isInteger(end)) && beg != null && end != null) {
@@ -424,6 +425,7 @@ export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: 
  * `range_modify` (`vendor/ruby/v3.3.11/range.c:76-83`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rangeModify(range: Range): void {
   if (Object.isFrozen(range)) {
@@ -440,6 +442,7 @@ export function rangeModify(range: Range): void {
  * `range_dumper` (`vendor/ruby/v3.3.11/range.c:2179-2188`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rangeDumper(range: Range): RObject {
   const v = new RObject();
@@ -454,6 +457,7 @@ export function rangeDumper(range: Range): RObject {
  * `range_loader` (`vendor/ruby/v3.3.11/range.c:2190-2206`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rangeLoader(range: Range, obj: RObject): Range {
   if (!(obj instanceof RObject) || obj.constructor !== RObject) {

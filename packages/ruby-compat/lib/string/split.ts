@@ -9,6 +9,7 @@ import { rbRegexp } from "./support.js";
  * field count, a negative one keeps everything.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function stringSplit(
   string: string,

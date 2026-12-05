@@ -457,6 +457,7 @@ export const SWAPCASE_SPECIALS: ReadonlyMap<number, readonly number[]> = new Map
  * of a ctype's [first, last] pairs.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function onigIsInCodeRange(data: readonly number[], code: number): boolean {
   const n = data.length / 2;

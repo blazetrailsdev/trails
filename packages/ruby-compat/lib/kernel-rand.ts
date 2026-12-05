@@ -223,6 +223,7 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
  * every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kernelRand(max?: number | bigint | null): number | bigint {
   const mt = randMtStart(defaultRand);
@@ -241,6 +242,7 @@ export function kernelRand(max?: number | bigint | null): number | bigint {
  * generator and answers the previous seed.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function kernelSrand(number?: number | bigint): bigint {
   randMtStart(defaultRand);

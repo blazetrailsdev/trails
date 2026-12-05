@@ -377,6 +377,7 @@ Rational.compatible = compatible;
  * `vendor/ruby/v3.3.11/rational.c:1831` `nurat_dumper`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function nuratDumper(self: Rational): Rational {
   return self;
@@ -387,6 +388,7 @@ export function nuratDumper(self: Rational): Rational {
  * leaves the pair canonical and not reduced, and so does this.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function nuratLoader(self: Rational, a: object): Rational {
   let num: unknown = rbObjIvarGet(a, "@numerator");
@@ -419,7 +421,9 @@ export function nuratLoader(self: Rational, a: object): Rational {
  * (`vendor/ruby/v3.3.11/rational.c:2591,2647`), and `nil` raises TypeError (`:2564-2567`).
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Rational()`, which Rails
- * calls and does not define. */
+ * calls and does not define.
+ * @nativeForm none
+ */
 export function rational(
   numv: number | bigint | string | Rational | { toR(): Rational },
   denv: number | bigint | string = 1,

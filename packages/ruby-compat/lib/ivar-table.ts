@@ -16,6 +16,7 @@ export const hiddenIvars = new WeakMap<object, Map<string, unknown>>();
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function hiddenIvarSet(obj: object, id: string, val: unknown): unknown {
   let ivars = hiddenIvars.get(obj);
@@ -30,6 +31,7 @@ export function hiddenIvarSet(obj: object, id: string, val: unknown): unknown {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function hiddenIvarGet(obj: object, id: string): unknown {
   const ivars = hiddenIvars.get(obj);
@@ -42,6 +44,7 @@ export function hiddenIvarGet(obj: object, id: string): unknown {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function hiddenIvarsCopy(dest: object, obj: object): void {
   const ivars = hiddenIvars.get(obj);

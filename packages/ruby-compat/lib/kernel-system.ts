@@ -25,6 +25,7 @@ import { RuntimeError } from "./runtime-error.js";
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#system`
  * (`vendor/ruby/v3.3.11/process.c:4841`).
+ * @nativeForm none
  */
 export async function rbFSystem(
   ...argv: (
@@ -95,6 +96,7 @@ function rbSyserrFailStr(e: unknown, mesg: string): never {
  * the current `$stderr`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export async function rbFBackquote(str: string): Promise<string> {
   const adapter = getChildProcess();

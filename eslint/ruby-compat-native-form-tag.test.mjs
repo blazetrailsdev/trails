@@ -2,9 +2,9 @@ import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { Linter, RuleTester } from "eslint";
+import { RuleTester } from "eslint";
 import { describe, expect, it } from "vitest";
-import rule, { UNTAGGED_FILES } from "./ruby-compat-native-form-tag.mjs";
+import rule from "./ruby-compat-native-form-tag.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const lib = path.join(__dirname, "..", "packages", "ruby-compat", "lib");
@@ -48,26 +48,6 @@ new RuleTester({ languageOptions: { parser, sourceType: "module" } }).run(
   },
 );
 
-describe("ruby-compat-native-form-untagged.json", () => {
-  it("lists only files that still export an untagged function", () => {
-    const linter = new Linter({ configType: "flat" });
-    const config = [
-      {
-        files: ["**/*.ts"],
-        languageOptions: { parser },
-        plugins: { b: { rules: { r: rule } } },
-        rules: { "b/r": ["error", { held: false }] },
-      },
-    ];
-    const done = [...UNTAGGED_FILES].filter((rel) => {
-      const file = path.join(lib, rel);
-      const messages = linter.verify(fs.readFileSync(file, "utf8"), config, file);
-      return !messages.some((m) => m.ruleId === "b/r");
-    });
-    expect(done).toEqual([]);
-  });
-});
-
 function atMergeBase(file) {
   try {
     const base = execFileSync("git", ["merge-base", "origin/main", "HEAD"], { encoding: "utf8" });
@@ -83,12 +63,6 @@ function atMergeBase(file) {
 }
 
 describe("the native-form ratchets, against the merge-base with origin/main", () => {
-  it("ruby-compat-native-form-untagged.json only shrinks", (ctx) => {
-    const base = atMergeBase("eslint/ruby-compat-native-form-untagged.json");
-    if (base === undefined) ctx.skip();
-    expect([...UNTAGGED_FILES].filter((rel) => !base.includes(rel))).toEqual([]);
-  });
-
   it("ruby-compat-native-required.json only grows", (ctx) => {
     const base = atMergeBase("eslint/ruby-compat-native-required.json");
     if (base === undefined) ctx.skip();

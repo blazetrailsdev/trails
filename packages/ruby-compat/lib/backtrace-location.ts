@@ -84,6 +84,7 @@ const setBacktraces = new WeakMap<Error, string[] | null>();
  * to the receiver's own `backtraceLocations` override, as a Ruby call would.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excBacktraceLocations(exc: Error): Location[] | null {
   const override = (exc as Error & { backtraceLocations?: () => Location[] | null })
@@ -103,6 +104,7 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
  * the receiver's own `backtrace` override, as a Ruby call would.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excBacktrace(exc: Error): string[] | null {
   const override = (exc as Error & { backtrace?: () => string[] | null }).backtrace;
@@ -142,6 +144,7 @@ function rbCheckBacktrace(bt: unknown): string[] | null {
  * exception's own, under the header line V8 keeps the message in.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function excSetBacktrace(exc: Error, bt: string | string[] | null): string[] | null {
   const checked = rbCheckBacktrace(bt);
@@ -159,6 +162,7 @@ export function excSetBacktrace(exc: Error, bt: string | string[] | null): strin
  * frames above the method calling it, each as `Exception#backtrace` spells it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbFCaller(): string[] {
   const exc = new Error();

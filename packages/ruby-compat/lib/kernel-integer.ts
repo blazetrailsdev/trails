@@ -30,6 +30,7 @@ const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#Integer`
  * (`vendor/ruby/v3.3.11/object.c:3355`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
+ * @nativeForm none
  */
 export function kernelInteger(val: number, base?: unknown): number;
 /** `Kernel#Integer` with `exception: false` (`vendor/ruby/v3.3.11/object.c:3355`).
@@ -84,6 +85,7 @@ export function kernelInteger(
  * `NUM2INT` — `rb_num2int` (`vendor/ruby/v3.3.11/numeric.c:3241`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbNum2Int(val: unknown): number {
   if (typeof val === "number") {
@@ -140,6 +142,7 @@ function rbCheckStringType(val: unknown): string | null {
  * through to the `to_str` and `to_i` arms rather than being accepted.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbCheckToInt(val: unknown): number | bigint | null {
   if (rbIntegerTypeP(val)) return val;

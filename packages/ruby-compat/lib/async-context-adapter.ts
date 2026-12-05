@@ -81,7 +81,10 @@ const registry = new Map<string, AsyncContextAdapter>([["fallback", createFallba
 let currentAdapterName: string | null = null;
 let resolved: AsyncContextAdapter | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @noRailsEquivalent PERMANENT
+ * @nativeForm none
+ */
 export function registerAsyncContextAdapter(name: string, adapter: AsyncContextAdapter): void {
   registry.set(name, adapter);
   if (name === currentAdapterName) resolved = null;
@@ -155,7 +158,10 @@ function resolve(): AsyncContextAdapter {
   return resolved;
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @noRailsEquivalent PERMANENT
+ * @nativeForm none
+ */
 export function getAsyncContext(): AsyncContextAdapter {
   return resolve();
 }

@@ -24,6 +24,7 @@ function chompNewline(str: string, p: number, e: number): number {
  * empty `rs`, whole for a nil one; `chomp: true` drops each separator.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEnumerateLines(str: string, argv: unknown[]): string[] {
   let args = argv;
@@ -104,6 +105,7 @@ function* enumerate<T>(items: Iterable<T>): Generator<T> {
  * external iterator.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function eachOrEnumerator<T>(
   self: StringReceiver,
@@ -119,6 +121,7 @@ export function eachOrEnumerator<T>(
  * `String#each_line` (`vendor/ruby/v3.3.11/string.c:9186` `rb_str_each_line`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEachLine(self: StringReceiver, ...argv: unknown[]): unknown {
   const [args, block] = blockArg(argv);
@@ -130,6 +133,7 @@ export function rbStrEachLine(self: StringReceiver, ...argv: unknown[]): unknown
  * `Intl.Segmenter`'s extended grapheme clusters.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function graphemeClusters(str: string): string[] {
   return Array.from(new Intl.Segmenter().segment(str), (s) => s.segment);
@@ -139,6 +143,7 @@ export function graphemeClusters(str: string): string[] {
  * `String#codepoints` (`vendor/ruby/v3.3.11/string.c:9382` `rb_str_codepoints`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function codepoints(str: string): number[] {
   return Array.from(str, (c) => c.codePointAt(0)!);
@@ -148,6 +153,7 @@ export function codepoints(str: string): number[] {
  * `String#lines` (`vendor/ruby/v3.3.11/string.c:9202` `rb_str_lines`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrLines(self: StringReceiver, ...argv: unknown[]): unknown {
   const [args, block] = blockArg(argv);
@@ -161,6 +167,7 @@ export function rbStrLines(self: StringReceiver, ...argv: unknown[]): unknown {
  * `String#chars` (`vendor/ruby/v3.3.11/string.c:9322` `rb_str_chars`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrChars(self: StringReceiver, ...argv: unknown[]): unknown {
   return listing(self, argv, [...self.string]);
@@ -170,6 +177,7 @@ export function rbStrChars(self: StringReceiver, ...argv: unknown[]): unknown {
  * `String#each_char` (`vendor/ruby/v3.3.11/string.c:9307` `rb_str_each_char`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEachChar(self: StringReceiver, ...argv: unknown[]): unknown {
   return each(self, argv, [...self.string]);
@@ -179,6 +187,7 @@ export function rbStrEachChar(self: StringReceiver, ...argv: unknown[]): unknown
  * `String#bytes` (`vendor/ruby/v3.3.11/string.c:9253` `rb_str_bytes`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrBytes(self: StringReceiver, ...argv: unknown[]): unknown {
   return listing(self, argv, bytes(self.string));
@@ -188,6 +197,7 @@ export function rbStrBytes(self: StringReceiver, ...argv: unknown[]): unknown {
  * `String#each_byte` (`vendor/ruby/v3.3.11/string.c:9238` `rb_str_each_byte`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEachByte(self: StringReceiver, ...argv: unknown[]): unknown {
   return each(self, argv, bytes(self.string));
@@ -197,6 +207,7 @@ export function rbStrEachByte(self: StringReceiver, ...argv: unknown[]): unknown
  * `String#codepoints` (`vendor/ruby/v3.3.11/string.c:9382` `rb_str_codepoints`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrCodepoints(self: StringReceiver, ...argv: unknown[]): unknown {
   return listing(self, argv, codepoints(self.string));
@@ -206,6 +217,7 @@ export function rbStrCodepoints(self: StringReceiver, ...argv: unknown[]): unkno
  * `String#each_codepoint` (`vendor/ruby/v3.3.11/string.c:9367` `rb_str_each_codepoint`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEachCodepoint(self: StringReceiver, ...argv: unknown[]): unknown {
   return each(self, argv, codepoints(self.string));
@@ -215,6 +227,7 @@ export function rbStrEachCodepoint(self: StringReceiver, ...argv: unknown[]): un
  * `String#grapheme_clusters` (`vendor/ruby/v3.3.11/string.c:9552` `rb_str_grapheme_clusters`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrGraphemeClusters(self: StringReceiver, ...argv: unknown[]): unknown {
   return listing(self, argv, graphemeClusters(self.string));
@@ -224,6 +237,7 @@ export function rbStrGraphemeClusters(self: StringReceiver, ...argv: unknown[]):
  * `String#each_grapheme_cluster` (`vendor/ruby/v3.3.11/string.c:9537` `rb_str_each_grapheme_cluster`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrEachGraphemeCluster(self: StringReceiver, ...argv: unknown[]): unknown {
   return each(self, argv, graphemeClusters(self.string));
@@ -249,6 +263,7 @@ function each<T>(self: StringReceiver, argv: unknown[], items: T[]): string | Ge
  * else by `succ`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function* rbStrUptoEach(beg: string, endArg: unknown, excl: boolean): Generator<string> {
   const end = stringValue(endArg);
@@ -296,6 +311,7 @@ export function* rbStrUptoEach(beg: string, endArg: unknown, excl: boolean): Gen
  * `String#upto` (`vendor/ruby/v3.3.11/string.c:5032` `rb_str_upto`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrUpto(self: StringReceiver, ...argv: unknown[]): unknown {
   const [args, block] = blockArg(argv);

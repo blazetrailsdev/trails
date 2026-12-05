@@ -10,6 +10,7 @@ let verboseGlobal: unknown = false;
  * interpreter global, and `Rack::Session::Abstract::Persisted#commit_session`
  * guards its deferred-cookie notice on it
  * (`rack-session/lib/rack/session/abstract/id.rb:399`).
+ * @nativeForm none
  */
 export function verbose(): unknown {
   return verboseGlobal;
@@ -22,6 +23,7 @@ export function verbose(): unknown {
  *
  * @noRailsEquivalent PERMANENT — the writer half of {@link verbose}; a TS
  * `set` accessor cannot be a module-level binding.
+ * @nativeForm none
  */
 export function setVerbose(value: unknown): void {
   verboseGlobal = value != null && value !== false ? true : value;
@@ -35,6 +37,7 @@ export function setVerbose(value: unknown): void {
  * @noRailsEquivalent PERMANENT — Ruby core, not Rails: `$DEBUG` is an
  * interpreter global, and `Tempfile::Remover#call` guards its trace on it
  * (`vendor/ruby/v3.3.11/lib/tempfile.rb:315`).
+ * @nativeForm none
  */
 export function debug(): unknown {
   return debugGlobal;
@@ -46,6 +49,7 @@ export function debug(): unknown {
  *
  * @noRailsEquivalent PERMANENT — the writer half of {@link debug}; a TS
  * `set` accessor cannot be a module-level binding.
+ * @nativeForm none
  */
 export function setDebug(value: unknown): void {
   debugGlobal = value;

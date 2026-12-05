@@ -682,6 +682,7 @@ export interface TmpnameOptions {
  *
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Dir::Tmpname.create`
  * (`vendor/ruby/v3.3.11/lib/tmpdir.rb:140`).
+ * @nativeForm none
  */
 export function createTmpname(
   basename: TempfileBasename,

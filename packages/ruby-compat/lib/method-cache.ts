@@ -13,6 +13,7 @@ export let methodCacheSerial = 0;
  * `rb_clear_method_cache` (`vendor/ruby/v3.3.11/vm_method.c:295`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbClearMethodCache(): void {
   methodCacheSerial++;
@@ -53,6 +54,7 @@ const displacedSlots = new WeakMap<(...args: never[]) => unknown, symbol>();
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function displacedSlotFor(
   method: (...args: never[]) => unknown,
@@ -86,6 +88,7 @@ export const _superSlot = Symbol("superSlot");
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function superSlotFor(
   method: (...args: never[]) => unknown,
@@ -109,6 +112,7 @@ export function superSlotFor(
  * `name` and `name=` are two methods.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbSeatSuper(
   target: object,
@@ -164,6 +168,7 @@ let includeSerial = 0;
  * includer's own (`rb_include_module`, `vendor/ruby/v3.3.11/class.c:1179`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
   const halves = [own.value, own.get, own.set].filter((fn) => typeof fn === "function");
@@ -177,6 +182,7 @@ export function isWriteThroughCopy(own: PropertyDescriptor): boolean {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function _writeThroughOwner(own: PropertyDescriptor): object | undefined {
   if (!isWriteThroughCopy(own)) return undefined;
@@ -200,6 +206,7 @@ export const _prependedMethods = new WeakMap<object, Set<unknown>>();
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function _recordReopenableIncluder(mod: object, proto: object, isPrepend = false): void {
   if (!Object.hasOwn(mod, reopenable)) return;
@@ -222,6 +229,7 @@ export function _recordReopenableIncluder(mod: object, proto: object, isPrepend 
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function _isReopenablePrepender(mod: object, proto: object): boolean {
   return prependers.get(mod)?.has(proto) === true;
@@ -233,6 +241,7 @@ export function _isReopenablePrepender(mod: object, proto: object): boolean {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function _reopenableIncluders(mod: object): object[] {
   const live: object[] = [];
@@ -274,6 +283,7 @@ export function _reopenableIncluders(mod: object): object[] {
  * is what `super` reaches, and `mid` becomes the class's own.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbModDefineMethod(
   mod: object,

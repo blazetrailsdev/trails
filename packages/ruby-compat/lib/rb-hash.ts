@@ -15,6 +15,7 @@ import { hashEntries } from "./rb-equal.js";
  * @noRailsEquivalent PERMANENT — `Object#hash` / `Array#hash` / `String#hash`
  *   are C primitives (`vendor/ruby/v3.3.11/object.c:4375`, `array.c:5205`,
  *   `string.c:3629`), not Ruby methods, so they have no counterpart file.
+ * @nativeForm none
  */
 export function rbHash(value: unknown): number {
   if (value === null || value === undefined) return 0x9e3779b9;
@@ -97,6 +98,7 @@ let nextIdentityHash = 1;
  * reaches.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbObjHash(object: object): number {
   let h = identityHashes.get(object);

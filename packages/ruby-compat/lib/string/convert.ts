@@ -22,6 +22,7 @@ function digitValue(c: string): number {
  * falling back to `-base`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIntParseCstr(str: string, base: number): number | bigint {
   let i = 0;
@@ -77,6 +78,7 @@ export function rbIntParseCstr(str: string, base: number): number | bigint {
  * `String#to_i` (`vendor/ruby/v3.3.11/string.c:6602` `rb_str_to_i`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrToI(str: string, ...args: unknown[]): number | bigint {
   checkArity(args.length, 0, 1);
@@ -89,6 +91,7 @@ export function rbStrToI(str: string, ...args: unknown[]): number | bigint {
  * `String#hex` (`vendor/ruby/v3.3.11/string.c:10183` `rb_str_hex`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrHex(str: string): number | bigint {
   return rbIntParseCstr(str, 16);
@@ -99,6 +102,7 @@ export function rbStrHex(str: string): number | bigint {
  * radix prefix says otherwise.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrOct(str: string): number | bigint {
   return rbIntParseCstr(str, -8);
@@ -113,6 +117,7 @@ const FLOAT_PREFIX =
  * the leading decimal float, 0.0 when there is none.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrToF(str: string): number {
   const match = FLOAT_PREFIX.exec(str);
@@ -139,6 +144,7 @@ const DUMP_ESCAPES: Record<string, string> = {
  * `\uXXXX` / `\u{X}`, any other byte as `\xHH`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStrDump(str: string): string {
   const b = bytes(str);
@@ -190,6 +196,7 @@ function utf8(cp: number): number[] {
  * `forceEncoding`, the one tag a JS string can take.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function strUndump(str: string): string {
   const invalid = () =>

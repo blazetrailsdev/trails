@@ -9,6 +9,7 @@ export const loadingTable = new Set<string>();
  * being required (`feature_provided`'s loading-table arm).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbFeatureProvided(feature: string): boolean {
   return LOADED_FEATURES.includes(feature) || loadingTable.has(feature);

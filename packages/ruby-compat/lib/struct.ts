@@ -33,6 +33,7 @@ const structClasses = new WeakSet<object>();
  * `RB_TYPE_P(s2, T_STRUCT)` (`vendor/ruby/v3.3.11/struct.c:1403`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function isStruct(value: unknown): value is StructInstance & object {
   if (typeof value !== "object" || value === null) return false;
@@ -47,6 +48,7 @@ export function isStruct(value: unknown): value is StructInstance & object {
  * slot `k`, read past any reader the class overrides.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rstructGet(st: StructInstance, k: number): unknown {
   return (st as unknown as { [RSTRUCT]: unknown[] })[RSTRUCT][k];
@@ -57,6 +59,7 @@ export function rstructGet(st: StructInstance, k: number): unknown {
  * `rb_struct_initialize_m` (`struct.c:742`).
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbStructInitialize(self: StructInstance, values: unknown[]): void {
   const members = self.members();

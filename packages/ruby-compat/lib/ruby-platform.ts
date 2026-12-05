@@ -26,6 +26,7 @@ const OS_TOKENS: Record<string, string> = {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `RUBY_PLATFORM`
  * (`vendor/ruby/v3.3.11/version.c:103`), which Rails reads without defining.
+ * @nativeForm none
  */
 export function RUBY_PLATFORM(): string {
   const platform = getProcessAdapter().platform();
@@ -37,6 +38,7 @@ export function RUBY_PLATFORM(): string {
  * ported sources are MRI's own. A function, as {@link RUBY_PLATFORM} is.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function RUBY_ENGINE(): string {
   return "ruby";
@@ -57,6 +59,7 @@ export const RUBY_VERSION = "3.3.11";
  * no value for. A function, as {@link RUBY_PLATFORM} is.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function RUBY_DESCRIPTION(): string {
   return `ruby ${RUBY_VERSION} [${RUBY_PLATFORM()}]`;

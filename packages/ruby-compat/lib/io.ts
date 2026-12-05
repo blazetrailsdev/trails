@@ -31,6 +31,7 @@ export interface GenericWritable {
  * is why it lives here rather than beside `StringIO`.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `IO#puts` (`vendor/ruby/v3.3.11/io.c:8947`).
+ * @nativeForm none
  */
 export function puts(this: GenericWritable, ...args: unknown[]): null {
   if (args.length === 0) {
@@ -65,6 +66,7 @@ export function puts(this: GenericWritable, ...args: unknown[]): null {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `io_puts_ary`
  * (`vendor/ruby/v3.3.11/io.c:8880`).
+ * @nativeForm none
  */
 export function ioPutsAry(this: GenericWritable, ary: unknown[]): void {
   if (putsAryInFlight.has(ary)) {
@@ -87,6 +89,7 @@ export function ioPutsAry(this: GenericWritable, ary: unknown[]): void {
  * `IO#print` and `StringIO#print` the way {@link puts} is.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `IO#print` (`vendor/ruby/v3.3.11/io.c:8715`).
+ * @nativeForm none
  */
 export function print(this: GenericWritable, ...args: unknown[]): null {
   for (const arg of args) this.write(arg == null ? "" : String(arg));
@@ -104,6 +107,7 @@ export function print(this: GenericWritable, ...args: unknown[]): null {
  * in for.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `IO#printf` (`vendor/ruby/v3.3.11/io.c:8589`).
+ * @nativeForm none
  */
 export function printf(this: GenericWritable, fmt: string, ...argv: unknown[]): null {
   this.write(format(fmt, ...argv));
@@ -127,6 +131,7 @@ const READ_CHUNK = 8192;
  * "latin1" is windows-1252, which remaps 0x80-0x9F.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function binaryString(bytes: Uint8Array, length = bytes.length): string {
   let part = "";
@@ -138,6 +143,7 @@ export function binaryString(bytes: Uint8Array, length = bytes.length): string {
  * The bytes `io_write_m` (`vendor/ruby/v3.3.11/io.c:2263`) sends an ASCII-8BIT String as.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function binaryBytes(string: string): Uint8Array {
   const buffer = new Uint8Array(string.length);
@@ -1873,6 +1879,7 @@ export class IO {
  * and text spellings.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbIoFmodeModestr(fmode: number): string {
   if (fmode & FMODE_APPEND) {
@@ -1948,6 +1955,7 @@ const PIPE_CAPACITY = 64 * 1024;
  * the child wrote to it.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function pipeWriterDup(writer: PipeIO): { write(bytes: Uint8Array): void; close(): void } {
   const pipe = (writer as unknown as { _pipe: PipeBuffer })._pipe;

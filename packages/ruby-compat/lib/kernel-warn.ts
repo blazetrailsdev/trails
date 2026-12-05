@@ -26,6 +26,7 @@ const WARNING_CATEGORIES: Record<string, boolean> = {
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#warn`, which Rails calls without
  * defining.
+ * @nativeForm none
  */
 export function warn(
   ...msgs: (string | { uplevel?: number | null; category?: string | null })[]
@@ -59,6 +60,7 @@ export function warn(
  * category a Symbol names, raising with the Symbol's name for an unknown one.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbWarningCategoryFromName(category: string): string {
   if (!isSymbol(category)) {
@@ -75,6 +77,7 @@ export function rbWarningCategoryFromName(category: string): string {
  * `category` is enabled.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbWarningSAref(category: string): boolean {
   return WARNING_CATEGORIES[rbWarningCategoryFromName(category)];
@@ -85,6 +88,7 @@ export function rbWarningSAref(category: string): boolean {
  * `category` for a truthy `flag`, disables it otherwise, and answers `flag`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function rbWarningSAset<T>(category: string, flag: T): T {
   WARNING_CATEGORIES[rbWarningCategoryFromName(category)] = flag != null && flag !== false;

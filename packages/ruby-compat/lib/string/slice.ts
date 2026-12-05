@@ -10,6 +10,7 @@ import { num2long, rbRegBackrefNumber } from "./support.js";
  * An ASCII-8BIT receiver, a `Uint8Array`, is sliced by byte.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function sliceBang(
   string: Uint8Array,
@@ -96,6 +97,7 @@ export function sliceBang(
  * its own `slice`.
  *
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function strSlice(
   str: string | { slice(...args: unknown[]): unknown },

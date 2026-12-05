@@ -16,7 +16,6 @@ const ROOT = new URL("../../../", import.meta.url).pathname;
 const INDEX = `${ROOT}packages/ruby-compat/lib/index.ts`;
 const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
 const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
-const HELD = `${ROOT}eslint/ruby-compat-native-form-untagged.json`;
 const LIB = `${ROOT}packages/ruby-compat/lib/`;
 
 export interface NativeForm {
@@ -90,17 +89,15 @@ function render(rows: [string, NativeRow][]): string {
 }
 
 /**
- * The two files' contents as the tags write them, and the untagged exports
- * declared outside the held files.
+ * The two files' contents as the tags write them, and the untagged exports.
  */
 export function nativeFormFiles(): { required: string; candidates: string; untagged: string[] } {
-  const held = new Set(JSON.parse(ts.sys.readFile(HELD)!) as string[]);
   const required: [string, NativeRow][] = [];
   const candidates: [string, NativeRow][] = [];
   const untagged: string[] = [];
   for (const [name, form] of exportedForms()) {
     if (typeof form === "string") {
-      if (!held.has(form)) untagged.push(`${name} (${form})`);
+      untagged.push(`${name} (${form})`);
     } else if (form.row) (form.enforced ? required : candidates).push([name, form.row]);
   }
   return { required: render(required), candidates: render(candidates), untagged };

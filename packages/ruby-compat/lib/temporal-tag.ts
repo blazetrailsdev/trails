@@ -7,6 +7,7 @@
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function temporalTag(value: unknown): string | null {
   const tag = (value as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag];
@@ -22,6 +23,7 @@ export function temporalTag(value: unknown): string | null {
  *
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @nativeForm none
  */
 export function widenPlainDate(value: unknown): unknown {
   const toPlainDateTime = (value as { toPlainDateTime?: unknown }).toPlainDateTime;
