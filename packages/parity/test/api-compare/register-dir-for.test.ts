@@ -1,20 +1,23 @@
 import * as path from "path";
-import { describe, expect, it } from "vitest";
-import { registerDirFor } from "../../lib/api-compare/baseline-json.js";
-import type { ParityConfig } from "../../lib/config.js";
+import { describe, expect, it, vi } from "vitest";
 
-const foreignConfig = {
-  sources: [],
-  eslintManifestDir: "eslint",
-  packages: [
-    {
-      name: "fixture-pack",
-      tsRoot: "packages/fixture-pack/src",
-      rubyNamespaces: ["fixturedispatch"],
-    },
-    { name: "fixture-root", tsRoot: "packages/fixture-root/src", registerDir: "parity" },
-  ],
-} as unknown as ParityConfig;
+vi.mock("../../../../parity.config.js", () => ({
+  default: {
+    sources: [],
+    eslintManifestDir: "eslint",
+    packages: [
+      {
+        name: "fixture-pack",
+        tsRoot: "packages/fixture-pack/src",
+        rubyNamespaces: ["fixturedispatch"],
+      },
+      { name: "fixture-root", tsRoot: "packages/fixture-root/src", registerDir: "parity" },
+    ],
+  },
+}));
+
+const { registerDirFor } = await import("../../lib/api-compare/baseline-json.js");
+const { default: foreignConfig } = await import("../../../../parity.config.js");
 
 describe("registerDirFor", () => {
   const root = path.join(path.sep, "repo");
