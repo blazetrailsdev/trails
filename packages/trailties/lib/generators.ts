@@ -1,12 +1,7 @@
 import { dasherize, deepMergeBang, mattrAccessor, underscore } from "@blazetrails/activesupport";
 import "@blazetrails/activesupport/core-ext/string/inflections";
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
-import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
-import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import type { Base, GeneratorConfig } from "./generators/base.js";
 import { include, type Extended } from "@blazetrails/ruby-compat/include";
@@ -57,6 +52,10 @@ export class Generators {
   declare static subclasses: () => GeneratorClass[];
   /** @internal */
   declare static namespacesToPaths: Extended<typeof ClassMethods>["namespacesToPaths"];
+  /** @internal */
+  declare static lookup: Extended<typeof ClassMethods>["lookup"];
+  /** @internal */
+  declare static lookupBang: Extended<typeof ClassMethods>["lookupBang"];
 
   static readonly DEFAULT_ALIASES: Record<string, Record<string, unknown>> = {
     trails: {
@@ -131,47 +130,6 @@ export class Generators {
 
   static fallbacks(): Record<string, unknown> {
     return (_fallbacks ??= {});
-  }
-
-  /** @internal */
-  static async lookup(namespaces: string[]): Promise<void> {
-    const paths = Generators.namespacesToPaths(namespaces);
-
-    for (const rawPath of paths) {
-      for (const base of Generators.lookupPaths()) {
-        const path = `${base}/${dasherize(rawPath)}-${Generators.commandType()}`;
-
-        try {
-          let found: string | undefined;
-          for (const dir of LOAD_PATH) {
-            if (await File.isExistAsync(File.join(dir, `${path}${EXTENSION}`))) {
-              found = dir;
-              break;
-            }
-          }
-          if (found === undefined) throw new LoadError(`cannot load such file -- ${path}`);
-          await requireGenerator(File.join(found, `${path}${EXTENSION}`));
-          return;
-        } catch (e) {
-          if (e instanceof LoadError) {
-            if (!new RegExp(`${regexpEscape(path)}$`).test(e.message)) throw e;
-          } else if (e instanceof Error) {
-            console.warn(
-              `[WARNING] Could not load ${Generators.commandType()} ${JSON.stringify(path)}. Error: ${e.message}.\n${e.stack}`,
-            );
-          }
-        }
-      }
-    }
-  }
-
-  /** @internal */
-  static async lookupBang(): Promise<void> {
-    for (const dir of LOAD_PATH) {
-      for (const path of await Dir.globAsync(File.join(dir, ...Generators.fileLookupPaths()))) {
-        await requireGenerator(path).catch(() => undefined);
-      }
-    }
   }
 
   /** @inventedArm map — PERMANENT */
@@ -389,19 +347,6 @@ export class Generators {
   private static printList(base: string, namespaces: string[]): void {
     namespaces = namespaces.filter((n) => !Generators.hiddenNamespaces().includes(n));
     ClassMethods.printList.call(this, base, namespaces);
-  }
-}
-
-async function requireGenerator(path: string): Promise<void> {
-  if (!File.isExist(path)) throw new LoadError(`cannot load such file -- ${path}`);
-  const { Base } = await import("./generators/base.js");
-  const mod = (await import(getPath().pathToFileURL!(path).href)) as Record<string, unknown>;
-  for (const value of Object.values(mod)) {
-    if (typeof value === "function" && value.prototype instanceof Base) {
-      const klass = value as unknown as GeneratorClass;
-      if (!Generators.subclasses().includes(klass)) Generators.subclasses().push(klass);
-      return;
-    }
   }
 }
 
