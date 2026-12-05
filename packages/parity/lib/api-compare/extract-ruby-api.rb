@@ -5486,6 +5486,8 @@ class ApiExtractor
 
   # Nested calls are recorded by NAME only (RFC 0025 §1); `Foo.new` reads as
   # `constructor`, matching what `new Foo()` already credits on the TS side.
+  # A bare `Module.new` (not `Foo::Module.new`) reads as `Module.constructor`:
+  # it ports as a plain object (naming-taxonomy.ts#NO_JS_EQUIVALENT).
   def nested_call_name(node)
     case node[0]
     when :method_add_arg, :method_add_block then nested_call_name(node[1])
@@ -5494,7 +5496,9 @@ class ApiExtractor
       name = node[3].is_a?(Array) ? ident_name(node[3]) : nil
       return name unless name == "new"
 
-      describe_arg(node[1], []) == "const:Module" ? "Module.constructor" : "constructor"
+      bare_module = node[1].is_a?(Array) && %i[var_ref top_const_ref].include?(node[1][0]) &&
+        node[1][1].is_a?(Array) && node[1][1][0] == :@const && node[1][1][1] == "Module"
+      bare_module ? "Module.constructor" : "constructor"
     when :fcall, :vcall then ident_name(node[1])
     end
   end

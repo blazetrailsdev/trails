@@ -33,6 +33,7 @@ import {
   ABSENT_HALVES,
   isAbsentHalf,
 } from "./method-cache.js";
+export { isAbsentHalf } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric, rbDefineClass } from "./numeric-class.js";
 import { env } from "./process-adapter.js";
 
@@ -2650,4 +2651,3 @@ export function rbObjRemoveInstanceVariable(obj: object, iv: string): unknown {
   }
   throw new NameError(`instance variable ${iv} not defined`, iv, { receiver: obj });
 }
-export { isAbsentHalf };
