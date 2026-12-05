@@ -38,7 +38,12 @@ and owns the three `is*Unported` predicates every consumer imports through the
 `@blazetrails/parity/unported-files` subpath; `types.ts` is the single home for
 the entry schema and the `UnportedFile` type. Never move an entry between
 modules by adding or removing its `package` field — that changes what
-parity:api and parity:test exclude.
+parity:api and parity:test exclude. A `tests:` entry names the extracted
+description, which is the `def test_` name with its `test_` prefix stripped
+(`test_memsize` is `memsize`); a `test_`-prefixed entry matches nothing. A `testFile` keeps enough of its leading path to miss
+a ported namesake: activerecord's `cases/binary_test.rb` must not match
+activemodel's `cases/type/binary_test.rb` or arel's
+`cases/arel/nodes/binary_test.rb`.
 
 `parity/baseline.json` is the pre-split snapshot of the register, held to an
 only-shrink rule: adding an exclusion never touches it, and retiring a

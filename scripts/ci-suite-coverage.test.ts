@@ -435,7 +435,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  thor_only (scripts/ci/scoped-only.sh)
  *  True only on a pull_request whose EVERY changed path is in the thor-only
  *  set: packages/thor/ (its call-mismatch shards and unported-files.ts
- *  included) and vendor/thor/. Any other path
+ *  included) and the vendor/thor/ tree. Any other path
  *  — INFRA_RE included — leaves it false, and the push/schedule/
  *  workflow_dispatch arm never runs the script, so the flag is unset there.
  *  Thor imports nothing outside packages/thor/, but trailties imports Thor
