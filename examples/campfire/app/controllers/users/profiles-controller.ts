@@ -59,18 +59,15 @@ export class ProfilesController extends ApplicationController {
     this.user = Current.user!;
   }
 
-  private userParams(): Record<string, unknown> {
-    const permitted = (this.params.require("user") as Parameters)
+  private userParams(): Parameters {
+    return (this.params.require("user") as Parameters)
       .permit("name", "avatar", "email_address", "password", "bio")
-      .toH() as unknown as Record<string, unknown>;
-    return {
-      ...Object.fromEntries(Object.entries(permitted).filter(([, v]) => v != null)),
-      passwordChallenge: this.passwordChallenge(),
-    };
+      .compact()
+      .merge({ passwordChallenge: this.passwordChallenge() });
   }
 
   private passwordChallenge(): string {
-    const challenge = this.params.dig("user", "passwordChallenge");
+    const challenge = this.params.dig("user", "password_challenge");
     return typeof challenge === "string" ? challenge : "";
   }
 

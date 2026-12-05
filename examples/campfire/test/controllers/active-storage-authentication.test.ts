@@ -43,7 +43,7 @@ describe("ActiveStorageAuthenticationTest", () => {
     await assertNoDifference(
       async () => (await Blob.count()) as number,
       async () => {
-        await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: "json" });
+        await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: ":json" });
       },
     );
 
@@ -57,7 +57,7 @@ describe("ActiveStorageAuthenticationTest", () => {
       async () => (await Blob.count()) as number,
       1,
       async () => {
-        await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: "json" });
+        await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: ":json" });
       },
     );
 
@@ -66,7 +66,7 @@ describe("ActiveStorageAuthenticationTest", () => {
 
   it("disk service upload endpoint rejects anonymous callers", async () => {
     await t().signIn("david");
-    await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: "json" });
+    await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: ":json" });
     t().assertResponse(":success");
     const uploadPath = requestUri(
       (t().response.parsedBody as unknown as { dig(...k: string[]): string }).dig(

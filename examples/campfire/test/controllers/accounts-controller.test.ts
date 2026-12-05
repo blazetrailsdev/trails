@@ -91,7 +91,11 @@ describe("AccountsControllerTest", () => {
     const nextPage = listedUserIds();
 
     expect(nextPage).not.toEqual([]);
-    const ids = (await User.where({ status: ["active", "banned"] })
+    const ids = (await (
+      User.where({ status: ["active", "banned"] }) as unknown as {
+        withoutBots(): { ids(): Promise<unknown[]> };
+      }
+    )
       .withoutBots()
       .ids()) as number[];
     expect([...firstPage, ...nextPage].sort((a, b) => a - b)).toEqual(
