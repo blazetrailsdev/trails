@@ -29,6 +29,7 @@ import {
   methodCacheSerial,
   rbClearMethodCache,
   isWriteThroughCopy,
+  _writeThroughOwner,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -44,7 +45,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, markModuleObject } from "./classpath.js";
+import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Hash } from "./hash.js";
@@ -138,6 +139,7 @@ export function constSet<T>(
   if (
     value instanceof Module ||
     isPlainHash(value) ||
+    (typeof value === "object" && value !== null && isModuleObject(value)) ||
     (typeof value === "function" &&
       Object.getOwnPropertyDescriptor(value, "prototype")?.writable === false)
   ) {
@@ -1395,6 +1397,9 @@ export function methodOwner(start: object, mid: string): object | null {
 function entryOwner(link: object, mid: string): object {
   const table = link as Record<symbol, unknown>;
   if (Object.hasOwn(link, T_ICLASS)) return table[T_ICLASS] as object;
+  const desc = Object.getOwnPropertyDescriptor(link, mid);
+  const writer = desc === undefined ? undefined : _writeThroughOwner(desc);
+  if (writer !== undefined) return writer;
   if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(mid)) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
