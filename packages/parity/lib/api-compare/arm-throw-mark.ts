@@ -37,12 +37,10 @@
  * runtime deps.
  */
 
-import * as fs from "fs/promises";
-import * as path from "path";
-import { SCRIPT_DIR } from "./config.js";
-import { serializeBaseline } from "./baseline-json.js";
+import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 
-export const MARK_PATH = path.join(SCRIPT_DIR, "arm-throw-mark.json");
+/** The gate key of each package's `arm-throw-mark.json`. */
+export const MARK_GATE = "arm-throw";
 
 /** The arm token this gate reads. The other four stay report-only. */
 export const GATED_TOKEN = "throw";
@@ -170,7 +168,7 @@ export function unmarkedPackages(marks: ArmThrowMarks): string[] {
 }
 
 export async function loadMarks(): Promise<ArmThrowMarks> {
-  return JSON.parse(await fs.readFile(MARK_PATH, "utf-8")) as ArmThrowMarks;
+  return readPackageMarks(MARK_GATE);
 }
 
 /** Write the mark down to `current`. Only-shrink by construction: a dimension
@@ -193,7 +191,5 @@ export function tightened(marks: ArmThrowMarks, current: ArmThrowMarks): ArmThro
 }
 
 export async function writeMarks(marks: ArmThrowMarks): Promise<void> {
-  const sorted: ArmThrowMarks = {};
-  for (const name of Object.keys(marks).sort()) sorted[name] = marks[name]!;
-  await fs.writeFile(MARK_PATH, serializeBaseline(sorted));
+  await writePackageMarks(MARK_GATE, marks);
 }

@@ -1,0 +1,18 @@
+{
+  "abstractcontroller": {
+    "total": 3,
+    "byFile": {
+      "rendering.rb": 3
+    }
+  },
+  "actioncontroller": {
+    "total": 2,
+    "byFile": {
+      "metal/strong_parameters.rb": 2
+    }
+  },
+  "actiondispatch": {
+    "total": 0,
+    "byFile": {}
+  }
+}

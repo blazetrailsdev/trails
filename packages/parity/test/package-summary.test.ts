@@ -109,7 +109,7 @@ beforeEach(async () => {
     ]),
   );
   await write(
-    "packages/parity/lib/api-compare/extra-surface-mark.json",
+    "packages/activerecord/parity/extra-surface-mark.json",
     JSON.stringify({
       activerecord: { novel: 2, total: 5 },
       "activerecord-test-support": { novel: 1, total: 1 },

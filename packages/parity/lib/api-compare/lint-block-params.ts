@@ -21,7 +21,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { BLOCK_IDIOM } from "./block-params.js";
 import { scopeOf } from "./scope.js";
 import { loadLedgerScope, renderSkipped } from "./bump-ledger.js";
@@ -41,7 +41,8 @@ import {
 
 export const description = "gate the block-parameter ratchet (--tighten narrows the marks)";
 
-export const BLOCK_MARK_PATH = path.join(SCRIPT_DIR, "block-param-mark.json");
+/** The gate key of each package's `block-param-mark.json`. */
+export const BLOCK_MARK_GATE = "block-param";
 
 interface BlockParamArtifact {
   packages: string[];
@@ -63,7 +64,7 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 1;
   }
-  const marks = await loadMarks(BLOCK_MARK_PATH);
+  const marks = await loadMarks(BLOCK_MARK_GATE);
   const unmarked = unmarkedPackages(marks, gated);
   if (unmarked.length > 0) {
     console.error(`\nblock-param gate: gated package(s) carry no mark: ${unmarked.join(", ")}.\n`);
@@ -85,9 +86,9 @@ export async function main(argv: string[]): Promise<number> {
       console.error("\nblock-param gate: refusing to tighten while the mark is EXCEEDED.\n");
       return 1;
     }
-    await writeMarks(tightened(marks, measured, GATED_PACKAGES), BLOCK_MARK_PATH);
+    await writeMarks(tightened(marks, measured, GATED_PACKAGES), BLOCK_MARK_GATE);
     console.log(
-      `Wrote ${path.relative(ROOT_DIR, BLOCK_MARK_PATH)}: narrowed ${stale.length} dimension(s).`,
+      `Wrote each package's ${BLOCK_MARK_GATE}-mark.json: narrowed ${stale.length} dimension(s).`,
     );
     return 0;
   }

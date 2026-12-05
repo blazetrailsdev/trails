@@ -1,11 +1,13 @@
 import * as fs from "fs/promises";
+import * as path from "path";
+import { ROOT_DIR } from "../../lib/api-compare/config.js";
 import { describe, expect, it } from "vitest";
 import { staleMarkFailure } from "../../lib/api-compare/param-name-mark.js";
 import {
   COUNTED_PACKAGES,
   GATED_PACKAGES,
   MARK_DIMENSIONS,
-  MARK_PATH,
+  MARK_GATE,
   ROWLESS_PACKAGES,
   TAGGED_ONLY_PACKAGES,
   UNGATED_ALLOWED_PACKAGES,
@@ -34,8 +36,16 @@ const zeroMarks: SurfaceMarks = {
 
 describe("extra-surface mark", () => {
   it("keeps the committed mark file byte-identical to what writeMarks writes", async () => {
-    const committed = await fs.readFile(MARK_PATH, "utf-8");
-    expect(committed).toBe(serializeMarks(JSON.parse(committed) as SurfaceMarks));
+    const files: string[] = [];
+    for await (const file of fs.glob(`{packages/*/parity,parity}/${MARK_GATE}-mark.json`, {
+      cwd: ROOT_DIR,
+    }))
+      files.push(file);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const committed = await fs.readFile(path.join(ROOT_DIR, file), "utf-8");
+      expect(committed).toBe(serializeMarks(JSON.parse(committed) as SurfaceMarks));
+    }
   });
 
   it("sorts keys, indents by two and ends with a newline", () => {

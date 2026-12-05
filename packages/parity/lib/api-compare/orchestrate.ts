@@ -49,6 +49,7 @@ import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
 import { findParityConfig, importParityConfig } from "../config.js";
 import { manifestRootOf } from "./config.js";
+import { compileConventions } from "../conventions.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
 import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
@@ -170,7 +171,11 @@ export async function main(
   const config = await importParityConfig(configFile);
   const configRoot = dirname(configFile);
   if (configRoot !== ROOT) {
-    const loaded = { root: configRoot, packages: config.packages };
+    const loaded = {
+      root: configRoot,
+      packages: config.packages,
+      conventions: compileConventions(config),
+    };
     const out = outputDir ?? join(configRoot, "parity", "output");
     await runFetch({
       refresh,

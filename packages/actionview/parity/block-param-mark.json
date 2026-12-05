@@ -1,0 +1,13 @@
+{
+  "actionview": {
+    "total": 2,
+    "byFile": {
+      "helpers/number_helper.rb": 1,
+      "helpers/tag_helper.rb": 1
+    }
+  },
+  "rails-dom-testing": {
+    "total": 0,
+    "byFile": {}
+  }
+}
