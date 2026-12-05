@@ -1404,6 +1404,9 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
   return klass;
 }
 
+const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedIncluded");
+const INCLUDED_KEYS = Symbol.for("@blazetrails/ruby-compat:includedKeys");
+
 /**
  * Mirrors: Ruby's Module#remove_method — vendor/ruby/v3.3.11/vm_method.c:1728
  * `rb_mod_remove_method`, on a plain-object or class module. On a
@@ -1434,6 +1437,14 @@ export function rbModRemoveMethod<M extends object>(mod: M, ...mids: string[]): 
     }
     rbClearMethodCache();
     delete table[mid];
+    const displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
+      ? (table as Record<symbol, Record<string, unknown>>)[DISPLACED_INCLUDED]
+      : undefined;
+    if (displaced !== undefined && Object.hasOwn(displaced, mid)) {
+      Object.defineProperty(table, mid, Object.getOwnPropertyDescriptor(displaced, mid)!);
+      delete displaced[mid];
+      (table as Record<symbol, Set<string>>)[INCLUDED_KEYS].add(mid);
+    }
     for (const proto of _reopenableIncluders(mod)) {
       const own = Object.getOwnPropertyDescriptor(proto, mid);
       if (

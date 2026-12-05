@@ -9,7 +9,7 @@ import {
   TseHandler,
 } from "@blazetrails/actionview";
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
-import { hashAref, keys } from "@blazetrails/ruby-compat";
+import { block, hashAref, keys } from "@blazetrails/ruby-compat";
 import { tseLookupTransformer, virtualizeTse } from "../../lib/plugins/tse.js";
 
 // @ts-expect-error -- Property 'glob' does not exist on type 'ImportMeta'
@@ -34,11 +34,13 @@ function standIn(source: string): StandIn {
       'import { hashAref as __hashAref, keys as __keys } from "@blazetrails/ruby-compat";',
       "",
     )
+    .replace('import { block as __blockMark } from "@blazetrails/ruby-compat";', "")
     .replace("export default async function render(", "return async function render(");
-  return new Function("TopLevel", "__hashAref", "__keys", body)(
+  return new Function("TopLevel", "__hashAref", "__keys", "__blockMark", body)(
     TopLevel,
     hashAref,
     keys,
+    block,
   ) as StandIn;
 }
 

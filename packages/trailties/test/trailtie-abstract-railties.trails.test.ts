@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Trailtie } from "../lib/trailtie.js";
 import { Engine } from "../lib/engine.js";
 import { Application } from "../lib/application.js";
@@ -34,5 +36,15 @@ describe("Trailtie::ABSTRACT_RAILTIES", () => {
     for (const [klass, name] of frameworkRailties) {
       expect(klass.railtieName()).toBe(name);
     }
+  });
+});
+
+describe("Trailtie.railtieName (trails)", () => {
+  it("generates the name from the seated Module#name, not the JS class name", () => {
+    class Blog {}
+    class BlogTrailtie extends Trailtie {}
+    constSet(TopLevel, "RailtieNameBlog", Blog);
+    constSet(Blog, "Trailtie", BlogTrailtie);
+    expect(BlogTrailtie.railtieName()).toBe("railtie_name_blog_trailtie");
   });
 });

@@ -52,11 +52,11 @@ export async function freshWhen(
     }
   }
   if (lastModified == null || lastModified === false) {
-    const updatedAt = tryCall(object as object, "updatedAt");
+    const updatedAt = tryCall(object as object, "updated_at");
     lastModified = (
       updatedAt != null && updatedAt !== false
         ? updatedAt
-        : await tryCall(object as object, "maximum", "updatedAt")
+        : await tryCall(object as object, "maximum", "updated_at")
     ) as Date | null;
   }
 
