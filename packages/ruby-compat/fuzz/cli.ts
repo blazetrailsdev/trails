@@ -181,7 +181,7 @@ function asStrings(inspect: string): string {
   return inspect
     .replace(/(?<![\w"]):"((?:[^"\\]|\\.)*)"/g, '":$1"')
     .replace(
-      /(?<![\p{L}\p{N}_":]):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|`]=?|<<|>>|[@$]{0,2}[\p{L}\p{So}_][\p{L}\p{M}\p{So}\p{N}_]*[?!=]?)(?=[,\]}=\s]|$)/gu,
+      /(?<![A-Za-z0-9_":]|\P{ASCII}):(\[\]=?|<=>|===?|=~|!=|!~|\*\*|[+-]@|[+\-*/%<>!~^&|`]=?|<<|>>|[@$]{0,2}(?:[A-Za-z_]|\P{ASCII})(?:[A-Za-z0-9_]|\P{ASCII})*[?!=]?)(?=[,\]}=\s]|$)/gu,
       '":$1"',
     );
 }
@@ -197,12 +197,17 @@ function classifyOutcome(ts: Outcome, rb: Outcome): string {
     if (!w && isIntegralFloat(ts.wire, rb.wire)) return "int_float";
     if (
       !w &&
-      (i ||
-        asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect) ||
-        asStrings(ts.inspect) === rb.inspect) &&
+      (i || asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) &&
       wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))
     ) {
       return "encoding";
+    }
+    if (
+      !w &&
+      asStrings(ts.inspect) === rb.inspect &&
+      wireEqual(withoutEncoding(ts.wire), withoutEncoding(rb.wire))
+    ) {
+      return "symbol";
     }
     if (w && !i && asUnicodeEscapes(ts.inspect) === asUnicodeEscapes(rb.inspect)) return "encoding";
     if (w && !i && asStrings(ts.inspect) === rb.inspect) return "symbol";
