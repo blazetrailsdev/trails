@@ -228,7 +228,8 @@ export function _reopenableIncluders(mod: object): object[] {
  * the module's method table (`rb_include_module`,
  * `vendor/ruby/v3.3.11/class.c:1179`), unless the includer has its own `mid`
  * other than the module's previous copy: a class's own method outranks the
- * module's. On a class that prepended `mod`, `mid` outranks the class's own,
+ * module's, which is seated as that method's `super` ({@link rbCallSuper}), and an own
+ * `name` setter is the includer's own `name=`. On a class that prepended `mod`, `mid` outranks the class's own,
  * whose method its `super` reaches, as a prepended module sits before the
  * class in the ancestry (`rb_prepend_module`, `vendor/ruby/v3.3.11/class.c:1430`).
  *
@@ -299,6 +300,16 @@ export function rbModDefineMethod(
       Object.defineProperties(proto, seats);
       continue;
     }
+    if (mid.endsWith("=")) {
+      const reader = mid.slice(0, -1);
+      const ownSet = Object.getOwnPropertyDescriptor(proto, reader)?.set;
+      if (
+        typeof ownSet === "function" &&
+        ownSet !== Object.getOwnPropertyDescriptor(table, reader)?.set
+      ) {
+        continue;
+      }
+    }
     if (
       own &&
       (previous === undefined ||
@@ -306,6 +317,18 @@ export function rbModDefineMethod(
         own.get !== previous.get ||
         own.set !== previous.set)
     ) {
+      const below: PropertyDescriptorMap = {};
+      for (const half of ["value", "get", "set"] as const) {
+        const ownHalf = own[half] as unknown;
+        const fn = descriptor[half] as unknown;
+        if (typeof ownHalf !== "function" || typeof fn !== "function" || ownHalf === fn) continue;
+        const entry = superSlotFor(ownHalf as (...args: never[]) => unknown, mid);
+        const seated = Object.getOwnPropertyDescriptor(proto, entry.slot)?.value as unknown;
+        if (seated !== undefined && seated !== previous?.[half]) continue;
+        below[entry.slot] = { value: fn, configurable: true };
+        if (seated === undefined) entry.seats = (entry.seats ?? 0) + 1;
+      }
+      Object.defineProperties(proto, below);
       continue;
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };

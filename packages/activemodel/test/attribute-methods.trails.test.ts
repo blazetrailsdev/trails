@@ -202,7 +202,6 @@ describe("AttributeMethodsTest (trails)", () => {
     interface Person extends Attributes {}
 
     expect(seen).toEqual(["name"]);
-    expect(Object.getOwnPropertyDescriptor(Person.prototype, "name")).toBeUndefined();
     const person = new Person({ name: "Alexander" });
     expect(person.name).toBe("Alexander");
     person.name = "Bob";

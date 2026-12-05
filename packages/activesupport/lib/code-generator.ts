@@ -1,10 +1,11 @@
 import { NameError } from "./core-ext/name-error.js";
 import { block as rbBlock, eachValue, fetch } from "@blazetrails/ruby-compat/hash";
 import { Module, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
 
-type Owner = Module | { prototype: object };
+type Owner = Module | { prototype: object } | object;
 
 export class MethodSet {
   static METHOD_CACHES = new Map<string, Record<string, unknown>>();
@@ -68,7 +69,11 @@ export class MethodSet {
       }
     };
     if (owner instanceof Module) owner.moduleEval((mod) => defineMethods(mod));
-    else defineMethods(owner.prototype);
+    else if (!("prototype" in owner)) {
+      for (const [as, instanceMethod] of instanceMethods) {
+        rbModDefineMethod(owner, as, instanceMethod);
+      }
+    } else defineMethods(owner.prototype);
     rbClearMethodCache();
   }
 }
@@ -130,7 +135,8 @@ export class CodeGenerator {
           for (const source of this.sources) source(mod);
         });
       } else {
-        for (const source of this.sources) source(this.owner.prototype as Record<string, unknown>);
+        const table = "prototype" in this.owner ? this.owner.prototype : this.owner;
+        for (const source of this.sources) source(table as Record<string, unknown>);
       }
     }
   }

@@ -19,6 +19,7 @@ import {
   rbCString,
   rbCSymbol,
   rbModAttrReader,
+  rbModAttrWriter,
   rbDeclareIvar,
   rbObjIvarGet,
   rbObjIvarSet,
@@ -58,7 +59,7 @@ import {
   type Included,
   type Extended,
 } from "../lib/include.js";
-import { rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
+import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -3354,6 +3355,45 @@ describe("include() of a reopenable module", () => {
     rbModDefineMethod(mod, "greet", () => "new");
     expect(new Own().greet()).toBe("own");
     expect((new Copied() as unknown as { greet(): string }).greet()).toBe("new");
+  });
+
+  it("seats a later method as the super of an includer's own method", () => {
+    const mod = reopened();
+    class Own {
+      wave(): string {
+        return `own ${rbCallSuper(this, Own.prototype.wave) as string}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "wave", () => "mod");
+    expect(new Own().wave()).toBe("own mod");
+  });
+
+  it("keeps an includer's own setter over a later writer of the same name", () => {
+    const mod = reopened();
+    class Own {
+      written: unknown = null;
+      set name(v: unknown) {
+        this.written = `own ${String(v)}`;
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "name=", function (this: Own, v: unknown) {
+      this.written = v;
+    });
+    expect(Object.hasOwn(Own.prototype, "name=")).toBe(false);
+  });
+
+  it("writes attr_reader and attr_writer through to an existing includer", () => {
+    const mod = reopened();
+    class Klass {}
+    include(Klass, mod);
+    rbModAttrReader(mod, "title");
+    rbModAttrWriter(mod, "title");
+    const k = new Klass() as unknown as { title: unknown };
+    k.title = "t";
+    expect(k.title).toBe("t");
+    expect(rbClassInstanceMethods(mod, false)).toEqual(["greet", "title"]);
   });
 
   it("does not record a subclass that re-includes it", () => {
