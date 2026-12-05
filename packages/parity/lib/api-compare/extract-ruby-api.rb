@@ -5394,6 +5394,9 @@ class ApiExtractor
         # the TS list the port forwards it through. Described against a scratch
         # flag list: the block itself must not flag the call.
         flags << "blockarg=#{describe_arg(node[2], [])}"
+      elsif node[2].nil?
+        flags << "blockpass"
+        flags << "blockarg=id:block"
       end
       describe_args(node[1], flags)
     when :args_add_star

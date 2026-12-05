@@ -187,6 +187,9 @@ export default defineConfig(
       "examples/electron-writebook/app/javascript/**",
       "examples/electron-writebook/vendor/javascript/**",
       "examples/electron-writebook/public/assets/**",
+      "examples/campfire/app/javascript/**",
+      "examples/campfire/vendor/javascript/**",
+      "examples/campfire/public/**",
       // Byte-for-byte copies of vendor/marcel/v1.0.4/test/fixtures.
       "packages/marcel/test/fixtures/**",
       // Generator destination fixtures, mirroring vendor/solid_cache/v1.0.9/test/fixtures/generators.
@@ -249,6 +252,10 @@ export default defineConfig(
   {
     files: [".pnpmfile.cjs"],
     languageOptions: { sourceType: "commonjs", globals: { module: "writable" } },
+  },
+  {
+    files: ["examples/campfire/app/views/pwa/service-worker.js"],
+    languageOptions: { globals: { self: "readonly", clients: "readonly" } },
   },
   {
     files: ["examples/chatter/app/javascript/**/*.js"],
