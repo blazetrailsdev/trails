@@ -1,3 +1,4 @@
+import { bytes } from "./bytes.js";
 import { CR_PRINT, onigIsInCodeRange } from "../onigmo-ctype.js";
 /**
  * Ruby `String#inspect` (`vendor/ruby/v3.3.11/string.c:6825` `rb_str_inspect`), the
@@ -23,7 +24,7 @@ export function stringInspect(str: string): string {
     const c = char.codePointAt(0)!;
 
     if (c >= 0xd800 && c <= 0xdfff) {
-      for (const byte of [0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)]) {
+      for (const byte of bytes(char)) {
         result += `\\x${byte.toString(16).toUpperCase()}`;
       }
       continue;

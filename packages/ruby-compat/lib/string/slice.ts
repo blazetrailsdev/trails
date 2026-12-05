@@ -1,4 +1,5 @@
 import { Range } from "../range.js";
+import { num2long, rbRegBackrefNumber } from "./support.js";
 
 /**
  * Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588` `rb_str_slice_bang`): the
@@ -36,28 +37,35 @@ export function sliceBang(
     | [string]
     | [number | Range<number | null> | RegExp | string]
 ): [string | Uint8Array | null, string | Uint8Array] {
-  const [arg, arg2] = args;
-  if (typeof arg === "string" && typeof string === "string") {
-    const index = string.indexOf(arg);
-    if (index === -1) return [null, string];
-    return [arg, string.slice(0, index) + string.slice(index + arg.length)];
-  }
-  if (arg instanceof RegExp && typeof string === "string") {
-    const m = new RegExp(arg.source, arg.flags.replace(/[gyd]/g, "") + "d").exec(string);
-    const capture = arg2 ?? 0;
-    const text =
-      m?.[capture as number] ?? (typeof capture === "string" ? m?.groups?.[capture] : undefined);
-    const span =
-      typeof capture === "string" ? m?.indices?.groups?.[capture] : m?.indices?.[capture];
-    if (text == null || span == null) return [null, string];
-    return [text, string.slice(0, span[0]) + string.slice(span[1])];
-  }
-  const indx = arg as number | Range<number | null>;
+  const [indx, arg2] = args;
   const chars = typeof string === "string" ? [...string] : [];
   const n = typeof string === "string" ? chars.length : string.length;
   let start: number;
-  let len: number;
-  if (indx instanceof Range) {
+  let len = 1;
+  if (indx instanceof RegExp && typeof string === "string") {
+    const m = new RegExp(indx.source, indx.flags.replace(/[gyd]/g, "") + "d").exec(string);
+    if (!m) return [null, string];
+    let nth = 0;
+    if (args.length > 1 && (nth = rbRegBackrefNumber(m, arg2)) < 0) {
+      if ((nth += m.length) <= 0) return [null, string];
+    } else if (nth >= m.length) return [null, string];
+    const span = m.indices?.[nth];
+    if (span == null) return ["", string];
+    return [string.slice(span[0], span[1]), string.slice(0, span[0]) + string.slice(span[1])];
+  } else if (args.length === 2) {
+    start = num2long(indx);
+    len = num2long(arg2);
+    if (start < 0) start += n;
+    if (start < 0 || start > n || len < 0) return [null, string];
+  } else if (typeof indx === "number") {
+    start = num2long(indx);
+    if (start < 0) start += n;
+    if (start < 0 || start >= n) return [null, string];
+  } else if (typeof indx === "string" && typeof string === "string") {
+    const index = string.indexOf(indx);
+    if (index === -1) return [null, string];
+    return [indx, string.slice(0, index) + string.slice(index + indx.length)];
+  } else if (indx instanceof Range) {
     start = indx.begin ?? 0;
     let end = indx.end ?? -1;
     if (start < 0) start += n;
@@ -65,14 +73,10 @@ export function sliceBang(
     if (end < 0) end += n;
     if (indx.excludeEnd && indx.end !== null) end -= 1;
     len = Math.max(end - start + 1, 0);
-  } else if (arg2 !== undefined) {
-    start = indx < 0 ? indx + n : indx;
-    len = arg2 as number;
-    if (start < 0 || start > n || len < 0) return [null, string];
   } else {
-    start = indx < 0 ? indx + n : indx;
+    start = num2long(indx);
+    if (start < 0) start += n;
     if (start < 0 || start >= n) return [null, string];
-    len = 1;
   }
   if (typeof string !== "string") {
     const end = Math.min(start + len, n);
