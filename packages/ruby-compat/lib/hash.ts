@@ -140,11 +140,12 @@ export function fetch<V>(
 ): V;
 /**
  * `rb_hash_fetch_m` dispatches on `argc` and `rb_block_given_p`, so the arms
- * share one body over a rest parameter: an absent second argument is the
- * raising arm, and an explicitly-passed `undefined` is a default, exactly as
- * Ruby's `nil` is.
+ * share one body, counting its arguments with `arguments.length`: an absent
+ * second argument is the raising arm, and an explicitly-passed `undefined` is a
+ * default, exactly as Ruby's `nil` is. The default and a block take fixed
+ * parameters, and `more` holds only the surplus that raises `ArgumentError`.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176`).
- * @perf 2x — PERMANENT
+ * @perf 1.6x — PERMANENT
  */
 export function fetch(
   receiver:

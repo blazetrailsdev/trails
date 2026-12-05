@@ -56,19 +56,19 @@ are one run each; treat CPU as good to about ±3%.
 **One worker's RSS** (single mode, `--max-semi-space-size=32`, after a forced full GC; this host's
 hard descriptor limit is 4,096, so 3,900 keep-alive sockets stand in for 4,000 users):
 
-| Contributor                          | 1,000 sockets | 3,900 sockets | Disposition                                                    |
-| ------------------------------------ | ------------- | ------------- | -------------------------------------------------------------- |
-| Peak RSS (`VmHWM`)                   | 704           | 954           |                                                                |
-| Anonymous RSS (`RssAnon`)            | 622           | 905           |                                                                |
-| `heapTotal`                          | 280           | 264           |                                                                |
-| `heapUsed` before the GC             | 434           | 474           | old-space garbage: `conduit-worker-old-space-garbage-headroom` |
-| `heapUsed` after the GC (live heap)  | 103           | 103           | the application's loaded code and objects; flat with sockets   |
-| `old_space` / `new_space` reserved   | 181 / 64      | 167 / 64      | new space reduced from 128 by the semi-space change below      |
-| code + trusted + large-object spaces | 35            | 34            |                                                                |
-| `external` / `arrayBuffers`          | 11 / 2        | 11 / 2        |                                                                |
-| Anonymous RSS outside `heapTotal`    | ~340          | ~640          | `conduit-worker-anonymous-rss-outside-v8-heap`                 |
-| File-backed RSS (`RssFile`)          | 72            | 72            | mmap'd db and binaries: shared, reclaimable, not anonymous     |
-| SQLite page cache (one connection)   | ≤40           | ≤40           | `conduit-sqlite-page-cache-size-measured`                      |
+| Contributor                          | 1,000 sockets | 3,900 sockets | Disposition                                                                                                |
+| ------------------------------------ | ------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Peak RSS (`VmHWM`)                   | 704           | 954           |                                                                                                            |
+| Anonymous RSS (`RssAnon`)            | 622           | 905           |                                                                                                            |
+| `heapTotal`                          | 280           | 264           |                                                                                                            |
+| `heapUsed` before the GC             | 434           | 474           | old-space garbage; allocation per request cut 5.3% (trails#11148), old-space caps rejected (p95 +199–278%) |
+| `heapUsed` after the GC (live heap)  | 103           | 103           | the application's loaded code and objects; flat with sockets                                               |
+| `old_space` / `new_space` reserved   | 181 / 64      | 167 / 64      | new space reduced from 128 by the semi-space change below                                                  |
+| code + trusted + large-object spaces | 35            | 34            |                                                                                                            |
+| `external` / `arrayBuffers`          | 11 / 2        | 11 / 2        |                                                                                                            |
+| Anonymous RSS outside `heapTotal`    | ~340          | ~640          | `conduit-worker-anonymous-rss-outside-v8-heap`                                                             |
+| File-backed RSS (`RssFile`)          | 72            | 72            | mmap'd db and binaries: shared, reclaimable, not anonymous                                                 |
+| SQLite page cache (one connection)   | ≤40           | ≤40           | `conduit-sqlite-page-cache-size-measured`                                                                  |
 
 The anonymous memory outside the V8 heap grows by about 100 KB per open socket (622 to 905 MB from
 1,000 to 3,900 sockets, with the heap flat), so at 4,000 users it is the largest contributor.

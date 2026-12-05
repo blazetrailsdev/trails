@@ -109,4 +109,34 @@ describe("copy protocol over a method_missing Proxy", () => {
     expect(reads).toBe(0);
     expect(copy.x).toBe(1);
   });
+
+  it("copies an all-data object by assignment rather than through its descriptors", () => {
+    const assigned: PropertyKey[] = [];
+    const proto = new Proxy(
+      {},
+      {
+        set(target, key, value, receiver) {
+          assigned.push(key);
+          return Reflect.set(target, key, value, receiver);
+        },
+      },
+    );
+    const obj = Object.assign(Object.create(proto) as Record<string, number>, {});
+    Object.defineProperty(obj, "a", {
+      value: 1,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(obj, "b", {
+      value: 2,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    assigned.length = 0;
+    const copy = rbObjDup(obj);
+    expect(assigned).toEqual(["a", "b"]);
+    expect([copy.a, copy.b]).toEqual([1, 2]);
+  });
 });

@@ -2385,7 +2385,7 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 3.5x — PERMANENT */
+/** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
@@ -2398,22 +2398,22 @@ function _plainDataClone(obj: object): object | null {
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
-  const values = obj as Record<string, unknown>;
+  const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
-        value: values[key],
+        value: source[key],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     } else {
       try {
-        alloc[key] = values[key];
+        alloc[key] = source[key];
       } catch {
         Object.defineProperty(alloc, key, {
-          value: values[key],
+          value: source[key],
           writable: true,
           enumerable: true,
           configurable: true,
@@ -2451,15 +2451,12 @@ function initCopyHook(
   hook: "initializeClone" | "initializeDup",
   orig: unknown,
 ): void {
-  for (let pass = 0; pass < 2; pass++) {
-    const mid = pass === 0 ? hook : "initializeCopy";
+  for (const mid of [hook, "initializeCopy"]) {
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
       if (!Object.hasOwn(o, mid)) continue;
-      if (_lookupGetter.call(o, mid) !== undefined || _lookupSetter.call(o, mid) !== undefined)
-        break;
-      const me = (o as Record<string, unknown>)[mid];
-      if (typeof me !== "function") break;
-      (me as (orig: unknown) => unknown).call(copy, orig);
+      const me = Object.getOwnPropertyDescriptor(o, mid)!;
+      if (typeof me.value !== "function") break;
+      (me.value as (orig: unknown) => unknown).call(copy, orig);
       return;
     }
   }
