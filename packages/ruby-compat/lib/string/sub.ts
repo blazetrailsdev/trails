@@ -265,7 +265,16 @@ export function rbStrMatchM(self: StringReceiver, ...argv: unknown[]): unknown {
 export function rbStrMatchMP(self: StringReceiver, ...args: unknown[]): boolean {
   checkArity(args.length, 1, 2);
   const re = getPat(args[0]);
-  return regMatchPos(re, self.string, args.length === 2 ? num2long(args[1]) : 0) !== null;
+  const str = self.string;
+  let pos = args.length === 2 ? num2long(args[1]) : 0;
+  if (pos) {
+    if (pos < 0) {
+      pos += strlen(str);
+      if (pos < 0) return false;
+    }
+    if (pos > strlen(str)) return false;
+  }
+  return rbRegSearch(re, str, pos, false) !== null;
 }
 
 /**

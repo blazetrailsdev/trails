@@ -62,8 +62,9 @@ export default defineSpec({
   name: "Array#pack / String#unpack",
   ts: (opFmt: string, ints: number[], s: string) => {
     const [op, fmt] = opFmt.split(" ");
-    if (op === "unpack") return unpack(s, fmt);
-    if (op === "unpack1") return unpack1(s, fmt);
+    const float = (v: unknown) => (v != null && /[fFeEdDgG]/.test(fmt) ? new Number(v) : v);
+    if (op === "unpack") return unpack(s, fmt).map(float);
+    if (op === "unpack1") return float(unpack1(s, fmt));
     return pack(/[mHhaAZMubB]/.test(fmt) ? [s] : ints, fmt);
   },
   rb: `->(op_fmt, ints, s) {
