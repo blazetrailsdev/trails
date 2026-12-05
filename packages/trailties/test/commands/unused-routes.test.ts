@@ -6,15 +6,15 @@ import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 import { hiddenCommands } from "../../lib/command.js";
 import type { ThorClass } from "@blazetrails/thor";
-import { lookupBang, subclasses } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 import { RoutesCommand } from "../../lib/commands/routes.js";
 import { UnusedRoutesCommand } from "../../lib/commands/unused-routes.js";
 
-await lookupBang();
+await Command.lookupBang();
 
 describe("UnusedRoutesCommand", () => {
   it("is registered on the program", () => {
-    expect(subclasses()).toContain(UnusedRoutesCommand);
+    expect(Command.subclasses()).toContain(UnusedRoutesCommand);
   });
 
   it("is hidden, mirroring hide_command!", () => {

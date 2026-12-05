@@ -45,7 +45,7 @@ function migrationContextFor(
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
-import { lookupBang } from "../../lib/command/behavior.js";
+import { Command } from "../../lib/command.js";
 import { DSL, Rake } from "@blazetrails/rake";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { Configuration } from "../../lib/application/configuration.js";
@@ -126,7 +126,7 @@ async function runTask(task: string, taskVars: Record<string, string> = {}): Pro
   }
 }
 
-await lookupBang();
+await Command.lookupBang();
 
 async function runTaskWithSchemaFormat(task: string, format: "ts" | "js" | "sql"): Promise<void> {
   const schemaFormatWas = schemaFormat();
