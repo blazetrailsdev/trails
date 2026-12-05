@@ -29,6 +29,7 @@ import {
   methodCacheSerial,
   rbClearMethodCache,
   isWriteThroughCopy,
+  _writeThroughOwner,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -1396,6 +1397,9 @@ export function methodOwner(start: object, mid: string): object | null {
 function entryOwner(link: object, mid: string): object {
   const table = link as Record<symbol, unknown>;
   if (Object.hasOwn(link, T_ICLASS)) return table[T_ICLASS] as object;
+  const desc = Object.getOwnPropertyDescriptor(link, mid);
+  const writer = desc === undefined ? undefined : _writeThroughOwner(desc);
+  if (writer !== undefined) return writer;
   if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(mid)) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
