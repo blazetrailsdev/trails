@@ -22,6 +22,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import parityConfig from "../../../../parity.config.js";
+import { packageRegisterDir, packageRubyNamespaces } from "../config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
@@ -51,21 +52,25 @@ export async function listJsonFiles(dir: string): Promise<string[]> {
   return out;
 }
 
-/** The `packages/<dir>` workspace directory that holds compare package `pkg`. */
-export function packageHomeDir(pkg: string, root: string = ROOT_DIR): string {
-  const tsRoot = parityConfig.packages.find((p) => p.name === pkg)?.tsRoot ?? `packages/${pkg}`;
-  return path.join(root, ...tsRoot.split("/").slice(0, 2));
+/**
+ * The config-relative register directory of the package that ports register
+ * key `key`: the package whose `rubyNamespaces` (else its `name`) holds it.
+ */
+export function registerDirOfKey(key: string): string {
+  const pkg = parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+  if (pkg === undefined) throw new Error(`no parity package ports register key ${key}`);
+  return packageRegisterDir(pkg);
 }
 
 /**
- * Every workspace's `packages/<dir>/parity/<register>` directory, one per
- * package `parity.config.ts` names (RFC 0272). A register shard keeps its
+ * Every package's `packageRegisterDir`/`<register>` directory, one per
+ * distinct directory `parity.config.ts` names (RFC 0272). A register shard keeps its
  * `<package>/<tsFile .ts→.json>` path under the directory of the workspace
  * that holds `<package>`.
  */
 export function packageRegisterDirs(register: string, root: string = ROOT_DIR): string[] {
-  const homes = new Set(parityConfig.packages.map((p) => packageHomeDir(p.name, root)));
-  return [...homes].sort().map((home) => path.join(home, "parity", register));
+  const homes = new Set(parityConfig.packages.map((p) => packageRegisterDir(p)));
+  return [...homes].sort().map((home) => path.join(root, home, register));
 }
 
 /**
@@ -91,12 +96,12 @@ export async function listRegisterFiles(
 
 /**
  * The register directory a `<package>/…` shard is written under: the one in
- * `dirs` under `<package>`'s workspace (`…/packages/<dir>/parity/`), or the
+ * `dirs` under the key's package's `packageRegisterDir`, or the
  * only directory given, which then holds every package.
  */
 export function registerDirFor(rel: string, dirs: readonly string[]): string {
   if (dirs.length === 1) return dirs[0];
-  const home = path.join(path.relative(ROOT_DIR, packageHomeDir(rel.split(path.sep)[0])), "parity");
+  const home = path.normalize(registerDirOfKey(rel.split(path.sep)[0]));
   const dir = dirs.find((d) => path.dirname(d).endsWith(path.sep + home));
   if (dir === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
   return dir;
