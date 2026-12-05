@@ -77,6 +77,7 @@ import {
   rbModName,
   rbModToS,
   UNDEF_METHOD_TABLES,
+  UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
   superSlots,
@@ -1849,7 +1850,11 @@ export function rbModAppendFeatures(
         if (
           "value" in modDesc &&
           typeof modDesc.value !== "function" &&
-          !(modDesc.value === undefined && UNDEF_METHOD_TABLES.has(ancestor))
+          !(
+            modDesc.value === undefined &&
+            typeof key === "string" &&
+            UNDEF_METHOD_NAMES.get(ancestor)?.has(key)
+          )
         ) {
           continue;
         }
@@ -1884,6 +1889,11 @@ export function rbModAppendFeatures(
         installed.add(key);
         descriptors[key] = { ...modDesc, configurable: true, enumerable: false };
         if (typeof key === "string") {
+          if ("value" in modDesc && modDesc.value === undefined) {
+            let undefs = UNDEF_METHOD_NAMES.get(klass.prototype);
+            if (!undefs) UNDEF_METHOD_NAMES.set(klass.prototype, (undefs = new Set()));
+            undefs.add(key);
+          }
           rbSeatSuper(klass.prototype, key, modDesc.value, descriptors);
           rbSeatSuper(klass.prototype, key, modDesc.get, descriptors, "get");
           rbSeatSuper(klass.prototype, key, modDesc.set, descriptors, "set");
