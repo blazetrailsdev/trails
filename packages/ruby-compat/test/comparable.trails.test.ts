@@ -196,3 +196,13 @@ describe("Float#<=>", () => {
     expect(() => cmp(1.5, { coerce: () => [1] })).toThrow("coerce must return [x, y]");
   });
 });
+
+describe("cmp against nil (trails)", () => {
+  it("asks the receiver's <=> when only the argument is nil", () => {
+    const always = { compareTo: (_other: unknown) => 1 };
+    expect(cmp(always, null)).toBe(1);
+    expect(cmp(null, always)).toBeNull();
+    expect(cmp(null, undefined)).toBe(0);
+    expect(cmp(1, null)).toBeNull();
+  });
+});

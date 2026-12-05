@@ -42,7 +42,7 @@ export const BLOCK_CLOSE_RE = /^\s*\}\)*\s*;?\s*$/;
 
 export const ARROW_BLOCK_RE = /=>\s*\{\s*$/;
 
-function asyncArrow(value: string): string {
+function arrowStart(value: string): number {
   const arrow = /\s*=>\s*\{\s*$/.exec(value)!;
   let start = arrow.index;
   if (value[start - 1] === ")") {
@@ -54,8 +54,37 @@ function asyncArrow(value: string): string {
   } else {
     while (start > 0 && /[\w$]/.test(value[start - 1])) start--;
   }
-  if (/(?<![\w$])async\s+$/.test(value.slice(0, start))) return value;
+  const asyncPrefix = /(?<![\w$])async\s+$/.exec(value.slice(0, start));
+  return asyncPrefix === null ? start : asyncPrefix.index;
+}
+
+function asyncArrow(value: string): string {
+  const start = arrowStart(value);
+  if (/^async\s/.test(value.slice(start))) return value;
   return `${value.slice(0, start)}async ${value.slice(start)}`;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function markedBlock(value: string): string {
+  const start = arrowStart(value);
+  return `${value.slice(0, start)}${BLOCK_MARK}(${value.slice(start)}`;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const BLOCK_MARK = "_tseBlock";
+
+/** @noRailsEquivalent PERMANENT */
+export function unmarkBlocks(snippet: string, column: number): [string, number] {
+  const mark = `${BLOCK_MARK}(`;
+  let unmarked = "";
+  let shifted = column;
+  let from = 0;
+  for (let at = snippet.indexOf(mark); at !== -1; at = snippet.indexOf(mark, from)) {
+    unmarked += snippet.slice(from, at);
+    if (at < column) shifted -= Math.min(mark.length, column - at);
+    from = at + mark.length;
+  }
+  return [unmarked + snippet.slice(from), shifted];
 }
 
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
@@ -256,8 +285,8 @@ export function* emitSteps(
       }
       innerDepths.push(0);
       innerAwaits.push(awaits);
-      innerCallExprParens.push(netUnclosedParens(node.value) + (awaits ? 1 : 0));
-      const value = awaits ? asyncArrow(node.value) : node.value;
+      const value = markedBlock(awaits ? asyncArrow(node.value) : node.value);
+      innerCallExprParens.push(netUnclosedParens(value) + (awaits ? 1 : 0));
       yield { node: { ...node, value }, bufRef, awaits };
     } else if (node.kind === "code" && insideBlock) {
       const innerDepth = innerDepths[innerDepths.length - 1];

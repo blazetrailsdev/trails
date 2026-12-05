@@ -16,6 +16,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import {
+  BLOCK_MARK,
   decodeLineMappings,
   generateSourceMap,
   parse,
@@ -112,6 +113,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
           code,
           handlerScope: {},
           strictLocals: false,
+          typesAnnotation: null,
           resolved: false,
           ...(await templateScope(
             appDir,
@@ -147,6 +149,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
         },
       }),
       strictLocals: ast.localsSignature !== null,
+      typesAnnotation: ast.typesAnnotation,
       resolved: false,
       ...(await templateScope(appDir, rel, path.dirname(outBase), helpers, controllers, mailers)),
     });
@@ -454,6 +457,7 @@ interface ViewShim extends HandlerShim {
   code?: string;
   handlerScope: Partial<TseScope>;
   strictLocals: boolean;
+  typesAnnotation: string | null;
   resolved: boolean;
   model?: { file: string; klass: string };
   view: string[];
@@ -466,9 +470,21 @@ interface ViewShim extends HandlerShim {
 async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
   const shimDir = path.dirname(shim.outBase);
   const locals = [...shim.locals].map(([name, types]) => `${name}: ${[...types].join(" | ")}`);
+  const sourceDir = path.dirname(path.join(viewsDir, shim.rel));
+  const declared =
+    shim.typesAnnotation === null
+      ? null
+      : shim.typesAnnotation.replace(
+          /import\("(\.{1,2}\/[^"]+)"\)/gu,
+          (_whole, target: string) =>
+            `import("${path.resolve(sourceDir, target).replace(/\.js$/u, "")}")`,
+        );
   const scope: TseScope = {
     view: relocateImports(shim.view.join(" & "), shimDir),
-    locals: relocateImports(locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`, shimDir),
+    locals: relocateImports(
+      declared ?? (locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`),
+      shimDir,
+    ),
     resolved: shim.resolved,
     ...shim.handlerScope,
   };
@@ -653,6 +669,7 @@ function bindCheckedTypes(
       const site = ts.isCallExpression(node) ? renderSite(node, inController) : undefined;
       const targets: ViewShim[] = [];
       const bound = new Map<string, string>();
+      const boundFor = new Map<ViewShim, Map<string, string>>();
       let untyped = false;
       if (site === "unknown") unknownTarget = true;
       else if (site !== undefined && "assigns" in site) {
@@ -672,7 +689,16 @@ function bindCheckedTypes(
         for (const type of objectTypes(checker.getTypeAtLocation(site.object))) {
           const reached = modelPartial(type);
           if (reached.length === 0) unknownTarget = true;
-          else targets.push(...reached);
+          else {
+            targets.push(...reached);
+            for (const partial of reached) {
+              const name = path.basename(partial.rel).replace(/^_/u, "").replace(/\..*$/u, "");
+              const own = boundFor.get(partial) ?? new Map<string, string>();
+              const prior = own.get(name);
+              own.set(name, prior === undefined ? baseText(type) : `${prior} | ${baseText(type)}`);
+              boundFor.set(partial, own);
+            }
+          }
         }
       } else if (site !== undefined) {
         targets.push(...[...partials].flatMap(([key, p]) => (named(key, site.name) ? p : [])));
@@ -694,6 +720,16 @@ function bindCheckedTypes(
           bound.set(`${variable}_counter`, "number");
           bound.set(`${variable}_iteration`, 'import("@blazetrails/actionview").PartialIteration');
         } else if (object) bound.set(variable!, baseText(checker.getTypeAtLocation(object)));
+        if (site.broadcaster) {
+          const seen = checker.getTypeAtLocation(site.broadcaster);
+          const type = seen.isTypeParameter()
+            ? (checker.getBaseConstraintOfType(seen) ?? seen)
+            : seen;
+          const klass = type.getSymbol()?.getName();
+          if (klass && checker.getPropertyOfType(type, "toPartialPath")) {
+            bound.set(underscore(klass), baseText(type));
+          }
+        }
       }
       const locals =
         site === undefined || site === "unknown" || "assigns" in site ? undefined : site.locals;
@@ -725,7 +761,10 @@ function bindCheckedTypes(
             : [hash]) {
           seen.calls++;
           const passed = new Map(
-            [...bound].map(([name, type]) => [name, { type, optional: false }]),
+            [...(boundFor.get(target) ?? bound)].map(([name, type]) => [
+              name,
+              { type, optional: false },
+            ]),
           );
           if (
             except !== undefined &&
@@ -1045,6 +1084,7 @@ type RenderSite =
       name: string;
       locals?: ts.Expression;
       options?: ts.ObjectLiteralExpression;
+      broadcaster?: ts.Expression;
       collection?: ts.Expression;
       except?: string[];
     }
@@ -1080,7 +1120,7 @@ function renderSite(
   if (!ts.isObjectLiteralExpression(first)) return { object: first, locals: second };
   const keys = first.properties.map(propertyName);
   if (keys.includes(undefined)) return "unknown";
-  const block = !inController && second !== undefined && isFunction(second);
+  const block = !inController && call.arguments.slice(1).some((arg) => isFunction(arg));
   const partialKey = block ? "layout" : "partial";
   if (!keys.includes(partialKey)) {
     const template = option(first, "template");
@@ -1188,7 +1228,14 @@ function turboStreamRenderSite(call: ts.CallExpression): RenderSite | undefined 
   );
   const partial = options && option(options, "partial");
   if (!partial || !ts.isStringLiteral(partial)) return undefined;
-  return { name: partial.text, locals: option(options, "locals") };
+  return {
+    name: partial.text,
+    locals: option(options, "locals"),
+    broadcaster:
+      ts.isIdentifier(callee.expression) && callee.expression.text === "turboStream"
+        ? undefined
+        : callee.expression,
+  };
 }
 
 function actionName(call: ts.CallExpression): string | undefined {
@@ -1234,6 +1281,14 @@ function passesLocals(options: ts.Expression): boolean {
 }
 
 function isFunction(node: ts.Expression): boolean {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === BLOCK_MARK &&
+    node.arguments.length === 1
+  ) {
+    return isFunction(node.arguments[0]);
+  }
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
