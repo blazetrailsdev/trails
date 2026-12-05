@@ -38,6 +38,17 @@ describe("parity api over a loaded config root", () => {
 
     expect(await mtimes()).toEqual(before);
 
+    const rails = JSON.parse(await readFile(path.join(outputDir, "rails-api.json"), "utf-8")) as {
+      packages: Record<
+        string,
+        { modules: Record<string, { instanceMethods: { name: string; vendorFile?: string }[] }> }
+      >;
+    };
+    const wave = rails.packages["fixture-gem"].modules["FixtureGem::Farewell"].instanceMethods.find(
+      (m) => m.name === "wave",
+    );
+    expect(wave?.vendorFile).toBe("fixture-gem/lib/fixture_gem/farewell.rb");
+
     const { results } = JSON.parse(
       await readFile(path.join(outputDir, "api-comparison.json"), "utf-8"),
     ) as {

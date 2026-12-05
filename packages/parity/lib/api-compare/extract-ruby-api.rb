@@ -280,7 +280,7 @@ def strip_sexp_positions(node)
 end
 
 INLINED_HOOKS = %w[initialize new].freeze
-VENDOR_ROOT = File.expand_path("../../../../vendor", __dir__)
+VENDOR_ROOT = ENV.fetch("VENDOR_ROOT") { File.expand_path("../../../../vendor", __dir__) }
 
 class DefEndLines < Ripper
   attr_reader :ends
@@ -2684,7 +2684,7 @@ class ApiExtractor
     end
 
     files.each do |filepath, source|
-      vendor_file = filepath.delete_prefix("#{VENDOR_ROOT}/")
+      vendor_file = filepath.start_with?("#{VENDOR_ROOT}/") ? filepath.delete_prefix("#{VENDOR_ROOT}/") : nil
       source.each_line.with_index(1) do |text, line|
         text.scan(/rb_define_const\(\s*(\w+)\s*,\s*"(\w+)"/) do |owner_var, name|
           owner = @classes[vars[owner_var]] || @modules[vars[owner_var]]

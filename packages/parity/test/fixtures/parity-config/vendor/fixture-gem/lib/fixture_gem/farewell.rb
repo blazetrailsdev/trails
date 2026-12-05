@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module FixtureGem
-  class Farewell
+  module Farewell
     def wave(times)
       "bye" * times
     end
