@@ -619,10 +619,12 @@ $("reset-files").onclick = () =>
     "Reset files",
     "Replace every file with the starter's original? Your edits are lost.",
     "Reset files",
-    () => void resetFiles().catch((e: unknown) => log("error", String(e))),
+    () => resetFiles().catch((e: unknown) => log("error", String(e))),
   );
 async function resetFiles(): Promise<void> {
+  const app = example;
   const original = await templateFiles();
+  if (example !== app) return;
   write({
     ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
     ...original,
@@ -950,6 +952,7 @@ const appList = $<HTMLElement>("app-list");
 
 function renderApps(): void {
   $("app-name").textContent = appName();
+  $<HTMLButtonElement>("delete-app").disabled = !apps.some((a) => a.id !== example);
   const listed = apps.some((a) => a.id === example)
     ? apps
     : [...apps, { id: example, name: appName(), starter: example }];
@@ -1033,7 +1036,7 @@ starterChoices.append(
 );
 
 const confirmDialog = $<HTMLDialogElement>("confirm-dialog");
-function askToConfirm(title: string, message: string, ok: string, then: () => void): void {
+function askToConfirm(title: string, message: string, ok: string, then: () => unknown): void {
   $("confirm-dialog-title").textContent = title;
   $("confirm-dialog-message").textContent = message;
   $("confirm-dialog-ok").textContent = ok;
@@ -1090,7 +1093,7 @@ $("rename-app").onclick = () =>
   });
 $("delete-app").onclick = () => {
   const next = apps.find((a) => a.id !== example);
-  if (!next) return alert("This is the only app.");
+  if (!next) return;
   askToConfirm(
     `Delete ${appName()}`,
     `Delete ${appName()}, its files and its database?`,

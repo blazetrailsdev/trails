@@ -63,9 +63,9 @@ const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
 context.on("request", (r) => {
+  if (r.serviceWorker()) return;
   if (/\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new)-/.test(r.url()))
     starterRequests.push(r.url());
-  if (r.serviceWorker()) return;
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
 });
@@ -88,6 +88,22 @@ const type = (text) =>
     const view = globalThis.playgroundEditor.view;
     view.executeEdits("smoke", [{ range: view.getModel().getFullModelRange(), text: value }]);
   }, text);
+const session = () =>
+  page.evaluate(() =>
+    new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
+  );
+const confirmAndReboot = async () => {
+  const before = await session();
+  await page.locator("#confirm-dialog-ok").click();
+  await page.waitForFunction(
+    (b) =>
+      new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session") !==
+      b,
+    before,
+    { timeout: 120_000 },
+  );
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+};
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
 try {
@@ -453,10 +469,6 @@ try {
     await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
     await dialog.locator("[data-arg=name]").fill("Note");
     await dialog.locator("[data-arg=attributes]").fill("body:string");
-    const session = () =>
-      page.evaluate(() =>
-        new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
-      );
     const rebooted = async (before, timeout = 120_000) => {
       await page.waitForFunction(
         (b) =>
@@ -533,6 +545,13 @@ try {
   await frame.locator("body", { hasText: "Pride and Prejudice" }).waitFor({ timeout: 30_000 });
   if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
     throw new Error("the bookshelf example shows the blog's files");
+  await page.locator('#tree .file[title="/app/views/books/_book.html.tse"]').click();
+  const bookView = await source();
+  await type(`${bookView}<p>smoke edit</p>\n`);
+  await menu("#reset-files");
+  await confirmAndReboot();
+  if ((await source()) !== bookView) throw new Error("Reset files kept an edit");
+  console.log("Reset files brings back the starter's original sources");
   console.log("the bookshelf example runs with its own files and database");
   await chooseApp("blog");
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
@@ -558,9 +577,7 @@ try {
   console.log("db:purge from the console drops the app's tables and keeps its files");
 
   await menu("#reset-db");
-  await page.locator("#confirm-dialog-ok").click();
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ state: "hidden" });
-  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+  await confirmAndReboot();
   await see("h1", "Edited posts");
   await repl("await Post.count()", /^6$/);
   await repl("await Tag.count()", /^0$/);
