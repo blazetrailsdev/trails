@@ -28,6 +28,7 @@ import {
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
+  isWriteThroughCopy,
   reopenable,
 } from "./method-cache.js";
 import {
@@ -923,7 +924,7 @@ function relinkIncluders(mod: Module): void {
   }
 }
 
-export { methodCacheSerial, rbClearMethodCache, reopenable };
+export { isWriteThroughCopy, methodCacheSerial, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
