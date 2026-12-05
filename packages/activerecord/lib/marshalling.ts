@@ -1,8 +1,14 @@
 import { ArgumentError } from "@blazetrails/activemodel";
 import { isPresent } from "@blazetrails/activesupport";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
-import { Module } from "@blazetrails/ruby-compat/include";
-import { basicObjRespondTo, rbInspect, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
+import {
+  basicObjRespondTo,
+  rbInspect,
+  rbModDefineMethod,
+  rbModMethodDefined,
+  rbModRemoveMethod,
+  rbObjSingletonClass,
+} from "@blazetrails/ruby-compat/object";
 import { AssociationNotFoundError } from "./associations/errors.js";
 import { ActiveRecord } from "./namespaces.js";
 import * as Marshalling from "./marshalling.js";
@@ -16,10 +22,10 @@ export function formatVersion(): 6.1 | 7.1 {
 export function setFormatVersion(version: unknown): void {
   switch (version) {
     case 6.1:
-      if (Methods.isMethodDefined("marshalDump")) Methods.removeMethod("marshalDump");
+      if (rbModMethodDefined(Methods, "marshalDump")) rbModRemoveMethod(Methods, "marshalDump");
       break;
     case 7.1:
-      Methods.aliasMethod("marshalDump", "_marshalDump71");
+      rbModDefineMethod(Methods, "marshalDump", Methods._marshalDump71);
       break;
     default:
       throw new ArgumentError(`Unknown marshalling format: ${rbInspect(version)}`);
@@ -48,7 +54,7 @@ interface MarshallingHost {
   initWithAttributes(attributes: unknown, newRecord: boolean): void;
 }
 
-export const Methods = new Module().include({
+export const Methods = {
   _marshalDump71(this: MarshallingHost): unknown[] {
     const payload: unknown[] = [this.attributesForDatabase(), this.isNewRecord()];
 
@@ -109,7 +115,7 @@ export const Methods = new Module().include({
       }
     }
   },
-});
+};
 
 declare module "./base.js" {
   interface Base {

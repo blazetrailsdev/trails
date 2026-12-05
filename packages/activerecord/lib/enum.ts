@@ -13,7 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { ArgumentError, RuntimeError, ValueType, defaultValue } from "@blazetrails/activemodel";
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
-import { Module, include } from "@blazetrails/ruby-compat/include";
+import { Module, include, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
   rbModDefineMethod,
@@ -126,12 +126,13 @@ function enumMethodNamesFor(valueMethodName: string): {
   };
 }
 
-export class EnumMethods extends Module {
-  private _klass: typeof import("./base.js").Base;
+/** @noRailsEquivalent PERMANENT */
+export class EnumMethods {
+  declare private _klass: typeof import("./base.js").Base;
 
   constructor(klass: typeof import("./base.js").Base) {
-    super();
-    this._klass = klass;
+    Object.defineProperty(this, "_klass", { value: klass, writable: true });
+    Object.defineProperty(this, reopenable, { value: true });
   }
 
   /** @internal */
@@ -152,12 +153,12 @@ export class EnumMethods extends Module {
       enumMethodNamesFor(valueMethodName);
     if (instanceMethods) {
       klass.detectEnumConflictBang(name, predicateName);
-      this.defineMethod(predicateName, function (this: EnumInstanceHost) {
+      rbModDefineMethod(this, predicateName, function (this: EnumInstanceHost) {
         return (this as unknown as Record<string, unknown>)[`${name}ForDatabase`] === value;
       });
 
       klass.detectEnumConflictBang(name, bangName);
-      this.defineMethod(bangName, function (this: EnumInstanceHost) {
+      rbModDefineMethod(this, bangName, function (this: EnumInstanceHost) {
         return this.updateBang({ [name]: value });
       });
     }
@@ -252,46 +253,44 @@ export function _enum(
   });
 
   const valueMethodNames: string[] = [];
-  this._enumMethodsModule().moduleEval(() => {
-    prefix =
-      prefix != null && prefix !== false ? (prefix === true ? `${name}_` : `${prefix}_`) : null;
+  prefix =
+    prefix != null && prefix !== false ? (prefix === true ? `${name}_` : `${prefix}_`) : null;
 
-    suffix =
-      suffix != null && suffix !== false ? (suffix === true ? `_${name}` : `_${suffix}`) : null;
+  suffix =
+    suffix != null && suffix !== false ? (suffix === true ? `_${name}` : `_${suffix}`) : null;
 
-    const pairs: Iterable<[string, EnumValue]> = rbObjRespondTo(values, "eachPair")
-      ? Object.entries(values as Record<string, EnumValue>)
-      : eachWithIndex(values as string[]);
-    let label: string, value: EnumValue;
-    for ([label, value] of pairs) {
-      enumValues.set(label, value);
-      label = toS(label);
+  const pairs: Iterable<[string, EnumValue]> = rbObjRespondTo(values, "eachPair")
+    ? Object.entries(values as Record<string, EnumValue>)
+    : eachWithIndex(values as string[]);
+  let label: string, value: EnumValue;
+  for ([label, value] of pairs) {
+    enumValues.set(label, value);
+    label = toS(label);
 
-      const valueMethodName = `${prefix ?? ""}${label}${suffix ?? ""}`;
-      valueMethodNames.push(valueMethodName);
+    const valueMethodName = `${prefix ?? ""}${label}${suffix ?? ""}`;
+    valueMethodNames.push(valueMethodName);
+    this._enumMethodsModule().defineEnumMethods(
+      name,
+      valueMethodName,
+      value,
+      scopes,
+      instanceMethods,
+    );
+
+    const methodFriendlyLabel = label.replace(/[^\w\x80-\uffff]+/g, "_");
+    const valueMethodAlias = `${prefix ?? ""}${methodFriendlyLabel}${suffix ?? ""}`;
+
+    if (valueMethodAlias !== valueMethodName && !valueMethodNames.includes(valueMethodAlias)) {
+      valueMethodNames.push(valueMethodAlias);
       this._enumMethodsModule().defineEnumMethods(
         name,
-        valueMethodName,
+        valueMethodAlias,
         value,
         scopes,
         instanceMethods,
       );
-
-      const methodFriendlyLabel = label.replace(/[^\w\x80-\uffff]+/g, "_");
-      const valueMethodAlias = `${prefix ?? ""}${methodFriendlyLabel}${suffix ?? ""}`;
-
-      if (valueMethodAlias !== valueMethodName && !valueMethodNames.includes(valueMethodAlias)) {
-        valueMethodNames.push(valueMethodAlias);
-        this._enumMethodsModule().defineEnumMethods(
-          name,
-          valueMethodAlias,
-          value,
-          scopes,
-          instanceMethods,
-        );
-      }
     }
-  });
+  }
   if (scopes) this.detectNegativeEnumConditionsBang(valueMethodNames);
 
   if (validate) {
