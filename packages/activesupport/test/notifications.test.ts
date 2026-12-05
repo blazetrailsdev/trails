@@ -16,10 +16,6 @@ function randomId(): string {
   ).join("");
 }
 
-beforeEach(() => {
-  Notifications.unsubscribeAll();
-});
-
 describe("SubscribeEventObjectsTest", () => {
   beforeEach(setupTestCase);
   afterEach(teardownTestCase);

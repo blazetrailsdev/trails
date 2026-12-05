@@ -44,6 +44,32 @@ export function plan(files: string[], enrolled: Set<string>): Plan {
   };
 }
 
+export interface Step {
+  label: string;
+  cmd: string;
+  args: string[];
+}
+
+/**
+ * The unscoped compare runs first and forced: a scoped run leaves
+ * `rails-api.json` holding only its package, and an unscoped compare that read
+ * it would find no Ruby body for an `@inlinedFrom` tag in another package.
+ */
+export function steps(p: Plan, full: boolean): Step[] {
+  const out: Step[] = [];
+  if (full) {
+    out.push({
+      label: "parity:api (unscoped)",
+      cmd: "env",
+      args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
+    });
+  }
+  for (const pkg of p.run) {
+    out.push({ label: pkg, cmd: "bash", args: ["scripts/ci/scoped-comparison.sh", pkg] });
+  }
+  return out;
+}
+
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" });
 }
@@ -89,14 +115,9 @@ export function main(argv: string[]): number {
     failed.push(`${p.shared.join(", ")} (needs --full)`);
   }
 
-  for (const pkg of p.run) {
-    console.log(`\nparity:changed: scoped comparison for ${pkg}`);
-    if (sh("bash", ["scripts/ci/scoped-comparison.sh", pkg]) !== 0) failed.push(pkg);
-  }
-
-  if (full) {
-    console.log("\nparity:changed --full: unscoped pnpm parity:api");
-    if (sh("pnpm", ["parity:api"]) !== 0) failed.push("parity:api (unscoped)");
+  for (const step of steps(p, full)) {
+    console.log(`\nparity:changed: ${step.label}`);
+    if (sh(step.cmd, step.args) !== 0) failed.push(step.label);
   }
 
   console.log("");

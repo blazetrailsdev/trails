@@ -145,7 +145,7 @@ export const NOT_EXERCISED: {
   },
   {
     name: "tzinfo-data generator freshness check",
-    covers: ["scripts/generate-tzinfo-data"],
+    covers: ["scripts/generate-tzinfo-data.test.ts"],
     reason: "reads the vendored tzinfo tree, not the Rails ref",
   },
   {
@@ -198,10 +198,15 @@ export function railsComparisonScripts(ciYml: string): string[] {
     .split("\n")
     .filter((l) => !l.trim().startsWith("#"))
     .join("\n");
-  const found = job.match(
-    /(?:scripts|packages\/parity\/lib)\/[\w./-]+\.(?:ts|mjs|rb)|pnpm (?:mail:parsers|parity:[a-z:]+)|vitest run (?:scripts|packages\/parity\/lib)\/[\w-]+|(?:packages\/parity\/)?eslint\/[\w.-]+\.mjs/g,
+  const vitestArgs = [...job.matchAll(/vitest run((?: +[\w./-]+)+)/g)].flatMap((m) =>
+    m[1].trim().split(/ +/),
   );
-  return [...new Set((found ?? []).map((s) => s.replace(/^vitest run /, "")))].sort();
+  const rest = job.replace(/vitest run(?: +[\w./-]+)+/g, "");
+  const found =
+    rest.match(
+      /(?:scripts|packages\/parity\/lib)\/[\w./-]+\.(?:ts|mjs|rb)|pnpm (?:mail:parsers|parity:[a-z:]+)|(?:packages\/parity\/)?eslint\/[\w.-]+\.mjs/g,
+    ) ?? [];
+  return [...new Set([...found, ...vitestArgs])].sort();
 }
 
 /** The scripts `railsComparisonScripts` finds that no list accounts for. */
