@@ -348,5 +348,8 @@ describe("runFetch over loaded sources", () => {
     await expect(runFetch({ sources: [], vendorDir: tmpdir(), prune: true })).rejects.toThrow(
       /this checkout's vendor/,
     );
+    await expect(runFetch({ sources: [], vendorDir: tmpdir(), ref: "v1" })).rejects.toThrow(
+      /this checkout's vendor/,
+    );
   });
 });
