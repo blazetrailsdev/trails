@@ -1,6 +1,8 @@
 // Folds one scripts/bench/conduit/run.sh pass into a single JSON record for perf/history.jsonl.
 import { readFile, readdir } from "node:fs/promises";
 import { cpus } from "node:os";
+import { analyzeHeap, heapServerScore } from "./heap-profile.mjs";
+import { loadProfile } from "./profile-common.mjs";
 
 const [out, before, after, peak, wallMs, vus, trailsSha, challengeSha] = process.argv.slice(2);
 const num = (s) => (s === "" || s === undefined ? null : Number(s));
@@ -24,12 +26,9 @@ const kb = (key) => {
   const v = rollup.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"));
   return v ? Number(v[1]) * 1024 : null;
 };
-let allocBytes = null;
-for (const f of (await readdir(`${out}/prof`)).filter((f) => /^alloc-.*\.heapprofile$/.test(f))) {
-  const walk = (n) => n.selfSize + n.children.reduce((s, c) => s + walk(c), 0);
-  allocBytes =
-    (allocBytes ?? 0) + walk(JSON.parse(await readFile(`${out}/prof/${f}`, "utf8")).head);
-}
+const allocBytes = (await readdir(`${out}/prof`)).some((f) => f.endsWith(".heapprofile"))
+  ? analyzeHeap(loadProfile(`${out}/prof`, ".heapprofile", heapServerScore).profile).total
+  : null;
 
 const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p));
 console.log(
@@ -40,7 +39,8 @@ console.log(
     thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
     challenge_sha: challengeSha,
-    release: process.env.BENCH_RELEASE ?? null,
+    release: process.env.BENCH_RELEASE || null,
+    side: process.env.BENCH_SIDE || null,
     runner: process.env.RUNNER_NAME ?? null,
     runner_os: process.env.ImageOS ?? null,
     cpu_model: cpus()[0]?.model ?? null,

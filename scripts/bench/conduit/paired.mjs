@@ -1,7 +1,8 @@
 import { readFile, readdir } from "node:fs/promises";
 
 const out = process.argv[2];
-const env = (k, d) => (process.env[k] === undefined ? d : Number(process.env[k]));
+const env = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
+const gate = process.env.GATE ? process.env.GATE.split(",") : null;
 const METRICS = {
   cpu_us_per_req: { fail: env("MAX_CPU_PCT", 1.5) },
   alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", 3) },
@@ -23,6 +24,10 @@ for (const d of await readdir(out, { withFileTypes: true })) {
 }
 
 const result = { rounds: [...rounds.keys()].sort(), metrics: {}, failed: [], warned: [] };
+const incomplete = result.rounds.filter((r) => !rounds.get(r).old || !rounds.get(r).new);
+if (env("ROUNDS", 0) > result.rounds.length)
+  result.failed.push(`${result.rounds.length} of ${env("ROUNDS", 0)} rounds`);
+if (incomplete.length > 0) result.failed.push(`incomplete rounds: ${incomplete.join(",")}`);
 for (const [metric, limit] of Object.entries(METRICS)) {
   const diffs = [];
   for (const { old, new: cur } of rounds.values()) {
@@ -38,6 +43,7 @@ for (const [metric, limit] of Object.entries(METRICS)) {
     max_pct: r(Math.max(...diffs)),
     n: diffs.length,
   };
+  if (gate && !gate.includes(metric)) continue;
   if (limit.fail !== undefined && mean > limit.fail) result.failed.push(metric);
   else if (limit.warn !== undefined && mean > limit.warn) result.warned.push(metric);
 }

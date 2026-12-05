@@ -126,6 +126,16 @@ cgroup_stat() {
   [ "$USE_SYSTEMD" = 1 ] && [ -r "$dir/$1" ] && cat "$dir/$1" || echo ""
 }
 
+sample_rollup() {
+  local secs
+  secs="$(node -e 'const [, n, u] = process.argv[1].match(/^(\d+)(s|m)$/); console.log((n * (u === "m" ? 60 : 1)) / 2)' "$DURATION")"
+  sleep "$secs"
+  [ "$USE_SYSTEMD" = 1 ] || return 0
+  local p
+  for p in $(cgroup_stat cgroup.procs); do echo "$(awk '/^VmRSS/{print $2}' "/proc/$p/status" 2>/dev/null || echo 0) $p"; done |
+    sort -n | tail -1 | awk '{print $2}' | xargs -I{} cat /proc/{}/smaps_rollup >"$OUT/smaps_rollup" 2>/dev/null || true
+}
+
 # The challenge's checks first, on a fresh seed copy: a failure ends the run.
 start_server "--import $HERE/prof-hooks.mjs"
 bash "$CHALLENGE_DIR/test/test.sh" "$BASE_URL" | tee "$OUT/test.log"
@@ -139,18 +149,17 @@ k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
 before="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 start_ms="$(($(date +%s%N) / 1000000))"
 [ "$PASS" = alloc ] && signal_server SIGUSR2
+sample_rollup &
+sampler=$!
 k6_status=0
 taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$DURATION" -e RAMP_UP="$RAMP_UP" \
   --summary-export "$OUT/k6-summary.json" load.js >"$OUT/k6.log" 2>&1 || k6_status=$?
 [ "$k6_status" = 0 ] || [ "$k6_status" = 99 ] || exit "$k6_status"
+wait "$sampler" || true
 after="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat memory.peak)"
-if [ "$USE_SYSTEMD" = 1 ]; then
-  for p in $(cgroup_stat cgroup.procs); do echo "$(awk '/^VmRSS/{print $2}' "/proc/$p/status" 2>/dev/null || echo 0) $p"; done |
-    sort -n | tail -1 | awk '{print $2}' | xargs -I{} cat /proc/{}/smaps_rollup >"$OUT/smaps_rollup" 2>/dev/null || true
-fi
 if [ "$PASS" = alloc ]; then
   if ! ls "$OUT"/prof/*.sampling >/dev/null 2>&1; then
     echo "no process started allocation sampling" >&2

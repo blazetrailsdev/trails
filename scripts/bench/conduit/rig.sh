@@ -9,9 +9,15 @@ REPO="${REPO:-https://github.com/blazetrailsdev/trails}"
 mkdir -p "$OUT"
 
 id="$(aws ec2 describe-instances --filters "Name=tag:Name,Values=$RIG_NAME" \
-  "Name=instance-state-name,Values=stopped,running" \
+  "Name=instance-state-name,Values=stopped,stopping,running,pending" \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)"
 [ "$id" != None ] || { echo "no instance tagged $RIG_NAME" >&2; exit 1; }
+state="$(aws ec2 describe-instances --instance-ids "$id" --query 'Reservations[0].Instances[0].State.Name' --output text)"
+case "$state" in
+  stopping) aws ec2 wait instance-stopped --instance-ids "$id" ;;
+  stopped) ;;
+  *) echo "$RIG_NAME is $state: someone is using it" >&2; exit 1 ;;
+esac
 started="$(date +%s)"
 stop() {
   aws ec2 stop-instances --instance-ids "$id" >/dev/null
@@ -30,6 +36,7 @@ status=0
 ssh_rig bash -s -- "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-4000}" "${DURATION:-3m}" \
   "${BENCH_RELEASE:-}" <<'REMOTE' || status=$?
 set -euo pipefail
+sudo shutdown -h +90 >/dev/null 2>&1
 export PATH="/opt/node/bin:$PATH"
 repo=$1
 for side in old new; do
