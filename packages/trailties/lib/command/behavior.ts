@@ -29,7 +29,7 @@ export interface BehaviorHost {
 }
 
 export const ClassMethods = {
-  noColorBang(this: BehaviorHost): void {
+  noColorBang(): void {
     ThorBase.shell = Basic;
   },
 
@@ -38,7 +38,7 @@ export const ClassMethods = {
   },
 
   /** @internal */
-  printList(this: BehaviorHost, base: string, namespaces: string[]): void {
+  printList(base: string, namespaces: string[]): void {
     if (namespaces.length === 0) return;
     STDOUT.puts(`${camelize(underscore(base))}:`);
 
