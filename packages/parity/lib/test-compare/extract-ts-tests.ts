@@ -12,7 +12,7 @@ import {
 } from "./extract-ts-core.js";
 import { scopeOf } from "../api-compare/scope.js";
 import { packageTestGlobs } from "../config.js";
-import parityConfig from "../../../../parity.config.mjs";
+import parityConfig from "../../../../parity.config.js";
 
 export { extractTestsFromSource } from "./extract-ts-core.js";
 
