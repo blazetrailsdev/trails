@@ -166,7 +166,7 @@ export function installGenerate(
       }, failed);
   });
   fields.addEventListener("input", update);
-  let loading: Promise<void> | null = null;
+  let loading: Promise<boolean> | null = null;
   let opens = 0;
   button.addEventListener("click", () => {
     const open = ++opens;
@@ -188,16 +188,19 @@ export function installGenerate(
     loading ??= hooks
       .ask<{ generators: GeneratorInfo[] }>("host:generators")
       .then(({ generators }) => {
+        // Rebuilding an unchanged list under a pointer would swallow its click.
+        if (JSON.stringify(generators) === JSON.stringify(all)) return false;
         all = generators;
+        return true;
       })
       .finally(() => {
         loading = null;
       });
     loading.then(
-      () => {
+      (changed) => {
         if (open !== opens || !dialog.open) return;
         search.disabled = false;
-        render();
+        if (changed || waiting) render();
         if (waiting) search.focus();
       },
       (error: unknown) => {
