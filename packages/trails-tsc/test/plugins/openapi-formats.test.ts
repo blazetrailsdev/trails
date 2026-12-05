@@ -22,6 +22,12 @@ async function generate(extra: string[] = []): Promise<ReturnType<typeof openapi
     this.get("sprockets/options", { to: "sprockets#options" });
     this.get("sprockets/listing", { to: "sprockets#listing" });
     this.resources("cogs", { only: ["index", "show"] });
+    this.resources("bolts", { only: ["index", "show"] });
+    this.get("bolts/raw", { to: "bolts#raw" });
+    this.get("bolts/plain", { to: "bolts#plain" });
+    for (const action of ["indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+      this.get(`bolts/${action}`, { to: `bolts#${action}` });
+    }
   });
   const routes = new RoutesInspector(set.routes()).format(new OpenapiFormatter());
   const config = ts.readConfigFile(getPath().join(fixture, "tsconfig.json"), ts.sys.readFile);
@@ -315,4 +321,40 @@ describe("openapi respond_to and jbuilder", { timeout: 60_000 }, () => {
       );
     },
   );
+
+  it("types a jbuilder merge! of a hash or an array", async () => {
+    const { document } = await generate();
+    const paths = document.paths as Paths;
+    const schema = (path: string) =>
+      (
+        paths[path].get.responses["200"] as {
+          content: Record<string, { schema?: unknown }>;
+        }
+      ).content["application/json"].schema;
+    expect(schema("/bolts/{id}")).toEqual({
+      type: "object",
+      properties: {
+        id: { type: "number" },
+        headSize: { type: "number" },
+        driveKind: { type: "string" },
+      },
+      required: ["id", "headSize", "driveKind"],
+    });
+    expect(schema("/bolts/plain")).toEqual({
+      type: "object",
+      properties: { head_size: { type: "number" }, drive_kind: { type: "string" } },
+      required: ["head_size", "drive_kind"],
+    });
+    expect(schema("/bolts")).toEqual({
+      type: "array",
+      items: {
+        type: "object",
+        properties: { boltLength: { type: "number" } },
+        required: ["boltLength"],
+      },
+    });
+    for (const action of ["raw", "indexed", "optional", "mapped", "tupled", "maybe", "clash"]) {
+      expect(schema(`/bolts/${action}`)).toBeUndefined();
+    }
+  });
 });
