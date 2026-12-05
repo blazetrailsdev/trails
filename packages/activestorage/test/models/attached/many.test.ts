@@ -896,7 +896,7 @@ describe("ActiveStorage::ManyAttachedTest", () => {
       expect((await highlights[0].blob)!.filename.toString()).toBe("town.jpg");
       expect((await highlights[1].blob)!.filename.toString()).toBe("funky.jpg");
     } finally {
-      delete (User.prototype as unknown as { highlights?: unknown }).highlights;
+      Object.defineProperty(User.prototype, "highlights", descriptor);
     }
   });
 

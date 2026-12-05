@@ -8,6 +8,7 @@ import {
   rbObjIsKindOf,
   Module,
   include,
+  reopenable,
   constSet,
   rbCallSuper,
   inherited,
@@ -496,7 +497,7 @@ interface CoreHost {
   _findByStatementCache?: FindByStatementCache;
   initializeFindByCache(): FindByStatementCache;
   /** @internal */
-  _generatedAssociationMethods?: Module;
+  _generatedAssociationMethods?: object;
   /** @internal */
   _predicateBuilder?: any;
   /** @internal */
@@ -707,7 +708,7 @@ export function initializeGeneratedModules(this: typeof Base): void {
 }
 
 /** @inventedArm generatedAttributeMethods — PERMANENT */
-export function generatedAssociationMethods(this: CoreHost): Module {
+export function generatedAssociationMethods(this: CoreHost): object {
   this.generatedAttributeMethods();
   return (
     (Object.hasOwn(this, "_generatedAssociationMethods")
@@ -717,7 +718,7 @@ export function generatedAssociationMethods(this: CoreHost): Module {
       const mod = constSet(
         this as unknown as new (...args: unknown[]) => unknown,
         "GeneratedAssociationMethods",
-        new Module(),
+        Object.defineProperty({}, reopenable, { value: true }),
       );
       include(this, mod);
 

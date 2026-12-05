@@ -13,6 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { ArgumentError, RuntimeError, ValueType, defaultValue } from "@blazetrails/activemodel";
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
+import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Module, include, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
@@ -133,6 +134,7 @@ export class EnumMethods {
   constructor(klass: typeof import("./base.js").Base) {
     Object.defineProperty(this, "_klass", { value: klass, writable: true });
     Object.defineProperty(this, reopenable, { value: true });
+    markModuleObject(this);
   }
 
   /** @internal */

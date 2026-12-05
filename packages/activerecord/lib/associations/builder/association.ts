@@ -1,8 +1,12 @@
 import type { MacroType, AssociationReflection } from "../../reflection.js";
 import { ArgumentError, assigningSynchronously } from "@blazetrails/activemodel";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
-import type { Module } from "@blazetrails/ruby-compat/include";
+import {
+  rbModDefineMethod,
+  rbModMethodDefined,
+  rbObjIvarGet,
+  rbObjIvarSet,
+} from "@blazetrails/ruby-compat/object";
 import { assertValidKeys, kernelArray } from "@blazetrails/activesupport";
 import { ConfigurationError } from "../../errors.js";
 import * as Reflection from "../../reflection.js";
@@ -141,21 +145,18 @@ export class Association {
   }
 
   static defineAccessors(model: typeof Base, reflection: AssociationReflection): void {
-    const mixin: Module = model.generatedAssociationMethods();
+    const mixin: object = model.generatedAssociationMethods();
     const name = reflection.name;
     this.defineReaders(mixin, name);
     this.defineWriters(mixin, name);
   }
 
-  static defineReaders(mixin: Module, name: string): void {
-    mixin.moduleEval((m) => {
-      Object.defineProperty(m, name, {
-        get(this: AssociationInstanceHost) {
-          return this.association(name).reader;
-        },
-        set: Object.getOwnPropertyDescriptor(m, name)?.set,
-        configurable: true,
-      });
+  static defineReaders(mixin: object, name: string): void {
+    rbModDefineMethod(mixin, name, {
+      get(this: AssociationInstanceHost) {
+        return this.association(name).reader;
+      },
+      set: Object.getOwnPropertyDescriptor(mixin, name)?.set,
     });
   }
 
@@ -163,23 +164,24 @@ export class Association {
    * @inventedArm if — PERMANENT
    * @inventedArm defineProperty — PERMANENT
    */
-  static defineWriters(mixin: Module, name: string): void {
+  static defineWriters(mixin: object, name: string): void {
     const cap = name.charAt(0).toUpperCase() + name.slice(1);
     for (const methodName of [`${name}=`, `set${cap}`]) {
-      mixin.defineMethod(methodName, function (this: AssociationInstanceHost, value: unknown) {
-        const association = this.association(name);
-        if (this[assigningSynchronously]) return association.syncWrite(value);
-        return association.writer(value);
-      });
-    }
-    mixin.moduleEval((m) => {
-      Object.defineProperty(m, name, {
-        get: Object.getOwnPropertyDescriptor(m, name)?.get,
-        set(this: AssociationInstanceHost, value: unknown) {
-          this.association(name).syncWrite(value);
+      rbModDefineMethod(
+        mixin,
+        methodName,
+        function (this: AssociationInstanceHost, value: unknown) {
+          const association = this.association(name);
+          if (this[assigningSynchronously]) return association.syncWrite(value);
+          return association.writer(value);
         },
-        configurable: true,
-      });
+      );
+    }
+    rbModDefineMethod(mixin, name, {
+      get: Object.getOwnPropertyDescriptor(mixin, name)?.get,
+      set(this: AssociationInstanceHost, value: unknown) {
+        this.association(name).syncWrite(value);
+      },
     });
   }
 
@@ -216,25 +218,22 @@ export class Association {
 
   static addAfterCommitJobsCallback(model: typeof Base, dependent: string): void {
     if (dependent === "destroyAsync") {
-      const mixin: Module = model.generatedAssociationMethods();
+      const mixin: object = model.generatedAssociationMethods();
 
-      if (!mixin.isMethodDefined("_afterCommitJobs")) {
+      if (!rbModMethodDefined(mixin, "_afterCommitJobs")) {
         model.afterCommit(function (this: any) {
           for (const [jobClass, jobArguments] of this._afterCommitJobs) {
             jobClass.performLater(jobArguments);
           }
         });
 
-        mixin.moduleEval((m) => {
-          Object.defineProperty(m, "_afterCommitJobs", {
-            get(this: any) {
-              return (
-                rbObjIvarGet(this, "@_after_commit_jobs") ??
-                rbObjIvarSet(this, "@_after_commit_jobs", [])
-              );
-            },
-            configurable: true,
-          });
+        rbModDefineMethod(mixin, "_afterCommitJobs", {
+          get(this: any) {
+            return (
+              rbObjIvarGet(this, "@_after_commit_jobs") ??
+              rbObjIvarSet(this, "@_after_commit_jobs", [])
+            );
+          },
         });
       }
     }
