@@ -26,6 +26,7 @@ describe("rbModUndefMethod", () => {
     include(Sub, Mod);
     expect(rbFSend(new Sub(), "a")).toBe("a");
     expect(rbObjRespondTo(new Sub(), "b")).toBe(false);
+    expect(() => rbFSend(new Sub(), "b")).toThrow(NoMethodError);
   });
 
   it("undefines both halves of an inherited accessor, in either order", () => {

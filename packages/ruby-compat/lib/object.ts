@@ -1327,6 +1327,9 @@ export function rbModUndefMethod<K extends object>(klass: K, ...names: string[])
             writable: true,
             configurable: true,
           });
+          let protoUndefs = UNDEF_METHOD_NAMES.get(proto);
+          if (!protoUndefs) UNDEF_METHOD_NAMES.set(proto, (protoUndefs = new Set()));
+          protoUndefs.add(name);
         }
       }
     }
@@ -1640,7 +1643,7 @@ export const UNDEF_METHOD_TABLES = new WeakSet<object>();
  *
  * @noRailsEquivalent PERMANENT
  */
-export const UNDEF_METHOD_NAMES = new WeakMap<object, Set<string | symbol>>();
+export const UNDEF_METHOD_NAMES = new WeakMap<object, Set<string>>();
 
 function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
   const vid = argv[0];
