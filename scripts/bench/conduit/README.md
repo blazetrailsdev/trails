@@ -227,3 +227,19 @@ graph (`request-graph-outlives-a-scavenge-interval`). Native allocation,
 better-sqlite3 and libuv included, is about 50 MB across all arenas; capping
 the arenas at two moves it into the main arena and saves ~15 MB, which is why
 `start.sh` sets it.
+
+glibc's own account (`malloc_info` through gdb, 4,000 VUs, default arenas):
+10 arenas holding 104 MB of address space, 34 MB of it free in 1,869 fragments
+and no `mmap`ed chunks. That free space is what `MALLOC_ARENA_MAX=2` returns.
+
+Anonymous RSS against connection count (one boot, 150 s in, glibc default):
+
+| VUs   | anon RSS | p99      |
+| ----- | -------- | -------- |
+| 1,000 | 237 MB   | 10.2 ms  |
+| 2,000 | 276 MB   | 44.2 ms  |
+| 4,000 | 313 MB   | 136.7 ms |
+| 8,000 | 392 MB   | 2,375 ms |
+
+About 20 KB per open connection, linear: socket and request state on both
+sides of the V8 boundary, nothing that grows faster than the load.
