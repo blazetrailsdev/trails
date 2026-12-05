@@ -90,16 +90,16 @@ describe("RailsApiTest", () => {
   });
 
   test("allowed uri returns true for allowed protocols", () => {
-    expect(HTML.Sanitizer.isAllowedUri("https://example.com")).toBe(true);
-    expect(HTML.Sanitizer.isAllowedUri("http://example.com")).toBe(true);
-    expect(HTML.Sanitizer.isAllowedUri("mailto:user@example.com")).toBe(true);
+    expect(HTML.Sanitizer.isAllowedUri("https://example.com")).toBeTruthy();
+    expect(HTML.Sanitizer.isAllowedUri("http://example.com")).toBeTruthy();
+    expect(HTML.Sanitizer.isAllowedUri("mailto:user@example.com")).toBeTruthy();
   });
 
   test("allowed uri returns false for disallowed protocols", () => {
-    expect(HTML.Sanitizer.isAllowedUri("javascript:alert(1)")).toBe(false);
+    expect(HTML.Sanitizer.isAllowedUri("javascript:alert(1)")).toBeFalsy();
   });
 
   test("allowed uri returns true for relative uris", () => {
-    expect(HTML.Sanitizer.isAllowedUri("/relative/path")).toBe(true);
+    expect(HTML.Sanitizer.isAllowedUri("/relative/path")).toBeTruthy();
   });
 });

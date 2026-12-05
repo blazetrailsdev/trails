@@ -696,9 +696,12 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     "time",
   ]) {
     test(`default safelist should allow ${tagName}`, () => {
-      assertSanitized(
-        VOID_ELEMENTS.includes(tagName) ? `<${tagName}>` : `<${tagName}>foo</${tagName}>`,
-      );
+      // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors sanitizer_test.rb:708-712
+      if (VOID_ELEMENTS.includes(tagName)) {
+        assertSanitized(`<${tagName}>`);
+      } else {
+        assertSanitized(`<${tagName}>foo</${tagName}>`);
+      }
     });
   }
 
