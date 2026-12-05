@@ -1207,6 +1207,9 @@ export function rbModMethodDefined(
  * @noRailsEquivalent PERMANENT
  */
 export function rbClassInstanceMethods(mod: object, includeSuper = true): string[] {
+  if ("instanceMethods" in mod && typeof mod.instanceMethods === "function") {
+    return mod.instanceMethods(includeSuper) as string[];
+  }
   const ary = Object.keys(mod).filter((mid) => rbModMethodDefined(mod, mid, false));
   if (!includeSuper) return ary;
   const included = (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey];
@@ -1317,6 +1320,10 @@ export function defineAccessorHalf(
  * @noRailsEquivalent PERMANENT
  */
 export function rbModUndefMethod<K extends object>(klass: K, ...names: string[]): K {
+  if ("undefMethod" in klass && typeof klass.undefMethod === "function") {
+    klass.undefMethod(...names);
+    return klass;
+  }
   if (!("prototype" in klass)) {
     for (const name of names) {
       if (!rbModMethodDefined(klass, name)) {
