@@ -38,17 +38,9 @@ describe("a booted app mounts Warden::Manager through config.middleware.use", ()
     expect(status).toBe(200);
     const chunks: string[] = [];
     for await (const chunk of body as AsyncIterable<string>) chunks.push(chunk);
-    expect(JSON.parse(chunks.join(""))).toMatchObject({ proxy: true, session: true });
-  });
-
-  it("answers an anonymous request as unauthenticated, and warden.session raises Warden::NotAuthenticated", async () => {
-    const [, , body] = await Trails.application!.call({
-      REQUEST_METHOD: "GET",
-      PATH_INFO: "/warden",
-    });
-    const chunks: string[] = [];
-    for await (const chunk of body as AsyncIterable<string>) chunks.push(chunk);
-    expect(JSON.parse(chunks.join(""))).toMatchObject({
+    expect(JSON.parse(chunks.join(""))).toEqual({
+      proxy: true,
+      session: true,
       authenticated: false,
       notAuthenticated: true,
     });

@@ -13,15 +13,6 @@ export class PingsController extends ActionController.API {
 
   async warden(): Promise<void> {
     const warden = this.request.env["warden"];
-    let notAuthenticated = false;
-    if (warden instanceof Proxy) {
-      try {
-        await warden.session();
-      } catch (e) {
-        if (!(e instanceof NotAuthenticated)) throw e;
-        notAuthenticated = true;
-      }
-    }
     await this.render({
       json: {
         proxy: warden instanceof Proxy,
@@ -30,7 +21,12 @@ export class PingsController extends ActionController.API {
           this.request.env["rack.session"] != null &&
           warden.rawSession() === this.request.env["rack.session"],
         authenticated: warden instanceof Proxy && (await warden.isAuthenticated()),
-        notAuthenticated,
+        notAuthenticated:
+          warden instanceof Proxy &&
+          (await warden.session().then(
+            () => false,
+            (e: unknown) => e instanceof NotAuthenticated,
+          )),
       },
     });
   }
