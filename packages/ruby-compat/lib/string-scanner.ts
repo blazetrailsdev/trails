@@ -115,6 +115,7 @@ export class StringScanner {
    * `\A` anchor at the scan pointer.
    *
    * @noRailsEquivalent PERMANENT
+   * @inventedArm if — PERMANENT
    */
   scan(pattern: RegExp): string | null {
     if (this.#str.length - this.#curr < 0) return null;
@@ -169,6 +170,7 @@ export class StringScanner {
    * pointer to the end of the match.
    *
    * @noRailsEquivalent PERMANENT
+   * @inventedArm if — PERMANENT
    */
   scanUntil(pattern: RegExp): string | null {
     let re = SEARCH.get(pattern);
