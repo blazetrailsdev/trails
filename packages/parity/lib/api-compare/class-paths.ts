@@ -101,9 +101,7 @@ export async function seatedRows(
   }
   for (const e of moved) {
     if (!rows.some((r) => r.from === e.file && r.fqn === e.fqn)) {
-      throw new globalThis.Error(
-        `${e.file}: ${e.fqn} has no namespace importer to seat it`,
-      );
+      throw new globalThis.Error(`${e.file}: ${e.fqn} has no namespace importer to seat it`);
     }
   }
   return rows;
