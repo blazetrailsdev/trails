@@ -23,7 +23,7 @@ it("VersionInfo answers for the libxml2-wasm build", () => {
 });
 
 it("VERSION_INFO is VersionInfo#to_hash, without a libxslt the build does not have", () => {
-  const versionInfo = Nokogiri.VERSION_INFO;
+  const versionInfo = Nokogiri.VERSION_INFO!;
   expect(versionInfo["nokogiri"]["version"]).toBe(Nokogiri.VERSION);
   expect(versionInfo["ruby"]["version"]).toBe(RUBY_VERSION);
   expect(versionInfo["ruby"]["platform"]).toBe(RUBY_PLATFORM());

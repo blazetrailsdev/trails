@@ -235,7 +235,7 @@ export function isJruby(): string | null {
 
 export function libxml2Patches(): string[] {
   if (VersionInfo.instance().isLibxml2UsingPackaged()) {
-    return Nokogiri.VERSION_INFO["libxml"]!["patches"]!;
+    return Nokogiri.VERSION_INFO!["libxml"]!["patches"]!;
   } else {
     return [];
   }

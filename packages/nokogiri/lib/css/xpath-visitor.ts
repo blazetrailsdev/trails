@@ -27,9 +27,9 @@ type Builtins = (typeof BuiltinsConfig.VALUES)[number];
 type Doctype = (typeof DoctypeConfig.VALUES)[number];
 
 export class XPathVisitor {
-  static readonly WILDCARD_NAMESPACES = libxml2Patches().includes(
-    "0009-allow-wildcard-namespaces.patch",
-  );
+  static get WILDCARD_NAMESPACES(): boolean {
+    return libxml2Patches().includes("0009-allow-wildcard-namespaces.patch");
+  }
 
   /** @internal */
   private static readonly XPATH_NAME =
