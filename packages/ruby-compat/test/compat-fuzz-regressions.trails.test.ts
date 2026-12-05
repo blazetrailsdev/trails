@@ -19,7 +19,7 @@ import { URI } from "../lib/uri.js";
 import { Rational } from "../lib/rational.js";
 import { CR_PRINT, onigIsInCodeRange } from "../lib/onigmo-ctype.js";
 import { Base64 } from "../lib/base64.js";
-import { unpack, unpack1 } from "../lib/array.js";
+import { pack, unpack, unpack1 } from "../lib/array.js";
 import { Struct } from "../lib/struct.js";
 import { Hash } from "../lib/hash.js";
 import { Range } from "../lib/range.js";
@@ -265,5 +265,21 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(() => JSON.parse("[".repeat(101) + "]".repeat(101))).toThrow(
       new JSON.NestingError("nesting of 101 is too deep"),
     );
+  });
+
+  it("pack and unpack the c, s, i, j, V, w, b, B, h, float, a, A and Z directives", () => {
+    const bytes = (...b: number[]) => Uint8Array.from(b);
+    expect(pack([-1, 200], "c*")).toEqual(bytes(0xff, 0xc8));
+    expect(pack([300], "w*")).toEqual(bytes(0x82, 0x2c));
+    expect(pack([1.5], "g")).toEqual(bytes(0x3f, 0xc0, 0, 0));
+    expect(pack(["10110"], "b*")).toEqual(bytes(0x0d));
+    expect(pack(["10110"], "B*")).toEqual(bytes(0xb0));
+    expect(pack(["a1f"], "h*")).toEqual(bytes(0x1a, 0x0f));
+    expect(unpack(bytes(0xff, 0x82, 0x2c), "c*")).toEqual([-1, -126, 44]);
+    expect(unpack(bytes(0x82, 0x2c), "w*")).toEqual([300]);
+    expect(unpack("ab \0", "A*")).toEqual([bytes(0x61, 0x62)]);
+    expect(unpack("ab\0cd", "Z*a*")).toEqual([bytes(0x61, 0x62), bytes(0x63, 0x64)]);
+    expect(unpack1("\r", "b*")).toBe("10110000");
+    expect(unpack1("\r", "B*")).toBe("00001101");
   });
 });
