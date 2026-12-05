@@ -128,7 +128,7 @@ cgroup_stat() {
 
 sample_rollup() {
   local secs
-  secs="$(node -e 'const [, n, u] = process.argv[1].match(/^(\d+)(s|m)$/); console.log((n * (u === "m" ? 60 : 1)) / 2)' "$DURATION")"
+  secs="$(node -e 'const d = process.argv[1], u = { h: 3600, m: 60, s: 1 }; const t = /^\d+$/.test(d) ? +d : [...d.matchAll(/(\d+)([hms])/g)].reduce((a, [, n, k]) => a + n * u[k], 0); console.log(t / 2)' "$DURATION")"
   sleep "$secs"
   [ "$USE_SYSTEMD" = 1 ] || return 0
   local p

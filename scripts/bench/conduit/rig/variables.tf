@@ -28,7 +28,7 @@ variable "instance_type" {
 variable "spot" {
   description = "Run as a persistent spot instance that stops, not terminates, when interrupted."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "volume_gb" {

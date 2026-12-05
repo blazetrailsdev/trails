@@ -132,12 +132,12 @@ clones and builds trails twice, as `~/trails-old` and `~/trails-new`; `~/setup.d
 ```bash
 cd scripts/bench/conduit/rig
 terraform init
-terraform apply -var key_name=<your EC2 key pair> -var ssh_cidr=<your address>/32   # -var spot=true for spot
+terraform apply -var key_name=<your EC2 key pair> -var ssh_cidr=<your address>/32   # -var spot=false for on demand
 aws ec2 stop-instances --instance-ids "$(terraform state show -json aws_instance.bench | jq -r .values.id)"
 ```
 
 State stays local and is ignored by git: it holds account and instance ids, and the repo is public.
-`-var spot=true` makes a persistent spot instance that stops on interruption. To adopt an instance
+Spot is the default: a persistent spot instance that stops on interruption, about a third of the on-demand price. Paired runs are only compared within one boot, so an interruption costs a rerun, never a wrong answer. The calibration and verification runs here used an on-demand instance created before this stack existed; `-var spot=false` reproduces that. To adopt an instance
 built by hand, `terraform import` it and its security group; the image and user data are ignored
 after creation, so the plan should show no changes beyond tags.
 
@@ -171,7 +171,9 @@ Calibration, 2026-12-04, on the rig (c7i.4xlarge, 4,000 VUs, 3 min):
 | alloc A/A, hosted runner, 2 rounds | ±12%    | ±13%   | ±27%   | ±1.2%    | ±40%     | ±1.4%     |
 
 So the defaults are: CPU per request fails above +1.5%, bytes allocated per
-request fail above +3%, p95 and p99 warn above 15%, RSS warns above 5%. Each is
+request fail above +3%, p95 and p99 warn above 15%, RSS warns above 5%. `run.sh` samples
+the worker's `smaps_rollup` at `DURATION/2` into the measured run, under load; the
+one-off tables below were taken 150 s in. Each is
 overridable (`MAX_CPU_PCT`, `MAX_ALLOC_PCT`, `WARN_P95_PCT`, `WARN_P99_PCT`,
 `WARN_RSS_PCT`).
 
@@ -199,7 +201,7 @@ only cost is runner minutes, so there is no saving in moving it to weekly.
 | `--max-old-space-size=384` | uncapped      | +1.82%  | +199%  | +6.38% | −8.01%   | keep uncapped     |
 | `MALLOC_ARENA_MAX=2`       | glibc default | −0.01%  | +0.32% | +0.89% | −5.07%   | set in `start.sh` |
 
-The page cache is never full at this data size, so its size moves nothing.
+The runs used the challenge seed, a 238 MB `feed.db` (60,838 pages of 4 KiB), so the 64 MiB cap is reached. It moves nothing because conduit also sets `mmap_size` to 512 MiB: SQLite reads every page through the memory map, and the page cache holds only what it must copy, so its size is not on the request path.
 Capping old space trades ~25 MB for mark-compacts under load that triple p95.
 Limiting glibc to two malloc arenas returns ~17 MB of anonymous memory at no
 measured cost.

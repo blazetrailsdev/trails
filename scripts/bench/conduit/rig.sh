@@ -25,6 +25,7 @@ stop() {
 }
 trap stop EXIT
 aws ec2 start-instances --instance-ids "$id" >/dev/null
+[ -z "${GITHUB_OUTPUT:-}" ] || echo "started=true" >>"$GITHUB_OUTPUT"
 aws ec2 wait instance-status-ok --instance-ids "$id"
 host="$(aws ec2 describe-instances --instance-ids "$id" \
   --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)"

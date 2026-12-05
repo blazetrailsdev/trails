@@ -124,6 +124,7 @@ jobs:
           ref: ${{ needs.refs.outputs.new }}
           persist-credentials: false
       - name: Paired rounds on the rig
+        id: rig
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
@@ -138,7 +139,7 @@ jobs:
           (umask 077 && printf '%s\n' "$RIG_SSH_KEY" > "$key")
           RIG_KEY="$key" OUT="$PWD/perf-out" bash scripts/bench/conduit/rig.sh
       - name: Stop the rig
-        if: always()
+        if: always() && steps.rig.outputs.started == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
@@ -184,11 +185,16 @@ jobs:
           fi
           mkdir -p perf
           find "$GITHUB_WORKSPACE/perf-out" -path '*-new/record.json' -exec sh -c 'cat "$1"; echo' _ {} \; |
-            jq -c . >> perf/history.jsonl
+            jq -c . >> perf/release-history.jsonl
           for f in "$GITHUB_WORKSPACE"/perf-out/*/paired.json; do
             [ -f "$f" ] && jq -c --arg release "$RELEASE" --arg job "$(basename "$(dirname "$f")")" \
               '{release: $release, job: $job} + .' "$f" >> perf/release-paired.jsonl
           done
           git add perf
+          git diff --cached --quiet && exit 0
           git commit -m "perf: release $RELEASE"
-          git push origin perf-data
+          for _ in 1 2 3 4 5; do
+            git push origin perf-data && exit 0
+            git pull --rebase origin perf-data
+          done
+          exit 1
