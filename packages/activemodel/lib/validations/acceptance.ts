@@ -42,7 +42,6 @@ export class AcceptanceValidator extends EachValidator {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 export class LazilyDefineAttributes {
   declare protected readonly attributes: readonly string[];
 

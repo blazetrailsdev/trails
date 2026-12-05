@@ -175,7 +175,6 @@ export function accessedFields(this: AttributeRecord): string[] {
   return this._attributes.accessed();
 }
 
-/** @noRailsEquivalent PERMANENT */
 export class GeneratedAttributeMethods {
   [method: string]: unknown;
 
@@ -185,6 +184,7 @@ export class GeneratedAttributeMethods {
     },
   };
 
+  /** @noRailsEquivalent PERMANENT */
   constructor() {
     Object.defineProperty(this, reopenable, { value: true });
     markModuleObject(this);
