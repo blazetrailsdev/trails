@@ -2385,36 +2385,35 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 3.5x — PERMANENT */
+/** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
-  const keys = Object.keys(obj);
-  if (keys.length !== Reflect.ownKeys(obj).length) return null;
-  if (Object.hasOwn(obj, extendedOwnersKey)) return null;
-  const values: unknown[] = new Array(keys.length);
+  const keys = Object.getOwnPropertyNames(obj);
+  if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
+    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
     if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
       return null;
     }
-    values[i] = (obj as Record<string, unknown>)[key];
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
+  const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
-        value: values[i],
+        value: source[key],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     } else {
       try {
-        alloc[key] = values[i];
+        alloc[key] = source[key];
       } catch {
         Object.defineProperty(alloc, key, {
-          value: values[i],
+          value: source[key],
           writable: true,
           enumerable: true,
           configurable: true,
