@@ -4411,9 +4411,15 @@ export function selectMisplacedFile(
  * extends` AM `Model`), so the entity index and the arity candidate pool both
  * key on this set. Returns [] if package.json can't be read.
  */
-export function blazetrailsDepKeys(pkg: string): string[] {
-  const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-  const pkgJsonPath = path.join(ROOT_DIR, "packages", dirName, "package.json");
+export function blazetrailsDepKeys(
+  pkg: string,
+  pkgJsonPath: string = path.join(
+    ROOT_DIR,
+    "packages",
+    PACKAGE_DIR_OVERRIDES[pkg] ?? pkg,
+    "package.json",
+  ),
+): string[] {
   if (!fs.existsSync(pkgJsonPath)) return [];
   try {
     const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8")) as Record<
@@ -4438,6 +4444,7 @@ export function blazetrailsDepKeys(pkg: string): string[] {
     // container never shows up as a dependency — add it explicitly, or helpers
     // that extend a Rails class (FakeAdapter → AbstractAdapter) resolve
     // against nothing.
+    const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
     if (TEST_SUPPORT_PACKAGES.has(pkg) && dirName !== pkg) keys.push(dirName);
     return keys;
   } catch {
@@ -4460,6 +4467,7 @@ export function buildEntitiesByName(
   ts: ApiManifest,
   foreign?: Set<ClassInfo>,
   pkgOf?: Map<ClassInfo, string>,
+  depKeys: readonly string[] = blazetrailsDepKeys(pkg),
 ): Map<string, ClassInfo[]> {
   const map = new Map<string, ClassInfo[]>();
 
@@ -4479,7 +4487,7 @@ export function buildEntitiesByName(
   // Always include the current package first so same-package candidates beat
   // cross-package ones in the proximity tie-breaker.
   addPkg(pkg);
-  for (const depKey of blazetrailsDepKeys(pkg)) addPkg(depKey);
+  for (const depKey of depKeys) addPkg(depKey);
 
   return map;
 }
@@ -4642,11 +4650,15 @@ export function main(
   }: { outputDir?: string; root?: string; packages?: readonly ParityPackage[] } = {},
 ) {
   const srcDirOf = (pkg: string): string => {
-    const tsRoot = packages?.find((candidate) => candidate.name === pkg)?.tsRoot;
-    return root === undefined || tsRoot === undefined
-      ? packageSrcDir(pkg)
-      : path.join(root, tsRoot);
+    if (root === undefined) return packageSrcDir(pkg);
+    const row = packages?.find((candidate) => candidate.name === pkg);
+    if (row === undefined) throw new Error(`parity.config.ts in ${root} has no package ${pkg}`);
+    return path.join(root, row.tsRoot);
   };
+  const depKeysOf = (pkg: string): string[] =>
+    root === undefined
+      ? blazetrailsDepKeys(pkg)
+      : blazetrailsDepKeys(pkg, path.join(path.dirname(srcDirOf(pkg)), "package.json"));
   const pkgIndex = args.indexOf("--package");
   let filterPkg: string | null = null;
   if (pkgIndex !== -1) {
@@ -4655,11 +4667,12 @@ export function main(
       console.error("--package requires a package name (e.g. --package activerecord)");
       process.exit(1);
     }
-    if (!PACKAGES.includes(value)) {
-      const suggestions = new SpellChecker({ dictionary: PACKAGES }).correct(value);
+    const known = packages?.map((pkg) => pkg.name) ?? PACKAGES;
+    if (!known.includes(value)) {
+      const suggestions = new SpellChecker({ dictionary: [...known] }).correct(value);
       const hint = suggestions.length ? ` Did you mean: ${suggestions.join(", ")}?` : "";
       console.error(`--package: unknown package "${value}".${hint}`);
-      console.error(`Available: ${PACKAGES.join(", ")}`);
+      console.error(`Available: ${known.join(", ")}`);
       process.exit(1);
     }
     filterPkg = value;
@@ -4864,7 +4877,7 @@ export function main(
     const graphHosts = new Map<string, Map<string, Set<string>>>();
     const ctorForeign = new Set<ClassInfo>();
     const ctorPkgOf = new Map<ClassInfo, string>();
-    const ctorEntities = buildEntitiesByName(pkg, ts, ctorForeign, ctorPkgOf);
+    const ctorEntities = buildEntitiesByName(pkg, ts, ctorForeign, ctorPkgOf, depKeysOf(pkg));
     const inheritedConstructorSigs = (
       className: string,
       tsFile: string,
@@ -5118,7 +5131,7 @@ export function main(
     // adds dep-parent method NAMES to tsMethodsByFile (so a Ruby method can
     // match an inherited dep method), and without the signature here its arity
     // would be silently skipped. Matching is unchanged; only the pool grows.
-    for (const depKey of blazetrailsDepKeys(pkg)) {
+    for (const depKey of depKeysOf(pkg)) {
       const depPkg = ts.packages[depKey];
       if (!depPkg) continue;
       for (const ent of [...Object.values(depPkg.classes), ...Object.values(depPkg.modules)]) {
@@ -5140,7 +5153,13 @@ export function main(
       // (e.g. AR Base extends AM Model).
       const foreignEntities = new Set<ClassInfo>();
       const entityPackages = new Map<ClassInfo, string>();
-      const entitiesByName = buildEntitiesByName(pkg, ts, foreignEntities, entityPackages);
+      const entitiesByName = buildEntitiesByName(
+        pkg,
+        ts,
+        foreignEntities,
+        entityPackages,
+        depKeysOf(pkg),
+      );
 
       const entityKey = (e: ClassInfo) => `${e.file}:${e.name}`;
 

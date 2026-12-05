@@ -5,9 +5,15 @@
 
 import * as path from "path";
 import parityConfig from "../../../parity.config.js";
-import type { ScopedSkipGroup, SkipGroup } from "./config.js";
+import type { ArityOverrideGroup, RubyOnlyClass, ScopedSkipGroup, SkipGroup } from "./config.js";
 
-export type { ScopedSkipGroup, SkipGroup } from "./config.js";
+export type {
+  ArityOverrideGroup,
+  RubyFileTsOverrideGroup,
+  RubyOnlyClass,
+  ScopedSkipGroup,
+  SkipGroup,
+} from "./config.js";
 import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
 
 /**
@@ -54,39 +60,22 @@ export const JS_RESERVED_WORDS: ReadonlySet<string> = new Set(
  * fragments embedded in dot-notation method names like
  * `visit_Arel_Nodes_X`. File paths get the equivalent substitution in
  * `rubyFileToTs` below, derived from this same table.
+ *
+ * Entry notes (the table is in `parity/conventions.ts`):
+ * A Ruby source file is a TypeScript one: I18n::Backend::Base#load_rb
+ * (i18n/lib/i18n/backend/base.rb:254) loads a translation file written in
+ * Ruby, and its port loads one written in JS, dispatched off the `.js`
+ * extension by `load_file`.
+ * irb is Interactive Ruby; the trails console evaluates TypeScript, so
+ * `IRBConsole` (railties/lib/rails/commands/console/irb_console.rb) and the
+ * irb port it drives are spelled TSREPL.
+ * trails lints with ESLint, never RuboCop: `apply_rubocop_autocorrect_after_generate!`
+ * (railties/lib/rails/configuration.rb:134-139), `skip_rubocop?`
+ * (generators/app_base.rb:392-393) and `create_rubocop_file`
+ * (generators/rails/app/app_generator.rb:393-395) credit at the ESLint spelling.
  */
-export const TOKEN_RENAMES: Record<string, string> = {
-  erb: "tse",
-  // A Ruby source file is a TypeScript one: I18n::Backend::Base#load_rb
-  // (i18n/lib/i18n/backend/base.rb:254) loads a translation file written in
-  // Ruby, and its port loads one written in JS, dispatched off the `.js`
-  // extension by `load_file`.
-  rb: "js",
-  ERB: "TSE",
-  Erb: "Tse",
-  // irb is Interactive Ruby; the trails console evaluates TypeScript, so
-  // `IRBConsole` (railties/lib/rails/commands/console/irb_console.rb) and the
-  // irb port it drives are spelled TSREPL.
-  irb: "tsrepl",
-  IRB: "TSREPL",
-  Irb: "Tsrepl",
-  // trails lints with ESLint, never RuboCop: `apply_rubocop_autocorrect_after_generate!`
-  // (railties/lib/rails/configuration.rb:134-139), `skip_rubocop?`
-  // (generators/app_base.rb:392-393) and `create_rubocop_file`
-  // (generators/rails/app/app_generator.rb:393-395) credit at the ESLint spelling.
-  rubocop: "eslint",
-  RuboCop: "ESLint",
-  Rubocop: "Eslint",
-  capybara: "vitest",
-  Capybara: "Vitest",
-  yarn: "pnpm",
-  Yarn: "Pnpm",
-  rails: "trails",
-  Rails: "Trails",
-  RAILS: "TRAILS",
-  ViteRuby: "ViteAssets",
-  ViteRails: "ViteTrails",
-};
+export const TOKEN_RENAMES: Readonly<Record<string, string>> =
+  parityConfig.conventions.tokenRenames;
 
 /**
  * Per-class TS renames that don't fit the systematic alias patterns
@@ -119,16 +108,8 @@ export const TOKEN_RENAMES: Record<string, string> = {
  * of them is what left `ModelName` matching at 100% in the first while scoring
  * `novel` in the second.
  */
-export const TS_CLASS_RENAMES: Record<string, string> = {
-  Name: "ModelName",
-  Railtie: "Trailtie",
-  Railties: "Trailties",
-  Rails: "Trails",
-  Registry: "TypeRegistry",
-  GemfileEntry: "PackageEntry",
-  ViteRuby: "ViteAssets",
-  ViteRails: "ViteTrails",
-};
+export const TS_CLASS_RENAMES: Readonly<Record<string, string>> =
+  parityConfig.conventions.tsClassRenames;
 
 /**
  * Alternation built from `TOKEN_RENAMES` itself, so an entry added to the table
@@ -167,17 +148,8 @@ const FILE_TOKEN_RENAME_PATTERN = new RegExp(
  * (:671) and the `skip_bundle` option credit at the install spelling, while
  * `bundle` itself stays free for a JS bundle. vite_ruby is `vite-assets`.
  */
-export const PHRASE_RENAMES: Record<string, string> = {
-  apply_rails_template: "apply_trails_template",
-  run_bundle: "run_install",
-  bundle_command: "install_command",
-  bundle_install: "install",
-  skip_bundle: "skip_install",
-  gemfile_entry: "package_entry",
-  gemfile_entries: "package_entries",
-  edit_gemfile: "edit_package_json",
-  vite_ruby: "vite_assets",
-};
+export const PHRASE_RENAMES: Readonly<Record<string, string>> =
+  parityConfig.conventions.phraseRenames;
 
 const PHRASE_RENAME_PATTERN = new RegExp(
   `(^|_)(${Object.keys(PHRASE_RENAMES).join("|")})(?=_|$)`,
@@ -326,21 +298,44 @@ export const OPERATORS = new Set([
  * Ruby value-protocol names that translate directly (`inspect`, the dup
  * family, `encode_with` / `init_with`, the explicit conversions), scored per
  * definition wherever {@link PROTOCOL_DEFINITION_ENROLLED_PACKAGES} lists the
- * package (RFC 0156).
+ * package (RFC 0156). Calls TO them stay unmapped: {@link rubyMethodToTs}
+ * without a package still answers `null`.
  */
 export const PROTOCOL_DEFINITION_NAMES: readonly string[] =
   parityConfig.conventions.protocolDefinitionNames;
 
-/** Ruby methods parity:api never expects a TS counterpart for, by reason. */
+/**
+ * Ruby methods parity:api never expects a TS counterpart for, grouped by the
+ * reason they're skipped. The grouping is the single source of truth for both
+ * the `SKIP` lookup set (below) and the generated conventions doc — keeping the
+ * rationale machine-readable means a future skip can't land without a reason,
+ * and the doc can't drift from the list.
+ */
 export const SKIP_GROUPS: readonly SkipGroup[] = parityConfig.conventions.skipGroups;
 
 /** {@link SKIP_GROUPS}, scoped to named Ruby files. */
 export const SCOPED_SKIP_GROUPS: readonly ScopedSkipGroup[] =
   parityConfig.conventions.scopedSkipGroups;
 
-/** Ruby files whose TS counterpart does not follow the kebab-case path rule. */
-export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> =
-  parityConfig.conventions.rubyFileTsOverrides;
+/**
+ * Ruby files whose TS counterpart does NOT follow the kebab-case path rule,
+ * keyed by `<package>:<ruby path>`.
+ *
+ * An entry here does two things: it names the TS file the Ruby file's methods
+ * are measured against, and it makes the Ruby file own a comparison bucket even
+ * when Ruby reopens the class/module elsewhere. The second half matters —
+ * parity:api buckets an entity's whole method set under the ONE file that
+ * first defined a method on it, so a reopening file's methods are otherwise
+ * measured against the DEFINING file's TS counterpart and report missing
+ * forever no matter what is ported. `inflector/methods.rb` (folded into
+ * `inflector/inflections.rb`) and `core_ext/string/inflections.rb` (folded into
+ * `core_ext/object/blank.rb`, where `String` is first reopened) are both that
+ * shape; trails ports both onto the single `inflector.ts`.
+ */
+export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> = Object.assign(
+  {},
+  ...parityConfig.conventions.rubyFileTsOverrideGroups.map((group) => group.files),
+);
 
 export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> = new Set(
   parityConfig.enrollment.protocolDefinition,
@@ -410,36 +405,7 @@ export function scopedSkipMirrorCandidates(
   return absent.length === 0 ? tsMirrorNames : absent;
 }
 
-/**
- * A Ruby class that exists only to paper over a gap in the Ruby standard
- * library that JavaScript has no gap in — so there is no TS class to mirror
- * and no TS method to name. Unlike {@link SKIP_GROUPS}, this is class-level:
- * both the method comparison and the inheritance check consult it, so the
- * class is neither expected as a superclass host nor scored for its members.
- *
- * This is deliberately narrow. A class trails simply has not ported yet is a
- * gap and belongs in `unported-files.ts` (whole file) or stays reported.
- */
-export interface RubyOnlyClass {
-  fqn: string;
-  reason: string;
-}
-
-export const RUBY_ONLY_CLASSES: RubyOnlyClass[] = [
-  {
-    fqn: "I18n::JSON",
-    reason:
-      "`i18n/lib/i18n/backend/key_value.rb:7-22` defines `I18n::JSON` at load " +
-      "time as whichever JSON library is installed — `:11`/`:14` wrap `Oj` in " +
-      "`encode`/`decode` when the gem is present, and `:19`-`:21` falls back " +
-      "to `JSON = ActiveSupport::JSON`. It is a library-selection shim, not " +
-      "behavior: JavaScript has `JSON` in the language, and its " +
-      "`stringify`/`parse` are that `encode`/`decode`, which is what " +
-      "`KeyValue` calls directly (`packages/i18n/lib/backend/key-value.ts`). " +
-      "Mirroring it would mean adding a trails class whose whole body " +
-      "forwards to a global the language already provides.",
-  },
-];
+export const RUBY_ONLY_CLASSES: readonly RubyOnlyClass[] = parityConfig.conventions.rubyOnlyClasses;
 
 const RUBY_ONLY_CLASS_FQNS = new Set(RUBY_ONLY_CLASSES.map((c) => c.fqn));
 
@@ -448,66 +414,8 @@ const RUBY_ONLY_CLASS_FQNS = new Set(RUBY_ONLY_CLASSES.map((c) => c.fqn));
  * the inheritance check must not look for a TS class under the Ruby name.
  * Unlike {@link RUBY_ONLY_CLASSES}, the method comparison still scores it.
  */
-export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
-  {
-    fqn: "Rails::TestUnitReporter",
-    reason:
-      'PERMANENT: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)".',
-  },
-  {
-    fqn: "Rails::TestUnit::TestParser",
-    reason:
-      'PERMANENT: packages/trailties/CLAUDE.md, "`TestParser` reads TypeScript, so its Ripper fallback is not ported": `class TestParser < Ripper` (test_unit/test_parser.rb:52) is the fallback.',
-  },
-  {
-    fqn: "ActionView::DependencyTracker::RubyTracker",
-    reason:
-      'packages/actionview/CLAUDE.md, "`TSETracker` answers what `RubyTracker` ' +
-      'answers": by operator ruling (2026-10-18) there is no `RubyTracker`; ' +
-      "`ruby_tracker.rb` maps onto `dependency-tracker/tse-tracker.ts`, whose " +
-      "`TSETracker` carries its methods.",
-  },
-  {
-    fqn: "Hash",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "Class",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "DateTime",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "ERB",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "File",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "Integer",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "Object",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-  {
-    fqn: "Data",
-    reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
-  },
-];
+export const INHERITANCE_SKIP_CLASSES: readonly RubyOnlyClass[] =
+  parityConfig.conventions.inheritanceSkipClasses;
 
 const INHERITANCE_SKIP_CLASS_FQNS = new Set(INHERITANCE_SKIP_CLASSES.map((c) => c.fqn));
 
@@ -522,140 +430,12 @@ export function isRubyOnlyClass(fqn: string): boolean {
 }
 
 /**
- * A group of Ruby method names whose arity is *intentionally* allowed to diverge
- * from the TS port. Like {@link SkipGroup} but scoped: `rubyFiles` restricts the
- * override to the Ruby source files (path relative to the package lib root, as
- * emitted in arity-mismatches.json) where the divergence is documented. Scoping
- * is mandatory so a generic name (`match?`, `parse_float`) suppressed for one
- * package can't silence a real gap in another that happens to share the name.
- */
-export interface ArityOverrideGroup {
-  reason: string;
-  names: string[];
-  rubyFiles: string[];
-}
-
-/**
  * Ruby method+file pairs whose arity is *intentionally* allowed to diverge from
  * the TS port; the advisory arity check (compare.ts) suppresses these. For
  * documented deliberate differences only, NOT to silence real gaps.
  */
-export const ARITY_OVERRIDE_GROUPS: ArityOverrideGroup[] = [
-  {
-    reason:
-      "`validates_size_of` is `alias_method :validates_size_of, :validates_length_of`, " +
-      "so the Ruby extractor records the alias with zero positional params (the " +
-      "alias definition carries no signature) while the TS port spells the real " +
-      "`(attribute, options)` signature it forwards to.",
-    names: ["validates_size_of"],
-    rubyFiles: ["api.rb", "model.rb", "validations.rb", "validations/absence.rb"],
-  },
-  {
-    reason:
-      "`match?` is `delegate :match?, to: :@name` (forwards to String#match?), so the " +
-      "Ruby extractor records the delegation with zero positional params while the TS " +
-      "port spells the real `(pattern)` signature.",
-    names: ["match?"],
-    rubyFiles: ["naming.rb"],
-  },
-  {
-    reason:
-      "`build_having_clause` is `alias :build_having_clause :build_where_clause` " +
-      "(query_methods.rb:1654), so the Ruby extractor records the alias with zero " +
-      "positional params while the TS port spells the real `(opts, rest)` signature " +
-      "it forwards to build_where_clause.",
-    names: ["build_having_clause"],
-    rubyFiles: ["relation/query_methods.rb", "relation.rb"],
-  },
-  {
-    reason:
-      "Static-host porting pattern (CLAUDE.md): these Rails instance/class methods " +
-      "are ported as free functions taking the host class explicitly as a leading " +
-      "`cls` param, so the TS arity is one higher than Rails. The receiver is the " +
-      "definitional self, not a real extra argument.",
-    names: ["apply_pending_attribute_modifications", "reset_default_attributes"],
-    rubyFiles: ["attribute_registration.rb"],
-  },
-  {
-    reason:
-      "The real `parse_float` port is `parseFloatRails(num, precision, scale?)`, " +
-      "bound to the validator via prototype assignment plus a `declare parseFloat` " +
-      "type member; the by-name candidate pool only sees the zero-arg `declare` " +
-      "form, not the implementation's arity.",
-    names: ["parse_float"],
-    rubyFiles: ["validations/numericality.rb"],
-  },
-  {
-    reason:
-      "`prepare_delete_statement` is `alias :prepare_delete_statement :prepare_update_statement` " +
-      "in both to_sql.rb and mysql.rb, so the Ruby extractor records the alias with zero " +
-      "positional params (the alias definition carries no signature) while the TS port spells " +
-      "the real `(o)` signature it forwards to.",
-    names: ["prepare_delete_statement"],
-    rubyFiles: ["visitors/to_sql.rb", "visitors/mysql.rb"],
-  },
-  {
-    reason:
-      "Arel::Visitors::ToSql aliases a family of Ruby value classes to a shared " +
-      "visitor body (`alias :visit_X :unsupported`, `:visit_Set :visit_Array`, " +
-      "`:visit_Arel_Nodes_Quoted :visit_Arel_Nodes_Casted`), so the Ruby extractor " +
-      "records each alias with zero positional params (the alias definition carries " +
-      "no signature) while the TS port spells the real `(o)` / `(o, collector)` " +
-      "signature it forwards to. (ToSql-only names; aliases also defined in dot.rb " +
-      "live in the shared group below.)",
-    names: [
-      "visit_Arel_Nodes_Quoted",
-      "visit_ActiveSupport_Multibyte_Chars",
-      "visit_ActiveSupport_StringInquirer",
-      "visit_Class",
-      "visit_Hash",
-      "visit_String",
-    ],
-    rubyFiles: ["visitors/to_sql.rb"],
-  },
-  {
-    reason:
-      "Arel::Visitors::Dot aliases its node visitors to shared bodies " +
-      "(`visit__regexp`, `visit__no_edges`, `visit__children`, `visit_String`, " +
-      "`visit_Array`), so the Ruby extractor records each alias with zero positional " +
-      "params (the alias definition carries no signature) while the TS port spells " +
-      "the real `(o)` signature it forwards to. (Dot-only names; aliases also defined " +
-      "in to_sql.rb live in the shared group below.)",
-    names: [
-      "visit_Arel_Nodes_Regexp",
-      "visit_Arel_Nodes_NotRegexp",
-      "visit_Arel_Nodes_CurrentRow",
-      "visit_Arel_Nodes_Distinct",
-      "visit_Arel_Nodes_And",
-      "visit_Arel_Nodes_Or",
-      "visit_Arel_Nodes_With",
-      "visit_Integer",
-      "visit_Arel_Nodes_SqlLiteral",
-    ],
-    rubyFiles: ["visitors/dot.rb"],
-  },
-  {
-    reason:
-      "Ruby value-class visit aliases defined in BOTH to_sql.rb (alias to " +
-      "`unsupported`) and dot.rb (alias to `visit_String`/`visit_Array`); the " +
-      "extractor reads each alias as zero-arg in either file while the TS ports spell " +
-      "the real `(o)` signature. Scoped to both files (one entry per name keeps the " +
-      "override-name set globally unique).",
-    names: [
-      "visit_BigDecimal",
-      "visit_Date",
-      "visit_DateTime",
-      "visit_FalseClass",
-      "visit_Float",
-      "visit_NilClass",
-      "visit_Symbol",
-      "visit_Time",
-      "visit_TrueClass",
-      "visit_Set",
-    ],
-    rubyFiles: ["visitors/to_sql.rb", "visitors/dot.rb"],
-  },
-];
+export const ARITY_OVERRIDE_GROUPS: readonly ArityOverrideGroup[] =
+  parityConfig.conventions.arityOverrideGroups;
 
 /** Map of overridden Ruby method name → the set of Ruby files it's overridden in. */
 const ARITY_OVERRIDE_FILES = new Map<string, Set<string>>();

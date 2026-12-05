@@ -29,6 +29,8 @@
 import * as ts from "typescript-5";
 import * as path from "path";
 import * as fs from "fs";
+import * as fsp from "fs/promises";
+import type { ParityPackage } from "../config.js";
 import { COMPARED_TS_FILES, walkTsFilesSync } from "./ts-file-walk.js";
 import { createHash } from "node:crypto";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -462,12 +464,44 @@ async function runWithConcurrency<T>(tasks: (() => Promise<T>)[], limit: number)
  * each package is extracted from its own program, so a narrowed manifest holds
  * the same entry for a package that the whole-surface one does.
  */
-export async function main(packages: readonly string[] = TS_EXTRACT_PACKAGES) {
+/** A loaded `parity.config.ts`: the directory it sits in and its package table. */
+export interface ConfigRoot {
+  root: string;
+  packages: readonly ParityPackage[];
+}
+
+/**
+ * Extracts `packages` into `ts-api.json`. Given a `config` other than this
+ * checkout's, each package is compiled from the config's `tsRoot` into
+ * `outputDir`, with no cache: the caches are keyed by this checkout's tree.
+ */
+export async function main(
+  packages: readonly string[] = TS_EXTRACT_PACKAGES,
+  config?: ConfigRoot,
+  outputDir: string = OUTPUT_DIR,
+) {
   const manifest: ApiManifest = {
     source: "typescript",
     generatedAt: new Date().toISOString(),
     packages: {},
   };
+
+  if (config !== undefined) {
+    for (const pkg of packages) {
+      const row = config.packages.find((candidate) => candidate.name === pkg);
+      if (row === undefined)
+        throw new Error(`parity.config.ts in ${config.root} has no package ${pkg}`);
+      manifest.packages[pkg] = extractPackage(
+        pkg,
+        path.join(config.root, row.tsRoot),
+        undefined,
+        config,
+      ).package;
+    }
+    await fsp.mkdir(outputDir, { recursive: true });
+    await fsp.writeFile(path.join(outputDir, "ts-api.json"), JSON.stringify(manifest, null, 2));
+    return;
+  }
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   // Fail before any extraction if a sibling package's `dist` predates its
@@ -685,8 +719,15 @@ export function extractPackage(
   pkgName: string,
   srcDir: string,
   overrides?: ReadonlyMap<string, string | null>,
+  config?: ConfigRoot,
 ): WorkerOutput {
-  const subPackageDirs = overlappingSubDirs(pkgName);
+  const subPackageDirs =
+    config === undefined
+      ? overlappingSubDirs(pkgName)
+      : config.packages
+          .filter((other) => other.name !== pkgName)
+          .map((other) => path.join(config.root, other.tsRoot))
+          .filter((dir) => dir.startsWith(srcDir + path.sep));
   let files = walkTsFilesSync(srcDir, COMPARED_TS_FILES, subPackageDirs);
   if (overrides !== undefined) {
     const added = [...overrides].filter(([f, t]) => t !== null && f.startsWith(srcDir + path.sep));
@@ -697,7 +738,10 @@ export function extractPackage(
 
   // Create a TypeScript program
   const dirName = PACKAGE_DIR_OVERRIDES[pkgName] ?? pkgName;
-  const tsConfigPath = path.join(ROOT_DIR, "packages", dirName, "tsconfig.json");
+  const tsConfigPath =
+    config === undefined
+      ? path.join(ROOT_DIR, "packages", dirName, "tsconfig.json")
+      : path.join(path.dirname(srcDir), "tsconfig.json");
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.NodeNext,

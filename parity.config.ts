@@ -1,9 +1,15 @@
 import { defineParityConfig } from "@blazetrails/parity/config";
 import {
+  ARITY_OVERRIDE_GROUPS,
+  INHERITANCE_SKIP_CLASSES,
+  PHRASE_RENAMES,
   PROTOCOL_DEFINITION_NAMES,
-  RUBY_FILE_TS_OVERRIDES,
+  RUBY_FILE_TS_OVERRIDE_GROUPS,
+  RUBY_ONLY_CLASSES,
   SCOPED_SKIP_GROUPS,
   SKIP_GROUPS,
+  TOKEN_RENAMES,
+  TS_CLASS_RENAMES,
 } from "./parity/conventions.js";
 import { SOURCES } from "./vendor/sources.js";
 
@@ -89,7 +95,13 @@ export default defineParityConfig({
   ],
   conventions: {
     pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
-    rubyFileTsOverrides: RUBY_FILE_TS_OVERRIDES,
+    rubyFileTsOverrideGroups: RUBY_FILE_TS_OVERRIDE_GROUPS,
+    tokenRenames: TOKEN_RENAMES,
+    tsClassRenames: TS_CLASS_RENAMES,
+    phraseRenames: PHRASE_RENAMES,
+    rubyOnlyClasses: RUBY_ONLY_CLASSES,
+    inheritanceSkipClasses: INHERITANCE_SKIP_CLASSES,
+    arityOverrideGroups: ARITY_OVERRIDE_GROUPS,
     protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
     skipGroups: SKIP_GROUPS,
     scopedSkipGroups: SCOPED_SKIP_GROUPS,

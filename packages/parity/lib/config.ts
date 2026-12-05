@@ -44,7 +44,7 @@ export interface ParityPackage {
   rubyNamespaces?: readonly string[];
   /**
    * Config-relative directory holding the package's registers. Omitted, it is
-   * `parity/` beside the package's `package.json`.
+   * `parity/` in the `packages/<dir>/` the `tsRoot` sits under.
    */
   registerDir?: string;
 }
@@ -105,16 +105,65 @@ export interface ScopedSkipGroup {
   packages?: string[];
 }
 
+/**
+ * A Ruby class that exists only to paper over a gap in the Ruby standard
+ * library that JavaScript has no gap in — so there is no TS class to mirror
+ * and no TS method to name. Unlike {@link SKIP_GROUPS}, this is class-level:
+ * both the method comparison and the inheritance check consult it, so the
+ * class is neither expected as a superclass host nor scored for its members.
+ *
+ * This is deliberately narrow. A class trails simply has not ported yet is a
+ * gap and belongs in `unported-files.ts` (whole file) or stays reported.
+ */
+export interface RubyOnlyClass {
+  fqn: string;
+  reason: string;
+}
+
+/**
+ * A group of Ruby method names whose arity is *intentionally* allowed to diverge
+ * from the TS port. Like {@link SkipGroup} but scoped: `rubyFiles` restricts the
+ * override to the Ruby source files (path relative to the package lib root, as
+ * emitted in arity-mismatches.json) where the divergence is documented. Scoping
+ * is mandatory so a generic name (`match?`, `parse_float`) suppressed for one
+ * package can't silence a real gap in another that happens to share the name.
+ */
+export interface ArityOverrideGroup {
+  reason: string;
+  names: string[];
+  rubyFiles: string[];
+}
+
+/** Ruby files mapped to a TS file the kebab-case path rule does not produce. */
+export interface RubyFileTsOverrideGroup {
+  /** Why these files are mapped by hand. */
+  reason?: string;
+  /** `<package>:<ruby path>` → TS path relative to the package's TS root. */
+  files: Readonly<Record<string, string>>;
+}
+
 /** The trails path and name tables, layered over the engine's language-level rules. */
 export interface ParityConventions {
   /** Directory and basename aliases applied before kebab-casing a Ruby path. */
   pathSegmentAliases: Readonly<Record<string, string>>;
-  /** Ruby files whose TS counterpart does not follow the kebab-case path rule. */
-  rubyFileTsOverrides: Readonly<Record<string, string>>;
+  /** Ruby files whose TS counterpart does not follow the kebab-case path rule, by reason. */
+  rubyFileTsOverrideGroups: readonly RubyFileTsOverrideGroup[];
   /** Ruby value-protocol names scored per definition in enrolled packages. */
   protocolDefinitionNames: readonly string[];
   /** Ruby methods never expected to have a TS counterpart, by reason. */
   skipGroups: readonly SkipGroup[];
+  /** `TOKEN_RENAMES` in `packages/parity/lib/conventions.ts`. */
+  tokenRenames: Readonly<Record<string, string>>;
+  /** `TS_CLASS_RENAMES` in `packages/parity/lib/conventions.ts`. */
+  tsClassRenames: Readonly<Record<string, string>>;
+  /** `PHRASE_RENAMES` in `packages/parity/lib/conventions.ts`. */
+  phraseRenames: Readonly<Record<string, string>>;
+  /** `RUBY_ONLY_CLASSES` in `packages/parity/lib/conventions.ts`. */
+  rubyOnlyClasses: readonly RubyOnlyClass[];
+  /** `INHERITANCE_SKIP_CLASSES` in `packages/parity/lib/conventions.ts`. */
+  inheritanceSkipClasses: readonly RubyOnlyClass[];
+  /** `ARITY_OVERRIDE_GROUPS` in `packages/parity/lib/conventions.ts`. */
+  arityOverrideGroups: readonly ArityOverrideGroup[];
   /** Like `skipGroups`, scoped to named Ruby files. */
   scopedSkipGroups: readonly ScopedSkipGroup[];
 }
@@ -169,13 +218,18 @@ export async function findParityConfig(cwd: string): Promise<string | null> {
   }
 }
 
+/** Imports the `parity.config.ts` at `file` and answers its default export. */
+export async function importParityConfig(file: string): Promise<ParityConfig> {
+  const mod = (await import(pathToFileURL(file).href)) as { default?: ParityConfig };
+  if (mod.default === undefined) throw new Error(`${file} has no default export`);
+  return mod.default;
+}
+
 /** Imports the nearest `parity.config.ts` at or above `cwd` and answers its default export. */
 export async function loadParityConfig(cwd: string): Promise<ParityConfig> {
   const file = await findParityConfig(cwd);
   if (file === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
-  const mod = (await import(pathToFileURL(file).href)) as { default?: ParityConfig };
-  if (mod.default === undefined) throw new Error(`${file} has no default export`);
-  return mod.default;
+  return importParityConfig(file);
 }
 
 /** The test files `pkg` declares, as repo-relative globs. */
@@ -209,15 +263,25 @@ export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
   return pkg.rubyNamespaces ?? [pkg.name];
 }
 
-/** The config-relative directory holding `pkg`'s registers. */
+/**
+ * The config-relative directory holding `pkg`'s registers: its `registerDir`,
+ * else `parity/` in the `packages/<dir>/` its `tsRoot` sits under.
+ */
 export function packageRegisterDir(pkg: ParityPackage): string {
-  return pkg.registerDir ?? `packages/${pkg.tsRoot.split("/")[1]}/parity`;
+  if (pkg.registerDir !== undefined) return pkg.registerDir;
+  const [top, dir] = pkg.tsRoot.split("/");
+  if (top !== "packages" || dir === undefined || dir === "")
+    throw new Error(
+      `${pkg.name}: tsRoot ${pkg.tsRoot} is not under packages/<dir>/; set registerDir`,
+    );
+  return `packages/${dir}/parity`;
 }
 
 /**
  * Package name → absolute Ruby source root for every package the config
  * compares: the `LIB_PATHS_JSON` the Ruby extractor reads. A `sources` package
- * with `compareApi: false` is left out, as is a TS-only package.
+ * with `compareApi: false` is not API-compared, so it is left out even when its
+ * row names a `rubyRoot`; a TS-only package with no `rubyRoot` is left out too.
  */
 export function libPathsFromConfig(config: ParityConfig, root: string): Record<string, string> {
   const byName = new Map(config.packages.map((pkg) => [pkg.name, pkg]));

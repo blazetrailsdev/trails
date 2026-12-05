@@ -1,161 +1,320 @@
-import type { ScopedSkipGroup, SkipGroup } from "@blazetrails/parity/config";
+import type {
+  ArityOverrideGroup,
+  RubyFileTsOverrideGroup,
+  RubyOnlyClass,
+  ScopedSkipGroup,
+  SkipGroup,
+} from "@blazetrails/parity/config";
 
-export const RUBY_FILE_TS_OVERRIDES: Record<string, string> = {
-  "activesupport:inflector/methods.rb": "inflector.ts",
-  "vite-assets:vite_ruby.rb": "vite-assets.ts",
-  "vite-trails:vite_rails.rb": "vite-trails.ts",
-  "actiontext:content_helper.rb": "app/helpers/action-text/content-helper.ts",
-  "actiontext:tag_helper.rb": "app/helpers/action-text/tag-helper.ts",
-  "turbo-rails:drive_helper.rb": "app/helpers/turbo/drive-helper.ts",
-  "turbo-rails:frames_helper.rb": "app/helpers/turbo/frames-helper.ts",
-  "turbo-rails:includes_helper.rb": "app/helpers/turbo/includes-helper.ts",
-  "turbo-rails:streams_helper.rb": "app/helpers/turbo/streams-helper.ts",
-  "turbo-rails:streams/action_helper.rb": "app/helpers/turbo/streams/action-helper.ts",
-  "turbo-rails:streams/stream_name.rb": "app/channels/turbo/streams/stream-name.ts",
-  "turbo-rails:streams_channel.rb": "app/channels/turbo/streams-channel.ts",
-  "turbo-rails:streams/action_broadcast_job.rb": "app/jobs/turbo/streams/action-broadcast-job.ts",
-  "turbo-rails:streams/broadcast_job.rb": "app/jobs/turbo/streams/broadcast-job.ts",
-  "turbo-rails:streams/broadcast_stream_job.rb": "app/jobs/turbo/streams/broadcast-stream-job.ts",
-  "turbo-rails:frames/frame_request.rb": "app/controllers/turbo/frames/frame-request.ts",
-  "turbo-rails:immediate_debouncer.rb": "app/models/turbo/immediate-debouncer.ts",
-  "turbo-rails:request_id_tracking.rb": "app/controllers/concerns/turbo/request-id-tracking.ts",
-  "turbo-rails:streams/broadcasts.rb": "app/channels/turbo/streams/broadcasts.ts",
-  "turbo-rails:streams/turbo_streams_tag_builder.rb":
-    "app/controllers/turbo/streams/turbo-streams-tag-builder.ts",
-  "actionmailbox:base_controller.rb": "app/controllers/action-mailbox/base-controller.ts",
-  "actionmailbox:ingresses/mailgun/inbound_emails_controller.rb":
-    "app/controllers/action-mailbox/ingresses/mailgun/inbound-emails-controller.ts",
-  "actionmailbox:ingresses/mandrill/inbound_emails_controller.rb":
-    "app/controllers/action-mailbox/ingresses/mandrill/inbound-emails-controller.ts",
-  "actionmailbox:ingresses/postmark/inbound_emails_controller.rb":
-    "app/controllers/action-mailbox/ingresses/postmark/inbound-emails-controller.ts",
-  "actionmailbox:ingresses/relay/inbound_emails_controller.rb":
-    "app/controllers/action-mailbox/ingresses/relay/inbound-emails-controller.ts",
-  "actionmailbox:ingresses/sendgrid/inbound_emails_controller.rb":
-    "app/controllers/action-mailbox/ingresses/sendgrid/inbound-emails-controller.ts",
-  "actionmailbox:action_mailbox/inbound_emails_controller.rb":
-    "app/controllers/trails/conductor/action-mailbox/inbound-emails-controller.ts",
-  "actionmailbox:action_mailbox/inbound_emails/sources_controller.rb":
-    "app/controllers/trails/conductor/action-mailbox/inbound-emails/sources-controller.ts",
-  "actionmailbox:action_mailbox/incinerates_controller.rb":
-    "app/controllers/trails/conductor/action-mailbox/incinerates-controller.ts",
-  "actionmailbox:action_mailbox/reroutes_controller.rb":
-    "app/controllers/trails/conductor/action-mailbox/reroutes-controller.ts",
-  "actionmailbox:inbound_email.rb": "app/models/action-mailbox/inbound-email.ts",
-  "actionmailbox:inbound_email/incineratable.rb":
-    "app/models/action-mailbox/inbound-email/incineratable.ts",
-  "actionmailbox:inbound_email/incineratable/incineration.rb":
-    "app/models/action-mailbox/inbound-email/incineratable/incineration.ts",
-  "actionmailbox:inbound_email/message_id.rb":
-    "app/models/action-mailbox/inbound-email/message-id.ts",
-  "actionmailbox:inbound_email/routable.rb": "app/models/action-mailbox/inbound-email/routable.ts",
-  "actionmailbox:record.rb": "app/models/action-mailbox/record.ts",
-  "activestorage:analyze_job.rb": "app/jobs/active-storage/analyze-job.ts",
-  "activestorage:attachment.rb": "app/models/active-storage/attachment.ts",
-  "activestorage:base_controller.rb": "app/controllers/active-storage/base-controller.ts",
-  "activestorage:base_job.rb": "app/jobs/active-storage/base-job.ts",
-  "activestorage:blob.rb": "app/models/active-storage/blob.ts",
-  "activestorage:blob/analyzable.rb": "app/models/active-storage/blob/analyzable.ts",
-  "activestorage:blob/identifiable.rb": "app/models/active-storage/blob/identifiable.ts",
-  "activestorage:blob/representable.rb": "app/models/active-storage/blob/representable.ts",
-  "activestorage:blob/servable.rb": "app/models/active-storage/blob/servable.ts",
-  "activestorage:blobs/proxy_controller.rb":
-    "app/controllers/active-storage/blobs/proxy-controller.ts",
-  "activestorage:blobs/redirect_controller.rb":
-    "app/controllers/active-storage/blobs/redirect-controller.ts",
-  "activestorage:current.rb": "app/models/active-storage/current.ts",
-  "activestorage:direct_uploads_controller.rb":
-    "app/controllers/active-storage/direct-uploads-controller.ts",
-  "activestorage:disable_session.rb": "app/controllers/concerns/active-storage/disable-session.ts",
-  "activestorage:disk_controller.rb": "app/controllers/active-storage/disk-controller.ts",
-  "activestorage:file_server.rb": "app/controllers/concerns/active-storage/file-server.ts",
-  "activestorage:filename.rb": "app/models/active-storage/filename.ts",
-  "activestorage:mirror_job.rb": "app/jobs/active-storage/mirror-job.ts",
-  "activestorage:named_variant.rb": "app/models/active-storage/named-variant.ts",
-  "activestorage:preview.rb": "app/models/active-storage/preview.ts",
-  "activestorage:preview_image_job.rb": "app/jobs/active-storage/preview-image-job.ts",
-  "activestorage:purge_job.rb": "app/jobs/active-storage/purge-job.ts",
-  "activestorage:record.rb": "app/models/active-storage/record.ts",
-  "activestorage:representations/base_controller.rb":
-    "app/controllers/active-storage/representations/base-controller.ts",
-  "activestorage:representations/proxy_controller.rb":
-    "app/controllers/active-storage/representations/proxy-controller.ts",
-  "activestorage:representations/redirect_controller.rb":
-    "app/controllers/active-storage/representations/redirect-controller.ts",
-  "activestorage:set_blob.rb": "app/controllers/concerns/active-storage/set-blob.ts",
-  "activestorage:set_current.rb": "app/controllers/concerns/active-storage/set-current.ts",
-  "activestorage:streaming.rb": "app/controllers/concerns/active-storage/streaming.ts",
-  "activestorage:transform_job.rb": "app/jobs/active-storage/transform-job.ts",
-  "activestorage:variant.rb": "app/models/active-storage/variant.ts",
-  "activestorage:variant_record.rb": "app/models/active-storage/variant-record.ts",
-  "activestorage:variant_with_record.rb": "app/models/active-storage/variant-with-record.ts",
-  "activestorage:variation.rb": "app/models/active-storage/variation.ts",
-  "activesupport:core_ext/string/inflections.rb": "inflector.ts",
-  "activesupport:core_ext/integer/inflections.rb": "index.ts",
-  "i18n:../i18n.rb": "i18n.ts",
-  "msgpack:../msgpack.rb": "msgpack.ts",
-  "pg:../pg.rb": "pg.ts",
-  "chronic:../chronic.rb": "chronic.ts",
-  "et-orbi:../et-orbi.rb": "et-orbi.ts",
-  "i18n:interpolate/ruby.rb": "interpolate/ruby.ts",
-  "activerecord:encryption/cipher.rb": "encryption/cipher.ts",
-  "globalid:global_id.rb": "global-id.ts",
-  "activemodel:validations/validates.rb": "validations/validates.ts",
-  "activemodel:validations/helper_methods.rb": "validations/helper-methods.ts",
-  "activerecord-test-support:connection.rb": "connection.ts",
-  "activesupport:json/decoding.rb": "json.ts",
-  "activesupport:core_ext/time/calculations.rb": "core-ext/time/calculations.ts",
-  "activesupport:core_ext/date/calculations.rb": "core-ext/date/calculations.ts",
-  "activesupport:core_ext/date_time/calculations.rb": "core-ext/date-time/calculations.ts",
-  "activesupport:core_ext/hash/keys.rb": "hash-utils.ts",
-  "activesupport:core_ext/hash/reverse_merge.rb": "hash-utils.ts",
-  "activesupport:core_ext/hash/deep_transform_values.rb": "hash-utils.ts",
-  "activesupport:core_ext/object/deep_dup.rb": "hash-utils.ts",
-  "activesupport:core_ext/object/to_query.rb": "hash-utils.ts",
-  "activesupport:core_ext/object/json.rb": "core-ext/object/json.ts",
-  "activesupport:core_ext/string/filters.rb": "string-utils.ts",
-  "activesupport:core_ext/string/access.rb": "string-utils.ts",
-  "activesupport:core_ext/string/indent.rb": "string-utils.ts",
-  "activesupport:core_ext/string/strip.rb": "string-utils.ts",
-  "activesupport:core_ext/module/attr_internal.rb": "module-ext.ts",
-  "activesupport:core_ext/module/attribute_accessors.rb": "module-ext.ts",
-  "activesupport:core_ext/module/introspection.rb": "module-ext.ts",
-  "activesupport:core_ext/module/delegation.rb": "module-ext.ts",
-  "activesupport:core_ext/module/anonymous.rb": "module-ext.ts",
-  "activesupport:core_ext/range/overlap.rb": "core-ext/range/overlap.ts",
-  "activesupport:core_ext/time/conversions.rb": "core-ext/time/conversions.ts",
-  "activesupport:core_ext/date/conversions.rb": "core-ext/date/conversions.ts",
-  "activesupport:core_ext/date_time/conversions.rb": "core-ext/date-time/conversions.ts",
-  "activesupport:core_ext/time/compatibility.rb": "core-ext/time/compatibility.ts",
-  "activesupport:core_ext/date_time/compatibility.rb": "core-ext/date-time/compatibility.ts",
-  "activesupport:core_ext/date_time/acts_like.rb": "core-ext/date-and-time/compatibility.ts",
-  "activesupport:core_ext/time/acts_like.rb": "time-ext.ts",
-  "activesupport:core_ext/string/conversions.rb": "core-ext/string/conversions.ts",
-  "activesupport:core_ext/string/zones.rb": "core-ext/string/zones.ts",
-  "activesupport:core_ext/time/zones.rb": "time-zone-config.ts",
-  "activesupport:core_ext/numeric/time.rb": "duration.ts",
-  "activesupport:core_ext/integer/time.rb": "duration.ts",
-  "activesupport:core_ext/date/blank.rb": "core-ext/object/blank.ts",
-  "activesupport:core_ext/date_time/blank.rb": "core-ext/object/blank.ts",
-  "activesupport:core_ext/pathname/blank.rb": "core-ext/object/blank.ts",
-  "activesupport:core_ext/hash/slice.rb": "core-ext/hash/slice.ts",
-  "activesupport:core_ext/hash/except.rb": "hash-utils.ts",
-  "activesupport:core_ext/hash/deep_merge.rb": "hash-utils.ts",
-  "activesupport:core_ext/string/exclude.rb": "string-utils.ts",
-  "activesupport:core_ext/object/with.rb": "core-ext/object/with.ts",
-  "activesupport:core_ext/class/subclasses.rb": "module-ext.ts",
-  "activesupport:core_ext/module/redefine_method.rb": "class-attribute.ts",
-  "activesupport:core_ext/class/attribute.rb": "class-attribute.ts",
-  "activesupport:inflector/transliterate.rb": "transliterate.ts",
-  "activerecord-test-support:config.rb": "connection.ts",
-  "actionview:dependency_tracker/ruby_tracker.rb": "dependency-tracker/tse-tracker.ts",
-  "trailties:generators/channel/channel_generator.rb":
-    "generators/trails/channel/channel-generator.ts",
-  "trailties:generators/job/job_generator.rb": "generators/trails/job/job-generator.ts",
-  "trailties:generators/mailer/mailer_generator.rb": "generators/trails/mailer/mailer-generator.ts",
-  "trailties:generators/test_unit/channel_generator.rb":
-    "generators/test-unit/channel/channel-generator.ts",
-};
+export const RUBY_FILE_TS_OVERRIDE_GROUPS: RubyFileTsOverrideGroup[] = [
+  {
+    files: {
+      "activesupport:inflector/methods.rb": "inflector.ts",
+      "vite-assets:vite_ruby.rb": "vite-assets.ts",
+      "vite-trails:vite_rails.rb": "vite-trails.ts",
+      "actiontext:content_helper.rb": "app/helpers/action-text/content-helper.ts",
+      "actiontext:tag_helper.rb": "app/helpers/action-text/tag-helper.ts",
+      "turbo-rails:drive_helper.rb": "app/helpers/turbo/drive-helper.ts",
+      "turbo-rails:frames_helper.rb": "app/helpers/turbo/frames-helper.ts",
+      "turbo-rails:includes_helper.rb": "app/helpers/turbo/includes-helper.ts",
+      "turbo-rails:streams_helper.rb": "app/helpers/turbo/streams-helper.ts",
+      "turbo-rails:streams/action_helper.rb": "app/helpers/turbo/streams/action-helper.ts",
+      "turbo-rails:streams/stream_name.rb": "app/channels/turbo/streams/stream-name.ts",
+      "turbo-rails:streams_channel.rb": "app/channels/turbo/streams-channel.ts",
+      "turbo-rails:streams/action_broadcast_job.rb":
+        "app/jobs/turbo/streams/action-broadcast-job.ts",
+      "turbo-rails:streams/broadcast_job.rb": "app/jobs/turbo/streams/broadcast-job.ts",
+      "turbo-rails:streams/broadcast_stream_job.rb":
+        "app/jobs/turbo/streams/broadcast-stream-job.ts",
+      "turbo-rails:frames/frame_request.rb": "app/controllers/turbo/frames/frame-request.ts",
+      "turbo-rails:immediate_debouncer.rb": "app/models/turbo/immediate-debouncer.ts",
+      "turbo-rails:request_id_tracking.rb": "app/controllers/concerns/turbo/request-id-tracking.ts",
+      "turbo-rails:streams/broadcasts.rb": "app/channels/turbo/streams/broadcasts.ts",
+      "turbo-rails:streams/turbo_streams_tag_builder.rb":
+        "app/controllers/turbo/streams/turbo-streams-tag-builder.ts",
+      "actionmailbox:base_controller.rb": "app/controllers/action-mailbox/base-controller.ts",
+      "actionmailbox:ingresses/mailgun/inbound_emails_controller.rb":
+        "app/controllers/action-mailbox/ingresses/mailgun/inbound-emails-controller.ts",
+      "actionmailbox:ingresses/mandrill/inbound_emails_controller.rb":
+        "app/controllers/action-mailbox/ingresses/mandrill/inbound-emails-controller.ts",
+      "actionmailbox:ingresses/postmark/inbound_emails_controller.rb":
+        "app/controllers/action-mailbox/ingresses/postmark/inbound-emails-controller.ts",
+      "actionmailbox:ingresses/relay/inbound_emails_controller.rb":
+        "app/controllers/action-mailbox/ingresses/relay/inbound-emails-controller.ts",
+      "actionmailbox:ingresses/sendgrid/inbound_emails_controller.rb":
+        "app/controllers/action-mailbox/ingresses/sendgrid/inbound-emails-controller.ts",
+      "actionmailbox:action_mailbox/inbound_emails_controller.rb":
+        "app/controllers/trails/conductor/action-mailbox/inbound-emails-controller.ts",
+      "actionmailbox:action_mailbox/inbound_emails/sources_controller.rb":
+        "app/controllers/trails/conductor/action-mailbox/inbound-emails/sources-controller.ts",
+      "actionmailbox:action_mailbox/incinerates_controller.rb":
+        "app/controllers/trails/conductor/action-mailbox/incinerates-controller.ts",
+      "actionmailbox:action_mailbox/reroutes_controller.rb":
+        "app/controllers/trails/conductor/action-mailbox/reroutes-controller.ts",
+      "actionmailbox:inbound_email.rb": "app/models/action-mailbox/inbound-email.ts",
+      "actionmailbox:inbound_email/incineratable.rb":
+        "app/models/action-mailbox/inbound-email/incineratable.ts",
+      "actionmailbox:inbound_email/incineratable/incineration.rb":
+        "app/models/action-mailbox/inbound-email/incineratable/incineration.ts",
+      "actionmailbox:inbound_email/message_id.rb":
+        "app/models/action-mailbox/inbound-email/message-id.ts",
+      "actionmailbox:inbound_email/routable.rb":
+        "app/models/action-mailbox/inbound-email/routable.ts",
+      "actionmailbox:record.rb": "app/models/action-mailbox/record.ts",
+      "activestorage:analyze_job.rb": "app/jobs/active-storage/analyze-job.ts",
+      "activestorage:attachment.rb": "app/models/active-storage/attachment.ts",
+      "activestorage:base_controller.rb": "app/controllers/active-storage/base-controller.ts",
+      "activestorage:base_job.rb": "app/jobs/active-storage/base-job.ts",
+      "activestorage:blob.rb": "app/models/active-storage/blob.ts",
+      "activestorage:blob/analyzable.rb": "app/models/active-storage/blob/analyzable.ts",
+      "activestorage:blob/identifiable.rb": "app/models/active-storage/blob/identifiable.ts",
+      "activestorage:blob/representable.rb": "app/models/active-storage/blob/representable.ts",
+      "activestorage:blob/servable.rb": "app/models/active-storage/blob/servable.ts",
+      "activestorage:blobs/proxy_controller.rb":
+        "app/controllers/active-storage/blobs/proxy-controller.ts",
+      "activestorage:blobs/redirect_controller.rb":
+        "app/controllers/active-storage/blobs/redirect-controller.ts",
+      "activestorage:current.rb": "app/models/active-storage/current.ts",
+      "activestorage:direct_uploads_controller.rb":
+        "app/controllers/active-storage/direct-uploads-controller.ts",
+      "activestorage:disable_session.rb":
+        "app/controllers/concerns/active-storage/disable-session.ts",
+      "activestorage:disk_controller.rb": "app/controllers/active-storage/disk-controller.ts",
+      "activestorage:file_server.rb": "app/controllers/concerns/active-storage/file-server.ts",
+      "activestorage:filename.rb": "app/models/active-storage/filename.ts",
+      "activestorage:mirror_job.rb": "app/jobs/active-storage/mirror-job.ts",
+      "activestorage:named_variant.rb": "app/models/active-storage/named-variant.ts",
+      "activestorage:preview.rb": "app/models/active-storage/preview.ts",
+      "activestorage:preview_image_job.rb": "app/jobs/active-storage/preview-image-job.ts",
+      "activestorage:purge_job.rb": "app/jobs/active-storage/purge-job.ts",
+      "activestorage:record.rb": "app/models/active-storage/record.ts",
+      "activestorage:representations/base_controller.rb":
+        "app/controllers/active-storage/representations/base-controller.ts",
+      "activestorage:representations/proxy_controller.rb":
+        "app/controllers/active-storage/representations/proxy-controller.ts",
+      "activestorage:representations/redirect_controller.rb":
+        "app/controllers/active-storage/representations/redirect-controller.ts",
+      "activestorage:set_blob.rb": "app/controllers/concerns/active-storage/set-blob.ts",
+      "activestorage:set_current.rb": "app/controllers/concerns/active-storage/set-current.ts",
+      "activestorage:streaming.rb": "app/controllers/concerns/active-storage/streaming.ts",
+      "activestorage:transform_job.rb": "app/jobs/active-storage/transform-job.ts",
+      "activestorage:variant.rb": "app/models/active-storage/variant.ts",
+      "activestorage:variant_record.rb": "app/models/active-storage/variant-record.ts",
+      "activestorage:variant_with_record.rb": "app/models/active-storage/variant-with-record.ts",
+      "activestorage:variation.rb": "app/models/active-storage/variation.ts",
+    },
+  },
+  {
+    reason:
+      "Real ports that live under a different file name than the Ruby one, found by triaging the buckets #6414 un-hid (RFC 0072). Without these the members read as missing while the TS file next door defines them.",
+    files: {
+      "activesupport:core_ext/string/inflections.rb": "inflector.ts",
+    },
+  },
+  {
+    reason:
+      "Same reopening shape: this file reopens `class Integer` first, so its bucket owns all of Integer's core_ext surface \u2014 `ordinalize`/`ordinal` here plus `multiple_of?` (multiple.rb) and `months`/`years` (time.rb). trails splits those across `inflector.ts` and `duration.ts`, so the barrel is the only file that holds the whole bucket.",
+    files: {
+      "activesupport:core_ext/integer/inflections.rb": "index.ts",
+    },
+  },
+  {
+    reason:
+      "The i18n gem's umbrella file (`lib/i18n.rb`, scanned one level above libPath) is where `I18n::Base` itself is defined, so unlike Rails' umbrella files it owns real surface. trails ports it to `src/i18n.ts`; without this the default rule would expect `../i18n.ts`, outside src.",
+    files: {
+      "i18n:../i18n.rb": "i18n.ts",
+      "msgpack:../msgpack.rb": "msgpack.ts",
+      "pg:../pg.rb": "pg.ts",
+      "chronic:../chronic.rb": "chronic.ts",
+      "et-orbi:../et-orbi.rb": "et-orbi.ts",
+    },
+  },
+  {
+    reason:
+      "`interpolate/ruby.rb` reopens `module I18n`, which `backend/cache.rb` defines first \u2014 so without an entry here its `interpolate` / `interpolate_hash` are measured against `backend/cache.ts` and, since cache.rb is unported, drop out of accounting entirely.",
+    files: {
+      "i18n:interpolate/ruby.rb": "interpolate/ruby.ts",
+    },
+  },
+  {
+    reason:
+      "`encryption.rb` defines `module Cipher` (encryption.rb:22, `autoload` aside) before `encryption/cipher.rb` reopens it with the whole class-method surface, so all six land in the `encryption.rb` bucket and read as missing.",
+    files: {
+      "activerecord:encryption/cipher.rb": "encryption/cipher.ts",
+    },
+  },
+  {
+    reason:
+      "`GlobalID` is first defined by `fixture_set.rb`'s reopening, so the class's entire surface \u2014 every method in `global_id.rb` itself \u2014 buckets there.",
+    files: {
+      "globalid:global_id.rb": "global-id.ts",
+    },
+  },
+  {
+    reason:
+      "`validations.rb` opens `Validations::ClassMethods` first, so `validates`, `validates!` and their two private helpers bucket under it. trails keeps all four in the file whose name Rails gives them.",
+    files: {
+      "activemodel:validations/validates.rb": "validations/validates.ts",
+    },
+  },
+  {
+    reason:
+      "Likewise `HelperMethods`, whose first definition Rails puts in `validations/absence.rb`; trails keeps the module in the file whose name Rails gives it, which is what the kebab-case rule already produces.",
+    files: {
+      "activemodel:validations/helper_methods.rb": "validations/helper-methods.ts",
+    },
+  },
+  {
+    reason:
+      "`ARTest` is defined by `config.rb` first; `connection.rb` reopens it for the three connection helpers, which trails ports to `support/connection.ts`.",
+    files: {
+      "activerecord-test-support:connection.rb": "connection.ts",
+    },
+  },
+  {
+    reason:
+      "`Time`, `Date` and `DateTime` are each first reopened by a different core_ext file \u2014 `object/blank.rb:186`, `date/acts_like.rb:5` and `date_time/acts_like.rb:6` \u2014 so the three `calculations.rb` reopenings (`time/calculations.rb:11`, `date/calculations.rb:10`, `date_time/calculations.rb:5`) contribute 129 methods to buckets named after files that define none of them. Each has its own receiver and its own file at the path the default rule already produces, and the three entries below are what split those buckets off the first reopenings. `ActiveSupport::JSON` is defined by `json/decoding.rb:12` first, so the module's whole singleton surface \u2014 `encode`/`dump` from `json/encoding.rb:16-43` included \u2014 buckets there. trails splits the two Ruby modules the way Rails documents them: `ActiveSupport::JSON` on `json.ts`, `ActiveSupport::JSON::Encoding` on `json/encoding.ts`.",
+    files: {
+      "activesupport:json/decoding.rb": "json.ts",
+    },
+  },
+  {
+    reason:
+      "The `Time` arm is the reopening of `Time` itself, ported onto trails' `Time` (`packages/date/lib/time.ts`) by the mixin idiom, so it has its own file; the entry splits the bucket off `object/blank.rb` (Time's first reopening).",
+    files: {
+      "activesupport:core_ext/time/calculations.rb": "core-ext/time/calculations.ts",
+    },
+  },
+  {
+    reason:
+      "The `Date` arm widens through `in_time_zone` before delegating to the `Time` arm (`date/calculations.rb:55-87`), so it has its own receiver \u2014 `Temporal.PlainDate` \u2014 and its own file. The entry is what splits the bucket off `date/acts_like.rb` (Date's first reopening); the path it names is the one the default rule would produce anyway.",
+    files: {
+      "activesupport:core_ext/date/calculations.rb": "core-ext/date/calculations.ts",
+    },
+  },
+  {
+    reason:
+      "The `DateTime` arm answers a DateTime \u2014 a civil date at an offset \u2014 where the `Time` arm answers an instant, so it has its own receiver (`Temporal.PlainDateTime | Temporal.ZonedDateTime`) and its own file. As with the `Date` entry above, the path it names is the one the default rule would produce anyway; the entry is what splits the bucket off `date_time/acts_like.rb` (DateTime's first reopening).",
+    files: {
+      "activesupport:core_ext/date_time/calculations.rb": "core-ext/date-time/calculations.ts",
+    },
+  },
+  {
+    reason:
+      "The activesupport `core_ext/*` reopenings. Ruby splits one class's extensions across a file per concern and reopens the class in each; the extractor stamps the entity with whichever reopening came first (`object/blank.rb` for String, `object/duplicable.rb` for Hash, \u2026), so every other file's methods are measured against a TS counterpart that defines none of them. trails collapses each class's core_ext surface into one module \u2014 `hash-utils.ts`, `string-utils.ts`, `module-ext.ts` \u2014 so the mapping is many Ruby files to the one TS file, the same shape as `inflector.ts` above.",
+    files: {
+      "activesupport:core_ext/hash/keys.rb": "hash-utils.ts",
+      "activesupport:core_ext/hash/reverse_merge.rb": "hash-utils.ts",
+      "activesupport:core_ext/hash/deep_transform_values.rb": "hash-utils.ts",
+      "activesupport:core_ext/object/deep_dup.rb": "hash-utils.ts",
+    },
+  },
+  {
+    reason:
+      "`to_query` is defined on Object, Array and Hash by this one file; trails carries all three arms on the hash helpers.",
+    files: {
+      "activesupport:core_ext/object/to_query.rb": "hash-utils.ts",
+    },
+  },
+  {
+    reason:
+      "`json.rb` reopens ~25 classes to define `as_json` on each, but `Object`, `Time`, `Hash` and friends are all first opened by another core_ext file, so their `as_json` buckets there and is measured against a TS counterpart that has none. `Object#as_json`'s landed on `index.ts` \u2014 the barrel the misplaced-file cluster picks for `object/acts_like.rb` \u2014 where it paired with `TimeWithZone#asJson`. The entry gives json.rb its own bucket, so every arm is measured against the file trails actually ports them to.",
+    files: {
+      "activesupport:core_ext/object/json.rb": "core-ext/object/json.ts",
+      "activesupport:core_ext/string/filters.rb": "string-utils.ts",
+      "activesupport:core_ext/string/access.rb": "string-utils.ts",
+      "activesupport:core_ext/string/indent.rb": "string-utils.ts",
+      "activesupport:core_ext/string/strip.rb": "string-utils.ts",
+      "activesupport:core_ext/module/attr_internal.rb": "module-ext.ts",
+      "activesupport:core_ext/module/attribute_accessors.rb": "module-ext.ts",
+      "activesupport:core_ext/module/introspection.rb": "module-ext.ts",
+      "activesupport:core_ext/module/delegation.rb": "module-ext.ts",
+      "activesupport:core_ext/module/anonymous.rb": "module-ext.ts",
+    },
+  },
+  {
+    reason:
+      "Range keeps Rails' per-concern file layout in trails, so these map by the default rule \u2014 but Range's home bucket is `core_ext/range/each.rb`, so the reopening still needs the entry.",
+    files: {
+      "activesupport:core_ext/range/overlap.rb": "core-ext/range/overlap.ts",
+    },
+  },
+  {
+    reason:
+      "The conversions cluster. Each reopening has its own receiver and its own file, at the path the default rule already produces: `Time#to_fs` and `Date#to_fs` are two different Ruby methods and can only both be ported once they no longer share one TS file.",
+    files: {
+      "activesupport:core_ext/time/conversions.rb": "core-ext/time/conversions.ts",
+      "activesupport:core_ext/date/conversions.rb": "core-ext/date/conversions.ts",
+    },
+  },
+  {
+    reason:
+      "The DateTime arm reads the receiver's own `offset` and Julian day rather than an instant, so it sits on the DateTime receiver next to `date_time/calculations.rb`'s members, at the path the default rule already produces.",
+    files: {
+      "activesupport:core_ext/date_time/conversions.rb": "core-ext/date-time/conversions.ts",
+      "activesupport:core_ext/time/compatibility.rb": "core-ext/time/compatibility.ts",
+      "activesupport:core_ext/date_time/compatibility.rb": "core-ext/date-time/compatibility.ts",
+    },
+  },
+  {
+    reason:
+      "`date_time/acts_like.rb:6` is DateTime's FIRST reopening, so the whole `DateTime` bucket \u2014 `preserve_timezone` and `utc_to_local_returns_utc_offset_times`, which `DateAndTime::Compatibility` mixes in from `date_and_time/compatibility.rb` \u2014 is stamped with this file's name, which defines neither. trails carries that pair on the one `DateAndTime::Compatibility` module, so the bucket is measured there. (The two `acts_like_*?` markers the file really does define are skipped below.)",
+    files: {
+      "activesupport:core_ext/date_time/acts_like.rb": "core-ext/date-and-time/compatibility.ts",
+      "activesupport:core_ext/time/acts_like.rb": "time-ext.ts",
+    },
+  },
+  {
+    reason:
+      "The String arm is its own file: `String#to_time` / `#to_date` are `time-ext.ts`'s `Time` names on a different receiver, so pointing the bucket here masked the String ports behind the Time ones.",
+    files: {
+      "activesupport:core_ext/string/conversions.rb": "core-ext/string/conversions.ts",
+      "activesupport:core_ext/string/zones.rb": "core-ext/string/zones.ts",
+      "activesupport:core_ext/time/zones.rb": "time-zone-config.ts",
+      "activesupport:core_ext/numeric/time.rb": "duration.ts",
+      "activesupport:core_ext/integer/time.rb": "duration.ts",
+      "activesupport:core_ext/date/blank.rb": "core-ext/object/blank.ts",
+      "activesupport:core_ext/date_time/blank.rb": "core-ext/object/blank.ts",
+      "activesupport:core_ext/pathname/blank.rb": "core-ext/object/blank.ts",
+    },
+  },
+  {
+    reason:
+      "slice.rb's two methods (`slice!`, `extract!`) moved out of the collapsed `hash-utils.ts` onto Rails' own file layout by #6468 / #6499, so the reopening bucket follows them; the path is the one the default rule produces anyway. (`Hash#slice` itself is core Ruby, not this file.)",
+    files: {
+      "activesupport:core_ext/hash/slice.rb": "core-ext/hash/slice.ts",
+      "activesupport:core_ext/hash/except.rb": "hash-utils.ts",
+      "activesupport:core_ext/hash/deep_merge.rb": "hash-utils.ts",
+      "activesupport:core_ext/string/exclude.rb": "string-utils.ts",
+      "activesupport:core_ext/object/with.rb": "core-ext/object/with.ts",
+      "activesupport:core_ext/class/subclasses.rb": "module-ext.ts",
+      "activesupport:core_ext/module/redefine_method.rb": "class-attribute.ts",
+    },
+  },
+  {
+    reason:
+      "`class_attribute` and the `redefine_method` / `redefine_singleton_method` it generates with live in one file here, so the reopening follows redefine_method.rb's entry above rather than claiming its own path.",
+    files: {
+      "activesupport:core_ext/class/attribute.rb": "class-attribute.ts",
+      "activesupport:inflector/transliterate.rb": "transliterate.ts",
+    },
+  },
+  {
+    reason:
+      "ARTest's `expand_config` is typed on `NamedConnection` and `ARUNIT_ENTRY_NAMES`, both declared in connection.ts, which already imports from config.ts \u2014 porting it to config.ts would CREATE an import cycle.",
+    files: {
+      "activerecord-test-support:config.rb": "connection.ts",
+      "actionview:dependency_tracker/ruby_tracker.rb": "dependency-tracker/tse-tracker.ts",
+      "trailties:generators/channel/channel_generator.rb":
+        "generators/trails/channel/channel-generator.ts",
+      "trailties:generators/job/job_generator.rb": "generators/trails/job/job-generator.ts",
+      "trailties:generators/mailer/mailer_generator.rb":
+        "generators/trails/mailer/mailer-generator.ts",
+      "trailties:generators/test_unit/channel_generator.rb":
+        "generators/test-unit/channel/channel-generator.ts",
+    },
+  },
+];
 
 export const PROTOCOL_DEFINITION_NAMES = [
   "inspect",
@@ -1537,5 +1696,244 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
     names: ["offset", "locals_code", "find_node_by_id"],
     rubyFiles: ["template.rb"],
     packages: ["actionview"],
+  },
+];
+
+export const TOKEN_RENAMES: Record<string, string> = {
+  erb: "tse",
+  rb: "js",
+  ERB: "TSE",
+  Erb: "Tse",
+  irb: "tsrepl",
+  IRB: "TSREPL",
+  Irb: "Tsrepl",
+  rubocop: "eslint",
+  RuboCop: "ESLint",
+  Rubocop: "Eslint",
+  capybara: "vitest",
+  Capybara: "Vitest",
+  yarn: "pnpm",
+  Yarn: "Pnpm",
+  rails: "trails",
+  Rails: "Trails",
+  RAILS: "TRAILS",
+  ViteRuby: "ViteAssets",
+  ViteRails: "ViteTrails",
+};
+
+export const TS_CLASS_RENAMES: Record<string, string> = {
+  Name: "ModelName",
+  Railtie: "Trailtie",
+  Railties: "Trailties",
+  Rails: "Trails",
+  Registry: "TypeRegistry",
+  GemfileEntry: "PackageEntry",
+  ViteRuby: "ViteAssets",
+  ViteRails: "ViteTrails",
+};
+
+export const PHRASE_RENAMES: Record<string, string> = {
+  apply_rails_template: "apply_trails_template",
+  run_bundle: "run_install",
+  bundle_command: "install_command",
+  bundle_install: "install",
+  skip_bundle: "skip_install",
+  gemfile_entry: "package_entry",
+  gemfile_entries: "package_entries",
+  edit_gemfile: "edit_package_json",
+  vite_ruby: "vite_assets",
+};
+
+export const RUBY_ONLY_CLASSES: RubyOnlyClass[] = [
+  {
+    fqn: "I18n::JSON",
+    reason:
+      "`i18n/lib/i18n/backend/key_value.rb:7-22` defines `I18n::JSON` at load " +
+      "time as whichever JSON library is installed — `:11`/`:14` wrap `Oj` in " +
+      "`encode`/`decode` when the gem is present, and `:19`-`:21` falls back " +
+      "to `JSON = ActiveSupport::JSON`. It is a library-selection shim, not " +
+      "behavior: JavaScript has `JSON` in the language, and its " +
+      "`stringify`/`parse` are that `encode`/`decode`, which is what " +
+      "`KeyValue` calls directly (`packages/i18n/lib/backend/key-value.ts`). " +
+      "Mirroring it would mean adding a trails class whose whole body " +
+      "forwards to a global the language already provides.",
+  },
+];
+
+export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
+  {
+    fqn: "Rails::TestUnitReporter",
+    reason:
+      'PERMANENT: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)".',
+  },
+  {
+    fqn: "Rails::TestUnit::TestParser",
+    reason:
+      'PERMANENT: packages/trailties/CLAUDE.md, "`TestParser` reads TypeScript, so its Ripper fallback is not ported": `class TestParser < Ripper` (test_unit/test_parser.rb:52) is the fallback.',
+  },
+  {
+    fqn: "ActionView::DependencyTracker::RubyTracker",
+    reason:
+      'packages/actionview/CLAUDE.md, "`TSETracker` answers what `RubyTracker` ' +
+      'answers": by operator ruling (2026-10-18) there is no `RubyTracker`; ' +
+      "`ruby_tracker.rb` maps onto `dependency-tracker/tse-tracker.ts`, whose " +
+      "`TSETracker` carries its methods.",
+  },
+  {
+    fqn: "Hash",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "Class",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "DateTime",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "ERB",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "File",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "Integer",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "Object",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+  {
+    fqn: "Data",
+    reason:
+      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+  },
+];
+
+export const ARITY_OVERRIDE_GROUPS: ArityOverrideGroup[] = [
+  {
+    reason:
+      "`validates_size_of` is `alias_method :validates_size_of, :validates_length_of`, " +
+      "so the Ruby extractor records the alias with zero positional params (the " +
+      "alias definition carries no signature) while the TS port spells the real " +
+      "`(attribute, options)` signature it forwards to.",
+    names: ["validates_size_of"],
+    rubyFiles: ["api.rb", "model.rb", "validations.rb", "validations/absence.rb"],
+  },
+  {
+    reason:
+      "`match?` is `delegate :match?, to: :@name` (forwards to String#match?), so the " +
+      "Ruby extractor records the delegation with zero positional params while the TS " +
+      "port spells the real `(pattern)` signature.",
+    names: ["match?"],
+    rubyFiles: ["naming.rb"],
+  },
+  {
+    reason:
+      "`build_having_clause` is `alias :build_having_clause :build_where_clause` " +
+      "(query_methods.rb:1654), so the Ruby extractor records the alias with zero " +
+      "positional params while the TS port spells the real `(opts, rest)` signature " +
+      "it forwards to build_where_clause.",
+    names: ["build_having_clause"],
+    rubyFiles: ["relation/query_methods.rb", "relation.rb"],
+  },
+  {
+    reason:
+      "Static-host porting pattern (CLAUDE.md): these Rails instance/class methods " +
+      "are ported as free functions taking the host class explicitly as a leading " +
+      "`cls` param, so the TS arity is one higher than Rails. The receiver is the " +
+      "definitional self, not a real extra argument.",
+    names: ["apply_pending_attribute_modifications", "reset_default_attributes"],
+    rubyFiles: ["attribute_registration.rb"],
+  },
+  {
+    reason:
+      "The real `parse_float` port is `parseFloatRails(num, precision, scale?)`, " +
+      "bound to the validator via prototype assignment plus a `declare parseFloat` " +
+      "type member; the by-name candidate pool only sees the zero-arg `declare` " +
+      "form, not the implementation's arity.",
+    names: ["parse_float"],
+    rubyFiles: ["validations/numericality.rb"],
+  },
+  {
+    reason:
+      "`prepare_delete_statement` is `alias :prepare_delete_statement :prepare_update_statement` " +
+      "in both to_sql.rb and mysql.rb, so the Ruby extractor records the alias with zero " +
+      "positional params (the alias definition carries no signature) while the TS port spells " +
+      "the real `(o)` signature it forwards to.",
+    names: ["prepare_delete_statement"],
+    rubyFiles: ["visitors/to_sql.rb", "visitors/mysql.rb"],
+  },
+  {
+    reason:
+      "Arel::Visitors::ToSql aliases a family of Ruby value classes to a shared " +
+      "visitor body (`alias :visit_X :unsupported`, `:visit_Set :visit_Array`, " +
+      "`:visit_Arel_Nodes_Quoted :visit_Arel_Nodes_Casted`), so the Ruby extractor " +
+      "records each alias with zero positional params (the alias definition carries " +
+      "no signature) while the TS port spells the real `(o)` / `(o, collector)` " +
+      "signature it forwards to. (ToSql-only names; aliases also defined in dot.rb " +
+      "live in the shared group below.)",
+    names: [
+      "visit_Arel_Nodes_Quoted",
+      "visit_ActiveSupport_Multibyte_Chars",
+      "visit_ActiveSupport_StringInquirer",
+      "visit_Class",
+      "visit_Hash",
+      "visit_String",
+    ],
+    rubyFiles: ["visitors/to_sql.rb"],
+  },
+  {
+    reason:
+      "Arel::Visitors::Dot aliases its node visitors to shared bodies " +
+      "(`visit__regexp`, `visit__no_edges`, `visit__children`, `visit_String`, " +
+      "`visit_Array`), so the Ruby extractor records each alias with zero positional " +
+      "params (the alias definition carries no signature) while the TS port spells " +
+      "the real `(o)` signature it forwards to. (Dot-only names; aliases also defined " +
+      "in to_sql.rb live in the shared group below.)",
+    names: [
+      "visit_Arel_Nodes_Regexp",
+      "visit_Arel_Nodes_NotRegexp",
+      "visit_Arel_Nodes_CurrentRow",
+      "visit_Arel_Nodes_Distinct",
+      "visit_Arel_Nodes_And",
+      "visit_Arel_Nodes_Or",
+      "visit_Arel_Nodes_With",
+      "visit_Integer",
+      "visit_Arel_Nodes_SqlLiteral",
+    ],
+    rubyFiles: ["visitors/dot.rb"],
+  },
+  {
+    reason:
+      "Ruby value-class visit aliases defined in BOTH to_sql.rb (alias to " +
+      "`unsupported`) and dot.rb (alias to `visit_String`/`visit_Array`); the " +
+      "extractor reads each alias as zero-arg in either file while the TS ports spell " +
+      "the real `(o)` signature. Scoped to both files (one entry per name keeps the " +
+      "override-name set globally unique).",
+    names: [
+      "visit_BigDecimal",
+      "visit_Date",
+      "visit_DateTime",
+      "visit_FalseClass",
+      "visit_Float",
+      "visit_NilClass",
+      "visit_Symbol",
+      "visit_Time",
+      "visit_TrueClass",
+      "visit_Set",
+    ],
+    rubyFiles: ["visitors/to_sql.rb", "visitors/dot.rb"],
   },
 ];

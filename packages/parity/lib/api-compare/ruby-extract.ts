@@ -23,15 +23,21 @@ const ROOT = resolve(DIR, "../../../..");
  * `cwd`, writing `outputPath` (default `output/rails-api.json`).
  */
 export async function runRubyExtract(cwd: string = ROOT, outputPath?: string): Promise<void> {
+  const configFile = await findParityConfig(cwd);
+  if (configFile === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);
   const config = await loadParityConfig(cwd);
-  const configRoot = dirname((await findParityConfig(cwd))!);
+  const configRoot = dirname(configFile);
+  const vendorDir = join(configRoot, "vendor");
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
     env: {
       ...process.env,
       LIB_PATHS_JSON: JSON.stringify(libPathsFromConfig(config, configRoot)),
-      LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest()),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest()),
-      LOCKFILE_PATH: join(configRoot, "vendor/sources.lock.json"),
+      LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesManifest(config.sources, vendorDir)),
+      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest(config.sources, vendorDir)),
+      PARITY_CONFIG_PATH: configFile,
+      ...(config.sources.length === 0
+        ? {}
+        : { LOCKFILE_PATH: join(configRoot, "vendor/sources.lock.json") }),
       ...(outputPath === undefined ? {} : { RUBY_API_OUTPUT_PATH: outputPath }),
     },
     maxBuffer: 64 * 1024 * 1024,
