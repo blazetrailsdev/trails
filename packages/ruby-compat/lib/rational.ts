@@ -254,11 +254,15 @@ export class Rational extends rbCNumeric {
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:700` `num_modulo` (`Rational#%`, inherited from
-   * Numeric): `x - y * x.div(y)` — what `date_core.c`'s `f_mod` dispatches to
+   * Numeric): `x - y * x.div(y)`, its quotient floored as an Integer of any
+   * size, as `x.div(y)` answers one — what `date_core.c`'s `f_mod` dispatches to
    * for a Rational — for the Integer and Rational divisors (`time.c`'s `modv`).
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mod(other: number | bigint | Rational): Rational {
-    const q = this.div(other);
+    const x = this.quo(other);
+    const q =
+      x.numerator / x.denominator -
+      (x.numerator % x.denominator !== 0n && x.numerator < 0n ? 1n : 0n);
     const y = other instanceof Rational ? other : new Rational(other, 1);
     return this.add(y.mul(-q));
   }
