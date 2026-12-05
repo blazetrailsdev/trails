@@ -360,7 +360,7 @@ export function rbModDefineMethod(
       continue;
     }
     const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
-    for (const half of ["get", "set"] as const) {
+    for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
       const kept = own?.[half] as unknown;
       if (typeof kept === "function" && includedNearer(proto, { [half]: kept }, mod)) {
         (seats[mid] as Record<string, unknown>)[half] = kept;
