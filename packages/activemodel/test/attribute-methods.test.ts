@@ -9,7 +9,8 @@ import {
   assertRaises,
   assertRespondTo,
 } from "@blazetrails/activesupport/testing/assertions";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "../lib/attribute-assignment.js";
 import {
   AttributeMethods,
@@ -226,13 +227,7 @@ describe("AttributeMethodsTest", () => {
 
   it("#define_attribute_method does not generate attribute method if already defined in attribute module", () => {
     class klass extends ModelWithAttributes {}
-    klass.generatedAttributeMethods().moduleEval((mod) => {
-      Object.defineProperty(mod, "foo", {
-        value: () => "<3",
-        writable: true,
-        configurable: true,
-      });
-    });
+    rbModDefineMethod(klass.generatedAttributeMethods(), "foo", () => "<3");
     klass.defineAttributeMethod("foo");
 
     expect(new klass().foo()).toEqual("<3");
@@ -241,7 +236,7 @@ describe("AttributeMethodsTest", () => {
   it("#define_attribute_method generates a method that is already defined on the host", () => {
     class klass extends ModelWithAttributes {
       override foo(): unknown {
-        return super.foo();
+        return rbCallSuper(this, klass.prototype.foo);
       }
     }
     klass.defineAttributeMethod("foo");

@@ -1,8 +1,8 @@
 {
   "actionpack": {
-    "newModule": 7,
+    "newModule": 6,
     "superMethod": 6,
-    "moduleImport": 5,
+    "moduleImport": 4,
     "extendsModule": 0
   },
   "activejob": {
@@ -12,9 +12,9 @@
     "extendsModule": 0
   },
   "activemodel": {
-    "newModule": 1,
+    "newModule": 0,
     "superMethod": 0,
-    "moduleImport": 2,
+    "moduleImport": 1,
     "extendsModule": 1
   },
   "activerecord": {
@@ -24,9 +24,9 @@
     "extendsModule": 3
   },
   "activesupport": {
-    "newModule": 1,
+    "newModule": 0,
     "superMethod": 0,
-    "moduleImport": 9,
+    "moduleImport": 8,
     "extendsModule": 0
   }
 }
