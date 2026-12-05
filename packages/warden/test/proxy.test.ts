@@ -36,9 +36,9 @@ describe("Warden::Proxy", () => {
 
   beforeEach(() => {
     basicApp = (_env) => [200, { "Content-Type": "text/plain" }, "OK"];
-    authdApp = (e) => {
-      (e["warden"] as Proxy).authenticate();
-      if ((e["warden"] as Proxy).isAuthenticated()) {
+    authdApp = async (e) => {
+      await (e["warden"] as Proxy).authenticate();
+      if (await (e["warden"] as Proxy).isAuthenticated()) {
         return [200, { "Content-Type": "text/plain" }, "OK"];
       } else {
         return [401, { "Content-Type": "text/plain" }, "You Fail"];
@@ -76,9 +76,9 @@ describe("Warden::Proxy", () => {
 
     it("should allow authentication in my application", async () => {
       const env = envWithParams("/", { username: "fred", password: "sekrit" });
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate();
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate();
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect(env["warden.spec.strategies"]).toEqual(["password"]);
         return validResponse();
       };
@@ -87,9 +87,9 @@ describe("Warden::Proxy", () => {
 
     it("should allow me to select which strategies I use in my application", async () => {
       const env = envWithParams("/", { foo: "bar" });
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("failz");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("failz");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         expect(env["warden.spec.strategies"]).toEqual(["failz"]);
         return validResponse();
       };
@@ -103,30 +103,31 @@ describe("Warden::Proxy", () => {
     });
 
     it("should raise error if the strategy failed", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("failWithUser");
-        expect((env["warden"] as Proxy).user()).toBeNull();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("failWithUser");
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
       await setupRack(app).call(env);
     });
 
     it("should not raise error on missing strategies if silencing", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate();
         return validResponse();
       };
       await expect(
-        setupRack(app, { silenceMissingStrategies: true, defaultStrategies: ["unknown"] }).call(
-          env,
-        ),
+        setupRack(app, {
+          silenceMissingStrategies: true,
+          defaultStrategies: ["unknown"],
+        }).call(env),
       ).resolves.not.toThrow();
     });
 
     it("should allow me to get access to the user at warden.user.", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect(env["warden.spec.strategies"]).toEqual(["pass"]);
         return validResponse();
       };
@@ -134,10 +135,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should run strategies when authenticate? is asked", async () => {
-      const app = (env: Env) => {
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
-        (env["warden"] as Proxy).isAuthenticate("pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      const app = async (env: Env) => {
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        await (env["warden"] as Proxy).isAuthenticate("pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect(env["warden.spec.strategies"]).toEqual(["pass"]);
         return validResponse();
       };
@@ -145,9 +146,9 @@ describe("Warden::Proxy", () => {
     });
 
     it("should properly send the scope to the strategy", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass", { scope: "failz" });
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass", { scope: "failz" });
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         expect(env["warden.spec.strategies"]).toEqual(["pass"]);
         return validResponse();
       };
@@ -155,9 +156,9 @@ describe("Warden::Proxy", () => {
     });
 
     it("should try multiple authentication strategies", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("password", "pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("password", "pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect(env["warden.spec.strategies"]).toEqual(["password", "pass"]);
         return validResponse();
       };
@@ -165,78 +166,80 @@ describe("Warden::Proxy", () => {
     });
 
     it("should look for an active user in the session with authenticate", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         (env["rack.session"] as Env)["warden.user.default.key"] = "foo as a user";
-        (env["warden"] as Proxy).authenticate("pass");
+        await (env["warden"] as Proxy).authenticate("pass");
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user()).toBe("foo as a user");
+      expect(await (env["warden"] as Proxy).user()).toBe("foo as a user");
     });
 
     it("should look for an active user in the session with authenticate?", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         (env["rack.session"] as Env)["warden.user.foo_scope.key"] = "a foo user";
-        (env["warden"] as Proxy).isAuthenticate("pass", { scope: "foo_scope" });
+        await (env["warden"] as Proxy).isAuthenticate("pass", { scope: "foo_scope" });
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user("foo_scope")).toBe("a foo user");
+      expect(await (env["warden"] as Proxy).user("foo_scope")).toBe("a foo user");
     });
 
     it("should look for an active user in the session with authenticate!", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         (env["rack.session"] as Env)["warden.user.foo_scope.key"] = "a foo user";
-        (env["warden"] as Proxy).authenticateBang("pass", { scope: "foo_scope" });
+        await (env["warden"] as Proxy).authenticateBang("pass", { scope: "foo_scope" });
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user("foo_scope")).toBe("a foo user");
+      expect(await (env["warden"] as Proxy).user("foo_scope")).toBe("a foo user");
     });
 
     it("should throw an error when authenticate!", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticateBang("pass", { scope: "failz" });
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticateBang("pass", { scope: "failz" });
         throw new RuntimeError("OMG");
       };
       await setupRack(app).call(env);
     });
 
     it("should login 2 different users from the session", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         (env["rack.session"] as Env)["warden.user.foo.key"] = "foo user";
         (env["rack.session"] as Env)["warden.user.bar.key"] = "bar user";
-        expect((env["warden"] as Proxy).isAuthenticated("foo")).toBeTruthy();
-        expect((env["warden"] as Proxy).isAuthenticated("bar")).toBeTruthy();
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        expect(await (env["warden"] as Proxy).isAuthenticated("foo")).toBeTruthy();
+        expect(await (env["warden"] as Proxy).isAuthenticated("bar")).toBeTruthy();
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user("foo")).toBe("foo user");
-      expect((env["warden"] as Proxy).user("bar")).toBe("bar user");
-      expect((env["warden"] as Proxy).user()).toBeNull();
+      expect(await (env["warden"] as Proxy).user("foo")).toBe("foo user");
+      expect(await (env["warden"] as Proxy).user("bar")).toBe("bar user");
+      expect(await (env["warden"] as Proxy).user()).toBeNull();
     });
 
     it("should not authenticate other scopes just because the first is authenticated", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass", { scope: "foo" });
-        (env["warden"] as Proxy).authenticate("invalid", { scope: "bar" });
-        expect((env["warden"] as Proxy).isAuthenticated("foo")).toBeTruthy();
-        expect((env["warden"] as Proxy).isAuthenticated("bar")).toBeFalsy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass", { scope: "foo" });
+        await (env["warden"] as Proxy).authenticate("invalid", { scope: "bar" });
+        expect(await (env["warden"] as Proxy).isAuthenticated("foo")).toBeTruthy();
+        expect(await (env["warden"] as Proxy).isAuthenticated("bar")).toBeFalsy();
         return validResponse();
       };
       await setupRack(app).call(env);
     });
 
     it("should renew session when user is set", async () => {
-      const inner = (env: Env) => {
+      const inner = async (env: Env) => {
         const session = env["rack.session"] as object;
         if (hashAref(session, "counter") == null) hashAset(session, "counter", 0);
         hashAset(session, "counter", (hashAref(session, "counter") as number) + 1);
         if (env["warden.on"]) {
-          (env["warden"] as Proxy).authenticateBang("pass");
+          await (env["warden"] as Proxy).authenticateBang("pass");
         }
-        expect(!env["warden.on"] || (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        expect(
+          !env["warden.on"] || (await (env["warden"] as Proxy).isAuthenticated()),
+        ).toBeTruthy();
         return validResponse();
       };
 
@@ -268,12 +271,12 @@ describe("Warden::Proxy", () => {
     });
 
     it("should not renew session when user is fetch", async () => {
-      const inner = (env: Env) => {
+      const inner = async (env: Env) => {
         const session = env["rack.session"] as object;
         if (hashAref(session, "counter") == null) hashAset(session, "counter", 0);
         hashAset(session, "counter", (hashAref(session, "counter") as number) + 1);
-        (env["warden"] as Proxy).authenticateBang("pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        await (env["warden"] as Proxy).authenticateBang("pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         return validResponse();
       };
 
@@ -302,11 +305,11 @@ describe("Warden::Proxy", () => {
 
   describe("authentication cache", () => {
     it("should run strategies just once for a given scope", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
-        expect((env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
-        expect((env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+        expect(await (env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+        expect(await (env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
         expect(env["warden.spec.strategies"]).toEqual(["password", "pass"]);
         return validResponse();
       };
@@ -314,10 +317,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should run strategies for a given scope several times if cache is cleaned", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
         (env["warden"] as Proxy).clearStrategiesCacheBang({ scope: "failz" });
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
         expect(env["warden.spec.strategies"]).toEqual(["password", "pass", "password", "pass"]);
         return validResponse();
       };
@@ -325,10 +328,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should clear the cache for a specified strategy", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
         (env["warden"] as Proxy).clearStrategiesCacheBang("password", { scope: "failz" });
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
         expect(env["warden.spec.strategies"]).toEqual(["password", "pass", "password"]);
         return validResponse();
       };
@@ -336,11 +339,11 @@ describe("Warden::Proxy", () => {
     });
 
     it("should run the strategies several times for different scopes", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
-        expect((env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
-        (env["warden"] as Proxy).authenticate("password", "pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("password", "pass", { scope: "failz" });
+        expect(await (env["warden"] as Proxy).isAuthenticated("failz")).toBeFalsy();
+        await (env["warden"] as Proxy).authenticate("password", "pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         expect(env["warden.spec.strategies"]).toEqual(["password", "pass", "password", "pass"]);
         return validResponse();
       };
@@ -348,10 +351,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should not run strategies until cache is cleaned if latest winning strategy halted", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("failz");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
-        (env["warden"] as Proxy).authenticate("pass");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("failz");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        await (env["warden"] as Proxy).authenticate("pass");
         expect(((env["warden"] as Proxy).winningStrategy as Base).message).toBe(
           "The Fails Strategy Has Failed You",
         );
@@ -362,11 +365,11 @@ describe("Warden::Proxy", () => {
 
     it("should not store user if strategy isn't meant for permanent login", async () => {
       const session = new SessionSerializer(env);
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("single");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
-        expect((env["warden"] as Proxy).user()).toBe("Valid User");
-        expect(session.isStored("default")).toBeFalsy();
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("single");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        expect(await (env["warden"] as Proxy).user()).toBe("Valid User");
+        expect(await session.isStored("default")).toBeFalsy();
         return validResponse();
       };
       await setupRack(app).call(env);
@@ -375,10 +378,10 @@ describe("Warden::Proxy", () => {
 
   describe("set user", () => {
     it("should store the user into the session", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass");
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
-        expect((env["warden"] as Proxy).user()).toBe("Valid User");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass");
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        expect(await (env["warden"] as Proxy).user()).toBe("Valid User");
         expect((env["rack.session"] as Env)["warden.user.default.key"]).toBe("Valid User");
         return validResponse();
       };
@@ -386,10 +389,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should not store the user if the :store option is set to false", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass", { store: false });
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
-        expect((env["warden"] as Proxy).user()).toBe("Valid User");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass", { store: false });
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        expect(await (env["warden"] as Proxy).user()).toBe("Valid User");
         expect((env["rack.session"] as Env)["warden.user.default.key"] ?? null).toBeNull();
         return validResponse();
       };
@@ -397,22 +400,22 @@ describe("Warden::Proxy", () => {
     });
 
     it("should not throw error when no session is configured and store is false", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         env["rack.session"] = null;
-        (env["warden"] as Proxy).authenticate("pass", { store: false });
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
-        expect((env["warden"] as Proxy).user()).toBe("Valid User");
+        await (env["warden"] as Proxy).authenticate("pass", { store: false });
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        expect(await (env["warden"] as Proxy).user()).toBe("Valid User");
         return validResponse();
       };
       await setupRack(app).call(env);
     });
 
     it("should not run the callbacks when :run_callbacks is false", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         const spy = vi
           .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-          .mockImplementation(() => undefined);
-        (env["warden"] as Proxy).authenticate({ runCallbacks: false, scope: "pass" });
+          .mockResolvedValue(undefined);
+        await (env["warden"] as Proxy).authenticate({ runCallbacks: false, scope: "pass" });
         expect(spy).not.toHaveBeenCalled();
         return validResponse();
       };
@@ -420,11 +423,11 @@ describe("Warden::Proxy", () => {
     });
 
     it("should run the callbacks when :run_callbacks is true", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         const spy = vi
           .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-          .mockImplementation(() => undefined);
-        (env["warden"] as Proxy).authenticate("pass");
+          .mockResolvedValue(undefined);
+        await (env["warden"] as Proxy).authenticate("pass");
         expect(spy).toHaveBeenCalled();
         return validResponse();
       };
@@ -432,11 +435,11 @@ describe("Warden::Proxy", () => {
     });
 
     it("should run the callbacks by default", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         const spy = vi
           .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-          .mockImplementation(() => undefined);
-        (env["warden"] as Proxy).authenticate("pass");
+          .mockResolvedValue(undefined);
+        await (env["warden"] as Proxy).authenticate("pass");
         expect(spy).toHaveBeenCalled();
         return validResponse();
       };
@@ -444,8 +447,8 @@ describe("Warden::Proxy", () => {
     });
 
     it("should set renew on rack.session.options", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass");
         return validResponse();
       };
 
@@ -458,8 +461,8 @@ describe("Warden::Proxy", () => {
     });
 
     it("should not modify attempt to modify a frozen rack.session.options", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass");
         return validResponse();
       };
 
@@ -476,10 +479,10 @@ describe("Warden::Proxy", () => {
 
   describe("lock", () => {
     it("should not run any strategy", async () => {
-      const app = (env: Env) => {
+      const app = async (env: Env) => {
         (env["warden"] as Proxy).lockBang();
-        (env["warden"] as Proxy).authenticate("pass");
-        expect((env["warden"] as Proxy).user()).toBeNull();
+        await (env["warden"] as Proxy).authenticate("pass");
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
 
@@ -487,10 +490,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should keep already authenticated users", async () => {
-      const app = (env: Env) => {
-        (env["warden"] as Proxy).authenticate("pass");
+      const app = async (env: Env) => {
+        await (env["warden"] as Proxy).authenticate("pass");
         (env["warden"] as Proxy).lockBang();
-        expect((env["warden"] as Proxy).user()).not.toBeNull();
+        expect(await (env["warden"] as Proxy).user()).not.toBeNull();
         return validResponse();
       };
 
@@ -509,16 +512,16 @@ describe("Warden::Proxy", () => {
     });
 
     it("should return nil when not logged in", async () => {
-      const app = (env: Env) => {
-        expect((env["warden"] as Proxy).user()).toBeNull();
+      const app = async (env: Env) => {
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
       await setupRack(app).call(env);
     });
 
     it("should not run strategies when not logged in", async () => {
-      const app = (env: Env) => {
-        expect((env["warden"] as Proxy).user()).toBeNull();
+      const app = async (env: Env) => {
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
         expect(env["warden.spec.strategies"] ?? null).toBeNull();
         return validResponse();
       };
@@ -526,10 +529,10 @@ describe("Warden::Proxy", () => {
     });
 
     it("should cache unfound user", async () => {
-      const spy = vi.spyOn(SessionSerializer.prototype, "fetch").mockReturnValue(null);
-      const app = (env: Env) => {
-        expect((env["warden"] as Proxy).user()).toBeNull();
-        expect((env["warden"] as Proxy).user()).toBeNull();
+      const spy = vi.spyOn(SessionSerializer.prototype, "fetch").mockResolvedValue(null);
+      const app = async (env: Env) => {
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
       await setupRack(app).call(env);
@@ -543,8 +546,8 @@ describe("Warden::Proxy", () => {
       });
 
       it("should take the user from the session when logged in", async () => {
-        const app = (env: Env) => {
-          expect((env["warden"] as Proxy).user()).toBe("A Previous User");
+        const app = async (env: Env) => {
+          expect(await (env["warden"] as Proxy).user()).toBe("A Previous User");
           return validResponse();
         };
         await setupRack(app).call(env);
@@ -553,10 +556,10 @@ describe("Warden::Proxy", () => {
       it("should cache found user", async () => {
         const spy = vi
           .spyOn(SessionSerializer.prototype, "fetch")
-          .mockReturnValue("A Previous User");
-        const app = (env: Env) => {
-          expect((env["warden"] as Proxy).user()).toBe("A Previous User");
-          expect((env["warden"] as Proxy).user()).toBe("A Previous User");
+          .mockResolvedValue("A Previous User");
+        const app = async (env: Env) => {
+          expect(await (env["warden"] as Proxy).user()).toBe("A Previous User");
+          expect(await (env["warden"] as Proxy).user()).toBe("A Previous User");
           return validResponse();
         };
         await setupRack(app).call(env);
@@ -564,8 +567,8 @@ describe("Warden::Proxy", () => {
       });
 
       it("should not run strategies when the user exists in the session", async () => {
-        const app = (env: Env) => {
-          (env["warden"] as Proxy).authenticateBang("pass");
+        const app = async (env: Env) => {
+          await (env["warden"] as Proxy).authenticateBang("pass");
           return validResponse();
         };
         await setupRack(app).call(env);
@@ -574,11 +577,11 @@ describe("Warden::Proxy", () => {
 
       describe("run callback option", () => {
         it("should not call run_callbacks when we pass a :run_callback => false", async () => {
-          const app = (env: Env) => {
+          const app = async (env: Env) => {
             const spy = vi
               .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-              .mockImplementation(() => undefined);
-            (env["warden"] as Proxy).user({ runCallbacks: false });
+              .mockResolvedValue(undefined);
+            await (env["warden"] as Proxy).user({ runCallbacks: false });
             expect(spy).not.toHaveBeenCalled();
             return validResponse();
           };
@@ -586,11 +589,11 @@ describe("Warden::Proxy", () => {
         });
 
         it("should call run_callbacks when we pass a :run_callback => true", async () => {
-          const app = (env: Env) => {
+          const app = async (env: Env) => {
             const spy = vi
               .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-              .mockImplementation(() => undefined);
-            (env["warden"] as Proxy).user({ runCallbacks: true });
+              .mockResolvedValue(undefined);
+            await (env["warden"] as Proxy).user({ runCallbacks: true });
             expect(spy).toHaveBeenCalled();
             return validResponse();
           };
@@ -598,11 +601,11 @@ describe("Warden::Proxy", () => {
         });
 
         it("should call run_callbacks by default", async () => {
-          const app = (env: Env) => {
+          const app = async (env: Env) => {
             const spy = vi
               .spyOn((env["warden"] as Proxy).manager, "_runCallbacks")
-              .mockImplementation(() => undefined);
-            (env["warden"] as Proxy).user();
+              .mockResolvedValue(undefined);
+            await (env["warden"] as Proxy).user();
             expect(spy).toHaveBeenCalled();
             return validResponse();
           };
@@ -621,8 +624,8 @@ describe("Warden::Proxy", () => {
         "warden.user.foo.key": "foo key",
         foo: "bar",
       };
-      app = (e: Env) => {
-        (e["warden"] as Proxy).logout(e["warden.spec.which_logout"] as string);
+      app = async (e: Env) => {
+        await (e["warden"] as Proxy).logout(e["warden.spec.which_logout"] as string);
         return validResponse();
       };
     });
@@ -651,8 +654,8 @@ describe("Warden::Proxy", () => {
 
     it("should clear the session when no argument is given to logout", async () => {
       expect(env["rack.session"]).not.toBeNull();
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).logout();
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).logout();
         return validResponse();
       };
       await setupRack(app).call(env);
@@ -668,23 +671,23 @@ describe("Warden::Proxy", () => {
 
     it("should clear the user when logging out", async () => {
       expect(env["rack.session"]).not.toBeNull();
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).user()).not.toBeNull();
-        (e["warden"] as Proxy).logout();
-        expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
-        expect((e["warden"] as Proxy).user()).toBeNull();
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).user()).not.toBeNull();
+        await (e["warden"] as Proxy).logout();
+        expect(await (e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        expect(await (e["warden"] as Proxy).user()).toBeNull();
         return validResponse();
       };
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user()).toBeNull();
+      expect(await (env["warden"] as Proxy).user()).toBeNull();
     });
 
     it("should clear the session data when logging out", async () => {
       expect(env["rack.session"]).not.toBeNull();
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).user()).not.toBeNull();
-        (e["warden"] as Proxy).session()["foo"] = "bar";
-        (e["warden"] as Proxy).logout();
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).user()).not.toBeNull();
+        (await (e["warden"] as Proxy).session())["foo"] = "bar";
+        await (e["warden"] as Proxy).logout();
         return validResponse();
       };
       await setupRack(app).call(env);
@@ -692,10 +695,10 @@ describe("Warden::Proxy", () => {
 
     it("should clear out the session by calling reset_session! so that plugins can setup their own session clearing", async () => {
       expect(env["rack.session"]).not.toBeNull();
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).user()).not.toBeNull();
-        const spy = vi.spyOn(e["warden"] as Proxy, "resetSessionBang").mockImplementation(() => {});
-        (e["warden"] as Proxy).logout();
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).user()).not.toBeNull();
+        const spy = vi.spyOn(e["warden"] as Proxy, "resetSessionBang").mockResolvedValue(undefined);
+        await (e["warden"] as Proxy).logout();
         expect(spy).toHaveBeenCalled();
         return validResponse();
       };
@@ -721,8 +724,8 @@ describe("Warden::Proxy", () => {
         { "Content-Type": "text/plain" },
         [(e["warden"] as Proxy).message()],
       ];
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticateBang("passWithMessage");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticateBang("passWithMessage");
         return success(e);
       };
       const result = await call(setupRack(app), env);
@@ -743,33 +746,33 @@ describe("Warden::Proxy", () => {
   describe("when all strategies are not valid?", () => {
     it("should return false for authenticated? when there are no valid? strategies", async () => {
       env["rack.session"] = {};
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).authenticate("invalid")).toBeNull();
-        expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).authenticate("invalid")).toBeNull();
+        expect(await (e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
       };
       await setupRack(app).call(env);
     });
 
     it("should return nil for authenticate when there are no valid strategies", async () => {
       env["rack.session"] = {};
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).authenticate("invalid")).toBeNull();
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).authenticate("invalid")).toBeNull();
       };
       await setupRack(app).call(env);
     });
 
     it("should return false for authenticate? when there are no valid strategies", async () => {
       env["rack.session"] = {};
-      const app = (e: Env) => {
-        expect((e["warden"] as Proxy).isAuthenticate("invalid")).toBe(false);
+      const app = async (e: Env) => {
+        expect(await (e["warden"] as Proxy).isAuthenticate("invalid")).toBe(false);
       };
       await setupRack(app).call(env);
     });
 
     it("should respond with a 401 when authenticate! cannot find any valid strategies", async () => {
       env["rack.session"] = {};
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticateBang("invalid");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticateBang("invalid");
       };
       const result = await call(setupRack(app), env);
       expect(result[0]).toBe(401);
@@ -786,15 +789,15 @@ describe("Warden::Proxy", () => {
       });
 
       it("should return true when authenticated in the session", async () => {
-        const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isAuthenticated()).toBeTruthy();
+        const app = async (e: Env) => {
+          expect(await (e["warden"] as Proxy).isAuthenticated()).toBeTruthy();
         };
         await setupRack(app).call(env);
       });
 
       it("should yield to a block when the block is passed and authenticated", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isAuthenticated(undefined, () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isAuthenticated(undefined, () => {
             captures.push("in_the_block");
           });
         };
@@ -804,8 +807,8 @@ describe("Warden::Proxy", () => {
 
       it("should authenticate for a user in a different scope", async () => {
         env["rack.session"] = { "warden.user.foo.key": "foo_key" };
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isAuthenticated("foo", () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isAuthenticated("foo", () => {
             captures.push("in_the_foo_block");
           });
         };
@@ -821,8 +824,8 @@ describe("Warden::Proxy", () => {
       });
 
       it("should return false when authenticated in the session", async () => {
-        const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        const app = async (e: Env) => {
+          expect(await (e["warden"] as Proxy).isAuthenticated()).toBeFalsy();
         };
         await setupRack(app).call(env);
       });
@@ -830,21 +833,21 @@ describe("Warden::Proxy", () => {
       it("should return false if scope cannot be retrieved from session", async () => {
         try {
           Manager.serializeFromSession((_k: unknown) => null);
-          const app = (env: Env) => {
+          const app = async (env: Env) => {
             (env["rack.session"] as Env)["warden.user.foo_scope.key"] = "a foo user";
-            (env["warden"] as Proxy).isAuthenticated("foo_scope");
+            await (env["warden"] as Proxy).isAuthenticated("foo_scope");
             return validResponse();
           };
           await setupRack(app).call(env);
-          expect((env["warden"] as Proxy).user("foo_scope")).toBeNull();
+          expect(await (env["warden"] as Proxy).user("foo_scope")).toBeNull();
         } finally {
           Manager.serializeFromSession((k: unknown) => k);
         }
       });
 
       it("should not yield to a block when the block is passed and authenticated", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isAuthenticated(undefined, () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isAuthenticated(undefined, () => {
             captures.push("in_the_block");
           });
         };
@@ -853,8 +856,8 @@ describe("Warden::Proxy", () => {
       });
 
       it("should not yield for a user in a different scope", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isAuthenticated("bar", () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isAuthenticated("bar", () => {
             captures.push("in_the_bar_block");
           });
         };
@@ -874,15 +877,15 @@ describe("Warden::Proxy", () => {
       });
 
       it("should return false when authenticated in the session", async () => {
-        const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isUnauthenticated()).toBeFalsy();
+        const app = async (e: Env) => {
+          expect(await (e["warden"] as Proxy).isUnauthenticated()).toBeFalsy();
         };
         const _result = await setupRack(app).call(env);
       });
 
       it("should not yield to a block when the block is passed and authenticated", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isUnauthenticated(undefined, () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isUnauthenticated(undefined, () => {
             captures.push("in_the_block");
           });
         };
@@ -892,8 +895,8 @@ describe("Warden::Proxy", () => {
 
       it("should not yield to the block for a user in a different scope", async () => {
         env["rack.session"] = { "warden.user.foo.key": "foo_key" };
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isUnauthenticated("foo", () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isUnauthenticated("foo", () => {
             captures.push("in_the_foo_block");
           });
         };
@@ -909,15 +912,15 @@ describe("Warden::Proxy", () => {
       });
 
       it("should return false when unauthenticated in the session", async () => {
-        const app = (e: Env) => {
-          expect((e["warden"] as Proxy).isUnauthenticated()).toBeTruthy();
+        const app = async (e: Env) => {
+          expect(await (e["warden"] as Proxy).isUnauthenticated()).toBeTruthy();
         };
         await setupRack(app).call(env);
       });
 
       it("should yield to a block when the block is passed and authenticated", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isUnauthenticated(undefined, () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isUnauthenticated(undefined, () => {
             captures.push("in_the_block");
           });
         };
@@ -926,8 +929,8 @@ describe("Warden::Proxy", () => {
       });
 
       it("should yield for a user in a different scope", async () => {
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).isUnauthenticated("bar", () => {
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).isUnauthenticated("bar", () => {
             captures.push("in_the_bar_block");
           });
         };
@@ -1001,11 +1004,11 @@ describe("dynamic default_strategies", () => {
   };
 
   it("should allow me to change the default strategies on the fly", async () => {
-    const wrapped = wrapApp(app, (e) => {
+    const wrapped = wrapApp(app, async (e) => {
       expect((e["warden"] as Proxy).defaultStrategies()).toEqual(["password"]);
       expect((e["warden"] as Proxy).config.defaultStrategies()).toEqual(["password"]);
       (e["warden"] as Proxy).defaultStrategies("one");
-      (e["warden"] as Proxy).authenticateBang();
+      await (e["warden"] as Proxy).authenticateBang();
       return new Response("OK").finish();
     });
     await setupRack(wrapped as never).call(env);
@@ -1014,10 +1017,10 @@ describe("dynamic default_strategies", () => {
   });
 
   it("should allow me to append to the default strategies on the fly", async () => {
-    const wrapped = wrapApp(app, (e) => {
+    const wrapped = wrapApp(app, async (e) => {
       (e["warden"] as Proxy).defaultStrategies().push("one");
       expect((e["warden"] as Proxy).defaultStrategies()).toEqual(["password", "one"]);
-      (e["warden"] as Proxy).authenticateBang();
+      await (e["warden"] as Proxy).authenticateBang();
       return new Response("OK").finish();
     });
     await setupRack(wrapped as never).call(env);
@@ -1026,15 +1029,15 @@ describe("dynamic default_strategies", () => {
   });
 
   it("should allow me to set the default strategies on a per scope basis", async () => {
-    const wrapped = wrapApp(app, (e) => {
+    const wrapped = wrapApp(app, async (e) => {
       const w = e["warden"] as Proxy;
       w.defaultStrategies("two", "one", { scope: "foo" });
       w.defaultStrategies("two", { scope: "default" });
       expect(w.defaultStrategies({ scope: "foo" })).toEqual(["two", "one"]);
-      w.authenticate({ scope: "foo" });
+      await w.authenticate({ scope: "foo" });
       expect(captures).toEqual(["two", "one"]);
       captures.length = 0;
-      w.authenticate();
+      await w.authenticate();
       expect(captures).toEqual(["two"]);
     });
     await setupRack(wrapped as never).call(env);
@@ -1052,10 +1055,10 @@ describe("dynamic default_strategies", () => {
           config.failureApp = FAILURE_APP;
         }),
       );
-      b.run(((e: Env) => {
+      b.run((async (e: Env) => {
         const w = e["warden"] as Proxy;
-        w.authenticate();
-        w.authenticate({ scope: "foo" });
+        await w.authenticate();
+        await w.authenticate({ scope: "foo" });
         captures.push("complete");
       }) as never);
     });
@@ -1064,11 +1067,11 @@ describe("dynamic default_strategies", () => {
   });
 
   it("should not change the master configurations strategies when I change them", async () => {
-    const wrapped = wrapApp(app, (e) => {
+    const wrapped = wrapApp(app, async (e) => {
       (e["warden"] as Proxy).defaultStrategies().push("one");
       expect((e["warden"] as Proxy).defaultStrategies()).toEqual(["password", "one"]);
       expect((e["warden"] as Proxy).manager.config.defaultStrategies()).toEqual(["password"]);
-      (e["warden"] as Proxy).authenticateBang();
+      await (e["warden"] as Proxy).authenticateBang();
       return new Response("OK").finish();
     });
     await setupRack(wrapped as never).call(env);
@@ -1114,12 +1117,12 @@ describe("dynamic default_strategies", () => {
             config.failureApp = FAILURE_APP;
           }),
         );
-        b.run(((e: Env) => {
+        b.run((async (e: Env) => {
           const w = e["warden"] as Proxy;
-          w.authenticate();
-          w.authenticate({ scope: "foo" });
-          w.authenticate("one", { scope: "bar" });
-          w.authenticate("one", { scope: "baz", store: true });
+          await w.authenticate();
+          await w.authenticate({ scope: "foo" });
+          await w.authenticate("one", { scope: "bar" });
+          await w.authenticate("one", { scope: "baz", store: true });
           warden.push(w);
           captures.push("complete");
           return new Response("OK").finish();
@@ -1129,10 +1132,10 @@ describe("dynamic default_strategies", () => {
       await rbProcCall(builder.toApp(), env);
       expect(captures).toContain("complete");
       const w = warden[0];
-      expect(w.user()).toBe("User");
-      expect(w.user("foo")).toBe("User");
-      expect(w.user("bar")).toBe("User");
-      expect(w.user("baz")).toBe("User");
+      expect(await w.user()).toBe("User");
+      expect(await w.user("foo")).toBe("User");
+      expect(await w.user("bar")).toBe("User");
+      expect(await w.user("baz")).toBe("User");
       expect(session["warden.user.default.key"]).toBe("User");
       expect(session["warden.user.foo.key"]).toBe("User");
       expect("warden.user.bar.key" in session).toBe(false);

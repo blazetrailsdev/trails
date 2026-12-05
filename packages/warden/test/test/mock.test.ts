@@ -19,6 +19,6 @@ describe("Warden::Test::Mock", () => {
     self.loginAs(user);
 
     expect((await self.warden()).constructor).toBe(Proxy);
-    expect((await self.warden()).user()).toBe(user);
+    expect(await (await self.warden()).user()).toBe(user);
   });
 });
