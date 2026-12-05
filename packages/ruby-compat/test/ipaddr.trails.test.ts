@@ -39,4 +39,82 @@ describe("IPAddr (trails)", () => {
     expect(new IPAddr("0.0.0.1").equals({ toI: () => 1n })).toBe(true);
     expect(() => new IPAddr(Infinity, 2)).toThrow("Infinity");
   });
+
+  it("loopback?", () => {
+    expect(new IPAddr("127.0.0.1").isLoopback()).toBe(true);
+    expect(new IPAddr("127.127.1.1").isLoopback()).toBe(true);
+    expect(new IPAddr("0.0.0.0").isLoopback()).toBe(false);
+    expect(new IPAddr("192.168.2.0").isLoopback()).toBe(false);
+    expect(new IPAddr("255.0.0.0").isLoopback()).toBe(false);
+    expect(new IPAddr("::1").isLoopback()).toBe(true);
+    expect(new IPAddr("::").isLoopback()).toBe(false);
+    expect(new IPAddr("3ffe:505:2::1").isLoopback()).toBe(false);
+  });
+
+  it("private?", () => {
+    const cases: [string, boolean][] = [
+      ["0.0.0.0", false],
+      ["127.0.0.1", false],
+      ["8.8.8.8", false],
+      ["10.0.0.0", true],
+      ["10.255.255.255", true],
+      ["11.255.1.1", false],
+      ["172.15.255.255", false],
+      ["172.16.0.0", true],
+      ["172.31.255.255", true],
+      ["172.32.0.0", false],
+      ["190.168.0.0", false],
+      ["192.168.0.0", true],
+      ["192.168.255.255", true],
+      ["192.169.0.0", false],
+      ["169.254.0.1", false],
+      ["::1", false],
+      ["::", false],
+      ["fb84:8bf7:e905::1", false],
+      ["fc84:8bf7:e905::1", true],
+      ["fd84:8bf7:e905::1", true],
+      ["fe84:8bf7:e905::1", false],
+      ["::ffff:0.0.0.0", false],
+      ["::ffff:127.0.0.1", false],
+      ["::ffff:8.8.8.8", false],
+      ["::ffff:10.0.0.0", true],
+      ["::ffff:10.255.255.255", true],
+      ["::ffff:11.255.1.1", false],
+      ["::ffff:172.15.255.255", false],
+      ["::ffff:172.16.0.0", true],
+      ["::ffff:172.31.255.255", true],
+      ["::ffff:172.32.0.0", false],
+      ["::ffff:190.168.0.0", false],
+      ["::ffff:192.168.0.0", true],
+      ["::ffff:192.168.255.255", true],
+      ["::ffff:192.169.0.0", false],
+      ["::ffff:169.254.0.1", false],
+    ];
+    for (const [addr, expected] of cases) expect(new IPAddr(addr).isPrivate()).toBe(expected);
+  });
+
+  it("link_local?", () => {
+    const cases: [string, boolean][] = [
+      ["0.0.0.0", false],
+      ["127.0.0.1", false],
+      ["10.0.0.0", false],
+      ["172.16.0.0", false],
+      ["192.168.0.0", false],
+      ["169.254.1.1", true],
+      ["169.254.254.255", true],
+      ["::1", false],
+      ["::", false],
+      ["fb84:8bf7:e905::1", false],
+      ["fe80::dead:beef:cafe:1234", true],
+    ];
+    for (const [addr, expected] of cases) expect(new IPAddr(addr).isLinkLocal()).toBe(expected);
+  });
+
+  it("ipv4_mapped? and mask leave the receiver unchanged", () => {
+    expect(new IPAddr("::ffff:192.168.1.2").isIpv4Mapped()).toBe(true);
+    expect(new IPAddr("::192.168.1.2").isIpv4Mapped()).toBe(false);
+    const ip = new IPAddr("192.168.1.5");
+    expect(ip.mask(24).toString()).toBe("192.168.1.0");
+    expect(ip.toString()).toBe("192.168.1.5");
+  });
 });

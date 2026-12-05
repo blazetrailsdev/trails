@@ -4,7 +4,7 @@ import { EOFError } from "../lib/eof-error.js";
 import { Errno } from "../lib/errno.js";
 import { IO } from "../lib/io.js";
 import { IOError } from "../lib/io-error.js";
-import { TCPSocket } from "../lib/socket.js";
+import { Socket, TCPSocket } from "../lib/socket.js";
 
 function fakeSocket() {
   const listeners: Record<string, ((arg?: unknown) => void)[]> = {};
@@ -226,5 +226,29 @@ describe("TCPSocket", () => {
     const io = new TCPSocket(socket);
     expect(io.writeNonblock(42)).toBe(2);
     expect(written[0]).toEqual(new TextEncoder().encode("42"));
+  });
+});
+
+describe("Socket.getaddrinfo AI_NUMERICHOST (trails)", () => {
+  const numeric = (host: string, family = Socket.AF_UNSPEC) =>
+    Socket.getaddrinfo(host, null, family, Socket.SOCK_STREAM, 0, Socket.AI_NUMERICHOST);
+
+  it("parses legacy numeric IPv4 forms as inet_aton does", () => {
+    expect(numeric("127.1")[0][2]).toBe("127.0.0.1");
+    expect(numeric("0x7f.1")[0][2]).toBe("127.0.0.1");
+    expect(numeric("017700000001")[0][2]).toBe("127.0.0.1");
+    expect(numeric("2130706433")[0]).toEqual(["AF_INET", 0, "127.0.0.1", "127.0.0.1", 2, 1, 6]);
+  });
+
+  it("parses IPv6 and keeps a zone", () => {
+    expect(numeric("::ffff:7f00:1")[0][2]).toBe("::ffff:127.0.0.1");
+    expect(numeric("fe80::1%eth0")[0][2]).toBe("fe80::1%eth0");
+  });
+
+  it("raises for a host name, an out-of-range part, or the other family", () => {
+    expect(() => numeric("example.com")).toThrow("getaddrinfo");
+    expect(() => numeric("256.1.1.1")).toThrow("getaddrinfo");
+    expect(() => numeric("127.0.0.1", Socket.AF_INET6)).toThrow("getaddrinfo");
+    expect(() => Socket.getaddrinfo("127.0.0.1")).toThrow("AI_NUMERICHOST");
   });
 });
