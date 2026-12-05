@@ -4,16 +4,16 @@ import { Manager, Proxy, Strategies } from "../lib/index.js";
 import { envWithParams } from "./helpers/request-helper.js";
 
 describe("Warden::Proxy", () => {
-  it("authenticate! throws :warden with its options to an enclosing catch", () => {
+  it("authenticate! throws :warden with its options to an enclosing catch", async () => {
     Strategies.clearBang();
     const env = envWithParams();
     env["rack.session"] = {};
     const proxy = new Proxy(env, new Manager(null, { defaultStrategies: [] }));
     env["warden"] = proxy;
 
-    const thrown = kernelCatch("warden", () => proxy.authenticateBang({ scope: "admin" }));
+    const thrown = await kernelCatch("warden", () => proxy.authenticateBang({ scope: "admin" }));
 
     expect(thrown).toEqual({ scope: "admin" });
-    expect(proxy.isAuthenticated("admin")).toBe(false);
+    expect(await proxy.isAuthenticated("admin")).toBe(false);
   });
 });

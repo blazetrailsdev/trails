@@ -11,11 +11,11 @@ export class NotAuthenticated extends StandardError {}
 export function testModeBang(): boolean {
   if (!rbObjIsKindOf(Warden, WardenHelpers)) {
     extend(Warden, WardenHelpers);
-    Manager.onRequest((proxy: Proxy) => {
+    Manager.onRequest(async (proxy: Proxy) => {
       if (!proxy.isAssetRequest()) {
         let blk;
         while ((blk = Warden._onNextRequest!().shift())) {
-          rbProcCall(blk, proxy);
+          await rbProcCall(blk, proxy);
         }
       }
     });

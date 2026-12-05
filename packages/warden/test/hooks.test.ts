@@ -46,21 +46,21 @@ describe("standard authentication hooks", () => {
         a.env["warden.spec.hook.bar"] = "run bar";
       });
       RAM.afterSetUser((_u: unknown, a: Proxy, _o: Opts) => a.logout());
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).setUser("foo");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).setUser("foo");
         return validResponse();
       };
       const env = envWithParams();
       await setupRack(app).call(env);
-      expect((env["warden"] as Proxy).user()).toBeNull();
+      expect(await (env["warden"] as Proxy).user()).toBeNull();
       expect(env["warden.spec.hook.foo"]).toBe("run foo");
       expect(env["warden.spec.hook.bar"]).toBe("run bar");
     });
 
     it("should not run the event specified with except", async () => {
       RAM.afterSetUser({ except: "setUser" }, (_u: unknown, _a: Proxy, _o: Opts) => fail());
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).setUser("foo");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).setUser("foo");
         return validResponse();
       };
       const env = envWithParams();
@@ -69,8 +69,8 @@ describe("standard authentication hooks", () => {
 
     it("should only run the event specified with only", async () => {
       RAM.afterSetUser({ only: "setUser" }, (_u: unknown, _a: Proxy, _o: Opts) => fail());
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticate("pass");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticate("pass");
         return validResponse();
       };
       const env = envWithParams();
@@ -87,9 +87,9 @@ describe("standard authentication hooks", () => {
       RAM.prependAfterSetUser((_u: unknown, a: Proxy, _o: Opts) =>
         (a.env["warden.spec.order"] as number[]).push(1),
       );
-      const app = (e: Env) => {
+      const app = async (e: Env) => {
         e["warden.spec.order"] = [];
-        (e["warden"] as Proxy).setUser("foo");
+        await (e["warden"] as Proxy).setUser("foo");
         return validResponse();
       };
       const env = envWithParams();
@@ -108,8 +108,8 @@ describe("standard authentication hooks", () => {
         RAM.afterAuthentication((_u: unknown, _a: Proxy, o: Opts) => {
           expect(o.event).toBe("authentication");
         });
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).authenticate("pass");
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).authenticate("pass");
           return validResponse();
         };
         const env = envWithParams();
@@ -120,8 +120,8 @@ describe("standard authentication hooks", () => {
 
       it("should not be invoked on default after_set_user scenario", async () => {
         RAM.afterAuthentication((_u: unknown, _a: Proxy, _o: Opts) => fail());
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).setUser("foo");
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).setUser("foo");
           return validResponse();
         };
         const env = envWithParams();
@@ -138,9 +138,9 @@ describe("standard authentication hooks", () => {
         RAM.prependAfterAuthentication((_u: unknown, a: Proxy, _o: Opts) =>
           (a.env["warden.spec.order"] as number[]).push(1),
         );
-        const app = (e: Env) => {
+        const app = async (e: Env) => {
           e["warden.spec.order"] = [];
-          (e["warden"] as Proxy).authenticate("pass");
+          await (e["warden"] as Proxy).authenticate("pass");
           return validResponse();
         };
         const env = envWithParams();
@@ -151,13 +151,13 @@ describe("standard authentication hooks", () => {
       it("should allow me to log out a user in an after_set_user block", async () => {
         RAM.afterSetUser((_u: unknown, a: Proxy, _o: Opts) => a.logout());
 
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).authenticate("pass");
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).authenticate("pass");
           return validResponse();
         };
         const env = envWithParams();
         await setupRack(app).call(env);
-        expect((env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
+        expect(await (env["warden"] as Proxy).isAuthenticated()).toBeFalsy();
       });
     });
 
@@ -175,15 +175,15 @@ describe("standard authentication hooks", () => {
         const env = envWithParams();
         await setupRack((_e: Env) => validResponse()).call(env);
         (env["rack.session"] as Env)["warden.user.default.key"] = "Foo";
-        expect((env["warden"] as Proxy).user()).toBe("Foo");
+        expect(await (env["warden"] as Proxy).user()).toBe("Foo");
         expect(env["warden.spec.hook.baz"]).toBe("run baz");
         expect(env["warden.spec.hook.paz"]).toBe("run paz");
       });
 
       it("should not be invoked on default after_set_user scenario", async () => {
         RAM.afterFetch((_u: unknown, _a: Proxy, _o: Opts) => fail());
-        const app = (e: Env) => {
-          (e["warden"] as Proxy).setUser("foo");
+        const app = async (e: Env) => {
+          await (e["warden"] as Proxy).setUser("foo");
           return validResponse();
         };
         const env = envWithParams();
@@ -195,7 +195,7 @@ describe("standard authentication hooks", () => {
         const env = envWithParams();
         await setupRack((_e: Env) => validResponse()).call(env);
         (env["rack.session"] as Env)["warden.user.default.key"] = null;
-        expect((env["warden"] as Proxy).user()).toBeNull();
+        expect(await (env["warden"] as Proxy).user()).toBeNull();
       });
 
       it("should run filters in the given order", async () => {
@@ -208,10 +208,10 @@ describe("standard authentication hooks", () => {
         RAM.prependAfterFetch((_u: unknown, a: Proxy, _o: Opts) =>
           (a.env["warden.spec.order"] as number[]).push(1),
         );
-        const app = (e: Env) => {
+        const app = async (e: Env) => {
           e["warden.spec.order"] = [];
           (e["rack.session"] as Env)["warden.user.default.key"] = "Foo";
-          (e["warden"] as Proxy).user();
+          await (e["warden"] as Proxy).user();
           return validResponse();
         };
         const env = envWithParams();
@@ -235,7 +235,7 @@ describe("standard authentication hooks", () => {
       const env = envWithParams();
       await setupRack((_e: Env) => validResponse()).call(env);
       (env["rack.session"] as Env)["warden.user.default.key"] = "Foo";
-      expect((env["warden"] as Proxy).user()).toBe("Foo");
+      expect(await (env["warden"] as Proxy).user()).toBe("Foo");
     });
 
     it("should be called if fetched user is nil", async () => {
@@ -243,7 +243,7 @@ describe("standard authentication hooks", () => {
       RAM.afterFailedFetch((_u: unknown, _a: Proxy, _o: Opts) => (calls += 1));
       const env = envWithParams();
       await setupRack((_e: Env) => validResponse()).call(env);
-      expect((env["warden"] as Proxy).user()).toBeNull();
+      expect(await (env["warden"] as Proxy).user()).toBeNull();
       expect(calls).toBe(1);
     });
   });
@@ -275,8 +275,8 @@ describe("standard authentication hooks", () => {
       RAM.beforeFailure((e: Env, _o: Opts) => {
         e["warden.spec.before_failure.bar"] = "bar";
       });
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticateBang("failz");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticateBang("failz");
         return validResponse();
       };
       const env = envWithParams();
@@ -289,9 +289,9 @@ describe("standard authentication hooks", () => {
       RAM.beforeFailure((e: Env, _o: Opts) => (e["warden.spec.order"] as number[]).push(2));
       RAM.beforeFailure((e: Env, _o: Opts) => (e["warden.spec.order"] as number[]).push(3));
       RAM.prependBeforeFailure((e: Env, _o: Opts) => (e["warden.spec.order"] as number[]).push(1));
-      const app = (e: Env) => {
+      const app = async (e: Env) => {
         e["warden.spec.order"] = [];
-        (e["warden"] as Proxy).authenticateBang("failz");
+        await (e["warden"] as Proxy).authenticateBang("failz");
         return validResponse();
       };
       const env = envWithParams();
@@ -327,13 +327,13 @@ describe("standard authentication hooks", () => {
       RAM.beforeLogout((_u: unknown, a: Proxy, _o: Opts) => {
         a.env["warden.spec.hook.ipsum"] = "run ipsum";
       });
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticate("pass");
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticate("pass");
         return validResponse();
       };
       const env = envWithParams();
       await setupRack(app).call(env);
-      (env["warden"] as Proxy).logout();
+      await (env["warden"] as Proxy).logout();
       expect(env["warden.spec.hook.lorem"]).toBe("run lorem");
       expect(env["warden.spec.hook.ipsum"]).toBe("run ipsum");
     });
@@ -346,9 +346,9 @@ describe("standard authentication hooks", () => {
         (a.env["warden.spec.hook.b"] as string[]).push("scope2"),
       );
 
-      const app = (e: Env) => {
-        (e["warden"] as Proxy).authenticate("pass", { scope: "scope1" });
-        (e["warden"] as Proxy).authenticate("pass", { scope: "scope2" });
+      const app = async (e: Env) => {
+        await (e["warden"] as Proxy).authenticate("pass", { scope: "scope1" });
+        await (e["warden"] as Proxy).authenticate("pass", { scope: "scope2" });
         return validResponse();
       };
       const env = envWithParams();
@@ -356,11 +356,11 @@ describe("standard authentication hooks", () => {
       env["warden.spec.hook.b"] ??= [];
       await setupRack(app).call(env);
 
-      (env["warden"] as Proxy).logout("scope1");
+      await (env["warden"] as Proxy).logout("scope1");
       expect(env["warden.spec.hook.a"]).toEqual(["scope1"]);
       expect(env["warden.spec.hook.b"]).toEqual([]);
 
-      (env["warden"] as Proxy).logout("scope2");
+      await (env["warden"] as Proxy).logout("scope2");
       expect(env["warden.spec.hook.a"]).toEqual(["scope1"]);
       expect(env["warden.spec.hook.b"]).toEqual(["scope2"]);
     });
@@ -375,10 +375,10 @@ describe("standard authentication hooks", () => {
       RAM.prependBeforeLogout((_u: unknown, a: Proxy, _o: Opts) =>
         (a.env["warden.spec.order"] as number[]).push(1),
       );
-      const app = (e: Env) => {
+      const app = async (e: Env) => {
         e["warden.spec.order"] = [];
-        (e["warden"] as Proxy).authenticate("pass");
-        (e["warden"] as Proxy).logout();
+        await (e["warden"] as Proxy).authenticate("pass");
+        await (e["warden"] as Proxy).logout();
         return validResponse();
       };
       const env = envWithParams();

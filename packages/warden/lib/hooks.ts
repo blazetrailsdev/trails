@@ -39,7 +39,7 @@ export interface HooksHost {
 }
 
 export const Hooks = {
-  _runCallbacks(this: HooksHost, kind: Kind, ...args: unknown[]): void {
+  async _runCallbacks(this: HooksHost, kind: Kind, ...args: unknown[]): Promise<void> {
     const options = args.at(-1) as Options;
 
     let callbacks: Filter[];
@@ -65,7 +65,7 @@ export const Hooks = {
         Array.isArray(value) ? !value.includes(options[key]) : value !== options[key],
       );
 
-      if (!invalid) (callback as (...a: unknown[]) => unknown)(...args);
+      if (!invalid) await (callback as (...a: unknown[]) => unknown)(...args);
     }
   },
 
