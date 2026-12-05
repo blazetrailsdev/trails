@@ -25,6 +25,7 @@ function strEnsureBytePos(b: number[], pos: number): void {
  * `String#bytesize` (`rb_str_bytesize`, `vendor/ruby/v3.3.11/string.c:2225`): a JS
  * string's UTF-8 length, or a binary String's (`Uint8Array`) byte count.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrBytesize(str: string | Uint8Array): number {
@@ -35,6 +36,7 @@ export function rbStrBytesize(str: string | Uint8Array): number {
  * `String#getbyte` (`vendor/ruby/v3.3.11/string.c:6141` `rb_str_getbyte`). A
  * `Uint8Array`, the binary String seat, is read as its own bytes.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrGetbyte(str: string | Uint8Array, index: unknown): number | null {
@@ -49,6 +51,7 @@ export function rbStrGetbyte(str: string | Uint8Array, index: unknown): number |
  * `String#setbyte` (`vendor/ruby/v3.3.11/string.c:6166` `rb_str_setbyte`). A
  * `Uint8Array`, the binary String seat, is written in place.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrSetbyte(
@@ -89,6 +92,7 @@ function strByteSubstr<T>(
 /**
  * `String#byteslice` (`vendor/ruby/v3.3.11/string.c:6330` `rb_str_byteslice`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrByteslice(str: string, ...args: unknown[]): string | null {
@@ -102,6 +106,7 @@ export function rbStrByteslice(str: string, ...args: unknown[]): string | null {
  * carries the receiver's encoding, as `str_byte_substr`'s `str_enc_copy_direct`
  * (`vendor/ruby/v3.3.11/string.c:6239`) copies it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#byteslice`
  * (`vendor/ruby/v3.3.11/string.c:6330`).
  */
@@ -155,6 +160,7 @@ function rangeOrRaise(range: unknown, len: number): [number, number] {
 /**
  * `String#bytesplice` (`vendor/ruby/v3.3.11/string.c:6385` `rb_str_bytesplice`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrBytesplice(self: StringReceiver, ...argv: unknown[]): string {
@@ -230,6 +236,7 @@ function regexpByteSearch(re: RegExp, str: string, pos: number, reverse: boolean
 /**
  * `String#byteindex` (`vendor/ruby/v3.3.11/string.c:4135` `rb_str_byteindex_m`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrByteindexM(str: string, ...args: unknown[]): number | null {
@@ -252,6 +259,7 @@ export function rbStrByteindexM(str: string, ...args: unknown[]): number | null 
 /**
  * `String#byterindex` (`vendor/ruby/v3.3.11/string.c:4456` `rb_str_byterindex_m`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrByterindexM(str: string, ...args: unknown[]): number | null {
@@ -276,6 +284,7 @@ export function rbStrByterindexM(str: string, ...args: unknown[]): number | null
  * `String#sum` (`vendor/ruby/v3.3.11/string.c:10371` `rb_str_sum`): the byte sum modulo
  * `2**bits`, unmasked for a `bits` of 0 or less.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrSum(str: string, ...args: unknown[]): number | bigint {

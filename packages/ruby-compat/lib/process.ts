@@ -35,6 +35,7 @@ type ExecargOpthash = {
  * `unsetenv_others: true` (`process.c:2195-2200`) starts the env empty rather
  * than from `ENV`, as `rb_execarg_parent_start1` does (`process.c:2887-2892`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_execarg_new`
  * (`vendor/ruby/v3.3.11/process.c:2767`).
  */
@@ -483,6 +484,7 @@ const lastStatuses = new WeakMap<Thread, Status>();
 /**
  * `rb_last_status_set` (`vendor/ruby/v3.3.11/process.c:681-685`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_last_status_set`
  * (`vendor/ruby/v3.3.11/process.c:681`).
  */

@@ -53,6 +53,18 @@
     "maxArgs": 1,
     "kinds": ["array", "string", "object"]
   },
+  "isFinite": {
+    "member": "isFinite",
+    "native": "Number.isFinite(x)",
+    "maxArgs": 1,
+    "kinds": ["number"]
+  },
+  "isNan": {
+    "member": "isNan",
+    "native": "Number.isNaN(x)",
+    "maxArgs": 1,
+    "kinds": ["number"]
+  },
   "rbEqual": {
     "member": "rbEqual",
     "native": "a === b",
@@ -76,6 +88,13 @@
     "native": "a + b",
     "maxArgs": 2,
     "kinds": ["string", "number"]
+  },
+  "rbStrInclude": {
+    "member": "isInclude",
+    "native": "s.includes(t)",
+    "maxArgs": 2,
+    "kinds": ["string"],
+    "argumentsDispatch": true
   },
   "rtest": {
     "member": "rtest",

@@ -159,7 +159,10 @@ const registry = new Map<string, ChildProcessAdapter>();
 let currentAdapterName: string | null = null;
 let resolved: ChildProcessAdapter | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function registerChildProcessAdapter(name: string, adapter: ChildProcessAdapter): void {
   registry.set(name, adapter);
   if (name === currentAdapterName) resolved = null;
@@ -564,12 +567,18 @@ function resolve(): ChildProcessAdapter {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function getChildProcess(): ChildProcessAdapter {
   return resolve();
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export async function getChildProcessAsync(): Promise<ChildProcessAdapter> {
   return resolve();
 }

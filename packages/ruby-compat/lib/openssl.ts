@@ -323,6 +323,7 @@ export class Session {
 /**
  * `OpenSSL::SSL.verify_certificate_identity` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:275-306`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function verifyCertificateIdentity(cert: Certificate, hostname: string): boolean {
@@ -362,6 +363,7 @@ export function verifyCertificateIdentity(cert: Certificate, hostname: string): 
 /**
  * `OpenSSL::SSL.verify_hostname` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:308-338`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function verifyHostname(hostname: string, san: string): boolean {
@@ -384,6 +386,7 @@ export function verifyHostname(hostname: string, san: string): boolean {
 /**
  * `OpenSSL::SSL.verify_wildcard` (`vendor/ruby/v3.3.11/ext/openssl/lib/openssl/ssl.rb:341-357`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function verifyWildcard(domainComponent: string, sanComponent: string): boolean {
@@ -806,6 +809,7 @@ export class HMACError extends StandardError {}
  * `OpenSSL.fixed_length_secure_compare`
  * (`vendor/ruby/v3.3.11/ext/openssl/ossl.c:568-584`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function fixedLengthSecureCompare(
@@ -1392,6 +1396,7 @@ function _modPow(base: bigint, exp: bigint, mod: bigint): bigint {
  * `ossl_pkey_new_from_data`, Ruby's `OpenSSL::PKey.read`
  * (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:230`), for RSA and EC keys.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function pkeyRead<K extends RSA | EC = RSA | EC>(data: string | Uint8Array): K {

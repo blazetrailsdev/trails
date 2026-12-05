@@ -122,6 +122,7 @@ Object.defineProperty(Exception.prototype, "message", {
  * defined has it settled as `nil`. JS has no `$!`, so the exception being
  * rescued is passed as `errinfo`; a defined cause is an own `cause` property.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function excSetupMessage<T>(mesg: T, errinfo: unknown): T {

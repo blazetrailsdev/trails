@@ -6,6 +6,7 @@
  * because a Temporal value's own `equals` coerces its argument instead.
  *
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function temporalTag(value: unknown): string | null {
@@ -21,6 +22,7 @@ export function temporalTag(value: unknown): string | null {
  * comparison Ruby makes.
  *
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function widenPlainDate(value: unknown): unknown {

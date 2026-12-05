@@ -397,6 +397,7 @@ constSet(URI, "BadURIError", BadURIError);
 /**
  * Mirrors: Ruby's `Kernel#URI`, `vendor/ruby/v3.3.11/lib/uri/common.rb:844`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function kernelURI(uri: unknown): Generic {

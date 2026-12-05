@@ -222,6 +222,7 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
  * generator: a non-nil, non-zero `max` draws an Integer through `rand_int`, and
  * every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function kernelRand(max?: number | bigint | null): number | bigint {
@@ -240,6 +241,7 @@ export function kernelRand(max?: number | bigint | null): number | bigint {
  * `vendor/ruby/v3.3.11/random.c:970` `rb_f_srand`: reseeds the default
  * generator and answers the previous seed.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function kernelSrand(number?: number | bigint): bigint {

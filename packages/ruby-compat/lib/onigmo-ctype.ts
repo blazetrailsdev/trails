@@ -756,6 +756,7 @@ export const SWAPCASE_SPECIALS: ReadonlyMap<number, readonly number[]> = new Map
  * `onig_is_in_code_range` (`vendor/ruby/v3.3.11/regcomp.c:6120`): a binary search
  * of a ctype's [first, last] pairs.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function onigIsInCodeRange(data: readonly number[], code: number): boolean {

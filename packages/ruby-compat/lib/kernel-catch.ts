@@ -74,6 +74,7 @@ class VmThrowData {
  * flight is not an exception, so no `rescue` clause sees it. A JS `catch`
  * does, and asks this before treating what it caught as one.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function throwDataP(err: unknown): boolean {
@@ -98,6 +99,7 @@ let _syncTag: RbVmTag | undefined;
  * `Kernel#throw` (`vendor/ruby/v3.3.11/vm_eval.c:2244-2251` `rb_f_throw`):
  * `rb_scan_args(argc, argv, "11", &tag, &value)`, then `rb_throw_obj`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#throw`, which Rails calls
  * without defining.
  */
@@ -132,6 +134,7 @@ function rbThrowObj(tag: unknown, value: unknown): never {
 /**
  * `Kernel#catch` (`vendor/ruby/v3.3.11/vm_eval.c:2342` `rb_f_catch`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function kernelCatch<T>(block: (tag: object) => T): T | unknown;
@@ -203,6 +206,7 @@ function rbCatchObj(tag: unknown, func: (tag: unknown) => unknown): unknown {
  * return a thenable: its tag is popped when it returns, so a `throw` after
  * an `await` inside it finds no tag and raises `UncaughtThrowError`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  * @perf 4.6% — PERMANENT
  */
@@ -229,6 +233,7 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
  * `AsyncContext#run` instead of one each. Concurrent blocks each need their
  * own frame.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
  */
@@ -262,6 +267,7 @@ export function kernelCatchFrame<T>(block: () => T): T {
  * tag's block: the walk from it reaches the frame's tag, so a sibling running
  * concurrently in the same frame would see it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
  */

@@ -123,6 +123,7 @@ function _mul(c: Curve, k: bigint, P: Affine): Affine {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
  */
 export function _toInt(bytes: Uint8Array): bigint {
@@ -131,6 +132,7 @@ export function _toInt(bytes: Uint8Array): bigint {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1427
  */
 export function _fixed(n: bigint, len: number): Uint8Array {
@@ -183,6 +185,7 @@ function _ecdh(curve: string): EcdhAdapter {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
  */
 export function _pem(label: string, der: Uint8Array): string {
@@ -193,6 +196,7 @@ export function _pem(label: string, der: Uint8Array): string {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
  */
 export function _unpem(text: string): { label: string; der: Uint8Array } | null {
@@ -606,6 +610,7 @@ export class EC {
 /**
  * `ossl_pkey_new_from_data`, Ruby's `OpenSSL::PKey.read` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:230`), for EC keys.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function pkeyRead(data: string | Uint8Array): EC {

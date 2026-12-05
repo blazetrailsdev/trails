@@ -119,6 +119,7 @@ type ModuleHooks = {
  * Setting a name an autoload holds deletes the autoload, as
  * `const_tbl_update` does (vendor/ruby/v3.3.11/variable.c:3710-3724).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
 export function constSet<T>(
@@ -183,6 +184,7 @@ export function constSet<T>(
  * later segment read from the namespace before it alone, and the first also
  * from the top-level table `TopLevel`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function constDefined(
@@ -1060,6 +1062,7 @@ function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown):
  * Mirrors: Ruby's Module#include? — vendor/ruby/v3.3.11/class.c:1538
  * `rb_mod_include_p`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby spells this `<`, an operator TypeScript
  * cannot define; the predicate carries the same question at a callable name.
  */
@@ -1082,6 +1085,7 @@ export function isModuleIncluded(
  * Mirrors: Ruby's Module#included_modules — vendor/ruby/v3.3.11/class.c:1508
  * `rb_mod_included_modules`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
 export function includedModules(mod: { prototype: object }): unknown[] {
@@ -1098,7 +1102,10 @@ export function includedModules(mod: { prototype: object }): unknown[] {
   return result;
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function includeForSubclasses(klass: { prototype: object }, mod: object): void {
   const visit = (m: object): void => {
     trackIncludedModule(klass.prototype, m, includedForSubclassesKey);
@@ -1121,6 +1128,7 @@ export function includeForSubclasses(klass: { prototype: object }, mod: object):
  * Mirrors: Ruby's Module#ancestors — vendor/ruby/v3.3.11/class.c:1570
  * `rb_mod_ancestors`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
 export function rbModAncestors(mod: { prototype: object } | ModuleObject): object[] {
@@ -1175,6 +1183,7 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * is a colon-spelled string, whose class `rbObjClass` answers as `String`, so
  * `Symbol === obj` and `String === obj` are answered by the spelling.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
@@ -1240,6 +1249,7 @@ function singletonSearchAncestor(obj: unknown, c: object): boolean {
  * arm reads `RCLASS_SUPERCLASS_DEPTH`, a cache no JS class carries, so both
  * arms search the ancestry.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbClassInheritedP(mod: unknown, arg: unknown): boolean | null {
@@ -1263,6 +1273,7 @@ CLASS_METHOD_TABLE["<"] = (mod: unknown, arg: unknown): boolean | null =>
 /**
  * `rb_mod_ge` (`vendor/ruby/v3.3.11/object.c:1862`), `Module#>=`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbModGe(mod: unknown, arg: unknown): boolean | null {
@@ -1276,6 +1287,7 @@ export function rbModGe(mod: unknown, arg: unknown): boolean | null {
 /**
  * `rb_mod_gt` (`vendor/ruby/v3.3.11/object.c:1885`), `Module#>`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbModGt(mod: unknown, arg: unknown): boolean | null {
@@ -1330,6 +1342,7 @@ function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
  * An `Object.prototype` member raises `NameError`: no Ruby class defines it,
  * the line {@link rbModMethodDefined} draws for `Module#method_defined?`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbModInstanceMethod(mod: { prototype: object }, mid: string): UnboundMethod {
@@ -1400,6 +1413,7 @@ function _writerHalf(link: object, mid: string): PropertyDescriptor | undefined 
  * object is owned by the module it came from, and a class's own static by the
  * class, which stands for its singleton class.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function methodOwner(start: object, mid: string): object | null {
@@ -1475,6 +1489,7 @@ export interface ModuleVisibility {
  * Mirrors: Ruby's Module.new body — vendor/ruby/v3.3.11/object.c:1950
  * `rb_mod_initialize`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby declares member visibility with
  * statement-position `private` / `protected` inside the module body; a TS
  * object literal has no statement position, so the sections must be named
@@ -1523,6 +1538,7 @@ function assertSectionsDisjoint(sections: ModuleVisibility): void {
  * `rb_class_public_instance_methods` — the module's public instance methods,
  * own-only when `includeSuper` is false.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  *
  * Known limitation: TypeScript's `private` / `protected` are erased at runtime,
@@ -1616,6 +1632,7 @@ function featureHook(mod: unknown, name: string): ((base: unknown) => void) | un
  * Mirrors: Ruby's Module#include — vendor/ruby/v3.3.11/eval.c:1139 `rb_mod_include`,
  * backed by vendor/ruby/v3.3.11/class.c:1179 `rb_include_module`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  */
@@ -1717,6 +1734,7 @@ function _includeIntoIncluders(mod: object, other: object): void {
  * (vendor/ruby/v3.3.11/class.c:1253) walks the included module's ancestry and
  * skips one `klass` already has, so the module's own methods outrank them.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
 export function rbModAppendFeatures(
@@ -1940,7 +1958,10 @@ export const shadowsIncluded = Symbol.for("@blazetrails/ruby-compat:shadowsInclu
 
 const displaced = new WeakMap<object, Map<string | symbol, object[]>>();
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function displacedIncludedMembers(klass: AnyClass): Map<string | symbol, object[]> {
   return new Map([...(displaced.get(klass.prototype) ?? [])].map(([k, v]) => [k, [...v]]));
 }
@@ -1996,6 +2017,7 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * from it.
  *
  * @inventedArm skip — PERMANENT
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unknown[]): unknown {
@@ -2174,6 +2196,7 @@ type ExtendedAll<M> = (M extends object ? (host: Extended<M>) => void : never) e
  * class ports `initialize_clone` / `initialize_dup` / `initialize_copy` at
  * their Rails names and never open-codes the copy.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  */
@@ -2218,6 +2241,7 @@ export function rbObjClone<T>(obj: T): T {
  * dispatched on the copy. The frozen state is not carried either. A primitive
  * and an array are handled as in {@link rbObjClone}.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  * @perf 3.1x — PERMANENT
@@ -2272,6 +2296,7 @@ const allocFuncs = new WeakMap<object, (klass: never) => object>();
  * for `klass` and its subclasses (`rb_get_alloc_func`, `:1286`), declared when
  * instances hold state `Object.create` cannot make (`#private` fields, a Proxy).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbDefineAllocFunc<K extends abstract new (...args: never) => object>(
@@ -2284,6 +2309,7 @@ export function rbDefineAllocFunc<K extends abstract new (...args: never) => obj
 /**
  * `rb_get_alloc_func` (`vendor/ruby/v3.3.11/vm_method.c:1286`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | undefined {
@@ -2314,6 +2340,7 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * non-enumerable and is not, so a class never declares `new` as a static field.
  *
  * @inventedArm if — PERMANENT
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbClassNewInstance<T>(klass: { prototype: T }, ...args: unknown[]): T {
@@ -2499,6 +2526,7 @@ function initCopyHook(
  * Mirrors: Ruby's Module#prepend — vendor/ruby/v3.3.11/eval.c:1196 `rb_mod_prepend`,
  * backed by vendor/ruby/v3.3.11/class.c:1430 `rb_prepend_module`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  */
@@ -2534,6 +2562,7 @@ export function prepend(
  * module's non-enumerable members are its singleton methods, which `extend`
  * installs, so only its enumerable members are prepended.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
 export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyClass | Module): void {
@@ -2590,6 +2619,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
  * ancestors come with it: a plain-object module's prototype chain is walked,
  * nearest first, as `include()` walks it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  *

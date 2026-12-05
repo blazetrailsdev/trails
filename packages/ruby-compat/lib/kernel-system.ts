@@ -23,6 +23,7 @@ import { RuntimeError } from "./runtime-error.js";
  * A host whose process adapter has no `signo` spawns no child, so it never
  * reaches the signal arm.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#system`
  * (`vendor/ruby/v3.3.11/process.c:4841`).
  */
@@ -94,6 +95,7 @@ function rbSyserrFailStr(e: unknown, mesg: string): never {
  * fd 2 (`pipe_open`, `vendor/ruby/v3.3.11/io.c:7513`), so its stderr reaches
  * the current `$stderr`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export async function rbFBackquote(str: string): Promise<string> {

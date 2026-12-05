@@ -22,6 +22,7 @@ export type PathLike = { toPath(): string };
  * (`rb_get_path_check_to_string`, `file.c:212-224`). A path holding a NUL raises
  * `ArgumentError` (`rb_get_path_check_convert`, `vendor/ruby/v3.3.11/file.c:232-234`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/file.c:246`
  */
 export function rbGetPath(obj: unknown): string {

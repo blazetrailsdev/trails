@@ -9,7 +9,10 @@ const registry = new Map<string, OsAdapter>();
 let currentAdapterName: string | null = null;
 let resolved: OsAdapter | null = null;
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function registerOsAdapter(name: string, adapter: OsAdapter): void {
   registry.set(name, adapter);
   if (name === currentAdapterName) resolved = null;
@@ -96,12 +99,18 @@ function resolve(): OsAdapter {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export function getOs(): OsAdapter {
   return resolve();
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
 export async function getOsAsync(): Promise<OsAdapter> {
   return resolve();
 }

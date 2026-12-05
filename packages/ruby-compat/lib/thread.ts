@@ -19,6 +19,7 @@ class IterBreak {
  * in a block: the walk the block was yielded from stops, and the method that
  * yielded answers `val`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbIterBreakValue(val: unknown): never {
@@ -510,6 +511,7 @@ export class Thread<R = unknown> {
  * deadline sleeps again for the rest, as `sleep_hrtime`'s `hrtime_update_expire`
  * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbFSleep(duration: number | null = null): Promise<number> {

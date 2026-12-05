@@ -6,6 +6,7 @@ import { ArgumentError } from "./argument-error.js";
  * empty, the hash itself otherwise. Spread it into the call,
  * `base.addIndex(name, columnName, ...keywordSplat(options))`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `ignore_keyword_hash_p` (`vendor/ruby/v3.3.11/vm_args.c:435`).
  */
 export function keywordSplat<T extends object>(keywordHash: T): [] | [T] {
@@ -20,6 +21,7 @@ export function keywordSplat<T extends object>(keywordHash: T): [] | [T] {
  * `hash`'s, except an `undefined`-valued one, which is an absent keyword and
  * which a JS spread would store.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `core_hash_merge_kwd` (`vendor/ruby/v3.3.11/vm.c:3696`).
  */
 export function coreHashMergeKwd<H extends object, K extends object>(hash: H, kw: K): H & K {
@@ -37,6 +39,7 @@ export function coreHashMergeKwd<H extends object, K extends object>(hash: H, kw
  * absent keyword. The `required` / `optional` counts, the `values` out-array
  * and the found-keyword return value are not ported.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_get_kwargs` (`vendor/ruby/v3.3.11/class.c:2413`).
  */
 export function rbGetKwargs(keywordHash: object, table: readonly string[]): void {
@@ -55,6 +58,7 @@ export function rbGetKwargs(keywordHash: object, table: readonly string[]): void
  * keywords (`rb_scan_args_keyword_p`, `scan_args.h:253`), and everything else
  * is the splat.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `rb_scan_args_set` (`vendor/ruby/v3.3.11/include/ruby/internal/scan_args.h:400`).
  */
 export function rbScanArgs<K extends object = Record<string, unknown>>(

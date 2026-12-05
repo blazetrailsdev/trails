@@ -24,6 +24,7 @@ const WARNING_CATEGORIES: Record<string, boolean> = {
  * the caller (`error.c:563-586`), or with a bare `warning: ` where there is no such frame, and
  * raises `ArgumentError` for a negative level (`error.c:565-567`).
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#warn`, which Rails calls without
  * defining.
  */
@@ -58,6 +59,7 @@ export function warn(
  * `rb_warning_category_from_name` (`vendor/ruby/v3.3.11/error.c:168-178`): the
  * category a Symbol names, raising with the Symbol's name for an unknown one.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbWarningCategoryFromName(category: string): string {
@@ -74,6 +76,7 @@ export function rbWarningCategoryFromName(category: string): string {
  * `Warning.[]` (`vendor/ruby/v3.3.11/error.c:226-230` `rb_warning_s_aref`): whether
  * `category` is enabled.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbWarningSAref(category: string): boolean {
@@ -84,6 +87,7 @@ export function rbWarningSAref(category: string): boolean {
  * `Warning.[]=` (`vendor/ruby/v3.3.11/error.c:241-251` `rb_warning_s_aset`): enables
  * `category` for a truthy `flag`, disables it otherwise, and answers `flag`.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbWarningSAset<T>(category: string, flag: T): T {
