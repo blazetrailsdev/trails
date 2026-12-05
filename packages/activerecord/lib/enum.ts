@@ -127,7 +127,6 @@ function enumMethodNamesFor(valueMethodName: string): {
   };
 }
 
-/** @noRailsEquivalent PERMANENT */
 export class EnumMethods {
   declare private _klass: typeof import("./base.js").Base;
 

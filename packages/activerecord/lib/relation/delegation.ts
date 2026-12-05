@@ -85,7 +85,6 @@ export class DelegateCache {
     }
   }
 
-  /** @missingRailsCall generateMethod — PERMANENT */
   static generateRelationMethod(this: typeof Base, _method: string): void {
     this.generatedRelationMethods();
   }
@@ -115,10 +114,10 @@ export class DelegateCache {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 export class GeneratedRelationMethods {
   static MUTEX = new Mutex();
 
+  /** @noRailsEquivalent PERMANENT */
   constructor() {
     markModuleObject(this);
   }
