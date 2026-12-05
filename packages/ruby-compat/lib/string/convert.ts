@@ -7,7 +7,8 @@ import { checkArity, num2long } from "./support.js";
 const ISSPACE = /[\t\n\v\f\r ]/;
 
 function digitValue(c: string): number {
-  const code = c.toLowerCase().charCodeAt(0);
+  let code = c.charCodeAt(0);
+  if (code >= 0x41 && code <= 0x5a) code += 0x20;
   if (code >= 0x30 && code <= 0x39) return code - 0x30;
   if (code >= 0x61 && code <= 0x7a) return code - 0x61 + 10;
   return 99;

@@ -1,3 +1,4 @@
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { slice } from "@blazetrails/ruby-compat/hash";
 import { STDERR as $stderr } from "@blazetrails/ruby-compat/io";
@@ -10,7 +11,7 @@ import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { TimeoutError, Error } from "./mini-magick.js";
 import { MiniMagick } from "./mini-magick.js";
 
-type ShellResult = [stdout: string | Uint8Array, stderr: string, status: number | null];
+type ShellResult = [stdout: Uint8Array, stderr: string, status: number | null];
 
 export class Shell {
   async run(
@@ -65,10 +66,15 @@ export class Shell {
         }),
       );
 
-      return [stdout, stderr, status?.exitstatus() ?? null];
+      return [
+        /** @inventedArm b — PERMANENT */
+        b(stdout),
+        stderr,
+        status?.exitstatus() ?? null,
+      ];
     } catch (error) {
       if (error instanceof Errno.ENOENT || error instanceof IOError) {
-        return ["", `executable not found: "${command[0]}"`, 127];
+        return [new Uint8Array(), `executable not found: "${command[0]}"`, 127];
       }
       throw error;
     }

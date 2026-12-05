@@ -34,3 +34,10 @@ describe("prototype-chain method_missing", () => {
     expect(Object.getPrototypeOf(sub)).toBe(Sub.prototype);
   });
 });
+
+describe("Image#get_pixels", () => {
+  it("answers a channel at or above 0x80 whose bytes are valid UTF-8", async () => {
+    const image = await Image.getImageFromPixels([[[195, 169, 65]]], [1, 1], "rgb", 8, "png");
+    expect(await image.getPixels()).toEqual([[[195, 169, 65]]]);
+  });
+});
