@@ -160,7 +160,12 @@ function buildPreamble(
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
-    ...(withBlock ? [`import { block as ${BLOCK_MARK} } from "@blazetrails/ruby-compat";`] : []),
+    ...(withBlock
+      ? [
+          'import { block as __blockMark } from "@blazetrails/ruby-compat";',
+          `const ${BLOCK_MARK} = __blockMark as <F extends (...args: any[]) => unknown>(fn: F) => F;`,
+        ]
+      : []),
     ...(withTopLevel
       ? [
           'import { TopLevel } from "@blazetrails/actionview";',

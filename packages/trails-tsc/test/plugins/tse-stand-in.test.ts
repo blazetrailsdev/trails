@@ -34,9 +34,9 @@ function standIn(source: string): StandIn {
       'import { hashAref as __hashAref, keys as __keys } from "@blazetrails/ruby-compat";',
       "",
     )
-    .replace('import { block as _tseBlock } from "@blazetrails/ruby-compat";', "")
+    .replace('import { block as __blockMark } from "@blazetrails/ruby-compat";', "")
     .replace("export default async function render(", "return async function render(");
-  return new Function("TopLevel", "__hashAref", "__keys", "_tseBlock", body)(
+  return new Function("TopLevel", "__hashAref", "__keys", "__blockMark", body)(
     TopLevel,
     hashAref,
     keys,

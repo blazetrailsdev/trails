@@ -70,7 +70,6 @@ export class Trailtie {
     return ABSTRACT_RAILTIES.includes(this.name);
   }
 
-  /** @inventedArm ?? — PERMANENT */
   static railtieName(name?: string): string {
     if (name !== undefined) writeOwnState(this, "_railtieName", name);
     let existing = readOwnState<string>(this, "_railtieName");
