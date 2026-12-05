@@ -7,6 +7,8 @@ import * as path from "path";
 import {
   loadParityConfig,
   type ArityOverrideGroup,
+  type ParityConfig,
+  type ParityConventions,
   type RubyOnlyClass,
   type ScopedSkipGroup,
   type SkipGroup,
@@ -131,14 +133,15 @@ export const TS_CLASS_RENAMES: Readonly<Record<string, string>> =
  * containing a metacharacter cannot corrupt the pattern.
  */
 /** Longest key first (`erb` must beat `rb`), each escaped. */
-function tokenRenameAlternation(): string {
-  return Object.keys(TOKEN_RENAMES)
+function tokenRenameAlternation(tokenRenames: Readonly<Record<string, string>>): string {
+  const keys = Object.keys(tokenRenames);
+  // An empty table must match nothing; an empty alternation matches everywhere.
+  if (keys.length === 0) return "(?!)";
+  return keys
     .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
     .map((tok) => tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
 }
-
-const TOKEN_RENAME_PATTERN = new RegExp(`(^|_)(${tokenRenameAlternation()})(?=_|$|[A-Z])`, "g");
 
 /**
  * The same table over file paths, which by this point are kebab-cased — so the
@@ -147,10 +150,12 @@ const TOKEN_RENAME_PATTERN = new RegExp(`(^|_)(${tokenRenameAlternation()})(?=_|
  * `TOKEN_RENAMES` used to reach method names and silently not file paths,
  * which is exactly how the `rb` entry sat dead between #6017 and #6043.
  */
-const FILE_TOKEN_RENAME_PATTERN = new RegExp(
-  `\\b(${tokenRenameAlternation()})\\b(?!-(?:dom-testing|html-sanitizer|api))`,
-  "g",
-);
+function fileTokenRenamePattern(tokenRenames: Readonly<Record<string, string>>): RegExp {
+  return new RegExp(
+    `\\b(${tokenRenameAlternation(tokenRenames)})\\b(?!-(?:dom-testing|html-sanitizer|api))`,
+    "g",
+  );
+}
 
 /**
  * Multi-word renames, for a word that is only renamed in these phrases. trails
@@ -162,26 +167,28 @@ const FILE_TOKEN_RENAME_PATTERN = new RegExp(
 export const PHRASE_RENAMES: Readonly<Record<string, string>> =
   parityConfig.conventions.phraseRenames;
 
-const PHRASE_RENAME_PATTERN = new RegExp(
-  `(^|_)(${Object.keys(PHRASE_RENAMES).join("|")})(?=_|$)`,
-  "g",
-);
-
-export function applyTokenRenames(snake: string): string {
+export function applyTokenRenames(snake: string, conventions: Conventions = TRAILS): string {
+  const { phraseRenames, tokenRenames } = conventions.tables;
   return snake
-    .replace(PHRASE_RENAME_PATTERN, (_m, pre, phrase: string) => pre + PHRASE_RENAMES[phrase])
-    .replace(TOKEN_RENAME_PATTERN, (_m, pre, tok: string) => pre + TOKEN_RENAMES[tok]);
+    .replace(
+      conventions.phraseRenamePattern,
+      (_m, pre, phrase: string) => pre + phraseRenames[phrase],
+    )
+    .replace(conventions.tokenRenamePattern, (_m, pre, tok: string) => pre + tokenRenames[tok]);
 }
 
-function applyFileTokenRenames(segment: string): string {
-  return segment.replace(FILE_TOKEN_RENAME_PATTERN, (_m, tok: string) => TOKEN_RENAMES[tok]);
+function applyFileTokenRenames(segment: string, conventions: Conventions): string {
+  return segment.replace(
+    conventions.fileTokenRenamePattern,
+    (_m, tok: string) => conventions.tables.tokenRenames[tok],
+  );
 }
 
-export function snakeToCamel(name: string): string {
+export function snakeToCamel(name: string, conventions: Conventions = TRAILS): string {
   // Preserve leading underscores (e.g., _load_from → _loadFrom)
   const match = name.match(/^(_+)/);
   const prefix = match ? match[1] : "";
-  const rest = applyTokenRenames(name.slice(prefix.length));
+  const rest = applyTokenRenames(name.slice(prefix.length), conventions);
   // Match runs of `_` followed by any letter or digit so Ruby names with
   // capitalized segments (e.g. `visit_Arel_Nodes_SelectStatement`) OR
   // doubled underscores (Ruby's private-alias-target convention, e.g.
@@ -203,23 +210,32 @@ export const PATH_SEGMENT_ALIASES: Readonly<Record<string, string>> =
   parityConfig.conventions.pathSegmentAliases;
 
 /** The explicit TS mapping for `rubyFile` in `pkg`, or undefined when unmapped. */
-export function rubyFileTsOverride(rubyFile: string, pkg?: string): string | undefined {
+export function rubyFileTsOverride(
+  rubyFile: string,
+  pkg?: string,
+  conventions: Conventions = TRAILS,
+): string | undefined {
   if (pkg === undefined) return undefined;
   const key = `${pkg}:${rubyFile}`;
-  return Object.hasOwn(RUBY_FILE_TS_OVERRIDES, key) ? RUBY_FILE_TS_OVERRIDES[key] : undefined;
+  const overrides = conventions.rubyFileTsOverrides;
+  return Object.hasOwn(overrides, key) ? overrides[key] : undefined;
 }
 
 /** Every Ruby file `pkg` maps explicitly, in table order. */
-export function overriddenRubyFiles(pkg: string): string[] {
+export function overriddenRubyFiles(pkg: string, conventions: Conventions = TRAILS): string[] {
   const prefix = `${pkg}:`;
-  return Object.keys(RUBY_FILE_TS_OVERRIDES)
+  return Object.keys(conventions.rubyFileTsOverrides)
     .filter((key) => key.startsWith(prefix))
     .map((key) => key.slice(prefix.length));
 }
 
 /** True when `rubyFile` has an explicit TS mapping in this package. */
-export function hasRubyFileTsOverride(rubyFile: string, pkg?: string): boolean {
-  return rubyFileTsOverride(rubyFile, pkg) !== undefined;
+export function hasRubyFileTsOverride(
+  rubyFile: string,
+  pkg?: string,
+  conventions: Conventions = TRAILS,
+): boolean {
+  return rubyFileTsOverride(rubyFile, pkg, conventions) !== undefined;
 }
 
 /**
@@ -233,10 +249,13 @@ export function hasRubyFileTsOverride(rubyFile: string, pkg?: string): boolean {
  *
  * Returns undefined for every other path, leaving the kebab-case rule alone.
  */
-export function railsCommandFileToTs(rubyFile: string): string | undefined {
+export function railsCommandFileToTs(
+  rubyFile: string,
+  conventions: Conventions = TRAILS,
+): string | undefined {
   const m = /^commands\/([a-z0-9_]+)\/([a-z0-9_]+)_command\.rb$/.exec(rubyFile);
   if (!m || m[1] !== m[2]) return undefined;
-  return `commands/${applyFileTokenRenames(m[1].replace(/_/g, "-"))}.ts`;
+  return `commands/${applyFileTokenRenames(m[1].replace(/_/g, "-"), conventions)}.ts`;
 }
 
 /**
@@ -250,24 +269,30 @@ export function railsCommandFileToTs(rubyFile: string): string | undefined {
  * `overrides: false` answers the file the path itself mirrors, past any
  * `RUBY_FILE_TS_OVERRIDES` entry.
  */
-export function rubyFileToTs(rubyFile: string, pkg?: string, overrides = true): string {
-  const override = overrides ? rubyFileTsOverride(rubyFile, pkg) : undefined;
+export function rubyFileToTs(
+  rubyFile: string,
+  pkg?: string,
+  overrides = true,
+  conventions: Conventions = TRAILS,
+): string {
+  const override = overrides ? rubyFileTsOverride(rubyFile, pkg, conventions) : undefined;
   if (override !== undefined) return override;
-  const command = railsCommandFileToTs(rubyFile);
+  const command = railsCommandFileToTs(rubyFile, conventions);
+  const aliases = conventions.tables.pathSegmentAliases;
   if (command !== undefined) return command;
   const dir = path.posix.dirname(rubyFile);
   const base = path.posix.basename(rubyFile, ".rb");
-  const aliasedBase = PATH_SEGMENT_ALIASES[base] ?? base;
+  const aliasedBase = aliases[base] ?? base;
   const kebab = aliasedBase.replace(/_/g, "-");
-  const tsFile = applyFileTokenRenames(kebab) + ".ts";
+  const tsFile = applyFileTokenRenames(kebab, conventions) + ".ts";
   // A gem's umbrella file sits one level above its lib path, so the extractor
   // records it as `../<gem>.rb`; it ports to the package's src root, not to a
   // sibling of the package.
   if (dir === "." || dir === "..") return tsFile;
   const tsDir = dir
     .split("/")
-    .map((d) => PATH_SEGMENT_ALIASES[d] ?? d)
-    .map((d) => applyFileTokenRenames(d.replace(/_/g, "-")))
+    .map((d) => aliases[d] ?? d)
+    .map((d) => applyFileTokenRenames(d.replace(/_/g, "-"), conventions))
     .join("/");
   return path.posix.join(tsDir, tsFile);
 }
@@ -376,8 +401,13 @@ function scopedSkipAppliesIn(g: ScopedSkipGroup, pkg: string | undefined): boole
 }
 
 /** True when `rubyName` should be skipped specifically within `rubyFile`. */
-export function isScopedSkip(rubyName: string, rubyFile: string, pkg?: string): boolean {
-  return SCOPED_SKIP_GROUPS.some(
+export function isScopedSkip(
+  rubyName: string,
+  rubyFile: string,
+  pkg?: string,
+  conventions: Conventions = TRAILS,
+): boolean {
+  return conventions.tables.scopedSkipGroups.some(
     (g) =>
       g.names.includes(rubyName) && g.rubyFiles.includes(rubyFile) && scopedSkipAppliesIn(g, pkg),
   );
@@ -392,8 +422,9 @@ export function scopedSkipMirrorName(
   rubyName: string,
   rubyFile: string,
   pkg?: string,
+  conventions: Conventions = TRAILS,
 ): string[] | null {
-  for (const g of SCOPED_SKIP_GROUPS) {
+  for (const g of conventions.tables.scopedSkipGroups) {
     if (g.tsMirrorName === undefined || !scopedSkipAppliesIn(g, pkg)) continue;
     if (g.names.includes(rubyName) && g.rubyFiles.includes(rubyFile)) {
       return typeof g.tsMirrorName === "string" ? [g.tsMirrorName] : g.tsMirrorName;
@@ -418,8 +449,6 @@ export function scopedSkipMirrorCandidates(
 
 export const RUBY_ONLY_CLASSES: readonly RubyOnlyClass[] = parityConfig.conventions.rubyOnlyClasses;
 
-const RUBY_ONLY_CLASS_FQNS = new Set(RUBY_ONLY_CLASSES.map((c) => c.fqn));
-
 /**
  * A Ruby class whose methods are credited to a TS class of another name, so
  * the inheritance check must not look for a TS class under the Ruby name.
@@ -428,16 +457,14 @@ const RUBY_ONLY_CLASS_FQNS = new Set(RUBY_ONLY_CLASSES.map((c) => c.fqn));
 export const INHERITANCE_SKIP_CLASSES: readonly RubyOnlyClass[] =
   parityConfig.conventions.inheritanceSkipClasses;
 
-const INHERITANCE_SKIP_CLASS_FQNS = new Set(INHERITANCE_SKIP_CLASSES.map((c) => c.fqn));
-
 /** True when `fqn` names an {@link INHERITANCE_SKIP_CLASSES} entry. */
-export function isInheritanceSkipClass(fqn: string): boolean {
-  return INHERITANCE_SKIP_CLASS_FQNS.has(fqn);
+export function isInheritanceSkipClass(fqn: string, conventions: Conventions = TRAILS): boolean {
+  return conventions.inheritanceSkipClassFqns.has(fqn);
 }
 
 /** True when `fqn` names a {@link RUBY_ONLY_CLASSES} entry. */
-export function isRubyOnlyClass(fqn: string): boolean {
-  return RUBY_ONLY_CLASS_FQNS.has(fqn);
+export function isRubyOnlyClass(fqn: string, conventions: Conventions = TRAILS): boolean {
+  return conventions.rubyOnlyClassFqns.has(fqn);
 }
 
 /**
@@ -448,19 +475,13 @@ export function isRubyOnlyClass(fqn: string): boolean {
 export const ARITY_OVERRIDE_GROUPS: readonly ArityOverrideGroup[] =
   parityConfig.conventions.arityOverrideGroups;
 
-/** Map of overridden Ruby method name → the set of Ruby files it's overridden in. */
-const ARITY_OVERRIDE_FILES = new Map<string, Set<string>>();
-for (const g of ARITY_OVERRIDE_GROUPS) {
-  for (const name of g.names) {
-    const files = ARITY_OVERRIDE_FILES.get(name) ?? new Set<string>();
-    for (const f of g.rubyFiles) files.add(f);
-    ARITY_OVERRIDE_FILES.set(name, files);
-  }
-}
-
 /** True when the advisory arity check should skip this Ruby method in this file. */
-export function isArityOverridden(rubyName: string, rubyFile: string): boolean {
-  return ARITY_OVERRIDE_FILES.get(rubyName)?.has(rubyFile) ?? false;
+export function isArityOverridden(
+  rubyName: string,
+  rubyFile: string,
+  conventions: Conventions = TRAILS,
+): boolean {
+  return conventions.arityOverrideFiles.get(rubyName)?.has(rubyFile) ?? false;
 }
 
 /**
@@ -590,9 +611,11 @@ export function rubyMethodToTs(
   name: string,
   siblingRubyNames?: ReadonlySet<string>,
   pkg?: string,
+  conventions: Conventions = TRAILS,
 ): string[] | null {
-  if (SKIP.has(name) && !isScoredProtocolDefinition(name, pkg)) return null;
-  return rubyMethodToTsIgnoringSkip(name, siblingRubyNames);
+  if (conventions.skip.has(name) && !isScoredProtocolDefinition(name, pkg, conventions))
+    return null;
+  return rubyMethodToTsIgnoringSkip(name, siblingRubyNames, conventions);
 }
 
 /**
@@ -600,23 +623,31 @@ export function rubyMethodToTs(
  * {@link PROTOCOL_DEFINITION_NAMES} name is mapped where `pkg` is in
  * {@link PROTOCOL_CALL_ENROLLED_PACKAGES}, and skipped elsewhere as before.
  */
-export function rubyCallToTs(name: string, pkg: string | undefined): string[] | null {
+export function rubyCallToTs(
+  name: string,
+  pkg: string | undefined,
+  conventions: Conventions = TRAILS,
+): string[] | null {
   if (name === "new") return ["constructor"];
   if (
     pkg !== undefined &&
-    PROTOCOL_CALL_ENROLLED_PACKAGES.has(pkg) &&
-    PROTOCOL_DEFINITION_NAMES.includes(name)
+    conventions.protocolCallEnrolledPackages.has(pkg) &&
+    conventions.tables.protocolDefinitionNames.includes(name)
   ) {
-    return rubyMethodToTsIgnoringSkip(name);
+    return rubyMethodToTsIgnoringSkip(name, undefined, conventions);
   }
-  return rubyMethodToTs(name);
+  return rubyMethodToTs(name, undefined, undefined, conventions);
 }
 
-function isScoredProtocolDefinition(name: string, pkg: string | undefined): boolean {
+function isScoredProtocolDefinition(
+  name: string,
+  pkg: string | undefined,
+  conventions: Conventions,
+): boolean {
   return (
     pkg !== undefined &&
-    PROTOCOL_DEFINITION_ENROLLED_PACKAGES.has(pkg) &&
-    PROTOCOL_DEFINITION_NAMES.includes(name)
+    conventions.protocolDefinitionEnrolledPackages.has(pkg) &&
+    conventions.tables.protocolDefinitionNames.includes(name)
   );
 }
 
@@ -656,8 +687,9 @@ const FIXED_TS_SPELLINGS = new Set([
 export function rubyMethodToTsIgnoringSkip(
   name: string,
   siblingRubyNames?: ReadonlySet<string>,
+  conventions: Conventions = TRAILS,
 ): string[] | null {
-  const candidates = rubyMethodToTsWithoutUnderscore(name, siblingRubyNames);
+  const candidates = rubyMethodToTsWithoutUnderscore(name, siblingRubyNames, conventions);
   if (candidates === null) return null;
   // trails prefixes a private helper with `_` to keep it off the public
   // surface — the convention `packages/parity/eslint/rails-private-methods.json` is generated
@@ -685,8 +717,10 @@ export const OWN_NEW_TS_CANDIDATES: readonly string[] = ["constructor"];
 
 function rubyMethodToTsWithoutUnderscore(
   name: string,
-  siblingRubyNames?: ReadonlySet<string>,
+  siblingRubyNames: ReadonlySet<string> | undefined,
+  conventions: Conventions,
 ): string[] | null {
+  const camelize = (snake: string): string => snakeToCamel(snake, conventions);
   if (OPERATORS.has(name)) return null;
   // An instance-level or module-level `new` beside `initialize`
   // (`ActionController::Renderer#new`, `renderer.rb:72`, next to `#initialize`
@@ -703,15 +737,15 @@ function rubyMethodToTsWithoutUnderscore(
   if (name === "-@") return ["negate"];
   if (name === "to_a") return ["toA", "toArray"];
   if (COPY_HOOKS.has(name)) {
-    const own = snakeToCamel(name);
-    const other = [...COPY_HOOKS.keys()].filter((h) => h !== name).map(snakeToCamel);
+    const own = camelize(name);
+    const other = [...COPY_HOOKS.keys()].filter((h) => h !== name).map(camelize);
     const copies = COPY_HOOKS.get(name)!.filter((c) => siblingRubyNames?.has(c) !== true);
     return [own, ...other, ...copies];
   }
 
   if (name.endsWith("?")) {
     const base = name.slice(0, -1);
-    const camel = snakeToCamel(base);
+    const camel = camelize(base);
     // When the Ruby file ALSO defines the bare `foo` next to `foo?`
     // (`Logger#debug` and `Logger#debug?`), the camel candidate `debug` names
     // the sibling, and pairing `debug?` with the port of `debug` compares two
@@ -720,7 +754,7 @@ function rubyMethodToTsWithoutUnderscore(
     // so offer it FIRST in that case — and only in it, so no existing pairing
     // moves.
     const collides = siblingRubyNames?.has(base) === true;
-    const literal = collides ? [snakeToCamel(base) + "?"] : [];
+    const literal = collides ? [camelize(base) + "?"] : [];
     const lead = /^_*/.exec(camel)![0];
     const isPrefixed = lead + "is" + camel.slice(lead.length).replace(/^./, (c) => c.toUpperCase());
     // Names already starting with `is_` collapse to one candidate so
@@ -755,7 +789,7 @@ function rubyMethodToTsWithoutUnderscore(
 
   if (name.endsWith("!")) {
     const base = name.slice(0, -1);
-    return [snakeToCamel(base) + "Bang"];
+    return [camelize(base) + "Bang"];
   }
 
   if (name.endsWith("=")) {
@@ -765,7 +799,7 @@ function rubyMethodToTsWithoutUnderscore(
     // `exclude_end?` reader. The `?` is not a legal TypeScript identifier
     // character, so strip it before spelling the candidates; the reader half
     // is already handled by the predicate rules below.
-    const camel = snakeToCamel(base.endsWith("?") ? base.slice(0, -1) : base);
+    const camel = camelize(base.endsWith("?") ? base.slice(0, -1) : base);
     // Underscore-prefixed writers are `class_attribute` storage slots
     // (`_reflections=`), never blocking writers — `set_reflections` would only
     // be a nonsense candidate, so they keep the bare form alone.
@@ -792,7 +826,7 @@ function rubyMethodToTsWithoutUnderscore(
     return [camel, setter];
   }
 
-  return [snakeToCamel(name)];
+  return [camelize(name)];
 }
 
 /**
@@ -806,21 +840,22 @@ function rubyMethodToTsWithoutUnderscore(
  * the doc is structurally incapable of going stale; only the prose policy
  * lines below are authored, and they live next to the code they describe.
  */
-export function explainConventions(): string {
+export function explainConventions(conventions: Conventions = TRAILS): string {
+  const { tables } = conventions;
   // Render the candidate TS *symbol names* (not call expressions) — a Ruby
   // setter like `name=` maps to a symbol named `name`, which may be a method
   // or an accessor, so trailing `()` would be misleading.
   const example = (ruby: string): string => {
-    const ts = rubyMethodToTs(ruby);
+    const ts = rubyMethodToTs(ruby, undefined, undefined, conventions);
     if (ts === null) return "_(skipped)_";
     return ts.map((c) => `\`${c}\``).join(" or ");
   };
 
-  const renameRows = Object.entries(TOKEN_RENAMES)
+  const renameRows = Object.entries(tables.tokenRenames)
     .map(([from, to]) => `| \`${from}\` | \`${to}\` |`)
     .join("\n");
 
-  const pathAliasRows = Object.entries(PATH_SEGMENT_ALIASES)
+  const pathAliasRows = Object.entries(tables.pathSegmentAliases)
     .map(([from, to]) => `| \`${from}\` | \`${to}\` |`)
     .join("\n");
 
@@ -836,32 +871,38 @@ export function explainConventions(): string {
     .map((n) => `\`${n}\``)
     .join(" / ");
 
-  const skipSections = SKIP_GROUPS.map((g) => {
-    const names = g.names.map((n) => `\`${n}\``).join(", ");
-    return `- ${g.reason}\n  - ${names}`;
-  }).join("\n");
+  const skipSections = tables.skipGroups
+    .map((g) => {
+      const names = g.names.map((n) => `\`${n}\``).join(", ");
+      return `- ${g.reason}\n  - ${names}`;
+    })
+    .join("\n");
 
-  const rubyOnlyClassSections = RUBY_ONLY_CLASSES.map(
-    (c) => `- \`${c.fqn}\`\n  - ${c.reason}`,
-  ).join("\n");
+  const rubyOnlyClassSections = tables.rubyOnlyClasses
+    .map((c) => `- \`${c.fqn}\`\n  - ${c.reason}`)
+    .join("\n");
 
-  const arityOverrideSections = ARITY_OVERRIDE_GROUPS.map((g) => {
-    const names = g.names.map((n) => `\`${n}\``).join(", ");
-    return `- ${g.reason}\n  - ${names}`;
-  }).join("\n");
+  const arityOverrideSections = tables.arityOverrideGroups
+    .map((g) => {
+      const names = g.names.map((n) => `\`${n}\``).join(", ");
+      return `- ${g.reason}\n  - ${names}`;
+    })
+    .join("\n");
 
-  const scopedSkipSections = SCOPED_SKIP_GROUPS.map((g) => {
-    const names = g.names.map((n) => `\`${n}\``).join(", ");
-    const files = g.rubyFiles.map((f) => `\`${f}\``).join(", ");
-    const mirror =
-      g.tsMirrorName === undefined
-        ? ""
-        : `; ported in TS as ${[g.tsMirrorName]
-            .flat()
-            .map((n) => `\`${n}\``)
-            .join(" / ")}`;
-    return `- ${g.reason}\n  - ${names} (only in: ${files}${mirror})`;
-  }).join("\n");
+  const scopedSkipSections = tables.scopedSkipGroups
+    .map((g) => {
+      const names = g.names.map((n) => `\`${n}\``).join(", ");
+      const files = g.rubyFiles.map((f) => `\`${f}\``).join(", ");
+      const mirror =
+        g.tsMirrorName === undefined
+          ? ""
+          : `; ported in TS as ${[g.tsMirrorName]
+              .flat()
+              .map((n) => `\`${n}\``)
+              .join(" / ")}`;
+      return `- ${g.reason}\n  - ${names} (only in: ${files}${mirror})`;
+    })
+    .join("\n");
 
   return `# Ruby → TypeScript naming conventions
 
@@ -1067,3 +1108,57 @@ not a real signature gap:
 ${arityOverrideSections}
 `;
 }
+
+/** One `parity.config.ts`'s conventions, compiled to the lookups the engine reads. */
+export interface Conventions {
+  tables: ParityConventions;
+  tokenRenamePattern: RegExp;
+  fileTokenRenamePattern: RegExp;
+  phraseRenamePattern: RegExp;
+  rubyFileTsOverrides: Readonly<Record<string, string>>;
+  skip: ReadonlySet<string>;
+  rubyOnlyClassFqns: ReadonlySet<string>;
+  inheritanceSkipClassFqns: ReadonlySet<string>;
+  arityOverrideFiles: ReadonlyMap<string, ReadonlySet<string>>;
+  protocolDefinitionEnrolledPackages: ReadonlySet<string>;
+  protocolCallEnrolledPackages: ReadonlySet<string>;
+}
+
+/** Compiles `config`'s `conventions` and `enrollment` for the engine functions above. */
+export function compileConventions(config: ParityConfig): Conventions {
+  const tables = config.conventions;
+  const arityOverrideFiles = new Map<string, Set<string>>();
+  for (const g of tables.arityOverrideGroups) {
+    for (const name of g.names) {
+      const files = arityOverrideFiles.get(name) ?? new Set<string>();
+      for (const f of g.rubyFiles) files.add(f);
+      arityOverrideFiles.set(name, files);
+    }
+  }
+  return {
+    tables,
+    tokenRenamePattern: new RegExp(
+      `(^|_)(${tokenRenameAlternation(tables.tokenRenames)})(?=_|$|[A-Z])`,
+      "g",
+    ),
+    fileTokenRenamePattern: fileTokenRenamePattern(tables.tokenRenames),
+    phraseRenamePattern: new RegExp(
+      `(^|_)(${Object.keys(tables.phraseRenames).join("|") || "(?!)"})(?=_|$)`,
+      "g",
+    ),
+    rubyFileTsOverrides: Object.assign(
+      {},
+      ...tables.rubyFileTsOverrideGroups.map((group) => group.files),
+    ),
+    skip: new Set(tables.skipGroups.flatMap((g) => g.names)),
+    rubyOnlyClassFqns: new Set(tables.rubyOnlyClasses.map((c) => c.fqn)),
+    inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
+    arityOverrideFiles,
+    protocolDefinitionEnrolledPackages: new Set(config.enrollment.protocolDefinition),
+    protocolCallEnrolledPackages: new Set(config.enrollment.protocolCall),
+  };
+}
+
+/** This checkout's conventions: what every function above reads when it is handed none. */
+export const TRAILS_CONVENTIONS: Conventions = compileConventions(parityConfig);
+const TRAILS = TRAILS_CONVENTIONS;

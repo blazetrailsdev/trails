@@ -92,4 +92,31 @@ describe("parity api over a loaded config root", () => {
       }),
     ]);
   }, 60_000);
+
+  it("compares under the loaded config's own scoped skips", async () => {
+    const skipRoot = await mkdtemp(path.join(tmpdir(), "parity-config-skip-"));
+    try {
+      await cp(root, skipRoot, { recursive: true });
+      await rm(path.join(skipRoot, "parity"), { recursive: true, force: true });
+      const configFile = path.join(skipRoot, "parity.config.ts");
+      await writeFile(
+        configFile,
+        (await readFile(configFile, "utf-8")).replace(
+          "scopedSkipGroups: [],",
+          'scopedSkipGroups: [{ reason: "fixture", names: ["wave"], rubyFiles: ["farewell.rb"] }],',
+        ),
+      );
+
+      await parityApi([], skipRoot);
+
+      const { results } = JSON.parse(
+        await readFile(path.join(skipRoot, "parity", "output", "api-comparison.json"), "utf-8"),
+      ) as { results: { package: string; matched: number; missing: number }[] };
+      expect(results).toEqual([
+        expect.objectContaining({ package: "fixture-gem", matched: 2, missing: 0 }),
+      ]);
+    } finally {
+      await rm(skipRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
