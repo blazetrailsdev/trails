@@ -217,13 +217,13 @@ export const Struct = {
    * @noRailsEquivalent PERMANENT
    */
   new<M extends string, T extends Record<M, unknown> = Record<M, unknown>>(
-    ...args: (M | { keywordInit?: unknown })[]
+    ...args: M[] | [...M[], { keywordInit?: unknown }]
   ): (new (...values: unknown[]) => StructInstance & T) & { keywordInit(): boolean | null } {
     let opt: { keywordInit?: unknown } | null = null;
     const last = args.at(-1);
     if (typeof last === "object" && last !== null) {
       opt = last;
-      args = args.slice(0, -1);
+      args = args.slice(0, -1) as M[];
     }
     const memberNames = args as M[];
     let keywordInit: boolean | null = null;
