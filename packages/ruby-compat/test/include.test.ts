@@ -3402,6 +3402,22 @@ describe("include() of a reopenable module", () => {
     expect((new Other() as unknown as { x(): string }).x()).toBe("b");
   });
 
+  it("seats an earlier-included module's copy as the super of a later one's", () => {
+    const b = reopened();
+    const a = reopened();
+    class Klass {}
+    include(Klass, b);
+    include(Klass, a);
+    rbModDefineMethod(b, "x", () => "b");
+    const ax = function (this: Klass): string {
+      return `a ${rbCallSuper(this, ax) as string}`;
+    };
+    rbModDefineMethod(a, "x", ax);
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("a b");
+    rbModRemoveMethod(a, "x");
+    expect((new Klass() as unknown as { x(): string }).x()).toBe("b");
+  });
+
   it("writes a later writer over an earlier-included module's setter copy", () => {
     const b = reopened();
     const a = reopened();

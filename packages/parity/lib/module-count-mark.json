@@ -11,17 +11,11 @@
     "moduleImport": 1,
     "extendsModule": 0
   },
-  "activemodel": {
-    "newModule": 0,
-    "superMethod": 0,
-    "moduleImport": 1,
-    "extendsModule": 1
-  },
   "activerecord": {
-    "newModule": 4,
-    "superMethod": 3,
-    "moduleImport": 12,
-    "extendsModule": 3
+    "newModule": 0,
+    "superMethod": 1,
+    "moduleImport": 0,
+    "extendsModule": 0
   },
   "activesupport": {
     "newModule": 0,
