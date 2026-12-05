@@ -3481,7 +3481,7 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("z");
   });
 
-  it.skip("decides each accessor half by include order (reopenable-write-through-decides-own-arm-per-accessor-half)", () => {
+  it("decides each accessor half by include order", () => {
     const a = reopened();
     const c = reopened();
     const b = reopened();
@@ -3504,6 +3504,7 @@ describe("include() of a reopenable module", () => {
     const k = new Klass() as Klass & { title: unknown };
     k.title = "x";
     expect(k.written).toBe("c x");
+    expect(k.title).toBeNull();
   });
 
   it("writes attr_reader and attr_writer through to an existing includer", () => {

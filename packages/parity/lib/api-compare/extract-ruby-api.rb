@@ -5492,7 +5492,11 @@ class ApiExtractor
     when :command then ident_name(node[1])
     when :call, :command_call
       name = node[3].is_a?(Array) ? ident_name(node[3]) : nil
-      name == "new" ? "constructor" : name
+      return name unless name == "new"
+
+      # `Module.new` keeps its receiver: it ports as a plain object, not a
+      # constructor call (naming-taxonomy.ts#NO_JS_EQUIVALENT).
+      describe_arg(node[1], []) == "const:Module" ? "Module.constructor" : "constructor"
     when :fcall, :vcall then ident_name(node[1])
     end
   end

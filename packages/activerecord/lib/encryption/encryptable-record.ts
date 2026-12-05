@@ -68,7 +68,7 @@ export function addLengthValidationForEncryptedColumns(this: typeof Base): void 
 /**
  * @internal
  * @inventedArm generatedAttributeMethods — PERMANENT
- * @missingRailsName constructor — PERMANENT
+ * @missingRailsName Module.constructor — PERMANENT
  */
 export function overrideAccessorsToPreserveOriginal(
   this: typeof Base,
