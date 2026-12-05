@@ -1,3 +1,6 @@
+import { RangeError } from "./range-error.js";
+import { rbStrBytesize } from "./string/byte-methods.js";
+
 const HEADONLY = new WeakMap<RegExp, RegExp>();
 const SEARCH = new WeakMap<RegExp, RegExp>();
 const REGS = new WeakMap<StringScanner, RegExpExecArray | null>();
@@ -59,7 +62,41 @@ export class StringScanner {
    * @noRailsEquivalent PERMANENT
    */
   get pos(): number {
-    return this.#curr;
+    return rbStrBytesize(this.#str.slice(0, this.#curr));
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:463` `strscan_set_pos`: `n` is
+   * a byte offset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  set pos(v: number) {
+    const len = rbStrBytesize(this.#str);
+    let i = v;
+    if (i < 0) i += len;
+    if (i < 0) throw new RangeError("index out of range");
+    if (i > len) throw new RangeError("index out of range");
+    let curr = 0;
+    let bytes = 0;
+    for (const c of this.#str) {
+      if (bytes >= i) break;
+      bytes += rbStrBytesize(c);
+      curr += c.length;
+    }
+    this.#curr = curr;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/strscan/strscan.c:441` `strscan_get_charpos`:
+   * `rb_enc_strlen` of the scanned part, its length in characters.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  charpos(): number {
+    let n = 0;
+    for (const _c of this.#str.slice(0, this.#curr)) n++;
+    return n;
   }
 
   /**
@@ -164,7 +201,7 @@ export class StringScanner {
   matchedSize(): number | null {
     const regs = REGS.get(this) ?? null;
     if (regs === null) return null;
-    return regs[0].length;
+    return rbStrBytesize(regs[0]);
   }
 
   /**
@@ -190,7 +227,7 @@ export class StringScanner {
    */
   skip(pattern: RegExp): number | null {
     const matched = this.scan(pattern);
-    return matched === null ? null : matched.length;
+    return matched === null ? null : rbStrBytesize(matched);
   }
 
   /**
