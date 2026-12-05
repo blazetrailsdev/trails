@@ -20,6 +20,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -59,7 +60,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const current: PackageCounts = {};
   for (const r of results) current[r.package] = r.predicateKindMismatches.length;
-  const committed = await readPackageMarks<number>(PREDICATE_MARK_GATE);
+  const committed = await readPackageMarks<number>(PREDICATE_MARK_GATE, parityConfig);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
@@ -69,7 +70,12 @@ export async function main(argv: string[]): Promise<number> {
       console.error("\npredicate-kind gate: refusing to tighten while the mark is EXCEEDED.\n");
       return 1;
     }
-    await writePackageMarks(PREDICATE_MARK_GATE, tightened(marks, current), Object.keys(marks));
+    await writePackageMarks(
+      PREDICATE_MARK_GATE,
+      tightened(marks, current),
+      parityConfig,
+      Object.keys(marks),
+    );
     console.log(
       `Wrote each package's ${PREDICATE_MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );

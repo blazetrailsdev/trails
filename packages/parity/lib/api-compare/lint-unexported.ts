@@ -26,6 +26,7 @@
  * are fresh.
  */
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 import * as path from "path";
 import { readFile, readdir, stat } from "fs/promises";
 import { fileURLToPath } from "url";
@@ -317,7 +318,7 @@ export async function main(argv: string[]): Promise<number> {
   const tighten = argv.includes("--tighten");
   const rows = await unexported(scope);
   const current = Object.fromEntries(Object.entries(rows).map(([pkg, r]) => [pkg, r.length]));
-  const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE), scope);
+  const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE, parityConfig), scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
   if (tighten) {
@@ -325,7 +326,7 @@ export async function main(argv: string[]): Promise<number> {
       console.error("exports gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writePackageMarks(MARK_GATE, tightened(marks, current), Object.keys(marks));
+    await writePackageMarks(MARK_GATE, tightened(marks, current), parityConfig, Object.keys(marks));
     console.log(
       `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} package(s).`,
     );

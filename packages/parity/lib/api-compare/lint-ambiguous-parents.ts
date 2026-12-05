@@ -16,6 +16,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -82,14 +83,14 @@ export function tightened(
 }
 
 export async function loadMarks(): Promise<AmbiguousParentCounts> {
-  return readPackageMarks(MARK_GATE);
+  return readPackageMarks(MARK_GATE, parityConfig);
 }
 
 export async function writeMarks(
   marks: AmbiguousParentCounts,
   governed: readonly string[] = Object.keys(marks),
 ): Promise<void> {
-  await writePackageMarks(MARK_GATE, marks, governed);
+  await writePackageMarks(MARK_GATE, marks, parityConfig, governed);
 }
 
 export async function main(argv: string[]): Promise<number> {

@@ -1,22 +1,20 @@
 import * as path from "path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { registerDirFor } from "../../lib/api-compare/baseline-json.js";
+import type { ParityConfig } from "../../lib/config.js";
 
-vi.mock("../../../../parity.config.js", () => ({
-  default: {
-    sources: [],
-    eslintManifestDir: "eslint",
-    packages: [
-      {
-        name: "fixture-pack",
-        tsRoot: "packages/fixture-pack/src",
-        rubyNamespaces: ["fixturedispatch"],
-      },
-      { name: "fixture-root", tsRoot: "packages/fixture-root/src", registerDir: "parity" },
-    ],
-  },
-}));
-
-const { registerDirFor } = await import("../../lib/api-compare/baseline-json.js");
+const foreignConfig = {
+  sources: [],
+  eslintManifestDir: "eslint",
+  packages: [
+    {
+      name: "fixture-pack",
+      tsRoot: "packages/fixture-pack/src",
+      rubyNamespaces: ["fixturedispatch"],
+    },
+    { name: "fixture-root", tsRoot: "packages/fixture-root/src", registerDir: "parity" },
+  ],
+} as unknown as ParityConfig;
 
 describe("registerDirFor", () => {
   const root = path.join(path.sep, "repo");
@@ -27,16 +25,20 @@ describe("registerDirFor", () => {
   ];
 
   it("routes a rubyNamespaces key to the package that ports it", () => {
-    expect(registerDirFor(path.join("fixturedispatch", "a.json"), dirs, root)).toBe(dirs[0]);
+    expect(registerDirFor(path.join("fixturedispatch", "a.json"), dirs, foreignConfig, root)).toBe(
+      dirs[0],
+    );
   });
 
   it("routes a one-segment registerDir to the root directory only", () => {
-    expect(registerDirFor(path.join("fixture-root", "a.json"), dirs, root)).toBe(dirs[2]);
+    expect(registerDirFor(path.join("fixture-root", "a.json"), dirs, foreignConfig, root)).toBe(
+      dirs[2],
+    );
   });
 
   it("throws for a key no directory holds", () => {
-    expect(() => registerDirFor(path.join("fixture-pack", "a.json"), dirs, root)).toThrow(
-      /no parity package ports register key fixture-pack/,
-    );
+    expect(() =>
+      registerDirFor(path.join("fixture-pack", "a.json"), dirs, foreignConfig, root),
+    ).toThrow(/no parity package ports register key fixture-pack/);
   });
 });

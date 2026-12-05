@@ -58,6 +58,8 @@
  * Hard rules: no node:* imports, no process.*, async fs.
  */
 import * as fs from "fs/promises";
+import parityConfig from "../../../../parity.config.js";
+import type { ParityConfig } from "../config.js";
 import * as path from "path";
 import {
   listRegisterFiles,
@@ -221,9 +223,10 @@ export function parseMark(text: string): number {
 export async function loadMarks(
   dirs: readonly string[],
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<MarkSet> {
   const marks: MarkSet = new Map();
-  for (const { rel, file } of await listRegisterFiles(dirs, root)) {
+  for (const { rel, file } of await listRegisterFiles(dirs, config, root)) {
     marks.set(rel, parseMark(await fs.readFile(file, "utf-8")));
   }
   return marks;
@@ -303,11 +306,12 @@ export async function writeMarks(
   dirs: readonly string[],
   marks: MarkSet,
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<void> {
-  const existing = new Set((await listRegisterFiles(dirs, root)).map((f) => f.file));
+  const existing = new Set((await listRegisterFiles(dirs, config, root)).map((f) => f.file));
   for (const [rel, max] of marks) {
     if (max <= 0) continue;
-    const dest = path.join(registerDirFor(rel, dirs, root), rel);
+    const dest = path.join(registerDirFor(rel, dirs, config, root), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline({ max } satisfies UnreviewedMark));
     existing.delete(dest);

@@ -122,6 +122,8 @@
  */
 
 import * as fs from "fs/promises";
+import parityConfig from "../../../../parity.config.js";
+import type { ParityConfig } from "../config.js";
 import * as path from "path";
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
@@ -196,7 +198,10 @@ import type { ApiManifest, ClassInfo, MethodInfo } from "@blazetrails/parity/typ
 // not a single file. Each entry lives at packages/<pkg>/parity/call-mismatches-exclude/<package>/<tsFile
 // with .ts→.json>.
 /** Exported so the call-ARGUMENT gate reads the SAME tree (RFC 0095). */
-export const BASELINE_DIRS: readonly string[] = packageRegisterDirs("call-mismatches-exclude");
+export const BASELINE_DIRS: readonly string[] = packageRegisterDirs(
+  "call-mismatches-exclude",
+  parityConfig,
+);
 /** How a message names the baseline tree. */
 export const BASELINE_LABEL = "packages/<pkg>/parity/call-mismatches-exclude";
 
@@ -222,7 +227,10 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 // Committed high-water marks for the unreviewed-reason counter (RFC 0083),
 // sharded per source file exactly like the baseline above so the two trees
 // share one merge-conflict boundary; see unreviewed-ratchet.ts.
-export const MARK_DIRS: readonly string[] = packageRegisterDirs("call-mismatches-unreviewed");
+export const MARK_DIRS: readonly string[] = packageRegisterDirs(
+  "call-mismatches-unreviewed",
+  parityConfig,
+);
 /** How a message names the unreviewed-mark tree. */
 export const MARK_LABEL = "packages/<pkg>/parity/call-mismatches-unreviewed";
 
@@ -240,9 +248,10 @@ async function readJson<T>(file: string): Promise<T> {
 export async function loadSplitBaseline(
   dirs: readonly string[],
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<ExcludeEntry[]> {
   const merged: ExcludeEntry[] = [];
-  for (const { file } of await listRegisterFiles(dirs, root)) {
+  for (const { file } of await listRegisterFiles(dirs, config, root)) {
     merged.push(...(await readJson<ExcludeEntry[]>(file)));
   }
   return sortKeys(merged);
@@ -275,6 +284,7 @@ export async function writeSplitBaseline(
   entries: ExcludeEntry[],
   dirs: readonly string[],
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<void> {
   const byFile = new Map<string, ExcludeEntry[]>();
   for (const e of entries) {
@@ -282,10 +292,10 @@ export async function writeSplitBaseline(
     (byFile.get(rel) ?? byFile.set(rel, []).get(rel)!).push(e);
   }
 
-  const existing = new Set((await listRegisterFiles(dirs, root)).map((f) => f.file));
+  const existing = new Set((await listRegisterFiles(dirs, config, root)).map((f) => f.file));
 
   for (const [rel, arr] of byFile) {
-    const dest = path.join(registerDirFor(rel, dirs, root), rel);
+    const dest = path.join(registerDirFor(rel, dirs, config, root), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline([...arr].sort(compareShardKeys)));
     existing.delete(dest);
@@ -821,8 +831,8 @@ export async function gate(
   // The marks are committed and `--write`-generated like the split baseline
   // files, so they are held to the same canonical form.
   const files = [
-    ...(await listRegisterFiles(BASELINE_DIRS)),
-    ...(await listRegisterFiles(MARK_DIRS)),
+    ...(await listRegisterFiles(BASELINE_DIRS, parityConfig)),
+    ...(await listRegisterFiles(MARK_DIRS, parityConfig)),
   ].map((f) => f.file);
   if (await reportNonCanonicalBaselines(files, "call-mismatches ratchet")) return 1;
   if (await reportEmptyBaselines(files, "call-mismatches ratchet")) return 1;
