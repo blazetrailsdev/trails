@@ -251,7 +251,7 @@ export class BigDecimal extends rbCNumeric {
     } else if (r instanceof Rational) {
       b = new BigDecimal(r, this.prec() * BASE_FIG);
     } else {
-      b = r instanceof BigDecimal ? r : rbIntegerTypeP(r) ? new BigDecimal(r) : null;
+      b = _getVpValue(r);
     }
 
     if (!b)
@@ -260,28 +260,14 @@ export class BigDecimal extends rbCNumeric {
     if (b.isNan()) return b;
     if (this.isNan()) return this;
 
-    let mx = this.prec();
-    if (this.nonFinite !== null || b.nonFinite !== null) {
-      mx = -1;
-    } else {
-      if (mx < b.prec()) mx = b.prec();
-      const aExponent = Math.ceil(this.exp / BASE_FIG);
-      const bExponent = Math.ceil(b.exp / BASE_FIG);
-      if (aExponent !== bExponent) {
-        const mxs = mx;
-        mx = mx + Math.abs(aExponent - bExponent);
-        if (mx < mxs) {
-          mx = 0;
-        }
-      }
-    }
+    const mx = BigDecimal._getAddSubPrec(this, b);
     if (mx === -1) {
-      return this.vpAddSub(b, 1, BASE_FIG + 1);
+      return this._vpAddSub(b, 1, BASE_FIG + 1);
     }
     if (!mx) {
       return new BigDecimal(this.isNegative() ? "-Infinity" : "Infinity");
     }
-    return this.vpAddSub(b, 1, mx * (BASE_FIG + 1));
+    return this._vpAddSub(b, 1, mx * (BASE_FIG + 1));
   }
 
   /**
@@ -296,7 +282,7 @@ export class BigDecimal extends rbCNumeric {
     } else if (r instanceof Rational) {
       b = new BigDecimal(r, this.prec() * BASE_FIG);
     } else {
-      b = r instanceof BigDecimal ? r : rbIntegerTypeP(r) ? new BigDecimal(r) : null;
+      b = _getVpValue(r);
     }
 
     if (!b)
@@ -305,28 +291,14 @@ export class BigDecimal extends rbCNumeric {
     if (b.isNan()) return b;
     if (this.isNan()) return this;
 
-    let mx = this.prec();
-    if (this.nonFinite !== null || b.nonFinite !== null) {
-      mx = -1;
-    } else {
-      if (mx < b.prec()) mx = b.prec();
-      const aExponent = Math.ceil(this.exp / BASE_FIG);
-      const bExponent = Math.ceil(b.exp / BASE_FIG);
-      if (aExponent !== bExponent) {
-        const mxs = mx;
-        mx = mx + Math.abs(aExponent - bExponent);
-        if (mx < mxs) {
-          mx = 0;
-        }
-      }
-    }
+    const mx = BigDecimal._getAddSubPrec(this, b);
     if (mx === -1) {
-      return this.vpAddSub(b, -1, BASE_FIG + 1);
+      return this._vpAddSub(b, -1, BASE_FIG + 1);
     }
     if (!mx) {
       return new BigDecimal(this.isNegative() ? "-Infinity" : "Infinity");
     }
-    return this.vpAddSub(b, -1, mx * (BASE_FIG + 1));
+    return this._vpAddSub(b, -1, mx * (BASE_FIG + 1));
   }
 
   /**
@@ -362,13 +334,8 @@ export class BigDecimal extends rbCNumeric {
     }
     if (rr.nonFinite !== null) return 0;
     const s = Math.max(this.scale(), rr.scale());
-    const unscaled = (x: BigDecimal, scale: number): bigint => {
-      if (x.digits === "") return 0n;
-      const magnitude = BigInt(x.digits) * 10n ** BigInt(scale + x.exp - x.digits.length);
-      return x._sign === "-" ? -magnitude : magnitude;
-    };
-    const n = unscaled(this, s);
-    const d = unscaled(rr, s);
+    const n = this._unscaled(s);
+    const d = rr._unscaled(s);
     const q = n / d - (n % d !== 0n && n < 0n !== d < 0n ? 1n : 0n);
     const num = Number(q);
     return Number.isSafeInteger(num) ? num : q;
@@ -584,8 +551,46 @@ export class BigDecimal extends rbCNumeric {
     return roomof(nlz10 + this.digits.length, BASE_FIG);
   }
 
-  /** `VpAddSub` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:5487`). */
-  private vpAddSub(b: BigDecimal, operation: 1 | -1, mx: number): BigDecimal {
+  /**
+   * `GetAddSubPrec` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1118`).
+   *
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private static _getAddSubPrec(a: BigDecimal, b: BigDecimal): number {
+    let mx = a.prec();
+
+    if (a.nonFinite !== null || b.nonFinite !== null) return -1;
+    if (mx < b.prec()) mx = b.prec();
+    const aExponent = Math.ceil(a.exp / BASE_FIG);
+    const bExponent = Math.ceil(b.exp / BASE_FIG);
+    if (aExponent !== bExponent) {
+      const mxs = mx;
+      mx = mx + Math.abs(aExponent - bExponent);
+      if (mx < mxs) {
+        return 0;
+      }
+    }
+    return mx;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _unscaled(scale: number): bigint {
+    if (this.digits === "") return 0n;
+    const magnitude = BigInt(this.digits) * 10n ** BigInt(scale + this.exp - this.digits.length);
+    return this._sign === "-" ? -magnitude : magnitude;
+  }
+
+  /**
+   * `VpAddSub` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:5487`).
+   *
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _vpAddSub(b: BigDecimal, operation: 1 | -1, mx: number): BigDecimal {
     if (this.nonFinite !== null || b.nonFinite !== null) {
       const aRank = this.isInfinite() ?? 0;
       const bRank = (b.isInfinite() ?? 0) * operation;
@@ -593,12 +598,7 @@ export class BigDecimal extends rbCNumeric {
       return new BigDecimal((aRank || bRank) > 0 ? "Infinity" : "-Infinity").vpAsgn(mx);
     }
     const scale = Math.max(this.scale(), b.scale());
-    const unscaled = (x: BigDecimal, scale: number): bigint => {
-      if (x.digits === "") return 0n;
-      const magnitude = BigInt(x.digits) * 10n ** BigInt(scale + x.exp - x.digits.length);
-      return x._sign === "-" ? -magnitude : magnitude;
-    };
-    const value = unscaled(this, scale) + BigInt(operation) * unscaled(b, scale);
+    const value = this._unscaled(scale) + BigInt(operation) * b._unscaled(scale);
     return BigDecimal.fromUnscaled(value, scale, value < 0n, mx);
   }
 
@@ -865,3 +865,17 @@ export function toD(str: string): BigDecimal {
 
 classpaths.set(BigDecimal, { path: "BigDecimal", permanent: true });
 TopLevel.BigDecimal = BigDecimal;
+
+/**
+ * `GetVpValue(v, 0)` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:465`): an Integer or a BigDecimal.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _getVpValue(v: unknown): BigDecimal | null {
+  if (v instanceof BigDecimal) return v;
+  if (rbIntegerTypeP(v)) {
+    return new BigDecimal(v);
+  }
+  return null;
+}

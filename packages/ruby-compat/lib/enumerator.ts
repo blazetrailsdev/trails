@@ -937,14 +937,7 @@ export class ArithmeticSequence extends Enumerator<unknown> {
       }
     }
 
-    /** `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`. */
-    function numIdiv(x: unknown, y: unknown): unknown {
-      if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
-      if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
-      return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
-    }
-
-    const len1 = numIdiv(numericMinus(e, c), s);
+    const len1 = _numIdiv(numericMinus(e, c), s);
     let last = numericPlus(c, numericMul(s, len1));
     if (x && rbEqualV(last, e)) {
       last = numericMinus(last, s);
@@ -964,6 +957,18 @@ export class ArithmeticSequence extends Enumerator<unknown> {
 
     return this;
   }
+}
+
+/**
+ * `num_idiv` (`vendor/ruby/v3.3.11/enumerator.c:4082`): `rb_funcall(x, id_div, 1, y)`.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _numIdiv(x: unknown, y: unknown): unknown {
+  if (x instanceof Rational || x instanceof BigDecimal) return x.div(y as number);
+  if (rbIntegerTypeP(x) && rbIntegerTypeP(y)) return numericDiv(x, y);
+  return Math.floor(rbNum2dbl(x) / rbNum2dbl(y));
 }
 
 Enumerator.Lazy = Lazy;

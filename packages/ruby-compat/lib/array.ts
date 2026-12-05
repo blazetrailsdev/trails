@@ -66,6 +66,41 @@ const associatedIvar = new WeakMap<object, Associates>();
 
 let nextPointer = 0x10000n;
 
+/**
+ * `str_associate` (`vendor/ruby/v3.3.11/pack.c:130`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _strAssociate(str: Uint8Array, add: Associates): void {
+  associatedIvar.set(str, add);
+}
+
+/**
+ * `str_associated` (`vendor/ruby/v3.3.11/pack.c:137`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _strAssociated(str: string | Uint8Array): Associates {
+  const associates = typeof str === "string" ? undefined : associatedIvar.get(str);
+  if (!associates) throw new ArgumentError("no associated pointer");
+  return associates;
+}
+
+/**
+ * `associated_pointer` (`vendor/ruby/v3.3.11/pack.c:146`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _associatedPointer(associates: Associates, t: bigint): string | Uint8Array {
+  for (const [tmp, p] of associates) {
+    if (tmp != null && p === t) return tmp;
+  }
+  throw new ArgumentError("non associated pointer");
+}
+
 /** `unknown_directive` (`vendor/ruby/v3.3.11/pack.c:160`). */
 function unknownDirective(mode: string, type: string, fmt: string): never {
   throw new ArgumentError(`unknown ${mode} directive '${type}' in '${fmt}'`);
@@ -520,7 +555,7 @@ export function pack(
   const str = res.join("");
   if (encInfo !== 0) return str;
   const result = Uint8Array.from(str, (c) => c.charCodeAt(0));
-  if (associates) associatedIvar.set(result, associates);
+  if (associates) _strAssociate(result, associates);
   return result;
 }
 
@@ -696,20 +731,6 @@ function packUnpackInternal(
   function hex2num(c: number): number {
     const n = parseInt(String.fromCharCode(c), 36);
     return Number.isNaN(n) || n >= 16 ? -1 : n;
-  }
-  /** `str_associated` (`vendor/ruby/v3.3.11/pack.c:137`). */
-  function strAssociated(str: string | Uint8Array): Associates {
-    const associates = typeof str === "string" ? undefined : associatedIvar.get(str);
-    if (!associates) throw new ArgumentError("no associated pointer");
-    return associates;
-  }
-
-  /** `associated_pointer` (`vendor/ruby/v3.3.11/pack.c:146`). */
-  function associatedPointer(associates: Associates, t: bigint): string | Uint8Array {
-    for (const [tmp, p] of associates) {
-      if (tmp != null && p === t) return tmp;
-    }
-    throw new ArgumentError("non associated pointer");
   }
   /** `utf8_to_uv` (`vendor/ruby/v3.3.11/pack.c:1684`). */
   function utf8ToUv(ptr: Uint8Array, p: number, lenp: number): [number, number] {
@@ -1020,12 +1041,12 @@ function packUnpackInternal(
         for (let i = 7; i >= 0; i--) t = (t << 8n) | BigInt(ptr[s + i]);
         s += 8;
         if (t) {
-          associates ??= strAssociated(str);
-          tmp = associatedPointer(associates, t);
+          associates ??= _strAssociated(str);
+          tmp = _associatedPointer(associates, t);
           const tmpBytes = typeof tmp === "string" ? b(tmp) : tmp;
           if (len < tmpBytes.length) {
             tmp = tmpBytes.slice(0, len);
-            associatedIvar.set(tmp, associates);
+            _strAssociate(tmp, associates);
           }
         }
         ary.push(tmp);
@@ -1042,8 +1063,8 @@ function packUnpackInternal(
         for (let i = 7; i >= 0; i--) t = (t << 8n) | BigInt(ptr[s + i]);
         s += 8;
         if (t) {
-          associates ??= strAssociated(str);
-          tmp = associatedPointer(associates, t);
+          associates ??= _strAssociated(str);
+          tmp = _associatedPointer(associates, t);
         }
         ary.push(tmp);
         if (mode === UNPACK_1) return ary;
