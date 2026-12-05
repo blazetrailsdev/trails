@@ -107,9 +107,7 @@ const setTimeZoneAwareAttributes = (base: typeof Base): void => {
 };
 
 const pushTimestamptzToTimeZoneAwareTypes = (base: typeof Base): void => {
-  if (!base.timeZoneAwareTypes.includes("timestamptz")) {
-    base.timeZoneAwareTypes.push("timestamptz");
-  }
+  base.timeZoneAwareTypes.push("timestamptz");
 };
 
 const setLogSubscriberBacktraceCleaner = (): void => {
