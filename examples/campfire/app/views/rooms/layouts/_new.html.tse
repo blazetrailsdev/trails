@@ -1,0 +1,12 @@
+<% this.pageTitle = "New chat room"; %>
+<% const linkBack = await linkBackToLastRoomVisited(); %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack %>
+  </div>
+<% }) %>
+
+<section class="panel txt-align-center" style="view-transition-name: <%= localAssigns["view_transition_name"] || "new-room" %>">
+  <%= yield %>
+</section>
