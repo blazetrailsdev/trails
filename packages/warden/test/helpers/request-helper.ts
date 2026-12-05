@@ -1,7 +1,7 @@
 import { Builder, MockRequest, Response, Utils } from "@blazetrails/rack";
 import { block as blockArg } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
-import { Manager } from "../../lib/manager.js";
+import { Manager } from "../../lib/index.js";
 
 type Env = Record<string, unknown>;
 type App = (env: Env) => unknown;
