@@ -651,9 +651,50 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     "wbr",
   ];
 
-  for (const tagName of "strong em b i p code pre tt samp kbd var sub sup dfn cite big small address hr br div span h1 h2 h3 h4 h5 h6 ul ol li dl dt dd abbr acronym a img blockquote del ins time".split(
-    " ",
-  )) {
+  for (const tagName of [
+    "strong",
+    "em",
+    "b",
+    "i",
+    "p",
+    "code",
+    "pre",
+    "tt",
+    "samp",
+    "kbd",
+    "var",
+    "sub",
+    "sup",
+    "dfn",
+    "cite",
+    "big",
+    "small",
+    "address",
+    "hr",
+    "br",
+    "div",
+    "span",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "abbr",
+    "acronym",
+    "a",
+    "img",
+    "blockquote",
+    "del",
+    "ins",
+    "time",
+  ]) {
     const input = VOID_ELEMENTS.includes(tagName) ? `<${tagName}>` : `<${tagName}>foo</${tagName}>`;
     test(`default safelist should allow ${tagName}`, () => {
       assertSanitized(input);
@@ -670,20 +711,61 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     });
   });
 
-  for (const attr of ["href", "src", "name", "action"]) {
-    test(`uri escaping of ${attr === "action" ? "name action" : `${attr} attr`} in a tag in safe list sanitizer`, () => {
-      const html = `<a ${attr}='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
-      const text = safeListSanitize(html, attr === "action" ? { attributes: ["action"] } : {});
-      assertIncludes(
-        [
-          `<a ${attr}="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
-          `<a ${attr}="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
-          `<a ${attr}="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
-        ],
-        text,
-      );
-    });
-  }
+  test("uri escaping of href attr in a tag in safe list sanitizer", () => {
+    const html = `<a href='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
+
+    const text = safeListSanitize(html);
+
+    const acceptableResults = [
+      `<a href="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+      `<a href="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
+      `<a href="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+    ];
+
+    assertIncludes(acceptableResults, text);
+  });
+
+  test("uri escaping of src attr in a tag in safe list sanitizer", () => {
+    const html = `<a src='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
+
+    const text = safeListSanitize(html);
+
+    const acceptableResults = [
+      `<a src="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+      `<a src="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
+      `<a src="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+    ];
+
+    assertIncludes(acceptableResults, text);
+  });
+
+  test("uri escaping of name attr in a tag in safe list sanitizer", () => {
+    const html = `<a name='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
+
+    const text = safeListSanitize(html);
+
+    const acceptableResults = [
+      `<a name="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+      `<a name="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
+      `<a name="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+    ];
+
+    assertIncludes(acceptableResults, text);
+  });
+
+  test("uri escaping of name action in a tag in safe list sanitizer", () => {
+    const html = `<a action='examp<!--" unsafeattr=foo()>-->le.com'>test</a>`;
+
+    const text = safeListSanitize(html, { attributes: ["action"] });
+
+    const acceptableResults = [
+      `<a action="examp&lt;!--%22%20unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+      `<a action="examp<!--%22%20unsafeattr=foo()>-->le.com">test</a>`,
+      `<a action="examp&lt;!--%22 unsafeattr=foo()&gt;--&gt;le.com">test</a>`,
+    ];
+
+    assertIncludes(acceptableResults, text);
+  });
 
   test("exclude node type processing instructions", () => {
     assertIncludes(
@@ -719,6 +801,18 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     expect(safeListSanitize(`<img src="DATA:image/svg+xml;${PAYLOAD}">`)).toBe("<img>");
   });
 
+  test.skip("mediatype other disallowed", () => {
+    let input = `<a href="data:foo;${PAYLOAD}">foo</a>`;
+    let expected = "<a>foo</a>";
+    let actual = safeListSanitize(input);
+    expect(actual).toBe(expected);
+
+    input = `<a href="DATA:foo;${PAYLOAD}">foo</a>`;
+    expected = "<a>foo</a>";
+    actual = safeListSanitize(input);
+    expect(actual).toBe(expected);
+  });
+
   test("mediatype other disallowed", () => {
     expect(safeListSanitize(`<a href="data:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
     expect(safeListSanitize(`<a href="DATA:foo/bar;${PAYLOAD}">foo</a>`)).toBe("<a>foo</a>");
@@ -745,176 +839,243 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     expect(actual).toBe('<div fill="yellow #fff">hey</div>');
   });
 
-  const svgUseCases: [string, string, string | null, string[]][] = [
-    [
-      "use xlink href local ref is preserved",
-      '<use xlink:href="#p">',
-      null,
-      ["href", "xlink:href"],
-    ],
-    [
-      "use xlink href external ref is scrubbed",
-      '<use xlink:href="http://bad.com/x#p">',
-      "<use>",
-      ["href", "xlink:href"],
-    ],
-    ["use href local ref is preserved", '<use href="#p">', null, ["href"]],
-    ["use href external ref is scrubbed", '<use href="http://bad.com/x#p">', "<use>", ["href"]],
-    [
-      "use href external ref with leading newline is scrubbed",
-      '<use href="\nhttp://bad.com/x#p">',
-      "<use>",
-      ["href"],
-    ],
-    [
-      "use href external ref after a local ref is scrubbed",
-      '<use href="#p\nhttp://bad.com/x">',
-      "<use>",
-      ["href"],
-    ],
-    [
-      "use href removal does not skip the next attribute",
-      '<use href="http://bad.com/x" fill="url(http://bad.com/) #fff">',
-      '<use fill="#fff">',
-      ["href", "fill"],
-    ],
-    ["use href unsafe uri is scrubbed", '<use href="javascript:alert(1)">', "<use>", ["href"]],
-    [
-      "use xlink href unsafe uri is scrubbed",
-      '<use xlink:href="javascript:alert(1)">',
-      "<use>",
-      ["href", "xlink:href"],
-    ],
-    [
-      "use href unsafe uri removal does not skip the next attribute",
-      '<use href="javascript:alert(1)" fill="url(http://bad.com/) #fff">',
-      '<use fill="#fff">',
-      ["href", "fill"],
-    ],
-  ];
-  for (const [name, use, expectedUse, attributes] of svgUseCases) {
-    test(name, () => {
-      const input = `<svg>${use}</use></svg>`;
-      const expected = expectedUse === null ? input : `<svg>${expectedUse}</use></svg>`;
-      expect(safeListSanitize(input, { tags: ["svg", "use"], attributes })).toBe(expected);
+  test("use xlink href local ref is preserved", () => {
+    const input = '<svg><use xlink:href="#p"></use></svg>';
+    const actual = safeListSanitize(input, {
+      tags: ["svg", "use"],
+      attributes: ["href", "xlink:href"],
     });
-  }
 
-  const payloadCases: [string, string, string[], string[]][] = [
-    [
-      "style with css payload",
-      `<style>div > span { background: "red"; }</style>`,
-      ["style"],
-      [
-        `<style>div &gt; span { background: "red"; }</style>`,
-        `<style>div > span { background: "red"; }</style>`,
-      ],
-    ],
-    [
-      "combination of select and style with css payload",
-      `<select><style>div > span { background: "red"; }</style></select>`,
-      ["select", "style"],
-      [
-        `<select><style>div &gt; span { background: "red"; }</style></select>`,
-        `<select>div &gt; span { background: "red"; }</select>`,
-      ],
-    ],
-    [
-      "combination of select and style with script payload",
-      "<select><style><script>alert(1)</script></style></select>",
-      ["select", "style"],
-      [
-        "<select><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></select>",
-        "<select>alert(1)</select>",
-      ],
-    ],
-    [
-      "combination of svg and style with script payload",
-      "<svg><style><script>alert(1)</script></style></svg>",
-      ["svg", "style"],
-      [
-        "<svg><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></svg>",
-        "<svg><style></style></svg>",
-      ],
-    ],
-    [
-      "combination of math and style with img payload",
-      "<math><style><img src=x onerror=alert(1)></style></math>",
-      ["math", "style"],
-      [
-        "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
-        "<math><style></style></math>",
-      ],
-    ],
-    [
-      "combination of math and style with img payload 2",
-      "<math><style><img src=x onerror=alert(1)></style></math>",
-      ["math", "style", "img"],
-      [
-        "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
-        '<math><style></style></math><img src="x">',
-      ],
-    ],
-    [
-      "combination of svg and style with img payload",
-      "<svg><style><img src=x onerror=alert(1)></style></svg>",
-      ["svg", "style"],
-      [
-        "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
-        "<svg><style></style></svg>",
-      ],
-    ],
-    [
-      "combination of svg and style with img payload 2",
-      "<svg><style><img src=x onerror=alert(1)></style></svg>",
-      ["svg", "style", "img"],
-      [
-        "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
-        '<svg><style></style></svg><img src="x">',
-      ],
-    ],
-    [
-      "combination of svg and style with escaped img payload",
-      "<svg><style>&lt;img src onerror=alert(1)>",
-      ["svg", "style"],
-      [
-        "<svg><style>&amp;lt;img src onerror=alert(1)&gt;</style></svg>",
-        "<svg><style>&lt;img src onerror=alert(1)&gt;</style></svg>",
-      ],
-    ],
-    [
-      "combination of math and style with escaped img payload",
-      "<math><style>&lt;img src onerror=alert(1)>",
-      ["math", "style"],
-      [
-        "<math><style>&amp;lt;img src onerror=alert(1)&gt;</style></math>",
-        "<math><style>&lt;img src onerror=alert(1)&gt;</style></math>",
-      ],
-    ],
-    [
-      "combination of style and disallowed svg with script payload",
-      "<svg><style><style class='</style><script>alert(1)</script>'>",
-      ["style"],
-      ["<style>&lt;style class='</style>alert(1)'&gt;", ""],
-    ],
-    [
-      "combination of style and disallowed math with script payload",
-      "<math><style><style class='</style><script>alert(1)</script>'>",
-      ["style"],
-      ["<style>&lt;style class='</style>alert(1)'&gt;", ""],
-    ],
-    [
-      "math with disallowed mtext and img payload",
-      "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>",
-      ["math", "style"],
-      ["<math><style>&lt;img src=: onerror=alert(1)&gt;</style></math>", "<math></math>"],
-    ],
-  ];
-  for (const [name, input, tags, acceptableResults] of payloadCases) {
-    test(name, () => {
-      assertIncludes(acceptableResults, safeListSanitize(input, { tags }));
+    expect(actual).toBe(input);
+  });
+
+  test("use xlink href external ref is scrubbed", () => {
+    const input = '<svg><use xlink:href="http://bad.com/x#p"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, {
+      tags: ["svg", "use"],
+      attributes: ["href", "xlink:href"],
     });
-  }
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href local ref is preserved", () => {
+    const input = '<svg><use href="#p"></use></svg>';
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(input);
+  });
+
+  test("use href external ref is scrubbed", () => {
+    const input = '<svg><use href="http://bad.com/x#p"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href external ref with leading newline is scrubbed", () => {
+    const input = '<svg><use href="\nhttp://bad.com/x#p"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href external ref after a local ref is scrubbed", () => {
+    const input = '<svg><use href="#p\nhttp://bad.com/x"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href removal does not skip the next attribute", () => {
+    const input = '<svg><use href="http://bad.com/x" fill="url(http://bad.com/) #fff"></use></svg>';
+    const expected = '<svg><use fill="#fff"></use></svg>';
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href", "fill"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href unsafe uri is scrubbed", () => {
+    const input = '<svg><use href="javascript:alert(1)"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use xlink href unsafe uri is scrubbed", () => {
+    const input = '<svg><use xlink:href="javascript:alert(1)"></use></svg>';
+    const expected = "<svg><use></use></svg>";
+    const actual = safeListSanitize(input, {
+      tags: ["svg", "use"],
+      attributes: ["href", "xlink:href"],
+    });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("use href unsafe uri removal does not skip the next attribute", () => {
+    const input =
+      '<svg><use href="javascript:alert(1)" fill="url(http://bad.com/) #fff"></use></svg>';
+    const expected = '<svg><use fill="#fff"></use></svg>';
+    const actual = safeListSanitize(input, { tags: ["svg", "use"], attributes: ["href", "fill"] });
+
+    expect(actual).toBe(expected);
+  });
+
+  test("style with css payload", () => {
+    const input = `<style>div > span { background: "red"; }</style>`;
+    const tags = ["style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      `<style>div &gt; span { background: "red"; }</style>`,
+      `<style>div > span { background: "red"; }</style>`,
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of select and style with css payload", () => {
+    const input = `<select><style>div > span { background: "red"; }</style></select>`;
+    const tags = ["select", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      `<select><style>div &gt; span { background: "red"; }</style></select>`,
+      `<select>div &gt; span { background: "red"; }</select>`,
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of select and style with script payload", () => {
+    const input = "<select><style><script>alert(1)</script></style></select>";
+    const tags = ["select", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<select><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></select>",
+      "<select>alert(1)</select>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of svg and style with script payload", () => {
+    const input = "<svg><style><script>alert(1)</script></style></svg>";
+    const tags = ["svg", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<svg><style>&lt;script&gt;alert(1)&lt;/script&gt;</style></svg>",
+      "<svg><style></style></svg>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of math and style with img payload", () => {
+    const input = "<math><style><img src=x onerror=alert(1)></style></math>";
+    const tags = ["math", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
+      "<math><style></style></math>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of math and style with img payload 2", () => {
+    const input = "<math><style><img src=x onerror=alert(1)></style></math>";
+    const tags = ["math", "style", "img"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<math><style>&lt;img src=x onerror=alert(1)&gt;</style></math>",
+      '<math><style></style></math><img src="x">',
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of svg and style with img payload", () => {
+    const input = "<svg><style><img src=x onerror=alert(1)></style></svg>";
+    const tags = ["svg", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
+      "<svg><style></style></svg>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of svg and style with img payload 2", () => {
+    const input = "<svg><style><img src=x onerror=alert(1)></style></svg>";
+    const tags = ["svg", "style", "img"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<svg><style>&lt;img src=x onerror=alert(1)&gt;</style></svg>",
+      '<svg><style></style></svg><img src="x">',
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of svg and style with escaped img payload", () => {
+    const input = "<svg><style>&lt;img src onerror=alert(1)>";
+    const tags = ["svg", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<svg><style>&amp;lt;img src onerror=alert(1)&gt;</style></svg>",
+      "<svg><style>&lt;img src onerror=alert(1)&gt;</style></svg>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of math and style with escaped img payload", () => {
+    const input = "<math><style>&lt;img src onerror=alert(1)>";
+    const tags = ["math", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<math><style>&amp;lt;img src onerror=alert(1)&gt;</style></math>",
+      "<math><style>&lt;img src onerror=alert(1)&gt;</style></math>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of style and disallowed svg with script payload", () => {
+    const input = "<svg><style><style class='</style><script>alert(1)</script>'>";
+    const tags = ["style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = ["<style>&lt;style class='</style>alert(1)'&gt;", ""];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("combination of style and disallowed math with script payload", () => {
+    const input = "<math><style><style class='</style><script>alert(1)</script>'>";
+    const tags = ["style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = ["<style>&lt;style class='</style>alert(1)'&gt;", ""];
+
+    assertIncludes(acceptableResults, actual);
+  });
+
+  test("math with disallowed mtext and img payload", () => {
+    const input = "<math><mtext><table><mglyph><style><img src=: onerror=alert(1)>";
+    const tags = ["math", "style"];
+    const actual = safeListSanitize(input, { tags });
+    const acceptableResults = [
+      "<math><style>&lt;img src=: onerror=alert(1)&gt;</style></math>",
+      "<math></math>",
+    ];
+
+    assertIncludes(acceptableResults, actual);
+  });
 
   test("should sanitize illegal style properties", () => {
     const raw = `display:block; position:absolute; left:0; top:0; width:100%; height:100%; z-index:1; background-color:black; background-image:url(http://www.ragingplatypus.com/i/cam-full.jpg); background-x:center; background-y:center; background-repeat:repeat;`;
