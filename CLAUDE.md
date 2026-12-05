@@ -707,9 +707,9 @@ Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
 `pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls, `extends Module` classes
 and `Module` imports from `@blazetrails/ruby-compat` or
-`@blazetrails/activesupport`, against `packages/parity/lib/module-count-mark.json`.
+`@blazetrails/activesupport`, against each package's `parity/module-count-mark.json`.
 It is **only-shrink** with no reseed: `--tighten` writes each mark DOWN, every
-mark's destination is 0, and the file is deleted with the class
+mark's destination is 0, and the files are deleted with the class
 (`delete-ruby-compat-module-class-final`). Finding a `Module` next to your work
 is a reason to converge it, not to match it (§ "A documented deviation is debt,
 not permission").
@@ -1370,7 +1370,7 @@ interpolation, to buy eight ActiveModel tests. This is the same trade
 A Rails test whose assertions turn on String identity, frozenness or in-place
 mutation is permanently unportable for that arm. Port the assertions that do
 not depend on it; where those leave a running test short of Rails' count, drop
-each missing one with a row in `packages/parity/lib/test-compare/assertion-receipts/<package>.ts`
+each missing one with a row in `packages/<pkg>/parity/assertion-receipts.ts`
 citing this section. A test with nothing left is parked as `it.skip` under a
 `PERMANENT-SKIP:` line citing this section, its body kept as the Rails body.
 

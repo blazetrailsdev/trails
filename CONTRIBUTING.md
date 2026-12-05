@@ -66,7 +66,7 @@ of the value under test before choosing the built-in.
 
 A Rails test that asserts on a Minitest failure message or `diff` output loses
 that assertion permanently. Record it with a row in
-`packages/parity/lib/test-compare/assertion-receipts/<package>.ts`.
+`packages/<pkg>/parity/assertion-receipts.ts`.
 
 ## Rails-private helpers and `@internal` JSDoc
 
@@ -307,7 +307,7 @@ The two worked examples:
   compatibility is a Rails surface trails deliberately does not ship (PR #5070,
   closed unmerged). No surface, no denominator.
 - **Not admissible** — the `fixtures.rb` / `fixture_set` / `test_fixtures.rb`
-  rows (`packages/parity/lib/unported-files/unscoped.ts:77-99`, 172 AR tests), whose
+  rows (`parity/unported-files-unscoped.ts`, 172 AR tests), whose
   reason is that "Trails users won't ship YAML fixtures". The surface exists:
   `packages/activerecord/lib/fixtures.ts` ships, and [CLAUDE.md](CLAUDE.md)
   names `fixtures({ … })` the canonical test surface. The row went stale and the
