@@ -294,11 +294,6 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
-/**
- * The conventions the running {@link extractPackage} spells names under.
- * Declared above the `!isMainThread` block for the reason
- * `TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT` gives.
- */
 let conventions: Conventions = TRAILS_CONVENTIONS;
 
 if (!isMainThread && parentPort) {

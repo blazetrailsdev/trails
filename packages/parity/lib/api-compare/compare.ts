@@ -4658,7 +4658,6 @@ export function resolveEntityByDeclaringFile(
   return best;
 }
 
-/** The conventions the running {@link main} compares under. */
 let conventions: Conventions = TRAILS_CONVENTIONS;
 
 /**

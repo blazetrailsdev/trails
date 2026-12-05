@@ -135,7 +135,6 @@ export const TS_CLASS_RENAMES: Readonly<Record<string, string>> =
 /** Longest key first (`erb` must beat `rb`), each escaped. */
 function tokenRenameAlternation(tokenRenames: Readonly<Record<string, string>>): string {
   const keys = Object.keys(tokenRenames);
-  // An empty table must match nothing; an empty alternation matches everywhere.
   if (keys.length === 0) return "(?!)";
   return keys
     .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
