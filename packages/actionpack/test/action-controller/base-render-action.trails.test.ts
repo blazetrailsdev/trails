@@ -42,9 +42,7 @@ describe("ActionView::Rendering reaches ActionController::Base as an included mo
     expect(
       rbCallSuper(new BasicController(), ActionViewRendering._normalizeArgs, "x", { layout: "y" }),
     ).toEqual({ layout: "y" });
-    expect(AbstractControllerRendering.instanceMethod("_normalizeArgs")?.value).not.toBe(
-      proto["_normalizeArgs"],
-    );
+    expect(AbstractControllerRendering._normalizeArgs).not.toBe(proto["_normalizeArgs"]);
   });
 
   it("_process_format calls super into AbstractController::Rendering#_process_format", () => {
