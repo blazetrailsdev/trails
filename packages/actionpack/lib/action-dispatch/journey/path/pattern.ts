@@ -1,4 +1,9 @@
-import { regexpEscapeUnicode, rbRegSUnion, rbRegToS } from "@blazetrails/ruby-compat/regexp";
+import {
+  regexpEscape,
+  regexpEscapeUnicode,
+  rbRegSUnion,
+  rbRegToS,
+} from "@blazetrails/ruby-compat/regexp";
 import { Ast } from "../nodes/node.js";
 import { Cat, Group } from "../nodes/node.js";
 import type { Dot, Literal, Node, Or, Slash, Star } from "../nodes/node.js";
@@ -54,11 +59,11 @@ export class AnchoredRegexp extends Visitor {
   }
 
   protected override visitLITERAL(node: Node): string {
-    return regexpEscapeUnicode((node as Literal).left as string);
+    return regexpEscapeUnicode(regexpEscape((node as Literal).left as string));
   }
 
   protected override visitDOT(node: Node): string {
-    return regexpEscapeUnicode((node as Dot).left as string);
+    return regexpEscapeUnicode(regexpEscape((node as Dot).left as string));
   }
 
   protected override visitSLASH(node: Node): string {

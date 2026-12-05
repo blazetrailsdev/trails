@@ -664,7 +664,7 @@ export abstract class Store {
         source = `.*${source.slice(0, source.length)}`;
       }
       return new RegExp(
-        `^${/[uv]/.test(pattern.flags) ? regexpEscapeUnicode(prefix) : regexpEscape(prefix)}:${source}`,
+        `^${/[uv]/.test(pattern.flags) ? regexpEscapeUnicode(regexpEscape(prefix)) : regexpEscape(prefix)}:${source}`,
         pattern.flags,
       );
     } else {

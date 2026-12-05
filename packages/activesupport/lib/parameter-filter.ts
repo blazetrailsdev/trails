@@ -35,7 +35,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscapeUnicode(String(filter))})`,
+          source: `(?i:${regexpEscapeUnicode(regexpEscape(String(filter)))})`,
           unicode: false,
           unicodeSets: false,
         });

@@ -20,8 +20,8 @@ export function regexpEscape(string: string): string {
  * @noRailsEquivalent PERMANENT — `rb_reg_quote` (`vendor/ruby/v3.3.11/re.c:4029`)
  * for a `u`- or `v`-flagged JS pattern.
  */
-export function regexpEscapeUnicode(string: string): string {
-  return regexpEscape(string).replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m));
+export function regexpEscapeUnicode(source: string): string {
+  return source.replace(/\\([\s\S])/g, (m, c: string) => ("-# ".includes(c) ? c : m));
 }
 
 const CONTROL_ESCAPES: Record<string, string> = {
