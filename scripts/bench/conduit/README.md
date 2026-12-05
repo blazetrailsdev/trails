@@ -207,3 +207,23 @@ Rails against trails, alone on core 0, same boot: CPU per request 1193 µs
 against 1185 µs, p95 5.85 ms against 7.60 ms, p99 24.2 ms against 69.8 ms,
 peak RSS 257 MB against 371 MB. The p99 gap is the request graph being
 promoted by scavenges; it is tracked as `request-graph-outlives-a-scavenge-interval`.
+
+### Where the worker's anonymous memory goes (story 2)
+
+`/proc/<pid>/smaps` of the worker 150 s into a 4,000-VU run, anonymous resident
+memory grouped by mapping:
+
+| part                                      | glibc default | `MALLOC_ARENA_MAX=2` |
+| ----------------------------------------- | ------------- | -------------------- |
+| V8 heap pages (256 KiB mappings)          | 137.9 MB      | 127.1 MB             |
+| glibc thread arenas (≤ 16 MiB mappings)   | 27.2 MB       | 11.8 MB              |
+| glibc main arena (`[heap]`)               | 22.6 MB       | 30.7 MB              |
+| V8 code range and other large mappings    | 6.7 MB        | 6.6 MB               |
+| small anonymous mappings (≤ 1 MiB)        | 7.2 MB        | 6.3 MB               |
+| file-backed: the `node` binary, libraries | 66.7 MB       | 66.7 MB              |
+
+The only part over 50 MB is the V8 heap itself, which is the promoted request
+graph (`request-graph-outlives-a-scavenge-interval`). Native allocation,
+better-sqlite3 and libuv included, is about 50 MB across all arenas; capping
+the arenas at two moves it into the main arena and saves ~15 MB, which is why
+`start.sh` sets it.
