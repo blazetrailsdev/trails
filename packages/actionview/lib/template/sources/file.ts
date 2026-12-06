@@ -8,6 +8,7 @@ export class File {
     this._filename = filename;
   }
 
+  /** @missingRailsName filename — PERMANENT */
   toString(): string {
     const compiled = loadedFileExports(this._filename);
     // @inventedArm if — PERMANENT

@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { htmlSafe, kernelArray, type SafeBuffer } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
 import type { LookupContext } from "../lookup-context.js";
@@ -89,6 +90,7 @@ export class RenderedCollection {
     private readonly spacer: RenderedTemplate,
   ) {}
 
+  /** @missingRailsName body — PERMANENT */
   get body(): SafeBuffer {
     return htmlSafe(this.renderedTemplates.map((t) => t.body).join(this.spacer.body.toString()));
   }
@@ -162,7 +164,10 @@ export function raiseInvalidOptionAs(as: unknown): never {
   );
 }
 
-/** @internal */
+/**
+ * @missingRailsName dup — PERMANENT
+ * @internal
+ */
 export function partialPath(this: ObjectRenderingHost, object: unknown, view: ViewContext): string {
   const contextPrefix = this.contextPrefix;
   if (rbObjRespondTo(object, "toModel")) object = (object as { toModel(): unknown }).toModel();
@@ -179,7 +184,7 @@ export function partialPath(this: ObjectRenderingHost, object: unknown, view: Vi
   if (view.prefixPartialPathWithControllerNamespace) {
     const cached = getPrefixedName(contextPrefix!, path);
     if (cached !== undefined) return cached;
-    const merged = mergePrefixIntoObjectPath(contextPrefix!, path);
+    const merged = mergePrefixIntoObjectPath(contextPrefix!, rbObjDup(path));
     setPrefixedName(contextPrefix!, path, merged);
     return merged;
   }

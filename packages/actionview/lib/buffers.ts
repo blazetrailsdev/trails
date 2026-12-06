@@ -3,31 +3,32 @@ import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 
 export class OutputBuffer {
-  private _raw: string;
+  private _rawBuffer: string;
 
   constructor(buffer: string | SafeBuffer = "") {
-    this._raw = buffer instanceof SafeBuffer ? buffer.toString() : String(buffer);
+    this._rawBuffer = buffer instanceof SafeBuffer ? buffer.toString() : String(buffer);
   }
 
   get length(): number {
-    return this._raw.length;
+    return this._rawBuffer.length;
   }
 
   isEmpty(): boolean {
-    return this._raw.length === 0;
+    return this._rawBuffer.length === 0;
   }
 
   isBlank(): boolean {
-    return /^\s*$/.test(this._raw);
+    return /^\s*$/.test(this._rawBuffer);
   }
 
+  /** @missingRailsName rawBuffer — PERMANENT */
   toString(): SafeBuffer {
-    return htmlSafe(this._raw);
+    return htmlSafe(this._rawBuffer);
   }
 
   /** @noRailsEquivalent PERMANENT */
   toStr(): string {
-    return this._raw;
+    return this._rawBuffer;
   }
 
   get htmlSafe(): true {
@@ -38,11 +39,11 @@ export class OutputBuffer {
     if (value === null || value === undefined) return this;
     rejectThenable(value);
     if (isHtmlSafe(value)) {
-      this._raw += (value as SafeBuffer).toString();
+      this._rawBuffer += (value as SafeBuffer).toString();
     } else if (value instanceof OutputBuffer) {
-      this._raw += value.toStr();
+      this._rawBuffer += value.toStr();
     } else {
-      this._raw += htmlEscape(value).toString();
+      this._rawBuffer += htmlEscape(value).toString();
     }
     return this;
   }
@@ -52,7 +53,7 @@ export class OutputBuffer {
       throw new TypeError("no implicit conversion of nil into String");
     }
     rejectThenable(value);
-    this._raw += value instanceof SafeBuffer ? value.toString() : String(value);
+    this._rawBuffer += value instanceof SafeBuffer ? value.toString() : String(value);
     return this;
   }
 
@@ -69,12 +70,12 @@ export class OutputBuffer {
   safeExprAppend(value: unknown): this {
     if (value === null || value === undefined) return this;
     rejectThenable(value);
-    this._raw += value instanceof SafeBuffer ? value.toString() : rbObjAsString(value);
+    this._rawBuffer += value instanceof SafeBuffer ? value.toString() : rbObjAsString(value);
     return this;
   }
 
   initializeCopy(other: OutputBuffer): this {
-    this._raw = other.toStr();
+    this._rawBuffer = other.toStr();
     return this;
   }
 
@@ -88,8 +89,9 @@ export class OutputBuffer {
   capture<TArgs extends unknown[]>(...args: [...TArgs, (...args: TArgs) => unknown]): SafeBuffer;
   capture(...args: unknown[]): SafeBuffer | Promise<SafeBuffer> {
     const block = args.pop() as (...args: unknown[]) => unknown;
-    const saved = this._raw;
-    this._raw = "";
+    let newBuffer = "";
+    const oldBuffer = this._rawBuffer;
+    this._rawBuffer = newBuffer;
     let pending = false;
     try {
       const result = block(...args);
@@ -98,20 +100,22 @@ export class OutputBuffer {
         return (async () => {
           try {
             await result;
-            return htmlSafe(this._raw);
+            newBuffer = this._rawBuffer;
+            return htmlSafe(newBuffer);
           } finally {
-            this._raw = saved;
+            this._rawBuffer = oldBuffer;
           }
         })();
       }
-      return htmlSafe(this._raw);
+      newBuffer = this._rawBuffer;
+      return htmlSafe(newBuffer);
     } finally {
-      if (!pending) this._raw = saved;
+      if (!pending) this._rawBuffer = oldBuffer;
     }
   }
 
   equals(other: unknown): boolean {
-    return other instanceof OutputBuffer && other.toStr() === this._raw;
+    return other instanceof OutputBuffer && other.toStr() === this._rawBuffer;
   }
 
   raw(): RawOutputBuffer {
@@ -120,12 +124,12 @@ export class OutputBuffer {
 
   /** @internal */
   get rawBuffer(): string {
-    return this._raw;
+    return this._rawBuffer;
   }
 
   /** @internal */
   appendRaw(value: string): void {
-    this._raw += value;
+    this._rawBuffer += value;
   }
 }
 

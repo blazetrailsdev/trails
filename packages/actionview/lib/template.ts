@@ -245,7 +245,7 @@ export class Template {
   translateLocation(backtraceLocation: BacktraceLocation, spot: Spot): Spot {
     const handler = this.handler as LocationTranslatingHandler;
     if (typeof handler.translateLocation === "function") {
-      return handler.translateLocation(spot, backtraceLocation, this.source) ?? spot;
+      return handler.translateLocation(spot, backtraceLocation, this.encodeBang()) ?? spot;
     } else {
       return spot;
     }
