@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Security updates only: a limit of 0 opens no routine version-update PRs,
+  # while security updates still flow once enabled in repo settings.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: ci
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    ignore:
+      # Exact nightly pin and toolchain aliases (root package.json, .pnpmfile.cjs).
+      - dependency-name: typescript
+      - dependency-name: typescript-5
+      - dependency-name: typescript-6
