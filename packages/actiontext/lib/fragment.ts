@@ -46,7 +46,7 @@ export class Fragment {
     return this.update(async (source) => {
       for (const node of source.css(selector).toA()) {
         const replacementNode = await block(node);
-        if (!node.equals(replacementNode)) node.replace(String(replacementNode));
+        if (!node.equals(replacementNode)) node.replace(toS(replacementNode));
       }
     });
   }

@@ -137,8 +137,38 @@ export class CampfireCableTestCase extends CampfireTestCase {
 export interface CampfireCableTestCase extends InstanceType<typeof ActionCableTestHelper> {}
 include(CampfireCableTestCase, ActionCableTestHelper);
 
+const { Behavior: ChannelTestBehavior } =
+  await import("@blazetrails/actioncable/channel/test-case");
+
+/** Campfire's `ActionCable::Channel::TestCase`, with the app's fixtures. */
+export class CampfireChannelTestCase extends CampfireCableTestCase {}
+include(CampfireChannelTestCase, ChannelTestBehavior);
+
+const { Behavior: ConnectionTestBehavior } =
+  await import("@blazetrails/actioncable/connection/test-case");
+
+/** Campfire's `ActionCable::Connection::TestCase`, with the app's fixtures. */
+export class CampfireConnectionTestCase extends CampfireTestCase {}
+include(CampfireConnectionTestCase, ConnectionTestBehavior);
+
+const { TestCase: ActionViewTestCase, TestController: ActionViewTestController } =
+  await import("@blazetrails/actionview/test-case");
+const { ActionController } = await import("@blazetrails/actionpack");
+await ActionController.Trailties.Helpers.inherited(ActionViewTestController as never);
+
+/** Campfire's `ActionView::TestCase`, with the app's fixtures. */
+export class CampfireViewTestCase extends ActionViewTestCase {
+  static {
+    (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
+    (this as unknown as { fixturePaths: string[] }).fixturePaths = [FIXTURES];
+    (this as unknown as { fixtures(...names: string[]): void }).fixtures(":all");
+  }
+
+  test(): void {}
+}
+
 /** Runs Campfire's test setup and teardown around each test of the enclosing `describe`. */
-type Hooks = { beforeSetup(): Promise<unknown>; afterTeardown(): Promise<unknown> };
+type Hooks = { beforeSetup(): unknown; afterTeardown(): unknown };
 export function useTestCase(): () => CampfireTestCase;
 export function useTestCase<T extends Hooks>(klass: new (name: string) => T): () => T;
 export function useTestCase<T extends Hooks>(

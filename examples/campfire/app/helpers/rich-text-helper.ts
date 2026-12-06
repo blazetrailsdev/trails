@@ -22,7 +22,7 @@ export const RichTextHelper = {
   },
 
   async editableBody(this: ViewHost, message: Message): Promise<RichText> {
-    const body = (await message.body)!;
+    const body = await message.body;
     const fragment = Fragment.wrap(body.readAttributeBeforeTypeCast("body"));
 
     const transformed = await fragment.replace(ActionText.Attachment!.tagName, async (node) => {
@@ -43,6 +43,8 @@ export const RichTextHelper = {
       return node;
     });
 
-    return new RichText({ body: transformed.toHtml() });
+    const richText = new RichText();
+    await richText.setBody(transformed.toHtml());
+    return richText;
   },
 };

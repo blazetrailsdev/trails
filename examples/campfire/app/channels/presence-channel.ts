@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import type { Base as Server } from "@blazetrails/actioncable/server/base";
 import { ActionCable } from "@blazetrails/actioncable";
 import type { Membership } from "../models/membership.ts";
@@ -24,13 +25,13 @@ export class PresenceChannel extends RoomChannel {
   }
 
   private async membership(): Promise<Membership | null> {
-    return await this.room!.memberships.findBy({ user: this.currentUser });
+    return await this.room!.memberships.findBy({ user: this.currentUser() });
   }
 
   private async broadcastReadRoom(): Promise<void> {
-    await (ActionCable.server() as Server).broadcast(`user_${this.currentUser.id}_reads`, {
+    await (ActionCable.server() as Server).broadcast(`user_${this.currentUser().id}_reads`, {
       room_id: (await this.membership())!.room_id,
-      at: Date.now() / 1000,
+      at: Time.current().toF(),
     });
   }
 }

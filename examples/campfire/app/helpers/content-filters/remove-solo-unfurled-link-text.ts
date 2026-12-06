@@ -7,7 +7,7 @@ import { Filter } from "../../../lib/trails-ext/filter.ts";
 type Node = {
   get(name: string): string | null;
   atCss(s: string): unknown;
-  innerHtml: string;
+  setInnerHtml(nodeOrTags: string): void;
   toString(): string;
 };
 
@@ -44,7 +44,7 @@ export class RemoveSoloUnfurledLinkText extends Filter {
       ...this.fragment.findAll(
         `action-text-attachment[@content-type='${OpengraphEmbed.OPENGRAPH_EMBED_CONTENT_TYPE}']`,
       ),
-    ] as unknown as Node[];
+    ];
   }
 
   private normalizeTweetUrl(url: string | null): string | null {
@@ -73,7 +73,7 @@ export class RemoveSoloUnfurledLinkText extends Filter {
 
   private async removeLinkTextFromWrappingDiv(): Promise<unknown> {
     return await this.fragment.replace("div", (node) => {
-      (node as unknown as Node).innerHtml = this.unfurledLinks()[0].toString();
+      (node as unknown as Node).setInnerHtml(this.unfurledLinks()[0].toString());
       return node;
     });
   }

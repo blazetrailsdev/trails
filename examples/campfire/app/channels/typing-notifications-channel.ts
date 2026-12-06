@@ -10,6 +10,6 @@ export class TypingNotificationsChannel extends RoomChannel {
   }
 
   private currentUserAttributes(): unknown {
-    return this.currentUser.slice("id", "name");
+    return this.currentUser().slice("id", "name");
   }
 }

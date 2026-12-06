@@ -13,6 +13,6 @@ export class RoomChannel extends Channel {
   }
 
   private async findRoom(): Promise<Room | null> {
-    return await this.currentUser.rooms.findBy({ id: this.params.get("room_id") });
+    return await this.currentUser().rooms.findBy({ id: this.params.get("room_id") });
   }
 }

@@ -61,7 +61,7 @@ export class RoomMessagesChannel extends Channel {
     const streamName = this.verifiedStreamNameFromParams() as string | null;
     if (
       isPresent(streamName) &&
-      (await RoomMessagesChannel.subscribableRoom(this.currentUser, streamName))
+      (await RoomMessagesChannel.subscribableRoom(this.currentUser(), streamName))
     ) {
       return streamName;
     }
