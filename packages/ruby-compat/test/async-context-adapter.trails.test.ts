@@ -85,5 +85,41 @@ describe("fallback AsyncContextAdapter", () => {
       });
       expect(ctx.getStore()).toBeUndefined();
     });
+
+    it("a forked async flow does not leak its store into the caller", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      let forked!: Promise<unknown>;
+      await ctx.run("request", async () => {
+        forked = adapter.fork!(() => ctx.run("thread", () => tick(5)));
+        expect(ctx.getStore()).toBe("request");
+        await tick(10);
+        expect(ctx.getStore()).toBe("request");
+      });
+      await forked;
+      expect(ctx.getStore()).toBeUndefined();
+    });
+
+    it("runs turns one at a time, each with the stores it was requested with", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const idle = adapter.snapshot!();
+      const job = ctx.run("job", () => adapter.snapshot!());
+      const seen: Array<[string, string | undefined]> = [];
+      const flow = (name: string, seat: unknown) =>
+        adapter.turn!(seat, async () => {
+          seen.push([name, ctx.getStore()]);
+          await ctx.run(`${name}-inner`, () => tick(5));
+          seen.push([name, ctx.getStore()]);
+        });
+      await Promise.all([flow("request", idle), flow("job", job)]);
+      expect(seen).toEqual([
+        ["request", undefined],
+        ["request", undefined],
+        ["job", "job"],
+        ["job", "job"],
+      ]);
+      expect(ctx.getStore()).toBeUndefined();
+    });
   });
 });
