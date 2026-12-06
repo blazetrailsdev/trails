@@ -87,7 +87,7 @@ export class Request {
     return resp;
   }
 
-  proxyOptions(): [] | [string | null, number | null, string | null, string | null] {
+  proxyOptions(): [] | [string | null, number | bigint | null, string | null, string | null] {
     if (this._options.proxy == null) return [];
 
     const proxyUri = URI.parse(this._options.proxy);
