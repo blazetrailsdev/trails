@@ -1,7 +1,7 @@
 import { ArgumentError } from "../argument-error.js";
 import { classModule } from "../class-module.js";
 import { Hash } from "../hash.js";
-import { rbObjAsString, TopLevel } from "../object.js";
+import { rbObjAsString } from "../object.js";
 import * as tables from "./tables.js";
 
 /**
@@ -319,5 +319,3 @@ export class UnicodeNormalize {
     });
   }
 }
-
-TopLevel.UnicodeNormalize = UnicodeNormalize;
