@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { Claims } from "../lib/claims.js";
 import {
