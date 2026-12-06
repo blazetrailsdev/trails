@@ -228,7 +228,7 @@ function inherited(this: HelpersClass, klass: HelpersClass): void {
   if (!isAnonymous(klass)) klass.defaultHelperModuleBang();
 }
 
-export const ClassMethods = {
+const ClassMethods = {
   helperMethod,
   helper,
   clearHelpers,
@@ -244,7 +244,8 @@ include(ClassMethods, Resolution);
 /** @inventedArm if — PERMANENT */
 export const Helpers = defineModule({
   get _helpers(): HelperMethodsModule {
-    return (rbObjClass(this) as unknown as HelpersClass)._helpers;
+    return (rbObjClass(this) as ReturnType<typeof rbObjClass> & Pick<HelpersClass, "_helpers">)
+      ._helpers;
   },
   ClassMethods,
 }) as {
