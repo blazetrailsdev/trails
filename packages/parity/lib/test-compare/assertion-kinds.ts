@@ -82,8 +82,6 @@ const NEGATION: Partial<Record<CanonicalKind, CanonicalKind>> = {
   // which minitest spells as its own assertion rather than as `refute_raises`.
   raises: "nothingRaised",
   nothingRaised: "raises",
-  // `expect(a).not.toBeComparedTo(op, b)` is RSpec's `not_to be op b`, the
-  // `refute_operator` shape below.
   operator: "falsy",
 };
 
@@ -239,7 +237,6 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   "expect_to_be_>=": "operator",
   "expect_to_be_<": "operator",
   "expect_to_be_<=": "operator",
-  // RSpec's `not_to be op b` is `!(a op b)`, the `refute_operator` shape.
   "expect_not_to_be_>": "falsy",
   "expect_not_to_be_>=": "falsy",
   "expect_not_to_be_<": "falsy",

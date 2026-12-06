@@ -85,6 +85,7 @@ export class UserAgent {
     return this.toStr();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): string {
     if (this.product && !this.version.isNil() && this.comment) {
       return `${this.product}/${this.version} (${this.comment.join("; ")})`;

@@ -54,6 +54,7 @@ export class Version {
     return [...this._sequences];
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): string {
     return this._str;
   }

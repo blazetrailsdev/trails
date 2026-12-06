@@ -21,6 +21,7 @@ export interface BaseHash {
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Base extends Array<UserAgent> {
+  /** @noRailsEquivalent PERMANENT */
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -50,6 +51,7 @@ export class Base extends Array<UserAgent> {
     return this.toStr();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): string {
     return this.join(" ");
   }
