@@ -40,7 +40,7 @@ runs:
       with:
         version: ${{ inputs.pnpm-version }}
     - if: runner.environment == 'github-hosted'
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         cache: pnpm
@@ -60,7 +60,7 @@ runs:
     # to `self-hosted`, the runner image must ship the pinned pnpm in the
     # image itself or the version assertion below fails.
     - if: runner.environment != 'github-hosted'
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         package-manager-cache: false
@@ -78,7 +78,7 @@ runs:
         EXPECTED: ${{ inputs.node-version }}
       run: rm -rf "$RUNNER_TOOL_CACHE/node/$EXPECTED"
     - if: steps.node-check.outputs.ok != 'true'
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         package-manager-cache: false
