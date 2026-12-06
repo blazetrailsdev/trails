@@ -28,10 +28,9 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
   for (const pool of Base.connectionHandler.connectionPoolList("all")) {
     const leaked = pool.isActiveConnection();
     if (!leaked?.isTransactionOpen()) continue;
-    console.log(
-      `::warning title=AR leaked transaction::${dyBoot.__arDyPreviousFile ?? "unknown file"} left ${leaked.openTransactions()} open transaction(s) on ${pool.dbConfig.name}`,
+    throw new RuntimeError(
+      `${dyBoot.__arDyPreviousFile ?? "unknown file"} left ${leaked.openTransactions()} open transaction(s) on ${pool.dbConfig.name}`,
     );
-    while (leaked.isTransactionOpen()) await leaked.rollbackTransaction();
   }
   const { adapterSpecificTables, stampCanonicalSchema } =
     await import("./canonical-schema-stamp.js");
