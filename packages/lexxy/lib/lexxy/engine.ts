@@ -1,9 +1,9 @@
+import { ActionText as TagsActionText } from "@blazetrails/actiontext/app/helpers/action-text/tag-helper.js";
 import { ActionText } from "@blazetrails/actiontext";
 import {
   FormBuilder as ActionViewFormBuilder,
   FormHelper as ActionViewFormHelper,
 } from "@blazetrails/actionview/helpers/form-helper.js";
-import { Tags } from "@blazetrails/actionview/namespaces.js";
 import { OrderedOptions, onLoad, TopLevel } from "@blazetrails/activesupport";
 import { Loofah } from "@blazetrails/html-sanitizer";
 import {
@@ -59,10 +59,7 @@ export class Engine extends TrailsEngine {
           prepend(ActionText.TagHelper!, TagHelper);
           prepend(ActionViewFormHelper, FormHelper);
           prepend(ActionViewFormBuilder, FormBuilder);
-          prepend(
-            (Tags as unknown as { ActionText: { prototype: object } }).ActionText,
-            ActionTextTag,
-          );
+          prepend(TagsActionText, ActionTextTag);
           rbClearMethodCache();
 
           if (app.config.lexxy.overrideActionTextDefaults) Lexxy.overrideActionTextDefaults();
@@ -86,14 +83,7 @@ export class Engine extends TrailsEngine {
 
     this.initializer("lexxy.sanitization", () => {
       onLoad("action_text_content", () => {
-        const ContentHelper = ActionText.ContentHelper as unknown as {
-          new (): {
-            sanitizerAllowedTags(): Iterable<string>;
-            sanitizerAllowedAttributes(): Iterable<string>;
-          };
-          allowedTags: string[] | null;
-          allowedAttributes: string[] | null;
-        };
+        const ContentHelper = ActionText.ContentHelper!;
         const tagsHost = class {};
         include(tagsHost, ContentHelper);
         const defaultAllowedTags =

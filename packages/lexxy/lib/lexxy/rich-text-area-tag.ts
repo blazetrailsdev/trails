@@ -64,26 +64,22 @@ export class TagHelper {
         if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace=")) {
           this.prefixPartialPathWithControllerNamespace = false;
         }
-        return Fragment.wrap(html).replace(
-          (Attachment as unknown as { tagName: string }).tagName,
-          async (node: Html5Node) => {
-            if (!isPresent(node.get("url"))) {
-              const attachment = await (
-                Attachment as unknown as {
-                  fromNode(node: Html5Node): Promise<{ contentType: unknown }>;
-                }
-              ).fromNode(node);
+        return Fragment.wrap(html).replace(Attachment.tagName, async (node: Html5Node) => {
+          if (!isPresent(node.get("url"))) {
+            const attachment = await Attachment.fromNode(node);
+            node.set(
+              "content",
+              JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
+            );
+            const contentType: unknown = node.get("content-type");
+            if (contentType == null || contentType === false)
               node.set(
-                "content",
-                JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
+                "content-type",
+                String((attachment as unknown as { contentType: unknown }).contentType),
               );
-              const contentType: unknown = node.get("content-type");
-              if (contentType == null || contentType === false)
-                node.set("content-type", String(attachment.contentType));
-            }
-            return node;
-          },
-        );
+          }
+          return node;
+        });
       }
       return null;
     } else {

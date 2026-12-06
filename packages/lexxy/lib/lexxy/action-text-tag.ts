@@ -49,3 +49,9 @@ export class ActionTextTag {
     return this.errorWrapping(htmlTag);
   }
 }
+
+declare module "@blazetrails/actiontext/app/helpers/action-text/tag-helper.js" {
+  interface ActionText {
+    lexxyRender(): Promise<unknown>;
+  }
+}
