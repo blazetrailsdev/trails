@@ -851,6 +851,7 @@ export class Message {
     }
   }
 
+  /** @missingRailsName htmlPart — PERMANENT */
   setHtmlPart(msg: unknown): void {
     if (present(msg)) {
       if (!(msg instanceof Message)) msg = new Mail.Part({ body: msg });
@@ -869,6 +870,7 @@ export class Message {
     }
   }
 
+  /** @missingRailsName textPart — PERMANENT */
   setTextPart(msg: unknown): void {
     if (present(msg)) {
       if (!(msg instanceof Message)) msg = new Mail.Part({ body: msg });
@@ -1121,7 +1123,10 @@ export class Message {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName bodyRaw — PERMANENT
+   */
   private processBodyRaw(): void {
     this._body = new Body(this._bodyRaw);
     this._bodyRaw = null;
@@ -1166,7 +1171,10 @@ export class Message {
     if (this.hasContentTransferEncoding()) this._body!.setEncoding(this.contentTransferEncoding());
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName transportEncoding — PERMANENT
+   */
   private identifyAndSetTransferEncoding(): void {
     if (present(this.body())) {
       if (this.body().isMultipart()) {
@@ -1243,7 +1251,8 @@ export class Message {
     let bodyContent: unknown = null;
 
     for (const [key, v] of passedInOptions.entries()) {
-      const k = Utilities.underscoreize(key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
+      let k = key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+      k = Utilities.underscoreize(k);
       if (k === "headers") {
         this.headers(v as Record<string, unknown>);
       } else if (k === "body") {

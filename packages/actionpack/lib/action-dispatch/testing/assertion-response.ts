@@ -1,7 +1,6 @@
 import { ActionDispatch } from "../../namespaces.js";
 import { Response } from "../http/response.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { HTTP_STATUS_CODES } from "@blazetrails/rack";
 
 const GENERIC_RESPONSE_CODES: Record<string, string> = {
@@ -36,7 +35,7 @@ export class AssertionResponse {
 /** @internal */
 function codeFromName(name: string): number | string {
   if (Object.hasOwn(GENERIC_RESPONSE_CODES, name)) return GENERIC_RESPONSE_CODES[name];
-  return Response.rackStatusCode(stringToSym(name.slice(1)));
+  return Response.rackStatusCode(name);
 }
 
 /** @internal */

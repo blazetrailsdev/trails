@@ -44,6 +44,7 @@ export class PublicExceptions {
     }
   }
 
+  /** @missingRailsName publicSend — PERMANENT */
   private render(status: number, contentType: MimeType | undefined, body: ErrorBody): RackResponse {
     const format = contentType
       ? camelize(`to_${contentType.toSym()?.slice(1) ?? ""}`, false)

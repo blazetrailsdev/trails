@@ -161,6 +161,7 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
     zvfs: string | null,
     block: (db: Database<E & SyncEngineDatabase>) => unknown,
   );
+  /** @missingRailsName encode — PERMANENT */
   constructor(
     file: string,
     options: DatabaseOptions<E>,

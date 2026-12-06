@@ -1,3 +1,4 @@
+import { except } from "@blazetrails/ruby-compat/hash";
 import { Notifications, reverseMerge } from "@blazetrails/activesupport";
 import { Marcel } from "@blazetrails/marcel";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -73,9 +74,8 @@ export class Variation {
 
   /** @internal */
   private transformer(): ImageProcessingTransformer {
-    const { format: _format, ...transformations } = this.transformations;
     return new (Transformers.ImageProcessingTransformer as typeof ImageProcessingTransformer)(
-      transformations,
+      except(this.transformations, "format"),
     );
   }
 }

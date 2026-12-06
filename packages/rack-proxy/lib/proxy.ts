@@ -1,7 +1,8 @@
 import { Rack, Request, type Headers, type RackResponse } from "@blazetrails/rack";
-import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { each, rbFArray, toA } from "@blazetrails/ruby-compat/array";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
+import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
@@ -123,11 +124,10 @@ export class Proxy {
   };
 
   static extractHttpRequestHeaders(env: RackEnv): Headers {
-    const headers = this.buildHeaderHash(
-      Object.entries(env)
-        .filter(([k, v]) => /^HTTP_[A-Z0-9_.]+$/m.test(k) && v != null)
-        .map(([k, v]): [string, unknown] => [this.reconstructHeaderName(k), v]),
-    );
+    const pairs = Object.entries(env)
+      .filter(([k, v]) => /^HTTP_[A-Z0-9_.]+$/m.test(k) && v != null)
+      .map(([k, v]): [string, unknown] => [this.reconstructHeaderName(k), v]);
+    const headers = this.buildHeaderHash(pairs);
 
     const connectionNamed = stringSplit(
       String(headers.get("Connection") ?? "").toLowerCase(),
@@ -150,8 +150,8 @@ export class Proxy {
     return headers.mergeBang({ "X-Forwarded-For": xForwardedFor });
   }
 
-  static normalizeHeaders(headers: Record<string, unknown>): Headers {
-    const mapped = Object.entries(headers).map(([k, v]): [string, unknown] => {
+  static normalizeHeaders(headers: Record<string, unknown> | Headers): Headers {
+    const mapped = (toA(headers) as [string, unknown][]).map(([k, v]): [string, unknown] => {
       let value: unknown;
       if (Array.isArray(v)) {
         if (v.length === 1) {
@@ -166,23 +166,26 @@ export class Proxy {
       }
       return [this.titleize(k), value];
     });
-    return this.buildHeaderHash(Object.entries(Object.fromEntries(mapped)));
+    return this.buildHeaderHash(Object.fromEntries(mapped));
   }
 
-  static buildHeaderHash(pairs: Iterable<[string, unknown]>): Headers {
+  static buildHeaderHash(pairs: Iterable<[string, unknown]> | Record<string, unknown>): Headers {
     if (constDefined(Rack, "Headers", false)) {
       const headers = new (constGet(Rack, "Headers") as typeof Headers)();
-      for (const [k, v] of pairs) headers.set(k, v as string);
+      each(pairs, ([k, v]: [string, unknown]) => headers.set(k, v as string));
       return headers;
     } else {
       const HeaderHash = constGet(Rack, "Utils::HeaderHash") as new (
-        pairs: Iterable<[string, unknown]>,
+        pairs: Iterable<[string, unknown]> | Record<string, unknown>,
       ) => Headers;
       return new HeaderHash(pairs);
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName tr — PERMANENT
+   */
   protected static reconstructHeaderName(name: string): string {
     return this.titleize(name.replace(/^HTTP_/m, "").replaceAll("_", "-"));
   }
@@ -298,7 +301,10 @@ export class Proxy {
     return true;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName toI — PERMANENT
+   */
   protected async performRequest(env: RackEnv): Promise<RackResponse> {
     const sourceRequest = new Request(env);
     let code: number;
@@ -395,11 +401,7 @@ export class Proxy {
         );
         if (this.logger != null && this.logger !== false) targetResponse.logger = this.logger;
         code = await targetResponse.code();
-        headers = this.prepareResponseHeaders(
-          Object.fromEntries((await targetResponse.headers()).entries()),
-          code,
-          targetRequest,
-        );
+        headers = this.prepareResponseHeaders(await targetResponse.headers(), code, targetRequest);
         if (this.isResponseBodyPermitted(targetRequest, code)) {
           targetResponse.maxResponseLength = this.maxResponseLength as number | null;
           body = targetResponse;
@@ -408,10 +410,7 @@ export class Proxy {
           body = [];
         }
       } else {
-        const http = new Net.HTTP(
-          backend.host!,
-          backend.port == null ? null : Number(backend.port),
-        );
+        const http = new Net.HTTP(backend.host as string, backend.port as number | bigint | null);
         this.configureBackendConnection(http, { useSsl, readTimeout });
         await http.start(async () => {
           await http.request(targetRequest, null, async (response) => {
@@ -479,14 +478,17 @@ export class Proxy {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName toI — PERMANENT
+   */
   private prepareResponseHeaders(
-    rawHeaders: Record<string, unknown>,
+    rawHeaders: Record<string, unknown> | Headers,
     code: number,
     request: NetHTTPRequest,
   ): Headers {
     const headers = (this.constructor as typeof Proxy).buildHeaderHash(
-      Object.keys(rawHeaders).map((key): [string, unknown] => [key, rawHeaders[key]]),
+      keys(rawHeaders).map((key): [string, unknown] => [key, hashAref(rawHeaders, key)]),
     );
     const transferEncoding = headers.get("Transfer-Encoding");
     const contentLength = headers.get("Content-Length");
@@ -532,9 +534,7 @@ export class Proxy {
       headers.delete("Content-Length");
       headers.delete("Content-Type");
     }
-    return (this.constructor as typeof Proxy).normalizeHeaders(
-      Object.fromEntries(headers.entries()),
-    );
+    return (this.constructor as typeof Proxy).normalizeHeaders(headers);
   }
 
   /** @internal */

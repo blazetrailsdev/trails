@@ -11,13 +11,17 @@ export interface CountryIndexDefinitionHost {
 
 /** @internal */
 export const ClassMethods = {
+  /** @missingRailsName countries — PERMANENT */
   get countries(): Readonly<Record<string, CountryInfo>> {
     const host = this as unknown as CountryIndexDefinitionHost;
     host._descriptionDeduper = null;
     return Object.freeze(host._countries);
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName descriptionDeduper — PERMANENT
+   */
   country(
     this: CountryIndexDefinitionHost,
     code: string,

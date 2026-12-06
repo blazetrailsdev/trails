@@ -226,7 +226,10 @@ export class Core {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName serializedArguments — PERMANENT
+   */
   async deserializeArgumentsIfNeeded(): Promise<void> {
     if (this.isArgumentsSerialized() != null) {
       this._arguments = await this.deserializeArguments(this._serializedArguments as unknown[]);

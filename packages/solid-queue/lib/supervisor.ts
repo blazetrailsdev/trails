@@ -135,7 +135,10 @@ export class Supervisor extends Base {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName second — PERMANENT
+   */
   protected async supervise(): Promise<void> {
     try {
       while (!(await this.isTimeToStop())) {

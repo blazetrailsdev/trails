@@ -132,7 +132,7 @@ export class XPathVisitor {
       const isDirect = node.value[1].value[0] == null;
       return `.${isDirect ? "" : "//"}${node.value[1].accept(this)}`;
     } else {
-      this.validateXpathFunctionName(fn);
+      this.validateXpathFunctionName(node.value[0]);
 
       const args = [".", ...node.value.slice(1).map((arg) => this.xpathFunctionArgument(arg))];
       return `nokogiri:${fn}${args.join(",")})`;

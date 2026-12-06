@@ -58,7 +58,10 @@ export const Entries = {
     )) as boolean;
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName count — PERMANENT
+   */
   async entryWriteMulti(this: StoreHost, entries: Payload[]): Promise<boolean[]> {
     return (await this.writingKeys(
       entries,

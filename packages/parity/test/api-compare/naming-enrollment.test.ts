@@ -119,8 +119,6 @@ describe("namingGatedPackages", () => {
   });
 
   it("does not gate a package outside both the closure and the enrollment set", () => {
-    expect(namingGatedPackages({ files: { activesupport: ["a.rb"] } })).not.toContain(
-      "actiondispatch",
-    );
+    expect(namingGatedPackages({ files: { activesupport: ["a.rb"] } })).not.toContain("actionview");
   });
 });

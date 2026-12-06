@@ -37,6 +37,7 @@ export type NamingClass =
   | "ivar-reflection"
   | "implicit-to-s"
   | "encoding-tag"
+  | "awaited-load"
   | "burndown";
 
 export interface NamingClassInfo {
@@ -103,7 +104,9 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     reason:
       "Ruby `owner.instance_exec(&block)` (belongs_to_association.rb:47) is trails' " +
       "`block(this.owner)` — the block is a plain function and the receiver its argument, so " +
-      "the recorder sees `instance_exec` against `block`. Same for a Ruby block passed as a " +
+      "the recorder sees `instance_exec` against `block`. A block that takes no argument is " +
+      "`proc.call(this)` instead, so `instanceExec` against `call` is the same idiom " +
+      "(`instance_exec(&@queue_name)`, active_job/queue_name.rb:63). Same for a Ruby block passed as a " +
       "trailing `{ }` (`model_class.unscoped { yield }`, locator.rb:223) where trails passes " +
       "the callback as an argument. Scoped to the cited Ruby call sites " +
       "(BLOCK_IDIOM_RUBY_REFS), never to the TS spelling alone.",
@@ -127,7 +130,10 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "site spells the conversion (`toS(name)`, `indexToRemove.toString()`); the value and " +
       "the rendering are the same, only Ruby's is invisible. The mirror image counts too: " +
       "Ruby coercing an already-`string` TS value (`force_change(attr_name.to_s)`, " +
-      "dirty.rb:410, against a `attrName: string` parameter) has nothing to spell.",
+      "dirty.rb:410, against a `attrName: string` parameter) has nothing to spell. A Duration " +
+      "handed to a Float sink is the same: `TimerTask.new(execution_interval: " +
+      "SolidQueue.process_heartbeat_interval)` (solid_queue/processes/registrable.rb:41), whose " +
+      "callee calls `to_f` itself, is `SolidQueue.processHeartbeatInterval.toF()`.",
   },
   {
     name: "encoding-tag",
@@ -139,7 +145,25 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "Its twin is an ASCII-8BIT read handed to a byte sink — `gzip.write(part)` " +
       "(deflater.rb:105-106): ruby-compat's `IO#read` answers one char per byte and " +
       "`GzipWriter#write` UTF-8-encodes a string, so the TS hands it the bytes (`Buffer.from`). " +
-      "Ruled permanent by the operator on 2026-10-19 (trails#9108).",
+      "Ruled permanent by the operator on 2026-10-19 (trails#9108). Its reverse is a pipe read " +
+      "handed to a text sink — `JSON.parse(output.read)` (audio_analyzer.rb:66): ruby-compat's " +
+      "`IO.popen` port answers bytes, so the TS decodes them (`TextDecoder#decode`). And a " +
+      're-encode to UTF-8 is the string itself: `open_v2 file.encode("utf-8")` ' +
+      "(sqlite3/database.rb:167). A `_load` hook's `data` (tzinfo/country.rb:204) arrives from " +
+      "ruby-compat's `Marshal.load` as a boxed String carrying its encoding ivar, so the TS " +
+      "unboxes it (`data.valueOf()`). And where Ruby's String keeps its encoding through a " +
+      "rewrite — `b_value_encode(unquote(s), charset)` (mail/encodings.rb:174) — the TS " +
+      "re-tags the rewritten bytes with the address's encoding (`tagged(...)`).",
+  },
+  {
+    name: "awaited-load",
+    permanent: true,
+    reason:
+      'A synchronous Ruby file read that CLAUDE.md ratifies as an awaited load at boot ("An ' +
+      "adapter file is loaded by an awaited step\"): `File.open(filename, 'rb') { |f| " +
+      "Marshal.load f.read }` (mail/multibyte/unicode.rb:356) reads the bytes " +
+      '`Mail.loadPath["mail/multibyte/unicode_tables"]` seated. Scoped to the cited seats ' +
+      "(AWAITED_LOAD_SEATS).",
   },
   {
     name: "module-mixin-receiver",
@@ -194,6 +218,53 @@ export const BLOCK_IDIOM_RUBY_REFS = new Set(["instance_exec", "instanceExec", "
 export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "valueForDatabase"]);
 
 /**
+ * One-off pairs, each the JS builtin or ruby-compat spelling at the one cited
+ * Ruby call site, keyed `ruby/ts`. Kept apart from {@link NO_JS_EQUIVALENT} so a
+ * new site of the same shape stays burndown until it is cited here.
+ *
+ *   - `count/length`       — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
+ *   - `publicSend/send`    — `body.public_send(format)`, public_exceptions.rb:46, ported as `rbFSend`
+ *                            (`rb_f_public_send`, vendor/ruby/v3.3.11/vm_eval.c:1350)
+ *   - `toJson/toJSON`      — `last_build_path.write to_json`, vite_ruby/build.rb:69
+ *   - `tr/replaceAll`      — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack-proxy/proxy.rb:136
+ *   - `read/readAsync`     — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
+ *   - `day/days`           — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
+ *   - `second/seconds`     — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
+ *                            (`alias :second :seconds`, numeric/time.rb:16)
+ */
+export const CITED_NO_JS_PAIRS = new Set([
+  "count/length",
+  "publicSend/send",
+  "toJson/toJSON",
+  "tr/replaceAll",
+  "read/readAsync",
+  "day/days",
+  "second/seconds",
+]);
+
+/**
+ * Duration settings handed to a Float sink whose callee calls `to_f` itself,
+ * which the TS spells `.toF()` at the call site:
+ *
+ *   - `processHeartbeatInterval` — solid_queue/processes/registrable.rb:41
+ *   - `processAliveThreshold`    — solid_queue/supervisor/maintenance.rb:11
+ *   - `shutdownTimeout`          — solid_queue/worker.rb:62
+ */
+export const DURATION_TO_F_RUBY_REFS = new Set([
+  "processHeartbeatInterval",
+  "processAliveThreshold",
+  "shutdownTimeout",
+]);
+
+/**
+ * Ruby reads CLAUDE.md ratifies as an awaited load, keyed by the Ruby
+ * identifier and valued by the module seat the load fills.
+ *
+ *   - `read` — `f.read` in `UnicodeDatabase#load`, mail/multibyte/unicode.rb:356
+ */
+export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
+
+/**
  * Ruby constructs whose TS spelling is the JS builtin doing the same work,
  * keyed by the RUBY name and valued by every TS spelling that counts as it.
  */
@@ -205,13 +276,22 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   compact: ["filter"],
   detect: ["find"],
   downcase: ["toLowerCase"],
+  /** `Array#dup` on an Array is a shallow copy: `pixels.dup` (chunky_png/canvas.rb:206). */
+  dup: ["slice"],
+  /** `Enumerable#find_all` is `select`: `ancestors.find_all` (nokogiri/xml/node.rb:1182). */
+  find_all: ["filter"],
   first: ["at"],
+  flatten: ["flat"],
   gsub: ["replaceAll", "replace"],
   httpdate: ["toUTCString"],
   inject: ["reduce"],
+  /** `__FILE__` is the module's own path, `decodeURIComponent(new URL(import.meta.url).pathname)`. */
+  __FILE__: ["decodeURIComponent"],
   inspect: ["toString", "inspectError"],
   last: ["at", "pop"],
   length: ["size"],
+  /** CLAUDE.md's native table: `h.merge!(other)` on a plain object is `Object.assign(h, other)`. */
+  "merge!": ["assign"],
   now: ["instant"],
   object_id: ["this"],
   read: ["readFile"],
@@ -220,6 +300,8 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   sub: ["replace"],
   to_f: ["parseFloat", "Number"],
   to_i: ["parseInt", "Number"],
+  /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
+  to_h: ["fromEntries"],
   to_s: ["toString", "String"],
   tr: ["replace"],
   unicode_normalize: ["normalize"],
@@ -417,6 +499,7 @@ export function classifyPair(
     ? NO_JS_EQUIVALENT[rubyRef]
     : noJsEquivalentByCamel(conventions).get(rubyRef);
   if (noJsEquivalent?.includes(tsRef)) return "no-js-equivalent";
+  if (CITED_NO_JS_PAIRS.has(`${rubyRef}/${tsRef}`)) return "no-js-equivalent";
   const rubyCompatExport = rubyCompatExportByRef(conventions).get(rubyRef);
   if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport, conventions) === tsRef) {
     return "no-js-equivalent";
@@ -427,10 +510,26 @@ export function classifyPair(
   if (chainExport !== undefined && recordedExport(chainExport, conventions) === tsRef) {
     return "no-js-equivalent";
   }
-  if ((rubyRef === "b" && tsRef === "path") || (rubyRef === "part" && tsRef === "from")) {
+  if (
+    (rubyRef === "b" && tsRef === "path") ||
+    (rubyRef === "part" && tsRef === "from") ||
+    (rubyRef === "read" && tsRef === "decode") ||
+    (rubyRef === "encode" && tsRef === "file") ||
+    (rubyRef === "data" && tsRef === "valueOf") ||
+    (rubyRef === "unquote" && tsRef === "tagged")
+  ) {
     return "encoding-tag";
   }
-  if (tsRef === "toS" || tsRef === "toString" || rubyRef === "toS" || rubyRef === "to_s") {
+  if (Object.hasOwn(AWAITED_LOAD_SEATS, rubyRef) && AWAITED_LOAD_SEATS[rubyRef] === tsRef) {
+    return "awaited-load";
+  }
+  if (
+    tsRef === "toS" ||
+    tsRef === "toString" ||
+    (tsRef === "toF" && DURATION_TO_F_RUBY_REFS.has(rubyRef)) ||
+    rubyRef === "toS" ||
+    rubyRef === "to_s"
+  ) {
     return "implicit-to-s";
   }
   if (!rubyRef.startsWith("@") && tsRef === `_${snakeToCamel(rubyRef, conventions)}`)
@@ -444,7 +543,12 @@ export function classifyPair(
   if (tsRef === "call" && isThisTypedFunction(rubyRef, thisTypedFunctions, conventions)) {
     return "module-mixin-call";
   }
-  if (tsRef === "block" && BLOCK_IDIOM_RUBY_REFS.has(rubyRef)) return "block-idiom";
+  if (
+    (tsRef === "block" || (tsRef === "call" && rubyRef === "instanceExec")) &&
+    BLOCK_IDIOM_RUBY_REFS.has(rubyRef)
+  ) {
+    return "block-idiom";
+  }
   const ivar = rubyRef.startsWith("@");
   const bare = ivar ? rubyRef.slice(1) : rubyRef;
   const converted = rubyMethodToTsIgnoringSkip(bare, undefined, conventions);

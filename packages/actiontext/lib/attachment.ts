@@ -106,10 +106,11 @@ export class Attachment {
   }
 
   /** @internal */
-  private static nodeFromAttributes(attributes: Record<string, unknown>): Html5Node | null {
-    const processed = presence(this.processAttributes(attributes));
-    if (processed != null) {
-      return HtmlConversion.createElement(this.tagName, processed);
+  private static nodeFromAttributes(
+    attributes: Record<string, unknown> | null | undefined,
+  ): Html5Node | null {
+    if ((attributes = presence(this.processAttributes(attributes!))) != null) {
+      return HtmlConversion.createElement(this.tagName, attributes);
     }
     return null;
   }
