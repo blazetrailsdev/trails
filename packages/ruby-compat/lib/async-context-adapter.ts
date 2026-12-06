@@ -29,11 +29,9 @@ type AsyncContextNamespace = {
   Variable: new <T>() => { get(): T | undefined; run<R>(value: T, fn: () => R): R };
 };
 
-function tc39AsyncContext(): AsyncContextNamespace | undefined {
-  return (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
-}
-
 function createFallbackAdapter(): AsyncContextAdapter {
+  const tc39AsyncContext = () =>
+    (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
   type Cell = { current: unknown };
   const seated = new Set<Cell>();
   const newCell = (): Cell => {
