@@ -15,9 +15,9 @@ export class PathRegistry {
   /** @internal */
   static getViewPaths(klass: ClassLike): PathSet | undefined {
     if (this._viewPathsByClass.has(klass)) return this._viewPathsByClass.get(klass);
-    const proto = Object.getPrototypeOf(klass) as ClassLike | null;
-    return proto && typeof proto === "function" && proto !== Function.prototype
-      ? this.getViewPaths(proto)
+    const superclass = Object.getPrototypeOf(klass) as ClassLike | null;
+    return superclass && typeof superclass === "function" && superclass !== Function.prototype
+      ? this.getViewPaths(superclass)
       : undefined;
   }
 
@@ -28,19 +28,19 @@ export class PathRegistry {
 
   /** @internal */
   static castFileSystemResolvers(paths: Array<string | PathSetResolver>): PathSetResolver[] {
-    let builtNew = false;
-    const result = paths.map((p) => {
-      if (typeof p === "string") {
-        const abs = File.expandPath(p);
-        if (!this._fileSystemResolvers.has(abs)) {
-          this._fileSystemResolvers.set(abs, new FileSystemResolver(abs));
-          builtNew = true;
+    let builtResolver = false;
+    const result = paths.map((path) => {
+      if (typeof path === "string") {
+        path = File.expandPath(path);
+        if (!this._fileSystemResolvers.has(path)) {
+          builtResolver = true;
+          this._fileSystemResolvers.set(path, new FileSystemResolver(path));
         }
-        return this._fileSystemResolvers.get(abs)!;
+        return this._fileSystemResolvers.get(path)!;
       }
-      return p;
+      return path;
     });
-    if (builtNew) {
+    if (builtResolver) {
       for (const hook of this.fileSystemResolverHooks) hook();
     }
     return result;

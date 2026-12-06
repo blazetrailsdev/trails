@@ -25,6 +25,7 @@
     "dist",
     "default.vite.json",
     "templates",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

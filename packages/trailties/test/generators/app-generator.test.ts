@@ -1576,6 +1576,23 @@ describe("AppGeneratorTest", () => {
     });
   });
 
+  it("bin/setup clears logs and tempfiles and starts bin/dev unless --skip-server", async () => {
+    await t.runGenerator([t.destinationRoot]);
+    await t.assertFile("bin/setup", (setup: string) => {
+      expect(setup).toContain('systemBang("bin/trails db:prepare")');
+      expect(setup).toContain('systemBang("bin/trails log:clear tmp:clear")');
+      expect(setup).toContain('.includes("--skip-server")');
+      expect(setup).toContain('process.execve("bin/dev"');
+    });
+  });
+
+  it("bin/setup skips db:prepare with --skip-active-record", async () => {
+    await t.runGenerator([t.destinationRoot, "--skip-active-record"]);
+    await t.assertFile("bin/setup", (setup: string) => {
+      expect(setup).not.toMatch(/db:prepare/);
+    });
+  });
+
   it("--sqlite-driver node-sqlite omits better-sqlite3 dep", async () => {
     await t.runGenerator([t.destinationRoot, "--sqlite-driver=node-sqlite"]);
     await t.assertFile("package.json", (content: string) => {

@@ -104,6 +104,7 @@ jobs:
       unit_shards: ${{ steps.self_hosted.outputs.unit_shards }}
       postgres_shards: ${{ steps.self_hosted.outputs.postgres_shards }}
       maria_shards: ${{ steps.self_hosted.outputs.maria_shards }}
+      papers_affected: ${{ steps.papers.outputs.papers_affected }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -167,7 +168,7 @@ jobs:
           # diff never touched.
           LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
           LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|vendor/|docs/ruby-ts-conventions\.md$)'
+          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-onigmo-ctype|scripts/generate-unicode-normalize-tables|vendor/|docs/ruby-ts-conventions\.md$)'
           is_additive_registration() {
             local f="$1" body
             body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
@@ -369,6 +370,18 @@ jobs:
             echo "parity_sqlite=false" >> "$GITHUB_OUTPUT"
             echo "parity_postgres=false" >> "$GITHUB_OUTPUT"
             echo "parity_mysql=false" >> "$GITHUB_OUTPUT"
+          fi
+      - id: papers
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -uo pipefail
+          re='(^|/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^scripts/papers/'
+          if ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null) || grep -qE "$re" <<<"$changed"; then
+            echo "papers_affected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "papers_affected=false" >> "$GITHUB_OUTPUT"
           fi
       - id: pr_lanes
         if: github.event_name == 'pull_request'
@@ -1047,6 +1060,7 @@ jobs:
           scripts/fixtures-compare
           scripts/test-deps
           scripts/rails-find
+          scripts/papers
           scripts/layout
           eslint/
           scripts/strip-asany.test.ts
@@ -1073,7 +1087,6 @@ jobs:
           scripts/generate-canonical-zone-identifiers.test.ts
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
-          scripts/generate-onigmo-ctype.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
@@ -1152,7 +1165,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
-          examples/campfire/packages/useragent
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1467,7 +1480,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
-          examples/campfire/packages/useragent
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -2535,6 +2548,8 @@ jobs:
         run: pnpm vitest run scripts/generate-tzinfo-data.test.ts
       - name: unicode-normalize tables generator freshness check
         run: pnpm vitest run scripts/generate-unicode-normalize-tables.test.ts
+      - name: onigmo ctype generator freshness check
+        run: pnpm vitest run scripts/generate-onigmo-ctype.test.ts
       - name: Ruby extraction inputs
         id: ruby-extraction-key
         run: |
@@ -3196,6 +3211,26 @@ jobs:
       - name: Diff canonical query outputs
         run: pnpm tsx packages/parity/lib/pipeline/query/diff.ts --rails-dir packages/parity/lib/pipeline/.out/query/rails --trails-dir packages/parity/lib/pipeline/.out/query/trails
 
+  papers:
+    name: Papers
+    needs: changes
+    if: needs.changes.outputs.papers_affected == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @blazetrails/ruby-compat build
+      - name: Cache vendored upstream Ruby sources
+        uses: actions/cache@v5
+        with:
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
+          key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
+      - run: pnpm vendor:fetch
+      - run: pnpm papers
   ci:
     name: CI
     if: ${{ always() }}
@@ -3212,6 +3247,7 @@ jobs:
       - virtualized-dx-type-tests
       - trails-tsc-tests
       - repo-checks
+      - papers
       - unit-tests
       - actionpack-tests
       - system-tests
@@ -3256,6 +3292,7 @@ jobs:
           TRAILS_TSC_AFFECTED: ${{ needs.changes.outputs.trails_tsc_affected }}
           TSE_COMPILER_AFFECTED: ${{ needs.changes.outputs.tse_compiler_affected }}
           UNIT_TESTS_AFFECTED: ${{ needs.changes.outputs.unit_tests_affected }}
+          PAPERS_AFFECTED: ${{ needs.changes.outputs.papers_affected }}
           WEBSITE_AFFECTED: ${{ needs.changes.outputs.website_affected }}
           COMPARISON_AFFECTED: ${{ needs.changes.outputs.comparison_affected }}
           THOR_ONLY: ${{ needs.changes.outputs.thor_only }}
@@ -3309,6 +3346,11 @@ jobs:
                   # happens if `changes` itself failed — already caught above —
                   # so treat any skip here as legitimate.
                   continue
+                  ;;
+                papers)
+                  if [ "$PAPERS_AFFECTED" != "true" ]; then
+                    continue
+                  fi
                   ;;
                 build-and-typecheck)
                   if [ "$WEBSITE_ONLY" = "true" ]; then

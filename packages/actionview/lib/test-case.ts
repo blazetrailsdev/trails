@@ -88,6 +88,7 @@ export class TestController extends ActionController.Base {
     return "test";
   }
 
+  /** @missingRailsName class — PERMANENT */
   protected constructor() {
     super();
     (this.constructor as typeof TestController).setControllerPath("");

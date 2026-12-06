@@ -54,6 +54,16 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "Rake::EarlyTime": { "<=>": ["compareTo"] },
   "Rake::LateTime": { "<=>": ["compareTo"] },
   "TZInfo::Timestamp": { "<=>": ["compareTo"] },
+  UserAgent: { "<=>": ["compareTo"] },
+  "UserAgent::Browsers::Base": { "<=>": ["compareTo"] },
+  "UserAgent::Version": { "==": ["equals"], "<=>": ["compareTo"] },
+  "UserAgent::Comparable": {
+    "<": ["lessThan"],
+    "<=": ["lessThanOrEqual"],
+    "==": ["equals"],
+    ">": ["greaterThan"],
+    ">=": ["greaterThanOrEqual"],
+  },
   "PG::Result": { "[]": ["get"] },
   "Chronic::RepeaterTime::Tick": { "*": ["multiply"] },
   "EtOrbi::EoTime": {

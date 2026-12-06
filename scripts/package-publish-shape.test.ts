@@ -44,7 +44,7 @@ describe("published packages/*/package.json", () => {
     const bad = (await published())
       .filter(
         ([dir, m]) =>
-          m.license !== "MIT" ||
+          !/^MIT( AND |$)/.test(m.license ?? "") ||
           m.repository?.directory !== `packages/${dir}` ||
           !m.repository.url ||
           !m.homepage ||

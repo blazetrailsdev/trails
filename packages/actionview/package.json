@@ -35,6 +35,7 @@
   "files": [
     "dist",
     "types",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "dependencies": {

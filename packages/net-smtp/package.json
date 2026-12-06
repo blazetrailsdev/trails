@@ -2,7 +2,7 @@
   "name": "@blazetrails/net-smtp",
   "version": "0.1.0-alpha0.8",
   "description": "SMTP client for Trails, mirroring the net-smtp gem over nodemailer's SMTPConnection",
-  "license": "MIT",
+  "license": "MIT AND (BSD-2-Clause OR Ruby) AND BSD-2-Clause",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/net-smtp"
@@ -27,6 +27,7 @@
   },
   "files": [
     "dist",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

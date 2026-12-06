@@ -246,16 +246,16 @@ export class TemplateError extends ActionViewError {
     if (num == null) return [];
     num = Number(num);
 
-    const sourceCode = (this.template as Template).encodeBang().split("\n");
+    let sourceCode = (this.template as Template).encodeBang().split("\n");
 
     const startOnLine = Math.max(num - TemplateError.SOURCE_CODE_RADIUS - 1, 0);
     const endOnLine = Math.min(num + TemplateError.SOURCE_CODE_RADIUS - 1, sourceCode.length);
 
     const indent = String(endOnLine).length + indentation;
-    const slice = sourceCode.slice(startOnLine, endOnLine + 1);
-    if (slice.length === 0) return [];
+    if (startOnLine > sourceCode.length) return [];
+    sourceCode = sourceCode.slice(startOnLine, endOnLine + 1);
 
-    return this.formattedCodeFor(slice, startOnLine, indent);
+    return this.formattedCodeFor(sourceCode, startOnLine, indent);
   }
 
   subTemplateOf(templatePath: Template): void {

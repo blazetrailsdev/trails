@@ -23,6 +23,8 @@ export interface ViewPathsClass {
   /** @internal */
   _prefixes(): string[];
   /** @internal */
+  _buildViewPaths(paths: ViewPathsInput): PathSet;
+  /** @internal */
   localPrefixes(): string[];
   /**
    * @internal
@@ -53,10 +55,13 @@ export class ClassMethods {
   /** @internal */
   static _buildViewPaths(this: ViewPathsClass, paths: ViewPathsInput): PathSet {
     if (paths instanceof PathSet) return paths;
-    const list = Array.isArray(paths)
-      ? (paths as ReadonlyArray<string | PathSetResolver>)
-      : [paths as string | PathSetResolver];
-    return new PathSet(PathRegistry.castFileSystemResolvers([...list]));
+
+    paths = PathRegistry.castFileSystemResolvers(
+      Array.isArray(paths)
+        ? [...(paths as ReadonlyArray<string | PathSetResolver>)]
+        : [paths as string | PathSetResolver],
+    );
+    return new PathSet(paths);
   }
 
   static appendViewPath(this: ViewPathsClass, path: ViewPathsInput): void {
@@ -98,6 +103,10 @@ export function _prefixes(this: ViewPaths): string[] {
   return this.constructor._prefixes();
 }
 
+/**
+ * @missingRailsName _viewPaths — PERMANENT
+ * @missingRailsName _prefixes — PERMANENT
+ */
 export function lookupContext(this: ViewPaths): LookupContext {
   this._lookupContext ??= new LookupContext(
     readInternalViewPaths.call(this.constructor),
@@ -112,15 +121,11 @@ export function detailsForLookup(this: ViewPaths): Record<string, DetailValue> {
 }
 
 export function appendViewPath(this: ViewPaths, path: ViewPathsInput): void {
-  lookupContext
-    .call(this)
-    .appendViewPaths(ClassMethods._buildViewPaths.call(this.constructor, path).toAry());
+  lookupContext.call(this).appendViewPaths(this.constructor._buildViewPaths(path));
 }
 
 export function prependViewPath(this: ViewPaths, path: ViewPathsInput): void {
-  lookupContext
-    .call(this)
-    .prependViewPaths(ClassMethods._buildViewPaths.call(this.constructor, path).toAry());
+  lookupContext.call(this).prependViewPaths(this.constructor._buildViewPaths(path));
 }
 
 export function templateExists(

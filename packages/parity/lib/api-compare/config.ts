@@ -184,7 +184,6 @@ export const APP_PACKAGE_ROOTS: Record<string, string> = {
 export const APP_GEM_ROOTS: Record<string, string> = {
   "platform-agent": "examples/campfire/packages/platform-agent",
   surfguard: "examples/campfire/packages/surfguard",
-  useragent: "examples/campfire/packages/useragent",
 };
 
 /** The absolute directory of the package checked out as `dir`. */

@@ -959,24 +959,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
-    name: "useragent",
-    origin: {
-      type: "git",
-      url: "https://github.com/gshutler/useragent.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:414 resolves useragent (0.16.11), which
-      // platform_agent and Rails' AllowBrowser parse with.
-      ref: "v0.16.11",
-    },
-    packages: [
-      {
-        name: "useragent",
-        libPath: "lib/user_agent",
-        libEntryFile: "lib/user_agent.rb",
-        testPath: "spec",
-      },
-    ],
-  },
-  {
     name: "platform_agent",
     origin: {
       type: "git",
@@ -1427,6 +1409,22 @@ export const SOURCES: readonly UpstreamSource[] = [
         testPath: "test",
         compareApi: true,
         compareTests: true,
+      },
+    ],
+  },
+  {
+    name: "useragent",
+    origin: {
+      type: "git",
+      url: "https://github.com/gshutler/useragent.git",
+      ref: "v0.16.11",
+    },
+    packages: [
+      {
+        name: "useragent",
+        libPath: "lib/user_agent",
+        libEntryFile: "lib/user_agent.rb",
+        testPath: "spec",
       },
     ],
   },

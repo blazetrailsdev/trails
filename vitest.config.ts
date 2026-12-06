@@ -480,10 +480,9 @@ const alias = {
   "@blazetrails/did-you-mean": path.resolve(__dirname, "packages/did-you-mean/lib/index.ts"),
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
-  "@blazetrails/useragent/":
-    path.resolve(__dirname, "examples/campfire/packages/useragent/lib") + "/",
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
+  "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
@@ -609,12 +608,12 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/mini-magick/lib/mini-magick.ts"),
   },
   {
-    find: /^@blazetrails\/useragent$/,
-    replacement: path.resolve(__dirname, "examples/campfire/packages/useragent/lib/user-agent.ts"),
-  },
-  {
     find: /^@blazetrails\/jbuilder$/,
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/useragent$/,
+    replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
   },
   {
     find: /^@blazetrails\/lexxy$/,
@@ -890,6 +889,7 @@ export default defineConfig({
             "scripts/test-deps/*.test.ts",
             "scripts/tasks/*.test.ts",
             "scripts/rails-find/*.test.ts",
+            "scripts/papers/*.test.ts",
             "scripts/layout/*.test.ts",
             "scripts/package-size/*.test.ts",
             "eslint/*.test.mjs",

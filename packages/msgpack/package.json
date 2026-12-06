@@ -2,7 +2,7 @@
   "name": "@blazetrails/msgpack",
   "version": "0.1.0-alpha0.8",
   "description": "MessagePack serialization, mirroring Ruby's msgpack gem",
-  "license": "MIT",
+  "license": "MIT AND Apache-2.0",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/msgpack"
@@ -19,6 +19,7 @@
   },
   "files": [
     "dist",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

@@ -84,6 +84,12 @@ describe("RubyMatchers", () => {
   });
 
   it("is between", () => {
+    expect(null).toBeNil();
+    expect({ isNil: () => true }).toBeNil();
+    expect(0).not.toBeNil();
+    expect(5).toBeComparedTo("<", 6);
+    expect(5).not.toBeComparedTo(">=", 6);
+    expect({ greaterThan: (o: unknown) => o === 1 }).toBeComparedTo(">", 1);
     expect(5).toBeBetween(1, 5);
     expect(5).not.toBeBetween(1, 5, "exclusive");
   });

@@ -79,7 +79,6 @@
     ],
     "unwalked": [
       "abstract-controller/collector.ts::Collector",
-      "abstract-controller/helpers.ts::ClassMethods",
       "abstract-controller/helpers.ts::Helpers",
       "abstract-controller/trailties/routes-helpers.ts::RoutesHelpers",
       "action-controller/metal/http-authentication.ts::HttpAuthentication",
@@ -1207,7 +1206,7 @@
     }
   },
   "nokogiri": {
-    "rows": 44,
+    "rows": 45,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1228,6 +1227,7 @@
       "html5/document.ts::Document": "Nokogiri::HTML5::Document",
       "html5/document.ts::QuirksMode": "Nokogiri::HTML5::QuirksMode",
       "html5/node.ts::Node": "Nokogiri::HTML5::Node",
+      "syntax-error.ts::SyntaxError": "Nokogiri::SyntaxError",
       "version/info.ts::VersionInfo": "Nokogiri::VersionInfo",
       "xml.ts::XML": "Nokogiri::XML",
       "xml/attr.ts::Attr": "Nokogiri::XML::Attr",
@@ -1249,8 +1249,8 @@
       "xml/parse-options.ts::ParseOptions": "Nokogiri::XML::ParseOptions",
       "xml/pp/character-data.ts::CharacterData": "Nokogiri::XML::PP::CharacterData",
       "xml/processing-instruction.ts::ProcessingInstruction": "Nokogiri::XML::ProcessingInstruction",
-      "xml/sax/document.ts::SaxDocument": "Nokogiri::XML::SAX::Document",
-      "xml/sax/parser.ts::SaxParser": "Nokogiri::XML::SAX::Parser",
+      "xml/sax/document.ts::Document": "Nokogiri::XML::SAX::Document",
+      "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",

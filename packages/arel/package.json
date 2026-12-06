@@ -22,6 +22,7 @@
   },
   "files": [
     "dist",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "sideEffects": [

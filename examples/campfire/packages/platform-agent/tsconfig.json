@@ -9,6 +9,6 @@
   "references": [
     { "path": "../../../../packages/ruby-compat" },
     { "path": "../../../../packages/activesupport" },
-    { "path": "../useragent" }
+    { "path": "../../../../packages/useragent" }
   ]
 }

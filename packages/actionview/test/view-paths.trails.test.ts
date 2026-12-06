@@ -33,6 +33,7 @@ class BaseController implements ViewPaths {
   static _prefixes = ClassMethods._prefixes;
   static localPrefixes = ClassMethods.localPrefixes;
   static viewPaths = ClassMethods.viewPaths;
+  static _buildViewPaths = ClassMethods._buildViewPaths;
 
   _prefixes = _prefixes;
   lookupContext = lookupContext;

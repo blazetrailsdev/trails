@@ -10,6 +10,7 @@ import type { SyntaxError as CssSyntaxError } from "./css/syntax-error.js";
 import type { XPathVisitor } from "./css/xpath-visitor.js";
 import type { Tokenizer } from "./css/tokenizer.js";
 import type { parse, xpathFor } from "./css.js";
+import type { SyntaxError as NokogiriSyntaxError } from "./syntax-error.js";
 import type { ClassResolver } from "./class-resolver.js";
 import type { VersionInfo } from "./version/info.js";
 
@@ -100,6 +101,7 @@ export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML5, CSS } as {
   HTML5: typeof HTML5;
   CSS: typeof CSS;
   ClassResolver: typeof ClassResolver;
+  SyntaxError: typeof NokogiriSyntaxError;
   VersionInfo: typeof VersionInfo;
   VERSION: string;
   VERSION_INFO?: ReturnType<VersionInfo["toHash"]>;

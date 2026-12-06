@@ -28,6 +28,7 @@
   "files": [
     "dist",
     "app",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
