@@ -21,6 +21,7 @@ import { activesupport } from "../../../activesupport/parity/assertion-receipts.
 import { imageProcessing } from "../../../image-processing/parity/assertion-receipts.js";
 import { jbuilder } from "../../../jbuilder/parity/assertion-receipts.js";
 import { loofah } from "../../../html-sanitizer/parity/assertion-receipts.js";
+import { nokogiri } from "../../../nokogiri/parity/assertion-receipts.js";
 import { mail } from "../../../mail/parity/assertion-receipts.js";
 import { msgpack } from "../../../msgpack/parity/assertion-receipts.js";
 import { rack } from "../../../rack/parity/assertion-receipts.js";
@@ -73,6 +74,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   loofah,
   mail,
   msgpack,
+  nokogiri,
   rack,
   "rails-dom-testing": railsDomTesting,
   rake,

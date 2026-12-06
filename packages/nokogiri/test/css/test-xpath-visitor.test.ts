@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { xpathFor } from "../../lib/css.js";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { SyntaxError } from "../../lib/css/syntax-error.js";
-import { libxml2Patches } from "../../lib/version/info.js";
+import { libxml2Patches, usesLibxml } from "../../lib/version/info.js";
+import { GLOBAL_SEARCH_PREFIX } from "../../lib/xml/xpath.js";
 import { BuiltinsConfig, DoctypeConfig, XPathVisitor } from "../../lib/css/xpath-visitor.js";
 
 describe("Nokogiri::CSS::XPathVisitor", () => {
@@ -89,66 +90,6 @@ describe("Nokogiri::CSS::XPathVisitor", () => {
     });
   });
 
-  describe("namespaces", () => {
-    const ns = { xmlns: "http://default.example.com/", hoge: "http://hoge.example.com/" };
-
-    it("default namespace is applied to elements but not attributes", () => {
-      expect(xpathFor("a[class='bar']", { ns, cache: false })).toEqual(["//xmlns:a[@class='bar']"]);
-    });
-
-    it("default namespace is not applied to wildcard selectors", () => {
-      expect(xpathFor("a *", { ns, cache: false })).toEqual(["//xmlns:a//*"]);
-    });
-
-    it("intentionally-empty namespace omits the default xmlns", () => {
-      expect(xpathFor("|a", { ns, cache: false })).toEqual(["//a"]);
-    });
-
-    it("explicit namespaces are applied to attributes", () => {
-      expect(xpathFor("a[hoge|class='bar']", { ns, cache: false })).toEqual([
-        "//xmlns:a[@hoge:class='bar']",
-      ]);
-    });
-  });
-
-  describe("doctype:html5", () => {
-    describe("builtins:always", () => {
-      const config = { doctype: "html5", builtins: "always" } as const;
-
-      it("matches on the element's local-name, ignoring namespaces", () => {
-        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:822
-        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
-          assertXpath("//*:foo", "foo", config);
-        } else {
-          assertXpath("//*[nokogiri-builtin:local-name-is('foo')]", "foo", config);
-        }
-      });
-
-      it("avoids the wildcard when using attribute selectors (extended-syntax)", () => {
-        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:834
-        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
-          assertXpath("//*:a/@href", "a/@href", config);
-        } else {
-          assertXpath("//*[nokogiri-builtin:local-name-is('a')]/@href", "a/@href", config);
-        }
-      });
-
-      it("matches an escaped local-name", () => {
-        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:981
-        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
-          assertXpath("//*:a-b", String.raw`a\-b`, config);
-        } else {
-          assertXpath("//*[nokogiri-builtin:local-name-is('a-b')]", String.raw`a\-b`, config);
-        }
-      });
-
-      it("avoids the wildcard when the local-name is not an XML name", () => {
-        assertXpath("//*[nokogiri-builtin:local-name-is('a!b')]", String.raw`a\!b`, config);
-        assertXpath(`//*[nokogiri-builtin:local-name-is("a'b")]`, String.raw`a\'b`, config);
-      });
-    });
-  });
-
   describe("selectors", () => {
     it("* universal", () => {
       assertXpath("//*", "*");
@@ -221,10 +162,32 @@ describe("Nokogiri::CSS::XPathVisitor", () => {
       );
     });
     describe("namespaces", () => {
+      const ns = { xmlns: "http://default.example.com/", hoge: "http://hoge.example.com/" };
+
       it("basic mechanics", () => {
         assertXpath("//a[@flavorjones:href]", "a[flavorjones|href]");
         assertXpath("//a[@href]", "a[|href]");
         assertXpath("//*[@flavorjones:href]", "*[flavorjones|href]");
+      });
+
+      it("default namespace is applied to elements but not attributes", () => {
+        expect(xpathFor("a[class='bar']", { ns, cache: false })).toEqual([
+          "//xmlns:a[@class='bar']",
+        ]);
+      });
+
+      it("default namespace is not applied to wildcard selectors", () => {
+        expect(xpathFor("a *", { ns, cache: false })).toEqual(["//xmlns:a//*"]);
+      });
+
+      it("intentionally-empty namespace omits the default xmlns", () => {
+        expect(xpathFor("|a", { ns, cache: false })).toEqual(["//a"]);
+      });
+
+      it("explicit namespaces are applied to attributes", () => {
+        expect(xpathFor("a[hoge|class='bar']", { ns, cache: false })).toEqual([
+          "//xmlns:a[@hoge:class='bar']",
+        ]);
       });
     });
     describe("attribute", () => {
@@ -677,6 +640,16 @@ describe("Nokogiri::CSS::XPathVisitor", () => {
     assertXpath(["//x/y", "//y/z"], "x > y,y > z");
   });
   describe("builtins:always", () => {
+    it("exposes its configuration", () => {
+      const visitor = new XPathVisitor({ builtins: BuiltinsConfig.ALWAYS });
+      const expected = {
+        builtins: BuiltinsConfig.ALWAYS,
+        doctype: DoctypeConfig.XML,
+        prefix: GLOBAL_SEARCH_PREFIX,
+        namespaces: null,
+      };
+      expect(visitor.config()).toEqual(expected);
+    });
     it(". class", () => {
       assertXpath("//*[nokogiri-builtin:css-class(@class,'awesome')]", ".awesome", {
         builtins: "always",
@@ -751,10 +724,97 @@ describe("Nokogiri::CSS::XPathVisitor", () => {
       });
     });
   });
+  describe("builtins:optimal", () => {
+    const config = { builtins: BuiltinsConfig.OPTIMAL };
+
+    it("exposes its configuration", () => {
+      const visitor = new XPathVisitor(config);
+      const expected = {
+        builtins: BuiltinsConfig.OPTIMAL,
+        doctype: DoctypeConfig.XML,
+        prefix: GLOBAL_SEARCH_PREFIX,
+        namespaces: null,
+      };
+      expect(visitor.config()).toEqual(expected);
+    });
+
+    it(". class", () => {
+      // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:879
+      if (usesLibxml()) {
+        assertXpath("//*[nokogiri-builtin:css-class(@class,'awesome')]", ".awesome", config);
+      } else {
+        assertXpath(
+          "//*[contains(concat(' ',normalize-space(@class),' '),' awesome ')]",
+          ".awesome",
+          config,
+        );
+      }
+    });
+
+    it("~=", () => {
+      // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:893
+      if (usesLibxml()) {
+        assertXpath("//a[nokogiri-builtin:css-class(@class,'bar')]", "a[class~='bar']", config);
+      } else {
+        assertXpath(
+          "//a[contains(concat(' ',normalize-space(@class),' '),' bar ')]",
+          "a[class~='bar']",
+          config,
+        );
+      }
+    });
+
+    it("~= (extended-syntax)", () => {
+      // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:907
+      if (usesLibxml()) {
+        assertXpath("//a[nokogiri-builtin:css-class(@class,'bar')]", "a[@class~='bar']", config);
+      } else {
+        assertXpath(
+          "//a[contains(concat(' ',normalize-space(@class),' '),' bar ')]",
+          "a[@class~='bar']",
+          config,
+        );
+      }
+    });
+  });
   describe("doctype:html5", () => {
     describe("builtins:always", () => {
+      const config = { doctype: "html5", builtins: "always" } as const;
+
+      it("matches on the element's local-name, ignoring namespaces", () => {
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:961
+        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
+          assertXpath("//*:foo", "foo", config);
+        } else {
+          assertXpath("//*[nokogiri-builtin:local-name-is('foo')]", "foo", config);
+        }
+      });
+
       it("avoids the wildcard when using namespaces", () => {
-        assertXpath("//ns1:foo", "ns1|foo", { doctype: "html5", builtins: "always" });
+        assertXpath("//ns1:foo", "ns1|foo", config);
+      });
+
+      it("avoids the wildcard when using attribute selectors (extended-syntax)", () => {
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:971
+        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
+          assertXpath("//*:a/@href", "a/@href", config);
+        } else {
+          assertXpath("//*[nokogiri-builtin:local-name-is('a')]/@href", "a/@href", config);
+        }
+      });
+
+      it("matches an escaped local-name", () => {
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:981
+        if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
+          assertXpath("//*:a-b", String.raw`a\-b`, config);
+        } else {
+          assertXpath("//*[nokogiri-builtin:local-name-is('a-b')]", String.raw`a\-b`, config);
+        }
+      });
+
+      it("avoids the wildcard when the local-name is not an XML name", () => {
+        assertXpath("//*[nokogiri-builtin:local-name-is('a!b')]", String.raw`a\!b`, config);
+        assertXpath(`//*[nokogiri-builtin:local-name-is("a'b")]`, String.raw`a\'b`, config);
       });
     });
     describe("builtins:never", () => {
@@ -772,6 +832,37 @@ describe("Nokogiri::CSS::XPathVisitor", () => {
         assertXpath("//*[local-name()='a-b']", String.raw`a\-b`, config);
         assertXpath("//*[local-name()='a!b']", String.raw`a\!b`, config);
         assertXpath(`//*[local-name()="a'b"]`, String.raw`a\'b`, config);
+      });
+    });
+    describe("builtins:optimal", () => {
+      const config = { doctype: DoctypeConfig.HTML5, builtins: BuiltinsConfig.OPTIMAL };
+
+      it("matches on the element's local-name, ignoring namespaces", () => {
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:1014
+        if (usesLibxml()) {
+          if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
+            assertXpath("//*:foo", "foo", config);
+          } else {
+            assertXpath("//*[nokogiri-builtin:local-name-is('foo')]", "foo", config);
+          }
+        } else {
+          assertXpath("//*[local-name()='foo']", "foo", config);
+        }
+      });
+
+      it("matches an escaped local-name", () => {
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_xpath_visitor.rb:1026
+        if (usesLibxml()) {
+          if (libxml2Patches().includes("0009-allow-wildcard-namespaces.patch")) {
+            assertXpath("//*:a-b", String.raw`a\-b`, config);
+          } else {
+            assertXpath("//*[nokogiri-builtin:local-name-is('a-b')]", String.raw`a\-b`, config);
+          }
+          assertXpath("//*[nokogiri-builtin:local-name-is('a!b')]", String.raw`a\!b`, config);
+        } else {
+          assertXpath("//*[local-name()='a-b']", String.raw`a\-b`, config);
+          assertXpath("//*[local-name()='a!b']", String.raw`a\!b`, config);
+        }
       });
     });
   });

@@ -5,6 +5,7 @@ import {
   Dir,
   Exception,
   NoMethodError,
+  PP,
   Pathname,
   RuntimeError,
   StandardError,
@@ -27,6 +28,20 @@ import { SyntaxError as XmlSyntaxError } from "../../lib/xml/syntax-error.js";
 import { SyntaxError as XPathSyntaxError } from "../../lib/xml/xpath/syntax-error.js";
 import { NodeSet } from "../../lib/xml/node-set.js";
 import { XPathContext } from "../../lib/xml/xpath-context.js";
+import { EntityReference } from "../../lib/xml/entity-reference.js";
+import type { DTD } from "../../lib/xml/dtd.js";
+import { HTML5 } from "../../lib/html5.js";
+
+interface PendingDocument extends XmlDocument {
+  createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
+  createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
+  readonly externalSubset: DTD | null;
+  readonly version: string;
+  dup(level?: number): PendingDocument;
+  clone(level?: number): PendingDocument;
+}
+type PendingNodeClass = new (...args: unknown[]) => XmlNode;
+const pending = (doc: unknown) => doc as PendingDocument;
 
 describe("TestDocument", () => {
   describe("Nokogiri::XML::Document", () => {
@@ -267,28 +282,6 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
     const doc = XmlDocument.parse({ read: () => "<root/>", isEof: () => true }, null, "UTF-8");
     expect(doc.encoding).toBe("UTF-8");
     expect(doc.root).toBeNull();
-  });
-});
-
-describe("Nokogiri::XML::Document Pathname", () => {
-  it("parse can take pathnames", async () => {
-    const atom = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">${"<entry><author><name>a</name></author></entry>".repeat(20)}${"<!-- padding -->".repeat(256)}</feed>`;
-    const path = new Pathname(Dir.tmpdir()).join(`nokogiri-atom-${Date.now()}.xml`);
-    await path.write(atom);
-    try {
-      expect(path.size()).toBeGreaterThan(4096);
-
-      const doc = XmlDocument.parse(path);
-
-      expect(
-        doc.xpath("/xmlns:feed/xmlns:entry/xmlns:author", {
-          xmlns: "http://www.w3.org/2005/Atom",
-        }).length,
-      ).toBe(20);
-      expect(doc.url).toBe(path.expandPath().toString());
-    } finally {
-      await path.delete();
-    }
   });
 });
 
@@ -1081,6 +1074,196 @@ describe("TestDocument", () => {
     it("namespace should not exist", () => {
       expect(() => rbFSend(xml(), "namespace")).toThrow(NoMethodError);
     });
+
+    it("parse can take pathnames", async () => {
+      const atom = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">${"<entry><author><name>a</name></author></entry>".repeat(20)}${"<!-- padding -->".repeat(256)}</feed>`;
+      const path = new Pathname(Dir.tmpdir()).join(`nokogiri-atom-${Date.now()}.xml`);
+      await path.write(atom);
+      try {
+        expect(path.size()).toBeGreaterThan(4096);
+
+        const doc = XmlDocument.parse(path);
+
+        expect(
+          doc.xpath("/xmlns:feed/xmlns:entry/xmlns:author", {
+            xmlns: "http://www.w3.org/2005/Atom",
+          }).length,
+        ).toBe(20);
+        expect(doc.url).toBe(path.expandPath().toString());
+      } finally {
+        await path.delete();
+      }
+    });
+
+    it("ignore unknown namespace", () => {
+      const doc = XmlDocument.parse(`<xml>
+  <unknown:foo xmlns='http://hello.com/' />
+  <bar />
+</xml>
+`);
+      expect(doc.xpath("//bar")).not.toBeEmpty();
+    });
+
+    it("create element with invalid namespace", () => {
+      const elm = xml().createElement("foo", { "xmlns:SOAP!ENC": "http://tenderlovemaking.com" });
+      expect(Object.keys(elm.namespaces)).not.toContain("xmlns:SOAP!ENC");
+    });
+
+    it("inspect object with no data ptr", () => {
+      const doc = XmlDocument.parse("<root>");
+      expect(rbInspect(doc)).not.toContain("(no data)");
+    });
+
+    it("non existent function", () => {
+      let exception: unknown;
+      expect(() => {
+        try {
+          xml().xpath("//name[foo()]");
+        } catch (e) {
+          exception = e;
+          throw e;
+        }
+      }).toThrow(XPathSyntaxError);
+      expect((exception as XPathSyntaxError).message).toContain("Unregistered function");
+    });
+
+    // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port".
+    it.skip("create element with a prefix declared on the root uses that namespace", () => {
+      const doc = XmlDocument.parse("<root xmlns:foo='http://example.org/foo'/>");
+      const node = doc.createElement("foo:child");
+      doc.root!.addChild(node);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("subclass initialize modify", () => {
+      const doc = new (class extends XmlDocument {
+        constructor() {
+          super();
+          const bodyNode = new (XmlNode as unknown as PendingNodeClass)("body", this);
+          bodyNode.content = "stuff";
+          this.root = bodyNode;
+        }
+      })();
+      expect(doc.root!.content).toBe("stuff");
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("manually adding reference entities", () => {
+      const d = new XmlDocument();
+      const root = new (Element as unknown as PendingNodeClass)("bar", d);
+      const txt = new (Text as unknown as PendingNodeClass)("foo", d);
+      const ent = new (EntityReference as unknown as PendingNodeClass)(d, "#8217");
+      root.addChild(txt);
+      root.addChild(ent);
+      d.addChild(root);
+      expect(d.toHtml()).toMatch(/&#8217;/);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("pp", async () => {
+      const out = new StringIO("");
+      await PP.pp(xml(), out);
+      expect(out.string.length).toBeGreaterThan(0);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("create internal subset on existing subset", () => {
+      expect(pending(xml()).internalSubset).not.toBeNull();
+      expect(() => pending(xml()).createInternalSubset("staff", null, "staff.dtd")).toThrow(
+        RuntimeError,
+      );
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("create internal subset", () => {
+      const xml = pending(XmlDocument.parse("<root />"));
+      expect(xml.internalSubset).toBeNull();
+
+      xml.createInternalSubset("name", null, "staff.dtd");
+      const ss = xml.internalSubset!;
+      expect(ss.name).toBe("name");
+      expect(ss.externalId).toBeNull();
+      expect(ss.systemId).toBe("staff.dtd");
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("replacing internal subset", () => {
+      const document = pending(HTML5.Document.parse("<!DOCTYPE foo><html><div>hello</div></html>"));
+
+      expect(document.internalSubset!.name).toBe("foo");
+
+      document.internalSubset!.unlink();
+      document.createInternalSubset("bar", null, null);
+
+      expect(document.internalSubset!.name).toBe("bar");
+      expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBe(true);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("external subset", () => {
+      expect(pending(xml()).externalSubset).toBeNull();
+      const doc = pending(
+        XmlDocument.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+      );
+      expect(doc.externalSubset).toBeTruthy();
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("create external subset fails with existing subset", () => {
+      expect(pending(xml()).externalSubset).toBeNull();
+      const doc = pending(
+        XmlDocument.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+      );
+      expect(doc.externalSubset).toBeTruthy();
+
+      expect(() => doc.createExternalSubset("staff", null, "staff.dtd")).toThrow(RuntimeError);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("create external subset", () => {
+      const doc = pending(xml());
+      const dtd = doc.createExternalSubset("staff", null, "staff.dtd");
+      expect(dtd.externalId).toBeNull();
+      expect(dtd.systemId).toBe("staff.dtd");
+      expect(dtd.name).toBe("staff");
+      expect(doc.externalSubset).toBe(dtd);
+    });
+
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    it.skip("version", () => {
+      expect(pending(xml()).version).toBe("1.0");
+    });
+
+    for (const method of ["dup", "clone"] as const) {
+      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+      it.skip(`document ${method}`, () => {
+        const copy = pending(xml())[method]();
+        expect(copy).toBeInstanceOf(XmlDocument);
+        expect(copy.isXml()).toBe(true);
+        expect(copy.xpath("//employee")).not.toBeEmpty();
+      });
+
+      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+      it.skip(`node ownership after document ${method}`, () => {
+        const html = "<html><head></head><body><div>replace me</div></body></html>";
+        const doc = pending(XmlDocument.parse(html));
+        const copy = doc[method]();
+        expect(copy.atCss("div")!.document).toBe(copy);
+
+        (copy.atCss("div") as XmlNode & { parse(tags: string): unknown }).parse(
+          "<div>replaced</div>",
+        );
+      });
+
+      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+      it.skip(`document ${method} shallow copy`, () => {
+        const doc = pending(XmlDocument.parse("<root><child/></root>"));
+        const copy = doc[method](0);
+
+        expect(doc.atCss("child")).not.toBeNull();
+        expect(copy.atCss("child")).toBeNull();
+      });
+    }
 
     describe("JRuby-only methods", () => {
       describe("Document.wrap", () => {
