@@ -1163,9 +1163,6 @@ class ApiExtractor
 
     return if node[0] == :command_call && record_boot_mixin(node[1], cmd_name, args)
 
-    # A module's `autoload` list is where Ruby defines it (`warden.rb:16-20`'s
-    # `module Test`); a file that only reopens it to nest a constant does not,
-    # so a module with no methods yet takes the autoloading file.
     if cmd_name == "autoload" && node[0] == :command && (target = @modules[current_fqn]) && !target[:first_method_file]
       target[:file] = @current_file
     end

@@ -510,11 +510,6 @@ async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<s
   return out;
 }
 
-/**
- * Where a module the gem's `libEntryFile` defines is declared: the entry
- * mirror's `namespaces.ts` module skeleton, where that exports the module
- * (`Warden::Test`, `warden.rb:16-20`), else the mirror.
- */
 async function skeletonFile(
   srcRoot: string,
   subDir: string,
