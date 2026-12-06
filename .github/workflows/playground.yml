@@ -97,22 +97,9 @@ jobs:
         with:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - run: |
-          set -o pipefail
-          ( while sleep 30; do date -u +%T; free -m | sed -n 2p; ps -eo rss,pcpu,comm --sort=-rss | sed -n 2,5p; done ) >"$RUNNER_TEMP/memory.log" 2>&1 &
-          timeout 1080 pnpm --filter @blazetrails/website run playground:smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+      - run: pnpm --filter @blazetrails/website run playground:smoke
         env:
           BROWSER: ${{ matrix.browser }}
-          VERBOSE: "1"
-          TRACE_DIR: ${{ runner.temp }}/traces
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: smoke-console-${{ matrix.browser }}
-          path: |
-            ${{ runner.temp }}/smoke.log
-            ${{ runner.temp }}/memory.log
-            ${{ runner.temp }}/traces
       - run: pnpm --filter @blazetrails/example-browser-sqlite run smoke
         env:
           BROWSER: ${{ matrix.browser }}
