@@ -1,3 +1,4 @@
+import type { ModuleEvalOwner } from "./code-generator.js";
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { defineAccessorHalf, rbModName } from "@blazetrails/ruby-compat/object";
@@ -6,8 +7,6 @@ import { constantize } from "./inflector.js";
 import { Delegation, type DelegateOptions } from "./delegation.js";
 import { callerLocations } from "./deprecation.js";
 import { extractOptionsBang } from "./core-ext/array/extract-options.js";
-
-type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
 
 export function delegate(this: object, ...methods: (string | DelegateOptions)[]): string[] {
   const options = extractOptionsBang(methods);

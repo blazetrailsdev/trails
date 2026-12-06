@@ -5,7 +5,7 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
 
-type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
+export type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
 
 type Owner = ModuleEvalOwner | { prototype: object } | Record<string, unknown>;
 

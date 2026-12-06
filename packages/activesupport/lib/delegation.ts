@@ -1,3 +1,4 @@
+import type { ModuleEvalOwner } from "./code-generator.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -19,8 +20,6 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import { constantize, safeConstantize } from "./inflector.js";
 import { callerLocations, type CallerLocation } from "./deprecation.js";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-
-type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
 
 export class DelegationError extends Error {
   constructor(message: string) {
