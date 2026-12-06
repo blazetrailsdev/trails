@@ -41,10 +41,6 @@ const TCOUNT = 28;
 const NCOUNT = VCOUNT * TCOUNT;
 const SCOUNT = LCOUNT * NCOUNT;
 
-function classTable(char: string): number {
-  return CLASS_TABLE[char] ?? 0;
-}
-
 function hangulDecompOne(target: string): string {
   const syllableIndex = target.codePointAt(0)! - SBASE;
   if (syllableIndex < 0 || syllableIndex >= SCOUNT) return target;
@@ -84,7 +80,7 @@ function canonicalOrderingOne(string: string): string {
   const chars = [...string];
   const n = chars.length;
   chars.forEach((char, i) => {
-    const ccc = classTable(char);
+    const ccc = CLASS_TABLE[char] ?? 0;
     if (ccc === 0) {
       unordered.sort((a, b) => a - b).forEach((i) => (result += chars[i % n]));
       unordered.length = 0;
@@ -105,11 +101,11 @@ function nfdOne(string: string): string {
 function nfcOne(string: string): string {
   const nfdString = [...nfdOne(string)];
   let start = nfdString[0];
-  let lastClass = classTable(start) - 1;
+  let lastClass = (CLASS_TABLE[start] ?? 0) - 1;
   let accents = "";
   let composite: string | undefined;
   for (const accent of nfdString.slice(1)) {
-    const accentClass = classTable(accent);
+    const accentClass = CLASS_TABLE[accent] ?? 0;
     if (lastClass < accentClass && (composite = COMPOSITION_TABLE[start + accent]) != null) {
       start = composite;
     } else {
@@ -128,14 +124,6 @@ function nfHashC(key: string): string {
   return hashDefault(NF_HASH_C, key, nfcOne);
 }
 
-function kompatibleTable(key: string): string {
-  return KOMPATIBLE_TABLE[key] ?? "";
-}
-
-function formName(form: string): string {
-  return typeof form === "string" && form.startsWith(":") ? form.slice(1) : String(form);
-}
-
 /**
  * `UnicodeNormalize.normalize` (`vendor/ruby/v3.3.11/lib/unicode_normalize/normalize.rb:126`),
  * the UTF-8 arm, over MRI's Unicode 15.0 tables rather than the engine's ICU ones.
@@ -150,11 +138,13 @@ export function normalize(string: string, form: string = ":nfc"): string {
     case ":nfd":
       return string.replace(REGEXP_D, nfHashD);
     case ":nfkc":
-      return string.replace(REGEXP_K, kompatibleTable).replace(REGEXP_C, nfHashC);
+      return string.replace(REGEXP_K, (m) => KOMPATIBLE_TABLE[m]).replace(REGEXP_C, nfHashC);
     case ":nfkd":
-      return string.replace(REGEXP_K, kompatibleTable).replace(REGEXP_D, nfHashD);
+      return string.replace(REGEXP_K, (m) => KOMPATIBLE_TABLE[m]).replace(REGEXP_D, nfHashD);
     default:
-      throw new ArgumentError(`Invalid normalization form ${formName(form)}.`);
+      throw new ArgumentError(
+        `Invalid normalization form ${typeof form === "string" && form.startsWith(":") ? form.slice(1) : String(form)}.`,
+      );
   }
 }
 
@@ -178,10 +168,12 @@ export function isNormalized(string: string, form: string = ":nfc"): boolean {
       }
       return true;
     case ":nfkc":
-      return isNormalized(string, ":nfc") && !new RegExp(REGEXP_K_STRING, "u").test(string);
+      return isNormalized(string, ":nfc") && string.search(REGEXP_K) === -1;
     case ":nfkd":
-      return isNormalized(string, ":nfd") && !new RegExp(REGEXP_K_STRING, "u").test(string);
+      return isNormalized(string, ":nfd") && string.search(REGEXP_K) === -1;
     default:
-      throw new ArgumentError(`Invalid normalization form ${formName(form)}.`);
+      throw new ArgumentError(
+        `Invalid normalization form ${typeof form === "string" && form.startsWith(":") ? form.slice(1) : String(form)}.`,
+      );
   }
 }
