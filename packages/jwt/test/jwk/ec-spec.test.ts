@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { PointError } from "@blazetrails/ruby-compat/openssl-pkey-ec";
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { JWT } from "../../lib/jwt.js";
@@ -303,7 +304,7 @@ describe("JWT::JWK::EC", () => {
                   throw e;
                 }
               }).toThrow(/Invalid EC point for curve/);
-              expect((error as Error).cause).toBeInstanceOf(OpenSSL.PKey.EC.Point.Error);
+              expect((error as Error).cause).toBeInstanceOf(PointError);
             }
           });
 

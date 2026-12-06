@@ -313,8 +313,6 @@ export class Group {
  * @noRailsEquivalent PERMANENT
  */
 export class Point {
-  static readonly Error = PointError;
-
   /** @noRailsEquivalent PERMANENT */
   readonly group: Group;
   /**

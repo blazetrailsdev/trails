@@ -2,6 +2,7 @@ import { JWK as JWTJWKSeat } from "../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { PointError } from "@blazetrails/ruby-compat/openssl-pkey-ec";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { Base64 } from "../base64.js";
@@ -206,7 +207,7 @@ export class EC extends KeyBase {
         new OpenSSL.BN(pack([0x04, xOctets, yOctets], "Ca*a*"), 2),
       );
     } catch (e) {
-      if (!(e instanceof OpenSSL.PKey.EC.Point.Error)) throw e;
+      if (!(e instanceof PointError)) throw e;
 
       throw excSetupMessage(new JWKError(`Invalid EC point for curve ${jwkCrv}`), e);
     }
