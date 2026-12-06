@@ -9,6 +9,8 @@
       "@blazetrails/activerecord/fixtures.js": ["../lib/fixtures.ts"],
       "@blazetrails/activerecord": ["../lib/index.ts"],
       "@blazetrails/rack-session": ["../../rack-session/lib/index.ts"],
+      "@blazetrails/useragent": ["../../useragent/lib/user-agent.ts"],
+      "@blazetrails/useragent/*": ["../../useragent/lib/*"],
       "@blazetrails/rack": ["../../rack/lib/index.ts"],
       "@blazetrails/activemodel": ["../../activemodel/lib/index.ts"],
       "@blazetrails/arel": ["../../arel/lib/index.ts"],

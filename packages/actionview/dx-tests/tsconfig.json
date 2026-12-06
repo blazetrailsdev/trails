@@ -6,6 +6,8 @@
     "paths": {
       "@blazetrails/actionview": ["../lib/index.ts"],
       "@blazetrails/rack-session": ["../../rack-session/lib/index.ts"],
+      "@blazetrails/useragent": ["../../useragent/lib/user-agent.ts"],
+      "@blazetrails/useragent/*": ["../../useragent/lib/*"],
       "@blazetrails/activesupport": ["../../activesupport/lib/index.ts"],
       "@blazetrails/i18n": ["../../i18n/lib/index.ts"],
       "@blazetrails/activesupport/digest": ["../../activesupport/lib/digest.ts"],
