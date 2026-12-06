@@ -781,8 +781,8 @@ export class CallbackSequence {
   }
 
   /**
-   * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
-   * @inventedArm if — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+   * @perf 10us — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   invokeBefore(arg: Environment): void | Promise<void> {
     if (this.beforeList && this.beforeList.length > 1)

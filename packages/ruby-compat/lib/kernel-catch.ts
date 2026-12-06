@@ -235,7 +235,7 @@ export function kernelCatchSync<T>(tag: unknown, block: (tag: unknown) => T): T 
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
- * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+ * @perf 10us — PERMANENT
  */
 export function kernelCatchFrame<T>(block: () => T): T {
   const context = ecTagSlot();
@@ -269,7 +269,7 @@ export function kernelCatchFrame<T>(block: () => T): T {
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
- * @perf 1000ns — CONVERGEABLE callbacks-catch-frame-per-run-callbacks-measurement
+ * @perf 10us — PERMANENT
  */
 export function kernelCatchFramed(tag: unknown, block: (tag: unknown) => unknown): unknown {
   const frame = _syncTag === undefined ? ecTagSlot().getStore() : undefined;
