@@ -27,6 +27,7 @@ interface LoggingClass {
   aroundEnqueue(...filters: unknown[]): void;
 }
 
+/** @missingRailsName name — PERMANENT */
 async function performNow(this: LoggingJob): Promise<unknown> {
   return await this.tagLogger(rbModName(rbObjClass(this)), this.jobId, () =>
     rbCallSuper(this, performNow),

@@ -93,6 +93,7 @@ export class Country implements Comparable {
     return this.code;
   }
 
+  /** @missingRailsName data — PERMANENT */
   static _load(data: string | typeof String.prototype): Country {
     return Country.get(data.valueOf());
   }

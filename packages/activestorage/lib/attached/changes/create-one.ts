@@ -1,7 +1,7 @@
 import { UploadedFile } from "@blazetrails/actionpack";
 import { UploadedFile as RackTestUploadedFile } from "@blazetrails/rack-test";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { File } from "@blazetrails/ruby-compat/file";
+import { File, type PathLike } from "@blazetrails/ruby-compat/file";
 import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import {
   isPlainHash,
@@ -157,14 +157,14 @@ export class CreateOne {
     } else if (attachable instanceof File) {
       return ActiveStorage.Blob!.buildAfterUnfurling({
         io: attachable,
-        filename: File.basename(attachable.path()!),
+        filename: File.basename(attachable as PathLike),
         record: this.record,
         serviceName: this.attachmentServiceName(),
       });
     } else if (attachable instanceof Pathname) {
       return ActiveStorage.Blob!.buildAfterUnfurling({
         io: attachable.open(),
-        filename: File.basename(attachable.toString()),
+        filename: File.basename(attachable),
         record: this.record,
         serviceName: this.attachmentServiceName(),
       });
@@ -175,7 +175,10 @@ export class CreateOne {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
   private attachmentServiceName(): string | null {
     let serviceName = this.record.attachmentReflections[this.name].options.serviceName;
     if (typeof serviceName === "function") {

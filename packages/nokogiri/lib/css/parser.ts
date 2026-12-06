@@ -330,18 +330,22 @@ export class Parser extends RaccParser {
     return new Node("FUNCTION", [val[0].trim()]);
   }
 
+  /** @missingRailsName flatten — PERMANENT */
   _reduce35(val: any[], _values: unknown[], _result: unknown) {
     return new Node("FUNCTION", [val[0].trim(), val[1]].flat(Infinity));
   }
 
+  /** @missingRailsName flatten — PERMANENT */
   _reduce36(val: any[], _values: unknown[], _result: unknown) {
     return new Node("FUNCTION", [val[0].trim(), val[1]].flat(Infinity));
   }
 
+  /** @missingRailsName flatten — PERMANENT */
   _reduce37(val: any[], _values: unknown[], _result: unknown) {
     return new Node("FUNCTION", [val[0].trim(), val[1]].flat(Infinity));
   }
 
+  /** @missingRailsName flatten — PERMANENT */
   _reduce38(val: any[], _values: unknown[], _result: unknown) {
     return new Node("FUNCTION", [val[0].trim(), val[1]].flat(Infinity));
   }

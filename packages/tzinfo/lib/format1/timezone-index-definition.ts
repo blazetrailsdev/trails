@@ -9,6 +9,7 @@ export interface TimezoneIndexDefinitionHost {
 
 /** @internal */
 export const ClassMethods = {
+  /** @missingRailsName dataTimezones — PERMANENT */
   get dataTimezones(): readonly string[] {
     const host = this as unknown as TimezoneIndexDefinitionHost;
     if (!Object.isFrozen(host._dataTimezones)) {
@@ -17,6 +18,7 @@ export const ClassMethods = {
     return host._dataTimezones;
   },
 
+  /** @missingRailsName linkedTimezones — PERMANENT */
   get linkedTimezones(): readonly string[] {
     const host = this as unknown as TimezoneIndexDefinitionHost;
     if (!Object.isFrozen(host._linkedTimezones)) {

@@ -37,6 +37,7 @@ export type NamingClass =
   | "ivar-reflection"
   | "implicit-to-s"
   | "encoding-tag"
+  | "awaited-load"
   | "burndown";
 
 export interface NamingClassInfo {
@@ -127,7 +128,10 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "site spells the conversion (`toS(name)`, `indexToRemove.toString()`); the value and " +
       "the rendering are the same, only Ruby's is invisible. The mirror image counts too: " +
       "Ruby coercing an already-`string` TS value (`force_change(attr_name.to_s)`, " +
-      "dirty.rb:410, against a `attrName: string` parameter) has nothing to spell.",
+      "dirty.rb:410, against a `attrName: string` parameter) has nothing to spell. A Duration " +
+      "handed to a Float sink is the same: `TimerTask.new(execution_interval: " +
+      "SolidQueue.process_heartbeat_interval)` (solid_queue/processes/registrable.rb:41), whose " +
+      "callee calls `to_f` itself, is `SolidQueue.processHeartbeatInterval.toF()`.",
   },
   {
     name: "encoding-tag",
@@ -139,7 +143,25 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "Its twin is an ASCII-8BIT read handed to a byte sink — `gzip.write(part)` " +
       "(deflater.rb:105-106): ruby-compat's `IO#read` answers one char per byte and " +
       "`GzipWriter#write` UTF-8-encodes a string, so the TS hands it the bytes (`Buffer.from`). " +
-      "Ruled permanent by the operator on 2026-10-19 (trails#9108).",
+      "Ruled permanent by the operator on 2026-10-19 (trails#9108). Its reverse is a pipe read " +
+      "handed to a text sink — `JSON.parse(output.read)` (audio_analyzer.rb:66): ruby-compat's " +
+      "`IO.popen` port answers bytes, so the TS decodes them (`TextDecoder#decode`). And a " +
+      're-encode to UTF-8 is the string itself: `open_v2 file.encode("utf-8")` ' +
+      "(sqlite3/database.rb:167). A `_load` hook's `data` (tzinfo/country.rb:204) arrives from " +
+      "ruby-compat's `Marshal.load` as a boxed String carrying its encoding ivar, so the TS " +
+      "unboxes it (`data.valueOf()`). And where Ruby's String keeps its encoding through a " +
+      "rewrite — `b_value_encode(unquote(s), charset)` (mail/encodings.rb:174) — the TS " +
+      "re-tags the rewritten bytes with the address's encoding (`tagged(...)`).",
+  },
+  {
+    name: "awaited-load",
+    permanent: true,
+    reason:
+      'A synchronous Ruby file read that CLAUDE.md ratifies as an awaited load at boot ("An ' +
+      "adapter file is loaded by an awaited step\"): `File.open(filename, 'rb') { |f| " +
+      "Marshal.load f.read }` (mail/multibyte/unicode.rb:356) reads the bytes " +
+      '`Mail.loadPath["mail/multibyte/unicode_tables"]` seated. Scoped to the cited seats ' +
+      "(AWAITED_LOAD_SEATS).",
   },
   {
     name: "module-mixin-receiver",
@@ -194,6 +216,14 @@ export const BLOCK_IDIOM_RUBY_REFS = new Set(["instance_exec", "instanceExec", "
 export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "valueForDatabase"]);
 
 /**
+ * Ruby reads CLAUDE.md ratifies as an awaited load, keyed by the Ruby
+ * identifier and valued by the module seat the load fills.
+ *
+ *   - `read` — `f.read` in `UnicodeDatabase#load`, mail/multibyte/unicode.rb:356
+ */
+export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
+
+/**
  * Ruby constructs whose TS spelling is the JS builtin doing the same work,
  * keyed by the RUBY name and valued by every TS spelling that counts as it.
  */
@@ -203,25 +233,49 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
   compact: ["filter"],
+  /** Argument-less `Array#count` is its length: `track_writes(entries.count)` (solid_cache/store/entries.rb:61). */
+  count: ["length"],
+  /** `1.day` is `alias :day :days` (activesupport/core_ext/numeric/time.rb:40), spelled `days(1)`. */
+  day: ["days"],
   detect: ["find"],
   downcase: ["toLowerCase"],
+  /** `Array#dup` on an Array is a shallow copy: `pixels.dup` (chunky_png/canvas.rb:206). */
+  dup: ["slice"],
+  /** `Enumerable#find_all` is `select`: `ancestors.find_all` (nokogiri/xml/node.rb:1182). */
+  find_all: ["filter"],
   first: ["at"],
+  flatten: ["flat"],
   gsub: ["replaceAll", "replace"],
   httpdate: ["toUTCString"],
   inject: ["reduce"],
+  /** `__FILE__` is the module's own path, `decodeURIComponent(new URL(import.meta.url).pathname)`. */
+  __FILE__: ["decodeURIComponent", "fileURLToPath"],
   inspect: ["toString", "inspectError"],
+  /** `instance_exec(&proc)` runs the proc with `self` rebound: `proc.call(self)` (active_job/queue_name.rb:63). */
+  instance_exec: ["call"],
   last: ["at", "pop"],
   length: ["size"],
+  /** CLAUDE.md's native table: `h.merge!(other)` on a plain object is `Object.assign(h, other)`. */
+  "merge!": ["assign"],
   now: ["instant"],
   object_id: ["this"],
-  read: ["readFile"],
+  /** The async-fs spelling of `IO#read` / `File.read` (`JSON.parse(File.read(path))`, vite_ruby/config.rb). */
+  read: ["readFile", "readAsync"],
+  /** `1.second` is `alias :second :seconds` (activesupport/core_ext/numeric/time.rb:16). */
+  second: ["seconds"],
   size: ["length"],
   strip: ["trim"],
+  /** CLAUDE.md, "A dispatch by name is spelled directly": a surviving `public_send` is `rbFSend`. */
+  public_send: ["send"],
   sub: ["replace"],
   to_f: ["parseFloat", "Number"],
   to_i: ["parseInt", "Number"],
+  /** `to_json` is JS's `toJSON` protocol member (vite_ruby/build.rb:69). */
+  to_json: ["toJSON"],
+  /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
+  to_h: ["fromEntries"],
   to_s: ["toString", "String"],
-  tr: ["replace"],
+  tr: ["replace", "replaceAll"],
   unicode_normalize: ["normalize"],
   upcase: ["toUpperCase"],
 };
@@ -427,10 +481,26 @@ export function classifyPair(
   if (chainExport !== undefined && recordedExport(chainExport, conventions) === tsRef) {
     return "no-js-equivalent";
   }
-  if ((rubyRef === "b" && tsRef === "path") || (rubyRef === "part" && tsRef === "from")) {
+  if (
+    (rubyRef === "b" && tsRef === "path") ||
+    (rubyRef === "part" && tsRef === "from") ||
+    (rubyRef === "read" && tsRef === "decode") ||
+    (rubyRef === "encode" && tsRef === "file") ||
+    (rubyRef === "data" && tsRef === "valueOf") ||
+    (rubyRef === "unquote" && tsRef === "tagged")
+  ) {
     return "encoding-tag";
   }
-  if (tsRef === "toS" || tsRef === "toString" || rubyRef === "toS" || rubyRef === "to_s") {
+  if (Object.hasOwn(AWAITED_LOAD_SEATS, rubyRef) && AWAITED_LOAD_SEATS[rubyRef] === tsRef) {
+    return "awaited-load";
+  }
+  if (
+    tsRef === "toS" ||
+    tsRef === "toString" ||
+    tsRef === "toF" ||
+    rubyRef === "toS" ||
+    rubyRef === "to_s"
+  ) {
     return "implicit-to-s";
   }
   if (!rubyRef.startsWith("@") && tsRef === `_${snakeToCamel(rubyRef, conventions)}`)

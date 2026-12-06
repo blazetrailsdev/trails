@@ -90,7 +90,10 @@ export class ForkSupervisor extends Supervisor {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName delete — PERMANENT
+   */
   private async replaceFork(pid: string, status: Status): Promise<void> {
     await SolidQueue.instrument(
       "replace_fork",

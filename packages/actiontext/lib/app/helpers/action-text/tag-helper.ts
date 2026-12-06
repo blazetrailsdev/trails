@@ -97,6 +97,8 @@ export class ActionText extends Base {
    * @inlinedFrom Lexxy::ActionTextTag#initialize lexxy/v0.9.24/lib/lexxy/action_text_tag.rb:3-7
    * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
    * @inventedArm if — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   * @missingRailsName objectName — PERMANENT
    */
   constructor(
     objectName: unknown,
@@ -129,6 +131,7 @@ export class ActionText extends Base {
     }
   }
 
+  /** @missingRailsName options — PERMANENT */
   override async render(): Promise<unknown> {
     const options = stringifyKeys(this._options);
     this.addDefaultNameAndField(options);

@@ -86,7 +86,11 @@ export class MessageDelivery extends Delegator {
     return this._processedMailer;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName args — PERMANENT
+   * @missingRailsName name — PERMANENT
+   */
   protected async enqueueDelivery(
     deliveryMethod: string,
     options: Record<string, unknown> = {},

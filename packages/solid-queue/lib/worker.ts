@@ -94,7 +94,10 @@ export class Worker extends Poller {
     await this.wakeUp();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName shutdownTimeout — PERMANENT
+   */
   override async shutdown(): Promise<void> {
     this.pool.shutdown();
     await this.pool.waitForTermination(SolidQueue.shutdownTimeout.toF());

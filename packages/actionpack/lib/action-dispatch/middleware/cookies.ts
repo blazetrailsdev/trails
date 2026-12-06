@@ -22,6 +22,7 @@ import {
   isPresent,
   mattrAccessor,
   onLoad,
+  stringifyKeys,
 } from "@blazetrails/activesupport";
 import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
 import { InvalidSignature, MessageVerifier } from "@blazetrails/activesupport/message-verifier";
@@ -220,8 +221,9 @@ export class CookieJar implements Iterable<[string, string | null]> {
 
   declare toHash: CookieJar["toH"];
 
+  /** @missingRailsName cookies — PERMANENT */
   update(otherHash: Record<string, string | null> | Map<string, string | null>): this {
-    update(this._cookies, otherHash);
+    update(this._cookies, stringifyKeys(otherHash as Record<string, string | null>));
     return this;
   }
 

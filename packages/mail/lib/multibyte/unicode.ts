@@ -112,6 +112,7 @@ export class UnicodeDatabase {
     this._cp1252 = value;
   }
 
+  /** @missingRailsName read — PERMANENT */
   load(): void {
     try {
       /** @inventedArm if — PERMANENT */
@@ -158,6 +159,7 @@ export class UnicodeDatabase {
     }
   }
 
+  /** @missingRailsName __FILE__ — PERMANENT */
   static dirname(): string {
     return File.dirname(decodeURIComponent(new URL(import.meta.url).pathname)) + "/../values/";
   }
