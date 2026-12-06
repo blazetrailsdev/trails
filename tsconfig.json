@@ -127,6 +127,8 @@
     { "path": "packages/addressable/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },
+    { "path": "packages/lexxy" },
+    { "path": "packages/lexxy/tsconfig.test.json" },
     { "path": "packages/chunky-png" },
     { "path": "packages/chunky-png/tsconfig.test.json" },
     { "path": "packages/rqrcode-core" },

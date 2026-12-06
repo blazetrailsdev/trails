@@ -67,6 +67,7 @@
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/net-smtp": "workspace:*",
     "@blazetrails/jbuilder": "workspace:*",
+    "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/geared-pagination": "workspace:*",
     "@blazetrails/addressable": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
