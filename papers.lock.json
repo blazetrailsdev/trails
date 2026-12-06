@@ -871,6 +871,15 @@
         "tzinfo-data@v1.2026.5"
       ]
     },
+    "@blazetrails/useragent": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "useragent@v0.16.11"
+      ]
+    },
     "@blazetrails/vite-assets": {
       "license": "MIT",
       "dependencies": [
