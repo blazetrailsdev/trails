@@ -5,7 +5,7 @@ import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import { Module, extend, rbObjIsKindOf, type Included } from "@blazetrails/ruby-compat/include";
+import { rbCModule, extend, rbObjIsKindOf, type Included } from "@blazetrails/ruby-compat/include";
 import { classAttribute } from "./class-attribute.js";
 import { Concern } from "./concern.js";
 import { extractOptionsBang } from "./core-ext/array/extract-options.js";
@@ -13,7 +13,7 @@ import { safeConstantize } from "./inflector.js";
 
 type ErrorHandler = ((this: never, error: never) => unknown) | string;
 
-type ExceptionClass = (abstract new (...args: never) => unknown) | Module;
+type ExceptionClass = (abstract new (...args: never) => unknown) | InstanceType<typeof rbCModule>;
 
 interface RescuableClass {
   rescueHandlers: unknown[][];
@@ -56,7 +56,7 @@ export const ClassMethods = {
 
     for (const klass of klasses as unknown[]) {
       let key: string | ExceptionClass;
-      if (rbObjIsKindOf(klass, Module)) {
+      if (rbObjIsKindOf(klass, rbCModule)) {
         const name = rbModName(klass as object);
         key = name != null && safeConstantize(name) === klass ? name : (klass as ExceptionClass);
       } else if (typeof klass === "string") {

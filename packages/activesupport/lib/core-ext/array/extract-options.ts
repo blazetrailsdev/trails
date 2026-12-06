@@ -1,4 +1,4 @@
-import { Module, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbCModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 
 type AnyObject = Record<string, unknown>;
 
@@ -17,7 +17,7 @@ export function extractOptionsBang<T>(args: T[]): AnyObject {
     last !== null &&
     typeof last === "object" &&
     !Array.isArray(last) &&
-    !rbObjIsKindOf(last, Module);
+    !rbObjIsKindOf(last, rbCModule);
   if (args.length > 0 && isHash && isExtractableOptions(last)) {
     args.pop();
     return last as AnyObject;
