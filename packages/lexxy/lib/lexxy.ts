@@ -17,6 +17,9 @@ export const Lexxy = {
   name: "Lexxy",
   VERSION,
   ActionTextTag,
+  FormBuilder,
+  FormHelper,
+  TagHelper,
 
   isSupportsEditorAdapter(): boolean {
     return "Editor" in ActionText;
