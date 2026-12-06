@@ -60,10 +60,6 @@ type HelperArgument = HelperMethodsModule | string | HelperArgument[];
 
 export type HelperMethodNameList = string | HelperMethodNameList[];
 
-export interface HelpersHost {
-  constructor: { _helpers: HelperMethodsModule };
-}
-
 export function modulesForHelpers(
   modulesOrHelperPrefixes: HelperArgument[],
 ): HelperMethodsModule[] {
