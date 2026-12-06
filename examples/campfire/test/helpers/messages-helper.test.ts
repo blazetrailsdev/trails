@@ -232,7 +232,10 @@ describe("MessagesHelperTest", () => {
     await attachment.preview({ format: "jpg" }).processed();
     expect(await attachment.preview("poster").isProcessed()).toBe(true);
 
-    const presentation = await messagePresentation(await message.reload());
+    await message.reload();
+    await message.attachment.load();
+    await (message.attachment as unknown as { attachment: { blob: unknown } }).attachment.blob;
+    const presentation = await messagePresentation(message);
 
     expect(presentation).toMatch(/<video[^>]+src="[^"]*alpha-centuri\.mov"/);
     expect(presentation).not.toMatch(/poster=|\/representations\//);
