@@ -26,10 +26,10 @@ jobs:
       RUNS: ${{ inputs.runs || '5' }}
       BRANCH: ci/refresh-ar-shard-durations
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.SHARD_DURATIONS_TOKEN }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26.13.0
       - run: node scripts/ci/ar-shard-durations.mjs --latest "$RUNS"
