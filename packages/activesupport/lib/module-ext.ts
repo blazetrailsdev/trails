@@ -1,5 +1,4 @@
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import type { rbCModule } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { defineAccessorHalf, rbModName } from "@blazetrails/ruby-compat/object";
 import { DescendantsTracker, type AnyClass } from "./descendants-tracker.js";
@@ -7,6 +6,8 @@ import { constantize } from "./inflector.js";
 import { Delegation, type DelegateOptions } from "./delegation.js";
 import { callerLocations } from "./deprecation.js";
 import { extractOptionsBang } from "./core-ext/array/extract-options.js";
+
+type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
 
 export function delegate(this: object, ...methods: (string | DelegateOptions)[]): string[] {
   const options = extractOptionsBang(methods);
@@ -89,8 +90,8 @@ export function mattrReader(
     if (instanceReader && instanceAccessor) {
       const definition = (methodTable: object) =>
         defineAccessorHalf(methodTable, sym, { get: () => target[sym] });
-      if ("moduleEval" in this) {
-        (this as InstanceType<typeof rbCModule>).moduleEval(definition);
+      if (typeof (this as Partial<ModuleEvalOwner>).moduleEval === "function") {
+        (this as ModuleEvalOwner).moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }
@@ -131,8 +132,8 @@ export function mattrWriter(
             target[sym] = val;
           },
         });
-      if ("moduleEval" in this) {
-        (this as InstanceType<typeof rbCModule>).moduleEval(definition);
+      if (typeof (this as Partial<ModuleEvalOwner>).moduleEval === "function") {
+        (this as ModuleEvalOwner).moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }

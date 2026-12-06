@@ -13,7 +13,7 @@ import { safeConstantize } from "./inflector.js";
 
 type ErrorHandler = ((this: never, error: never) => unknown) | string;
 
-type ExceptionClass = (abstract new (...args: never) => unknown) | InstanceType<typeof rbCModule>;
+type ExceptionClass = (abstract new (...args: never) => unknown) | object;
 
 interface RescuableClass {
   rescueHandlers: unknown[][];

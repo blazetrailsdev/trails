@@ -16,12 +16,11 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import type { rbCModule } from "@blazetrails/ruby-compat/include";
-
-type RbModule = InstanceType<typeof rbCModule>;
 import { constantize, safeConstantize } from "./inflector.js";
 import { callerLocations, type CallerLocation } from "./deprecation.js";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+
+type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
 
 export class DelegationError extends Error {
   constructor(message: string) {
@@ -41,7 +40,7 @@ export interface DelegateOptions {
   allowNil?: boolean | null;
   nilable?: boolean | null;
   private?: boolean | null;
-  as?: RbModule | (abstract new (...args: never[]) => object) | null;
+  as?: ModuleEvalOwner | (abstract new (...args: never[]) => object) | null;
   signature?: string | null;
 }
 
@@ -89,9 +88,11 @@ export namespace Delegation {
     methods: string[],
     options: DelegateOptions = {},
   ): string[] {
-    if ("moduleEval" in owner) {
+    if (typeof (owner as Partial<ModuleEvalOwner>).moduleEval === "function") {
       const located = { ...options, location: options.location ?? callerLocations(1, 1)[0] };
-      return (owner as unknown as RbModule).moduleEval((mod) => generate(mod, methods, located));
+      return (owner as unknown as ModuleEvalOwner).moduleEval((mod) =>
+        generate(mod, methods, located),
+      );
     }
     const { to = null, prefix = null, allowNil = null, as = null, signature = null } = options;
     let location = options.location ?? null;
@@ -143,7 +144,10 @@ export namespace Delegation {
     let receiverClass: unknown;
     if (as != null) {
       explicitReceiver = true;
-      receiverClass = "moduleEval" in as ? as.moduleEval((mod) => mod) : as.prototype;
+      receiverClass =
+        typeof (as as Partial<ModuleEvalOwner>).moduleEval === "function"
+          ? (as as ModuleEvalOwner).moduleEval((mod) => mod)
+          : (as as abstract new (...args: never[]) => object).prototype;
     } else if (typeof to !== "string") {
       receiverClass = to;
     } else if (receiver === "self.class") {
@@ -471,6 +475,7 @@ export namespace Delegation {
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+
 defineConstants([
   [() => Delegation, null, "ActiveSupport::Delegation"],
   [() => DelegationError, null, "ActiveSupport::DelegationError"],
