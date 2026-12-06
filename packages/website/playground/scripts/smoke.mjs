@@ -515,7 +515,7 @@ try {
       )
       .replace(
         "this.config.hosts.push(location.hostname);",
-        'this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];\n    this.config.activeJob.queueAdapter = "inline";',
+        "this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];",
       ),
   );
   await file("/app/models/note.ts").click();

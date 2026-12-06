@@ -5,6 +5,12 @@ export interface AsyncContext<T> {
 
 export interface AsyncContextAdapter {
   create<T>(): AsyncContext<T>;
+  /** @noRailsEquivalent PERMANENT */
+  snapshot?(): unknown;
+  /** @noRailsEquivalent PERMANENT */
+  turn?<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R>;
+  /** @noRailsEquivalent PERMANENT */
+  fork?<R>(fn: () => R): R;
 }
 
 type NodeAsyncHooks = {
@@ -23,10 +29,51 @@ type AsyncContextNamespace = {
   Variable: new <T>() => { get(): T | undefined; run<R>(value: T, fn: () => R): R };
 };
 
+function tc39AsyncContext(): AsyncContextNamespace | undefined {
+  return (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
+}
+
 function createFallbackAdapter(): AsyncContextAdapter {
+  const cells = new Set<{ current: unknown }>();
+  const seatAll = (seat: Map<{ current: unknown }, unknown>) => {
+    for (const cell of cells) cell.current = seat.get(cell);
+  };
+  const snapshot = () => new Map([...cells].map((cell) => [cell, cell.current]));
+  let forking = false;
+  let turns: Promise<unknown> = Promise.resolve();
   return {
+    snapshot(): unknown {
+      return tc39AsyncContext() ? undefined : snapshot();
+    },
+    turn<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R> {
+      if (tc39AsyncContext()) return (async () => fn())();
+      const run = async () => {
+        const before = snapshot();
+        seatAll(seat as Map<{ current: unknown }, unknown>);
+        try {
+          return await fn();
+        } finally {
+          seatAll(before);
+        }
+      };
+      const result = turns.then(run, run);
+      turns = result;
+      return result;
+    },
+    fork<R>(fn: () => R): R {
+      if (tc39AsyncContext()) return fn();
+      const seat = snapshot();
+      const outer = forking;
+      forking = true;
+      try {
+        return fn();
+      } finally {
+        forking = outer;
+        seatAll(seat);
+      }
+    },
     create<T>(): AsyncContext<T> {
-      const tc39 = (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
+      const tc39 = tc39AsyncContext();
       if (tc39) {
         const variable = new tc39.Variable<T>();
         return {
@@ -34,25 +81,33 @@ function createFallbackAdapter(): AsyncContextAdapter {
           run: (store, fn) => variable.run(store, fn),
         };
       }
+      const cell: { current: T | undefined } = { current: undefined };
+      cells.add(cell);
       const restore = (store: T, prev: T | undefined) => {
-        const interleaved = current !== store;
-        current = interleaved ? undefined : prev;
+        const interleaved = cell.current !== store;
+        cell.current = interleaved ? undefined : prev;
         if (interleaved) {
           throw new Error(
             "Overlapping async context scopes are not supported without AsyncLocalStorage or AsyncContext.",
           );
         }
       };
-      let current: T | undefined;
       return {
         getStore(): T | undefined {
-          return current;
+          return cell.current;
         },
         run<R>(store: T, fn: () => R): R {
-          const prev = current;
-          current = store;
+          const prev = cell.current;
+          cell.current = store;
           try {
             const result = fn();
+            if (
+              forking &&
+              result &&
+              typeof (result as unknown as Promise<unknown>).then === "function"
+            ) {
+              return result;
+            }
             if (result && typeof (result as unknown as Promise<unknown>).then === "function") {
               return (result as unknown as Promise<unknown>).then(
                 (val) => {
@@ -65,10 +120,10 @@ function createFallbackAdapter(): AsyncContextAdapter {
                 },
               ) as unknown as R;
             }
-            current = prev;
+            cell.current = prev;
             return result;
           } catch (e) {
-            current = prev;
+            cell.current = prev;
             throw e;
           }
         },

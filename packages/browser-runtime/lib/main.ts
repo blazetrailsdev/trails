@@ -259,11 +259,14 @@ const { generate, generatorModule, generators } = await load(import("./generate.
 const { CookieJar } = await load(import("./cookie-jar.ts"));
 const cookies = new CookieJar(files.cookies ?? {});
 
+const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
+const asyncContext = getAsyncContext();
+const idleSeat = asyncContext.snapshot?.();
 let serialize: Promise<unknown> = Promise.resolve();
 function serially<T>(fn: () => Promise<T>, keep = true): Promise<T> {
   const task = async () => {
     try {
-      return await fn();
+      return await (asyncContext.turn ? asyncContext.turn(idleSeat, fn) : fn());
     } finally {
       await writing;
       if (storage === "memory" && keep) {
