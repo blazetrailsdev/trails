@@ -576,10 +576,11 @@ export function classifyRow(
   tsArgs: string[],
   thisTypedFunctions?: ReadonlySet<string>,
   conventions: Conventions = TRAILS_CONVENTIONS,
+  site?: string,
 ): NamingClass {
   const seen: NamingClass[] = [];
   for (const [r, t] of differingRefPairs(rubyArgs, tsArgs, conventions)) {
-    seen.push(classifyPair(r, t, thisTypedFunctions, conventions));
+    seen.push(classifyPair(r, t, thisTypedFunctions, conventions, site));
   }
   if (seen.length === 0) return "burndown";
   const permanent = new Set(NAMING_CLASSES.filter((c) => c.permanent).map((c) => c.name));
