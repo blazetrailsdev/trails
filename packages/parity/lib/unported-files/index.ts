@@ -8,40 +8,46 @@
  */
 
 import type { UnportedFile } from "./types.js";
-import { ACTIONCABLE_UNPORTED_FILES } from "./actioncable.js";
-import { ADDRESSABLE_UNPORTED_FILES } from "./addressable.js";
-import { ACTIONPACK_UNPORTED_FILES } from "./actionpack.js";
-import { ACTIVERECORD_UNPORTED_FILES } from "./activerecord.js";
-import { ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES } from "./activerecord-test-support.js";
-import { ACTIONVIEW_UNPORTED_FILES } from "./actionview.js";
-import { ACTIVEJOB_UNPORTED_FILES } from "./activejob.js";
-import { ACTIONMAILBOX_UNPORTED_FILES } from "./actionmailbox.js";
-import { ACTIONTEXT_UNPORTED_FILES } from "./actiontext.js";
-import { ACTIVESTORAGE_UNPORTED_FILES } from "./activestorage.js";
-import { ACTIVESUPPORT_UNPORTED_FILES } from "./activesupport.js";
-import { DATE_UNPORTED_FILES } from "./date.js";
-import { DID_YOU_MEAN_UNPORTED_FILES } from "./did-you-mean.js";
-import { GLOBALID_UNPORTED_FILES } from "./globalid.js";
-import { I18N_UNPORTED_FILES } from "./i18n.js";
-import { NOKOGIRI_UNPORTED_FILES } from "./nokogiri.js";
-import { RACC_UNPORTED_FILES } from "./racc.js";
-import { RAILS_HTML_SANITIZER_UNPORTED_FILES } from "./rails-html-sanitizer.js";
-import { LOOFAH_UNPORTED_FILES } from "./loofah.js";
-import { CRASS_UNPORTED_FILES } from "./crass.js";
-import { LISTEN_UNPORTED_FILES } from "./listen.js";
-import { PG_UNPORTED_FILES } from "./pg.js";
-import { LIBXML_RUBY_UNPORTED_FILES } from "./libxml-ruby.js";
-import { MYSQL2_UNPORTED_FILES } from "./mysql2.js";
-import { IMAGE_PROCESSING_UNPORTED_FILES } from "./image-processing.js";
-import { RACK_CACHE_UNPORTED_FILES } from "./rack-cache.js";
-import { RACKUP_UNPORTED_FILES } from "./rackup.js";
-import { RAILS_DOM_TESTING_UNPORTED_FILES } from "./rails-dom-testing.js";
-import { SQLITE3_UNPORTED_FILES } from "./sqlite3.js";
-import { SOLID_QUEUE_UNPORTED_FILES } from "./solid-queue.js";
-import { THOR_UNPORTED_FILES } from "./thor.js";
-import { TRAILTIES_UNPORTED_FILES } from "./trailties.js";
-import { UNSCOPED_UNPORTED_FILES } from "./unscoped.js";
-import { ZEITWERK_UNPORTED_FILES } from "./zeitwerk.js";
+import { ACTIONCABLE_UNPORTED_FILES } from "../../../actioncable/parity/unported-files.js";
+import { ADDRESSABLE_UNPORTED_FILES } from "../../../addressable/parity/unported-files.js";
+import { ACTIONPACK_UNPORTED_FILES } from "../../../actionpack/parity/unported-files.js";
+import {
+  ACTIVERECORD_UNPORTED_FILES,
+  ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES,
+} from "../../../activerecord/parity/unported-files.js";
+import {
+  ACTIONVIEW_UNPORTED_FILES,
+  RAILS_DOM_TESTING_UNPORTED_FILES,
+} from "../../../actionview/parity/unported-files.js";
+import { ACTIVEJOB_UNPORTED_FILES } from "../../../activejob/parity/unported-files.js";
+import { ACTIONMAILBOX_UNPORTED_FILES } from "../../../actionmailbox/parity/unported-files.js";
+import { ACTIONTEXT_UNPORTED_FILES } from "../../../actiontext/parity/unported-files.js";
+import { ACTIVESTORAGE_UNPORTED_FILES } from "../../../activestorage/parity/unported-files.js";
+import { ACTIVESUPPORT_UNPORTED_FILES } from "../../../activesupport/parity/unported-files.js";
+import { DATE_UNPORTED_FILES } from "../../../date/parity/unported-files.js";
+import { DID_YOU_MEAN_UNPORTED_FILES } from "../../../did-you-mean/parity/unported-files.js";
+import { GLOBALID_UNPORTED_FILES } from "../../../globalid/parity/unported-files.js";
+import { I18N_UNPORTED_FILES } from "../../../i18n/parity/unported-files.js";
+import { NOKOGIRI_UNPORTED_FILES } from "../../../nokogiri/parity/unported-files.js";
+import { RACC_UNPORTED_FILES } from "../../../ruby-compat/parity/unported-files.js";
+import {
+  RAILS_HTML_SANITIZER_UNPORTED_FILES,
+  LOOFAH_UNPORTED_FILES,
+  CRASS_UNPORTED_FILES,
+} from "../../../html-sanitizer/parity/unported-files.js";
+import { LISTEN_UNPORTED_FILES } from "../../../listen/parity/unported-files.js";
+import { PG_UNPORTED_FILES } from "../../../pg/parity/unported-files.js";
+import { LIBXML_RUBY_UNPORTED_FILES } from "../../../libxml-ruby/parity/unported-files.js";
+import { MYSQL2_UNPORTED_FILES } from "../../../mysql2/parity/unported-files.js";
+import { IMAGE_PROCESSING_UNPORTED_FILES } from "../../../image-processing/parity/unported-files.js";
+import { RACK_CACHE_UNPORTED_FILES } from "../../../rack-cache/parity/unported-files.js";
+import { RACKUP_UNPORTED_FILES } from "../../../rackup/parity/unported-files.js";
+import { SQLITE3_UNPORTED_FILES } from "../../../sqlite3/parity/unported-files.js";
+import { SOLID_QUEUE_UNPORTED_FILES } from "../../../solid-queue/parity/unported-files.js";
+import { THOR_UNPORTED_FILES } from "../../../thor/parity/unported-files.js";
+import { TRAILTIES_UNPORTED_FILES } from "../../../trailties/parity/unported-files.js";
+import { UNSCOPED_UNPORTED_FILES } from "../../../../parity/unscoped.js";
+import { ZEITWERK_UNPORTED_FILES } from "../../../zeitwerk/parity/unported-files.js";
 
 export type { UnportedFile } from "./types.js";
 

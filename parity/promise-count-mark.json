@@ -1,0 +1,12 @@
+{
+  "parity": {
+    "@typescript-eslint/no-floating-promises": 32,
+    "blazetrails/no-swallowed-rejection": 3
+  },
+  "scripts": {
+    "@typescript-eslint/no-floating-promises": 14
+  },
+  "website": {
+    "@typescript-eslint/no-floating-promises": 8
+  }
+}

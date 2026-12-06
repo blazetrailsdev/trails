@@ -1,0 +1,6 @@
+{
+  "ruby-compat": {
+    "blazetrails/constructor-creates-no-promise": 1,
+    "blazetrails/no-floating-maybe-promise": 2
+  }
+}
