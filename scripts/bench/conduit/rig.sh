@@ -32,6 +32,7 @@ aws ec2 authorize-security-group-ingress --group-id "$sg" --protocol tcp --port 
 ami="$(aws ec2 describe-images --owners 099720109477 \
   --filters 'Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*' 'Name=state,Values=available' \
   --query 'sort_by(Images,&CreationDate)[-1].ImageId' --output text)"
+[ "$ami" != None ] || { echo "no noble amd64 gp3 AMI found" >&2; exit 1; }
 market=()
 [ "$MARKET" != spot ] || market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
 id="$(aws ec2 run-instances --image-id "$ami" --instance-type "$INSTANCE_TYPE" --key-name "$name" \
