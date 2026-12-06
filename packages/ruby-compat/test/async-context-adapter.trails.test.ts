@@ -187,5 +187,44 @@ describe("fallback AsyncContextAdapter", () => {
       });
       expect(result).toBe("task");
     });
+
+    it("a turn's queued children run one at a time and hand the turn back its own store", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const seen: Array<string | undefined> = [];
+      await ctx.run("request", () =>
+        adapter.turn!(adapter.snapshot!(), async () => {
+          await tick();
+          const spawn = (name: string) => {
+            const seat = ctx.run(name, () => adapter.snapshot!());
+            return new Thread(() =>
+              adapter.turn!(seat, async () => {
+                seen.push(`${name}:${ctx.getStore()}`);
+                await tick(3);
+                seen.push(`${name}:${ctx.getStore()}`);
+              }),
+            );
+          };
+          const [a, b] = [spawn("a"), spawn("b")];
+          await Promise.all([a.join(), b.join()]);
+          seen.push(ctx.getStore());
+        }),
+      );
+      expect(seen).toEqual(["a:a", "a:a", "b:b", "b:b", "request"]);
+    });
+
+    it("Thread#value inside a turn raises what the thread died of", async () => {
+      const adapter = getAsyncContext();
+      await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        const worker = new Thread(() =>
+          adapter.turn!(seat, async () => {
+            throw new Error("boom");
+          }),
+        );
+        worker.reportOnException = false;
+        await expect(worker.value()).rejects.toThrow("boom");
+      });
+    });
   });
 });
