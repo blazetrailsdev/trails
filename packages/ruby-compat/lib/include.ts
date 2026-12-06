@@ -78,6 +78,7 @@ import {
   defineAccessorHalf,
   rbModName,
   rbModToS,
+  rbObjClassname,
   UNDEF_METHOD_TABLES,
   UNDEF_METHOD_NAMES,
   reopened,
@@ -2847,7 +2848,7 @@ export const Kernel = {
   /** `rb_method_missing` (vendor/ruby/v3.3.11/vm_eval.c:945). @noRailsEquivalent PERMANENT */
   methodMissing(this: object, mid: string, ...args: unknown[]): never {
     throw new NoMethodError(
-      `undefined method '${mid}' for an instance of ${this.constructor.name}`,
+      `undefined method '${mid}' for an instance of ${rbObjClassname(this)}`,
       mid,
       args,
       false,

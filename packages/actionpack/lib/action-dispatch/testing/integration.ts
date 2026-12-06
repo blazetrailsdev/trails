@@ -594,11 +594,22 @@ export interface Runner {
   beforeSetup(): unknown;
 }
 
-export const Runner = {} as { APP_SESSIONS: Map<unknown, typeof Session> };
+export const Runner = {
+  APP_SESSIONS: new Map<unknown, typeof Session>(),
+  beforeSetup,
+  resetBang,
+  createSession,
+  removeBang,
+};
 include(Runner, Assertions);
 rbModAttrReader(Runner, "app");
 rbModAttrReader(Runner, "rootSession");
 rbModAttrWriter(Runner, "rootSession");
+Object.defineProperty(Runner, "integrationSession", {
+  get: integrationSession,
+  enumerable: true,
+  configurable: true,
+});
 for (const method of [
   "get",
   "post",
@@ -610,70 +621,51 @@ for (const method of [
   "assigns",
   "followRedirectBang",
 ] as const) {
-  Object.defineProperty(
-    Runner,
-    method,
-    method === "cookies"
-      ? {
-          get(this: RunnerHost) {
-            const result = this.integrationSession[method];
-            this.copySessionVariablesBang();
-            return result;
-          },
-          enumerable: true,
-          configurable: true,
-        }
-      : {
-          value:
-            method === "assigns"
-              ? function (this: RunnerHost, ...args: unknown[]) {
-                  const result = rbFSend(this.integrationSession, method, ...args);
-                  this.copySessionVariablesBang();
-                  return result;
-                }
-              : async function (this: RunnerHost, ...args: unknown[]) {
-                  this._htmlDocument = null;
+  if (method === "cookies") {
+    Object.defineProperty(Runner, method, {
+      get(this: RunnerHost) {
+        const result = this.integrationSession[method];
+        this.copySessionVariablesBang();
+        return result;
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  } else if (method === "assigns") {
+    Object.assign(Runner, {
+      [method](this: RunnerHost, ...args: unknown[]) {
+        const result = rbFSend(this.integrationSession, method, ...args);
+        this.copySessionVariablesBang();
+        return result;
+      },
+    });
+  } else {
+    Object.assign(Runner, {
+      async [method](this: RunnerHost, ...args: unknown[]) {
+        this._htmlDocument = null;
 
-                  const result = await rbFSend(this.integrationSession, method, ...args);
-                  this.copySessionVariablesBang();
-                  return result;
-                },
-          writable: true,
-          enumerable: true,
-          configurable: true,
-        },
-  );
+        const result = await rbFSend(this.integrationSession, method, ...args);
+        this.copySessionVariablesBang();
+        return result;
+      },
+    });
+  }
 }
-Object.defineProperties(Runner, {
-  beforeSetup: { value: beforeSetup, writable: true, enumerable: true, configurable: true },
-  integrationSession: { get: integrationSession, enumerable: true, configurable: true },
-  resetBang: { value: resetBang, writable: true, enumerable: true, configurable: true },
-  createSession: { value: createSession, writable: true, enumerable: true, configurable: true },
-  removeBang: { value: removeBang, writable: true, enumerable: true, configurable: true },
-  openSession: { value: openSession, writable: true, enumerable: true, configurable: true },
-  assertions: { get: assertions, set: setAssertions, enumerable: true, configurable: true },
-  copySessionVariablesBang: {
-    value: copySessionVariablesBang,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  },
-  defaultUrlOptions: {
-    get: defaultUrlOptions,
-    set: setDefaultUrlOptions,
-    enumerable: true,
-    configurable: true,
-  },
-  respondToMissing: {
-    value: respondToMissing,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  },
-  methodMissing: { value: methodMissing, writable: true, enumerable: true, configurable: true },
+Object.assign(Runner, { openSession });
+Object.defineProperty(Runner, "assertions", {
+  get: assertions,
+  set: setAssertions,
+  enumerable: true,
+  configurable: true,
 });
-
-Runner.APP_SESSIONS = new Map<unknown, typeof Session>();
+Object.assign(Runner, { copySessionVariablesBang });
+Object.defineProperty(Runner, "defaultUrlOptions", {
+  get: defaultUrlOptions,
+  set: setDefaultUrlOptions,
+  enumerable: true,
+  configurable: true,
+});
+Object.assign(Runner, { respondToMissing, methodMissing });
 
 ActionDispatch.Integration = {
   name: "ActionDispatch::Integration",
@@ -877,8 +869,8 @@ export interface IntegrationTest<App = RoutesApp>
 
 include(IntegrationTest, FixtureFile);
 include(IntegrationTest, Runner);
-include(IntegrationTest, routingAssertions.WithIntegrationRouting);
 routingAssertions.spliceMethodMissing(IntegrationTest.prototype);
+include(IntegrationTest, routingAssertions.WithIntegrationRouting);
 
 const proto = IntegrationTest.prototype as unknown as Record<string, unknown>;
 proto.urlFor = urlForMod.urlFor;
