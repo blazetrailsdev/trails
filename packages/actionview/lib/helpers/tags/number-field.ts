@@ -6,6 +6,7 @@ import type { Range } from "@blazetrails/ruby-compat/range";
 import { TextField } from "./text-field.js";
 
 export class NumberField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
     const options = stringifyKeys(this._options);
 

@@ -4,6 +4,7 @@ import { stringifyKeys } from "@blazetrails/activesupport";
 import { TextField } from "./text-field.js";
 
 export class SearchField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
     const options = stringifyKeys(this._options);
 

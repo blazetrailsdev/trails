@@ -10,6 +10,7 @@ import {
   rbObjIvarGet,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
+import { MatchData } from "@blazetrails/ruby-compat/match-data";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 
 import { isBlank, isPresent, toParam } from "@blazetrails/activesupport";
@@ -41,12 +42,17 @@ export class Base {
     this._methodName = String(methodName);
     this._templateObject = templateObject as FormTagHelperHost;
 
-    let lastMatch = /\[\]$/.exec(this._objectName);
-    if (lastMatch) {
+    let lastMatch: MatchData | null = null;
+    const emptyIndex = /\[\]$/d.exec(this._objectName);
+    if (emptyIndex) {
+      lastMatch = new MatchData(/\[\]$/d, this._objectName, emptyIndex);
       this._objectName = this._objectName.replace(/\[\]$/, "");
     } else {
-      lastMatch = /\[\]\]$/.exec(this._objectName);
-      if (lastMatch) this._objectName = this._objectName.replace(/\[\]\]$/, "]");
+      const nestedIndex = /\[\]\]$/d.exec(this._objectName);
+      if (nestedIndex) {
+        lastMatch = new MatchData(/\[\]\]$/d, this._objectName, nestedIndex);
+        this._objectName = this._objectName.replace(/\[\]\]$/, "]");
+      }
     }
     this.object = this.retrieveObject(hashDelete(options, "object"));
     this._skipDefaultIds = hashDelete(options, "skipDefaultIds");
@@ -55,7 +61,7 @@ export class Base {
 
     if (lastMatch) {
       this._generateIndexedNames = true;
-      this._autoIndex = this.retrieveAutoindex(lastMatch.input.slice(0, lastMatch.index));
+      this._autoIndex = this.retrieveAutoindex(lastMatch.preMatch());
     } else {
       this._generateIndexedNames = false;
       this._autoIndex = null;
@@ -182,6 +188,7 @@ export class Base {
     this.prototype.addDefaultNameAndId = this.prototype.addDefaultNameAndField;
   }
 
+  /** @missingRailsName objectName — PERMANENT */
   protected tagName(multiple: unknown = false, index: unknown = null): string {
     return this._templateObject.fieldName(this._objectName, this.sanitizedMethodName(), {
       multiple: multiple,
@@ -189,6 +196,10 @@ export class Base {
     });
   }
 
+  /**
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   */
   protected tagId(index: unknown = null, namespace: unknown = null): string {
     return this._templateObject.fieldId(this._objectName, this._methodName, {
       index: index,

@@ -26,6 +26,10 @@ export class CheckBox extends Base {
     this._uncheckedValue = uncheckedValue;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName checkedValue — PERMANENT
+   */
   override render(): unknown {
     const options = stringifyKeys(this._options);
     options["type"] = "checkbox";
@@ -50,6 +54,7 @@ export class CheckBox extends Base {
     }
   }
 
+  /** @missingRailsName checkedValue — PERMANENT */
   private isChecked(value: unknown): boolean {
     if (typeof value === "boolean") {
       return value === (this._checkedValue != null && this._checkedValue !== false);

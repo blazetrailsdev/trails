@@ -24,6 +24,10 @@ export class WeekdaySelect extends Base {
     this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   */
   override render(): unknown {
     const value = this.value();
     return this.selectContentTag(
