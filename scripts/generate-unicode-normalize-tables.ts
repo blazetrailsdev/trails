@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TABLES_RB = "vendor/ruby/v3.3.11/lib/unicode_normalize/tables.rb";
+export const TABLES_RB = "vendor/ruby/v3.3.11/lib/unicode_normalize/tables.rb";
 
 const CONSTANTS: string[] = [
   "REGEXP_D_STRING",
@@ -32,15 +32,21 @@ require File.expand_path(ARGV.shift)
 ARGV.each { |n| puts JSON.generate(JSON.generate(UnicodeNormalize.const_get(n), ascii_only: true), ascii_only: true) }
 `;
 
-const { stdout } = await promisify(execFile)(
-  "ruby",
-  ["-e", RUBY, path.join(REPO_ROOT, TABLES_RB), ...CONSTANTS],
-  { maxBuffer: 1 << 26 },
-);
-const lines = stdout.trimEnd().split("\n");
-const source = (await readFile(path.join(REPO_ROOT, TABLES_RB), "utf8")).split("\n");
-const out = CONSTANTS.map((name, i) => {
-  const line = source.findIndex((l) => l.trimStart().startsWith(`${name} =`)) + 1;
-  return `/**\n * \`UnicodeNormalize::${name}\` (\`${TABLES_RB}:${line}\`), as JSON\n * text that \`UnicodeNormalize\` parses on its first call.\n *\n * @noRailsEquivalent PERMANENT\n */\nexport const ${name}: string = ${lines[i]};\n`;
-});
-console.log(out.join("\n").trimEnd());
+export async function generate(): Promise<string> {
+  const { stdout } = await promisify(execFile)(
+    "ruby",
+    ["-e", RUBY, path.join(REPO_ROOT, TABLES_RB), ...CONSTANTS],
+    { maxBuffer: 1 << 26 },
+  );
+  const lines = stdout.trimEnd().split("\n");
+  const source = (await readFile(path.join(REPO_ROOT, TABLES_RB), "utf8")).split("\n");
+  const out = CONSTANTS.map((name, i) => {
+    const line = source.findIndex((l) => l.trimStart().startsWith(`${name} =`)) + 1;
+    return `/**\n * \`UnicodeNormalize::${name}\` (\`${TABLES_RB}:${line}\`), as JSON\n * text that \`UnicodeNormalize\` parses on its first call.\n *\n * @noRailsEquivalent PERMANENT\n */\nexport const ${name}: string = ${lines[i]};\n`;
+  });
+  return out.join("\n").trimEnd() + "\n";
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.stdout.write(await generate());
+}
