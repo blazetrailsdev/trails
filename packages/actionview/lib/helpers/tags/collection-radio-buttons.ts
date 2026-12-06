@@ -8,11 +8,11 @@ import { Builder, CollectionHelpers } from "./collection-helpers.js";
 
 export class RadioButtonBuilder extends Builder {
   radioButton(extraHtmlOptions: Record<string, unknown> = {}): SafeBuffer {
-    const htmlOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
+    const htmlOptions = { ...extraHtmlOptions, ...this.inputHtmlOptions };
     htmlOptions["skipDefaultIds"] = false;
-    return this._templateObject.radioButton(
-      this._objectName,
-      this._methodName,
+    return this.templateObject.radioButton(
+      this.objectName,
+      this.methodName,
       this.value,
       htmlOptions,
     );
@@ -23,10 +23,10 @@ export class RadioButtonBuilder extends Builder {
 export class CollectionRadioButtons extends Base {
   static RadioButtonBuilder = RadioButtonBuilder;
 
-  private _collection: unknown;
-  private _valueMethod: unknown;
-  private _textMethod: unknown;
-  private _htmlOptions: Record<string, unknown>;
+  private collection: unknown;
+  private valueMethod: unknown;
+  private textMethod: unknown;
+  private htmlOptions: Record<string, unknown>;
 
   /** @inlinedFrom ActionView::Helpers::Tags::CollectionHelpers#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/collection_helpers.rb:30-37 */
   constructor(
@@ -40,10 +40,10 @@ export class CollectionRadioButtons extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this._collection = collection;
-    this._valueMethod = valueMethod;
-    this._textMethod = textMethod;
-    this._htmlOptions = htmlOptions;
+    this.collection = collection;
+    this.valueMethod = valueMethod;
+    this.textMethod = textMethod;
+    this.htmlOptions = htmlOptions;
   }
 
   override render(block?: (builder: Builder) => unknown): SafeBuffer {

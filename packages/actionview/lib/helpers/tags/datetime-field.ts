@@ -8,13 +8,13 @@ import { TextField } from "./text-field.js";
 
 export class DatetimeField extends TextField {
   override render(): unknown {
-    const options = stringifyKeys(this._options);
+    const options = stringifyKeys(this.options);
     options["value"] = this.datetimeValue(
       options["value"] != null && options["value"] !== false ? options["value"] : this.value(),
     );
     options["min"] = this.formatDatetime(this.parseDatetime(options["min"]));
     options["max"] = this.formatDatetime(this.parseDatetime(options["max"]));
-    this._options = options;
+    this.options = options;
     return super.render();
   }
 

@@ -242,16 +242,15 @@ export function simpleFormat(
 ): SafeBuffer {
   const wrapperTag = options.wrapperTag ?? "p";
 
-  let working: string;
   if (options.sanitize !== false) {
-    working = sanitize
+    text = sanitize
       .call(this, text == null ? "" : String(text), options.sanitizeOptions ?? {})!
       .toString();
   } else {
-    working = text == null ? "" : String(text);
+    text = text == null ? "" : String(text);
   }
 
-  const paragraphs = splitParagraphs(working);
+  const paragraphs = splitParagraphs(text);
 
   if (paragraphs.length === 0) {
     return contentTag.call(this, wrapperTag, null, htmlOptions);

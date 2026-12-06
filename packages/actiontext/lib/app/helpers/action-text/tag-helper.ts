@@ -102,25 +102,25 @@ export class ActionText extends Base {
   ) {
     super(objectName, methodName, templateObject, options);
 
-    const tagValue = this._options["placeholder"];
+    const tagValue = this.options["placeholder"];
     if (tagValue != null && tagValue !== false) {
       const isSymbol = typeof tagValue === "string" && tagValue.startsWith(":");
       let placeholder: unknown = typeof tagValue === "string" && !isSymbol ? tagValue : null;
       const methodAndValue =
         tagValue === true
-          ? this._methodName
-          : `${this._methodName}.${isSymbol ? tagValue.slice(1) : tagValue}`;
+          ? this.methodName
+          : `${this.methodName}.${isSymbol ? tagValue.slice(1) : tagValue}`;
 
-      placeholder ??= new Translator(this.object, this._objectName, methodAndValue, {
+      placeholder ??= new Translator(this.object, this.objectName, methodAndValue, {
         scope: "helpers.placeholder",
       }).translate();
-      placeholder ??= humanize(this._methodName);
-      this._options["placeholder"] = placeholder;
+      placeholder ??= humanize(this.methodName);
+      this.options["placeholder"] = placeholder;
     }
   }
 
   override async render(): Promise<unknown> {
-    const options = stringifyKeys(this._options);
+    const options = stringifyKeys(this.options);
     this.addDefaultNameAndField(options);
     if (this.object != null && this.object !== false) {
       if (options["input"] == null || options["input"] === false) {
@@ -130,7 +130,7 @@ export class ActionText extends Base {
         );
       }
     }
-    const htmlTag = await (this._templateObject as unknown as RichTextareaHost).richTextareaTag(
+    const htmlTag = await (this.templateObject as unknown as RichTextareaHost).richTextareaTag(
       hashDelete(options, "name"),
       fetch(
         options,

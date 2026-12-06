@@ -22,14 +22,14 @@ export function safeJoin(
   array: unknown[] | Hash<unknown, unknown> | Record<string, unknown>,
   sep?: string | SafeBuffer | null,
 ): SafeBuffer {
-  const escapedSep = unwrappedHtmlEscape(sep ?? "");
+  sep = unwrappedHtmlEscape(sep ?? "");
 
   const flattened =
     array instanceof Hash || isPlainObject(array)
       ? [...(array instanceof Hash ? array : Object.entries(array))].flat()
       : flatten(array);
   const escaped = flattened.map((i) => unwrappedHtmlEscape(i));
-  const joined = escaped.map((s) => s.toString()).join(escapedSep.toString());
+  const joined = escaped.map((s) => s.toString()).join(sep as string);
   return htmlSafe(joined);
 }
 
