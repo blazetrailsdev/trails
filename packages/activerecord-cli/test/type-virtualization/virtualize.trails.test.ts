@@ -99,6 +99,59 @@ describe("virtualize — deltas", () => {
     expect(text).toMatch(/get views\(\): number;/);
   });
 
+  test("belongsTo over a NOT NULL foreign key reads as non-null", () => {
+    const src =
+      "export class Book extends Base {\n" +
+      "  static {\n" +
+      '    this.belongsTo("author");\n' +
+      '    this.belongsTo("genre");\n' +
+      '    this.belongsTo("editor", { foreignKey: "edited_by_id" });\n' +
+      "  }\n" +
+      "}\n";
+    const { text } = virtualize(src, "book.ts", {
+      schemaColumnsByTable: {
+        books: {
+          author_id: { type: "integer", null: false },
+          genre_id: "integer",
+          edited_by_id: { type: "integer", null: false },
+        },
+      },
+    });
+    expect(text).toMatch(/get author\(\): Author \| Promise<Author>;/);
+    expect(text).toMatch(/set author\(value: Author \| null\);/);
+    expect(text).toMatch(/get genre\(\): Genre \| null \| Promise<Genre \| null>;/);
+    expect(text).toMatch(/get editor\(\): Editor \| Promise<Editor>;/);
+  });
+
+  test("belongsTo keeps a nullable reader where the foreign key cannot be read as NOT NULL", () => {
+    const src =
+      "export class Book extends Base {\n" +
+      "  static {\n" +
+      '    this.belongsTo("owner", { polymorphic: true });\n' +
+      '    this.hasOne("cover");\n' +
+      '    this.belongsTo("series", { foreignKey: ["series_id", "volume"] });\n' +
+      "  }\n" +
+      "}\n" +
+      "export class Cover extends Base {\n" +
+      "  static {\n" +
+      '    this.belongsTo("publisher");\n' +
+      "  }\n" +
+      "}\n";
+    const { text } = virtualize(src, "book.ts", {
+      schemaColumnsByTable: {
+        books: {
+          owner_id: { type: "integer", null: false },
+          cover_id: { type: "integer", null: false },
+          series_id: { type: "integer", null: false },
+        },
+      },
+    });
+    expect(text).toMatch(/get owner\(\): [^;]*Base \| null \| Promise<[^;]*Base \| null>;/);
+    expect(text).toMatch(/get cover\(\): Cover \| null \| Promise<Cover \| null>;/);
+    expect(text).toMatch(/get series\(\): Series \| null \| Promise<Series \| null>;/);
+    expect(text).toMatch(/get publisher\(\): Publisher \| null \| Promise<Publisher \| null>;/);
+  });
+
   test("timeZoneAwareAttributes types a datetime column as the one type it holds", () => {
     const src = "export class Post extends Base {}\n";
     const columns = { posts: { created_at: { type: "datetime", null: false } } };

@@ -110,6 +110,7 @@ export function synthesizeDeclares(
       isKnownTarget,
       opts.timeZoneAwareAttributes,
       skipTimeZoneConversionForAttributes(info, opts),
+      opts.schemaColumnsByTable,
     )) {
       if (!line.skipIfPresent || !memberPresent(info, line)) {
         emit(line);
@@ -409,6 +410,7 @@ function renderCall(
   isKnownTarget: ((name: string) => boolean) | undefined,
   timeZoneAware: boolean | undefined,
   skipped: ReadonlySet<string>,
+  schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): RenderedLine[] {
   switch (call.kind) {
     case "attribute":
@@ -418,7 +420,7 @@ function renderCall(
       return renderCollectionAssoc(info, call, aliases, targets, isKnownTarget);
     case "belongsTo":
     case "hasOne":
-      return renderSingularAssoc(info, call, aliases, targets, isKnownTarget);
+      return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
     case "hasOneAttached":
     case "hasManyAttached":
       return renderAttached(info, call);
@@ -475,19 +477,34 @@ function renderSingularAssoc(
   aliases?: ReadonlyMap<string, string>,
   targets?: ReadonlyMap<string, string>,
   isKnownTarget?: (name: string) => boolean,
+  schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): RenderedLine[] {
-  const target =
-    call.options["polymorphic"] === "true"
-      ? AR_BASE
-      : resolveTarget(info, call, aliases, targets, isKnownTarget);
+  const polymorphic = call.options["polymorphic"] === "true";
+  const target = polymorphic ? AR_BASE : resolveTarget(info, call, aliases, targets, isKnownTarget);
   const memberName = renderDeclaredMemberName(call.name);
-  const readerType = `${target} | null | Promise<${target} | null>`;
+  const read =
+    !polymorphic && isRequiredForeignKey(info, call, schema) ? target : `${target} | null`;
+  const readerType = `${read} | Promise<${read}>`;
   return [
     {
       ...line(`declare ${memberName}: ${readerType};`, call.name, false),
       attribute: { memberName, readerType, writerType: `${target} | null` },
     },
   ];
+}
+
+function isRequiredForeignKey(
+  info: ClassInfo,
+  call: AssociationCall,
+  schema?: SynthesizeOptions["schemaColumnsByTable"],
+): boolean {
+  if (call.kind !== "belongsTo" || !schema) return false;
+  const explicit = call.options["foreignKey"];
+  const fk =
+    explicit === undefined ? `${underscore(call.name)}_id` : /^["'`](.*)["'`]$/.exec(explicit)?.[1];
+  if (fk === undefined) return false;
+  const value = schema[tableNameFor(info)]?.[fk];
+  return value !== undefined && typeof value !== "string" && value.null === false;
 }
 
 function renderRichText(info: ClassInfo, call: RichTextCall): RenderedLine[] {
