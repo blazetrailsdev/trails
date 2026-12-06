@@ -2779,6 +2779,8 @@ export interface KernelModule {
   initializeDup(this: object, orig: unknown): object;
   initializeClone(this: object, orig: unknown): object;
   freeze(this: object): object;
+  respondToMissing(this: object, mid: string, priv?: boolean): boolean;
+  methodMissing(this: object, mid: string, ...args: unknown[]): never;
   abort: typeof abort;
   rand: typeof kernelRand;
   srand: typeof kernelSrand;
@@ -2837,6 +2839,20 @@ export const Kernel = {
   /** @noRailsEquivalent PERMANENT */
   freeze(this: object): object {
     return Object.freeze(this);
+  },
+  /** `obj_respond_to_missing` (vendor/ruby/v3.3.11/vm_method.c:3009). @noRailsEquivalent PERMANENT */
+  respondToMissing(this: object, _mid: string, _priv?: boolean): boolean {
+    return false;
+  },
+  /** `rb_method_missing` (vendor/ruby/v3.3.11/vm_eval.c:945). @noRailsEquivalent PERMANENT */
+  methodMissing(this: object, mid: string, ...args: unknown[]): never {
+    throw new NoMethodError(
+      `undefined method '${mid}' for an instance of ${this.constructor.name}`,
+      mid,
+      args,
+      false,
+      { receiver: this },
+    );
   },
 } as KernelModule;
 
