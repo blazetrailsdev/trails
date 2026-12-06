@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  addressable addressable-2.10.0 (https://github.com/sporkmonger/addressable), Apache-2.0
+  addressable 2.10.0 (https://github.com/sporkmonger/addressable), licensed under Apache-2.0
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

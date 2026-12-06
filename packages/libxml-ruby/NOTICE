@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  libxml-ruby 5.0.5 (https://github.com/xml4r/libxml-ruby), MIT
+  libxml-ruby 5.0.5 (https://github.com/xml4r/libxml-ruby), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

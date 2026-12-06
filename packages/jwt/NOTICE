@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  ruby-jwt v3.3.1 (https://github.com/jwt/ruby-jwt), MIT
+  ruby-jwt v3.3.1 (https://github.com/jwt/ruby-jwt), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

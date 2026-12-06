@@ -92,15 +92,17 @@ describe("papers", () => {
     expect(problems).toContain(
       'bad@2.0.0: license "AGPL-3.0-or-later" is not on the allowlist (in the closure of app, lib)',
     );
-    const excepted = await papers(options({ gem: ["lib"] }, { bad: "CONVERGEABLE some-story" }));
+    const excepted = await papers(
+      options({ gem: ["lib"] }, { "bad@2.0.0": "CONVERGEABLE some-story" }),
+    );
     expect(excepted.problems.some((p) => p.includes("allowlist"))).toBe(false);
   });
 
   it("reds an upstream added without --write, up the chain", async () => {
     const { problems } = await papers(options({ gem: ["lib"], other: ["lib"] }));
     expect(problems).toContain("lib: NOTICE is out of date");
-    expect(problems).toContain("lib: papers.lock.json is out of date for lib@1.0.0");
-    expect(problems).toContain("app: papers.lock.json is out of date for lib@1.0.0");
+    expect(problems).toContain("lib: papers.lock.json is out of date for lib");
+    expect(problems).toContain("app: papers.lock.json is out of date for lib");
   });
 
   it("reds a dependency's license change on a package that holds it only transitively", async () => {

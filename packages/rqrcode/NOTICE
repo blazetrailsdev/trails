@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rqrcode v3.2.0 (https://github.com/whomwah/rqrcode), MIT
+  rqrcode v3.2.0 (https://github.com/whomwah/rqrcode), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

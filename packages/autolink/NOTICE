@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rails_autolink v1.1.8 (https://github.com/tenderlove/rails_autolink), MIT
+  rails_autolink v1.1.8 (https://github.com/tenderlove/rails_autolink), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

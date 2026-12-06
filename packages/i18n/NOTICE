@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  i18n v1.14.8 (https://github.com/ruby-i18n/i18n), MIT
+  i18n v1.14.8 (https://github.com/ruby-i18n/i18n), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

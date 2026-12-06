@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  vite_ruby v3.11.1 (https://github.com/ElMassimo/vite_ruby), MIT
+  vite_ruby v3.11.1 (https://github.com/ElMassimo/vite_ruby), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

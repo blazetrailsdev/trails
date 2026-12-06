@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  chronic v0.10.2 (https://github.com/mojombo/chronic), MIT
+  chronic v0.10.2 (https://github.com/mojombo/chronic), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

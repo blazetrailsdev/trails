@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  did_you_mean v1.6.3 (https://github.com/ruby/did_you_mean), MIT
+  did_you_mean v1.6.3 (https://github.com/ruby/did_you_mean), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  pg v1.6.2 (https://github.com/ged/ruby-pg), BSD-2-Clause OR Ruby
+  pg v1.6.2 (https://github.com/ged/ruby-pg), licensed under BSD-2-Clause OR Ruby
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

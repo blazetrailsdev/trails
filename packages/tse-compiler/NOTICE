@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  erubi 1.13.1 (https://github.com/jeremyevans/erubi), MIT
+  erubi 1.13.1 (https://github.com/jeremyevans/erubi), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

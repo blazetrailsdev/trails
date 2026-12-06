@@ -160,7 +160,7 @@ async function readUpstream(source: UpstreamSource, root: string): Promise<Upstr
   return {
     name: source.name,
     url: source.origin.url.replace(/\.git$/, ""),
-    version: getPath().basename(root),
+    version: getPath().basename(root).replace(`${source.name}-`, ""),
     license: detectLicense(text),
     copyrights,
     files,
@@ -174,7 +174,8 @@ export function renderNotice(name: string, upstreams: readonly Upstream[], note?
     out.push("This package contains no code ported from a third-party project.", "");
   } else {
     out.push("This package is a TypeScript port of:", "");
-    for (const u of upstreams) out.push(`  ${u.name} ${u.version} (${u.url}), ${u.license}`);
+    for (const u of upstreams)
+      out.push(`  ${u.name} ${u.version} (${u.url}), licensed under ${u.license}`);
     out.push("");
     out.push("The ported files were modified: they are translated from Ruby to TypeScript.", "");
   }
@@ -223,16 +224,16 @@ async function walk(
   start: string,
   graph: Map<string, GraphNode>,
   byPath: Map<string, string>,
-  upstreamsOf: (path: string) => string[] | undefined,
+  workspaceOf: (path: string) => { upstreams?: string[] } | undefined,
 ): Promise<string> {
   const known = byPath.get(start);
   if (known) return known;
   const json = JSON.parse(await fs().readFile(join(start, "package.json"), "utf-8"));
-  const key = `${json.name}@${json.version}`;
+  const workspace = workspaceOf(start);
+  const key = workspace ? json.name : `${json.name}@${json.version}`;
   byPath.set(start, key);
   const node: GraphNode = { license: npmLicense(json), dependencies: [], optional: [] };
-  const upstreams = upstreamsOf(start);
-  if (upstreams) node.upstreams = upstreams;
+  if (workspace?.upstreams) node.upstreams = workspace.upstreams;
   graph.set(key, node);
   for (const field of ["dependencies", "optionalDependencies"] as const) {
     for (const dep of Object.keys(json[field] ?? {}).sort()) {
@@ -242,7 +243,7 @@ async function walk(
         throw new Error(`papers: ${key} depends on ${dep}, which is not installed`);
       }
       const edges = field === "dependencies" ? node.dependencies : node.optional;
-      const depKey = await walk(resolved, graph, byPath, upstreamsOf);
+      const depKey = await walk(resolved, graph, byPath, workspaceOf);
       if (!edges.includes(depKey)) edges.push(depKey);
     }
   }
@@ -252,7 +253,6 @@ async function walk(
 export function closure(
   nodes: Readonly<Record<string, LockNode>> | ReadonlyMap<string, GraphNode>,
   from: string,
-  withOptional = false,
 ): Set<string> {
   const get = (k: string) =>
     nodes instanceof Map ? nodes.get(k) : (nodes as Record<string, GraphNode>)[k];
@@ -263,7 +263,7 @@ export function closure(
     const node = get(key);
     if (seen.has(key) || !node) continue;
     seen.add(key);
-    stack.push(...node.dependencies, ...(withOptional ? (node.optional ?? []) : []));
+    stack.push(...node.dependencies);
   }
   return seen;
 }
@@ -361,9 +361,10 @@ export async function papers(options: PapersOptions): Promise<PapersResult> {
       ws.json.name,
       await walk(await fs().realpath!(ws.path), graph, byPath, (path) => {
         const w = wsByPath.get(path);
-        return w?.published
-          ? (upstreamsByDir.get(w.dir) ?? []).map((u) => `${u.name}@${u.version}`)
-          : undefined;
+        if (!w) return undefined;
+        return w.published
+          ? { upstreams: (upstreamsByDir.get(w.dir) ?? []).map((u) => `${u.name}@${u.version}`) }
+          : {};
       }),
     );
   }
@@ -385,8 +386,7 @@ export async function papers(options: PapersOptions): Promise<PapersResult> {
     const before: Lock = beforeText ? JSON.parse(beforeText) : { nodes: {} };
     const changed = changedNodes(before, after);
     for (const [name, key] of roots) {
-      const oldKey = Object.keys(before.nodes).find((k) => k.startsWith(`${name}@`)) ?? key;
-      const hit = [...closure(after.nodes, key), ...closure(before.nodes, oldKey)].filter((k) =>
+      const hit = [...closure(after.nodes, key), ...closure(before.nodes, key)].filter((k) =>
         changed.has(k),
       );
       if (hit.length > 0) {
@@ -400,15 +400,14 @@ export async function papers(options: PapersOptions): Promise<PapersResult> {
   }
 
   const used = new Set<string>();
-  for (const [key, node] of graph) {
+  for (const [key, node] of Object.entries(after.nodes)) {
     if (isAllowed(node.license, config.allowlist)) continue;
-    const name = key.slice(0, key.lastIndexOf("@"));
-    if (Object.hasOwn(options.exceptions, name)) {
-      used.add(name);
+    if (Object.hasOwn(options.exceptions, key)) {
+      used.add(key);
       continue;
     }
     const dependents = [...roots]
-      .filter(([, rootKey]) => closure(graph, rootKey, true).has(key))
+      .filter(([, rootKey]) => closure(after.nodes, rootKey).has(key))
       .map(([n]) => n);
     problems.push(
       `${key}: license ${JSON.stringify(node.license)} is not on the allowlist (in the closure of ${dependents.join(", ") || "no published package"})`,

@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  globalid v1.3.0 (https://github.com/rails/globalid), MIT
+  globalid v1.3.0 (https://github.com/rails/globalid), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

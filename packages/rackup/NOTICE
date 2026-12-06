@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rackup v2.2.1 (https://github.com/rack/rackup), MIT
+  rackup v2.2.1 (https://github.com/rack/rackup), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

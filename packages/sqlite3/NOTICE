@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  sqlite3 v2.7.3 (https://github.com/sparklemotion/sqlite3-ruby), BSD-3-Clause
+  sqlite3 v2.7.3 (https://github.com/sparklemotion/sqlite3-ruby), licensed under BSD-3-Clause
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  turbo-rails v2.0.23 (https://github.com/hotwired/turbo-rails), MIT
+  turbo-rails v2.0.23 (https://github.com/hotwired/turbo-rails), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

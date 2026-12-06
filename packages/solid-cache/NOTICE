@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  solid_cache v1.0.9 (https://github.com/rails/solid_cache), MIT
+  solid_cache v1.0.9 (https://github.com/rails/solid_cache), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

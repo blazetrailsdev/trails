@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  date v3.4.1 (https://github.com/ruby/date), BSD-2-Clause OR Ruby
+  date v3.4.1 (https://github.com/ruby/date), licensed under BSD-2-Clause OR Ruby
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

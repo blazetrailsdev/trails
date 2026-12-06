@@ -3,8 +3,8 @@
 
 This package is a TypeScript port of:
 
-  tzinfo v2.0.6 (https://github.com/tzinfo/tzinfo), MIT
-  tzinfo-data v1.2026.5 (https://github.com/tzinfo/tzinfo-data), MIT
+  tzinfo v2.0.6 (https://github.com/tzinfo/tzinfo), licensed under MIT
+  tzinfo-data v1.2026.5 (https://github.com/tzinfo/tzinfo-data), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

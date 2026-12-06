@@ -3,9 +3,9 @@
 
 This package is a TypeScript port of:
 
-  racc v1.8.1 (https://github.com/ruby/racc), BSD-2-Clause OR Ruby
-  ruby v3.3.11 (https://github.com/ruby/ruby), BSD-2-Clause OR Ruby
-  libyaml 0.2.5 (https://github.com/yaml/libyaml), MIT
+  racc v1.8.1 (https://github.com/ruby/racc), licensed under BSD-2-Clause OR Ruby
+  ruby v3.3.11 (https://github.com/ruby/ruby), licensed under BSD-2-Clause OR Ruby
+  libyaml 0.2.5 (https://github.com/yaml/libyaml), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  warden v1.2.9 (https://github.com/wardencommunity/warden), MIT
+  warden v1.2.9 (https://github.com/wardencommunity/warden), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

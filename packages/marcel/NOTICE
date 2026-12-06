@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  marcel v1.0.4 (https://github.com/rails/marcel), MIT AND Apache-2.0
+  marcel v1.0.4 (https://github.com/rails/marcel), licensed under MIT AND Apache-2.0
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

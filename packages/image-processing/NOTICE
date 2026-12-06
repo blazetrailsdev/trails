@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  image_processing v1.14.0 (https://github.com/janko/image_processing), MIT
+  image_processing v1.14.0 (https://github.com/janko/image_processing), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  bcrypt-ruby v3.1.20 (https://github.com/bcrypt-ruby/bcrypt-ruby), MIT
+  bcrypt-ruby v3.1.20 (https://github.com/bcrypt-ruby/bcrypt-ruby), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

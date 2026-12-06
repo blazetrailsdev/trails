@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  geared_pagination v1.2.0 (https://github.com/basecamp/geared_pagination), MIT
+  geared_pagination v1.2.0 (https://github.com/basecamp/geared_pagination), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

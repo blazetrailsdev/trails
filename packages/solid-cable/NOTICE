@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  solid_cable v3.0.12 (https://github.com/rails/solid_cable), MIT
+  solid_cable v3.0.12 (https://github.com/rails/solid_cable), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

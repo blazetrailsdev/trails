@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rack-test v2.2.0 (https://github.com/rack/rack-test), MIT
+  rack-test v2.2.0 (https://github.com/rack/rack-test), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

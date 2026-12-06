@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  mysql2 0.5.6 (https://github.com/brianmario/mysql2), MIT
+  mysql2 0.5.6 (https://github.com/brianmario/mysql2), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

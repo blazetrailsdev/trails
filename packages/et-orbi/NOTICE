@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  et-orbi v1.2.11 (https://github.com/floraison/et-orbi), MIT
+  et-orbi v1.2.11 (https://github.com/floraison/et-orbi), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

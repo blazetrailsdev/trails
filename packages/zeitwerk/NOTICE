@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  zeitwerk v2.7.3 (https://github.com/fxn/zeitwerk), MIT
+  zeitwerk v2.7.3 (https://github.com/fxn/zeitwerk), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

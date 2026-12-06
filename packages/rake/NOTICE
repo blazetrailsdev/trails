@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rake v13.3.0 (https://github.com/ruby/rake), MIT
+  rake v13.3.0 (https://github.com/ruby/rake), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

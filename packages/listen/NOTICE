@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  listen v3.9.0 (https://github.com/guard/listen), MIT
+  listen v3.9.0 (https://github.com/guard/listen), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

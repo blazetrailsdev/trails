@@ -3,9 +3,9 @@
 
 This package is a TypeScript port of:
 
-  rails-html-sanitizer v1.7.2 (https://github.com/rails/rails-html-sanitizer), MIT
-  loofah v2.25.3 (https://github.com/flavorjones/loofah), MIT
-  crass v1.0.6 (https://github.com/rgrove/crass), MIT
+  rails-html-sanitizer v1.7.2 (https://github.com/rails/rails-html-sanitizer), licensed under MIT
+  loofah v2.25.3 (https://github.com/flavorjones/loofah), licensed under MIT
+  crass v1.0.6 (https://github.com/rgrove/crass), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

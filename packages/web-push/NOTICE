@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  web-push v3.1.0 (https://github.com/pushpad/web-push), MIT
+  web-push v3.1.0 (https://github.com/pushpad/web-push), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

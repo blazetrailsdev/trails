@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rack-session v2.1.1 (https://github.com/rack/rack-session), MIT
+  rack-session v2.1.1 (https://github.com/rack/rack-session), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

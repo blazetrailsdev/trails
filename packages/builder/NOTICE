@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  builder v3.3.0 (https://github.com/rails/builder), MIT
+  builder v3.3.0 (https://github.com/rails/builder), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

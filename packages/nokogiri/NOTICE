@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  nokogiri v1.19.7 (https://github.com/sparklemotion/nokogiri), MIT
+  nokogiri v1.19.7 (https://github.com/sparklemotion/nokogiri), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 

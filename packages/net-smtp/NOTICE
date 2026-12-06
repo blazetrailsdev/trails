@@ -3,8 +3,8 @@
 
 This package is a TypeScript port of:
 
-  net-smtp v0.5.1 (https://github.com/ruby/net-smtp), BSD-2-Clause OR Ruby
-  net-protocol v0.2.2 (https://github.com/ruby/net-protocol), BSD-2-Clause
+  net-smtp v0.5.1 (https://github.com/ruby/net-smtp), licensed under BSD-2-Clause OR Ruby
+  net-protocol v0.2.2 (https://github.com/ruby/net-protocol), licensed under BSD-2-Clause
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 
