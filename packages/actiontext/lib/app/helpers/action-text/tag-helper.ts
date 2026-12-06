@@ -93,9 +93,6 @@ ActionTextNamespace.TagHelper = TagHelper;
 export class ActionText extends Base {
   declare domId: (recordOrClass: unknown, prefix?: string | null) => string;
 
-  /** @internal */
-  _block?: () => unknown;
-
   /**
    * @inlinedFrom Lexxy::ActionTextTag#initialize lexxy/v0.9.24/lib/lexxy/action_text_tag.rb:3-7
    * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
@@ -128,7 +125,7 @@ export class ActionText extends Base {
 
     const { Lexxy } = TopLevel;
     if (Lexxy !== undefined && isModuleIncluded(new.target, Lexxy.ActionTextTag)) {
-      this._block = block;
+      (this as this & { _block?: () => unknown })._block = block;
     }
   }
 
