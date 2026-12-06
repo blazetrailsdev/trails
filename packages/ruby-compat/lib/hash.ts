@@ -543,8 +543,8 @@ export function hashAref(hash: object, key: unknown): unknown {
  * A receiver whose own `[]=` (`set`) is async answers a promise of the value.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`).
  */
-export function hashAset<T>(
-  hash: { set(key: never, val: never): PromiseLike<unknown> },
+export function hashAset<H extends { set(key: never, val: never): PromiseLike<unknown> }, T>(
+  hash: 0 extends 1 & H ? never : 0 extends 1 & H["set"] ? never : H,
   key: unknown,
   val: T,
 ): Promise<T>;
