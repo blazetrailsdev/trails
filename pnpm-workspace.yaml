@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "examples/*"
+  - "examples/*/packages/*"
   - "scripts/guides-typecheck"
 
 # pnpm 11 replaced the package.json `pnpm.onlyBuiltDependencies` list with

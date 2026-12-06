@@ -3343,6 +3343,31 @@ describe("include() of a reopenable module", () => {
     expect(Object.keys(mod)).toContain("wave");
   });
 
+  it("carries a later prepend through to an existing includer", () => {
+    class Helper {
+      static readonly [reopenable] = true;
+      greet(): string {
+        return "mod";
+      }
+    }
+    class Prepended {
+      greet(): string {
+        return "prepended";
+      }
+    }
+    class View {}
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    include(View, Helper);
+    include(Own, Helper);
+    prepend(Helper, Prepended);
+    expect((new View() as unknown as { greet(): string }).greet()).toBe("prepended");
+    expect(new Own().greet()).toBe("own");
+  });
+
   it("keeps an includer's own method and replaces the module's previous copy", () => {
     const mod = reopened();
     class Own {
