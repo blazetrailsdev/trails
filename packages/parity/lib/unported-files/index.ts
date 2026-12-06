@@ -35,6 +35,7 @@ import {
   LOOFAH_UNPORTED_FILES,
   CRASS_UNPORTED_FILES,
 } from "../../../html-sanitizer/parity/unported-files.js";
+import { LEXXY_UNPORTED_FILES } from "../../../lexxy/parity/unported-files.js";
 import { LISTEN_UNPORTED_FILES } from "../../../listen/parity/unported-files.js";
 import { PG_UNPORTED_FILES } from "../../../pg/parity/unported-files.js";
 import { LIBXML_RUBY_UNPORTED_FILES } from "../../../libxml-ruby/parity/unported-files.js";
@@ -72,6 +73,7 @@ export const UNPORTED_FILES: UnportedFile[] = [
   ...RAILS_HTML_SANITIZER_UNPORTED_FILES,
   ...LOOFAH_UNPORTED_FILES,
   ...CRASS_UNPORTED_FILES,
+  ...LEXXY_UNPORTED_FILES,
   ...LISTEN_UNPORTED_FILES,
   ...PG_UNPORTED_FILES,
   ...LIBXML_RUBY_UNPORTED_FILES,

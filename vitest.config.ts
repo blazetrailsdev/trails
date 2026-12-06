@@ -481,6 +481,7 @@ const alias = {
   "@blazetrails/i18n": path.resolve(__dirname, "packages/i18n/lib/index.ts"),
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
+  "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
@@ -604,6 +605,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jbuilder$/,
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/lexxy$/,
+    replacement: path.resolve(__dirname, "packages/lexxy/lib/lexxy.ts"),
   },
   {
     find: /^@blazetrails\/addressable$/,
@@ -755,6 +760,7 @@ export default defineConfig({
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
+                  "packages/lexxy/test/**/*.test.ts",
                   "packages/turbo/test/**/*.test.ts",
                 ],
           exclude: [
@@ -874,6 +880,7 @@ export default defineConfig({
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
+            "packages/lexxy/**",
             "packages/turbo/**",
             "packages/trailties/**",
             "packages/jbuilder/test/jbuilder-generator.test.ts",

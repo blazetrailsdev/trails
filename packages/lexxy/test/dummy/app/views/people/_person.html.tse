@@ -1,0 +1,1 @@
+<bc-mention gid="<%= person.toGid() %>"><em><%= person.name %></em> (<strong><%= person.initials() %></strong>)</bc-mention>
