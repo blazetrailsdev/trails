@@ -180,6 +180,12 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
     partial: string,
     context: ViewContext,
     block: unknown,
+  ): RenderedCollection | EmptyCollection | Promise<RenderedCollection | EmptyCollection>;
+  renderCollectionWithPartial(
+    collection: Collection | Relation | SameCollectionIterator,
+    partial: string,
+    context: ViewContext,
+    block: unknown,
   ): RenderedCollection | EmptyCollection | Promise<RenderedCollection | EmptyCollection> {
     const iterVars = this.retrieveVariable(partial);
 
@@ -212,11 +218,17 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
         ),
       );
     }
-    return this.renderCollection(collectionIterator, context, partial, template, layout, block);
+    collection = collectionIterator;
+    return this.renderCollection(collection, context, partial, template, layout, block);
   }
 
   renderCollectionDerivePartial(
     collection: readonly unknown[] | PromiseLike<readonly unknown[]>,
+    context: ViewContext,
+    block: unknown,
+  ): RenderedCollection | EmptyCollection | Promise<RenderedCollection | EmptyCollection>;
+  renderCollectionDerivePartial(
+    collection: readonly unknown[] | PromiseLike<readonly unknown[]> | MixedCollectionIterator,
     context: ViewContext,
     block: unknown,
   ): RenderedCollection | EmptyCollection | Promise<RenderedCollection | EmptyCollection> {
@@ -225,10 +237,12 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
         this.renderCollectionDerivePartial(records, context, block),
       );
     }
-    const paths = collection.map((o) => this.partialPath(o, context));
+    let paths: string[] | IterationVariables[] = (collection as readonly unknown[]).map((o) =>
+      this.partialPath(o, context),
+    );
 
-    if (paths.filter((path, i) => paths.indexOf(path) === i).length === 1) {
-      return this.renderCollectionWithPartial(collection, paths[0], context, block);
+    if (paths.filter((path, i, a) => a.indexOf(path) === i).length === 1) {
+      return this.renderCollectionWithPartial(collection as Collection, paths[0], context, block);
     } else {
       if (this.options.cached != null && this.options.cached !== false) {
         // @nie disposition=port-real rails=actionview/lib/action_view/renderer/collection_renderer.rb:137
@@ -237,9 +251,9 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
         );
       }
 
-      const pathVariables = paths.map((path) => [path, ...this.retrieveVariable(path)]);
-      const collectionIterator = new MixedCollectionIterator(collection, pathVariables);
-      return this.renderCollection(collectionIterator, context, null, null, null, block);
+      paths = paths.map((path): IterationVariables => [path, ...this.retrieveVariable(path)]);
+      collection = new MixedCollectionIterator(collection as readonly unknown[], paths);
+      return this.renderCollection(collection, context, null, null, null, block);
     }
   }
 
@@ -295,12 +309,14 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
             )
           : this.collectionWithTemplate(view, null, layout, collection);
 
-        const build = (body: RenderedTemplate[]): RenderedCollection | EmptyCollection => {
-          if (body.length === 0) {
+        const build = (
+          collectionBody: RenderedTemplate[],
+        ): RenderedCollection | EmptyCollection => {
+          if (collectionBody.length === 0) {
             return RenderedCollection.empty(this.lookupContext.formats[0] as string);
           }
 
-          return this.buildRenderedCollection(body, spacer);
+          return this.buildRenderedCollection(collectionBody, spacer);
         };
         return collectionBody instanceof Promise
           ? collectionBody.then(build)

@@ -270,6 +270,7 @@ export class LookupContext {
     this._detailsCache = value;
   }
 
+  /** @missingRailsName details — PERMANENT */
   detailsKey(): Requested | null {
     if (!this._detailsCache) return null;
     if (!this._detailsKey) this._detailsKey = DetailsKey.detailsCacheKey(this._details);
@@ -286,10 +287,15 @@ export class LookupContext {
     }
   }
 
+  /** @missingRailsName details — PERMANENT */
   digestCache(): DigestCache {
     return DetailsKey.digestCache(this._details);
   }
 
+  /**
+   * @missingRailsName viewPaths — PERMANENT
+   * @missingRailsName prefixes — PERMANENT
+   */
   withPrependedFormats(formats: DetailValue): LookupContext {
     const details = { ...this._details, formats };
     return new LookupContext(this._viewPaths, details, this._prefixes);
@@ -305,11 +311,11 @@ export class LookupContext {
     return new PathSet(paths ?? []);
   }
 
-  appendViewPaths(paths: ReadonlyArray<PathSetResolver>): void {
+  appendViewPaths(paths: Iterable<PathSetResolver>): void {
     this._viewPaths = this.buildViewPaths([...this._viewPaths.toAry(), ...paths]);
   }
 
-  prependViewPaths(paths: ReadonlyArray<PathSetResolver>): void {
+  prependViewPaths(paths: Iterable<PathSetResolver>): void {
     this._viewPaths = this.buildViewPaths([...paths, ...this._viewPaths.toAry()]);
   }
 
@@ -320,9 +326,9 @@ export class LookupContext {
     keys: ReadonlyArray<string> = [],
     options: Record<string, DetailValue> = {},
   ): unknown {
-    const [base, pfxs] = this.normalizeName(name, prefixes);
-    const [details, key] = this.detailArgsFor(options);
-    return this._viewPaths.find(base, pfxs, partial, details, key, keys);
+    [name, prefixes] = this.normalizeName(name, prefixes);
+    const [details, detailsKey] = this.detailArgsFor(options);
+    return this._viewPaths.find(name, prefixes, partial, details, detailsKey, keys);
   }
 
   findTemplate(
@@ -342,9 +348,9 @@ export class LookupContext {
     keys: ReadonlyArray<string> = [],
     options: Record<string, DetailValue> = {},
   ): unknown[] {
-    const [base, pfxs] = this.normalizeName(name, prefixes);
-    const [details, key] = this.detailArgsFor(options);
-    return this._viewPaths.findAll(base, pfxs, partial, details, key, keys);
+    [name, prefixes] = this.normalizeName(name, prefixes);
+    const [details, detailsKey] = this.detailArgsFor(options);
+    return this._viewPaths.findAll(name, prefixes, partial, details, detailsKey, keys);
   }
 
   isExists(
@@ -354,17 +360,17 @@ export class LookupContext {
     keys: ReadonlyArray<string> = [],
     options: Record<string, DetailValue> = {},
   ): boolean {
-    const [base, pfxs] = this.normalizeName(name, prefixes);
-    const [details, key] = this.detailArgsFor(options);
-    return this._viewPaths.exists(base, pfxs, partial, details, key, keys);
+    [name, prefixes] = this.normalizeName(name, prefixes);
+    const [details, detailsKey] = this.detailArgsFor(options);
+    return this._viewPaths.exists(name, prefixes, partial, details, detailsKey, keys);
   }
 
   declare isTemplateExists: LookupContext["isExists"];
 
   isAny(name: string, prefixes: ReadonlyArray<string> = [], partial = false): boolean {
-    const [base, pfxs] = this.normalizeName(name, prefixes);
-    const [details, key] = this.detailArgsForAny();
-    return this._viewPaths.exists(base, pfxs, partial, details, key, []);
+    [name, prefixes] = this.normalizeName(name, prefixes);
+    const [details, detailsKey] = this.detailArgsForAny();
+    return this._viewPaths.exists(name, prefixes, partial, details, detailsKey, []);
   }
 
   declare isAnyTemplates: LookupContext["isAny"];

@@ -195,7 +195,11 @@ export class TemplateRenderer<Rendered = Promise<RenderedTemplate>> extends Abst
       }
     }
     if (typeof layout === "function") {
-      return this.resolveLayout(layout(this.lookupContext, formats, keys), keys, formats);
+      return this.resolveLayout(
+        layout.call(undefined, this.lookupContext, formats, keys),
+        keys,
+        formats,
+      );
     }
     return layout || null;
   }

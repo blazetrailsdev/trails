@@ -1,5 +1,5 @@
 import { ActionView } from "../namespaces.js";
-import { I18n, cattrAccessor } from "@blazetrails/activesupport";
+import { I18n, cattrAccessor, from } from "@blazetrails/activesupport";
 import { compiledFilesIn } from "@blazetrails/ruby-compat/load";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -189,7 +189,7 @@ export class FileSystemResolver extends Resolver {
 
   /** @internal */
   protected buildUnboundTemplate(template: string): UnboundTemplate {
-    const parsed = this.pathParser.parse(template.slice(this._path.length + 1));
+    const parsed = this.pathParser.parse(from(template, this._path.length + 1)!);
     const details = parsed.details;
     const source = this.sourceForTemplate(template);
 
@@ -233,7 +233,10 @@ export class FileSystemResolver extends Resolver {
     return filteredTemplates;
   }
 
-  /** @internal */
+  /**
+   * @missingRailsName path — PERMANENT
+   * @internal
+   */
   protected templateGlob(glob: string): string[] {
     const query = File.join(this.escapeEntry(this._path), glob);
     const pathWithSlash = File.join(this._path, "");
@@ -292,10 +295,11 @@ export class PathParser {
     );
   }
 
-  parse(path: string): ParsedPath {
+  parse(path: string): ParsedPath;
+  parse(path: string | TemplatePath): ParsedPath {
     this.regex ??= this.buildPathRegex();
-    const match = this.regex.exec(path)!;
-    const templatePath = TemplatePath.build(
+    const match = this.regex.exec(path as string)!;
+    path = TemplatePath.build(
       match.groups!["action"],
       match.groups!["prefix"] ?? "",
       match.groups!["partial"] != null,
@@ -306,7 +310,7 @@ export class PathParser {
       match.groups!["format"] != null ? `:${match.groups!["format"]}` : null,
       match.groups!["variant"] != null ? `:${match.groups!["variant"]}` : null,
     );
-    return new ParsedPath(templatePath, details);
+    return new ParsedPath(path, details);
   }
 }
 
