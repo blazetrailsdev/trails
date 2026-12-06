@@ -1035,15 +1035,17 @@
     }
   },
   "jwt": {
-    "rows": 54,
+    "rows": 56,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
       "base64.ts::Base64": "JWT::Base64",
       "claims.ts::Claims": "JWT::Claims",
+      "claims.ts::Error": "JWT::Claims::Error",
       "claims/audience.ts::Audience": "JWT::Claims::Audience",
       "claims/crit.ts::Crit": "JWT::Claims::Crit",
       "claims/decode-verifier.ts::DecodeVerifier": "JWT::Claims::DecodeVerifier",
+      "claims/decode-verifier.ts::VerificationContext": "JWT::Claims::VerificationContext",
       "claims/expiration.ts::Expiration": "JWT::Claims::Expiration",
       "claims/issued-at.ts::IssuedAt": "JWT::Claims::IssuedAt",
       "claims/issuer.ts::Issuer": "JWT::Claims::Issuer",
