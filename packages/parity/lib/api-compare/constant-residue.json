@@ -1826,12 +1826,13 @@
     }
   },
   "warden": {
-    "rows": 16,
+    "rows": 17,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "errors.ts::Errors": "Warden::Proxy::Errors",
       "mixins/common.ts::Mixins": "Warden::Mixins",
+      "test/helpers.ts::Test": "Warden::Test",
       "test/mock.ts::Session": "Warden::Test::Mock::Session"
     }
   },

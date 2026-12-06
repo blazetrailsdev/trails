@@ -32,9 +32,9 @@ export class Base {
   }
 
   /** @internal */
-  _runBang(): this {
+  async _runBang(): Promise<this> {
     this._performed = true;
-    (this as unknown as { authenticateBang(): unknown }).authenticateBang();
+    await (this as unknown as { authenticateBang(): unknown }).authenticateBang();
     return this;
   }
 
