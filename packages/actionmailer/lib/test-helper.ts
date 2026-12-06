@@ -27,6 +27,7 @@ interface DeliverEnqueuedEmailsOptions {
 }
 
 export const TestHelper = {
+  /** @missingRailsName size — PERMANENT */
   async assertEmails(this: TestHelper, number: number, block: Block = null): Promise<void> {
     if (block != null) {
       const diff = (await this.captureEmails(block)).length;

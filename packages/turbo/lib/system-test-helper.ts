@@ -197,6 +197,7 @@ export class SignedStreamNameConditions {
     return "@signed-stream-name";
   }
 
+  /** @missingRailsName value — PERMANENT */
   each<T>(block: (condition: string) => T): T | null {
     if (typeof this._value === "string") {
       block(`${this.attribute()} = ${stringLiteral(this._value)}`);

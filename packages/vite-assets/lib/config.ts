@@ -95,6 +95,10 @@ export class Config {
     return this.root.join(this.sourceCodeDir);
   }
 
+  /**
+   * @missingRailsName root — PERMANENT
+   * @missingRailsName sub — PERMANENT
+   */
   async loadRubyConfig(): Promise<void> {
     const rbConfigPath = File.expandPath(
       this.configPath.replace(/.json$/, ".ts"),
@@ -126,6 +130,7 @@ export class Config {
     ]);
   }
 
+  /** @missingRailsName root — PERMANENT */
   withinRoot<T>(block: (path: string) => T): T {
     return Dir.chdir(File.expandPath(this.root.toString()), block);
   }
@@ -212,7 +217,10 @@ export class Config {
   }
 
   /** @internal */
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName read — PERMANENT
+   */
   static async loadJson(path: string): Promise<Record<string, Record<string, unknown>>> {
     return JSON.parse(await File.readAsync(File.expandPath(path)));
   }

@@ -139,7 +139,10 @@ export class JbuilderTemplate extends Jbuilder {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName context — PERMANENT
+   */
   protected async _renderPartialWithOptions(options: Options): Promise<unknown> {
     if (options.locals == null) {
       const { partial: _p, as: _a, collection: _c, cached: _d, ...rest } = options;

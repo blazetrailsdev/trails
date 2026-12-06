@@ -24,8 +24,8 @@ export interface EngineStatement {
   statsAsHash?(): Record<string, number>;
 }
 
-export function toBlob(string: string): Blob {
-  return new SQLite3.Blob(string);
+export function toBlob(this: string): Blob {
+  return new SQLite3.Blob(this);
 }
 
 export class Statement {
@@ -115,6 +115,7 @@ export class Statement {
     return !this.isDone();
   }
 
+  /** @missingRailsName var — PERMANENT */
   bindParams(...bindVars: unknown[]): void | Promise<void> {
     let pending: Promise<void> | undefined;
     let index = 1;
@@ -129,10 +130,9 @@ export class Statement {
           }
         }
       } else {
-        const i = index;
-        if (pending) pending = pending.then(() => this.bindParam(i, v as SqliteBindValue));
+        if (pending) pending = pending.then(this.bindParam.bind(this, index, v as SqliteBindValue));
         else {
-          const r = this.bindParam(i, v as SqliteBindValue);
+          const r = this.bindParam(index, v as SqliteBindValue);
           if (r instanceof Promise) pending = r;
         }
         index += 1;

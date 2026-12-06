@@ -197,7 +197,10 @@ node_modules
     $stdout.puts(...args);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName root — PERMANENT
+   */
   protected async runWithCapture(
     args: string,
     options: Record<string, unknown> = {},

@@ -267,13 +267,12 @@ export class Utilities {
 
     /** @internal */
     pickEncoding(charset: string): Encoding {
-      let resolved = charset;
       if (/ansi_x3.110-1983/.test(charset)) {
-        resolved = "ISO-8859-1";
+        charset = "ISO-8859-1";
       } else if (/Windows-?1258/i.test(charset)) {
-        resolved = "Windows-1252";
+        charset = "Windows-1252";
       }
-      return Utilities.pickEncoding(resolved);
+      return Utilities.pickEncoding(charset);
     }
   };
 

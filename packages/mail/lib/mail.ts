@@ -235,7 +235,7 @@ export const Mail: MailConstants = {
     return sprintf(
       Mail.RANDOM_TAG,
       t.toI(),
-      t.usec,
+      t.tvUsec,
       Process.pid,
       Math.abs(Number(rbObjId(Thread.current))),
       Mail.uniq(),

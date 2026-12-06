@@ -158,6 +158,7 @@ export class Chars {
     );
   }
 
+  /** @missingRailsName gsub — PERMANENT */
   titleize(): Chars {
     return this.chars(
       this.downcase()

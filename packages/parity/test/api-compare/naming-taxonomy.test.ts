@@ -202,6 +202,7 @@ describe("the taxonomy itself", () => {
       "ivar-reflection",
       "implicit-to-s",
       "encoding-tag",
+      "awaited-load",
     ]);
   });
 

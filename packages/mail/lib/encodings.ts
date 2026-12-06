@@ -88,6 +88,7 @@ export const Encodings = {
     return Utilities.paramDecode(str, encoding);
   },
 
+  /** @missingRailsName encoding — PERMANENT */
   decodeEncode(str: string, outputType: string): string {
     if (outputType === "decode") {
       return Encodings.valueDecode(str);
@@ -150,7 +151,10 @@ export const Encodings = {
     return null;
   },
 
-  /** @missingRailsArgs ascii_only? — PERMANENT */
+  /**
+   * @missingRailsArgs ascii_only? — PERMANENT
+   * @missingRailsName unquote — PERMANENT
+   */
   encodeNonUsascii<T extends string | Uint8Array>(
     address: T | string,
     charset: string | null,

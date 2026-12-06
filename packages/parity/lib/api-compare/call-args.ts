@@ -174,6 +174,8 @@ const KERNEL_CONVERSION_METHODS = new Set([
 function normalizeRef(rawName: string, conventions: Conventions): string {
   if (rawName === "new") return "constructor";
   if (rawName === "Module.constructor") return rawName;
+  // `$$` is `Process.pid` (vendor/ruby/v3.3.11/process.c:9115), and stripping its sigils leaves nothing.
+  if (rawName === "$$") return "pid";
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;

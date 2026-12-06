@@ -190,7 +190,10 @@ export class VideoAnalyzer extends Analyzer {
     return (this._probe ??= this.downloadBlobToTempfile((file) => this.probeFrom(file)));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName read — PERMANENT
+   */
   protected async probeFrom(file: Tempfile): Promise<Probe> {
     try {
       return await this.instrument(File.basename(this.ffprobePath()), () =>

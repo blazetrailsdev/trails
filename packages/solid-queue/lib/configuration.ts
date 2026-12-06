@@ -9,7 +9,7 @@ import {
   isPlainObject,
   isPresent,
   presence,
-  reverseMerge,
+  withDefaults,
   safeConstantize,
   slice,
   titleize,
@@ -111,7 +111,7 @@ export class Configuration {
   private _recurringTasksConfig?: Options;
 
   constructor(options: Options = {}) {
-    this.options = reverseMerge(options, this.defaultOptions());
+    this.options = withDefaults(options, this.defaultOptions());
   }
 
   mode(): StringInquirer & { [predicate: string]: () => boolean } {
@@ -287,7 +287,7 @@ export class Configuration {
       const defaults = this.workerDefaultsFor(workerOptions);
       return Array.from(
         { length: processes },
-        () => new Process("worker", reverseMerge(workerOptions, defaults)),
+        () => new Process("worker", withDefaults(workerOptions, defaults)),
       );
     });
   }
@@ -298,7 +298,7 @@ export class Configuration {
       (dispatcherOptions) =>
         new Process(
           "dispatcher",
-          reverseMerge(dispatcherOptions, Configuration.DISPATCHER_DEFAULTS),
+          withDefaults(dispatcherOptions, Configuration.DISPATCHER_DEFAULTS),
         ),
     );
   }
@@ -311,7 +311,7 @@ export class Configuration {
       return [
         new Process("scheduler", {
           recurringTasks: await this.recurringTasks(),
-          ...reverseMerge(await this.schedulerOptions(), Configuration.SCHEDULER_DEFAULTS),
+          ...withDefaults(await this.schedulerOptions(), Configuration.SCHEDULER_DEFAULTS),
         }),
       ];
     } else {

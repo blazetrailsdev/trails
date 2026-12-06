@@ -31,11 +31,11 @@ export class AuthCramMD5 extends Authenticator {
 
   static readonly CRAM_BUFSIZE = 64;
 
-  cramSecret(secret: string, mask: number): Uint8Array {
-    let bytes: Uint8Array = new TextEncoder().encode(secret);
-    if (bytes.length > AuthCramMD5.CRAM_BUFSIZE) bytes = this.digestClass.MD5.digest(bytes);
+  cramSecret(secret: string | Uint8Array, mask: number): Uint8Array {
+    secret = new TextEncoder().encode(secret as string);
+    if (secret.length > AuthCramMD5.CRAM_BUFSIZE) secret = this.digestClass.MD5.digest(secret);
     const buf = new Uint8Array(AuthCramMD5.CRAM_BUFSIZE);
-    buf.set(bytes);
+    buf.set(secret);
     for (let i = 0; i < buf.length; i++) buf[i] ^= mask;
     return buf;
   }

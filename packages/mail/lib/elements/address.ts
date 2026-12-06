@@ -71,16 +71,17 @@ export class Address {
 
   local(outputType = "decode"): string | null {
     if (!this._parsed) this.parse();
-    const local = this.getLocal();
-    if (local == null) return null;
-    return Encodings.decodeEncode(`${this._data!.obsDomainList ?? ""}${strip(local)}`, outputType);
+    if (this.getLocal() == null) return null;
+    return Encodings.decodeEncode(
+      `${this._data!.obsDomainList ?? ""}${strip(this.getLocal()!)}`,
+      outputType,
+    );
   }
 
   domain(outputType = "decode"): string | null {
     if (!this._parsed) this.parse();
-    const domain = this.getDomain();
-    if (domain == null) return null;
-    return Encodings.decodeEncode(this.stripAllComments(domain), outputType);
+    if (this.getDomain() == null) return null;
+    return Encodings.decodeEncode(this.stripAllComments(this.getDomain()!), outputType);
   }
 
   get comments(): string[] | null {

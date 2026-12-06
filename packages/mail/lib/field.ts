@@ -265,6 +265,11 @@ export class Field implements Comparable {
     return (this._field ??= this.createField(this._name, this._unparsedValue, this._charset));
   }
 
+  /**
+   * @missingRailsName charset — PERMANENT
+   * @missingRailsName name — PERMANENT
+   * @missingRailsName unparsedValue — PERMANENT
+   */
   set field(field: CommonField) {
     this._field = field;
   }
@@ -313,6 +318,7 @@ export class Field implements Comparable {
     return cmp(this.fieldOrderId(), (other as Field).fieldOrderId());
   }
 
+  /** @missingRailsName downcase — PERMANENT */
   fieldOrderId(): number {
     return (this._fieldOrderId ??= fetch(
       FIELD_ORDER_LOOKUP,
