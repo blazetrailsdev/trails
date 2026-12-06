@@ -160,7 +160,9 @@ async function readUpstream(source: UpstreamSource, root: string): Promise<Upstr
   return {
     name: source.name,
     url: source.origin.url.replace(/\.git$/, ""),
-    version: getPath().basename(root).replace(`${source.name}-`, ""),
+    version: getPath()
+      .basename(root)
+      .replace(new RegExp(`^${source.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-`), ""),
     license: detectLicense(text),
     copyrights,
     files,
