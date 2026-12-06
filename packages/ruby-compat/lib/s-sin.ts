@@ -168,7 +168,7 @@ function _fma(x: number, y: number, z: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function taylorSin(xx: number, x: number, dx: number): number {
+function _taylorSin(xx: number, x: number, dx: number): number {
   const polynomial = _fma(xx, _fma(xx, _fma(xx, _fma(xx, s5, s4), s3), s2), s1);
   const t = _fma(xx, _fma(polynomial, x, -(0.5 * dx)), dx);
   const res = x + t;
@@ -179,7 +179,7 @@ function taylorSin(xx: number, x: number, dx: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function doCos(x: number, dx: number): number {
+function _doCos(x: number, dx: number): number {
   if (x < 0) dx = -dx;
 
   const u = big + Math.abs(x);
@@ -201,9 +201,9 @@ function doCos(x: number, dx: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function doSin(x: number, dx: number): number {
+function _doSin(x: number, dx: number): number {
   const xold = x;
-  if (Math.abs(x) < 0.126) return taylorSin(x * x, x, dx);
+  if (Math.abs(x) < 0.126) return _taylorSin(x * x, x, dx);
 
   if (x <= 0) dx = -dx;
   const u = big + Math.abs(x);
@@ -233,7 +233,7 @@ function _copysign(x: number, y: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function reduceSincos(x: number): [number, number, number] {
+function _reduceSincos(x: number): [number, number, number] {
   const t = _fma(x, hpinv, toint);
   const xn = t - toint;
   const y = _fma(-xn, mp2, _fma(-xn, mp1, x));
@@ -252,11 +252,11 @@ function reduceSincos(x: number): [number, number, number] {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function doSincos(a: number, da: number, n: number): number {
+function _doSincos(a: number, da: number, n: number): number {
   let retval: number;
 
-  if (n & 1) retval = doCos(a, da);
-  else retval = doSin(a, da);
+  if (n & 1) retval = _doCos(a, da);
+  else retval = _doSin(a, da);
 
   return n & 2 ? -retval : retval;
 }
@@ -284,16 +284,16 @@ export function sin(x: number): number {
   if (k < 0x3e500000) {
     retval = x;
   } else if (k < 0x3feb6000) {
-    retval = doSin(x, 0);
+    retval = _doSin(x, 0);
   } else if (k < 0x400368fd) {
     const t = hp0 - Math.abs(x);
-    retval = _copysign(doCos(t, hp1), x);
+    retval = _copysign(_doCos(t, hp1), x);
   } else if (k < 0x419921fb) {
-    const [n, a, da] = reduceSincos(x);
-    retval = doSincos(a, da, n);
+    const [n, a, da] = _reduceSincos(x);
+    retval = _doSincos(a, da, n);
   } else if (k < 0x7ff00000) {
     const [n, a, da] = branred(x);
-    retval = doSincos(a, da, n);
+    retval = _doSincos(a, da, n);
   } else {
     retval = x / x;
   }
@@ -317,18 +317,18 @@ export function cos(x: number): number {
   if (k < 0x3e400000) {
     retval = 1.0;
   } else if (k < 0x3feb6000) {
-    retval = doCos(x, 0);
+    retval = _doCos(x, 0);
   } else if (k < 0x400368fd) {
     const y = hp0 - Math.abs(x);
     const a = y + hp1;
     const da = y - a + hp1;
-    retval = doSin(a, da);
+    retval = _doSin(a, da);
   } else if (k < 0x419921fb) {
-    const [n, a, da] = reduceSincos(x);
-    retval = doSincos(a, da, n + 1);
+    const [n, a, da] = _reduceSincos(x);
+    retval = _doSincos(a, da, n + 1);
   } else if (k < 0x7ff00000) {
     const [n, a, da] = branred(x);
-    retval = doSincos(a, da, n + 1);
+    retval = _doSincos(a, da, n + 1);
   } else {
     retval = x / x;
   }
