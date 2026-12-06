@@ -38,6 +38,7 @@ export const description =
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_GATE = "promise-count";
+
 export const RULES = [
   "@typescript-eslint/no-floating-promises",
   "blazetrails/constructor-creates-no-promise",
