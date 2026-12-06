@@ -2,9 +2,13 @@ import { Request } from "../http/request.js";
 import { Headers } from "../http/headers.js";
 import { Mime } from "../http/mime-type.js";
 import { isPresent, reverseMergeBang, runLoadHooks } from "@blazetrails/activesupport";
-import { include, rbObjDup, Module, type Included } from "@blazetrails/ruby-compat/include";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { include, rbCallSuper, rbObjDup, type Included } from "@blazetrails/ruby-compat/include";
+import {
+  rbFSend,
+  rbModAttrReader,
+  rbModAttrWriter,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
@@ -128,11 +132,16 @@ interface RequestHelpersMethods {
   followRedirectBang: typeof followRedirectBang;
 }
 
-export const RequestHelpers = new Module((mod) => {
-  mod.moduleEval((m) => {
-    Object.assign(m, { get, post, patch, put, delete: delete_, head, options, followRedirectBang });
-  });
-});
+export const RequestHelpers = {
+  get,
+  post,
+  patch,
+  put,
+  delete: delete_,
+  head,
+  options,
+  followRedirectBang,
+};
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class Session {
@@ -471,7 +480,7 @@ interface RunnerHost {
 
 function beforeSetup(this: RunnerHost): unknown {
   this._app = null;
-  return Runner.superMethod(this, "beforeSetup")!();
+  return rbCallSuper(this, beforeSetup);
 }
 
 function integrationSession(this: RunnerHost): Session {
@@ -509,14 +518,12 @@ function openSession<T extends RunnerHost>(this: T, block?: (session: T) => void
 }
 
 function assertions(this: RunnerHost): number {
-  return this.rootSession
-    ? this.rootSession.assertions
-    : (Runner.superMethod(this, "assertions")!() as number);
+  return this.rootSession ? this.rootSession.assertions : (rbCallSuper(this, assertions) as number);
 }
 
 function setAssertions(this: RunnerHost, assertions: number): void {
   if (this.rootSession) this.rootSession.assertions = assertions;
-  else Runner.superMethod(this, "assertions=")!(assertions);
+  else rbCallSuper(this, setAssertions, assertions);
 }
 
 function copySessionVariablesBang(this: RunnerHost): void {
@@ -536,7 +543,7 @@ function setDefaultUrlOptions(this: RunnerHost, options: Record<string, unknown>
 function respondToMissing(this: RunnerHost, method: string, _: boolean): boolean {
   return (
     rbObjRespondTo(this.integrationSession, method) ||
-    Runner.superMethod(this, "respondToMissing")?.(method, _) === true
+    rbCallSuper(this, respondToMissing, method, _) === true
   );
 }
 
@@ -552,15 +559,7 @@ function methodMissing(this: RunnerHost, method: string, ...args: unknown[]): un
     this.copySessionVariablesBang();
     return result;
   } else {
-    const super_ = Runner.superMethod(this, "methodMissing");
-    if (super_ !== undefined) return super_(method, ...args);
-    throw new NoMethodError(
-      `undefined method '${method}' for an instance of ${rbObjClassname(this)}`,
-      method,
-      args,
-      false,
-      { receiver: this },
-    );
+    return rbCallSuper(this, methodMissing, method, ...args);
   }
 }
 
@@ -595,79 +594,78 @@ export interface Runner {
   beforeSetup(): unknown;
 }
 
-export const Runner = new Module((mod) => {
-  mod.include(Assertions);
-  mod.attrReader("app");
-  mod.attrReader("rootSession");
-  mod.attrWriter("rootSession");
-
-  mod.defineMethod("beforeSetup", beforeSetup);
-  mod.defineMethod("resetBang", resetBang);
-  mod.defineMethod("createSession", createSession);
-  mod.defineMethod("removeBang", removeBang);
-  for (const method of [
-    "get",
-    "post",
-    "patch",
-    "put",
-    "head",
-    "delete",
-    "cookies",
-    "assigns",
-    "followRedirectBang",
-  ] as const) {
-    if (method === "cookies" || method === "assigns") {
-      mod.moduleEval((m) => {
-        Object.defineProperty(m, method, {
-          ...(method === "cookies"
-            ? {
-                get(this: RunnerHost) {
-                  const result = this.integrationSession[method];
-                  this.copySessionVariablesBang();
-                  return result;
-                },
-              }
-            : {
-                value(this: RunnerHost, ...args: unknown[]) {
-                  const result = rbFSend(this.integrationSession, method, ...args);
-                  this.copySessionVariablesBang();
-                  return result;
-                },
-                writable: true,
-              }),
-          configurable: true,
-        });
-      });
-    } else {
-      mod.defineMethod(method, async function (this: RunnerHost, ...args: unknown[]) {
+export const Runner = {
+  APP_SESSIONS: new Map<unknown, typeof Session>(),
+  beforeSetup,
+  resetBang,
+  createSession,
+  removeBang,
+};
+include(Runner, Assertions);
+rbModAttrReader(Runner, "app");
+rbModAttrReader(Runner, "rootSession");
+rbModAttrWriter(Runner, "rootSession");
+Object.defineProperty(Runner, "integrationSession", {
+  get: integrationSession,
+  enumerable: true,
+  configurable: true,
+});
+for (const method of [
+  "get",
+  "post",
+  "patch",
+  "put",
+  "head",
+  "delete",
+  "cookies",
+  "assigns",
+  "followRedirectBang",
+] as const) {
+  if (method === "cookies") {
+    Object.defineProperty(Runner, method, {
+      get(this: RunnerHost) {
+        const result = this.integrationSession[method];
+        this.copySessionVariablesBang();
+        return result;
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  } else if (method === "assigns") {
+    Object.assign(Runner, {
+      [method](this: RunnerHost, ...args: unknown[]) {
+        const result = rbFSend(this.integrationSession, method, ...args);
+        this.copySessionVariablesBang();
+        return result;
+      },
+    });
+  } else {
+    Object.assign(Runner, {
+      async [method](this: RunnerHost, ...args: unknown[]) {
         this._htmlDocument = null;
 
         const result = await rbFSend(this.integrationSession, method, ...args);
         this.copySessionVariablesBang();
         return result;
-      });
-    }
+      },
+    });
   }
-  mod.defineMethod("openSession", openSession);
-  mod.defineMethod("copySessionVariablesBang", copySessionVariablesBang);
-  mod.defineMethod("respondToMissing", respondToMissing);
-  mod.defineMethod("methodMissing", methodMissing);
-  mod.moduleEval((m) => {
-    Object.defineProperty(m, "integrationSession", { get: integrationSession, configurable: true });
-    Object.defineProperty(m, "assertions", {
-      get: assertions,
-      set: setAssertions,
-      configurable: true,
-    });
-    Object.defineProperty(m, "defaultUrlOptions", {
-      get: defaultUrlOptions,
-      set: setDefaultUrlOptions,
-      configurable: true,
-    });
-  });
-}) as Module & { APP_SESSIONS: Map<unknown, typeof Session> };
-
-Runner.APP_SESSIONS = new Map<unknown, typeof Session>();
+}
+Object.assign(Runner, { openSession });
+Object.defineProperty(Runner, "assertions", {
+  get: assertions,
+  set: setAssertions,
+  enumerable: true,
+  configurable: true,
+});
+Object.assign(Runner, { copySessionVariablesBang });
+Object.defineProperty(Runner, "defaultUrlOptions", {
+  get: defaultUrlOptions,
+  set: setDefaultUrlOptions,
+  enumerable: true,
+  configurable: true,
+});
+Object.assign(Runner, { respondToMissing, methodMissing });
 
 ActionDispatch.Integration = {
   name: "ActionDispatch::Integration",
@@ -751,8 +749,10 @@ export class IntegrationTest<App = RoutesApp> extends TestCase {
   declare _app?: App | null;
 
   get app(): App {
-    return (Reflect.get(Object.getPrototypeOf(IntegrationTest.prototype) as object, "app", this) ??
-      (this.constructor as typeof IntegrationTest).app) as App;
+    return (rbCallSuper(
+      this,
+      Object.getOwnPropertyDescriptor(IntegrationTest.prototype, "app")!.get!,
+    ) ?? (this.constructor as typeof IntegrationTest).app) as App;
   }
 
   set app(value: unknown) {
@@ -868,9 +868,9 @@ export interface IntegrationTest<App = RoutesApp>
     Runner {}
 
 include(IntegrationTest, FixtureFile);
-include(IntegrationTest, routingAssertions.WithIntegrationRouting);
 include(IntegrationTest, Runner);
-routingAssertions.spliceMethodMissing(Object.getPrototypeOf(IntegrationTest.prototype) as object);
+routingAssertions.spliceMethodMissing(IntegrationTest.prototype);
+include(IntegrationTest, routingAssertions.WithIntegrationRouting);
 
 const proto = IntegrationTest.prototype as unknown as Record<string, unknown>;
 proto.urlFor = urlForMod.urlFor;
