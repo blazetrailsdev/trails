@@ -24,11 +24,17 @@ export class MailTo extends Generic {
     "headers",
   ]);
 
-  /** `HEADER_REGEXP` (`vendor/ruby/v3.3.11/lib/uri/mailto.rb:52`). */
+  /** `HEADER_REGEXP` (`vendor/ruby/v3.3.11/lib/uri/mailto.rb:52`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly HEADER_REGEXP =
     /^(?:%[0-9a-fA-F]{2}|[!$'-.0-;@-Z_a-z~])*=(?:%[0-9a-fA-F]{2}|[!$'-.0-;@-Z_a-z~])*(?:&(?:%[0-9a-fA-F]{2}|[!$'-.0-;@-Z_a-z~])*=(?:%[0-9a-fA-F]{2}|[!$'-.0-;@-Z_a-z~])*)*$/;
 
-  /** `EMAIL_REGEXP` (`vendor/ruby/v3.3.11/lib/uri/mailto.rb:55`). */
+  /** `EMAIL_REGEXP` (`vendor/ruby/v3.3.11/lib/uri/mailto.rb:55`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly EMAIL_REGEXP =
     /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 

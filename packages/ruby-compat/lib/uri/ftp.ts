@@ -28,10 +28,16 @@ export class FTP extends Generic {
     "typecode",
   ]);
 
-  /** `TYPECODE` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:42`). */
+  /** `TYPECODE` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:42`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly TYPECODE: readonly string[] = Object.freeze(["a", "i", "d"]);
 
-  /** `TYPECODE_PREFIX` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:45`). */
+  /** `TYPECODE_PREFIX` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:45`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly TYPECODE_PREFIX = ";type=";
 
   protected _typecode: string | null = null;
@@ -67,7 +73,10 @@ export class FTP extends Generic {
     }
   }
 
-  /** `typecode` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:161`). */
+  /** `typecode` (`vendor/ruby/v3.3.11/lib/uri/ftp.rb:161`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get typecode(): string | null {
     return this._typecode;
   }

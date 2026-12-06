@@ -27,13 +27,25 @@ export class LDAP extends Generic {
     "extensions",
   ]);
 
-  /** `SCOPE_ONE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:47`). */
+  /** `SCOPE_ONE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:47`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly SCOPE_ONE = "one";
-  /** `SCOPE_SUB` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:48`). */
+  /** `SCOPE_SUB` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:48`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly SCOPE_SUB = "sub";
-  /** `SCOPE_BASE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:49`). */
+  /** `SCOPE_BASE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:49`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly SCOPE_BASE = "base";
-  /** `SCOPE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:46-50`). */
+  /** `SCOPE` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:46-50`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly SCOPE: readonly string[] = Object.freeze([
     LDAP.SCOPE_ONE,
     LDAP.SCOPE_SUB,
@@ -94,7 +106,10 @@ export class LDAP extends Generic {
     this._query = query.map((x) => x ?? "").join("?");
   }
 
-  /** `dn` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:159-161`). */
+  /** `dn` (`vendor/ruby/v3.3.11/lib/uri/ldap.rb:159-161`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get dn(): string | null {
     return this._dn;
   }
