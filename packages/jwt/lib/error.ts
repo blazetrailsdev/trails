@@ -45,6 +45,10 @@ export class InvalidPayload extends ClaimValidationError {}
 
 export class MissingRequiredClaim extends ClaimValidationError {}
 
+export class JWKError extends DecodeError {}
+
+export class UnsupportedKeyType extends JWKError {}
+
 JWTSeat.Base64DecodeError = Base64DecodeError;
 JWTSeat.ClaimValidationError = ClaimValidationError;
 JWTSeat.DecodeError = DecodeError;
@@ -61,9 +65,11 @@ JWTSeat.InvalidCritError = InvalidCritError;
 JWTSeat.InvalidJtiError = InvalidJtiError;
 JWTSeat.InvalidPayload = InvalidPayload;
 JWTSeat.MissingRequiredClaim = MissingRequiredClaim;
+JWTSeat.JWKError = JWKError;
 JWTSeat.MalformedTokenError = MalformedTokenError;
 JWTSeat.SignatureError = SignatureError;
 JWTSeat.TokenError = TokenError;
 JWTSeat.UnsupportedEcdsaCurve = UnsupportedEcdsaCurve;
+JWTSeat.UnsupportedKeyType = UnsupportedKeyType;
 JWTSeat.VerificationError = VerificationError;
 JWTSeat.VerificationKeyError = VerificationKeyError;
