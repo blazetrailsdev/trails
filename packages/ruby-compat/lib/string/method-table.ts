@@ -53,7 +53,7 @@ import {
   strGsub,
 } from "./sub.js";
 import { succ } from "./succ.js";
-import { isNormalized, normalize } from "../unicode-normalize/normalize.js";
+import { rbRequireUnicodeNormalize, UnicodeNormalize } from "../unicode-normalize/normalize.js";
 import {
   bang,
   blockArg,
@@ -233,9 +233,10 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
     isValidEncoding: rbDefineMethod(0, (self) => !LONE_SURROGATE.test(self.string)),
     // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
     isAsciiOnly: rbDefineMethod(0, (self) => /^[\x00-\x7f]*$/.test(self.string)),
-    unicodeNormalize: (self, ...args) => unicodeNormalize(self.string, args),
-    unicodeNormalizeBang: (self, ...args) => (self.string = unicodeNormalize(self.string, args)),
-    isUnicodeNormalized: (self, ...args) => rbStrUnicodeNormalizedP(self.string, args),
+    unicodeNormalize: (self, ...args) => rbStrUnicodeNormalize(args, self.string),
+    unicodeNormalizeBang: (self, ...args) =>
+      (self.string = rbStrUnicodeNormalize(args, self.string)),
+    isUnicodeNormalized: (self, ...args) => rbStrUnicodeNormalizedP(args, self.string),
   } satisfies Record<string, Method>,
 );
 
@@ -691,19 +692,26 @@ function strScrub(str: string, argv: unknown[]): string {
   return scrub(str, repl, block ? (bad) => stringValue(block(bad)) : undefined);
 }
 
-/**
- * `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`), which hands the
- * receiver to `UnicodeNormalize.normalize`.
- */
-function unicodeNormalize(str: string, argv: unknown[]): string {
+let UnicodeNormalizeRequired = false;
+
+/** `unicode_normalize_common` (`vendor/ruby/v3.3.11/string.c:11384`). */
+function unicodeNormalizeCommon(argv: unknown[], str: string, id: "normalize" | "isNormalized") {
+  if (!UnicodeNormalizeRequired) {
+    rbRequireUnicodeNormalize();
+    UnicodeNormalizeRequired = true;
+  }
   checkArity(argv.length, 0, 1);
-  return normalize(str, ...(argv as [string?]));
+  return argv.length ? UnicodeNormalize[id](str, argv[0]) : UnicodeNormalize[id](str);
+}
+
+/** `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`). */
+function rbStrUnicodeNormalize(argv: unknown[], str: string): string {
+  return unicodeNormalizeCommon(argv, str, "normalize") as string;
 }
 
 /** `String#unicode_normalized?` (`vendor/ruby/v3.3.11/string.c:11477`). */
-function rbStrUnicodeNormalizedP(str: string, argv: unknown[]): boolean {
-  checkArity(argv.length, 0, 1);
-  return isNormalized(str, ...(argv as [string?]));
+function rbStrUnicodeNormalizedP(argv: unknown[], str: string): boolean {
+  return unicodeNormalizeCommon(argv, str, "isNormalized") as boolean;
 }
 
 /** `str_substr` (`vendor/ruby/v3.3.11/string.c:2994`) over `rb_str_subpos`. */
