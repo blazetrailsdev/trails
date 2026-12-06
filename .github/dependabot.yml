@@ -11,8 +11,6 @@ updates:
         patterns:
           - "*"
 
-  # Security updates only: a limit of 0 opens no routine version-update PRs,
-  # while security updates still flow once enabled in repo settings.
   - package-ecosystem: npm
     directory: "/"
     schedule:
@@ -26,7 +24,6 @@ updates:
         patterns:
           - "*"
     ignore:
-      # Exact nightly pin and toolchain aliases (root package.json, .pnpmfile.cjs).
       - dependency-name: typescript
       - dependency-name: typescript-5
       - dependency-name: typescript-6
