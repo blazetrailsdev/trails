@@ -218,28 +218,30 @@ export const BLOCK_IDIOM_RUBY_REFS = new Set(["instance_exec", "instanceExec", "
 export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "valueForDatabase"]);
 
 /**
- * One-off pairs, each the JS builtin or ruby-compat spelling at the one cited
- * Ruby call site, keyed `ruby/ts`. Kept apart from {@link NO_JS_EQUIVALENT} so a
- * new site of the same shape stays burndown until it is cited here.
+ * One-off pairs, each the JS builtin or ruby-compat spelling at one cited call
+ * site. Keyed `ruby/ts` (the recorder's spelling: a plain Ruby identifier
+ * arrives camelCased, `public_send` as `publicSend`) and valued by the sites,
+ * `<package> <tsFile>`, where the pair is permanent. The same pair anywhere
+ * else stays burndown until its site is added here.
  *
- *   - `count/length`       — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
- *   - `publicSend/send`    — `body.public_send(format)`, public_exceptions.rb:46, ported as `rbFSend`
- *                            (`rb_f_public_send`, vendor/ruby/v3.3.11/vm_eval.c:1350)
- *   - `toJson/toJSON`      — `last_build_path.write to_json`, vite_ruby/build.rb:69
- *   - `tr/replaceAll`      — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack-proxy/proxy.rb:136
- *   - `read/readAsync`     — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
- *   - `day/days`           — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
- *   - `second/seconds`     — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
- *                            (`alias :second :seconds`, numeric/time.rb:16)
+ *   - `count/length`    — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
+ *   - `publicSend/send` — `body.public_send(format)`, action_dispatch/middleware/public_exceptions.rb:46,
+ *                         ported as `rbFSend` (`rb_f_public_send`, vendor/ruby/v3.3.11/vm_eval.c:1350)
+ *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69
+ *   - `tr/replaceAll`   — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack/proxy.rb:136
+ *   - `read/readAsync`  — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
+ *   - `day/days`        — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
+ *   - `second/seconds`  — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
+ *                         (`alias :second :seconds`, numeric/time.rb:16)
  */
-export const CITED_NO_JS_PAIRS = new Set([
-  "count/length",
-  "publicSend/send",
-  "toJson/toJSON",
-  "tr/replaceAll",
-  "read/readAsync",
-  "day/days",
-  "second/seconds",
+export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["count/length", new Set(["solid-cache store/entries.ts"])],
+  ["publicSend/send", new Set(["actiondispatch middleware/public-exceptions.ts"])],
+  ["toJson/toJSON", new Set(["vite-assets build.ts"])],
+  ["tr/replaceAll", new Set(["rack-proxy proxy.ts"])],
+  ["read/readAsync", new Set(["vite-assets config.ts"])],
+  ["day/days", new Set(["solid-cable solid-cable.ts"])],
+  ["second/seconds", new Set(["solid-queue supervisor.ts"])],
 ]);
 
 /**
@@ -491,6 +493,7 @@ export function classifyPair(
   tsRef: string,
   thisTypedFunctions?: ReadonlySet<string>,
   conventions: Conventions = TRAILS_CONVENTIONS,
+  site?: string,
 ): NamingClass {
   if (rubyRef === "self" || rubyRef === "this") return "module-mixin-receiver";
   if (JS_RESERVED_WORDS.has(rubyRef)) return "js-reserved-word";
@@ -499,7 +502,9 @@ export function classifyPair(
     ? NO_JS_EQUIVALENT[rubyRef]
     : noJsEquivalentByCamel(conventions).get(rubyRef);
   if (noJsEquivalent?.includes(tsRef)) return "no-js-equivalent";
-  if (CITED_NO_JS_PAIRS.has(`${rubyRef}/${tsRef}`)) return "no-js-equivalent";
+  if (site !== undefined && CITED_NO_JS_PAIRS.get(`${rubyRef}/${tsRef}`)?.has(site)) {
+    return "no-js-equivalent";
+  }
   const rubyCompatExport = rubyCompatExportByRef(conventions).get(rubyRef);
   if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport, conventions) === tsRef) {
     return "no-js-equivalent";
