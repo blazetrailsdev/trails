@@ -135,6 +135,7 @@
     "dist",
     "bin",
     "types",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "dependencies": {

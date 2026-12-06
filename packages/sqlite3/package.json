@@ -2,7 +2,7 @@
   "name": "@blazetrails/sqlite3",
   "version": "0.1.0-alpha0.8",
   "description": "The SQLite client, mirroring Ruby's sqlite3 gem",
-  "license": "MIT",
+  "license": "MIT AND BSD-3-Clause",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/sqlite3"
@@ -39,6 +39,7 @@
   },
   "files": [
     "dist",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

@@ -1,0 +1,1333 @@
+{
+  "nodes": {
+    "@37signals/lexxy@0.9.24": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/clipboard@0.44.0",
+        "@lexical/code@0.44.0",
+        "@lexical/extension@0.44.0",
+        "@lexical/history@0.44.0",
+        "@lexical/html@0.44.0",
+        "@lexical/link@0.44.0",
+        "@lexical/list@0.44.0",
+        "@lexical/markdown@0.44.0",
+        "@lexical/plain-text@0.44.0",
+        "@lexical/rich-text@0.44.0",
+        "@lexical/selection@0.44.0",
+        "@lexical/table@0.44.0",
+        "@lexical/utils@0.44.0",
+        "dompurify@3.4.15",
+        "lexical@0.44.0",
+        "marked@16.4.2",
+        "prismjs@1.30.0"
+      ]
+    },
+    "@blazetrails/actioncable@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/rackup@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8",
+        "websocket-driver@0.7.4"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/actionmailbox@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activestorage@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/mail@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/actionmailer@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/mail@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/actionpack@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/rack-session@0.1.0-alpha0.8",
+        "@blazetrails/rack-test@0.1.0-alpha0.8",
+        "@blazetrails/rackup@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "ua-parser-js@2.0.9"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/actiontext@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activestorage@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/html-sanitizer@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/actionview@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/builder@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/html-sanitizer@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/tse-compiler@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2",
+        "rails-dom-testing@v2.3.0"
+      ]
+    },
+    "@blazetrails/activejob@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/activemodel@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/activerecord-cli@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8",
+        "@blazetrails/tsc-core@0.1.0-alpha0.8",
+        "typescript@7.1.0-dev.20260920.1"
+      ],
+      "upstreams": []
+    },
+    "@blazetrails/activerecord@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/arel@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/activestorage@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/marcel@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/rack-test@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/activesupport@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/i18n@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/tse-compiler@0.1.0-alpha0.8",
+        "@blazetrails/tzinfo@0.1.0-alpha0.8",
+        "tinyglobby@0.2.16"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/addressable@0.1.0-alpha0.8": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "addressable@addressable-2.10.0"
+      ]
+    },
+    "@blazetrails/arel@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/autolink@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails_autolink@v1.1.8"
+      ]
+    },
+    "@blazetrails/bcrypt@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "bcryptjs@3.0.3"
+      ],
+      "upstreams": [
+        "bcrypt-ruby@v3.1.20"
+      ]
+    },
+    "@blazetrails/builder@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "builder@v3.3.0"
+      ]
+    },
+    "@blazetrails/chronic@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "chronic@v0.10.2"
+      ]
+    },
+    "@blazetrails/chunky-png@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "chunky_png@v1.4.0"
+      ]
+    },
+    "@blazetrails/date@0.1.0-alpha0.8": {
+      "license": "MIT AND (BSD-2-Clause OR Ruby)",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@js-temporal/polyfill@0.5.1"
+      ],
+      "upstreams": [
+        "date@v3.4.1"
+      ]
+    },
+    "@blazetrails/did-you-mean@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "did_you_mean@v1.6.3"
+      ]
+    },
+    "@blazetrails/et-orbi@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/tzinfo@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "et-orbi@v1.2.11"
+      ]
+    },
+    "@blazetrails/fugit@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/et-orbi@0.1.0-alpha0.8",
+        "@blazetrails/raabro@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/tzinfo@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "fugit@v1.11.1"
+      ]
+    },
+    "@blazetrails/geared-pagination@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/addressable@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "geared_pagination@v1.2.0"
+      ]
+    },
+    "@blazetrails/globalid@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "globalid@v1.3.0"
+      ]
+    },
+    "@blazetrails/html-sanitizer@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rails-html-sanitizer@v1.7.2",
+        "loofah@v2.25.3",
+        "crass@v1.0.6"
+      ]
+    },
+    "@blazetrails/i18n@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "i18n@v1.14.8"
+      ]
+    },
+    "@blazetrails/image-processing@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/mini-magick@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "image_processing@v1.14.0"
+      ]
+    },
+    "@blazetrails/jbuilder@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "jbuilder@v2.14.1"
+      ]
+    },
+    "@blazetrails/jwt@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "ruby-jwt@v3.3.1"
+      ]
+    },
+    "@blazetrails/lexxy@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@37signals/lexxy@0.9.24",
+        "@blazetrails/actiontext@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activestorage@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/html-sanitizer@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "lexxy@v0.9.24"
+      ]
+    },
+    "@blazetrails/libxml-ruby@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "libxml2-wasm@0.7.2"
+      ],
+      "upstreams": [
+        "libxml-ruby@5.0.5"
+      ]
+    },
+    "@blazetrails/listen@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "listen@v3.9.0"
+      ]
+    },
+    "@blazetrails/mail@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/mini-mime@0.1.0-alpha0.8",
+        "@blazetrails/net-smtp@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "mail@2.8.1"
+      ]
+    },
+    "@blazetrails/marcel@0.1.0-alpha0.8": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "marcel@v1.0.4"
+      ]
+    },
+    "@blazetrails/mini-magick@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "mini_magick@v5.3.1"
+      ]
+    },
+    "@blazetrails/mini-mime@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "mini_mime@v1.1.5"
+      ]
+    },
+    "@blazetrails/msgpack@0.1.0-alpha0.8": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@msgpack/msgpack@3.1.3"
+      ],
+      "upstreams": [
+        "msgpack@v1.8.0"
+      ]
+    },
+    "@blazetrails/mysql2@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "mysql2@0.5.6"
+      ]
+    },
+    "@blazetrails/net-smtp@0.1.0-alpha0.8": {
+      "license": "MIT AND (BSD-2-Clause OR Ruby) AND BSD-2-Clause",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "nodemailer@10.3.0"
+      ],
+      "upstreams": [
+        "net-smtp@v0.5.1",
+        "net-protocol@v0.2.2"
+      ]
+    },
+    "@blazetrails/nokogiri@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "libxml2-wasm@0.7.2",
+        "parse5@8.0.0"
+      ],
+      "upstreams": [
+        "nokogiri@v1.19.7"
+      ]
+    },
+    "@blazetrails/pg@0.1.0-alpha0.8": {
+      "license": "MIT AND (BSD-2-Clause OR Ruby)",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "pg@v1.6.2"
+      ]
+    },
+    "@blazetrails/raabro@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "raabro@v1.4.0"
+      ]
+    },
+    "@blazetrails/rack-cache@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack-cache@v1.17.0"
+      ]
+    },
+    "@blazetrails/rack-cors@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack-cors@v3.0.0"
+      ]
+    },
+    "@blazetrails/rack-proxy@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack-proxy@v2.0.1"
+      ]
+    },
+    "@blazetrails/rack-session@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack-session@v2.1.1"
+      ]
+    },
+    "@blazetrails/rack-test@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack-test@v2.2.0"
+      ]
+    },
+    "@blazetrails/rack@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rack@v3.2.8"
+      ]
+    },
+    "@blazetrails/rackup@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rackup@v2.2.1"
+      ]
+    },
+    "@blazetrails/rake@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rake@v13.3.0"
+      ]
+    },
+    "@blazetrails/rqrcode-core@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rqrcode_core@v2.1.0"
+      ]
+    },
+    "@blazetrails/rqrcode@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/chunky-png@0.1.0-alpha0.8",
+        "@blazetrails/rqrcode-core@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "rqrcode@v3.2.0"
+      ]
+    },
+    "@blazetrails/ruby-compat@0.1.0-alpha0.8": {
+      "license": "MIT AND (BSD-2-Clause OR Ruby)",
+      "dependencies": [],
+      "upstreams": [
+        "racc@v1.8.1",
+        "ruby@v3.3.11",
+        "libyaml@0.2.5"
+      ]
+    },
+    "@blazetrails/solid-cable@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actioncable@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/arel@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "solid_cable@v3.0.12"
+      ]
+    },
+    "@blazetrails/solid-cache@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/arel@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/msgpack@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "solid_cache@v1.0.9"
+      ]
+    },
+    "@blazetrails/solid-queue@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/arel@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/fugit@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/rackup@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "solid_queue@v1.7.2"
+      ]
+    },
+    "@blazetrails/sqlite3@0.1.0-alpha0.8": {
+      "license": "MIT AND BSD-3-Clause",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "sqlite3@v2.7.3"
+      ]
+    },
+    "@blazetrails/stimulus@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "stimulus-rails@v1.3.4"
+      ]
+    },
+    "@blazetrails/thor@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "thor@v1.4.0"
+      ]
+    },
+    "@blazetrails/trails-tsc@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/tsc-core@0.1.0-alpha0.8",
+        "@blazetrails/tse-compiler@0.1.0-alpha0.8",
+        "@blazetrails/zeitwerk@0.1.0-alpha0.8",
+        "ts-json-schema-generator@2.10.0",
+        "typescript@5.9.3"
+      ],
+      "upstreams": []
+    },
+    "@blazetrails/trails@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actioncable@0.1.0-alpha0.8",
+        "@blazetrails/actionmailbox@0.1.0-alpha0.8",
+        "@blazetrails/actionmailer@0.1.0-alpha0.8",
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actiontext@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activestorage@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": []
+    },
+    "@blazetrails/trailties@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionmailer@0.1.0-alpha0.8",
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activemodel@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activerecord-cli@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/did-you-mean@0.1.0-alpha0.8",
+        "@blazetrails/globalid@0.1.0-alpha0.8",
+        "@blazetrails/html-sanitizer@0.1.0-alpha0.8",
+        "@blazetrails/mail@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/rackup@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8",
+        "@blazetrails/trails-tsc@0.1.0-alpha0.8",
+        "@blazetrails/tse-compiler@0.1.0-alpha0.8",
+        "@blazetrails/tzinfo@0.1.0-alpha0.8",
+        "@blazetrails/zeitwerk@0.1.0-alpha0.8",
+        "typescript@7.1.0-dev.20260920.1",
+        "vite@7.3.1"
+      ],
+      "upstreams": [
+        "rails@v8.0.5.2"
+      ]
+    },
+    "@blazetrails/tsc-core@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "typescript@5.9.3"
+      ],
+      "upstreams": []
+    },
+    "@blazetrails/tse-compiler@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "erubi@1.13.1"
+      ]
+    },
+    "@blazetrails/turbo@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actioncable@0.1.0-alpha0.8",
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/actionview@0.1.0-alpha0.8",
+        "@blazetrails/activejob@0.1.0-alpha0.8",
+        "@blazetrails/activerecord@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/nokogiri@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "turbo-rails@v2.0.23"
+      ]
+    },
+    "@blazetrails/tzinfo@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "tzinfo@v2.0.6",
+        "tzinfo-data@v1.2026.5"
+      ]
+    },
+    "@blazetrails/vite-assets@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/rack-proxy@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/thor@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "vite_ruby@v3.11.1"
+      ]
+    },
+    "@blazetrails/vite-trails@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack@0.1.0-alpha0.8",
+        "@blazetrails/activesupport@0.1.0-alpha0.8",
+        "@blazetrails/rake@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8",
+        "@blazetrails/trailties@0.1.0-alpha0.8",
+        "@blazetrails/vite-assets@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "vite_ruby@v3.11.1"
+      ]
+    },
+    "@blazetrails/vitest-matchers@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": []
+    },
+    "@blazetrails/warden@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "warden@v1.2.9"
+      ]
+    },
+    "@blazetrails/web-push@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/jwt@0.1.0-alpha0.8",
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "web-push@v3.1.0"
+      ]
+    },
+    "@blazetrails/zeitwerk@0.1.0-alpha0.8": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat@0.1.0-alpha0.8"
+      ],
+      "upstreams": [
+        "zeitwerk@v2.7.3"
+      ]
+    },
+    "@isaacs/nonrecursive-glob-match@1.1.0": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": []
+    },
+    "@js-temporal/polyfill@0.5.1": {
+      "license": "ISC",
+      "dependencies": [
+        "jsbi@4.3.2"
+      ]
+    },
+    "@lexical/clipboard@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "@lexical/html@0.44.0",
+        "@lexical/list@0.44.0",
+        "@lexical/selection@0.44.0",
+        "@lexical/utils@0.44.0",
+        "@types/trusted-types@2.0.7",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/code-core@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/code-prism@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/code-core@0.44.0",
+        "@lexical/extension@0.44.0",
+        "lexical@0.44.0",
+        "prismjs@1.30.0"
+      ]
+    },
+    "@lexical/code@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/code-core@0.44.0",
+        "@lexical/code-prism@0.44.0",
+        "@lexical/extension@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/dragon@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/extension@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/utils@0.44.0",
+        "@preact/signals-core@1.14.5",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/history@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/html@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "@lexical/selection@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/link@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/list@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/extension@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/markdown@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/code-core@0.44.0",
+        "@lexical/link@0.44.0",
+        "@lexical/list@0.44.0",
+        "@lexical/rich-text@0.44.0",
+        "@lexical/text@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/plain-text@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/clipboard@0.44.0",
+        "@lexical/dragon@0.44.0",
+        "@lexical/selection@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/rich-text@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/clipboard@0.44.0",
+        "@lexical/dragon@0.44.0",
+        "@lexical/selection@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/selection@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/table@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/clipboard@0.44.0",
+        "@lexical/extension@0.44.0",
+        "@lexical/utils@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/text@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "lexical@0.44.0"
+      ]
+    },
+    "@lexical/utils@0.44.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@lexical/selection@0.44.0",
+        "lexical@0.44.0"
+      ]
+    },
+    "@msgpack/msgpack@3.1.3": {
+      "license": "ISC",
+      "dependencies": []
+    },
+    "@preact/signals-core@1.14.5": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@types/estree@1.0.8": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@types/json-schema@7.0.15": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@types/trusted-types@2.0.7": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "balanced-match@4.0.4": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "bcryptjs@3.0.3": {
+      "license": "BSD-3-Clause",
+      "dependencies": []
+    },
+    "brace-expansion@5.0.13": {
+      "license": "MIT",
+      "dependencies": [
+        "balanced-match@4.0.4"
+      ]
+    },
+    "commander@14.0.3": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "detect-europe-js@0.1.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "dompurify@3.4.15": {
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "dependencies": []
+    },
+    "entities@6.0.1": {
+      "license": "BSD-2-Clause",
+      "dependencies": []
+    },
+    "esbuild@0.27.3": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "fdir@6.5.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "glob@14.0.6": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": [
+        "minimatch@11.0.9",
+        "minipass@7.1.3",
+        "path-scurry@3.0.0"
+      ]
+    },
+    "http-parser-js@0.5.10": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "is-standalone-pwa@0.1.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "jsbi@4.3.2": {
+      "license": "Apache-2.0",
+      "dependencies": []
+    },
+    "json5@2.2.3": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "lexical@0.44.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "libxml2-wasm@0.7.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "lru-cache@11.2.7": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": []
+    },
+    "marked@16.4.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "minimatch@11.0.9": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": [
+        "@isaacs/nonrecursive-glob-match@1.1.0",
+        "brace-expansion@5.0.13"
+      ]
+    },
+    "minipass@7.1.3": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": []
+    },
+    "nanoid@3.3.20": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "nodemailer@10.3.0": {
+      "license": "MIT-0",
+      "dependencies": []
+    },
+    "normalize-path@3.0.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "parse5@8.0.0": {
+      "license": "MIT",
+      "dependencies": [
+        "entities@6.0.1"
+      ]
+    },
+    "path-scurry@3.0.0": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": [
+        "lru-cache@11.2.7",
+        "minipass@7.1.3"
+      ]
+    },
+    "picocolors@1.1.1": {
+      "license": "ISC",
+      "dependencies": []
+    },
+    "picomatch@4.0.4": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "postcss@8.5.33": {
+      "license": "MIT",
+      "dependencies": [
+        "nanoid@3.3.20",
+        "picocolors@1.1.1",
+        "source-map-js@1.2.4"
+      ]
+    },
+    "prismjs@1.30.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "rollup@4.59.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@types/estree@1.0.8"
+      ]
+    },
+    "safe-buffer@5.2.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "safe-stable-stringify@2.5.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "source-map-js@1.2.4": {
+      "license": "BSD-3-Clause",
+      "dependencies": []
+    },
+    "tinyglobby@0.2.16": {
+      "license": "MIT",
+      "dependencies": [
+        "fdir@6.5.0",
+        "picomatch@4.0.4"
+      ]
+    },
+    "ts-json-schema-generator@2.10.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@types/json-schema@7.0.15",
+        "commander@14.0.3",
+        "glob@14.0.6",
+        "json5@2.2.3",
+        "normalize-path@3.0.0",
+        "safe-stable-stringify@2.5.0",
+        "tslib@2.9.1",
+        "typescript@5.9.3"
+      ]
+    },
+    "tslib@2.9.1": {
+      "license": "0BSD",
+      "dependencies": []
+    },
+    "typescript@5.9.3": {
+      "license": "Apache-2.0",
+      "dependencies": []
+    },
+    "typescript@7.1.0-dev.20260920.1": {
+      "license": "Apache-2.0",
+      "dependencies": []
+    },
+    "ua-is-frozen@0.1.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "ua-parser-js@2.0.9": {
+      "license": "AGPL-3.0-or-later",
+      "dependencies": [
+        "detect-europe-js@0.1.2",
+        "is-standalone-pwa@0.1.1",
+        "ua-is-frozen@0.1.2"
+      ]
+    },
+    "vite@7.3.1": {
+      "license": "MIT",
+      "dependencies": [
+        "esbuild@0.27.3",
+        "fdir@6.5.0",
+        "picomatch@4.0.4",
+        "postcss@8.5.33",
+        "rollup@4.59.0",
+        "tinyglobby@0.2.16"
+      ]
+    },
+    "websocket-driver@0.7.4": {
+      "license": "Apache-2.0",
+      "dependencies": [
+        "http-parser-js@0.5.10",
+        "safe-buffer@5.2.1",
+        "websocket-extensions@0.1.4"
+      ]
+    },
+    "websocket-extensions@0.1.4": {
+      "license": "Apache-2.0",
+      "dependencies": []
+    }
+  }
+}

@@ -55,6 +55,7 @@
   "files": [
     "dist",
     "bin",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "engines": {
