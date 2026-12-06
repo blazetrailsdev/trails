@@ -21,7 +21,7 @@ jobs:
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: pick
@@ -44,18 +44,18 @@ jobs:
       matrix:
         browser: ${{ fromJSON(needs.browsers.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Resolve the playwright version
         id: playwright-version
         run: echo "version=$(pnpm --filter @blazetrails/website exec node -p "require('playwright/package.json').version")" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - name: Restore the browser's apt packages
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -93,7 +93,7 @@ jobs:
           exit "$status"
       - name: Save the browser's apt packages
         if: ${{ !cancelled() && steps.install.outputs.changed == 'true' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6.1.0
         with:
           path: ~/playwright-apt
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -103,7 +103,7 @@ jobs:
           FAILURE_DIR: ${{ runner.temp }}/playground-smoke-failure
       - name: Upload the smoke's trace and console
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playground-smoke-failure-${{ matrix.browser }}
           path: ${{ runner.temp }}/playground-smoke-failure
