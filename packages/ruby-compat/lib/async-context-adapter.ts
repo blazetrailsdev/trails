@@ -34,11 +34,27 @@ function tc39AsyncContext(): AsyncContextNamespace | undefined {
 }
 
 function createFallbackAdapter(): AsyncContextAdapter {
-  const cells = new Set<{ current: unknown }>();
-  const seatAll = (seat: Map<{ current: unknown }, unknown>) => {
-    for (const cell of cells) cell.current = seat.get(cell);
+  type Cell = { current: unknown };
+  const seated = new Set<Cell>();
+  const newCell = (): Cell => {
+    let value: unknown;
+    const cell: Cell = {
+      get current() {
+        return value;
+      },
+      set current(store) {
+        value = store;
+        if (store === undefined) seated.delete(cell);
+        else seated.add(cell);
+      },
+    };
+    return cell;
   };
-  const snapshot = () => new Map([...cells].map((cell) => [cell, cell.current]));
+  const seatAll = (seat: Map<Cell, unknown> | undefined) => {
+    for (const cell of [...seated]) if (!seat?.has(cell)) cell.current = undefined;
+    if (seat) for (const [cell, store] of seat) cell.current = store;
+  };
+  const snapshot = () => new Map([...seated].map((cell) => [cell, cell.current]));
   let forking = false;
   let turns: Promise<unknown> = Promise.resolve();
   return {
@@ -49,7 +65,7 @@ function createFallbackAdapter(): AsyncContextAdapter {
       if (tc39AsyncContext()) return (async () => fn())();
       const run = async () => {
         const before = snapshot();
-        seatAll(seat as Map<{ current: unknown }, unknown>);
+        seatAll(seat as Map<Cell, unknown> | undefined);
         try {
           return await fn();
         } finally {
@@ -81,8 +97,7 @@ function createFallbackAdapter(): AsyncContextAdapter {
           run: (store, fn) => variable.run(store, fn),
         };
       }
-      const cell: { current: T | undefined } = { current: undefined };
-      cells.add(cell);
+      const cell = newCell() as { current: T | undefined };
       const restore = (store: T, prev: T | undefined) => {
         const interleaved = cell.current !== store;
         cell.current = interleaved ? undefined : prev;
