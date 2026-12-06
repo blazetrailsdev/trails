@@ -33,7 +33,13 @@ import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
-import { APP_PACKAGE_ROOTS, PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
+import {
+  APP_PACKAGE_ROOTS,
+  PACKAGE_DIR_OVERRIDES,
+  ROOT_DIR,
+  packageDirPath,
+  packageSrcDir,
+} from "./config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 
 export const description =
@@ -272,14 +278,14 @@ async function readJson<T>(name: string): Promise<T> {
 
 /** A file the package build leaves out (`src/test-case.ts`) is not in its entry graph. */
 async function tsconfigExcludes(dir: string): Promise<string[]> {
-  const raw = await fs.readFile(path.join(ROOT_DIR, "packages", dir, "tsconfig.json"), "utf8");
+  const raw = await fs.readFile(path.join(packageDirPath(dir), "tsconfig.json"), "utf8");
   return (JSON.parse(raw) as { exclude?: string[] }).exclude ?? [];
 }
 
 /** Files and directories the package's test project lists by name: test-only, so in no table. */
 async function testProjectFiles(dir: string): Promise<string[]> {
   const raw = await fs
-    .readFile(path.join(ROOT_DIR, "packages", dir, "tsconfig.test.json"), "utf8")
+    .readFile(path.join(packageDirPath(dir), "tsconfig.test.json"), "utf8")
     .catch(() => "{}");
   return ((JSON.parse(raw) as { include?: string[] }).include ?? []).filter(
     (f) => !f.includes("*"),
@@ -312,7 +318,7 @@ function renameTokens(fqn: string): string {
  * entry loads (`active_support/message_pack` is an awaited step of its own).
  */
 async function entryGraph(dir: string, subpath?: string): Promise<Set<string>> {
-  const cwd = path.join(ROOT_DIR, "packages", dir);
+  const cwd = packageDirPath(dir);
   const srcRoot = path.join(cwd, "lib");
   const entry =
     subpath ?? (await entryFile(cwd)).replace(/^\.\/dist\//, "").replace(/\.js$/, ".ts");
@@ -388,7 +394,7 @@ const unexportedModules: string[] = [];
  * false for a module the pairing fell back to, which a lazy file never seats.
  */
 async function placement(dir: string) {
-  const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+  const srcRoot = path.join(packageDirPath(dir), "lib");
   const excluded = await tsconfigExcludes(dir);
   const testOnly = await testProjectFiles(dir);
   const reachable = await entryGraph(dir);
@@ -492,7 +498,7 @@ export async function walkedClassPaths(
  */
 async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<string>> {
   const manifest = JSON.parse(
-    await fs.readFile(path.join(ROOT_DIR, "packages", dir, "package.json"), "utf8"),
+    await fs.readFile(path.join(packageDirPath(dir), "package.json"), "utf8"),
   ) as { dependencies?: Record<string, string> };
   const deps = new Set(
     Object.keys(manifest.dependencies ?? {})
@@ -520,7 +526,7 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
     const tsPkg = ts.packages[pkg];
     if (!tsPkg || SKIPPED.has(pkg) || (only !== undefined && pkg !== only)) continue;
     const dir = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-    const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+    const srcRoot = path.join(packageDirPath(dir), "lib");
     const subDir = path.relative(srcRoot, packageSrcDir(pkg));
     const reopenedFrom = await dependencyDefinitions(dir, ruby);
 
@@ -765,7 +771,7 @@ async function checkSeatedPaths(
   paths: readonly string[],
   requires: readonly string[] = [],
 ): Promise<void> {
-  const cwd = path.join(ROOT_DIR, "packages", dir);
+  const cwd = packageDirPath(dir);
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
@@ -1005,7 +1011,7 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
  * path, as {@link checkCoreSeatsAlone} does for ruby-compat.
  */
 async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]): Promise<string[]> {
-  const cwd = path.join(ROOT_DIR, "packages", dir);
+  const cwd = packageDirPath(dir);
   const byFile = new Map<string, ClassPathEntry[]>();
   for (const e of entries) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   const bad: string[] = [];
@@ -1040,7 +1046,7 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
 
 /** The per-file tables on disk, so one left with no paired classes is still visited. */
 async function lazyTablesOnDisk(dir: string): Promise<string[]> {
-  const files = await fs.readdir(path.join(ROOT_DIR, "packages", dir, "lib"));
+  const files = await fs.readdir(path.join(packageDirPath(dir), "lib"));
   return files.filter(
     (file) =>
       /^constants\..+\.generated\.ts$/.test(file) &&
@@ -1060,7 +1066,7 @@ async function lazyFilesMissingTable(dir: string, entries: ClassPathEntry[]): Pr
   const missing = new Set<string>();
   for (const { file, table } of entries) {
     if (!table || !prefixes.some((prefix) => file.startsWith(prefix))) continue;
-    const source = await fs.readFile(path.join(ROOT_DIR, "packages", dir, "lib", file), "utf8");
+    const source = await fs.readFile(path.join(packageDirPath(dir), "lib", file), "utf8");
     if (!source.includes(`/${table.replace(/\.ts$/, ".js")}"`)) missing.add(file);
   }
   return [...missing];
@@ -1177,7 +1183,7 @@ async function topLevelRubyConstants(dir: string): Promise<Set<string>> {
   const out = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries(ruby?.packages ?? {})) {
     if ((PACKAGE_DIR_OVERRIDES[pkg] ?? pkg) !== dir) continue;
-    const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+    const srcRoot = path.join(packageDirPath(dir), "lib");
     const subDir = path.relative(srcRoot, packageSrcDir(pkg));
     for (const [fqn, info] of Object.entries(rubyPkg.classes ?? {})) {
       if (fqn.includes("::") || !info.file) continue;
@@ -1213,7 +1219,7 @@ async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => 
       }
     }
     if ((PACKAGE_DIR_OVERRIDES[pkg] ?? pkg) !== dir) continue;
-    const subDir = path.relative(path.join(ROOT_DIR, "packages", dir, "lib"), packageSrcDir(pkg));
+    const subDir = path.relative(path.join(packageDirPath(dir), "lib"), packageSrcDir(pkg));
     const tsFile = (rubyFile: string) => path.join(subDir, rubyFileToTs(rubyFile, pkg));
     for (const [fqn, info] of Object.entries(rubyPkg.modules ?? {})) {
       if (!info.file) continue;
@@ -1262,7 +1268,7 @@ export async function unreceiptedExclusions(
       console.warn(`${dir}: ${key} pairs with several Ruby classes and none is seated`);
       continue;
     }
-    const source = await fs.readFile(path.join(ROOT_DIR, "packages", dir, "lib", file), "utf8");
+    const source = await fs.readFile(path.join(packageDirPath(dir), "lib", file), "utf8");
     if (!isReceipted(source, tsName)) out.push(key);
   }
   return out;
@@ -1406,9 +1412,9 @@ export async function main(argv: string[]): Promise<void> {
   for (const [dir, entries] of tables) {
     if (!SEATED_PACKAGES.has(dir)) continue;
     await writeSeatBlocks(
-      path.join(ROOT_DIR, "packages", dir, "lib"),
+      path.join(packageDirPath(dir), "lib"),
       await seatedRows(
-        path.join(ROOT_DIR, "packages", dir, "lib"),
+        path.join(packageDirPath(dir), "lib"),
         entries,
         ZERO_IMPORT_MODULES[dir] ?? [],
       ),
@@ -1417,7 +1423,7 @@ export async function main(argv: string[]): Promise<void> {
     );
   }
   for (const [dir, table, entries] of targets) {
-    const target = path.join(ROOT_DIR, "packages", dir, "lib", table);
+    const target = path.join(packageDirPath(dir), "lib", table);
     if (entries.length === 0) {
       const exists = await fs.access(target).then(
         () => true,
@@ -1435,7 +1441,7 @@ export async function main(argv: string[]): Promise<void> {
     }
     const entry =
       table === GENERATED && ENTRY_FIRST.has(dir)
-        ? (await entryFile(path.join(ROOT_DIR, "packages", dir))).replace(/^\.\/dist\//, "")
+        ? (await entryFile(packageDirPath(dir))).replace(/^\.\/dist\//, "")
         : undefined;
     const next = await prettier.format(renderClassPaths(entries, entry), {
       ...(await prettier.resolveConfig(target)),
@@ -1462,7 +1468,7 @@ export async function main(argv: string[]): Promise<void> {
     for (const [dir, entries] of tables) {
       if (SEATED_PACKAGES.has(dir)) {
         const seated = await seatedRows(
-          path.join(ROOT_DIR, "packages", dir, "lib"),
+          path.join(packageDirPath(dir), "lib"),
           entries,
           ZERO_IMPORT_MODULES[dir] ?? [],
         );
