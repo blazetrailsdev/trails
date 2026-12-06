@@ -1,0 +1,54 @@
+{
+  "name": "@blazetrails/useragent",
+  "version": "0.1.0-alpha0.8",
+  "description": "User-agent string parsing for Trails, mirroring the useragent gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "examples/campfire/packages/useragent"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/examples/campfire/packages/useragent#readme",
+  "type": "module",
+  "main": "dist/user-agent.js",
+  "types": "dist/user-agent.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/user-agent.d.ts",
+      "default": "./dist/user-agent.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "useragent",
+      "ref": "v0.16.11",
+      "sha": "680915aa9e271592fac15d9853da1ff5e589da06"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
