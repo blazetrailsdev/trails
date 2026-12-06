@@ -82,6 +82,7 @@ const NEGATION: Partial<Record<CanonicalKind, CanonicalKind>> = {
   // which minitest spells as its own assertion rather than as `refute_raises`.
   raises: "nothingRaised",
   nothingRaised: "raises",
+  operator: "falsy",
 };
 
 // Rails minitest assertion method name → canonical kind. `refute_*` is minitest's
@@ -236,6 +237,10 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   "expect_to_be_>=": "operator",
   "expect_to_be_<": "operator",
   "expect_to_be_<=": "operator",
+  "expect_not_to_be_>": "falsy",
+  "expect_not_to_be_>=": "falsy",
+  "expect_not_to_be_<": "falsy",
+  "expect_not_to_be_<=": "falsy",
   expect_to_be_a: "kindOf",
   expect_to_be_a_kind_of: "kindOf",
   expect_to_be_an: "kindOf",
@@ -303,6 +308,8 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toBeGreaterThanOrEqual: "operator",
   toBeLessThan: "operator",
   toBeLessThanOrEqual: "operator",
+  toBeComparedTo: "operator",
+  toBeNil: "nil",
   toBeCloseTo: "inDelta",
 };
 

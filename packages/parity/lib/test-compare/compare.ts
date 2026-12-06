@@ -203,7 +203,8 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
     pkg === "pg" ||
-    pkg === "mysql2"
+    pkg === "mysql2" ||
+    pkg === "useragent"
   ) {
     // Specs are reported relative to `spec`, so each repeats the gem's
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below
