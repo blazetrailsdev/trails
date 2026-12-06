@@ -55,6 +55,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],
+  ["@blazetrails/lexxy", "../lexxy/lib/lexxy.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],
   ["@blazetrails/rqrcode-core", "../rqrcode-core/lib/rqrcode-core.ts"],
   ["@blazetrails/rqrcode", "../rqrcode/lib/rqrcode.ts"],

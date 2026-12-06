@@ -16,8 +16,8 @@ import { Translator } from "@blazetrails/actionview/helpers/tags/translator.js";
 import { Tags } from "@blazetrails/actionview/namespaces.js";
 import { ActionText as ActionTextNamespace } from "../../../action-text.js";
 import { block, except, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { classModule, include } from "@blazetrails/ruby-compat/include";
-import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
+import { classModule, include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
+import { rbModDefineMethod, TopLevel } from "@blazetrails/ruby-compat/object";
 
 type Options = Record<string, unknown>;
 
@@ -93,12 +93,17 @@ ActionTextNamespace.TagHelper = TagHelper;
 export class ActionText extends Base {
   declare domId: (recordOrClass: unknown, prefix?: string | null) => string;
 
-  /** @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20 */
+  /**
+   * @inlinedFrom Lexxy::ActionTextTag#initialize lexxy/v0.9.24/lib/lexxy/action_text_tag.rb:3-7
+   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
+   * @inventedArm if — PERMANENT
+   */
   constructor(
     objectName: unknown,
     methodName: unknown,
     templateObject: unknown,
     options: Options = {},
+    block?: () => unknown,
   ) {
     super(objectName, methodName, templateObject, options);
 
@@ -116,6 +121,11 @@ export class ActionText extends Base {
       }).translate();
       placeholder ??= humanize(this._methodName);
       this._options["placeholder"] = placeholder;
+    }
+
+    const { Lexxy } = TopLevel;
+    if (Lexxy !== undefined && isModuleIncluded(new.target, Lexxy.ActionTextTag)) {
+      (this as this & { _block?: () => unknown })._block = block;
     }
   }
 
@@ -147,6 +157,12 @@ include(ActionText, Placeholderable);
 delegate.call(ActionText.prototype, "domId", { to: "::ActionView::RecordIdentifier" });
 
 (Tags as unknown as { ActionText: typeof ActionText }).ActionText = ActionText;
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Lexxy?: { ActionTextTag: object };
+  }
+}
 
 type FormBuilderHost = {
   _template: {

@@ -1503,6 +1503,22 @@ export const SOURCES: readonly UpstreamSource[] = [
       },
     ],
   },
+  {
+    name: "lexxy",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/lexxy.git",
+      // Campfire's Gemfile.lock resolves lexxy (0.9.24).
+      ref: "v0.9.24",
+    },
+    packages: [
+      {
+        name: "lexxy",
+        libPath: "lib",
+        testPath: "test",
+      },
+    ],
+  },
 ];
 
 /**
