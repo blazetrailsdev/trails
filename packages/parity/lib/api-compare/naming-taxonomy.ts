@@ -272,6 +272,9 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   /** `Module.new` is a plain object (CLAUDE.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
+  /** `Hash.new` is a prototype-less plain object, `Object.create(null)`: thor base.rb:483. */
+  constructor: ["create"],
+  count: ["size"],
   compact: ["filter"],
   detect: ["find"],
   downcase: ["toLowerCase"],
@@ -291,8 +294,12 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   length: ["size"],
   /** CLAUDE.md's native table: `h.merge!(other)` on a plain object is `Object.assign(h, other)`. */
   "merge!": ["assign"],
+  mtime: ["mtimeAsync"],
   now: ["instant"],
   object_id: ["this"],
+  /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
+  PROGRAM_NAME: ["rbProgname", "jsProgname"],
+  PROGRAMNAME: ["rbProgname", "jsProgname"],
   read: ["readFile"],
   size: ["length"],
   strip: ["trim"],
@@ -302,7 +309,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
   to_h: ["fromEntries"],
   to_s: ["toString", "String"],
-  tr: ["replace"],
+  tr: ["replace", "replaceAll"],
   unicode_normalize: ["normalize"],
   upcase: ["toUpperCase"],
 };

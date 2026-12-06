@@ -37,6 +37,7 @@ export class Arguments {
   /** @internal */
   protected pile!: unknown[];
 
+  /** @missingRailsName size — PERMANENT */
   static split(args: unknown[]): [unknown[], unknown[]] {
     const arguments_: unknown[] = [];
 

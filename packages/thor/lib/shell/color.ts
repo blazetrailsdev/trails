@@ -26,6 +26,7 @@ export class Color extends Basic {
   static readonly ON_CYAN = "\x1b[46m";
   static readonly ON_WHITE = "\x1b[47m";
 
+  /** @missingRailsName upcase — PERMANENT */
   setColor(string: string, ...colors: unknown[]): string {
     if (colors.filter((x) => x != null).length === 0 || !this.canDisplayColors()) {
       return string;

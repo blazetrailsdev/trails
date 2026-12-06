@@ -77,6 +77,7 @@ export class Directory extends EmptyDirectory {
   /**
    * @internal
    * @inventedArm if — PERMANENT
+   * @missingRailsName gsub — PERMANENT
    */
   protected async executeBang(): Promise<unknown> {
     const source = this.source;

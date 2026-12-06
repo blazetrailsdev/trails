@@ -69,6 +69,7 @@ export const RUBY_COMPAT_RECORDED_NAMES: Readonly<Record<string, string>> = {
  */
 export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Comparable#<=>", "cmp"],
+  ["Exception#backtrace", "excBacktrace"],
   ["Comparable#between?", "isBetween"],
   ["Hash#each_pair", "eachPair"],
   ["Hash#has_key?", "hasKey"],
@@ -76,6 +77,7 @@ export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Kernel#Array", "rbFArray"],
   ["Kernel#Float", "kernelFloat"],
   ["Kernel#Integer", "kernelInteger"],
+  ["Kernel#caller", "rbFCaller"],
   ["Kernel#catch", "kernelCatch"],
   ["Kernel#dup", "rbObjDup"],
   ["Kernel#inspect", "rbInspect"],

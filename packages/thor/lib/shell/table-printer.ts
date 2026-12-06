@@ -33,6 +33,7 @@ export class TablePrinter extends ColumnPrinter {
     this._padding = 1;
   }
 
+  /** @missingRailsName size — PERMANENT */
   override print(array: unknown[]): void {
     if (array.length === 0) return;
 

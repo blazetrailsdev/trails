@@ -9,6 +9,7 @@ import type { Scope } from "./scope.js";
 import { Task, type Timestamp } from "./task.js";
 
 export class FileTask extends Task {
+  /** @missingRailsName mtime — PERMANENT */
   override async isNeeded(): Promise<boolean> {
     try {
       return (

@@ -20,6 +20,7 @@ export class NameSpace {
     return rbObjDup(this._scope);
   }
 
+  /** @missingRailsName scope — PERMANENT */
   get tasks(): Task[] {
     return this._taskManager.tasksInScope(this._scope);
   }

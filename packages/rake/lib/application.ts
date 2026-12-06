@@ -813,9 +813,9 @@ export class Application {
     const fn = fileName + ".ts";
     if (loaded.includes(fn)) return false;
     for (const path of paths) {
-      const fullPath = File.join(path, fn);
+      const fullPath = File.expandPath(File.join(path, fn));
       if (await File.isExistAsync(fullPath)) {
-        await Rake.loadRakefile(File.expandPath(fullPath));
+        await Rake.loadRakefile(fullPath);
         loaded.push(fn);
         return true;
       }
@@ -874,7 +874,10 @@ export class Application {
     await this.loadImports();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName tr — PERMANENT
+   */
   private async glob(path: string, block: (name: string) => void): Promise<void> {
     (await FileList.glob(path.replaceAll("\\", "/"))).forEach(block);
   }
