@@ -34,7 +34,11 @@ type RackInput = {
   read(length?: number | null, buffer?: unknown): unknown;
   rewind?(): unknown;
 };
-type Backend = { host: string | null; port: number | string | null; scheme: string | null };
+type Backend = {
+  host: string | null;
+  port: number | bigint | string | null;
+  scheme: string | null;
+};
 
 export class Proxy {
   static readonly HOP_BY_HOP_HEADERS: Readonly<Record<string, boolean>> = Object.freeze({

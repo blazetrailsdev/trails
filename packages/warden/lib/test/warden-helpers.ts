@@ -1,4 +1,4 @@
-import { Warden } from "../namespaces.js";
+import { Test } from "./helpers.js";
 import type { Proxy } from "../proxy.js";
 
 type Blk = (proxy: Proxy) => unknown;
@@ -37,7 +37,7 @@ export const WardenHelpers = {
     return this.__onNextRequest;
   },
 };
-Warden.Test.WardenHelpers = WardenHelpers;
+Test.WardenHelpers = WardenHelpers;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => WardenHelpers, null, "Warden::Test::WardenHelpers"]]);

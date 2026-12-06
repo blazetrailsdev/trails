@@ -1,8 +1,11 @@
-import * as fs from "fs/promises";
+import parityConfig from "../../../parity.config.js";
+import { readPackageMarks } from "../lib/api-compare/baseline-json.js";
 import { describe, expect, it } from "vitest";
 
 import {
-  MARK_PATH,
+  MARK_GATE,
+  packageMajor,
+  ruleMajor,
   RULES,
   changesEveryPackage,
   exceedances,
@@ -75,7 +78,9 @@ describe("promise-count gate", () => {
     for (const file of [
       "eslint/constructor-creates-no-promise.mjs",
       "eslint.config.mjs",
-      "packages/parity/lib/promise-count-mark.json",
+      "packages/parity/lib/promise-count.ts",
+      "packages/rack/parity/promise-count-mark.json",
+      "parity/promise-count-mark.json",
       "packages/rack/tsconfig.json",
     ]) {
       expect(changesEveryPackage(file)).toBe(true);
@@ -84,7 +89,20 @@ describe("promise-count gate", () => {
   });
 
   it("commits a mark for each gated rule", async () => {
-    const mark = JSON.parse(await fs.readFile(MARK_PATH, "utf8"));
+    const mark = ruleMajor(await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig));
     expect(Object.keys(mark).sort()).toEqual([...RULES].sort());
+    for (const row of Object.values(
+      await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig),
+    ))
+      expect(Object.keys(row).every((rule) => (RULES as readonly string[]).includes(rule))).toBe(
+        true,
+      );
+  });
+
+  it("reads and writes the mark package-major", () => {
+    const mark = ruleMajor({ a: { [RULES[0]]: 2 }, b: { [RULES[1]]: 1 } });
+    expect(mark[RULES[0]]).toEqual({ a: 2 });
+    expect(mark[RULES[2]]).toEqual({});
+    expect(packageMajor(mark)).toEqual({ a: { [RULES[0]]: 2 }, b: { [RULES[1]]: 1 } });
   });
 });

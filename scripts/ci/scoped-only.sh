@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-THOR_ONLY_RE='^(packages/thor/|vendor/thor/|packages/parity/lib/unported-files/thor\.ts$)'
-ACTIONCABLE_ONLY_RE='^(packages/actioncable/|packages/parity/lib/unported-files/actioncable\.ts$)'
+THOR_ONLY_RE='^(packages/thor/|vendor/thor/)'
+ACTIONCABLE_ONLY_RE='^packages/actioncable/'
 WEBSITE_ONLY_RE='^packages/website/'
 files="${1:-}"
 if [ "$files" = - ]; then files=$(cat); fi

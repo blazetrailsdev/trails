@@ -58,6 +58,8 @@
  * Hard rules: no node:* imports, no process.*, async fs.
  */
 import * as fs from "fs/promises";
+import parityConfig from "../../../../parity.config.js";
+import type { ParityConfig } from "../config.js";
 import * as path from "path";
 import {
   listRegisterFiles,
@@ -218,12 +220,19 @@ export function parseMark(text: string): number {
  * the last seeded reason is reviewed, and an empty tree cannot survive a clone
  * anyway (git does not track empty directories).
  */
+export async function loadMarks(dirs: readonly string[]): Promise<MarkSet>;
+export async function loadMarks(
+  dirs: readonly string[],
+  root: string,
+  config: ParityConfig,
+): Promise<MarkSet>;
 export async function loadMarks(
   dirs: readonly string[],
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<MarkSet> {
   const marks: MarkSet = new Map();
-  for (const { rel, file } of await listRegisterFiles(dirs, root)) {
+  for (const { rel, file } of await listRegisterFiles(dirs, config, root)) {
     marks.set(rel, parseMark(await fs.readFile(file, "utf-8")));
   }
   return marks;
@@ -299,15 +308,23 @@ export function tightenMarks(counts: MarkSet, marks: MarkSet, only?: string[]): 
  * and a negative one would fail {@link parseMark} on the next read — so its
  * file falls to the deletion pass instead.
  */
+export async function writeMarks(dirs: readonly string[], marks: MarkSet): Promise<void>;
+export async function writeMarks(
+  dirs: readonly string[],
+  marks: MarkSet,
+  root: string,
+  config: ParityConfig,
+): Promise<void>;
 export async function writeMarks(
   dirs: readonly string[],
   marks: MarkSet,
   root: string = ROOT_DIR,
+  config: ParityConfig = parityConfig,
 ): Promise<void> {
-  const existing = new Set((await listRegisterFiles(dirs, root)).map((f) => f.file));
+  const existing = new Set((await listRegisterFiles(dirs, config, root)).map((f) => f.file));
   for (const [rel, max] of marks) {
     if (max <= 0) continue;
-    const dest = path.join(registerDirFor(rel, dirs, root), rel);
+    const dest = path.join(registerDirFor(rel, dirs, config, root), rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, serializeBaseline({ max } satisfies UnreviewedMark));
     existing.delete(dest);

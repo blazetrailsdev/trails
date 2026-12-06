@@ -22,6 +22,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 
 /** The gate key of each package's `param-name-mark.json`. */
 export const MARK_GATE = "param-name";
@@ -177,7 +178,7 @@ export function unmarkedPackages(
 }
 
 export async function loadMarks(gate = MARK_GATE): Promise<ParamNameMarks> {
-  return readPackageMarks(gate);
+  return readPackageMarks(gate, parityConfig);
 }
 
 /** Write the mark down to `current`. Only-shrink by construction: a dimension
@@ -205,7 +206,7 @@ export function tightened(
 }
 
 export async function writeMarks(marks: ParamNameMarks, gate = MARK_GATE): Promise<void> {
-  await writePackageMarks(gate, marks);
+  await writePackageMarks(gate, marks, parityConfig);
 }
 
 /**

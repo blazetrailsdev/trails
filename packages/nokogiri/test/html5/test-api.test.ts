@@ -100,16 +100,15 @@ describe("TestHtml5API", () => {
     expect(html2).toMatch("ฉันไม่พูดภาษาไทย");
   });
 
-  // BLOCKED: nokogiri-html5-parse-tree-construction-errors
-  it.skip("parse noscript as elements in head", () => {
+  it("parse noscript as elements in head", () => {
     const html = "<!DOCTYPE html><head><noscript><img src=!></noscript></head>";
     const doc = HTML5.parse(html, null, null, {
       parseNoscriptContentAsText: false,
       maxErrors: 100,
     });
     const noscript = doc.at("/html/head/noscript")!;
-    expect(doc.errors.length).toEqual(3);
-    expect(noscript.children).toHaveLength(0);
+    expect(doc.errors.length, doc.errors.join("\n")).toEqual(3);
+    expect(noscript.children).toBeEmpty();
     const img = doc.at("/html/body/img");
     expect(img ?? null).not.toBeNull();
   });

@@ -38,6 +38,11 @@ describe("a booted app mounts Warden::Manager through config.middleware.use", ()
     expect(status).toBe(200);
     const chunks: string[] = [];
     for await (const chunk of body as AsyncIterable<string>) chunks.push(chunk);
-    expect(JSON.parse(chunks.join(""))).toEqual({ proxy: true, session: true });
+    expect(JSON.parse(chunks.join(""))).toEqual({
+      proxy: true,
+      session: true,
+      authenticated: false,
+      notAuthenticated: true,
+    });
   });
 });

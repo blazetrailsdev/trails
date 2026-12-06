@@ -16,15 +16,11 @@ export interface WardenNamespace
   Proxy?: typeof import("./proxy.js").Proxy;
   UserNotSet?: typeof import("./proxy.js").UserNotSet;
   NotAuthenticated?: typeof import("./warden.js").NotAuthenticated;
-  Test: {
-    WardenHelpers?: typeof import("./test/warden-helpers.js").WardenHelpers;
-    Helpers?: typeof import("./test/helpers.js").Helpers;
-    Mock?: typeof import("./test/mock.js").Mock;
-  };
+  Test?: typeof import("./test/helpers.js").Test;
   testModeBang?(): boolean;
 }
 
-export const Warden = { name: "Warden", Test: {} } as WardenNamespace;
+export const Warden = { name: "Warden" } as WardenNamespace;
 TopLevel.Warden = Warden;
 
 declare module "@blazetrails/ruby-compat/object" {

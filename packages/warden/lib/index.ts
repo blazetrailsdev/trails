@@ -8,7 +8,7 @@ export { Base as StrategiesBase } from "./strategies/base.js";
 export { SessionSerializer } from "./session-serializer.js";
 export { NotAuthenticated, testModeBang } from "./warden.js";
 export { WardenHelpers } from "./test/warden-helpers.js";
-export { Helpers } from "./test/helpers.js";
+export { Helpers, Test } from "./test/helpers.js";
 export { Mock, Session as MockSession } from "./test/mock.js";
 export { Proxy, UserNotSet } from "./proxy.js";
 export { Errors } from "./errors.js";

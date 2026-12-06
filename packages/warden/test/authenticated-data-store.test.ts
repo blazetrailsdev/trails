@@ -21,14 +21,14 @@ describe("authenticated data store", () => {
   });
 
   it("should store data for the default scope", async () => {
-    const app = (e: Env) => {
+    const app = async (e: Env) => {
       const warden = e["warden"] as Proxy;
-      warden.authenticate("pass");
-      warden.authenticate("pass", { scope: "foo" });
-      expect(warden.isAuthenticated()).toBeTruthy();
-      expect(warden.isAuthenticated("foo")).toBeTruthy();
+      await warden.authenticate("pass");
+      await warden.authenticate("pass", { scope: "foo" });
+      expect(await warden.isAuthenticated()).toBeTruthy();
+      expect(await warden.isAuthenticated("foo")).toBeTruthy();
 
-      warden.session()["key"] = "value";
+      (await warden.session())["key"] = "value";
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -37,8 +37,8 @@ describe("authenticated data store", () => {
   });
 
   it("should store data for the foo user", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session("foo")["key"] = "value";
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "value";
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -46,9 +46,9 @@ describe("authenticated data store", () => {
   });
 
   it("should store the data separately", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session()["key"] = "value";
-      (e["warden"] as Proxy).session("foo")["key"] = "another value";
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session())["key"] = "value";
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "another value";
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -57,10 +57,10 @@ describe("authenticated data store", () => {
   });
 
   it("should clear the foo scoped data when foo logs out", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session()["key"] = "value";
-      (e["warden"] as Proxy).session("foo")["key"] = "another value";
-      (e["warden"] as Proxy).logout("foo");
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session())["key"] = "value";
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "another value";
+      await (e["warden"] as Proxy).logout("foo");
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -69,10 +69,10 @@ describe("authenticated data store", () => {
   });
 
   it("should clear out the default data when :default logs out", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session()["key"] = "value";
-      (e["warden"] as Proxy).session("foo")["key"] = "another value";
-      (e["warden"] as Proxy).logout("default");
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session())["key"] = "value";
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "another value";
+      await (e["warden"] as Proxy).logout("default");
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -81,10 +81,10 @@ describe("authenticated data store", () => {
   });
 
   it("should clear out all data when a general logout is performed", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session()["key"] = "value";
-      (e["warden"] as Proxy).session("foo")["key"] = "another value";
-      (e["warden"] as Proxy).logout();
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session())["key"] = "value";
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "another value";
+      await (e["warden"] as Proxy).logout();
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -95,11 +95,11 @@ describe("authenticated data store", () => {
   it("should logout multiple persons at once", async () => {
     session()["warden.user.bar.key"] = "bar user";
 
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session()["key"] = "value";
-      (e["warden"] as Proxy).session("foo")["key"] = "another value";
-      (e["warden"] as Proxy).session("bar")["key"] = "yet another";
-      (e["warden"] as Proxy).logout("bar", "default");
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session())["key"] = "value";
+      (await (e["warden"] as Proxy).session("foo"))["key"] = "another value";
+      (await (e["warden"] as Proxy).session("bar"))["key"] = "yet another";
+      await (e["warden"] as Proxy).logout("bar", "default");
       return validResponse();
     };
     await setupRack(app).call(env);
@@ -109,8 +109,8 @@ describe("authenticated data store", () => {
   });
 
   it("should not store data for a user who is not logged in", async () => {
-    const app = (e: Env) => {
-      (e["warden"] as Proxy).session("notHere")["key"] = "value";
+    const app = async (e: Env) => {
+      (await (e["warden"] as Proxy).session("notHere"))["key"] = "value";
       return validResponse();
     };
 

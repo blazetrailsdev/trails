@@ -52,8 +52,8 @@ describe("Warden::Manager", () => {
     describe("Failure", () => {
       it("should respond with a 401 response if the strategy fails authentication", async () => {
         const env = envWithParams("/", { foo: "bar" });
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("failz");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("failz");
           kernelThrow("warden", { action: "unauthenticated" });
         };
         const result = (await setupRack(app).call(env)) as unknown[];
@@ -62,8 +62,8 @@ describe("Warden::Manager", () => {
 
       it("should use the failure message given to the failure method", async () => {
         const env = envWithParams("/", {});
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("failz");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("failz");
           kernelThrow("warden");
         };
         const failApp = (_env: Env) => [401, { "Content-Type": "text/plain" }, ["You Fail!"]];
@@ -73,8 +73,8 @@ describe("Warden::Manager", () => {
 
       it("should set the message from the winning strategy in warden.options hash", async () => {
         const env = envWithParams("/", {});
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("failz");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("failz");
           kernelThrow("warden");
         };
         await setupRack(app).call(env);
@@ -82,8 +82,8 @@ describe("Warden::Manager", () => {
       });
 
       it("should render the failure app when there's a failure", async () => {
-        const app = (e: Env) => {
-          if (!(e["warden"] as Proxy).isAuthenticated("failz")) {
+        const app = async (e: Env) => {
+          if (!(await (e["warden"] as Proxy).isAuthenticated("failz"))) {
             kernelThrow("warden", { action: "unauthenticated" });
           }
         };
@@ -96,8 +96,8 @@ describe("Warden::Manager", () => {
 
       it("should call failure app if warden is thrown even after successful authentication", async () => {
         const env = envWithParams("/", {});
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("pass");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("pass");
           kernelThrow("warden");
         };
         const failApp = (_env: Env) => [401, { "Content-Type": "text/plain" }, ["You Fail!"]];
@@ -108,8 +108,8 @@ describe("Warden::Manager", () => {
 
       it("should set the attempted url in warden.options hash", async () => {
         const env = envWithParams("/access/path", {});
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("pass");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("pass");
           kernelThrow("warden");
         };
         const result = (await setupRack(app).call(env)) as unknown[];
@@ -119,8 +119,8 @@ describe("Warden::Manager", () => {
 
       it("should set action in warden.options if overridden", async () => {
         const env = envWithParams("/access/path", {});
-        const app = (_env: Env) => {
-          (_env["warden"] as Proxy).authenticate("pass");
+        const app = async (_env: Env) => {
+          await (_env["warden"] as Proxy).authenticate("pass");
           kernelThrow("warden", { action: "differentAction" });
         };
         const result = (await setupRack(app).call(env)) as unknown[];
@@ -185,8 +185,8 @@ describe("Warden::Manager", () => {
 
     beforeEach(() => {
       Strategies.clearBang();
-      app = setupRack(null, {}, (env: Env) => {
-        (env["warden"] as Proxy).authenticateBang("foobar");
+      app = setupRack(null, {}, async (env: Env) => {
+        await (env["warden"] as Proxy).authenticateBang("foobar");
         return [200, { "Content-Type": "text/plain" }, ["Foo Is A Winna"]];
       });
     });

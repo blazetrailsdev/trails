@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
@@ -197,16 +198,16 @@ describe("loadMarks / writeMarks across package register directories", () => {
   it("keys each mark by its shard path, whichever directory holds it", async () => {
     const dispatch = path.join("actiondispatch", "http", "param-builder.json");
     const model = path.join("activerecord", "model.json");
-    await writeMarks(dirs, marks({ [dispatch]: 2, [model]: 1 }), root);
+    await writeMarks(dirs, marks({ [dispatch]: 2, [model]: 1 }), root, parityConfig);
     await fs.access(path.join(dirs[0], dispatch));
     await fs.access(path.join(dirs[1], model));
-    expect([...(await loadMarks(dirs, root))]).toEqual([
+    expect([...(await loadMarks(dirs, root, parityConfig))]).toEqual([
       [dispatch, 2],
       [model, 1],
     ]);
-    await writeMarks(dirs, marks({ [model]: 1 }), root);
+    await writeMarks(dirs, marks({ [model]: 1 }), root, parityConfig);
     expect(await fs.readdir(dirs[0])).toEqual([]);
-    expect([...(await loadMarks(dirs, root))]).toEqual([[model, 1]]);
+    expect([...(await loadMarks(dirs, root, parityConfig))]).toEqual([[model, 1]]);
   });
 });
 

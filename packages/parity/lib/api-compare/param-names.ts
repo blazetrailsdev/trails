@@ -15,7 +15,11 @@
 // finding, not a naming one.
 
 import type { ParamInfo } from "@blazetrails/parity/types";
-import { snakeToCamel } from "@blazetrails/parity/conventions";
+import {
+  snakeToCamel,
+  type Conventions,
+  TRAILS_CONVENTIONS,
+} from "@blazetrails/parity/conventions";
 import { isReceiverParam, stripThis } from "./arity.js";
 
 /** Trailing-param names denoting a ported Ruby block — the same convention
@@ -92,9 +96,14 @@ function isIdentifier(name: string): boolean {
 }
 
 /** Is this position's difference one of the recognised legitimate ones? */
-function isLegitimateDifference(ruby: ParamInfo, ts: ParamInfo): boolean {
+function isLegitimateDifference(ruby: ParamInfo, ts: ParamInfo, conventions: Conventions): boolean {
   if (!isIdentifier(ruby.name) || !isIdentifier(bareIdentifier(ts.name))) return true;
-  if (isReservedWordWorkaround(bareIdentifier(snakeToCamel(ruby.name)), bareIdentifier(ts.name))) {
+  if (
+    isReservedWordWorkaround(
+      bareIdentifier(snakeToCamel(ruby.name, conventions)),
+      bareIdentifier(ts.name),
+    )
+  ) {
     return true;
   }
   const isGroup = ruby.kind === "rest" || ruby.kind === "keyword" || ruby.kind === "keyword_rest";
@@ -194,8 +203,12 @@ function tsForms(ts: ParamInfo[]): TsForm[] {
  * when no candidate form aligns with the Ruby list — length disagreement is
  * arity's finding, and reporting it twice would double-charge one divergence.
  */
-export function compareParamNames(ruby: ParamInfo[], ts: ParamInfo[]): ParamNameMismatch[] {
-  return compareParamNamesAligned(ruby, ts).rows;
+export function compareParamNames(
+  ruby: ParamInfo[],
+  ts: ParamInfo[],
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): ParamNameMismatch[] {
+  return compareParamNamesAligned(ruby, ts, conventions).rows;
 }
 
 /**
@@ -217,7 +230,11 @@ export function compareParamNames(ruby: ParamInfo[], ts: ParamInfo[]): ParamName
  * no form. The trailing-`&block` strip drops a TAIL and shifts nothing, so it
  * reports like any other form.
  */
-function compareParamNamesAligned(ruby: ParamInfo[], ts: ParamInfo[]): ParamNameVerdict {
+function compareParamNamesAligned(
+  ruby: ParamInfo[],
+  ts: ParamInfo[],
+  conventions: Conventions,
+): ParamNameVerdict {
   let best: ParamNameMismatch[] | null = null;
   let alignedWithReceiver = false;
   // Several forms can align — `with_node(node)` against `withNode(node, block)`
@@ -233,10 +250,10 @@ function compareParamNamesAligned(ruby: ParamInfo[], ts: ParamInfo[]): ParamName
       for (let position = 0; position < rubyList.length; position++) {
         const rubyParam = rubyList[position];
         const tsParam = form.params[position];
-        const expected = bareIdentifier(snakeToCamel(rubyParam.name));
+        const expected = bareIdentifier(snakeToCamel(rubyParam.name, conventions));
         const actual = bareIdentifier(tsParam.name);
         if (expected === actual) continue;
-        if (isLegitimateDifference(rubyParam, tsParam)) continue;
+        if (isLegitimateDifference(rubyParam, tsParam, conventions)) continue;
         mismatches.push({ position, ruby: expected, ts: actual });
       }
       if (mismatches.length === 0) return { aligned: true, rows: [] };
@@ -265,6 +282,7 @@ export interface ParamNameVerdict {
 export function matchParamNamesAgainst(
   ruby: ParamInfo[],
   candidates: ParamInfo[][],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): ParamNameVerdict {
   let best: ParamNameMismatch[] | null = null;
   for (const c of candidates) {
@@ -272,7 +290,7 @@ export function matchParamNamesAgainst(
     // method's signature at all (a 0-arg re-export binding sharing the name, or
     // another method's constructor reached by dropping its receiver); letting it
     // count as clean would clear a real rename on the implementation beside it.
-    const verdict = compareParamNamesAligned(ruby, c);
+    const verdict = compareParamNamesAligned(ruby, c, conventions);
     if (!verdict.aligned) continue;
     if (verdict.rows.length === 0) return { aligned: true, rows: [] };
     if (best === null || verdict.rows.length < best.length) best = verdict.rows;

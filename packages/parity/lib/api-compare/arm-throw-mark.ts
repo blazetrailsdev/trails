@@ -38,6 +38,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 
 /** The gate key of each package's `arm-throw-mark.json`. */
 export const MARK_GATE = "arm-throw";
@@ -168,7 +169,7 @@ export function unmarkedPackages(marks: ArmThrowMarks): string[] {
 }
 
 export async function loadMarks(): Promise<ArmThrowMarks> {
-  return readPackageMarks(MARK_GATE);
+  return readPackageMarks(MARK_GATE, parityConfig);
 }
 
 /** Write the mark down to `current`. Only-shrink by construction: a dimension
@@ -191,5 +192,5 @@ export function tightened(marks: ArmThrowMarks, current: ArmThrowMarks): ArmThro
 }
 
 export async function writeMarks(marks: ArmThrowMarks): Promise<void> {
-  await writePackageMarks(MARK_GATE, marks);
+  await writePackageMarks(MARK_GATE, marks, parityConfig);
 }

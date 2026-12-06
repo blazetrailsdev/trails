@@ -1402,7 +1402,7 @@ export default defineConfig(
   //    skips; no-swallowed-rejection (RFC 0234 § 1); and
   //    constructor-creates-no-promise (RFC 0234 § 2). All four, and
   //    no-misused-promises above, are `warn`: `pnpm parity:promises` holds each package to its
-  //    only-shrink mark in `packages/parity/lib/promise-count-mark.json`, so a new
+  //    only-shrink mark in its `parity/promise-count-mark.json`, so a new
   //    finding reds CI there.
   {
     files: ["packages/**/*.ts", "scripts/**/*.ts"],

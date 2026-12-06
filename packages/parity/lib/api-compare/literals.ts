@@ -5,7 +5,11 @@
 // is uncomparable.
 
 import type { LiteralValue, ParamInfo } from "@blazetrails/parity/types";
-import { TOKEN_RENAMES, snakeToCamel } from "@blazetrails/parity/conventions";
+import {
+  snakeToCamel,
+  type Conventions,
+  TRAILS_CONVENTIONS,
+} from "@blazetrails/parity/conventions";
 
 // ESC is one of the characters being canonicalized, so it belongs in the class.
 // eslint-disable-next-line no-control-regex
@@ -97,7 +101,10 @@ export function decodeRubyString(source: string, opener?: string): string {
 }
 
 /** Canonical comparison key, or null when uncomparable (`expr`); int/float parse numerically. */
-export function normalizeLiteral(lit: LiteralValue): string | null {
+export function normalizeLiteral(
+  lit: LiteralValue,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): string | null {
   switch (lit.kind) {
     case "int":
     case "float":
@@ -105,11 +112,15 @@ export function normalizeLiteral(lit: LiteralValue): string | null {
       // the identical value, so distinguishing them only manufactures noise.
       return `num:${Number(String(lit.value).replace(/_/g, ""))}`;
     case "string":
-    case "symbol":
-      return `str:${canonString(String(lit.value ?? ""))
-        .replace(/(?<![A-Za-z])(?:rails|Rails|RAILS)(?![A-Za-z])/g, (tok) => TOKEN_RENAMES[tok])
+    case "symbol": {
+      const renames = conventions.tables.tokenRenames;
+      const text = canonString(String(lit.value ?? ""));
+      if (!Object.hasOwn(renames, "rails")) return `str:${text}`;
+      return `str:${text
+        .replace(/(?<![A-Za-z])(?:rails|Rails|RAILS)(?![A-Za-z])/g, (tok) => renames[tok] ?? tok)
         .replace(/\.railsrc\b/g, ".trailsrc")
         .replace("Ruby on Trails", "Trails")}`;
+    }
     case "bool":
       return `bool:${lit.value}`;
     case "nil":
@@ -141,13 +152,15 @@ export function compareLiteral(
   ruby: LiteralValue,
   ts: LiteralValue,
   symbolDiscriminated = false,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): LiteralVerdict {
   const r = normalizeLiteral(
     ruby.kind === "string"
       ? { kind: "string", value: decodeRubyString(String(ruby.value ?? ""), ruby.opener) }
       : ruby,
+    conventions,
   );
-  const t = normalizeLiteral(ts);
+  const t = normalizeLiteral(ts, conventions);
   if (r === null || t === null) return "skip";
   if ((r === "nil") !== (t === "nil")) return "skip";
   if (ruby.kind === "symbol") {
@@ -188,6 +201,7 @@ export interface LiteralDefaultResult {
 export function compareDefaults(
   rubyParams: ParamInfo[],
   tsCandidates: ParamInfo[][],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): LiteralDefaultResult {
   const tsByName = new Map<string, LiteralValue>();
   for (const cand of tsCandidates) {
@@ -199,9 +213,9 @@ export function compareDefaults(
   const result: LiteralDefaultResult = { compared: 0, skipped: 0, mismatches: [] };
   for (const rp of rubyParams) {
     if (!rp.literal) continue;
-    const tl = tsByName.get(snakeToCamel(rp.name)) ?? tsByName.get(rp.name);
+    const tl = tsByName.get(snakeToCamel(rp.name, conventions)) ?? tsByName.get(rp.name);
     if (!tl) continue;
-    const verdict = compareLiteral(rp.literal, tl, rp.symbolDiscriminated);
+    const verdict = compareLiteral(rp.literal, tl, rp.symbolDiscriminated, conventions);
     if (verdict === "skip") {
       result.skipped++;
       continue;
@@ -256,6 +270,10 @@ export function normalizeConstantSpelling(name: string): string | null {
 
 /** Match a Ruby constant name to a TS one — SCREAMING_SNAKE passes through; also
  *  accept the camelized form for a lowercase Ruby constant ported as camelCase. */
-export function constantNameMatches(rubyName: string, tsName: string): boolean {
-  return rubyName === tsName || snakeToCamel(rubyName.toLowerCase()) === tsName;
+export function constantNameMatches(
+  rubyName: string,
+  tsName: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): boolean {
+  return rubyName === tsName || snakeToCamel(rubyName.toLowerCase(), conventions) === tsName;
 }

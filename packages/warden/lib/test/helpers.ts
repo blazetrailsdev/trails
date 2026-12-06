@@ -6,15 +6,15 @@ type Options = Record<string, unknown>;
 
 export const Helpers = {
   loginAs(user: unknown, opts: Options = {}): void {
-    Warden.onNextRequest!((proxy: Proxy) => {
+    Warden.onNextRequest!(async (proxy: Proxy) => {
       if (opts.event == null || opts.event === false) opts.event = "authentication";
-      proxy.setUser(user, opts);
+      await proxy.setUser(user, opts);
     });
   },
 
   logout(...scopes: string[]): void {
-    Warden.onNextRequest!((proxy: Proxy) => {
-      proxy.logout(...scopes);
+    Warden.onNextRequest!(async (proxy: Proxy) => {
+      await proxy.logout(...scopes);
     });
   },
 };
@@ -24,7 +24,16 @@ Object.defineProperty(Helpers, included, {
     Warden.testModeBang!();
   },
 });
-Warden.Test.Helpers = Helpers;
+
+export const Test: {
+  WardenHelpers?: typeof import("./warden-helpers.js").WardenHelpers;
+  Helpers?: typeof Helpers;
+  Mock?: typeof import("./mock.js").Mock;
+} = { Helpers };
+Warden.Test = Test;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => Helpers, null, "Warden::Test::Helpers"]]);
+defineConstants([
+  [() => Test, null, "Warden::Test"],
+  [() => Helpers, null, "Warden::Test::Helpers"],
+]);

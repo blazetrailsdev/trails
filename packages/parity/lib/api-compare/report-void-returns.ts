@@ -41,6 +41,7 @@
  * Run `pnpm parity:api --calls` first so output/call-skeletons.json is fresh.
  */
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 import * as path from "path";
 import { execFile } from "child_process";
 import { readFile } from "fs/promises";
@@ -197,7 +198,7 @@ async function gate(
   scope: string | null,
 ): Promise<number> {
   const current = blockReturnCounts(rows, scope === null ? packages : [scope]);
-  const committed = await readPackageMarks<number>(RETURNS_BLOCK_MARK_GATE);
+  const committed = await readPackageMarks<number>(RETURNS_BLOCK_MARK_GATE, parityConfig);
   const marks = scopedMarks(committed, scope);
   const grew = exceedances(marks, current);
   const stale = staleMarks(marks, current);
@@ -206,7 +207,12 @@ async function gate(
       console.error("returns-block gate: refusing to tighten while the mark is EXCEEDED.");
       return 1;
     }
-    await writePackageMarks(RETURNS_BLOCK_MARK_GATE, tightened(marks, current), Object.keys(marks));
+    await writePackageMarks(
+      RETURNS_BLOCK_MARK_GATE,
+      tightened(marks, current),
+      parityConfig,
+      Object.keys(marks),
+    );
     console.log(`returns-block gate: narrowed ${stale.length} package(s).`);
     return 0;
   }

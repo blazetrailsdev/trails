@@ -103,7 +103,7 @@ export async function loadBaseline(
   dirs: readonly string[] = BASELINE_DIRS,
 ): Promise<ExcludeEntry[]> {
   const merged: ExcludeEntry[] = [];
-  for (const f of (await listRegisterFiles(dirs)).map((f) => f.file)) {
+  for (const f of (await listRegisterFiles(dirs, parityConfig)).map((f) => f.file)) {
     merged.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as ExcludeEntry[]));
   }
   return enrolled(rowsOfKind(merged, "rubyCompat"));

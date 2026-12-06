@@ -55,14 +55,14 @@ describe("Warden::Manager", () => {
     expect(isSerializerRespondTo("admin_serialize")).toBe(true);
   });
 
-  it("should execute serialize if no {scope}_serialize is present", () => {
+  it("should execute serialize if no {scope}_serialize is present", async () => {
     let serializedObject: unknown = null;
     initializeWithScope(null, (user) => {
       serializedObject = user;
       return user;
     });
     const serializer = new SessionSerializer(env);
-    serializer.store("user", "admin");
+    await serializer.store("user", "admin");
     expect(serializedObject).toEqual("user");
   });
 
@@ -70,7 +70,7 @@ describe("Warden::Manager", () => {
     expect(isSerializerRespondTo("admin_serialize")).toBe(false);
   });
 
-  it("should execute {scope}_serialize when calling store with a scope", () => {
+  it("should execute {scope}_serialize when calling store with a scope", async () => {
     let serializedObject: unknown = null;
     initializeWithScope("admin", (user) => {
       serializedObject = user;
@@ -78,11 +78,11 @@ describe("Warden::Manager", () => {
     });
 
     const serializer = new SessionSerializer(env);
-    serializer.store("user", "admin");
+    await serializer.store("user", "admin");
     expect(serializedObject).toEqual("user");
   });
 
-  it("should execute {scope}_deserialize when calling store with a scope", () => {
+  it("should execute {scope}_deserialize when calling store with a scope", async () => {
     let serializedObject: unknown = null;
 
     new Builder(null, {}, () => {
@@ -94,12 +94,12 @@ describe("Warden::Manager", () => {
 
     const serializer = new SessionSerializer(env);
     (env["rack.session"] as Record<string, unknown>)[serializer.keyFor("admin")] = "test";
-    serializer.fetch("admin");
+    await serializer.fetch("admin");
 
     expect(serializedObject).toEqual("test");
   });
 
-  it("should execute deserialize if {scope}_deserialize is not present", () => {
+  it("should execute deserialize if {scope}_deserialize is not present", async () => {
     let serializedObject: unknown = null;
 
     new Builder(null, {}, () => {
@@ -111,7 +111,7 @@ describe("Warden::Manager", () => {
 
     const serializer = new SessionSerializer(env);
     (env["rack.session"] as Record<string, unknown>)[serializer.keyFor("admin")] = "test";
-    serializer.fetch("admin");
+    await serializer.fetch("admin");
 
     expect(serializedObject).toEqual("test");
   });

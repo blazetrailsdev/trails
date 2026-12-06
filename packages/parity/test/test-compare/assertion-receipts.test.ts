@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import {
   ASSERTION_RECEIPTS,
@@ -63,10 +63,14 @@ describe("applyAssertionReceipts", () => {
     }
   });
 
-  it("merges one record per package file", () => {
-    const dir = new URL("../../lib/test-compare/assertion-receipts/", import.meta.url);
-    const packages = readdirSync(dir).map((file) => file.replace(/\.ts$/, ""));
-    expect(Object.keys(ASSERTION_RECEIPTS_BY_PACKAGE).sort()).toEqual(packages.sort());
+  it("merges every record a package's parity/assertion-receipts.ts exports", () => {
+    const packagesDir = new URL("../../../", import.meta.url);
+    const records = readdirSync(packagesDir).flatMap((pkg) => {
+      const file = new URL(`${pkg}/parity/assertion-receipts.ts`, packagesDir);
+      if (!existsSync(file)) return [];
+      return [...readFileSync(file, "utf8").matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
+    });
+    expect(Object.values(ASSERTION_RECEIPTS_BY_PACKAGE).length).toEqual(records.length);
   });
 
   it("keeps each package file's keys sorted", () => {
