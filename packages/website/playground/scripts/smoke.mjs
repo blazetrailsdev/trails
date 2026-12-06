@@ -74,8 +74,15 @@ const bounded = async (promise, what, ms = 30_000) => {
   }
 };
 const page = await context.newPage();
-const evaluate = page.evaluate.bind(page);
-page.evaluate = (...args) => bounded(evaluate(...args), "page.evaluate");
+for (const [prototype, what] of [
+  [Object.getPrototypeOf(page), "page.evaluate"],
+  [Object.getPrototypeOf(page.locator("body")), "locator.evaluate"],
+]) {
+  const { evaluate } = prototype;
+  prototype.evaluate = function (...args) {
+    return bounded(evaluate.apply(this, args), what);
+  };
+}
 const consoleMessages = [];
 page.on("console", (m) =>
   consoleMessages.push(`[${m.type()}] ${m.location().url || "?"}: ${m.text()}`),
