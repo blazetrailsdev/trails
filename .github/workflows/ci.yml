@@ -147,7 +147,7 @@ jobs:
           # never ran — #6980 closed a story cited in
           # connection-adapters/column.ts, and the red surfaced a push later
           # on main against an unrelated diff (#6989).
-          UNIT_TESTS_PKGS_RE='^(packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
+          UNIT_TESTS_PKGS_RE='^(packages/|examples/[^/]+/packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
           WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
           # Files that make a scoped ESLint run unsound, so the whole tree is
           # linted instead. Three classes, all "the changed file is an INPUT to
@@ -958,6 +958,37 @@ jobs:
           echo "::endgroup::"
           exit $status
 
+  campfire-tests:
+    name: Campfire Tests
+    needs: changes
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: gate
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] ||
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/campfire)/'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/setup-pnpm
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/cache-build
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm build
+      - if: steps.gate.outputs.run == 'true'
+        working-directory: examples/campfire
+        env:
+          CI: "1"
+        run: pnpm test
+
   virtualized-dx-type-tests:
     name: Virtualized DX Type Tests
     needs: changes
@@ -1112,13 +1143,16 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
-          packages/jwt
           packages/web-push
+          packages/jwt
+          examples/campfire/packages/surfguard
           packages/addressable
+          examples/campfire/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          examples/campfire/packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1424,13 +1458,16 @@ jobs:
           packages/actionmailer
           packages/libxml-ruby
           packages/marcel
-          packages/jwt
           packages/web-push
+          packages/jwt
+          examples/campfire/packages/surfguard
           packages/addressable
+          examples/campfire/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          examples/campfire/packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -3170,6 +3207,7 @@ jobs:
       - promise-counts
       - preflight
       - examples-typecheck
+      - campfire-tests
       - leaf-tests
       - virtualized-dx-type-tests
       - trails-tsc-tests

@@ -1,0 +1,26 @@
+<%= await turboFrameTag(domId(this.message, "new_boost"), async () => { %>
+  <div class="boost flex-inline postion--relative max-width fill-white" style="--column-gap: var(--inline-space-half)">
+    <%= await formWith({ model: [this.message, new Boost()], class: "boost__form flex align-center gap expanded",
+          data: { controller: "form scroll-into-view", turboFrame: domId(this.message, "boosting"), action: "keydown.esc->form#cancel" } }, async (form) => { %>
+      <label class="boost__form-label flex gap" style="--column-gap: 0.7ch;" role="button" tabindex="0" aria-label="Add a boost">
+        <figure class="avatar boost__avatar flex-item-no-shrink">
+          <%= avatarTag(Current.user!) %>
+          <span class="for-screen-reader"><%= Current.user!.name %></span>
+        </figure>
+
+        <%= form.textField("content", { id: null, autofocus: true, autocomplete: "off", autocorrect: "off", maxlength: 16,
+              required: true, pattern: /\S+.*/, data: { boostFormTarget: "input" }, class: "input input--boost txt-small" }) %>
+      </label>
+
+      <%= await form.button({ class: "btn btn--reversed", type: "submit" }, () => { %>
+        <%= imageTag("check.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Submit</span>
+      <% }) %>
+
+      <%= linkTo(messageBoostsPath(this.message), { data: { turboFrame: domId(this.message, "boosts"), formTarget: "cancel" }, class: "btn btn--negative" }, null, () => { %>
+        <%= imageTag("minus.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Cancel</span>
+      <% }) %>
+    <% }) %>
+  </div>
+<% }) %>
