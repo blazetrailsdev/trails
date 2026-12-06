@@ -112,7 +112,7 @@ export class HTTP extends Protocol {
   /** @noRailsEquivalent PERMANENT */
   readonly address: string;
   /** @noRailsEquivalent PERMANENT */
-  readonly port: number;
+  readonly port: number | bigint;
   /** @noRailsEquivalent PERMANENT */
   openTimeout: number | null = 60;
   /** @noRailsEquivalent PERMANENT */
@@ -169,7 +169,7 @@ export class HTTP extends Protocol {
   private _proxyFromEnv = false;
   private _proxyUri: URIGeneric | false | null = null;
   private _proxyAddress: string | null = null;
-  private _proxyPort: number | null = null;
+  private _proxyPort: number | bigint | null = null;
   private _proxyUser: string | null = null;
   private _proxyPass: string | null = null;
   private _useSsl = false;
@@ -277,7 +277,7 @@ export class HTTP extends Protocol {
    */
   constructor(
     address: string,
-    port: number | null = null,
+    port: number | bigint | null = null,
     pAddr: string | null = ":ENV",
     pPort: number | null = null,
     pUser: string | null = null,
@@ -410,7 +410,7 @@ export class HTTP extends Protocol {
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http.rb:1817-1823`. */
-  async proxyPort(): Promise<number | null> {
+  async proxyPort(): Promise<number | bigint | null> {
     if (this._proxyFromEnv) {
       return (await this.proxyUri())?.port ?? null;
     } else {
@@ -522,7 +522,7 @@ export class HTTP extends Protocol {
     }
 
     let connAddr: string;
-    let connPort: number;
+    let connPort: number | bigint;
     if (await this.isProxy()) {
       connAddr = (await this.proxyAddress())!;
       connPort = (await this.proxyPort())!;
