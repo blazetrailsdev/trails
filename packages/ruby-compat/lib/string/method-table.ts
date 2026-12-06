@@ -5,7 +5,7 @@ import { IndexError } from "../index-error.js";
 import { format } from "../kernel-format.js";
 import { NilClass } from "../nil-class.js";
 import { NoMethodError } from "../no-method-error.js";
-import { rbCString, rbObjClassname, rtest } from "../object.js";
+import { rbCString, rbObjClassname, rtest, TopLevel } from "../object.js";
 import { Range } from "../range.js";
 import { rbEqual, rbEql } from "../rb-equal.js";
 import { EncodingError } from "../encoding-error.js";
@@ -232,9 +232,10 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
     isValidEncoding: rbDefineMethod(0, (self) => !LONE_SURROGATE.test(self.string)),
     // eslint-disable-next-line no-control-regex -- `rb_str_is_ascii_only_p` (string.c:11019)
     isAsciiOnly: rbDefineMethod(0, (self) => /^[\x00-\x7f]*$/.test(self.string)),
-    unicodeNormalize: (self, ...args) => unicodeNormalize(self.string, args),
-    unicodeNormalizeBang: (self, ...args) => (self.string = unicodeNormalize(self.string, args)),
-    isUnicodeNormalized: (self, ...args) => unicodeNormalize(self.string, args) === self.string,
+    unicodeNormalize: (self, ...args) => rbStrUnicodeNormalize(args, self.string),
+    unicodeNormalizeBang: (self, ...args) =>
+      (self.string = rbStrUnicodeNormalize(args, self.string)),
+    isUnicodeNormalized: (self, ...args) => rbStrUnicodeNormalizedP(args, self.string),
   } satisfies Record<string, Method>,
 );
 
@@ -690,26 +691,27 @@ function strScrub(str: string, argv: unknown[]): string {
   return scrub(str, repl, block ? (bad) => stringValue(block(bad)) : undefined);
 }
 
-const NORMALIZATION_FORMS: Record<string, "NFC" | "NFD" | "NFKC" | "NFKD"> = {
-  ":nfc": "NFC",
-  ":nfd": "NFD",
-  ":nfkc": "NFKC",
-  ":nfkd": "NFKD",
-};
+let UnicodeNormalizeRequired = false;
 
-/**
- * `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`, raising from
- * `vendor/ruby/v3.3.11/lib/unicode_normalize/normalize.rb:140`).
- */
-function unicodeNormalize(str: string, argv: unknown[]): string {
-  checkArity(argv.length, 0, 1);
-  const form = argv.length ? argv[0] : ":nfc";
-  const js = NORMALIZATION_FORMS[form as string];
-  if (!js) {
-    const name = typeof form === "string" && form.startsWith(":") ? form.slice(1) : String(form);
-    throw new ArgumentError(`Invalid normalization form ${name}.`);
+/** `unicode_normalize_common` (`vendor/ruby/v3.3.11/string.c:11384`). */
+function unicodeNormalizeCommon(argv: unknown[], str: string, id: "normalize" | "isNormalized") {
+  const UnicodeNormalize = TopLevel.UnicodeNormalize!;
+  if (!UnicodeNormalizeRequired) {
+    UnicodeNormalize.rbRequire();
+    UnicodeNormalizeRequired = true;
   }
-  return str.normalize(js);
+  checkArity(argv.length, 0, 1);
+  return argv.length ? UnicodeNormalize[id](str, argv[0]) : UnicodeNormalize[id](str);
+}
+
+/** `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`). */
+function rbStrUnicodeNormalize(argv: unknown[], str: string): string {
+  return unicodeNormalizeCommon(argv, str, "normalize") as string;
+}
+
+/** `String#unicode_normalized?` (`vendor/ruby/v3.3.11/string.c:11477`). */
+function rbStrUnicodeNormalizedP(argv: unknown[], str: string): boolean {
+  return unicodeNormalizeCommon(argv, str, "isNormalized") as boolean;
 }
 
 /** `str_substr` (`vendor/ruby/v3.3.11/string.c:2994`) over `rb_str_subpos`. */

@@ -240,6 +240,7 @@ export interface TopLevelConstants {
   Object?: ObjectConstructor;
   Psych?: typeof import("./psych.js").Psych;
   URI?: typeof import("./uri/common.js").URI;
+  UnicodeNormalize?: typeof import("./unicode-normalize/normalize.js").UnicodeNormalize;
   TSREPL?: typeof import("./repl-adapter.js").TSREPL;
   ArgumentError?: typeof import("./argument-error.js").ArgumentError;
   RuntimeError?: typeof import("./runtime-error.js").RuntimeError;

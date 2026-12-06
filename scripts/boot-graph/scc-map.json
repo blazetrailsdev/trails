@@ -2417,6 +2417,10 @@
       "module": "undefined-conversion-error.js",
       "scc": null
     },
+    "UnicodeNormalize": {
+      "module": "unicode-normalize/normalize.js",
+      "scc": null
+    },
     "union": {
       "module": "array.js",
       "scc": 0
