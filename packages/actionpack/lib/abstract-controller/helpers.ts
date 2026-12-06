@@ -15,6 +15,7 @@ import {
   include,
   isModuleIncluded,
   Module,
+  rbCModule,
   constDefined,
   constSet,
   rbObjIsKindOf,
@@ -65,7 +66,7 @@ export function modulesForHelpers(
   modulesOrHelperPrefixes: HelperArgument[],
 ): HelperMethodsModule[] {
   return (modulesOrHelperPrefixes as unknown[]).flat(Infinity).map((moduleOrHelperPrefix) => {
-    if (rbObjIsKindOf(moduleOrHelperPrefix, Module) || isPlainHash(moduleOrHelperPrefix)) {
+    if (rbObjIsKindOf(moduleOrHelperPrefix, rbCModule) || isPlainHash(moduleOrHelperPrefix)) {
       return moduleOrHelperPrefix as HelperMethodsModule;
     } else if (typeof moduleOrHelperPrefix === "string") {
       let helperPrefix = isSymbol(moduleOrHelperPrefix)
@@ -159,7 +160,7 @@ export function helper(
 ): void {
   const last = args.at(-1);
   const block =
-    typeof last === "function" && !rbObjIsKindOf(last, Module)
+    typeof last === "function" && !rbObjIsKindOf(last, rbCModule)
       ? (args.pop() as (mod: Record<string, unknown>) => void)
       : null;
   for (const mod of this.modulesForHelpers(args)) {

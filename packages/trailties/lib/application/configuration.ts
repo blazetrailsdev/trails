@@ -452,7 +452,7 @@ export class Configuration extends EngineConfiguration {
     this._loadedConfigVersion = targetVersion;
   }
 
-  autoloadLib({ ignore }: { ignore: string | string[] }): void {
+  autoloadLib({ ignore }: { ignore: string | string[] | null }): void {
     const lib = this.root!.join("lib");
 
     this.autoloadPaths.push(lib.toString());
@@ -462,7 +462,7 @@ export class Configuration extends EngineConfiguration {
     Trails.autoloaders.main.ignore(ignoredAbspaths);
   }
 
-  autoloadLibOnce({ ignore }: { ignore: string | string[] }): void {
+  autoloadLibOnce({ ignore }: { ignore: string | string[] | null }): void {
     const lib = this.root!.join("lib");
 
     this.autoloadOncePaths.push(lib.toString());
