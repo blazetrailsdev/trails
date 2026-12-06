@@ -41,15 +41,10 @@ describe("UserAgent: Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gec
   });
 
   it("should have a higher version number than IE10", () => {
-    expect(
-      useragent
-        .version()
-        .greaterThan(
-          UserAgent.parse(
-            "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)",
-          ).version(),
-        ),
-    ).toBe(true);
+    expect(useragent.version()).toBeComparedTo(
+      ">",
+      UserAgent.parse("Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)").version(),
+    );
   });
 });
 
@@ -107,15 +102,10 @@ describe("UserAgent: Mozilla/5.0 (IE 11.0; Windows NT 6.3; Trident/7.0; .NET4.0E
   });
 
   it("should have a higher version number than IE10", () => {
-    expect(
-      useragent
-        .version()
-        .greaterThan(
-          UserAgent.parse(
-            "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)",
-          ).version(),
-        ),
-    ).toBe(true);
+    expect(useragent.version()).toBeComparedTo(
+      ">",
+      UserAgent.parse("Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)").version(),
+    );
   });
 });
 
@@ -137,15 +127,10 @@ describe("UserAgent: Mozilla/5.0 (Windows NT 6.3; Trident/7.0; rv:11.0) like Gec
   });
 
   it("should have a higher version number than IE10", () => {
-    expect(
-      useragent
-        .version()
-        .greaterThan(
-          UserAgent.parse(
-            "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)",
-          ).version(),
-        ),
-    ).toBe(true);
+    expect(useragent.version()).toBeComparedTo(
+      ">",
+      UserAgent.parse("Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)").version(),
+    );
   });
 });
 
@@ -167,15 +152,10 @@ describe("UserAgent: 'Mozilla/5.0 (Windows NT 6.3; WOW64; Trident/7.0; rv:11.0) 
   });
 
   it("should have a higher version number than IE10", () => {
-    expect(
-      useragent
-        .version()
-        .greaterThan(
-          UserAgent.parse(
-            "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)",
-          ).version(),
-        ),
-    ).toBe(true);
+    expect(useragent.version()).toBeComparedTo(
+      ">",
+      UserAgent.parse("Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Trident/6.0)").version(),
+    );
   });
 });
 
@@ -197,7 +177,7 @@ describe("UserAgent: Mozilla/5.0 (Windows NT 6.1; Trident/8.0; rv:11.0) like Gec
   });
 
   it("not to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).not.toBe(true);
+    expect(useragent.isCompatibilityView()).toBeFalsy();
   });
 });
 
@@ -219,15 +199,12 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Triden
   });
 
   it("should have a higher version number than IE9", () => {
-    expect(
-      useragent
-        .version()
-        .greaterThan(
-          UserAgent.parse(
-            "Mozilla/4.0 (compatible; MSIE 9.0; Windows NT 6.2; ARM; Trident/6.0; Touch; .NET4.0E; .NET4.0C; Tablet PC 2.0)",
-          ).version(),
-        ),
-    ).toBe(true);
+    expect(useragent.version()).toBeComparedTo(
+      ">",
+      UserAgent.parse(
+        "Mozilla/4.0 (compatible; MSIE 9.0; Windows NT 6.2; ARM; Trident/6.0; Touch; .NET4.0E; .NET4.0C; Tablet PC 2.0)",
+      ).version(),
+    );
   });
 
   it("not to be mobile", () => {
@@ -278,7 +255,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; ARM; T
   });
 
   it("not to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).not.toBe(true);
+    expect(useragent.isCompatibilityView()).toBeFalsy();
   });
   it("not to be mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
@@ -325,7 +302,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident
   });
 
   it("not to be compatibility view", () => {
-    expect(useragent.isCompatibilityView()).not.toBe(true);
+    expect(useragent.isCompatibilityView()).toBeFalsy();
   });
   it("not to be mobile", () => {
     expect(useragent.isMobile()).not.toBe(true);
@@ -399,47 +376,45 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; SV1)'",
   });
 
   it("should be > 'Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)'", () => {
-    expect(
-      useragent.greaterThan(UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)")),
-    ).toBe(true);
+    expect(useragent).toBeComparedTo(
+      ">",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
+    );
   });
 
   it("should not be < 'Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)'", () => {
-    expect(
-      useragent.lessThan(UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)")),
-    ).not.toBe(true);
+    expect(useragent).not.toBeComparedTo(
+      "<",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
+    );
   });
 
   it("should be >= 'Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)'", () => {
-    expect(
-      useragent.greaterThanOrEqual(
-        UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
-      ),
-    ).toBe(true);
+    expect(useragent).toBeComparedTo(
+      ">=",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
+    );
   });
 
   it("should not be >= 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)'", () => {
-    expect(
-      useragent.greaterThanOrEqual(
-        UserAgent.parse("Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)"),
-      ),
-    ).not.toBe(true);
+    expect(useragent).not.toBeComparedTo(
+      ">=",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)"),
+    );
   });
 
   it("should be <= 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)'", () => {
-    expect(
-      useragent.lessThanOrEqual(
-        UserAgent.parse("Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)"),
-      ),
-    ).toBe(true);
+    expect(useragent).toBeComparedTo(
+      "<=",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)"),
+    );
   });
 
   it("should not be <= 'Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)'", () => {
-    expect(
-      useragent.lessThanOrEqual(
-        UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
-      ),
-    ).not.toBe(true);
+    expect(useragent).not.toBeComparedTo(
+      "<=",
+      UserAgent.parse("Mozilla/4.0 (compatible; MSIE 5.5; Windows NT 5.1)"),
+    );
   });
 });
 
@@ -619,6 +594,6 @@ describe("UserAgent: Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1;)", () =>
   sharedInternetExplorerBrowser();
 
   it("should not be considered to be in compatibility view", () => {
-    expect(useragent.isCompatibilityView()).not.toBe(true);
+    expect(useragent.isCompatibilityView()).toBeFalsy();
   });
 });

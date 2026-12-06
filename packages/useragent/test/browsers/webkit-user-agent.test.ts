@@ -183,71 +183,65 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) A
   });
 
   it("should be > 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3'", () => {
-    expect(
-      useragent.greaterThan(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
-        ),
+    expect(useragent).toBeComparedTo(
+      ">",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
       ),
-    ).toBe(true);
+    );
   });
 
   it("should not be > 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8'", () => {
-    expect(
-      useragent.greaterThan(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
-        ),
+    expect(useragent).not.toBeComparedTo(
+      ">",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
       ),
-    ).not.toBe(true);
+    );
   });
 
   it("should be < 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8'", () => {
-    expect(
-      useragent.lessThan(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
-        ),
+    expect(useragent).toBeComparedTo(
+      "<",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
       ),
-    ).toBe(true);
+    );
   });
 
   it("should not be < 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/525.18 (KHTML, like Gecko) Version/3.1.1 Safari/525.18'", () => {
-    expect(useragent.lessThan(useragent)).not.toBe(true);
+    expect(useragent).not.toBeComparedTo("<", useragent);
   });
 
   it("should be >= 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3'", () => {
-    expect(
-      useragent.greaterThanOrEqual(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
-        ),
+    expect(useragent).toBeComparedTo(
+      ">=",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
       ),
-    ).toBe(true);
+    );
   });
 
   it("should not be >= 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8'", () => {
-    expect(
-      useragent.greaterThanOrEqual(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
-        ),
+    expect(useragent).not.toBeComparedTo(
+      ">=",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/526.9 (KHTML, like Gecko) Version/4.0dp1 Safari/526.8",
       ),
-    ).not.toBe(true);
+    );
   });
 
   it("should be <= 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_3; en-us) AppleWebKit/525.18 (KHTML, like Gecko) Version/3.1.1 Safari/525.18'", () => {
-    expect(useragent.lessThanOrEqual(useragent)).toBe(true);
+    expect(useragent).toBeComparedTo("<=", useragent);
   });
 
   it("should not be <= 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3'", () => {
-    expect(
-      useragent.lessThanOrEqual(
-        UserAgent.parse(
-          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
-        ),
+    expect(useragent).not.toBeComparedTo(
+      "<=",
+      UserAgent.parse(
+        "Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/419 (KHTML, like Gecko) Safari/419.3",
       ),
-    ).not.toBe(true);
+    );
   });
 });
 
@@ -1389,7 +1383,7 @@ describe("UserAgent: HUAWEI_MT7-TL00_TD/5.0 Android/4.4.2 (Linux; U; Android 4.4
   });
 
   it("should return nil as its version", () => {
-    expect(useragent.version().isNil()).toBe(true);
+    expect(useragent.version()).toBeNil();
   });
 
   it("should return '537.36' as its webkit version", () => {

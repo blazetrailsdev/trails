@@ -28,7 +28,7 @@ it("should split comment to an array if a string is passed in", () => {
 });
 
 it("should set version to nil if it is blank", () => {
-  expect(new UserAgent("Mozilla", "").version.isNil()).toBe(true);
+  expect(new UserAgent("Mozilla", "").version).toBeNil();
 });
 
 it("should only output product when coerced to a string", () => {
@@ -111,77 +111,63 @@ it("should not be == if products and versions are the different", () => {
 });
 
 it("should return false if comparing different products", () => {
-  expect(new UserAgent("Mozilla").lessThanOrEqual(new UserAgent("Opera"))).not.toBe(true);
+  expect(new UserAgent("Mozilla")).not.toBeComparedTo("<=", new UserAgent("Opera"));
 });
 
 it("should not be > if products are the same", () => {
-  expect(new UserAgent("Mozilla").greaterThan(new UserAgent("Mozilla"))).not.toBe(true);
+  expect(new UserAgent("Mozilla")).not.toBeComparedTo(">", new UserAgent("Mozilla"));
 });
 
 it("should not be < if products are the same", () => {
-  expect(new UserAgent("Mozilla").lessThan(new UserAgent("Mozilla"))).not.toBe(true);
+  expect(new UserAgent("Mozilla")).not.toBeComparedTo("<", new UserAgent("Mozilla"));
 });
 
 it("should be >= if products are the same", () => {
-  expect(new UserAgent("Mozilla").greaterThanOrEqual(new UserAgent("Mozilla"))).toBe(true);
+  expect(new UserAgent("Mozilla")).toBeComparedTo(">=", new UserAgent("Mozilla"));
 });
 
 it("should be <= if products are the same", () => {
-  expect(new UserAgent("Mozilla").lessThanOrEqual(new UserAgent("Mozilla"))).toBe(true);
+  expect(new UserAgent("Mozilla")).toBeComparedTo("<=", new UserAgent("Mozilla"));
 });
 
 it("should be > if products are the same and version is greater", () => {
-  expect(new UserAgent("Mozilla", "5.0").greaterThan(new UserAgent("Mozilla", "4.0"))).toBe(true);
+  expect(new UserAgent("Mozilla", "5.0")).toBeComparedTo(">", new UserAgent("Mozilla", "4.0"));
 });
 
 it("should not be > if products are the same and version is less", () => {
-  expect(new UserAgent("Mozilla", "4.0").greaterThan(new UserAgent("Mozilla", "5.0"))).not.toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "4.0")).not.toBeComparedTo(">", new UserAgent("Mozilla", "5.0"));
 });
 
 it("should be < if products are the same and version is less", () => {
-  expect(new UserAgent("Mozilla", "4.0").lessThan(new UserAgent("Mozilla", "5.0"))).toBe(true);
+  expect(new UserAgent("Mozilla", "4.0")).toBeComparedTo("<", new UserAgent("Mozilla", "5.0"));
 });
 
 it("should not be < if products are the same and version is greater", () => {
-  expect(new UserAgent("Mozilla", "5.0").lessThan(new UserAgent("Mozilla", "4.0"))).not.toBe(true);
+  expect(new UserAgent("Mozilla", "5.0")).not.toBeComparedTo("<", new UserAgent("Mozilla", "4.0"));
 });
 
 it("should be >= if products are the same and version is greater", () => {
-  expect(new UserAgent("Mozilla", "5.0").greaterThanOrEqual(new UserAgent("Mozilla", "4.0"))).toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "5.0")).toBeComparedTo(">=", new UserAgent("Mozilla", "4.0"));
 });
 
 it("should not be >= if products are the same and version is less", () => {
-  expect(
-    new UserAgent("Mozilla", "4.0").greaterThanOrEqual(new UserAgent("Mozilla", "5.0")),
-  ).not.toBe(true);
+  expect(new UserAgent("Mozilla", "4.0")).not.toBeComparedTo(">=", new UserAgent("Mozilla", "5.0"));
 });
 
 it("should be <= if products are the same and version is less", () => {
-  expect(new UserAgent("Mozilla", "4.0").lessThanOrEqual(new UserAgent("Mozilla", "5.0"))).toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "4.0")).toBeComparedTo("<=", new UserAgent("Mozilla", "5.0"));
 });
 
 it("should not be <= if products are the same and version is greater", () => {
-  expect(new UserAgent("Mozilla", "5.0").lessThanOrEqual(new UserAgent("Mozilla", "4.0"))).not.toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "5.0")).not.toBeComparedTo("<=", new UserAgent("Mozilla", "4.0"));
 });
 
 it("should be >= if products are the same and version is the same", () => {
-  expect(new UserAgent("Mozilla", "5.0").greaterThanOrEqual(new UserAgent("Mozilla", "5.0"))).toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "5.0")).toBeComparedTo(">=", new UserAgent("Mozilla", "5.0"));
 });
 
 it("should be <= if products are the same and version is the same", () => {
-  expect(new UserAgent("Mozilla", "5.0").lessThanOrEqual(new UserAgent("Mozilla", "5.0"))).toBe(
-    true,
-  );
+  expect(new UserAgent("Mozilla", "5.0")).toBeComparedTo("<=", new UserAgent("Mozilla", "5.0"));
 });
 
 describe("::MATCHER", () => {
@@ -321,23 +307,23 @@ describe("#<", () => {
   });
 
   it("should not be < if user agent does not have a browser", () => {
-    expect(ie_7.lessThan("Mozilla")).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<", "Mozilla");
   });
 
   it("should not be < if user agent does not have the same browser", () => {
-    expect(ie_7.lessThan(firefox)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<", firefox);
   });
 
   it("should be < if version is less than its version", () => {
-    expect(ie_6.lessThan(ie_7)).toBe(true);
+    expect(ie_6).toBeComparedTo("<", ie_7);
   });
 
   it("should not be < if version is the same as its version", () => {
-    expect(ie_6.lessThan(ie_6)).not.toBe(true);
+    expect(ie_6).not.toBeComparedTo("<", ie_6);
   });
 
   it("should not be < if version is greater than its version", () => {
-    expect(ie_7.lessThan(ie_6)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<", ie_6);
   });
 });
 
@@ -351,23 +337,23 @@ describe("#<=", () => {
   });
 
   it("should not be <= if user agent does not have a browser", () => {
-    expect(ie_7.lessThanOrEqual("Mozilla")).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<=", "Mozilla");
   });
 
   it("should not be <= if user agent does not have the same browser", () => {
-    expect(ie_7.lessThanOrEqual(firefox)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<=", firefox);
   });
 
   it("should be <= if version is less than its version", () => {
-    expect(ie_6.lessThanOrEqual(ie_7)).toBe(true);
+    expect(ie_6).toBeComparedTo("<=", ie_7);
   });
 
   it("should be <= if version is the same as its version", () => {
-    expect(ie_6.lessThanOrEqual(ie_6)).toBe(true);
+    expect(ie_6).toBeComparedTo("<=", ie_6);
   });
 
   it("should not be <= if version is greater than its version", () => {
-    expect(ie_7.lessThanOrEqual(ie_6)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo("<=", ie_6);
   });
 });
 
@@ -411,23 +397,23 @@ describe("#>", () => {
   });
 
   it("should not be > if user agent does not have a browser", () => {
-    expect(ie_7.greaterThan("Mozilla")).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo(">", "Mozilla");
   });
 
   it("should not be > if user agent does not have the same browser", () => {
-    expect(ie_7.greaterThan(firefox)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo(">", firefox);
   });
 
   it("should not be > if version is less than its version", () => {
-    expect(ie_6.greaterThan(ie_7)).not.toBe(true);
+    expect(ie_6).not.toBeComparedTo(">", ie_7);
   });
 
   it("should not be > if version is the same as its version", () => {
-    expect(ie_6.greaterThan(ie_6)).not.toBe(true);
+    expect(ie_6).not.toBeComparedTo(">", ie_6);
   });
 
   it("should be > if version is greater than its version", () => {
-    expect(ie_7.greaterThan(ie_6)).toBe(true);
+    expect(ie_7).toBeComparedTo(">", ie_6);
   });
 });
 
@@ -441,23 +427,23 @@ describe("#>=", () => {
   });
 
   it("should not be >= if user agent does not have a browser", () => {
-    expect(ie_7.greaterThanOrEqual("Mozilla")).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo(">=", "Mozilla");
   });
 
   it("should not be >= if user agent does not have the same browser", () => {
-    expect(ie_7.greaterThanOrEqual(firefox)).not.toBe(true);
+    expect(ie_7).not.toBeComparedTo(">=", firefox);
   });
 
   it("should not be >= if version is less than its version", () => {
-    expect(ie_6.greaterThanOrEqual(ie_7)).not.toBe(true);
+    expect(ie_6).not.toBeComparedTo(">=", ie_7);
   });
 
   it("should be >= if version is the same as its version", () => {
-    expect(ie_6.greaterThanOrEqual(ie_6)).toBe(true);
+    expect(ie_6).toBeComparedTo(">=", ie_6);
   });
 
   it("should be >= if version is greater than its version", () => {
-    expect(ie_7.greaterThanOrEqual(ie_6)).toBe(true);
+    expect(ie_7).toBeComparedTo(">=", ie_6);
   });
 });
 
@@ -482,7 +468,7 @@ it("should not be == if versions are the different", () => {
 });
 
 it("should not be == to nil", () => {
-  expect(new Version("9.0")).not.toBeNull();
+  expect(new Version("9.0")).not.toEqualRuby(null);
 });
 
 it("should not be == to []", () => {
@@ -490,112 +476,110 @@ it("should not be == to []", () => {
 });
 
 it("should be < if version is less", () => {
-  expect(new Version("9.0").lessThan(new Version("10.0"))).toBe(true);
+  expect(new Version("9.0")).toBeComparedTo("<", new Version("10.0"));
 });
 
 it("should be < if version is less", () => {
-  expect(new Version("4").lessThan(new Version("4.1"))).toBe(true);
+  expect(new Version("4")).toBeComparedTo("<", new Version("4.1"));
 });
 
 it("should be < if version is less and a string", () => {
-  expect(new Version("9.0").lessThan("10.0")).toBe(true);
+  expect(new Version("9.0")).toBeComparedTo("<", "10.0");
 });
 
 it("should not be < if version is greater", () => {
-  expect(new Version("9.0").greaterThan(new Version("10.0"))).not.toBe(true);
+  expect(new Version("9.0")).not.toBeComparedTo(">", new Version("10.0"));
 });
 
 it("should be <= if version is less", () => {
-  expect(new Version("9.0").lessThanOrEqual(new Version("10.0"))).toBe(true);
+  expect(new Version("9.0")).toBeComparedTo("<=", new Version("10.0"));
 });
 
 it("should not be <= if version is greater", () => {
-  expect(new Version("9.0").greaterThanOrEqual(new Version("10.0"))).not.toBe(true);
+  expect(new Version("9.0")).not.toBeComparedTo(">=", new Version("10.0"));
 });
 
 it("should be <= if version is same", () => {
-  expect(new Version("9.0").lessThanOrEqual(new Version("9.0"))).toBe(true);
+  expect(new Version("9.0")).toBeComparedTo("<=", new Version("9.0"));
 });
 
 it("should be > if version is greater", () => {
-  expect(new Version("1.0").greaterThan(new Version("0.9"))).toBe(true);
+  expect(new Version("1.0")).toBeComparedTo(">", new Version("0.9"));
 });
 
 it("should be > if version is greater", () => {
-  expect(new Version("4.1").greaterThan(new Version("4"))).toBe(true);
+  expect(new Version("4.1")).toBeComparedTo(">", new Version("4"));
 });
 
 it("should not be > if version is less", () => {
-  expect(new Version("0.0.1").greaterThan(new Version("10.0"))).not.toBe(true);
+  expect(new Version("0.0.1")).not.toBeComparedTo(">", new Version("10.0"));
 });
 
 it("should be >= if version is greater", () => {
-  expect(new Version("10.0").greaterThanOrEqual(new Version("4.0"))).toBe(true);
+  expect(new Version("10.0")).toBeComparedTo(">=", new Version("4.0"));
 });
 
 it("should not be >= if version is less", () => {
-  expect(new Version("0.9").greaterThanOrEqual(new Version("1.0"))).not.toBe(true);
+  expect(new Version("0.9")).not.toBeComparedTo(">=", new Version("1.0"));
 });
 
 it("should not be > if version is invalid", () => {
-  expect(new Version("x.x").greaterThan(new Version("1.0"))).not.toBe(true);
+  expect(new Version("x.x")).not.toBeComparedTo(">", new Version("1.0"));
 });
 
 it("should be < if version is invalid", () => {
-  expect(new Version("x.x").lessThan(new Version("1.0"))).toBe(true);
+  expect(new Version("x.x")).toBeComparedTo("<", new Version("1.0"));
 });
 
 it("should be > when compared with invalid", () => {
-  expect(new Version("1.0").greaterThan(new Version("x.x"))).toBe(true);
+  expect(new Version("1.0")).toBeComparedTo(">", new Version("x.x"));
 });
 
 it("should not be < when compared with invalid", () => {
-  expect(new Version("1.0").lessThan(new Version("x.x"))).not.toBe(true);
+  expect(new Version("1.0")).not.toBeComparedTo("<", new Version("x.x"));
 });
 
 it("should not be > if both versions are invalid", () => {
-  expect(new Version("a.a").greaterThan(new Version("b.b"))).not.toBe(true);
+  expect(new Version("a.a")).not.toBeComparedTo(">", new Version("b.b"));
 });
 
 it("should be < if both versions are invalid", () => {
-  expect(new Version("a.a").lessThan(new Version("b.b"))).toBe(true);
+  expect(new Version("a.a")).toBeComparedTo("<", new Version("b.b"));
 });
 
 it("should not be > if version is nil", () => {
-  expect(new Version(null).greaterThan(new Version("1.0"))).not.toBe(true);
+  expect(new Version(null)).not.toBeComparedTo(">", new Version("1.0"));
 });
 
 it("should be < if version is nil", () => {
-  expect(new Version(null).lessThan(new Version("1.0"))).toBe(true);
+  expect(new Version(null)).toBeComparedTo("<", new Version("1.0"));
 });
 
 it("should not be > when compared with nil", () => {
-  expect(new Version(null).greaterThan(new Version(null))).not.toBe(true);
+  expect(new Version(null)).not.toBeComparedTo(">", new Version(null));
 });
 
 it("should not be < when compared with nil", () => {
-  expect(new Version(null).lessThan(new Version(null))).not.toBe(true);
+  expect(new Version(null)).not.toBeComparedTo("<", new Version(null));
 });
 
 it("should not be > if both versions are nil", () => {
-  expect(new Version(null).greaterThan(new Version(null))).not.toBe(true);
+  expect(new Version(null)).not.toBeComparedTo(">", new Version(null));
 });
 
 it("should not be < if both versions are nil", () => {
-  expect(new Version(null).lessThan(new Version(null))).not.toBe(true);
+  expect(new Version(null)).not.toBeComparedTo("<", new Version(null));
 });
 
 it("should be > if version is nil", () => {
-  expect(new Version("9.0").greaterThan(null)).toBe(true);
+  expect(new Version("9.0")).toBeComparedTo(">", null);
 });
 
 describe("comparing with structs", () => {
   it("should not be < if products are the same and version is greater", () => {
     expect(
-      UserAgent.parse(
-        "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; WOW64; Trident/6.0)",
-      ).lessThan({ browser: () => "Internet Explorer", version: () => "7.0" }),
-    ).not.toBe(true);
+      UserAgent.parse("Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; WOW64; Trident/6.0)"),
+    ).not.toBeComparedTo("<", { browser: () => "Internet Explorer", version: () => "7.0" });
   });
 });
 

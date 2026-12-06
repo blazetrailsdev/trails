@@ -11,6 +11,7 @@ export interface RubyMatchers<R = unknown> {
   toEqualRuby(exp: unknown): R;
   toBeRubyTruthy(): R;
   toBeRubyFalsy(): R;
+  toBeNil(): R;
   toBeWithinDelta(exp: number, delta?: number): R;
   toBeEmpty(): R;
   toBeExactInstanceOf(cls: unknown): R;
@@ -23,6 +24,7 @@ export interface RubyMatchers<R = unknown> {
   toContainExactly(...expected: unknown[]): R;
   toHaveKey(key: unknown): R;
   toBeBetween(min: unknown, max: unknown, mode?: "inclusive" | "exclusive"): R;
+  toBeComparedTo(operator: ComparisonOperator, expected: unknown): R;
   toChange(read: () => unknown, opts?: ChangeOptions): Promise<R>;
   toYieldControl(times?: number): Promise<R>;
   toYieldWithNoArgs(): Promise<R>;
@@ -36,6 +38,15 @@ export interface ChangeOptions {
   to?: unknown;
   by?: number;
 }
+
+export type ComparisonOperator = "<" | "<=" | ">" | ">=";
+
+const COMPARISON_METHODS = {
+  "<": "lessThan",
+  "<=": "lessThanOrEqual",
+  ">": "greaterThan",
+  ">=": "greaterThanOrEqual",
+} as const;
 
 type ProbeBlock = (probe: (...args: unknown[]) => unknown) => unknown;
 
@@ -68,6 +79,12 @@ export const matchers = {
   },
   toBeRubyFalsy(this: MatcherState, received: unknown) {
     return result(this, received == null || received === false, received, "to be falsy");
+  },
+  toBeNil(this: MatcherState, received: unknown) {
+    const pass =
+      received == null ||
+      (rbObjRespondTo(received, "isNil") && (received as { isNil(): boolean }).isNil());
+    return result(this, pass, received, "to be nil");
   },
   toBeWithinDelta(this: MatcherState, act: number, exp: number, delta = 0.001) {
     const n = Math.abs(exp - act);
@@ -111,6 +128,25 @@ export const matchers = {
   toHaveKey(this: MatcherState, received: unknown, key: unknown) {
     const pass = isHashLike(received) && hashHas(received, key);
     return result(this, pass, received, `to have key ${this.utils.printExpected(key)}`);
+  },
+  toBeComparedTo(
+    this: MatcherState,
+    received: unknown,
+    operator: ComparisonOperator,
+    expected: unknown,
+  ) {
+    const pass =
+      typeof received === "number" || typeof received === "bigint"
+        ? compareNative(received, operator, expected as number | bigint)
+        : (received as Record<string, (other: unknown) => unknown>)[COMPARISON_METHODS[operator]](
+            expected,
+          );
+    return result(
+      this,
+      pass != null && pass !== false,
+      received,
+      () => `to be ${operator} ${this.utils.printExpected(expected)}`,
+    );
   },
   toBeBetween(
     this: MatcherState,
@@ -298,4 +334,21 @@ function respondsToEmpty(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const proto: unknown = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+function compareNative(
+  a: number | bigint,
+  operator: ComparisonOperator,
+  b: number | bigint,
+): boolean {
+  switch (operator) {
+    case "<":
+      return a < b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case ">=":
+      return a >= b;
+  }
 }

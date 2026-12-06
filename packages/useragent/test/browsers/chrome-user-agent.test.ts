@@ -226,14 +226,14 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_5; en-US) A
     const other = UserAgent.parse(
       "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_5; en-US) AppleWebKit/534.10 (KHTML, like Gecko) Chrome/8.0.552.231 Safari/534.10",
     );
-    expect(useragent.greaterThan(other)).toBe(true);
+    expect(useragent).toBeComparedTo(">", other);
   });
 
   it("should not be less than Chrome 8.0", () => {
     const other = UserAgent.parse(
       "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_5; en-US) AppleWebKit/534.10 (KHTML, like Gecko) Chrome/8.0.552.231 Safari/534.10",
     );
-    expect(useragent.lessThan(other)).not.toBe(true);
+    expect(useragent).not.toBeComparedTo("<", other);
   });
 });
 
