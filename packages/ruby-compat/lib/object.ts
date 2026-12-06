@@ -1821,15 +1821,15 @@ function _writerFor(recv: object, mid: string): AnyFunction | null {
         const desc = Object.getOwnPropertyDescriptor(o, entry.mid);
         if (typeof desc?.value === "function") entry.write = desc.value as AnyFunction;
         if (desc) break;
-        const setter = Object.getOwnPropertyDescriptor(o, entry.attr)?.set;
-        if (setter && !isAbsentHalf(setter)) {
-          entry.write = setter as AnyFunction;
-          break;
-        }
         const set =
           entry.writer === undefined ? undefined : Object.getOwnPropertyDescriptor(o, entry.writer);
         if (typeof set?.value === "function") {
           entry.write = set.value as AnyFunction;
+          break;
+        }
+        const setter = Object.getOwnPropertyDescriptor(o, entry.attr)?.set;
+        if (setter && !isAbsentHalf(setter)) {
+          entry.write = setter as AnyFunction;
           break;
         }
       }

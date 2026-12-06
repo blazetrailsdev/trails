@@ -1,0 +1,14 @@
+<% const room = (await membership.room)!; %>
+<li class="flex align-center gap margin-none min-width membership-item">
+  <%= linkTo(roomPath(room), { class: "overflow-ellipsis fill-shade txt-primary txt-undecorated" }, null, async () => { %>
+    <strong><%= await roomDisplayName(room) %></strong>
+  <% }) %>
+
+  <hr class="separator" aria-hidden="true">
+
+  <span class="txt-small">
+    <%= await turboFrameTag(domId(room, "involvement"), async () => { %>
+      <%= await buttonToChangeInvolvement(room, membership.involvement) %>
+    <% }) %>
+  </span>
+</li>
