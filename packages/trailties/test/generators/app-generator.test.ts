@@ -1582,7 +1582,7 @@ describe("AppGeneratorTest", () => {
       expect(setup).toContain('systemBang("bin/trails db:prepare")');
       expect(setup).toContain('systemBang("bin/trails log:clear tmp:clear")');
       expect(setup).toContain('.includes("--skip-server")');
-      expect(setup).toContain('systemBang("bin/dev")');
+      expect(setup).toContain('process.execve("bin/dev"');
     });
   });
 

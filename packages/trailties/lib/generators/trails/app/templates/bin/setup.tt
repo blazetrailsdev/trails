@@ -17,6 +17,11 @@ console.log("== Installing dependencies ==");
 systemBang("<%= this.packageManager %> install");
 <% if (!this.skipActiveRecord()) { -%>
 
+// console.log("\n== Copying sample files ==");
+// if (!existsSync("config/database.ts")) {
+//   copyFileSync("config/database.ts.sample", "config/database.ts");
+// }
+
 console.log("\n== Preparing database ==");
 systemBang("bin/trails db:prepare");
 <% } -%>
@@ -26,5 +31,5 @@ systemBang("bin/trails log:clear tmp:clear");
 
 if (!process.argv.slice(2).includes("--skip-server")) {
   console.log("\n== Starting development server ==");
-  systemBang("bin/dev");
+  process.execve("bin/dev", ["bin/dev"], process.env);
 }
