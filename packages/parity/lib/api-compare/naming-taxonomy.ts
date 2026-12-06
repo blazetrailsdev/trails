@@ -104,8 +104,9 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     reason:
       "Ruby `owner.instance_exec(&block)` (belongs_to_association.rb:47) is trails' " +
       "`block(this.owner)` — the block is a plain function and the receiver its argument, so " +
-      "the recorder sees `instance_exec` against `block`; where the block takes no argument " +
-      "it is `proc.call(this)` (`instance_exec(&@queue_name)`, active_job/queue_name.rb:63). Same for a Ruby block passed as a " +
+      "the recorder sees `instance_exec` against `block`. A block that takes no argument is " +
+      "`proc.call(this)` instead, so `instanceExec` against `call` is the same idiom " +
+      "(`instance_exec(&@queue_name)`, active_job/queue_name.rb:63). Same for a Ruby block passed as a " +
       "trailing `{ }` (`model_class.unscoped { yield }`, locator.rb:223) where trails passes " +
       "the callback as an argument. Scoped to the cited Ruby call sites " +
       "(BLOCK_IDIOM_RUBY_REFS), never to the TS spelling alone.",
@@ -217,6 +218,31 @@ export const BLOCK_IDIOM_RUBY_REFS = new Set(["instance_exec", "instanceExec", "
 export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "valueForDatabase"]);
 
 /**
+ * One-off pairs, each the JS builtin or ruby-compat spelling at the one cited
+ * Ruby call site, keyed `ruby/ts`. Kept apart from {@link NO_JS_EQUIVALENT} so a
+ * new site of the same shape stays burndown until it is cited here.
+ *
+ *   - `count/length`       — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
+ *   - `publicSend/send`    — `body.public_send(format)`, public_exceptions.rb:46, ported as `rbFSend`
+ *                            (`rb_f_public_send`, vendor/ruby/v3.3.11/vm_eval.c:1350)
+ *   - `toJson/toJSON`      — `last_build_path.write to_json`, vite_ruby/build.rb:69
+ *   - `tr/replaceAll`      — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack-proxy/proxy.rb:136
+ *   - `read/readAsync`     — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
+ *   - `day/days`           — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
+ *   - `second/seconds`     — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
+ *                            (`alias :second :seconds`, numeric/time.rb:16)
+ */
+export const CITED_NO_JS_PAIRS = new Set([
+  "count/length",
+  "publicSend/send",
+  "toJson/toJSON",
+  "tr/replaceAll",
+  "read/readAsync",
+  "day/days",
+  "second/seconds",
+]);
+
+/**
  * Duration settings handed to a Float sink whose callee calls `to_f` itself,
  * which the TS spells `.toF()` at the call site:
  *
@@ -248,10 +274,6 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
   compact: ["filter"],
-  /** Argument-less `Array#count` is its length: `track_writes(entries.count)` (solid_cache/store/entries.rb:61). */
-  count: ["length"],
-  /** `1.day` is `alias :day :days` (activesupport/core_ext/numeric/time.rb:40), spelled `days(1)`. */
-  day: ["days"],
   detect: ["find"],
   downcase: ["toLowerCase"],
   /** `Array#dup` on an Array is a shallow copy: `pixels.dup` (chunky_png/canvas.rb:206). */
@@ -272,23 +294,16 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   "merge!": ["assign"],
   now: ["instant"],
   object_id: ["this"],
-  /** The async-fs spelling of `IO#read` / `File.read` (`JSON.parse(File.read(path))`, vite_ruby/config.rb). */
-  read: ["readFile", "readAsync"],
-  /** `1.second` is `alias :second :seconds` (activesupport/core_ext/numeric/time.rb:16). */
-  second: ["seconds"],
+  read: ["readFile"],
   size: ["length"],
   strip: ["trim"],
-  /** CLAUDE.md, "A dispatch by name is spelled directly": a surviving `public_send` is `rbFSend`. */
-  public_send: ["send"],
   sub: ["replace"],
   to_f: ["parseFloat", "Number"],
   to_i: ["parseInt", "Number"],
-  /** `to_json` is JS's `toJSON` protocol member (vite_ruby/build.rb:69). */
-  to_json: ["toJSON"],
   /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
   to_h: ["fromEntries"],
   to_s: ["toString", "String"],
-  tr: ["replace", "replaceAll"],
+  tr: ["replace"],
   unicode_normalize: ["normalize"],
   upcase: ["toUpperCase"],
 };
@@ -484,6 +499,7 @@ export function classifyPair(
     ? NO_JS_EQUIVALENT[rubyRef]
     : noJsEquivalentByCamel(conventions).get(rubyRef);
   if (noJsEquivalent?.includes(tsRef)) return "no-js-equivalent";
+  if (CITED_NO_JS_PAIRS.has(`${rubyRef}/${tsRef}`)) return "no-js-equivalent";
   const rubyCompatExport = rubyCompatExportByRef(conventions).get(rubyRef);
   if (rubyCompatExport !== undefined && recordedExport(rubyCompatExport, conventions) === tsRef) {
     return "no-js-equivalent";
