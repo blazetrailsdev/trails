@@ -99,18 +99,18 @@ jobs:
           key: playwright-apt-v1-${{ matrix.browser }}-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
       - run: |
           set -o pipefail
-          pnpm --filter @blazetrails/website run playground:smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          timeout 1080 pnpm --filter @blazetrails/website run playground:smoke 2>&1 | tee "$RUNNER_TEMP/smoke.log"
         env:
           BROWSER: ${{ matrix.browser }}
           VERBOSE: "1"
-          TRACE: ${{ runner.temp }}/trace.zip
+          TRACE_DIR: ${{ runner.temp }}/traces
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: smoke-console-${{ matrix.browser }}
           path: |
             ${{ runner.temp }}/smoke.log
-            ${{ runner.temp }}/trace.zip
+            ${{ runner.temp }}/traces
       - run: pnpm --filter @blazetrails/example-browser-sqlite run smoke
         env:
           BROWSER: ${{ matrix.browser }}

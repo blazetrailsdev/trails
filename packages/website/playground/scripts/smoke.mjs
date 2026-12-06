@@ -23,11 +23,11 @@ const engine = process.env.BROWSER ?? "chromium";
 if (!["chromium", "firefox", "webkit"].includes(engine)) {
   throw new Error(`BROWSER must be chromium, firefox or webkit, not ${engine}`);
 }
-const browser = await playwright[engine].launch();
+const browser = await playwright[engine].launch({ tracesDir: process.env.TRACE_DIR });
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, colorScheme });
-if (process.env.TRACE) await context.tracing.start({ screenshots: true, snapshots: true });
+if (process.env.TRACE_DIR) await context.tracing.start({ screenshots: true, snapshots: true });
 if (process.env.REGEXP_MODIFIERS === "off") {
   await context.addInitScript(() => {
     const Native = RegExp;
@@ -887,9 +887,9 @@ try {
         .innerText({ timeout: 5000 })
         .catch(() => "")),
   );
-  if (process.env.TRACE)
+  if (process.env.TRACE_DIR)
     await Promise.race([
-      context.tracing.stop({ path: process.env.TRACE }),
+      context.tracing.stop({ path: `${process.env.TRACE_DIR}/trace.zip` }),
       new Promise((resolve) => setTimeout(resolve, 60_000)),
     ]);
   await browser.close();
