@@ -1,3 +1,4 @@
+import "../../lib/unicode-normalize/normalize.js";
 import { describe, expect, it } from "vitest";
 import { Encoding } from "../../lib/encoding.js";
 import { MatchData } from "../../lib/match-data.js";

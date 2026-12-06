@@ -1,7 +1,7 @@
 {
   "sccs": [
     {
-      "size": 35,
+      "size": 34,
       "modules": [
         "array.js",
         "base64.js",
@@ -36,8 +36,7 @@
         "string/sub.js",
         "string/support.js",
         "string/tr.js",
-        "thread.js",
-        "unicode-normalize/normalize.js"
+        "thread.js"
       ]
     },
     {
@@ -2416,6 +2415,10 @@
     },
     "UndefinedConversionError": {
       "module": "undefined-conversion-error.js",
+      "scc": null
+    },
+    "UnicodeNormalize": {
+      "module": "unicode-normalize/normalize.js",
       "scc": null
     },
     "union": {

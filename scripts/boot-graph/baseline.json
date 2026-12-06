@@ -1,10 +1,10 @@
 {
   "app": "examples/serverless-lambda/config/environment.ts",
-  "total": 1741,
+  "total": 1739,
   "packages": {
     "activerecord": 347,
     "activesupport": 195,
-    "ruby-compat": 191,
+    "ruby-compat": 189,
     "actionpack": 140,
     "actionview": 118,
     "arel": 85,
@@ -36,10 +36,10 @@
     "entities": 5,
     "ua-parser-js": 4
   },
-  "rubyCompatTarget": 191,
-  "rubyCompatTargetWithWholeBarrelImports": 191,
+  "rubyCompatTarget": 189,
+  "rubyCompatTargetWithWholeBarrelImports": 189,
   "wholeBarrelImports": [],
-  "appTarget": 1741,
+  "appTarget": 1739,
   "rubyCompatMarks": {
     "largestCycle": 34,
     "/range": 76,

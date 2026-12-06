@@ -119,12 +119,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4707330,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
+      "value": 4482019,
+      "reason": "libxml2-wasm 0.7.2 (diagnostic levels, trails#11006) embeds its wasm as a binary string that esbuild escapes: its share is 1345947 and the bundle 4482019, while gzip fell to 1286998"
     },
     "gzip": {
-      "value": 1341235,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
+      "value": 1319157,
+      "reason": "main measured 1317153 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 2004"
     }
   }
 }

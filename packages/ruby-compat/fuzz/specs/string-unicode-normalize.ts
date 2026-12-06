@@ -1,3 +1,4 @@
+import "../../lib/unicode-normalize/normalize.js";
 import { rbStrSend } from "../../lib/string/method-table.js";
 import { gen } from "../gen.js";
 import { defineSpec } from "../spec.js";

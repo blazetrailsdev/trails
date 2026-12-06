@@ -1,13 +1,13 @@
 import { ArgumentError } from "../argument-error.js";
 import { classModule } from "../class-module.js";
 import { Hash } from "../hash.js";
-import { rbObjAsString } from "../object.js";
+import { rbObjAsString, TopLevel } from "../object.js";
 import * as tables from "./tables.js";
 
 /**
  * `UnicodeNormalize` (`vendor/ruby/v3.3.11/lib/unicode_normalize/normalize.rb:24`), over
  * the Unicode 15.0 tables MRI ships rather than the engine's ICU ones. Its constants
- * are seated by `rbRequireUnicodeNormalize`, which `unicode_normalize_common`
+ * are seated by `rbRequire`, which `unicode_normalize_common`
  * calls on the first normalization, as `rb_require` loads the file.
  *
  * @noRailsEquivalent PERMANENT
@@ -293,31 +293,31 @@ export class UnicodeNormalize {
         );
     }
   }
+  /**
+   * `rb_require("unicode_normalize/normalize.rb")` (`vendor/ruby/v3.3.11/string.c:11390`):
+   * the body of `normalize.rb:28-39`, with the `tables.rb` it requires, run once.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static rbRequire(): void {
+    UnicodeNormalize.CLASS_TABLE = JSON.parse(tables.CLASS_TABLE);
+    UnicodeNormalize.DECOMPOSITION_TABLE = JSON.parse(tables.DECOMPOSITION_TABLE);
+    UnicodeNormalize.KOMPATIBLE_TABLE = JSON.parse(tables.KOMPATIBLE_TABLE);
+    UnicodeNormalize.COMPOSITION_TABLE = JSON.parse(tables.COMPOSITION_TABLE);
+    UnicodeNormalize.REGEXP_D = new RegExp(JSON.parse(tables.REGEXP_D_STRING), "gu");
+    UnicodeNormalize.REGEXP_C = new RegExp(JSON.parse(tables.REGEXP_C_STRING), "gu");
+    UnicodeNormalize.REGEXP_K = new RegExp(JSON.parse(tables.REGEXP_K_STRING), "gu");
+    UnicodeNormalize.NF_HASH_D = new Hash<string, string>((hash, key) => {
+      if (hash.length() > UnicodeNormalize.MAX_HASH_LENGTH) hash.shift();
+      hash.set(key, UnicodeNormalize.nfdOne(key));
+      return hash.get(key)!;
+    });
+    UnicodeNormalize.NF_HASH_C = new Hash<string, string>((hash, key) => {
+      if (hash.length() > UnicodeNormalize.MAX_HASH_LENGTH) hash.shift();
+      hash.set(key, UnicodeNormalize.nfcOne(key));
+      return hash.get(key)!;
+    });
+  }
 }
 
-/**
- * `rb_require("unicode_normalize/normalize.rb")` (`vendor/ruby/v3.3.11/string.c:11390`):
- * the body of `normalize.rb:28-39`, with the `tables.rb` it requires, run once.
- *
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function rbRequireUnicodeNormalize(): void {
-  UnicodeNormalize.CLASS_TABLE = JSON.parse(tables.CLASS_TABLE);
-  UnicodeNormalize.DECOMPOSITION_TABLE = JSON.parse(tables.DECOMPOSITION_TABLE);
-  UnicodeNormalize.KOMPATIBLE_TABLE = JSON.parse(tables.KOMPATIBLE_TABLE);
-  UnicodeNormalize.COMPOSITION_TABLE = JSON.parse(tables.COMPOSITION_TABLE);
-  UnicodeNormalize.REGEXP_D = new RegExp(JSON.parse(tables.REGEXP_D_STRING), "gu");
-  UnicodeNormalize.REGEXP_C = new RegExp(JSON.parse(tables.REGEXP_C_STRING), "gu");
-  UnicodeNormalize.REGEXP_K = new RegExp(JSON.parse(tables.REGEXP_K_STRING), "gu");
-  UnicodeNormalize.NF_HASH_D = new Hash<string, string>((hash, key) => {
-    if (hash.length() > UnicodeNormalize.MAX_HASH_LENGTH) hash.shift();
-    hash.set(key, UnicodeNormalize.nfdOne(key));
-    return hash.get(key)!;
-  });
-  UnicodeNormalize.NF_HASH_C = new Hash<string, string>((hash, key) => {
-    if (hash.length() > UnicodeNormalize.MAX_HASH_LENGTH) hash.shift();
-    hash.set(key, UnicodeNormalize.nfcOne(key));
-    return hash.get(key)!;
-  });
-}
+TopLevel.UnicodeNormalize = UnicodeNormalize;
