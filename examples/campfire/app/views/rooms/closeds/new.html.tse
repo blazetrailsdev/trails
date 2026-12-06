@@ -1,0 +1,3 @@
+<%= await render({ layout: "rooms/layouts/new" }, {}, async () => { %>
+  <%= await render("rooms/closeds/form", { room: this.room, selected_users: [], unselected_users: await this.users.toArray(), type_change_path: newRoomsOpenPath() }) %>
+<% }) %>
