@@ -298,8 +298,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   now: ["instant"],
   object_id: ["this"],
   /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
-  PROGRAM_NAME: ["rbProgname", "jsProgname"],
-  PROGRAMNAME: ["rbProgname", "jsProgname"],
+  PROGRAMNAME: ["jsProgname"],
   read: ["readFile"],
   size: ["length"],
   strip: ["trim"],
