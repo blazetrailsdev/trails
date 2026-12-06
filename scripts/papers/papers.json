@@ -1,0 +1,27 @@
+{
+  "allowlist": [
+    "0BSD",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Python-2.0",
+    "Ruby",
+    "Unlicense",
+    "Zlib"
+  ],
+  "sourcePackages": {
+    "libyaml": ["ruby-compat"],
+    "net-protocol": ["net-smtp"],
+    "tzinfo-data": ["tzinfo"]
+  },
+  "notes": {
+    "did-you-mean": "The Levenshtein implementation in did_you_mean is in turn based on the\nText gem (Levenshtein algorithm) —\n  Copyright (c) 2006-2013 Paul Battley, Michael Neumann, Tim Fletcher.",
+    "ruby-compat": "The MRI read-anchor is vendored at `vendor/ruby/`."
+  }
+}
