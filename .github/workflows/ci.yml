@@ -1043,7 +1043,6 @@ jobs:
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
           scripts/generate-onigmo-ctype.test.ts
-          scripts/generate-unicode-normalize-tables.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
@@ -2497,6 +2496,8 @@ jobs:
         run: pnpm mail:parsers --check
       - name: tzinfo-data generator freshness check
         run: pnpm vitest run scripts/generate-tzinfo-data.test.ts
+      - name: unicode-normalize tables generator freshness check
+        run: pnpm vitest run scripts/generate-unicode-normalize-tables.test.ts
       - name: Ruby extraction inputs
         id: ruby-extraction-key
         run: |
