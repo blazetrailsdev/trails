@@ -53,6 +53,7 @@ import {
   strGsub,
 } from "./sub.js";
 import { succ } from "./succ.js";
+import { isNormalized, normalize } from "../unicode-normalize/normalize.js";
 import {
   bang,
   blockArg,
@@ -234,7 +235,7 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
     isAsciiOnly: rbDefineMethod(0, (self) => /^[\x00-\x7f]*$/.test(self.string)),
     unicodeNormalize: (self, ...args) => unicodeNormalize(self.string, args),
     unicodeNormalizeBang: (self, ...args) => (self.string = unicodeNormalize(self.string, args)),
-    isUnicodeNormalized: (self, ...args) => unicodeNormalize(self.string, args) === self.string,
+    isUnicodeNormalized: (self, ...args) => rbStrUnicodeNormalizedP(self.string, args),
   } satisfies Record<string, Method>,
 );
 
@@ -690,26 +691,19 @@ function strScrub(str: string, argv: unknown[]): string {
   return scrub(str, repl, block ? (bad) => stringValue(block(bad)) : undefined);
 }
 
-const NORMALIZATION_FORMS: Record<string, "NFC" | "NFD" | "NFKC" | "NFKD"> = {
-  ":nfc": "NFC",
-  ":nfd": "NFD",
-  ":nfkc": "NFKC",
-  ":nfkd": "NFKD",
-};
-
 /**
- * `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`, raising from
- * `vendor/ruby/v3.3.11/lib/unicode_normalize/normalize.rb:140`).
+ * `String#unicode_normalize` (`vendor/ruby/v3.3.11/string.c:11432`), which hands the
+ * receiver to `UnicodeNormalize.normalize`.
  */
 function unicodeNormalize(str: string, argv: unknown[]): string {
   checkArity(argv.length, 0, 1);
-  const form = argv.length ? argv[0] : ":nfc";
-  const js = NORMALIZATION_FORMS[form as string];
-  if (!js) {
-    const name = typeof form === "string" && form.startsWith(":") ? form.slice(1) : String(form);
-    throw new ArgumentError(`Invalid normalization form ${name}.`);
-  }
-  return str.normalize(js);
+  return normalize(str, ...(argv as [string?]));
+}
+
+/** `String#unicode_normalized?` (`vendor/ruby/v3.3.11/string.c:11477`). */
+function rbStrUnicodeNormalizedP(str: string, argv: unknown[]): boolean {
+  checkArity(argv.length, 0, 1);
+  return isNormalized(str, ...(argv as [string?]));
 }
 
 /** `str_substr` (`vendor/ruby/v3.3.11/string.c:2994`) over `rb_str_subpos`. */
