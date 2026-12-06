@@ -1,9 +1,11 @@
 import { ActionController } from "../../namespaces.js";
-import { UAParser } from "ua-parser-js";
-import { isBot } from "ua-parser-js/bot-detection";
+import { UserAgent } from "@blazetrails/useragent";
+import type { Base as UserAgentBase } from "@blazetrails/useragent/browsers/base.js";
+import { Version } from "@blazetrails/useragent/version.js";
 import {
   Concern,
   Notifications,
+  isPresent,
   TopLevel,
   extend,
   type Included,
@@ -81,7 +83,7 @@ const SETS: Record<string, Record<string, string | false>> = {
 export class BrowserBlocker {
   private _request: Request;
   private _versions: BrowserVersions;
-  private _parsed?: UAParser;
+  private _parsed?: UserAgentBase;
   private _expanded?: Record<string, string | false>;
 
   constructor(request: Request, { versions }: { versions: BrowserVersions }) {
@@ -102,16 +104,16 @@ export class BrowserBlocker {
   }
 
   /** @internal */
-  parsedUserAgent(): UAParser {
-    this._parsed ??= new UAParser(this.request.userAgent ?? "");
+  parsedUserAgent(): UserAgentBase {
+    this._parsed ??= UserAgent.parse(this.request.userAgent);
     return this._parsed;
   }
 
   /** @internal */
   isUserAgentVersionReported(): boolean {
-    if (!this.request.userAgent) return false;
-    const version = this.parsedUserAgent().getBrowser().version ?? "";
-    return version.length > 0;
+    return (
+      isPresent(this.request.userAgent) && isPresent(String(this.parsedUserAgent().version() ?? ""))
+    );
   }
 
   /** @internal */
@@ -124,21 +126,20 @@ export class BrowserBlocker {
     return this.minimumBrowserVersionForBrowser() !== undefined;
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs bot? — PERMANENT
-   */
+  /** @internal */
   isBot(): boolean {
-    return isBot(this.parsedUserAgent().getUA());
+    return this.parsedUserAgent().isBot();
   }
 
   /** @internal */
   isVersionBelowMinimumRequired(): boolean {
-    const minimum = this.minimumBrowserVersionForBrowser();
-    if (minimum === undefined) return true;
-    if (minimum === false) return true;
-    const version = this.parsedUserAgent().getBrowser().version ?? "";
-    return compareVersions(version, minimum) < 0;
+    if (this.minimumBrowserVersionForBrowser()) {
+      return this.parsedUserAgent()
+        .version()!
+        .lessThan(new Version(String(this.minimumBrowserVersionForBrowser())));
+    } else {
+      return true;
+    }
   }
 
   /** @internal */
@@ -157,25 +158,14 @@ export class BrowserBlocker {
 
   /** @internal */
   normalizedBrowserName(): string {
-    const name = (this.parsedUserAgent().getBrowser().name ?? "").toLowerCase();
-    if (name === "internet explorer" || name === "ie") return "ie";
-    if (name === "mobile chrome") return "chrome";
-    if (name === "mobile safari") return "safari";
-    if (name === "mobile firefox") return "firefox";
-    return name;
+    const name = this.parsedUserAgent().browser()!.toLowerCase();
+    switch (name) {
+      case "internet explorer":
+        return "ie";
+      default:
+        return name;
+    }
   }
-}
-
-function compareVersions(a: string, b: string): number {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i++) {
-    const na = pa[i] ?? 0;
-    const nb = pb[i] ?? 0;
-    if (na !== nb) return na - nb;
-  }
-  return 0;
 }
 
 ActionController.AllowBrowser = AllowBrowser;

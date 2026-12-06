@@ -72,7 +72,7 @@
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
-    "ua-parser-js": "^2.0.9"
+    "@blazetrails/useragent": "workspace:*"
   },
   "engines": {
     "node": ">=26"
