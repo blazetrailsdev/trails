@@ -78,13 +78,16 @@ for (const [prototype, what] of [
   [Object.getPrototypeOf(page), "page.evaluate"],
   [Object.getPrototypeOf(page.locator("body")), "locator.evaluate"],
 ]) {
-  const { evaluate } = prototype;
-  prototype.evaluate = function (...args) {
-    return bounded(evaluate.apply(this, args), what);
-  };
+  for (const name of ["evaluate", "evaluateAll"]) {
+    const method = prototype[name];
+    if (!method) continue;
+    prototype[name] = function (...args) {
+      return bounded(method.apply(this, args), what.replace("evaluate", name));
+    };
+  }
 }
 const consoleMessages = [];
-page.on("console", (m) =>
+context.on("console", (m) =>
   consoleMessages.push(`[${m.type()}] ${m.location().url || "?"}: ${m.text()}`),
 );
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
@@ -919,7 +922,7 @@ try {
     await bounded(
       context.tracing.stop({ path: `${failures}/trace-${engine}.zip` }),
       "tracing.stop",
-      120_000,
+      60_000,
     ).catch((e) => console.error("could not write the trace:", e.message));
   }
   await bounded(browser.close(), "browser.close").catch((e) => console.error(e.message));
