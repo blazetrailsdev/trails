@@ -233,8 +233,10 @@ export class FileSystemResolver extends Resolver {
     return filteredTemplates;
   }
 
-  /** @internal */
-  /** @missingRailsName path — PERMANENT */
+  /**
+   * @missingRailsName path — PERMANENT
+   * @internal
+   */
   protected templateGlob(glob: string): string[] {
     const query = File.join(this.escapeEntry(this._path), glob);
     const pathWithSlash = File.join(this._path, "");
