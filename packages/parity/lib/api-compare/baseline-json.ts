@@ -21,8 +21,7 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
-import parityConfig from "../../../../parity.config.js";
-import { packageRegisterDir, packageRubyNamespaces } from "../config.js";
+import { packageRegisterDir, packageRubyNamespaces, type ParityConfig } from "../config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
@@ -56,20 +55,24 @@ export async function listJsonFiles(dir: string): Promise<string[]> {
  * The config-relative register directory of the package that ports register
  * key `key`: the package whose `rubyNamespaces` (else its `name`) holds it.
  */
-export function registerDirOfKey(key: string): string {
-  const pkg = parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+export function registerDirOfKey(key: string, config: ParityConfig): string {
+  const pkg = config.packages.find((p) => packageRubyNamespaces(p).includes(key));
   if (pkg === undefined) throw new Error(`no parity package ports register key ${key}`);
   return packageRegisterDir(pkg);
 }
 
 /**
  * Every package's `packageRegisterDir`/`<register>` directory, one per
- * distinct directory `parity.config.ts` names (RFC 0272). A register shard keeps its
+ * distinct directory the loaded config names (RFC 0272). A register shard keeps its
  * `<package>/<tsFile .ts→.json>` path under the `packageRegisterDir` of the
  * package that ports `<package>` ({@link registerDirOfKey}).
  */
-export function packageRegisterDirs(register: string, root: string = ROOT_DIR): string[] {
-  const homes = new Set(parityConfig.packages.map((p) => packageRegisterDir(p)));
+export function packageRegisterDirs(
+  register: string,
+  config: ParityConfig,
+  root: string = ROOT_DIR,
+): string[] {
+  const homes = new Set(config.packages.map((p) => packageRegisterDir(p)));
   return [...homes].sort().map((home) => path.join(root, home, register));
 }
 
@@ -77,17 +80,17 @@ export function packageRegisterDirs(register: string, root: string = ROOT_DIR): 
  * The `<gate>-mark.json` in each package's register directory, one per distinct
  * directory, plus the root `parity/` one for a bucket no package ports.
  */
-function packageMarkFiles(gate: string, root: string): string[] {
-  return [...packageRegisterDirs("", root), path.join(root, "parity")].map((dir) =>
+function packageMarkFiles(gate: string, config: ParityConfig, root: string): string[] {
+  return [...packageRegisterDirs("", config, root), path.join(root, "parity")].map((dir) =>
     path.join(dir, `${gate}-mark.json`),
   );
 }
 
 /** The `<gate>-mark.json` that holds `key`: its package's, else the root `parity/` one. */
-function packageMarkFileOf(gate: string, key: string, root: string): string {
+function packageMarkFileOf(gate: string, key: string, config: ParityConfig, root: string): string {
   const pkg =
-    parityConfig.packages.find((p) => p.name === key) ??
-    parityConfig.packages.find((p) => packageRubyNamespaces(p).includes(key));
+    config.packages.find((p) => p.name === key) ??
+    config.packages.find((p) => packageRubyNamespaces(p).includes(key));
   return path.join(
     root,
     pkg === undefined ? "parity" : packageRegisterDir(pkg),
@@ -110,13 +113,14 @@ async function readMarkFile<V>(file: string): Promise<Record<string, V>> {
  */
 export async function readPackageMarks<V>(
   gate: string,
+  config: ParityConfig,
   root: string = ROOT_DIR,
 ): Promise<Record<string, V>> {
   const merged: Record<string, V> = {};
-  for (const file of packageMarkFiles(gate, root)) {
+  for (const file of packageMarkFiles(gate, config, root)) {
     for (const [key, value] of Object.entries(await readMarkFile<V>(file))) {
       if (Object.hasOwn(merged, key)) throw new Error(`${file}: ${gate} mark ${key} is held twice`);
-      const home = packageMarkFileOf(gate, key, root);
+      const home = packageMarkFileOf(gate, key, config, root);
       if (home !== file) throw new Error(`${file}: ${gate} mark ${key} belongs in ${home}`);
       merged[key] = value;
     }
@@ -137,12 +141,13 @@ export async function readPackageMarks<V>(
 export async function writePackageMarks<V>(
   gate: string,
   marks: Record<string, V>,
+  config: ParityConfig,
   governed: readonly string[] = Object.keys(marks),
   root: string = ROOT_DIR,
 ): Promise<void> {
   const byFile = new Map<string, Record<string, V>>();
   for (const key of [...governed, ...Object.keys(marks)]) {
-    const file = packageMarkFileOf(gate, key, root);
+    const file = packageMarkFileOf(gate, key, config, root);
     const rows = byFile.get(file) ?? {};
     if (Object.hasOwn(marks, key)) rows[key] = marks[key];
     byFile.set(file, rows);
@@ -171,13 +176,14 @@ export async function writePackageMarks<V>(
  */
 export async function listRegisterFiles(
   dirs: readonly string[],
+  config: ParityConfig,
   root: string = ROOT_DIR,
 ): Promise<{ dir: string; rel: string; file: string }[]> {
   const out: { dir: string; rel: string; file: string }[] = [];
   for (const dir of dirs) {
     for (const file of await listJsonFiles(dir)) {
       const rel = path.relative(dir, file);
-      if (registerDirFor(rel, dirs, root) !== dir) {
+      if (registerDirFor(rel, dirs, config, root) !== dir) {
         throw new Error(`${file}: shard for ${rel} is outside its package's register directory`);
       }
       out.push({ dir, rel, file });
@@ -194,10 +200,11 @@ export async function listRegisterFiles(
 export function registerDirFor(
   rel: string,
   dirs: readonly string[],
+  config: ParityConfig,
   root: string = ROOT_DIR,
 ): string {
   if (dirs.length === 1) return dirs[0];
-  const home = path.join(root, registerDirOfKey(rel.split(path.sep)[0]));
+  const home = path.join(root, registerDirOfKey(rel.split(path.sep)[0], config));
   const found = dirs.find((d) => path.dirname(d) === home);
   if (found === undefined) throw new Error(`no register directory for ${rel} under ${home}`);
   return found;

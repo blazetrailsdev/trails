@@ -294,8 +294,6 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
   "perf",
 ]);
 
-let conventions: Conventions = TRAILS_CONVENTIONS;
-
 if (!isMainThread && parentPort) {
   const { package: pkgName, srcDir } = workerData as WorkerInput;
   const out: WorkerOutput = extractPackage(pkgName, srcDir);
@@ -789,16 +787,11 @@ export function extractPackage(
     };
   }
   const program = ts.createProgram(files, compilerOptions, host);
-  const previous = conventions;
-  conventions = config?.conventions ?? TRAILS_CONVENTIONS;
-  try {
-    return {
-      package: extractFromProgram(program, srcDir, subPackageDirs),
-      inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
-    };
-  } finally {
-    conventions = previous;
-  }
+  const conventions = config?.conventions ?? TRAILS_CONVENTIONS;
+  return {
+    package: extractFromProgram(program, srcDir, subPackageDirs, conventions),
+    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+  };
 }
 
 /**
@@ -810,6 +803,7 @@ export function extractFromProgram(
   program: ts.Program,
   srcDir: string,
   excludeDirs: readonly string[] = [],
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): PackageInfo {
   // The program pulls in every file its entry points import, so a sub-package's
   // files reach it through the container's own imports even though the entry
@@ -864,13 +858,20 @@ export function extractFromProgram(
     ts.forEachChild(sourceFile, (node) => {
       if (ts.isClassDeclaration(node) && node.name) {
         if (!isExported(node)) return;
-        const classInfo = extractClass(node, checker, relPath, srcDir);
+        const classInfo = extractClass(node, checker, relPath, srcDir, undefined, conventions);
         if (classInfo) {
           const classKey = `${relPath}:${classInfo.name}`;
           info.classes[classKey] = classInfo;
           fileHasClassOrModule = true;
           for (const nested of staticClassExpressions(node, classInfo.name)) {
-            const nestedInfo = extractClass(nested.cls, checker, relPath, srcDir, nested.name);
+            const nestedInfo = extractClass(
+              nested.cls,
+              checker,
+              relPath,
+              srcDir,
+              nested.name,
+              conventions,
+            );
             if (nestedInfo && nested.conditional) nestedInfo.conditionalSeat = true;
             if (nestedInfo) info.classes[`${relPath}:${nested.seat}`] = nestedInfo;
           }
@@ -880,8 +881,8 @@ export function extractFromProgram(
               ts.isObjectLiteralExpression(literal) &&
               /^[A-Z]/.test(nested.name) &&
               /[a-z]/.test(nested.name)
-                ? harvestObjectLiteralMethods(literal, checker, relPath)
-                : harvestModuleInstanceMethods(nested.init, checker, relPath);
+                ? harvestObjectLiteralMethods(literal, checker, relPath, undefined, conventions)
+                : harvestModuleInstanceMethods(nested.init, checker, relPath, conventions);
             if (instanceMethods.length === 0) continue;
             info.modules[`${relPath}:${nested.seat}`] = {
               name: nested.name,
@@ -896,16 +897,25 @@ export function extractFromProgram(
       } else if (ts.isForOfStatement(node) && defineMethodLoop(node)) {
         const { names, statement } = defineMethodLoop(node)!;
         for (const name of names) {
-          fileFunctions.push(harvestDefineMethodSeat(statement, checker, relPath, name));
+          fileFunctions.push(
+            harvestDefineMethodSeat(statement, checker, relPath, name, conventions),
+          );
         }
       } else if (ts.isExpressionStatement(node)) {
         if (defineMethodSeat(node.expression)) {
-          fileFunctions.push(harvestDefineMethodSeat(node, checker, relPath));
+          fileFunctions.push(
+            harvestDefineMethodSeat(node, checker, relPath, undefined, conventions),
+          );
           return;
         }
         const classMethodsBlock = concernClassMethodsBlock(node.expression);
         if (classMethodsBlock) {
-          const methods = harvestModuleBlockMethods(classMethodsBlock.block, checker, relPath);
+          const methods = harvestModuleBlockMethods(
+            classMethodsBlock.block,
+            checker,
+            relPath,
+            conventions,
+          );
           if (methods.length === 0) return;
           const seat = `${classMethodsBlock.host}.ClassMethods`;
           const prior = info.modules[`${relPath}:${seat}`];
@@ -924,7 +934,14 @@ export function extractFromProgram(
         }
         const seated = seatedClassExpression(node);
         if (!seated) return;
-        const classInfo = extractClass(seated.cls, checker, relPath, srcDir);
+        const classInfo = extractClass(
+          seated.cls,
+          checker,
+          relPath,
+          srcDir,
+          undefined,
+          conventions,
+        );
         if (classInfo) {
           info.classes[`${relPath}:${seated.seat}`] = classInfo;
           fileHasClassOrModule = true;
@@ -967,7 +984,7 @@ export function extractFromProgram(
         const name = node.name.text;
         const modKey = `${relPath}:${name}`;
         const nestedNamespaces: ClassInfo[] = [];
-        const extracted = extractNamespace(node, checker, relPath, nestedNamespaces);
+        const extracted = extractNamespace(node, checker, relPath, nestedNamespaces, conventions);
         for (const ns of nestedNamespaces) {
           const nsKey = `${relPath}:${ns.name}`;
           const prior = info.modules[nsKey];
@@ -984,7 +1001,7 @@ export function extractFromProgram(
         if (node.body && ts.isModuleBlock(node.body)) {
           for (const stmt of node.body.statements) {
             if (!ts.isClassDeclaration(stmt) || !stmt.name || !isExported(stmt)) continue;
-            const nested = extractClass(stmt, checker, relPath, srcDir);
+            const nested = extractClass(stmt, checker, relPath, srcDir, undefined, conventions);
             if (nested) {
               info.classes[`${relPath}:${nested.name}`] = nested;
             }
@@ -1094,8 +1111,8 @@ export function extractFromProgram(
         const line = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1;
         const fnOptionKeys = extractOptionKeys(node.parameters, checker);
         const fnOptionReads = extractOptionReads(node.parameters, node.body);
-        const fnCalls = extractCalls(node.body);
-        const fnCallSeq = extractCallSeq(node.body);
+        const fnCalls = extractCalls(node.body, conventions);
+        const fnCallSeq = extractCallSeq(node.body, conventions);
         const fnCallArgs = extractCallArgs(node.body);
         const fnSkeleton = extractSkeleton(node.body);
         const fnShapeTokens = extractShapeTokens(node.body);
@@ -1141,12 +1158,19 @@ export function extractFromProgram(
         });
       } else if (ts.isVariableStatement(node) && isExported(node) && constClassExpression(node)) {
         const { seat, cls } = constClassExpression(node)!;
-        const classInfo = extractClass(cls, checker, relPath, srcDir);
+        const classInfo = extractClass(cls, checker, relPath, srcDir, undefined, conventions);
         if (classInfo) {
           info.classes[`${relPath}:${seat}`] = classInfo;
           fileHasClassOrModule = true;
           for (const nested of staticClassExpressions(cls, seat)) {
-            const nestedInfo = extractClass(nested.cls, checker, relPath, srcDir, nested.name);
+            const nestedInfo = extractClass(
+              nested.cls,
+              checker,
+              relPath,
+              srcDir,
+              nested.name,
+              conventions,
+            );
             if (nestedInfo && nested.conditional) nestedInfo.conditionalSeat = true;
             if (nestedInfo) info.classes[`${relPath}:${nested.seat}`] = nestedInfo;
           }
@@ -1173,7 +1197,13 @@ export function extractFromProgram(
               : decl.initializer);
           const objectLiteral = ts.isObjectLiteralExpression(literal);
           const methods = ts.isObjectLiteralExpression(literal)
-            ? harvestObjectLiteralMethods(literal, checker, relPath, moduleLiteral !== undefined)
+            ? harvestObjectLiteralMethods(
+                literal,
+                checker,
+                relPath,
+                moduleLiteral !== undefined,
+                conventions,
+              )
             : isDefineModuleCall(unwrapAssertions(decl.initializer))
               ? (unwrapAssertions(decl.initializer) as ts.CallExpression).arguments
                   .map(unwrapAssertions)
@@ -1191,8 +1221,10 @@ export function extractFromProgram(
                       ),
                     ),
                   )
-                  .flatMap((o) => harvestObjectLiteralMethods(o, checker, relPath))
-              : harvestModuleInstanceMethods(decl.initializer, checker, relPath);
+                  .flatMap((o) =>
+                    harvestObjectLiteralMethods(o, checker, relPath, undefined, conventions),
+                  )
+              : harvestModuleInstanceMethods(decl.initializer, checker, relPath, conventions);
           // A Ruby module nested in a plain-object module
           // (`LibXML::Conversions::Document`, `ForkTracker::CoreExt`) is a
           // capitalised member holding its own object literal that the file
@@ -1206,7 +1238,13 @@ export function extractFromProgram(
               if (!/^[A-Z]/.test(prop.name.text) || isConstantCaseName(prop.name.text)) continue;
               const nested = unwrapAssertions(prop.initializer);
               if (!ts.isObjectLiteralExpression(nested)) continue;
-              const nestedMethods = harvestObjectLiteralMethods(nested, checker, relPath);
+              const nestedMethods = harvestObjectLiteralMethods(
+                nested,
+                checker,
+                relPath,
+                undefined,
+                conventions,
+              );
               const nestedKey = `${relPath}:${decl.name.text}.${prop.name.text}`;
               if (!mixedInPaths.has(`${decl.name.text}.${prop.name.text}`)) continue;
               if (nestedMethods.length === 0 || info.modules[nestedKey]) continue;
@@ -1382,7 +1420,7 @@ export function extractFromProgram(
         }
       }
 
-      for (const own of factoryClassMembers(node, checker, relPath, srcDir)) {
+      for (const own of factoryClassMembers(node, checker, relPath, srcDir, conventions)) {
         const at = mixinMethods.findIndex(
           (m) => m.name === own.name && !!m.isStatic === !!own.isStatic,
         );
@@ -1432,7 +1470,7 @@ export function extractFromProgram(
           }
         }
         if (!hooked) continue;
-        const classInfo = extractClass(stmt, checker, relPath, srcDir);
+        const classInfo = extractClass(stmt, checker, relPath, srcDir, undefined, conventions);
         if (classInfo) {
           info.classes[`${relPath}:${name}`] = classInfo;
           fileHasClassOrModule = true;
@@ -1510,7 +1548,7 @@ export function extractFromProgram(
       }
     }
 
-    for (const generated of collectAttributeMacroMembers(sourceFile.statements)) {
+    for (const generated of collectAttributeMacroMembers(sourceFile.statements, conventions)) {
       if (!ATTRIBUTE_MACRO_CLASSES.has(`${relPath}:${generated.receiver}`)) continue;
       const entity = info.classes[`${relPath}:${generated.receiver}`];
       if (entity === undefined) continue;
@@ -1529,7 +1567,7 @@ export function extractFromProgram(
       else entity.instanceMethods[at] = method;
     }
 
-    for (const generated of collectDefineColumnMethodsMembers(sourceFile)) {
+    for (const generated of collectDefineColumnMethodsMembers(sourceFile, undefined, conventions)) {
       const entity = info.classes[`${relPath}:${generated.receiver}`];
       if (entity === undefined) continue;
       const at = entity.instanceMethods.findIndex((m) => m.name === generated.name);
@@ -1639,6 +1677,7 @@ export function extractFromProgram(
       sourceFile,
       checker,
       relPath,
+      conventions,
     )) {
       const mod = info.modules[`${relPath}:${owner}`];
       if (mod === undefined) continue;
@@ -1730,8 +1769,8 @@ export function extractFromProgram(
                     ts.isFunctionExpression(decl.initializer))
                 ? decl.initializer.body
                 : undefined;
-            const calls = extractCalls(body);
-            const callSeq = extractCallSeq(body);
+            const calls = extractCalls(body, conventions);
+            const callSeq = extractCallSeq(body, conventions);
             const callArgs = extractCallArgs(body);
             const skeleton = extractSkeleton(body);
             const shapeTokens = extractShapeTokens(body);
@@ -1782,7 +1821,12 @@ export function extractFromProgram(
       }
     }
 
-    for (const credited of creditMixinObjectLiteralKeys(sourceFile, checker, relPath)) {
+    for (const credited of creditMixinObjectLiteralKeys(
+      sourceFile,
+      checker,
+      relPath,
+      conventions,
+    )) {
       if (fileFunctions.some((f) => f.name === credited.name)) continue;
       fileFunctions.push(credited);
     }
@@ -1986,7 +2030,15 @@ export function extractFromProgram(
         // Inline object literal: `include(Host, { foo() {...}, bar: ... })`.
         // No module name to reference — push methods straight onto the host.
         if (ts.isObjectLiteralExpression(modArg)) {
-          pushMethods(harvestObjectLiteralMethods(modArg, checker, hostInfo.file ?? ""));
+          pushMethods(
+            harvestObjectLiteralMethods(
+              modArg,
+              checker,
+              hostInfo.file ?? "",
+              undefined,
+              conventions,
+            ),
+          );
           return;
         }
 
@@ -2007,7 +2059,13 @@ export function extractFromProgram(
             ts.isObjectLiteralExpression(propDecl.initializer)
           ) {
             pushMethods(
-              harvestObjectLiteralMethods(propDecl.initializer, checker, hostInfo.file ?? ""),
+              harvestObjectLiteralMethods(
+                propDecl.initializer,
+                checker,
+                hostInfo.file ?? "",
+                undefined,
+                conventions,
+              ),
               propDecl,
             );
           }
@@ -2038,7 +2096,13 @@ export function extractFromProgram(
           // also push the name onto extends for compare.ts resolution.
           for (const literal of moduleObjectLiterals(sym, checker)) {
             pushMethods(
-              harvestObjectLiteralMethods(literal, checker, hostInfo.file ?? ""),
+              harvestObjectLiteralMethods(
+                literal,
+                checker,
+                hostInfo.file ?? "",
+                undefined,
+                conventions,
+              ),
               literal,
             );
           }
@@ -2118,7 +2182,9 @@ export function extractFromProgram(
 
       // Inline object literal: `extend(Host, { foo() {...}, bar: ... })`.
       if (ts.isObjectLiteralExpression(modArg)) {
-        pushMethods(harvestObjectLiteralMethods(modArg, checker, hostInfo.file ?? ""));
+        pushMethods(
+          harvestObjectLiteralMethods(modArg, checker, hostInfo.file ?? "", undefined, conventions),
+        );
         return;
       }
 
@@ -2137,7 +2203,13 @@ export function extractFromProgram(
           ts.isObjectLiteralExpression(propDecl.initializer)
         ) {
           pushMethods(
-            harvestObjectLiteralMethods(propDecl.initializer, checker, hostInfo.file ?? ""),
+            harvestObjectLiteralMethods(
+              propDecl.initializer,
+              checker,
+              hostInfo.file ?? "",
+              undefined,
+              conventions,
+            ),
           );
         }
         return;
@@ -2158,7 +2230,15 @@ export function extractFromProgram(
             init = init.expression;
           }
           if (ts.isObjectLiteralExpression(init)) {
-            pushMethods(harvestObjectLiteralMethods(init, checker, hostInfo.file ?? ""));
+            pushMethods(
+              harvestObjectLiteralMethods(
+                init,
+                checker,
+                hostInfo.file ?? "",
+                undefined,
+                conventions,
+              ),
+            );
           }
         }
 
@@ -3992,12 +4072,13 @@ export function factoryClassMembers(
   checker: ts.TypeChecker,
   file: string,
   srcDir?: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): MethodInfo[] {
   if (!fn.body) return [];
   const out: MethodInfo[] = [];
   for (const stmt of fn.body.statements) {
     if (!ts.isClassDeclaration(stmt) || !stmt.name) continue;
-    const info = extractClass(stmt, checker, file, srcDir);
+    const info = extractClass(stmt, checker, file, srcDir, undefined, conventions);
     if (!info) continue;
     out.push(...info.instanceMethods, ...info.classMethods);
   }
@@ -4028,11 +4109,12 @@ export function isConstantCaseName(name: string): boolean {
  */
 function collectAttributeMacroMembers(
   statements: Iterable<ts.Statement>,
+  conventions: Conventions,
 ): { receiver: string; name: string; node: ts.Node }[] {
   const out: { receiver: string; name: string; node: ts.Node }[] = [];
   for (const statement of statements) {
     if (ts.isBlock(statement)) {
-      out.push(...collectAttributeMacroMembers(statement.statements));
+      out.push(...collectAttributeMacroMembers(statement.statements, conventions));
       continue;
     }
     if (!ts.isExpressionStatement(statement)) continue;
@@ -4076,6 +4158,7 @@ interface DefineColumnMethodsMember {
 function collectDefineColumnMethodsMembers(
   sourceFile: ts.SourceFile,
   statements: Iterable<ts.Statement> = sourceFile.statements,
+  conventions: Conventions,
 ): DefineColumnMethodsMember[] {
   const out: DefineColumnMethodsMember[] = [];
   const lineOf = (node: ts.Node): number =>
@@ -4132,7 +4215,7 @@ function collectDefineColumnMethodsMembers(
     if (!ts.isFunctionExpression(hook) || !base || !ts.isIdentifier(base)) continue;
     hooks.set(
       owner,
-      collectDefineColumnMethodsMembers(sourceFile, hook.body.statements).filter(
+      collectDefineColumnMethodsMembers(sourceFile, hook.body.statements, conventions).filter(
         (member) => member.receiver === base.text,
       ),
     );
@@ -4750,6 +4833,7 @@ function collectIncludedHelperBlockMembers(
   sourceFile: ts.SourceFile,
   checker: ts.TypeChecker,
   relPath: string,
+  conventions: Conventions,
 ): { owner: string; methods: MethodInfo[] }[] {
   const out: { owner: string; methods: MethodInfo[] }[] = [];
   for (const stmt of sourceFile.statements) {
@@ -4776,7 +4860,10 @@ function collectIncludedHelperBlockMembers(
       ) {
         for (const arg of node.arguments.slice(1)) {
           if (ts.isObjectLiteralExpression(arg)) {
-            out.push({ owner, methods: harvestObjectLiteralMethods(arg, checker, relPath) });
+            out.push({
+              owner,
+              methods: harvestObjectLiteralMethods(arg, checker, relPath, undefined, conventions),
+            });
           }
         }
         return;
@@ -5000,6 +5087,7 @@ export function harvestModuleInstanceMethods(
   init: ts.Expression,
   checker: ts.TypeChecker,
   file: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): MethodInfo[] {
   const literals: ts.ObjectLiteralExpression[] = [];
   let cur = unwrapAssertions(init);
@@ -5014,11 +5102,13 @@ export function harvestModuleInstanceMethods(
   }
   if (!ts.isNewExpression(cur) || !ts.isIdentifier(cur.expression)) return [];
   if (cur.expression.text !== "Module") return [];
-  const out = literals.flatMap((literal) => harvestObjectLiteralMethods(literal, checker, file));
+  const out = literals.flatMap((literal) =>
+    harvestObjectLiteralMethods(literal, checker, file, undefined, conventions),
+  );
 
   const block = cur.arguments?.[0];
   if (!block) return out;
-  return [...out, ...harvestModuleBlockMethods(block, checker, file)];
+  return [...out, ...harvestModuleBlockMethods(block, checker, file, conventions)];
 }
 
 function blockMethodInfo(
@@ -5027,14 +5117,15 @@ function blockMethodInfo(
   body: ts.Expression,
   checker: ts.TypeChecker,
   file: string,
+  conventions: Conventions,
 ): MethodInfo | undefined {
   const fn = unwrapAssertions(body);
   const inline = ts.isFunctionExpression(fn) || ts.isArrowFunction(fn);
   const params = inline ? extractParameters(fn.parameters) : paramsOfCallableRef(fn, checker);
   if (!params) return undefined;
   const optionKeys = inline ? extractOptionKeys(fn.parameters, checker) : undefined;
-  const calls = inline ? extractCalls(fn.body) : undefined;
-  const callSeq = inline ? extractCallSeq(fn.body) : undefined;
+  const calls = inline ? extractCalls(fn.body, conventions) : undefined;
+  const callSeq = inline ? extractCallSeq(fn.body, conventions) : undefined;
   const callArgs = inline ? extractCallArgs(fn.body) : undefined;
   const statement = ts.isExpressionStatement(node.parent) ? node.parent : undefined;
   const noRailsEquivalent = statement ? noRailsEquivalentReason(statement) : undefined;
@@ -5066,6 +5157,7 @@ export function harvestModuleBlockMethods(
   block: ts.Expression,
   checker: ts.TypeChecker,
   file: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): MethodInfo[] {
   const out: MethodInfo[] = [];
   if (!(ts.isArrowFunction(block) || ts.isFunctionExpression(block))) return out;
@@ -5081,7 +5173,14 @@ export function harvestModuleBlockMethods(
       ts.isIdentifier(node.left.expression) &&
       node.left.expression.text === mod.text
     ) {
-      const method = blockMethodInfo(node, node.left.name.text, node.right, checker, file);
+      const method = blockMethodInfo(
+        node,
+        node.left.name.text,
+        node.right,
+        checker,
+        file,
+        conventions,
+      );
       if (method) out.push(method);
       return;
     }
@@ -5110,13 +5209,14 @@ export function harvestModuleBlockMethods(
     if (node.expression.name.text === "include") {
       const literal =
         node.arguments[0] && sameFileObjectLiteral(unwrapAssertions(node.arguments[0]));
-      if (literal) out.push(...harvestObjectLiteralMethods(literal, checker, file));
+      if (literal)
+        out.push(...harvestObjectLiteralMethods(literal, checker, file, undefined, conventions));
       return;
     }
     if (node.expression.name.text !== "defineMethod") return;
     const [name, body] = node.arguments;
     if (!name || !ts.isStringLiteralLike(name) || !body) return;
-    const method = blockMethodInfo(node, name.text, body, checker, file);
+    const method = blockMethodInfo(node, name.text, body, checker, file, conventions);
     if (method) out.push(method);
   };
   visit(block.body);
@@ -5203,13 +5303,14 @@ function harvestDefineMethodSeat(
   checker: ts.TypeChecker,
   file: string,
   name: string = defineMethodSeat(node.expression)!.name.text,
+  conventions: Conventions,
 ): MethodInfo {
   const body = (node.expression as ts.CallExpression).arguments[2] as
     | ts.FunctionExpression
     | ts.ArrowFunction;
   const optionKeys = extractOptionKeys(body.parameters, checker);
-  const calls = extractCalls(body.body);
-  const callSeq = extractCallSeq(body.body);
+  const calls = extractCalls(body.body, conventions);
+  const callSeq = extractCallSeq(body.body, conventions);
   const callArgs = extractCallArgs(body.body);
   const skeleton = extractSkeleton(body.body);
   const noRailsEquivalent = noRailsEquivalentReason(node);
@@ -5253,6 +5354,7 @@ export function harvestObjectLiteralMethods(
   checker: ts.TypeChecker,
   file: string,
   dataSlots = false,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): MethodInfo[] {
   const out: MethodInfo[] = [];
   const slots = new Set<string>();
@@ -5297,8 +5399,8 @@ export function harvestObjectLiteralMethods(
       params = extractParameters(prop.parameters);
       optionKeys = extractOptionKeys(prop.parameters, checker);
       optionReads = extractOptionReads(prop.parameters, prop.body);
-      calls = extractCalls(prop.body);
-      callSeq = extractCallSeq(prop.body);
+      calls = extractCalls(prop.body, conventions);
+      callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
       skeleton = extractSkeleton(prop.body);
     } else if (ts.isShorthandPropertyAssignment(prop)) {
@@ -5310,15 +5412,15 @@ export function harvestObjectLiteralMethods(
       noRailsEquivalent ??= noRailsEquivalentOfSymbol(valueSymbol, checker);
     } else if (ts.isGetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
-      calls = extractCalls(prop.body);
-      callSeq = extractCallSeq(prop.body);
+      calls = extractCalls(prop.body, conventions);
+      callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
     } else if (ts.isSetAccessorDeclaration(prop) && prop.name && ts.isIdentifier(prop.name)) {
       mname = prop.name.text;
       writer = true;
       params = extractParameters(prop.parameters);
-      calls = extractCalls(prop.body);
-      callSeq = extractCallSeq(prop.body);
+      calls = extractCalls(prop.body, conventions);
+      callSeq = extractCallSeq(prop.body, conventions);
       callArgs = extractCallArgs(prop.body);
     } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name)) {
       const init = prop.initializer;
@@ -5327,8 +5429,8 @@ export function harvestObjectLiteralMethods(
         params = extractParameters(init.parameters);
         optionKeys = extractOptionKeys(init.parameters, checker);
         optionReads = extractOptionReads(init.parameters, init.body);
-        calls = extractCalls(init.body);
-        callSeq = extractCallSeq(init.body);
+        calls = extractCalls(init.body, conventions);
+        callSeq = extractCallSeq(init.body, conventions);
         callArgs = extractCallArgs(init.body);
         skeleton = extractSkeleton(init.body);
       } else if (
@@ -5441,6 +5543,7 @@ export function creditMixinObjectLiteralKeys(
   sourceFile: ts.SourceFile,
   checker: ts.TypeChecker,
   relPath: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): MethodInfo[] {
   const out: MethodInfo[] = [];
   for (const node of sourceFile.statements) {
@@ -5476,8 +5579,8 @@ export function creditMixinObjectLiteralKeys(
         if (!target) continue;
         const line = prop.getSourceFile().getLineAndCharacterOfPosition(prop.getStart()).line + 1;
         const body = ts.isFunctionDeclaration(target) ? target.body : undefined;
-        const calls = body && extractCalls(body);
-        const callSeq = body && extractCallSeq(body);
+        const calls = body && extractCalls(body, conventions);
+        const callSeq = body && extractCallSeq(body, conventions);
         const callArgs = body && extractCallArgs(body);
         out.push({
           name,
@@ -5870,6 +5973,7 @@ export function extractClass(
   file: string,
   srcDir?: string,
   name: string | undefined = node.name?.text,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): ClassInfo | null {
   if (!name) return null;
 
@@ -5970,8 +6074,8 @@ export function extractClass(
       // module-function candidate is the one compared; the method name still
       // counts for presence/arity parity.
       const suppressed = namespaceSelfDelegationName(member.body, checker) === memberName;
-      const calls = suppressed ? undefined : extractCalls(member.body);
-      const callSeq = suppressed ? undefined : extractCallSeq(member.body);
+      const calls = suppressed ? undefined : extractCalls(member.body, conventions);
+      const callSeq = suppressed ? undefined : extractCallSeq(member.body, conventions);
       const callArgs = suppressed ? undefined : extractCallArgs(member.body);
       const skeleton = suppressed ? undefined : extractSkeleton(member.body);
       const shapeTokens = suppressed ? undefined : extractShapeTokens(member.body);
@@ -6013,8 +6117,8 @@ export function extractClass(
       const params = extractParameters(member.parameters);
       // Constructor bodies are the home of bare `super(...)` chains — capture
       // calls here so calls-parity can flag a ported constructor that drops it.
-      const calls = extractCalls(member.body);
-      const callSeq = extractCallSeq(member.body);
+      const calls = extractCalls(member.body, conventions);
+      const callSeq = extractCallSeq(member.body, conventions);
       const callArgs = extractCallArgs(member.body);
       const skeleton = extractSkeleton(member.body);
       const shapeTokens = extractShapeTokens(member.body);
@@ -6053,8 +6157,8 @@ export function extractClass(
         });
       }
     } else if (ts.isGetAccessorDeclaration(member) && memberName) {
-      const calls = extractCalls(member.body);
-      const callSeq = extractCallSeq(member.body);
+      const calls = extractCalls(member.body, conventions);
+      const callSeq = extractCallSeq(member.body, conventions);
       const callArgs = extractCallArgs(member.body);
       const skeleton = extractSkeleton(member.body);
       const shapeTokens = extractShapeTokens(member.body);
@@ -6082,8 +6186,8 @@ export function extractClass(
       }
     } else if (ts.isSetAccessorDeclaration(member) && memberName) {
       const params = extractParameters(member.parameters);
-      const calls = extractCalls(member.body);
-      const callSeq = extractCallSeq(member.body);
+      const calls = extractCalls(member.body, conventions);
+      const callSeq = extractCallSeq(member.body, conventions);
       const callArgs = extractCallArgs(member.body);
       const skeleton = extractSkeleton(member.body);
       const shapeTokens = extractShapeTokens(member.body);
@@ -6398,6 +6502,7 @@ function extractNamespace(
   checker: ts.TypeChecker,
   file: string,
   nested: ClassInfo[] = [],
+  conventions: Conventions,
 ): ClassInfo {
   const name = node.name.text;
   const instanceMethods: MethodInfo[] = [];
@@ -6416,7 +6521,7 @@ function extractNamespace(
           ...(noRailsEquivalent !== undefined ? { noRailsEquivalent } : {}),
         });
       } else if (ts.isModuleDeclaration(stmt) && stmt.name && isExported(stmt)) {
-        nested.push(extractNamespace(stmt, checker, file, nested));
+        nested.push(extractNamespace(stmt, checker, file, nested, conventions));
       } else if (ts.isVariableStatement(stmt) && isExported(stmt)) {
         const line = stmt.getSourceFile().getLineAndCharacterOfPosition(stmt.getStart()).line + 1;
         // JSDoc attaches to the statement, not the individual declarator.
@@ -6798,8 +6903,8 @@ function hasNegatedCallbackBody(arg: ts.Expression): boolean {
  * matching the Ruby extractor's `calls.uniq` (extract-ruby-api.rb:2043), so the
  * two sequences are directly comparable.
  */
-function extractCallSeq(node: ts.Node | undefined): string[] | undefined {
-  return collectCalls(node, true);
+function extractCallSeq(node: ts.Node | undefined, conventions: Conventions): string[] | undefined {
+  return collectCalls(node, true, conventions);
 }
 
 /**
@@ -8123,8 +8228,8 @@ function extractShapeTokens(node: ts.Node | undefined): string[] | undefined {
   return tokens.length === 0 ? undefined : tokens;
 }
 
-function extractCalls(node: ts.Node | undefined): string[] | undefined {
-  const names = collectCalls(node);
+function extractCalls(node: ts.Node | undefined, conventions: Conventions): string[] | undefined {
+  const names = collectCalls(node, undefined, conventions);
   return names === undefined ? undefined : [...names].sort();
 }
 
@@ -8570,6 +8675,7 @@ function answersVoid(n: ts.Node): boolean {
 function collectCalls(
   node: ts.Node | undefined,
   skipHoistedClosures = false,
+  conventions: Conventions,
 ): string[] | undefined {
   if (!node) return undefined;
   const aliases = currentImportAliases;
@@ -8589,7 +8695,7 @@ function collectCalls(
   // body ALSO calls is dropped with it, deliberately: the enclosing occurrence
   // is no less ambiguous, since Ruby's single counterpart may correspond to
   // either position.
-  const hoisted = skipHoistedClosures ? hoistedClosureCalls(node) : undefined;
+  const hoisted = skipHoistedClosures ? hoistedClosureCalls(node, conventions) : undefined;
   const invoked = skipHoistedClosures ? invokedCallKeys(node) : undefined;
   const addNegated = (expr: ts.Node, ...called: string[]): void => {
     if (!isNegatedOperand(expr)) return;
@@ -8612,7 +8718,8 @@ function collectCalls(
   const addHashForm = (form: string, receiver: ts.Expression | undefined): void => {
     if (skipHoistedClosures || receiver === undefined) return;
     hashForms.add(`${NATIVE_FORM_PREFIX}${form}`);
-    const tails = form === "spread" ? spreadReceiverNames(receiver) : [receiverTailName(receiver)];
+    const tails =
+      form === "spread" ? spreadReceiverNames(receiver, conventions) : [receiverTailName(receiver)];
     for (const tail of tails) {
       if (tail !== undefined) hashForms.add(`${NATIVE_FORM_PREFIX}${form}:${tail}`);
     }
@@ -9359,13 +9466,19 @@ function isPlainObjectConstruction(n: ts.Node): boolean {
  * camelized key of a string-keyed index read (`result["path_params"]`, Ruby
  * `result[:path_params]`), and either branch of a conditional.
  */
-function spreadReceiverNames(receiver: ts.Expression): (string | undefined)[] {
+function spreadReceiverNames(
+  receiver: ts.Expression,
+  conventions: Conventions,
+): (string | undefined)[] {
   let e = receiver;
   while (ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e) || ts.isAsExpression(e)) {
     e = e.expression;
   }
   if (ts.isConditionalExpression(e)) {
-    return [...spreadReceiverNames(e.whenTrue), ...spreadReceiverNames(e.whenFalse)];
+    return [
+      ...spreadReceiverNames(e.whenTrue, conventions),
+      ...spreadReceiverNames(e.whenFalse, conventions),
+    ];
   }
   if (
     ts.isBinaryExpression(e) &&
@@ -9374,7 +9487,7 @@ function spreadReceiverNames(receiver: ts.Expression): (string | undefined)[] {
     ts.isObjectLiteralExpression(e.right) &&
     e.right.properties.length === 0
   ) {
-    return spreadReceiverNames(e.left);
+    return spreadReceiverNames(e.left, conventions);
   }
   if (ts.isCallExpression(e)) {
     const callee = e.expression;
@@ -9540,11 +9653,15 @@ function isLocalBoundFunction(node: ts.Node): boolean {
 }
 
 /** Every call name reachable from a hoisted closure's body. See collectCalls. */
-function hoistedClosureCalls(node: ts.Node): Set<string> {
+function hoistedClosureCalls(node: ts.Node, conventions: Conventions): Set<string> {
   const found = new Set<string>();
   const visit = (n: ts.Node): void => {
     if (isLocalBoundFunction(n)) {
-      for (const name of collectCalls((n as ts.VariableDeclaration).initializer) ?? []) {
+      for (const name of collectCalls(
+        (n as ts.VariableDeclaration).initializer,
+        undefined,
+        conventions,
+      ) ?? []) {
         found.add(name);
       }
       return;

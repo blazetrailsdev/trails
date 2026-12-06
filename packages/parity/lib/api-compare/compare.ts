@@ -804,11 +804,13 @@ export function significantCallsForReceivers(
   base: { has(value: string): boolean } = SIGNIFICANT_CALLS,
   tsNativeForms: ReadonlySet<string> = new Set(),
   receiverNames?: Record<string, readonly string[]>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): { has(value: string): boolean } {
   return {
     has: (value) => {
       if (!base.has(value)) return false;
-      if (hasNativeFormAnalogue(value, receivers, tsNativeForms, receiverNames)) return false;
+      if (hasNativeFormAnalogue(value, receivers, tsNativeForms, receiverNames, conventions))
+        return false;
       if (value === "new" && isCoreNewWithNoNewExpression(receivers?.new, tsNativeForms)) {
         return false;
       }
@@ -921,6 +923,7 @@ function hasNativeFormAnalogue(
   receivers: Record<string, readonly string[]> | undefined,
   tsNativeForms: ReadonlySet<string>,
   receiverNames: Record<string, readonly string[]> | undefined,
+  conventions: Conventions,
 ): boolean {
   const analogue = NATIVE_FORM_ANALOGUES.get(value);
   if (analogue === undefined || !tsNativeForms.has(analogue.form)) return false;
@@ -1009,6 +1012,7 @@ export function narrowPredicateCandidates(
   rubyCalls: readonly string[],
   mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
     rubyMethodToTs(rubyCall, undefined, undefined, conventions),
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): string[] {
   if (!rubyCall.endsWith("?")) return [...mapped];
   const plain = rubyCall.slice(0, -1);
@@ -1064,6 +1068,7 @@ export function suppressedCallClaims(
     rubyMethodToTs(rubyCall, undefined, undefined, conventions),
   significant: { has(value: string): boolean } = SIGNIFICANT_CALLS,
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): Set<string> {
   const claimed = new Set<string>();
   for (const rc of rubyCalls) {
@@ -1115,6 +1120,7 @@ export function significantMissingCalls(
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
   negatedTsCalls: Set<string> = new Set(),
   bodyRubyCalls: readonly string[] = rubyCalls,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): string[] {
   const missing: string[] = [];
   const claimed = suppressedCallClaims(
@@ -1124,6 +1130,7 @@ export function significantMissingCalls(
     mapCall,
     significant,
     aliasCall,
+    conventions,
   );
   const unclaimed = (calls: Set<string>) =>
     claimed.size === 0 ? calls : new Set([...calls].filter((c) => !claimed.has(c)));
@@ -1148,7 +1155,7 @@ export function significantMissingCalls(
     }
     const raw = mapCall(rc);
     if (!raw || raw.length === 0) continue;
-    const mapped = narrowPredicateCandidates(rc, raw, bodyRubyCalls, mapCall);
+    const mapped = narrowPredicateCandidates(rc, raw, bodyRubyCalls, mapCall, conventions);
     if (!mapped.some(isPortedWithArgs)) continue;
     if (mapped.some((c) => availableTsCalls.has(c))) continue;
     // A NEGATED alias (`exclude? → includes`, `none? → every`) is matched
@@ -1194,6 +1201,7 @@ export function ambiguousTsNames(
   rubyCalls: readonly string[],
   mapCall: (rubyCall: string) => string[] | null = (rubyCall) =>
     rubyMethodToTs(rubyCall, undefined, undefined, conventions),
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): Set<string> {
   const owners = new Map<string, Set<string>>();
   for (const rc of new Set(rubyCalls)) {
@@ -1283,10 +1291,11 @@ export function reorderedCalls(
   bodyRubyCalls: readonly string[] = rubyCalls,
   aliasCall: (rubyCall: string) => string[] = jsEnumerableAliases,
   rubyStringEval = false,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): string[] {
   tsCalls = resolveEvalCallbackCalls(tsCalls, rubyStringEval);
   const unpositioned = new Set([
-    ...ambiguousTsNames(bodyRubyCalls, mapCall),
+    ...ambiguousTsNames(bodyRubyCalls, mapCall, conventions),
     ...suppressedCallClaims(
       bodyRubyCalls.filter((rc) => rc !== rubyName),
       new Set(tsCalls),
@@ -1294,6 +1303,7 @@ export function reorderedCalls(
       mapCall,
       significant,
       aliasCall,
+      conventions,
     ),
   ]);
   const rubySeq: string[] = [];
@@ -1303,7 +1313,7 @@ export function reorderedCalls(
     if (!significant.has(rc)) continue;
     const raw = mapCall(rc);
     if (!raw || raw.length === 0) continue;
-    const mapped = narrowPredicateCandidates(rc, raw, bodyRubyCalls, mapCall);
+    const mapped = narrowPredicateCandidates(rc, raw, bodyRubyCalls, mapCall, conventions);
     if (!mapped.some(isPortedWithArgs)) continue;
     const hit = mapped.find((c) => tsCalls.includes(c) && !unpositioned.has(c));
     if (hit === undefined) continue;
@@ -1670,6 +1680,7 @@ export function rubyCallToTsForReceivers(
   pkg: string | undefined,
   receivers: Record<string, string[]> | undefined,
   fileDefinesInstanceNew: boolean,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): string[] | null {
   const mapped = rubyCallToTs(rc, pkg, conventions);
   const kinds = receivers?.[rc];
@@ -2267,6 +2278,7 @@ export function recordTsSeatOwners(
 export function rubyModuleInstanceNamesByTsFile(
   rubyModules: Record<string, { file?: string; instanceMethods: { name: string }[] }>,
   pkg: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): Map<string, Map<string, Set<string>>> {
   const byFile = new Map<string, Map<string, Set<string>>>();
   for (const [fqn, mod] of Object.entries(rubyModules)) {
@@ -2276,7 +2288,8 @@ export function rubyModuleInstanceNamesByTsFile(
     const byModule = byFile.get(tsFile) ?? new Map<string, Set<string>>();
     const names = byModule.get(short) ?? new Set<string>();
     for (const m of mod.instanceMethods) {
-      for (const c of rubyMethodToTsForFqn(fqn, m.name, undefined, pkg) ?? []) names.add(c);
+      for (const c of rubyMethodToTsForFqn(fqn, m.name, undefined, pkg, conventions) ?? [])
+        names.add(c);
     }
     byModule.set(short, names);
     byFile.set(tsFile, byModule);
@@ -2696,6 +2709,7 @@ export function writerPairedWithReader(
   rubyName: string,
   tsName: string,
   siblingRubyNames: ReadonlySet<string>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
   if (!rubyName.endsWith("=")) return false;
   const base = rubyName.slice(0, -1);
@@ -2724,6 +2738,7 @@ export function predicatePairedWithBareTwin(
   rubyName: string,
   tsName: string,
   twinRubyNames: ReadonlySet<string>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
   if (!rubyName.endsWith("?")) return false;
   const base = rubyName.slice(0, -1);
@@ -2744,6 +2759,7 @@ export function predicateKindMismatch(
   rubyName: string,
   tsName: string,
   admitsBoolean: readonly (boolean | undefined)[] | undefined,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
   if (!rubyName.endsWith("?")) return false;
   if (
@@ -3303,7 +3319,11 @@ export const TS_PARENT_ALIASES: { transform: (ruby: string) => string }[] = [
   { transform: (r) => `${r}Type` },
 ];
 
-export function nameMatches(rubyName: string, tsName: string): boolean {
+export function nameMatches(
+  rubyName: string,
+  tsName: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): boolean {
   if (rubyName === tsName) return true;
   if (RUBY_ERROR_BUILTINS.has(rubyName) && tsName === "Error") return true;
   if (
@@ -3376,6 +3396,7 @@ export function resolveTsClassForRuby(
   short: string,
   expectedFile: string,
   tsByFileName: Map<string, ClassInfo>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): ClassInfo | undefined {
   const direct = tsByFileName.get(`${expectedFile}::${short}`);
   const aliasMatches = TS_PARENT_ALIASES.map(({ transform }) =>
@@ -3414,7 +3435,10 @@ export function resolveTsClassForRuby(
  * longer dropped — see {@link collectRubyEntities} — so nothing selects a
  * lexical parent any more.
  */
-export function primaryClassesPerFile(classes: Record<string, ClassInfo>): Map<string, string> {
+export function primaryClassesPerFile(
+  classes: Record<string, ClassInfo>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): Map<string, string> {
   const inheritance = new Map<string, string>();
   const shorter = (fqn: string, existing: string | undefined) =>
     !existing || fqn.split("::").length < existing.split("::").length;
@@ -3431,6 +3455,7 @@ export function superclassesMatch(
   rubySuper: string | null,
   tsChain: string[],
   tsName: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
   // `class X < ::Foo` records the absolute marker; TS names never carry it.
   rubySuper = rubySuper?.replace(/^::/, "") ?? null;
@@ -3441,7 +3466,7 @@ export function superclassesMatch(
   const expectedIntermediate = TS_ROOT_INTERMEDIATE.get(tsName);
   if (!rubySuper && expectedIntermediate && tsChain.includes(expectedIntermediate)) return true;
   if (!rubySuper || tsChain.length === 0) return false;
-  return tsChain.some((ancestor) => nameMatches(rubySuper, ancestor));
+  return tsChain.some((ancestor) => nameMatches(rubySuper, ancestor, conventions));
 }
 
 /**
@@ -3723,11 +3748,12 @@ export function mixinMethodCreditedToOwnFile(
   pkg: string,
   rubyFileHasBucket: (rubyFile: string) => boolean,
   tsMethodsByFile: ReadonlyMap<string, Set<string>>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): { tsName: string; tsFile: string } | null {
   const mixinFile = rm.mixinFile;
   if (mixinFile === undefined || mixinFile === hostRubyFile) return null;
   if (!rubyFileHasBucket(mixinFile)) return null;
-  const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg);
+  const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg, conventions);
   if (candidates === null) return null;
   const tsFile = rubyFileToTs(mixinFile, pkg, true, conventions);
   const mixinTsMethods = tsMethodsByFile.get(tsFile);
@@ -3762,10 +3788,11 @@ export function reopeningMethodCreditedToOwnFile(
   hostRubyFile: string,
   pkg: string,
   tsMethodsByFile: ReadonlyMap<string, Set<string>>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): { tsName: string; tsFile: string } | null {
   const definedInFile = rm.definedInFile;
   if (definedInFile === undefined || definedInFile === hostRubyFile) return null;
-  const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg);
+  const candidates = rubyMethodToTsForFqn(rm.rubyModule, rm.rubyName, undefined, pkg, conventions);
   if (candidates === null) return null;
   const tsFile = rubyFileToTs(definedInFile, pkg, true, conventions);
   const reopeningTsMethods = tsMethodsByFile.get(tsFile);
@@ -3807,10 +3834,17 @@ export function bodyInDefiningFile(
   bodylessOwnersByFile: ReadonlyMap<string, Map<string, Set<string>>>,
   bodiedOwnersByFile: ReadonlyMap<string, Map<string, Set<string>>>,
   aliasNamesByFile?: ReadonlyMap<string, ReadonlySet<string>>,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): { tsName: string; tsFile: string } | null {
   const credited =
-    mixinMethodCreditedToOwnFile(rm, hostRubyFile, pkg, rubyFileHasBucket, tsMethodsByFile) ??
-    reopeningMethodCreditedToOwnFile(rm, hostRubyFile, pkg, tsMethodsByFile);
+    mixinMethodCreditedToOwnFile(
+      rm,
+      hostRubyFile,
+      pkg,
+      rubyFileHasBucket,
+      tsMethodsByFile,
+      conventions,
+    ) ?? reopeningMethodCreditedToOwnFile(rm, hostRubyFile, pkg, tsMethodsByFile, conventions);
   if (credited === null) return null;
   const declarationOnly = declarationOnlyInFile(
     credited.tsFile,
@@ -3858,6 +3892,7 @@ export function crossFileCredit(
   bodiedOwnersByFile: ReadonlyMap<string, Map<string, Set<string>>>,
   aliasNamesByFile: ReadonlyMap<string, ReadonlySet<string>> | undefined,
   viaInclude: { tsName: string; tsFile: string } | null,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): {
   arm: "include" | "mixin" | "reopening";
   move: { tsName: string; tsFile: string; inDefiningFile: boolean };
@@ -3873,6 +3908,7 @@ export function crossFileCredit(
       bodylessOwnersByFile,
       bodiedOwnersByFile,
       aliasNamesByFile,
+      conventions,
     );
     return {
       arm: "include",
@@ -3889,11 +3925,18 @@ export function crossFileCredit(
     pkg,
     rubyFileHasBucket,
     tsMethodsByFile,
+    conventions,
   );
   if (mixin !== null) {
     return { arm: "mixin", move: { ...mixin, inDefiningFile: true }, compared: null };
   }
-  const reopening = reopeningMethodCreditedToOwnFile(rm, hostRubyFile, pkg, tsMethodsByFile);
+  const reopening = reopeningMethodCreditedToOwnFile(
+    rm,
+    hostRubyFile,
+    pkg,
+    tsMethodsByFile,
+    conventions,
+  );
   if (reopening === null) return null;
   return { arm: "reopening", move: { ...reopening, inDefiningFile: true }, compared: reopening };
 }
@@ -4064,6 +4107,7 @@ export function rubyMethodToTsForFqn(
   name: string,
   siblingRubyNames?: ReadonlySet<string>,
   pkg?: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): string[] | null {
   return operatorSpelling(fqn, name) ?? rubyMethodToTs(name, siblingRubyNames, pkg, conventions);
 }
@@ -4088,10 +4132,14 @@ export function dedupeRubyMethodInto(
   rubyFile?: string,
   klass = false,
   pkg?: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): void {
   const tsMirrorNames =
     rubyFile === undefined ? null : scopedSkipMirrorName(rm.name, rubyFile, pkg, conventions);
-  if (tsMirrorNames === null && rubyMethodToTsForFqn(itemFqn, rm.name, undefined, pkg) === null) {
+  if (
+    tsMirrorNames === null &&
+    rubyMethodToTsForFqn(itemFqn, rm.name, undefined, pkg, conventions) === null
+  ) {
     return;
   }
   if (isRubyOnlyClass(itemFqn, conventions)) return;
@@ -4161,6 +4209,7 @@ export function rubyDefinitionBreakdown(
   allRuby: readonly RubyEntity[],
   pkg: string,
   inMode: (m: MethodInfo) => boolean,
+  conventions: Conventions = TRAILS_CONVENTIONS,
 ): DenominatorBreakdown {
   const byFile = new Map<string, { buckets: DenominatorBucket[]; seen: Set<string> }>();
   for (const entity of allRuby) {
@@ -4173,7 +4222,9 @@ export function rubyDefinitionBreakdown(
         [info.classMethods, true],
       ] as const) {
         for (const rm of methods.filter(inMode)) {
-          tally.buckets.push(rubyDefinitionBucket(rm.name, fqn, file, klass, tally.seen, pkg));
+          tally.buckets.push(
+            rubyDefinitionBucket(rm.name, fqn, file, klass, tally.seen, pkg, conventions),
+          );
         }
       }
     }
@@ -4199,9 +4250,13 @@ function rubyDefinitionBucket(
   klass: boolean,
   seen: Set<string>,
   pkg: string,
+  conventions: Conventions,
 ): DenominatorBucket {
   const tsMirrorNames = scopedSkipMirrorName(name, file, pkg, conventions);
-  if (tsMirrorNames === null && rubyMethodToTsForFqn(fqn, name, undefined, pkg) === null) {
+  if (
+    tsMirrorNames === null &&
+    rubyMethodToTsForFqn(fqn, name, undefined, pkg, conventions) === null
+  ) {
     return OPERATORS.has(name) ? "operator" : "globalSkip";
   }
   if (isRubyOnlyClass(fqn, conventions)) return "rowlessFile";
@@ -4658,8 +4713,6 @@ export function resolveEntityByDeclaringFile(
   return best;
 }
 
-let conventions: Conventions = TRAILS_CONVENTIONS;
-
 /** Where {@link main} compares: a loaded config's output directory, root, packages and conventions. */
 interface CompareOptions {
   outputDir?: string;
@@ -4674,16 +4727,13 @@ interface CompareOptions {
  * package table and its conventions. Omitted, it compares this checkout.
  */
 export function main(args: string[] = process.argv.slice(2), options: CompareOptions = {}) {
-  const previous = conventions;
-  conventions = options.conventions ?? TRAILS_CONVENTIONS;
-  try {
-    return compareUnder(args, options);
-  } finally {
-    conventions = previous;
-  }
+  return compareUnder(args, options);
 }
 
-function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }: CompareOptions) {
+function compareUnder(
+  args: string[],
+  { outputDir = OUTPUT_DIR, root, packages, conventions = TRAILS_CONVENTIONS }: CompareOptions,
+) {
   const rowOf = (pkg: string): ParityPackage => {
     const row = packages?.find((candidate) => candidate.name === pkg);
     if (row === undefined) throw new Error(`parity.config.ts in ${root} has no package ${pkg}`);
@@ -5145,7 +5195,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         tsInstanceOwnersByFileName,
         [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)],
         tsShouldInclude,
-        rubyModuleInstanceNamesByTsFile(rubyPkg.modules, pkg),
+        rubyModuleInstanceNamesByTsFile(rubyPkg.modules, pkg, conventions),
       );
 
       // Include file-level functions (top-level exports not in any class/interface)
@@ -5265,9 +5315,9 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
 
     // Collect all Ruby classes and modules with their methods
     const allRuby = collectRubyEntities(rubyPkg);
-    const denominator = rubyDefinitionBreakdown(allRuby, pkg, methodMatchesMode);
+    const denominator = rubyDefinitionBreakdown(allRuby, pkg, methodMatchesMode, conventions);
 
-    const inheritanceClassPerFile = primaryClassesPerFile(rubyPkg.classes);
+    const inheritanceClassPerFile = primaryClassesPerFile(rubyPkg.classes, conventions);
 
     // Build module FQN → short name mapping for include resolution.
     // Ruby `include Predications` uses the short name, but the module FQN
@@ -5553,7 +5603,15 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           // public-mode run would otherwise never see the declaration.
           if (rm.reader) rubyReaderNames.add(ownerKey(item.fqn, rm.name));
           if (!methodMatchesMode(rm)) continue;
-          dedupeRubyMethodInto(seen, rm, item.fqn, rubyFile, klassMethods.has(rm), pkg);
+          dedupeRubyMethodInto(
+            seen,
+            rm,
+            item.fqn,
+            rubyFile,
+            klassMethods.has(rm),
+            pkg,
+            conventions,
+          );
           const rmLevel = rubyOwnerSeat(item.fqn, klassMethods.has(rm));
           if (!rubyParamsByName.has(rm.name)) {
             rubyParamsByName.set(rm.name, rm.params);
@@ -5684,7 +5742,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         if (!rubyParams) return;
         const candidates = tsParamsByFileNameInPkg.get(tsFile)?.get(tsName) ?? [];
         if (candidates.length === 0) return;
-        const res = compareDefaults(rubyParams, candidates);
+        const res = compareDefaults(rubyParams, candidates, conventions);
         literalsCompared += res.compared;
         literalsSkipped += res.skipped;
         for (const m of res.mismatches) {
@@ -5891,7 +5949,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         rc: string,
         receivers: Record<string, string[]> | undefined,
       ): string[] | null =>
-        rubyCallToTsForReceivers(rc, pkg, receivers, rubyFileDefinesInstanceNew);
+        rubyCallToTsForReceivers(rc, pkg, receivers, rubyFileDefinesInstanceNew, conventions);
 
       const checkCalls = (
         rubyName: string,
@@ -5986,8 +6044,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         const missing = significantMissingCalls(
           rubyName,
           rubyCalls,
-          tsCalls,
-          // A `this:` receiver is not an argument — counting it would
+          tsCalls, // A `this:` receiver is not an argument — counting it would
           // promote zero-arg readers (`spawn`, `isReadonlyAttribute`) past the
           // gate the moment alias bindings started carrying real params.
           (c) => portedWithArgsSigs(tsFile, c).some((sig) => stripThis(sig).length > 0),
@@ -5998,6 +6055,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
               callsSignificant,
               tsNativeForms,
               rubyOwned?.receiverNames,
+              conventions,
             ),
             level,
             rubyOwned?.receivers,
@@ -6006,6 +6064,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           (rc) => jsEnumerableAliases(rc, rubyOwned?.receivers?.[rc]),
           negatedTsCalls,
           rubyOwned?.calls ?? rubyCalls,
+          conventions,
         );
         const rubySkeleton =
           segments.length > 0
@@ -6112,6 +6171,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
               rubyOwned?.calls ?? rubyCalls,
               undefined,
               (rubyOwned?.stringEvals.length ?? 0) > 0,
+              conventions,
             ),
           );
         }
@@ -6225,9 +6285,10 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         // `rubyOwnersByName` is built per Ruby FILE, a few lines up: its keys are
         // the names THIS file (with its included modules flattened in) declares.
         const rubySites = comparableRubySites(
-          foldReaderProcCalls(rubyReadableSites, tsSites),
+          foldReaderProcCalls(rubyReadableSites, tsSites, conventions),
           tsSites,
           (name) => rubyOwnersByName.has(name),
+          conventions,
         );
         if (rubySites.length === 0) return;
         const bodylessOwners = tsBodylessOwnersByFileName.get(tsFile)?.get(tsName);
@@ -6242,7 +6303,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           bodylessOwners,
         );
         const tagKey = callTagKey(tsFile, tsClass ?? "*", tsName);
-        for (const { ruby, ts } of pairCallSites(rubySites, tsSites)) {
+        for (const { ruby, ts } of pairCallSites(rubySites, tsSites, conventions)) {
           const result = compareCallArgs(
             ruby,
             ts,
@@ -6256,6 +6317,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
                   : [],
               ),
             rubyParamsByName.get(ruby.name),
+            conventions,
           );
           if (result.verdict === "skip") {
             callArgsSkipped[result.reason]++;
@@ -6283,7 +6345,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           }
           const receipts =
             result.class === "naming" && nameTags
-              ? differingRefPairs(result.rubyArgs, result.tsArgs).flatMap(([r]) =>
+              ? differingRefPairs(result.rubyArgs, result.tsArgs, conventions).flatMap(([r]) =>
                   nameTags.has(r) ? [r] : [],
                 )
               : [];
@@ -6395,7 +6457,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         if (
           !rubyForwardingNames.has(rubyName) &&
           !guessedFile &&
-          !predicatePairedWithBareTwin(rubyName, tsName, twinRubyNames)
+          !predicatePairedWithBareTwin(rubyName, tsName, twinRubyNames, conventions)
         ) {
           // Scoped per-FILE, unlike arity's global pool: a name is only weak
           // evidence of identity for parameter SPELLINGS. `initialize` pools
@@ -6430,12 +6492,12 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           // decide, so the nearest-fitting SIBLING CLASS cannot stand in —
           // `OutputBuffer#capture(*args)` reported `args → fn` off
           // `StreamingBuffer#capture(fn)` (buffers.rb:72,126).
-          let verdict = matchParamNamesAgainst(rubyParams, fileCandidates);
+          let verdict = matchParamNamesAgainst(rubyParams, fileCandidates, conventions);
           // A clean alignment against ANY same-file Ruby definition of the
           // name settles it, the Ruby-side twin of the rule above.
           for (const other of rubyParamListsByName.get(rubyName) ?? []) {
             if (verdict.rows.length === 0) break;
-            const otherVerdict = matchParamNamesAgainst(other, fileCandidates);
+            const otherVerdict = matchParamNamesAgainst(other, fileCandidates, conventions);
             if (otherVerdict.aligned && otherVerdict.rows.length === 0) verdict = otherVerdict;
           }
           if (verdict.rows.length > 0) {
@@ -6444,6 +6506,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
             verdict = matchParamNamesAgainst(
               rubyParams,
               byOwnerName?.get(`${rubyOwner}#${tsName}`) ?? [],
+              conventions,
             );
           }
           if (verdict.aligned) {
@@ -6492,7 +6555,13 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
       if (!tsFileExists && seen.size > 0) {
         const fileHits = new Map<string, number>();
         for (const [, { rubyName, rubyModule }] of seen) {
-          const candidates = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg);
+          const candidates = rubyMethodToTsForFqn(
+            rubyModule,
+            rubyName,
+            undefined,
+            pkg,
+            conventions,
+          );
           if (!candidates) continue;
           const containingFiles = new Set<string>();
           for (const c of candidates) {
@@ -6559,6 +6628,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
                   rubyName,
                   classMethodsNew ? undefined : siblingRubyNames,
                   pkg,
+                  conventions,
                 );
         if (mirrorCandidates === null) continue;
         const besideInitialize =
@@ -6575,7 +6645,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         const notePredicateKind = (tsFile: string, tsName: string) => {
           const admits = tsAdmitsBooleanByFileName.get(tsFile)?.get(tsName);
           if (rubyName.endsWith("?")) predicatesCompared++;
-          if (predicateKindMismatch(rubyName, tsName, admits)) {
+          if (predicateKindMismatch(rubyName, tsName, admits, conventions)) {
             predicateKindMismatches.push({ rubyFile, rubyName, rubyModule, tsFile, tsName });
           }
         };
@@ -6658,6 +6728,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
               pkg,
               (f) => byFile.has(f),
               tsMethodsByFile,
+              conventions,
             ) !== null;
           checkArity(
             rubyName,
@@ -6666,14 +6737,14 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
             rubyModule,
             seam ||
               claimedByAnother ||
-              writerPairedWithReader(rubyName, directMatch, siblingRubyNames),
+              writerPairedWithReader(rubyName, directMatch, siblingRubyNames, conventions),
             false,
             level,
           );
           if (
             !seam &&
             !claimedByAnother &&
-            !writerPairedWithReader(rubyName, directMatch, siblingRubyNames)
+            !writerPairedWithReader(rubyName, directMatch, siblingRubyNames, conventions)
           ) {
             const tsOwners = tsOwnersByFileName.get(expectedTs)?.get(directMatch);
             for (const other of rubyOwnersByName.get(rubyName) ?? []) {
@@ -6715,6 +6786,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
               pkg,
               (f) => byFile.has(f),
               tsMethodsByFile,
+              conventions,
             )
           )
             continue;
@@ -6768,6 +6840,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
           foundViaInclude && !declOnly
             ? { tsName: matchedCandidate!, tsFile: foundViaInclude }
             : null,
+          conventions,
         );
 
         if (credit !== null) {
@@ -6782,7 +6855,12 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
               credit.compared.tsFile,
               rubyModule,
               credit.arm === "include" &&
-                writerPairedWithReader(rubyName, credit.compared.tsName, siblingRubyNames),
+                writerPairedWithReader(
+                  rubyName,
+                  credit.compared.tsName,
+                  siblingRubyNames,
+                  conventions,
+                ),
               false,
               level,
             );
@@ -6949,9 +7027,11 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
       if (!tsConsts) continue;
       const tsEntries = Object.entries(tsConsts);
       for (const [rubyName, rubyLit] of Object.entries(rubyConsts)) {
-        const tsEntry = tsEntries.find(([tsName]) => constantNameMatches(rubyName, tsName));
+        const tsEntry = tsEntries.find(([tsName]) =>
+          constantNameMatches(rubyName, tsName, conventions),
+        );
         if (!tsEntry) continue;
-        const verdict = compareLiteral(rubyLit, tsEntry[1]);
+        const verdict = compareLiteral(rubyLit, tsEntry[1], false, conventions);
         if (verdict === "skip") {
           literalsSkipped++;
           continue;
@@ -7024,7 +7104,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         const short = shortName(fqn)!;
         const rubySuper = shortName(info.superclass);
 
-        const tsCls = resolveTsClassForRuby(short, expectedTs, tsByFileName);
+        const tsCls = resolveTsClassForRuby(short, expectedTs, tsByFileName, conventions);
         inheritance.checked++;
 
         if (!tsCls) {
@@ -7062,7 +7142,7 @@ function compareUnder(args: string[], { outputDir = OUTPUT_DIR, root, packages }
         // Pass the resolved TS class name (not the Ruby short name) so
         // the `TS_ROOT_INTERMEDIATE` whitelist keys on what the TS file
         // actually declares (e.g. "ValueType", not Ruby's "Value").
-        if (superclassesMatch(rubySuper, chain, tsCls.name)) {
+        if (superclassesMatch(rubySuper, chain, tsCls.name, conventions)) {
           inheritance.matched++;
         } else {
           inheritance.mismatches.push({

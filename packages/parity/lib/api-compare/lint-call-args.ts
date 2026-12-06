@@ -202,7 +202,7 @@ async function readJson<T>(file: string): Promise<T> {
 export async function loadBaseline(
   dirs: readonly string[] = BASELINE_DIRS,
 ): Promise<CallArgExcludeEntry[]> {
-  const files = (await listRegisterFiles(dirs)).map((f) => f.file);
+  const files = (await listRegisterFiles(dirs, parityConfig)).map((f) => f.file);
   const merged: CallMismatchKeyed[] = [];
   for (const f of files) merged.push(...(await readJson<CallMismatchKeyed[]>(f)));
   return sortKeys(rowsOfKind(merged, "args") as CallArgExcludeEntry[]);
@@ -296,7 +296,7 @@ export async function gate(write: boolean, scope: string | null = null): Promise
     return 1;
   }
 
-  const files = (await listRegisterFiles(BASELINE_DIRS)).map((f) => f.file);
+  const files = (await listRegisterFiles(BASELINE_DIRS, parityConfig)).map((f) => f.file);
   if (await reportNonCanonicalBaselines(files, "call-args ratchet")) return 1;
   if (await reportEmptyBaselines(files, "call-args ratchet")) return 1;
 

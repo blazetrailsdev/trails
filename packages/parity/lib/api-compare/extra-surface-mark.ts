@@ -112,6 +112,7 @@
  */
 
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
+import parityConfig from "../../../../parity.config.js";
 import { serializeBaseline } from "./baseline-json.js";
 
 /** The gate key of each package's `extra-surface-mark.json`. */
@@ -444,7 +445,7 @@ export function taggedOnlyViolations(current: SurfaceMarks): MarkViolation[] {
 }
 
 export async function loadMarks(): Promise<SurfaceMarks> {
-  return readPackageMarks<SurfaceMark>(MARK_GATE);
+  return readPackageMarks<SurfaceMark>(MARK_GATE, parityConfig);
 }
 
 /**
@@ -478,7 +479,7 @@ export function serializeMarks(marks: SurfaceMarks): string {
 }
 
 export async function writeMarks(marks: SurfaceMarks): Promise<void> {
-  await writePackageMarks(MARK_GATE, marks);
+  await writePackageMarks(MARK_GATE, marks, parityConfig);
 }
 
 /** {@link measure}'s `internal` twin, over every gated package. */
@@ -529,9 +530,9 @@ export function tightenedInternal(marks: InternalMarks, current: InternalMarks):
 }
 
 export async function loadInternalMarks(): Promise<InternalMarks> {
-  return readPackageMarks<number>(INTERNAL_MARK_GATE);
+  return readPackageMarks<number>(INTERNAL_MARK_GATE, parityConfig);
 }
 
 export async function writeInternalMarks(marks: InternalMarks): Promise<void> {
-  await writePackageMarks(INTERNAL_MARK_GATE, marks);
+  await writePackageMarks(INTERNAL_MARK_GATE, marks, parityConfig);
 }

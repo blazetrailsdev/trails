@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
@@ -128,8 +129,8 @@ describe("reportNonCanonicalBaselines", () => {
 describe("committed api-compare baselines", () => {
   it("are all written in canonical form", async () => {
     const files = [
-      ...(await listRegisterFiles(BASELINE_DIRS)),
-      ...(await listRegisterFiles(MARK_DIRS)),
+      ...(await listRegisterFiles(BASELINE_DIRS, parityConfig)),
+      ...(await listRegisterFiles(MARK_DIRS, parityConfig)),
     ].map((f) => f.file);
     expect(await findNonCanonicalBaselines(files)).toEqual([]);
   });
@@ -161,8 +162,8 @@ describe("committed api-compare baselines", () => {
   // mandatory reseed-drift check report a diff its caller did not cause.
   it("hold no empty shards", async () => {
     const files = [
-      ...(await listRegisterFiles(BASELINE_DIRS)),
-      ...(await listRegisterFiles(MARK_DIRS)),
+      ...(await listRegisterFiles(BASELINE_DIRS, parityConfig)),
+      ...(await listRegisterFiles(MARK_DIRS, parityConfig)),
     ].map((f) => f.file);
     expect(await findEmptyBaselines(files)).toEqual([]);
   });
@@ -172,9 +173,9 @@ describe("readPackageMarks / writePackageMarks", () => {
   it("leaves the marks a scoped write does not name", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
     try {
-      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
-      await writePackageMarks("probe", { rack: 0 }, undefined, root);
-      expect(await readPackageMarks("probe", root)).toEqual({ arel: 2, rack: 0 });
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, parityConfig, undefined, root);
+      await writePackageMarks("probe", { rack: 0 }, parityConfig, undefined, root);
+      expect(await readPackageMarks("probe", parityConfig, root)).toEqual({ arel: 2, rack: 0 });
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
@@ -183,9 +184,9 @@ describe("readPackageMarks / writePackageMarks", () => {
   it("retires a governed key the write no longer holds", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
     try {
-      await writePackageMarks("probe", { arel: 2, rack: 1 }, undefined, root);
-      await writePackageMarks("probe", { arel: 1 }, ["arel", "rack"], root);
-      expect(await readPackageMarks("probe", root)).toEqual({ arel: 1 });
+      await writePackageMarks("probe", { arel: 2, rack: 1 }, parityConfig, undefined, root);
+      await writePackageMarks("probe", { arel: 1 }, parityConfig, ["arel", "rack"], root);
+      expect(await readPackageMarks("probe", parityConfig, root)).toEqual({ arel: 1 });
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
@@ -194,10 +195,10 @@ describe("readPackageMarks / writePackageMarks", () => {
   it("throws on a mark held outside its package's file", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
     try {
-      await writePackageMarks("probe", { arel: 2 }, undefined, root);
+      await writePackageMarks("probe", { arel: 2 }, parityConfig, undefined, root);
       await fs.mkdir(path.join(root, "packages/rack/parity"), { recursive: true });
       await fs.writeFile(path.join(root, "packages/rack/parity/probe-mark.json"), '{"arel":3}');
-      await expect(readPackageMarks("probe", root)).rejects.toThrow(/arel/);
+      await expect(readPackageMarks("probe", parityConfig, root)).rejects.toThrow(/arel/);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

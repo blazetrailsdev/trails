@@ -31,6 +31,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import ts from "typescript-5";
+import parityConfig from "../../../parity.config.js";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { SOURCES } from "../../../vendor/sources.js";
 import {
@@ -511,12 +512,16 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     call: string;
     kind?: RowKind;
   }[] = [];
-  for (const registerDir of packageRegisterDirs("call-mismatches-exclude", root)) {
+  for (const registerDir of packageRegisterDirs("call-mismatches-exclude", parityConfig, root)) {
     for (const f of await listFiles(registerDir, (n) => n.endsWith(".json"))) {
       baseline.push(...(JSON.parse(await fs.readFile(f, "utf-8")) as typeof baseline));
     }
   }
-  const extraMark = await readPackageMarks<{ novel: number; total: number }>("extra-surface", root);
+  const extraMark = await readPackageMarks<{ novel: number; total: number }>(
+    "extra-surface",
+    parityConfig,
+    root,
+  );
   const comparison = await readJson<ApiComparison>(path.join(apiDir, "output/api-comparison.json"));
   const testComparison = await readJson<TestComparison>(
     path.join(root, "packages/parity/lib/test-compare/output/convention-comparison.json"),
