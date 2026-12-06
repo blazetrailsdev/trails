@@ -21,8 +21,6 @@ interface TagHelperHost {
   prefixPartialPathWithControllerNamespace?: boolean;
 }
 
-const blank = (v: unknown): boolean => v == null || v === false;
-
 export class TagHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -40,15 +38,15 @@ export class TagHelper {
     value = await this.renderCustomAttachmentsIn(value);
     if (rbObjRespondTo(value, "toStr")) value = String(value);
 
-    if (blank(options["name"])) options["name"] = name;
-    if (blank(options["value"])) options["value"] = value;
-    if (blank(options["class"])) options["class"] = "lexxy-content";
-    if (blank(options["data"])) options["data"] = {};
+    if (options["name"] == null || options["name"] === false) options["name"] = name;
+    if (options["value"] == null || options["value"] === false) options["value"] = value;
+    if (options["class"] == null || options["class"] === false) options["class"] = "lexxy-content";
+    if (options["data"] == null || options["data"] === false) options["data"] = {};
     const data = options["data"] as Options;
-    if (blank(data["direct_upload_url"])) {
+    if (data["direct_upload_url"] == null || data["direct_upload_url"] === false) {
       data["direct_upload_url"] = this.mainApp.trailsDirectUploadsUrl();
     }
-    if (blank(data["blob_url_template"])) {
+    if (data["blob_url_template"] == null || data["blob_url_template"] === false) {
       data["blob_url_template"] = this.mainApp.trailsServiceBlobUrl("::signed_id", "::filename");
     }
 
@@ -79,7 +77,7 @@ export class TagHelper {
                 "content",
                 JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
               );
-              if (blank(node.get("content-type")))
+              if (node.get("content-type") == null)
                 node.set("content-type", String(attachment.contentType));
             }
             return node;

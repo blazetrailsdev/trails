@@ -39,6 +39,7 @@
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",

@@ -10,14 +10,7 @@ import { ActionTextTag } from "./lexxy/action-text-tag.js";
 import { VERSION } from "./lexxy/version.js";
 import "./constants.generated.js";
 
-type Proto = Record<string, unknown>;
-
-function alias(target: { prototype: object }, pairs: [string, string][]): void {
-  const proto = target.prototype as Proto;
-  for (const [newName, oldName] of pairs) {
-    rbModDefineMethod(target, newName, proto[oldName] as (...args: never[]) => unknown);
-  }
-}
+type Methods = Record<string, (...args: never[]) => unknown>;
 
 export const Lexxy = {
   name: "Lexxy",
@@ -25,38 +18,25 @@ export const Lexxy = {
   ActionTextTag,
 
   isSupportsEditorAdapter(): boolean {
-    return false;
+    return "Editor" in ActionText;
   },
 
   overrideActionTextDefaults(): void {
-    alias(ActionText.TagHelper!, [
-      ["richTextareaTag", "lexxyRichTextareaTag"],
-      ["richTextAreaTag", "lexxyRichTextareaTag"],
-    ]);
+    const TagHelper = ActionText.TagHelper! as unknown as { prototype: Methods };
+    rbModDefineMethod(TagHelper, "richTextareaTag", TagHelper.prototype.lexxyRichTextareaTag);
+    rbModDefineMethod(TagHelper, "richTextAreaTag", TagHelper.prototype.lexxyRichTextareaTag);
 
-    alias(ActionViewFormHelper, [
-      ["richTextarea", "lexxyRichTextarea"],
-      ["richTextArea", "lexxyRichTextarea"],
-    ]);
+    const FormHelper = ActionViewFormHelper as unknown as { prototype: Methods };
+    rbModDefineMethod(FormHelper, "richTextarea", FormHelper.prototype.lexxyRichTextarea);
+    rbModDefineMethod(FormHelper, "richTextArea", FormHelper.prototype.lexxyRichTextarea);
 
-    alias(ActionViewFormBuilder, [
-      ["richTextarea", "lexxyRichTextarea"],
-      ["richTextArea", "lexxyRichTextarea"],
-    ]);
+    const FormBuilder = ActionViewFormBuilder as unknown as { prototype: Methods };
+    rbModDefineMethod(FormBuilder, "richTextarea", FormBuilder.prototype.lexxyRichTextarea);
+    rbModDefineMethod(FormBuilder, "richTextArea", FormBuilder.prototype.lexxyRichTextarea);
 
-    alias((Tags as unknown as { ActionText: { prototype: object } }).ActionText, [
-      ["render", "lexxyRender"],
-    ]);
+    const TagsActionText = (Tags as unknown as { ActionText: { prototype: Methods } }).ActionText;
+    rbModDefineMethod(TagsActionText, "render", TagsActionText.prototype.lexxyRender);
     rbClearMethodCache();
-  },
-
-  /** @internal */
-  _reopen(target: { prototype: object }, mod: { prototype: object }): void {
-    for (const n of Object.getOwnPropertyNames(mod.prototype)) {
-      if (n !== "constructor") {
-        rbModDefineMethod(target, n, (mod.prototype as Proto)[n] as (...args: never[]) => unknown);
-      }
-    }
   },
 };
 
