@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../activerecord/tsconfig.test.json" },
+    { "path": "../actiontext/tsconfig.test.json" },
+    { "path": "../activestorage" },
+    { "path": "../actionpack" }
+  ]
+}
