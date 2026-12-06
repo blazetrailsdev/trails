@@ -28,6 +28,7 @@
   "files": [
     "dist",
     ".trails",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

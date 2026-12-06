@@ -10,7 +10,8 @@
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/trails#readme",
   "files": [
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "dependencies": {
     "@blazetrails/actioncable": "workspace:*",

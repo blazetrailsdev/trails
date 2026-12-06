@@ -1,15 +1,20 @@
 @blazetrails/i18n
 =================
 
-This package is a TypeScript port of the Ruby i18n gem
-(https://github.com/ruby-i18n/i18n), licensed under the MIT License.
+This package is a TypeScript port of:
 
-Original copyright:
+  i18n v1.14.8 (https://github.com/ruby-i18n/i18n), licensed under MIT
 
-  i18n — Copyright (c) 2008 The Ruby I18n team, MIT License.
+The ported files were modified: they are translated from Ruby to TypeScript.
 
-MIT License (i18n)
+Original copyrights:
+
+  i18n — Copyright (c) 2008 The Ruby I18n team
+
+MIT-LICENSE (i18n)
 ------------------
+
+Copyright (c) 2008 The Ruby I18n team
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
