@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { ExceptionWrapper, RouteSet } from "@blazetrails/actionpack";
-import { TestCase as ControllerTestCase, IntegrationTest } from "@blazetrails/actionpack/testing";
 import { ActiveJob } from "@blazetrails/activejob";
 import { ActionCable } from "@blazetrails/actioncable";
 import { Base as Connection } from "@blazetrails/actioncable/connection/base";
@@ -19,6 +18,12 @@ import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
+const previousEnv = env.TRAILS_ENV;
+await import("./fixtures/boot-app/config/application.js");
+await import("./fixtures/boot-app/test/test-helper.js");
+const { TestCase: ControllerTestCase, IntegrationTest } =
+  await import("@blazetrails/actionpack/testing");
+
 class BootAppIntegrationTest extends IntegrationTest {
   declare "@post": { title: string };
   declare posts: FixtureSetAccessor<{ title: string }>;
@@ -35,14 +40,6 @@ type FixtureHost = { fixturePaths: string[]; fileFixturePath?: string; fixtures?
 
 describe("test_help wires a booted app into the test case classes", () => {
   const root = new URL("./fixtures/boot-app", import.meta.url).pathname;
-  let previousEnv: string | undefined;
-
-  beforeAll(async () => {
-    previousEnv = env.TRAILS_ENV;
-    await import("./fixtures/boot-app/config/application.js");
-    await import("./fixtures/boot-app/test/test-helper.js");
-  }, 15_000);
-
   afterAll(() => {
     setEnv("TRAILS_ENV", previousEnv);
     Trails.application = null;
