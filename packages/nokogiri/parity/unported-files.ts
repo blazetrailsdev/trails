@@ -36,6 +36,17 @@ export const NOKOGIRI_UNPORTED_FILES: UnportedFile[] = [
     ],
   },
   {
+    testFile: "xml/test_document.rb",
+    reason:
+      "PERMANENT: JRuby-only Java interop (`Document.wrap`, `#to_java`); trails runs on Node, never JRuby.",
+    tests: [
+      "wraps a Java document",
+      "shares the same data structure as shown when modified via Java interop",
+      "shares the same data structure as shown when modified via Nokogiri",
+      "returns the underlying java object",
+    ],
+  },
+  {
     testFile: "xml/sax/test_parser.rb",
     reason: NOT_CALLED,
     tests: ["parses a file", "parses a compressed file"],

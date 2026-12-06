@@ -1,7 +1,7 @@
-import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { SyntaxError as NokogiriSyntaxError } from "../syntax-error.js";
 import { XML } from "../namespaces.js";
 
-export class SyntaxError extends StandardError {
+export class SyntaxError extends NokogiriSyntaxError {
   static aggregate(errors: SyntaxError[]): SyntaxError | null {
     if (errors.length === 0) return null;
     if (errors.length === 1) return errors[0];

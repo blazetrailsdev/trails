@@ -1,12 +1,12 @@
 import type { XmlDocument as LibXmlDocument, XmlTreeNode } from "libxml2-wasm";
 import { include } from "@blazetrails/ruby-compat/include";
 import { ClassResolver } from "../../class-resolver.js";
-import { SaxDocument } from "./document.js";
+import { Document } from "./document.js";
 import { SAX, Nokogiri } from "../../namespaces.js";
 import { type Readable, readSource } from "../../readable.js";
 
-export class SaxParser {
-  constructor(private readonly handler: SaxDocument) {}
+export class Parser {
+  constructor(private readonly handler: Document) {}
 
   parse(data: string | Readable): null {
     let doc: LibXmlDocument;
@@ -51,5 +51,5 @@ export class SaxParser {
   }
 }
 
-include(SaxParser, ClassResolver);
-SAX.Parser = SaxParser;
+include(Parser, ClassResolver);
+SAX.Parser = Parser;

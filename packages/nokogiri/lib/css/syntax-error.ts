@@ -1,6 +1,6 @@
 import { CSS } from "../namespaces.js";
-export class SyntaxError extends Error {
-  override name = "Nokogiri::CSS::SyntaxError";
-}
+import { SyntaxError as NokogiriSyntaxError } from "../syntax-error.js";
+
+export class SyntaxError extends NokogiriSyntaxError {}
 
 CSS.SyntaxError = SyntaxError;
