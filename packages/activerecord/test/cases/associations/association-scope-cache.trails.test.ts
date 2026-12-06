@@ -111,6 +111,7 @@ describe("Association scope cache — through singular loads", () => {
     await Member.loadSchema();
     await Club.loadSchema();
     await Membership.loadSchema();
+    Member.reflectOnAssociation("club")!.clearAssociationScopeCache();
   });
 
   afterEach(() => {

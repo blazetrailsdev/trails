@@ -171,6 +171,7 @@ export class AtomFeedBuilder extends AtomBuilder {
     return this._xml.updated((dateOrTime || Time.now().utc()).xmlschema());
   }
 
+  /** @missingRailsName xml — PERMANENT */
   entry(record: AtomRecord, options: AtomFeedOptions = {}, block: Block<AtomBuilder>): unknown {
     if (typeof options === "function") [options, block] = [{}, options];
     return this._xml.entry(() => {

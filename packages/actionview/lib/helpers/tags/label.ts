@@ -32,6 +32,10 @@ export class LabelBuilder {
     this._tagValue = tagValue;
   }
 
+  /**
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   */
   translation(): unknown {
     const methodAndValue = isPresent(this._tagValue)
       ? `${this._methodName}.${this._tagValue}`
@@ -81,6 +85,10 @@ export class Label extends Base {
   /**
    * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
    * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName templateObject — PERMANENT
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
    */
   override render(block?: (builder: LabelBuilder) => unknown): unknown {
     const options = stringifyKeys(this._options);

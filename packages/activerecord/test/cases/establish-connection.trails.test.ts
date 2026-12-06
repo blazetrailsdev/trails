@@ -6,26 +6,27 @@ import { Mysql2Adapter } from "../../lib/connection-adapters/mysql2-adapter.js";
 import { ConnectionHandler } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { join } from "path";
 import { tmpdir } from "os";
+import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { fixtures } from "../support/use-fixtures.js";
 
-let originalHandler: ConnectionHandler;
+let originalHandler: ConnectionHandler | undefined;
 
-async function resetConnection() {
-  await Base.defaultConnectionHandler.clearAllConnectionsBang();
-  Base.defaultConnectionHandler = new ConnectionHandler();
+function resetConnection() {
+  originalHandler = IsolatedExecutionState.get<ConnectionHandler>(
+    "active_record_connection_handler",
+  );
+  Base.connectionHandler = new ConnectionHandler();
 }
 
 async function restoreConnection() {
-  await Base.defaultConnectionHandler.clearAllConnectionsBang();
-  Base.defaultConnectionHandler = originalHandler;
+  await Base.connectionHandler.clearAllConnectionsBang();
+  if (originalHandler) Base.connectionHandler = originalHandler;
+  else IsolatedExecutionState.delete("active_record_connection_handler");
 }
 
 describe("Base.establishConnection", () => {
   fixtures({}, { useTransactionalTests: false });
-  beforeEach(() => {
-    originalHandler = Base.defaultConnectionHandler;
-    return resetConnection();
-  });
+  beforeEach(() => resetConnection());
   afterEach(() => restoreConnection());
 
   it("creates a PostgresAdapter from a postgres:// URL", async () => {
@@ -109,10 +110,7 @@ describe("Base.establishConnection", () => {
 
 describe("Base.adapter without establishConnection", () => {
   fixtures({}, { useTransactionalTests: false });
-  beforeEach(() => {
-    originalHandler = Base.defaultConnectionHandler;
-    return resetConnection();
-  });
+  beforeEach(() => resetConnection());
   afterEach(() => restoreConnection());
 
   it("throws when no connection is established", async () => {

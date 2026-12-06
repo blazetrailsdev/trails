@@ -24,6 +24,10 @@ export class DateSelect extends Base {
     this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   */
   override render(): unknown {
     const selectType = this.selectType();
     const selector = this.datetimeSelector(this._options, this._htmlOptions);

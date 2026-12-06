@@ -37,6 +37,15 @@ export class GroupedCollectionSelect extends Base {
     this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   * @missingRailsName collection — PERMANENT
+   * @missingRailsName groupMethod — PERMANENT
+   * @missingRailsName groupLabelMethod — PERMANENT
+   * @missingRailsName optionKeyMethod — PERMANENT
+   * @missingRailsName optionValueMethod — PERMANENT
+   */
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(

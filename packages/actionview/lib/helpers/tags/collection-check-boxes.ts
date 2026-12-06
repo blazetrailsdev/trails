@@ -7,6 +7,10 @@ import { Base } from "./base.js";
 import { Builder, CollectionHelpers } from "./collection-helpers.js";
 
 export class CheckBoxBuilder extends Builder {
+  /**
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   */
   checkbox(extraHtmlOptions: Record<string, unknown> = {}): SafeBuffer {
     const htmlOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
     htmlOptions["multiple"] = true;

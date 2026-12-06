@@ -16,15 +16,25 @@ export interface WardenNamespace
   Proxy?: typeof import("./proxy.js").Proxy;
   UserNotSet?: typeof import("./proxy.js").UserNotSet;
   NotAuthenticated?: typeof import("./warden.js").NotAuthenticated;
-  Test?: typeof import("./test/helpers.js").Test;
+  Test?: typeof Test;
   testModeBang?(): boolean;
 }
 
 export const Warden = { name: "Warden" } as WardenNamespace;
 TopLevel.Warden = Warden;
 
+export const Test: {
+  WardenHelpers?: typeof import("./test/warden-helpers.js").WardenHelpers;
+  Helpers?: typeof import("./test/helpers.js").Helpers;
+  Mock?: typeof import("./test/mock.js").Mock;
+} = {};
+Warden.Test = Test;
+
 declare module "@blazetrails/ruby-compat/object" {
   interface TopLevelConstants {
     Warden?: typeof Warden;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Test, null, "Warden::Test"]]);

@@ -111,11 +111,12 @@ export function provide(
   content?: unknown,
   block?: () => unknown,
 ): SafeBuffer | null | Promise<SafeBuffer | null> {
-  let body: unknown = content;
-  if (block) body = capture.call(this, block);
-  if (body instanceof Promise) return body.then((body) => provide.call(this, name, body));
-  if (body !== undefined && body !== null) {
-    this.viewFlow.appendBang(name, body);
+  if (block) content = capture.call(this, block);
+  if (content instanceof Promise) {
+    return content.then((content) => provide.call(this, name, content));
+  }
+  if (content !== undefined && content !== null) {
+    this.viewFlow.appendBang(name, content);
     return null;
   }
   return null;

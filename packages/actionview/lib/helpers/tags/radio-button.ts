@@ -20,6 +20,10 @@ export class RadioButton extends Base {
     this._tagValue = tagValue;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName tagValue — PERMANENT
+   */
   override render(): unknown {
     const options = stringifyKeys(this._options);
     options["type"] = "radio";
