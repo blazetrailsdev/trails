@@ -266,6 +266,8 @@ export class Thread<R = unknown> {
    */
   value(): R {
     if (this.#error) throw this.#error.raised;
+    const joined = this.join();
+    if (joined instanceof Promise) return joined.then(() => this.#value) as R;
     return this.#value;
   }
 
