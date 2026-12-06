@@ -1,9 +1,0 @@
-[
-  {
-    "package": "jwt",
-    "tsFile": "jwk/ec.ts",
-    "rubyName": "create_ec_key",
-    "call": "order:constructor,decodeOctets",
-    "reason": "ec.rb:183-218 defines create_ec_key twice behind `if ::JWT.openssl_3?`; the port holds both arms in one body, and the OpenSSL::ASN1 factory calls (`Integer(1)`, `OctetString(...)`) are `new` in ruby-compat, so the constructor and decodeOctets reads interleave differently. An `order:` row has no call-site receipt."
-  }
-]

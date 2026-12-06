@@ -97,7 +97,8 @@ export class HMAC extends KeyBase {
   /** @internal */
   private static extractKeyParams(key: unknown): Record<string, unknown> {
     if (key instanceof HMAC) return key.export({ includePrivate: true });
-    if (typeof key === "string") return { kty: KTY, k: Base64.urlEncode(key) };
+    if (typeof key === "string" || key instanceof Uint8Array)
+      return { kty: KTY, k: Base64.urlEncode(key) };
     if (isPlainHash(key)) return { ...key };
 
     throw new ArgumentError("key must be of type String or Hash with key parameters");

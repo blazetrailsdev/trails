@@ -64,7 +64,7 @@ export const JWA = {
     keys,
     preferredAlgorithm,
   }: {
-    algorithms: unknown;
+    algorithms: string | SigningAlgorithm | unknown[] | null;
     keys: unknown[];
     preferredAlgorithm: string;
   }): (KeyBase | VerifierContext)[] {
@@ -85,20 +85,23 @@ export const JWA = {
 
   validateJwkAlgorithmsBang(
     jwks: KeyBase | KeyBase[],
-    algorithms: unknown,
+    algorithms: string | SigningAlgorithm | unknown[] | null,
     errorClass: new (message: string) => Error,
   ): void {
     algorithms = rbFArray(algorithms);
-    const algs = algorithms as string[];
 
-    if (algs.length === 0) return;
+    if (algorithms.length === 0) return;
 
-    if ((rbFArray(jwks) as KeyBase[]).every((jwk) => algs.some((alg) => jwk.jwa.isValidAlg(alg)))) {
+    if (
+      (rbFArray(jwks) as KeyBase[]).every((jwk) =>
+        algorithms.some((alg) => jwk.jwa.isValidAlg(alg as string)),
+      )
+    ) {
       return;
     }
 
     throw new errorClass(
-      `Provided JWKs do not support one of the specified algorithms: ${algs.join(", ")}`,
+      `Provided JWKs do not support one of the specified algorithms: ${algorithms.join(", ")}`,
     );
   },
 };

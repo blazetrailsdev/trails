@@ -4,7 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
-import "../../lib/jwt.js";
+import { JWT } from "../../lib/jwt.js";
 import { JWKError, VerificationKeyError } from "../../lib/error.js";
 import { EC } from "../../lib/jwk/ec.js";
 
@@ -269,7 +269,16 @@ describe("JWT::JWK::EC", () => {
       });
 
       // BLOCKED: jwt-decode-claims-port
-      it.skip("verifies an ES256K token", () => {});
+      it.skip("verifies an ES256K token", () => {
+        const p = params();
+        const subject = EC.import(p);
+        const token = JWT.encode({ sub: "1" }, ecKey, "ES256K", { kid: subject.kid() });
+        const jwks = { keys: [withoutD(p)] };
+
+        // @ts-expect-error TS2339: JWT.decode arrives with jwt-decode-claims-port.
+        const [payload] = JWT.decode(token, null, true, { algorithms: ["ES256K"], jwks });
+        expect(payload).toEqual({ sub: "1" });
+      });
     });
 
     describe("when the coordinates are not a point on the given curve", () => {
@@ -299,7 +308,15 @@ describe("JWT::JWK::EC", () => {
           });
 
           // BLOCKED: jwt-decode-claims-port
-          it.skip("raises a JWT::JWKError when decoding with a JWKS", () => {});
+          it.skip("raises a JWT::JWKError when decoding with a JWKS", () => {
+            const token = JWT.encode({ sub: "1" }, ecKey, "ES256", { kid: "ec-key" });
+            const jwks = { keys: [{ ...invalidate(publicParams()), kid: "ec-key" }] };
+
+            expect(() =>
+              // @ts-expect-error TS2339: JWT.decode arrives with jwt-decode-claims-port.
+              JWT.decode(token, null, true, { algorithms: ["ES256"], jwks }),
+            ).toThrow(/Invalid EC point for curve/);
+          });
         });
       }
     });

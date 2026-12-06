@@ -182,7 +182,7 @@ export class EC extends KeyBase {
   /** @internal */
   private static parseEcKey(key: PKeyEC): Record<string, unknown> {
     const [crv, xOctets, yOctets] = EC.keypairComponents(key);
-    const octets = key.privateKey?.toS(BINARY);
+    const octets = key.privateKey?.toBn()?.toS(BINARY);
     return Object.fromEntries(
       Object.entries({
         kty: KTY,
@@ -213,30 +213,12 @@ export class EC extends KeyBase {
   }
 
   /** @internal */
-  private createEcKey(
+  declare private createEcKey: (
     jwkCrv: string,
     jwkX: string,
     jwkY: string,
     jwkD: string | undefined,
-  ): PKeyEC {
-    const point = this.createPoint(jwkCrv, jwkX, jwkY);
-
-    if (isOpenssl3()) {
-      if (jwkD == null) return Ecdsa.createPublicKeyFromPoint(point);
-
-      const sequence = new OpenSSL.ASN1.Sequence([
-        new OpenSSL.ASN1.Integer(1),
-        new OpenSSL.ASN1.OctetString(new OpenSSL.BN(this.decodeOctets(jwkD), 2).toS(2)),
-        new OpenSSL.ASN1.ObjectId(point.group.curveName, 0, "EXPLICIT"),
-        new OpenSSL.ASN1.BitString(point.toOctetString("uncompressed"), 1, "EXPLICIT"),
-      ]);
-      return new OpenSSL.PKey.EC(sequence.toDer());
-    }
-
-    const key = Ecdsa.createPublicKeyFromPoint(point);
-    if (jwkD != null) key.privateKey = new OpenSSL.BN(this.decodeOctets(jwkD), 2);
-    return key;
-  }
+  ) => PKeyEC;
 
   /** @internal */
   private decodeOctets(base64EncodedCoordinate: string): Uint8Array {
@@ -267,6 +249,48 @@ export class EC extends KeyBase {
         throw new JWKError("Invalid curve provided");
     }
   }
+}
+
+type ECInternals = {
+  createPoint(jwkCrv: string, jwkX: string, jwkY: string): Point;
+  decodeOctets(base64EncodedCoordinate: string): Uint8Array;
+  createEcKey(jwkCrv: string, jwkX: string, jwkY: string, jwkD: string | undefined): PKeyEC;
+};
+
+if (isOpenssl3()) {
+  (EC.prototype as unknown as ECInternals).createEcKey = function createEcKey(
+    this: ECInternals,
+    jwkCrv: string,
+    jwkX: string,
+    jwkY: string,
+    jwkD: string | undefined,
+  ): PKeyEC {
+    const point = this.createPoint(jwkCrv, jwkX, jwkY);
+
+    if (jwkD == null) return Ecdsa.createPublicKeyFromPoint(point);
+
+    const sequence = new OpenSSL.ASN1.Sequence([
+      new OpenSSL.ASN1.Integer(1),
+      new OpenSSL.ASN1.OctetString(new OpenSSL.BN(this.decodeOctets(jwkD), 2).toS(2)),
+      new OpenSSL.ASN1.ObjectId(point.group.curveName, 0, "EXPLICIT"),
+      new OpenSSL.ASN1.BitString(point.toOctetString("uncompressed"), 1, "EXPLICIT"),
+    ]);
+    return new OpenSSL.PKey.EC(sequence.toDer());
+  };
+} else {
+  (EC.prototype as unknown as ECInternals).createEcKey = function createEcKey(
+    this: ECInternals,
+    jwkCrv: string,
+    jwkX: string,
+    jwkY: string,
+    jwkD: string | undefined,
+  ): PKeyEC {
+    const point = this.createPoint(jwkCrv, jwkX, jwkY);
+
+    const key = Ecdsa.createPublicKeyFromPoint(point);
+    if (jwkD != null) key.privateKey = new OpenSSL.BN(this.decodeOctets(jwkD), 2);
+    return key;
+  };
 }
 
 JWTJWKSeat.EC = EC;
