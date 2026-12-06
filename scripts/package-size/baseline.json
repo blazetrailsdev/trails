@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1033305,
-      "reason": "Unicode 15.0 Grapheme_Cluster_Break and Extended_Pictographic ranges generated into onigmo-ctype.ts for String#grapheme_clusters' \\X, with Enumerator::ArithmeticSequence and BigDecimal#+/-/div (trails#11164)"
+      "value": 1083584,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     },
     "unpacked": {
-      "value": 5112372,
-      "reason": "@nativeForm JSDoc tag on every ruby-compat export, emitted into the .d.ts files (trails#11166), over the Unicode 15.0 grapheme ranges, ArithmeticSequence and BigDecimal arithmetic (trails#11164)"
+      "value": 5311730,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     },
     "entries": {
       "value": 639
@@ -119,12 +119,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4482019,
-      "reason": "libxml2-wasm 0.7.2 (diagnostic levels, trails#11006) embeds its wasm as a binary string that esbuild escapes: its share is 1345947 and the bundle 4482019, while gzip fell to 1286998"
+      "value": 4707330,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     },
     "gzip": {
-      "value": 1319157,
-      "reason": "main measured 1317153 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 2004"
+      "value": 1341235,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     }
   }
 }
