@@ -3,8 +3,7 @@ import { block } from "@blazetrails/ruby-compat/hash";
 import { included } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Manager } from "../manager.js";
-import { Warden } from "../namespaces.js";
-import { Test } from "./helpers.js";
+import { Test, Warden } from "../namespaces.js";
 import type { Proxy } from "../proxy.js";
 
 type Env = Record<string, unknown>;

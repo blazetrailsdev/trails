@@ -388,7 +388,7 @@
     }
   },
   "activerecord": {
-    "rows": 577,
+    "rows": 580,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -405,6 +405,9 @@
       "gem-version.ts::VERSION",
       "marshalling.ts::Marshalling",
       "migration/compatibility.ts::Compatibility",
+      "namespaces.ts::Locking",
+      "namespaces.ts::Middleware",
+      "namespaces.ts::Tasks",
       "querying.ts::Querying",
       "reflection.ts::Reflection",
       "relation.ts::Relation.StrictLoadingScope",
@@ -668,9 +671,10 @@
     }
   },
   "activestorage": {
-    "rows": 93,
+    "rows": 94,
     "excluded": [],
     "unwalked": [
+      "active-storage.ts::Transformers",
       "attached/changes.ts::Changes",
       "attached/model.ts::Model",
       "gem-version.ts::VERSION"
@@ -1832,7 +1836,6 @@
     "residue": {
       "errors.ts::Errors": "Warden::Proxy::Errors",
       "mixins/common.ts::Mixins": "Warden::Mixins",
-      "test/helpers.ts::Test": "Warden::Test",
       "test/mock.ts::Session": "Warden::Test::Mock::Session"
     }
   },

@@ -1,4 +1,4 @@
-import { Test } from "./helpers.js";
+import { Test } from "../namespaces.js";
 import type { Proxy } from "../proxy.js";
 
 type Blk = (proxy: Proxy) => unknown;

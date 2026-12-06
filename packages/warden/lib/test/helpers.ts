@@ -1,6 +1,6 @@
 import { included } from "@blazetrails/ruby-compat/include";
 import type { Proxy } from "../proxy.js";
-import { Warden } from "../namespaces.js";
+import { Test, Warden } from "../namespaces.js";
 
 type Options = Record<string, unknown>;
 
@@ -25,15 +25,7 @@ Object.defineProperty(Helpers, included, {
   },
 });
 
-export const Test: {
-  WardenHelpers?: typeof import("./warden-helpers.js").WardenHelpers;
-  Helpers?: typeof Helpers;
-  Mock?: typeof import("./mock.js").Mock;
-} = { Helpers };
-Warden.Test = Test;
+Test.Helpers = Helpers;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => Test, null, "Warden::Test"],
-  [() => Helpers, null, "Warden::Test::Helpers"],
-]);
+defineConstants([[() => Helpers, null, "Warden::Test::Helpers"]]);

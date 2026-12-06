@@ -1,5 +1,5 @@
 export { VERSION } from "./version.js";
-export { Warden } from "./namespaces.js";
+export { Test, Warden } from "./namespaces.js";
 export { Config } from "./config.js";
 export { Hooks, type HooksHost } from "./hooks.js";
 export { Common, Mixins } from "./mixins/common.js";
@@ -8,7 +8,7 @@ export { Base as StrategiesBase } from "./strategies/base.js";
 export { SessionSerializer } from "./session-serializer.js";
 export { NotAuthenticated, testModeBang } from "./warden.js";
 export { WardenHelpers } from "./test/warden-helpers.js";
-export { Helpers, Test } from "./test/helpers.js";
+export { Helpers } from "./test/helpers.js";
 export { Mock, Session as MockSession } from "./test/mock.js";
 export { Proxy, UserNotSet } from "./proxy.js";
 export { Errors } from "./errors.js";
