@@ -11,7 +11,9 @@ import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { JWA as SigningAlgorithmJWA, SigningAlgorithm } from "./jwa/signing-algorithm.js";
 import "./jwa/unsupported.js";
-import "./jwa/verifier-context.js";
+import { VerifierContext } from "./jwa/verifier-context.js";
+import { EncodeError, VerificationKeyError } from "./error.js";
+import { KeyBase } from "./jwk/key-base.js";
 
 export const JWA = {
   resolve(algorithm: string | SigningAlgorithm | null | undefined): SigningAlgorithm {
@@ -47,8 +49,60 @@ export const JWA = {
   }: {
     algorithm: string | SigningAlgorithm;
     key: unknown;
-  }): SignerContext {
+  }): SignerContext | KeyBase {
+    if (key instanceof KeyBase) {
+      JWA.validateJwkAlgorithmsBang(key, algorithm, EncodeError);
+
+      return key;
+    }
+
     return new SignerContext({ jwa: JWA.resolve(algorithm), key });
+  },
+
+  createVerifiers({
+    algorithms,
+    keys,
+    preferredAlgorithm,
+  }: {
+    algorithms: string | SigningAlgorithm | unknown[] | null;
+    keys: unknown[];
+    preferredAlgorithm: string;
+  }): (KeyBase | VerifierContext)[] {
+    const [jwks, otherKeys] = partition(keys, (key) => key instanceof KeyBase) as [
+      KeyBase[],
+      unknown[],
+    ];
+
+    JWA.validateJwkAlgorithmsBang(jwks, algorithms, VerificationKeyError);
+
+    return [
+      ...jwks,
+      ...JWA.resolveAndSort({ algorithms, preferredAlgorithm }).map(
+        (jwa) => new VerifierContext({ jwa, keys: otherKeys }),
+      ),
+    ];
+  },
+
+  validateJwkAlgorithmsBang(
+    jwks: KeyBase | KeyBase[],
+    algorithms: string | SigningAlgorithm | unknown[] | null,
+    errorClass: new (message: string) => Error,
+  ): void {
+    algorithms = rbFArray(algorithms);
+
+    if (algorithms.length === 0) return;
+
+    if (
+      (rbFArray(jwks) as KeyBase[]).every((jwk) =>
+        algorithms.some((alg) => jwk.jwa.isValidAlg(alg as string)),
+      )
+    ) {
+      return;
+    }
+
+    throw new errorClass(
+      `Provided JWKs do not support one of the specified algorithms: ${algorithms.join(", ")}`,
+    );
   },
 };
 

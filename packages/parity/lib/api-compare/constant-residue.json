@@ -1035,7 +1035,7 @@
     }
   },
   "jwt": {
-    "rows": 56,
+    "rows": 65,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -1058,6 +1058,7 @@
       "configuration.ts::Configuration": "JWT::Configuration",
       "configuration/container.ts::Container": "JWT::Configuration::Container",
       "configuration/decode-configuration.ts::DecodeConfiguration": "JWT::Configuration::DecodeConfiguration",
+      "configuration/jwk-configuration.ts::JwkConfiguration": "JWT::Configuration::JwkConfiguration",
       "encode.ts::Encode": "JWT::Encode",
       "error.ts::Base64DecodeError": "JWT::Base64DecodeError",
       "error.ts::ClaimValidationError": "JWT::ClaimValidationError",
@@ -1074,11 +1075,13 @@
       "error.ts::InvalidJtiError": "JWT::InvalidJtiError",
       "error.ts::InvalidPayload": "JWT::InvalidPayload",
       "error.ts::InvalidSubError": "JWT::InvalidSubError",
+      "error.ts::JWKError": "JWT::JWKError",
       "error.ts::MalformedTokenError": "JWT::MalformedTokenError",
       "error.ts::MissingRequiredClaim": "JWT::MissingRequiredClaim",
       "error.ts::SignatureError": "JWT::SignatureError",
       "error.ts::TokenError": "JWT::TokenError",
       "error.ts::UnsupportedEcdsaCurve": "JWT::UnsupportedEcdsaCurve",
+      "error.ts::UnsupportedKeyType": "JWT::UnsupportedKeyType",
       "error.ts::VerificationError": "JWT::VerificationError",
       "error.ts::VerificationKeyError": "JWT::VerificationKeyError",
       "json.ts::JSON": "JWT::JSON",
@@ -1093,6 +1096,12 @@
       "jwa/signing-algorithm.ts::SigningAlgorithm": "JWT::JWA::SigningAlgorithm",
       "jwa/unsupported.ts::Unsupported": "JWT::JWA::Unsupported",
       "jwa/verifier-context.ts::VerifierContext": "JWT::JWA::VerifierContext",
+      "jwk.ts::JWK": "JWT::JWK",
+      "jwk/ec.ts::EC": "JWT::JWK::EC",
+      "jwk/hmac.ts::HMAC": "JWT::JWK::HMAC",
+      "jwk/key-base.ts::KeyBase": "JWT::JWK::KeyBase",
+      "jwk/kid-as-key-digest.ts::KidAsKeyDigest": "JWT::JWK::KidAsKeyDigest",
+      "jwk/thumbprint.ts::Thumbprint": "JWT::JWK::Thumbprint",
       "token.ts::Token": "JWT::Token",
       "version.ts::VERSION": "JWT::VERSION"
     }

@@ -93,6 +93,15 @@ export class BN {
   }
 
   /**
+   * `ossl_bn_to_bn` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:395`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toBn(): BN {
+    return this;
+  }
+
+  /**
    * `ossl_bn_to_s` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:333`).
    *
    * @noRailsEquivalent PERMANENT
