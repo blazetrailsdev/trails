@@ -22,12 +22,12 @@ import { TagHelper } from "../tag-helper.js";
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActiveModelInstanceTag, TagHelper, FormTagHelper` (tags/base.rb:7); the class/interface merge is how the mixins surface on the type side.
 export class Base {
   object: unknown;
-  protected objectName: string;
-  protected methodName: string;
-  protected templateObject: FormTagHelperHost;
+  protected _objectName: string;
+  protected _methodName: string;
+  protected _templateObject: FormTagHelperHost;
   protected _skipDefaultIds: unknown;
   protected _allowMethodNamesOutsideObject: unknown;
-  protected options: Record<string, unknown>;
+  protected _options: Record<string, unknown>;
   protected _generateIndexedNames: boolean;
   protected _autoIndex: unknown;
   private _sanitizedMethodName?: string;
@@ -38,26 +38,26 @@ export class Base {
     templateObject: unknown,
     options: Record<string, unknown> = {},
   ) {
-    this.objectName = objectName == null ? "" : String(objectName);
-    this.methodName = String(methodName);
-    this.templateObject = templateObject as FormTagHelperHost;
+    this._objectName = objectName == null ? "" : String(objectName);
+    this._methodName = String(methodName);
+    this._templateObject = templateObject as FormTagHelperHost;
 
     let lastMatch: MatchData | null = null;
-    const emptyIndex = /\[\]$/d.exec(this.objectName);
+    const emptyIndex = /\[\]$/d.exec(this._objectName);
     if (emptyIndex) {
-      lastMatch = new MatchData(/\[\]$/d, this.objectName, emptyIndex);
-      this.objectName = this.objectName.replace(/\[\]$/, "");
+      lastMatch = new MatchData(/\[\]$/d, this._objectName, emptyIndex);
+      this._objectName = this._objectName.replace(/\[\]$/, "");
     } else {
-      const nestedIndex = /\[\]\]$/d.exec(this.objectName);
+      const nestedIndex = /\[\]\]$/d.exec(this._objectName);
       if (nestedIndex) {
-        lastMatch = new MatchData(/\[\]\]$/d, this.objectName, nestedIndex);
-        this.objectName = this.objectName.replace(/\[\]\]$/, "]");
+        lastMatch = new MatchData(/\[\]\]$/d, this._objectName, nestedIndex);
+        this._objectName = this._objectName.replace(/\[\]\]$/, "]");
       }
     }
     this.object = this.retrieveObject(hashDelete(options, "object"));
     this._skipDefaultIds = hashDelete(options, "skipDefaultIds");
     this._allowMethodNamesOutsideObject = hashDelete(options, "allowMethodNamesOutsideObject");
-    this.options = options;
+    this._options = options;
 
     if (lastMatch) {
       this._generateIndexedNames = true;
@@ -80,18 +80,18 @@ export class Base {
       this._allowMethodNamesOutsideObject != null &&
       this._allowMethodNamesOutsideObject !== false
     ) {
-      return rbObjRespondTo(this.object, this.methodName)
-        ? rbFSend(this.object, this.methodName)
+      return rbObjRespondTo(this.object, this._methodName)
+        ? rbFSend(this.object, this._methodName)
         : null;
     } else {
-      return rbFSend(this.object, this.methodName);
+      return rbFSend(this.object, this._methodName);
     }
   }
 
   protected valueBeforeTypeCast(): unknown {
     if (this.object == null || this.object === false) return null;
 
-    const methodBeforeTypeCast = this.methodName + "BeforeTypeCast";
+    const methodBeforeTypeCast = this._methodName + "BeforeTypeCast";
 
     const cameFromUser = this.isValueCameFromUser();
     if (
@@ -106,7 +106,7 @@ export class Base {
   }
 
   protected isValueCameFromUser(): unknown {
-    const methodName = `${this.methodName}CameFromUser`;
+    const methodName = `${this._methodName}CameFromUser`;
     return !rbObjRespondTo(this.object, methodName) || rbFSend(this.object, methodName);
   }
 
@@ -114,8 +114,8 @@ export class Base {
     try {
       if (object != null && object !== false) {
         return object;
-      } else if (rbObjIvarDefined(this.templateObject, `@${this.objectName}`)) {
-        return rbObjIvarGet(this.templateObject, `@${this.objectName}`);
+      } else if (rbObjIvarDefined(this._templateObject, `@${this._objectName}`)) {
+        return rbObjIvarGet(this._templateObject, `@${this._objectName}`);
       }
       return null;
     } catch (e) {
@@ -128,7 +128,7 @@ export class Base {
     const object =
       this.object != null && this.object !== false
         ? this.object
-        : rbObjIvarGet(this.templateObject, `@${preMatch}`);
+        : rbObjIvarGet(this._templateObject, `@${preMatch}`);
     if (object != null && object !== false) {
       return toParam(object);
     } else {
@@ -188,24 +188,29 @@ export class Base {
     this.prototype.addDefaultNameAndId = this.prototype.addDefaultNameAndField;
   }
 
+  /** @missingRailsName objectName — PERMANENT */
   protected tagName(multiple: unknown = false, index: unknown = null): string {
-    return this.templateObject.fieldName(this.objectName, this.sanitizedMethodName(), {
+    return this._templateObject.fieldName(this._objectName, this.sanitizedMethodName(), {
       multiple: multiple,
       index: index,
     });
   }
 
+  /**
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   */
   protected tagId(index: unknown = null, namespace: unknown = null): string {
-    return this.templateObject.fieldId(this.objectName, this.methodName, {
+    return this._templateObject.fieldId(this._objectName, this._methodName, {
       index: index,
       namespace: namespace,
     });
   }
 
   protected sanitizedMethodName(): string {
-    return (this._sanitizedMethodName ??= this.methodName.endsWith("?")
-      ? this.methodName.slice(0, -1)
-      : this.methodName);
+    return (this._sanitizedMethodName ??= this._methodName.endsWith("?")
+      ? this._methodName.slice(0, -1)
+      : this._methodName);
   }
 
   protected sanitizedValue(value: unknown): string {

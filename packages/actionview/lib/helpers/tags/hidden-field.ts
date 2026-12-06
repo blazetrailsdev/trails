@@ -3,7 +3,7 @@ import { TextField } from "./text-field.js";
 
 export class HiddenField extends TextField {
   override render(): unknown {
-    this.options["autocomplete"] = "off";
+    this._options["autocomplete"] = "off";
     return super.render();
   }
 }

@@ -7,7 +7,7 @@ import { Checkable } from "./checkable.js";
 
 export class RadioButton extends Base {
   declare protected isInputChecked: (options: Record<string, unknown>) => boolean;
-  private tagValue: unknown;
+  private _tagValue: unknown;
 
   constructor(
     objectName: unknown,
@@ -17,20 +17,24 @@ export class RadioButton extends Base {
     options: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.tagValue = tagValue;
+    this._tagValue = tagValue;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName tagValue — PERMANENT
+   */
   override render(): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
     options["type"] = "radio";
-    options["value"] = this.tagValue;
+    options["value"] = this._tagValue;
     if (this.isInputChecked(options)) options["checked"] = "checked";
-    this.addDefaultNameAndFieldForValue(this.tagValue, options);
+    this.addDefaultNameAndFieldForValue(this._tagValue, options);
     return this.tag("input", options);
   }
 
   private isChecked(value: unknown): boolean {
-    return String(value ?? "") === String(this.tagValue ?? "");
+    return String(value ?? "") === String(this._tagValue ?? "");
   }
 }
 

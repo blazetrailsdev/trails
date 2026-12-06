@@ -4,8 +4,9 @@ import { stringifyKeys } from "@blazetrails/activesupport";
 import { TextField } from "./text-field.js";
 
 export class SearchField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
 
     if (options["autosave"] != null && options["autosave"] !== false) {
       if (options["autosave"] === true) {
@@ -21,7 +22,7 @@ export class SearchField extends TextField {
       if (!Object.hasOwn(options, "incremental")) options["incremental"] = true;
     }
 
-    this.options = options;
+    this._options = options;
     return super.render();
   }
 }

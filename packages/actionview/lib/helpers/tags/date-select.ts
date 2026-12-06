@@ -11,7 +11,7 @@ import { SelectRenderer } from "./select-renderer.js";
 
 export class DateSelect extends Base {
   declare protected static _selectType?: string;
-  private htmlOptions: Record<string, unknown>;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -21,12 +21,16 @@ export class DateSelect extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.htmlOptions = htmlOptions;
+    this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   */
   override render(): unknown {
     const selectType = this.selectType();
-    const selector = this.datetimeSelector(this.options, this.htmlOptions);
+    const selector = this.datetimeSelector(this._options, this._htmlOptions);
     const html = rbFSend(selector, `select${selectType[0].toUpperCase()}${selectType.slice(1)}`);
     return this.errorWrapping(htmlSafe(String(html)));
   }
@@ -59,9 +63,9 @@ export class DateSelect extends Base {
     this._autoIndex ??= null;
 
     options = { ...options };
-    options["fieldName"] = this.methodName;
+    options["fieldName"] = this._methodName;
     options["includePosition"] = true;
-    if (!rtest(options["prefix"])) options["prefix"] = this.objectName;
+    if (!rtest(options["prefix"])) options["prefix"] = this._objectName;
     if (this._autoIndex != null && !Object.hasOwn(options, "index")) {
       options["index"] = this._autoIndex;
     }

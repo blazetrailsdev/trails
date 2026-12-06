@@ -10,7 +10,7 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/weekday_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class WeekdaySelect extends Base {
-  private htmlOptions: Record<string, unknown>;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -21,23 +21,29 @@ export class WeekdaySelect extends Base {
     _block?: () => unknown,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.htmlOptions = htmlOptions;
+    this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   */
   override render(): unknown {
     const value = this.value();
     return this.selectContentTag(
-      this.weekdayOptionsForSelect(rtest(value) ? value : this.options["selected"], {
-        indexAsValue: Object.hasOwn(this.options, "indexAsValue")
-          ? this.options.indexAsValue
+      this.weekdayOptionsForSelect(rtest(value) ? value : this._options["selected"], {
+        indexAsValue: Object.hasOwn(this._options, "indexAsValue")
+          ? this._options.indexAsValue
           : false,
-        dayFormat: Object.hasOwn(this.options, "dayFormat") ? this.options.dayFormat : "day_names",
-        beginningOfWeek: Object.hasOwn(this.options, "beginningOfWeek")
-          ? this.options.beginningOfWeek
+        dayFormat: Object.hasOwn(this._options, "dayFormat")
+          ? this._options.dayFormat
+          : "day_names",
+        beginningOfWeek: Object.hasOwn(this._options, "beginningOfWeek")
+          ? this._options.beginningOfWeek
           : RubyDate.beginningOfWeek(),
       }),
-      this.options,
-      this.htmlOptions,
+      this._options,
+      this._htmlOptions,
     );
   }
 }

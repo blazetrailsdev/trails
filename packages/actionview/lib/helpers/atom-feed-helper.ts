@@ -112,10 +112,10 @@ export function atomFeed(
 export class AtomBuilder {
   static readonly XHTML_TAG_NAMES = new Set(["content", "rights", "title", "subtitle", "summary"]);
 
-  protected xml: XmlBase;
+  protected _xml: XmlBase;
 
   constructor(xml: XmlBase) {
-    this.xml = xml;
+    this._xml = xml;
   }
 
   /** @internal */
@@ -123,11 +123,11 @@ export class AtomBuilder {
     const block =
       typeof arguments_.at(-1) === "function" ? (arguments_.pop() as Block<XmlBase>) : null;
     if (this.isXhtmlBlock(method, arguments_)) {
-      return this.xml[method](...arguments_, () =>
-        this.xml.div({ xmlns: "http://www.w3.org/1999/xhtml" }, (xhtml: XmlBase) => block!(xhtml)),
+      return this._xml[method](...arguments_, () =>
+        this._xml.div({ xmlns: "http://www.w3.org/1999/xhtml" }, (xhtml: XmlBase) => block!(xhtml)),
       );
     } else {
-      return this.xml[method](...arguments_, ...(block ? [block] : []));
+      return this._xml[method](...arguments_, ...(block ? [block] : []));
     }
   }
 
@@ -164,36 +164,37 @@ export class AtomFeedBuilder extends AtomBuilder {
 
   constructor(xml: XmlBase, view: AtomFeedHelperHost, feedOptions: AtomFeedOptions = {}) {
     super(xml);
-    [this.xml, this._view, this._feedOptions] = [xml, view, feedOptions];
+    [this._xml, this._view, this._feedOptions] = [xml, view, feedOptions];
   }
 
   updated(dateOrTime: XmlSchemaValue | null = null): unknown {
-    return this.xml.updated((dateOrTime || Time.now().utc()).xmlschema());
+    return this._xml.updated((dateOrTime || Time.now().utc()).xmlschema());
   }
 
+  /** @missingRailsName xml — PERMANENT */
   entry(record: AtomRecord, options: AtomFeedOptions = {}, block: Block<AtomBuilder>): unknown {
     if (typeof options === "function") [options, block] = [{}, options];
-    return this.xml.entry(() => {
-      this.xml.id(
+    return this._xml.entry(() => {
+      this._xml.id(
         options.id != null
           ? options.id
           : `tag:${this._view.request.host},${this._feedOptions.schemaDate}:${rbModName(record.constructor)}/${record.id}`,
       );
 
       if (options.published || (rbObjRespondTo(record, "createdAt") && record.createdAt)) {
-        this.xml.published((options.published || record.createdAt)!.xmlschema());
+        this._xml.published((options.published || record.createdAt)!.xmlschema());
       }
 
       if (options.updated || (rbObjRespondTo(record, "updatedAt") && record.updatedAt)) {
-        this.xml.updated((options.updated || record.updatedAt)!.xmlschema());
+        this._xml.updated((options.updated || record.updatedAt)!.xmlschema());
       }
 
       const type = Object.hasOwn(options, "type") ? options.type : "text/html";
 
       const url = Object.hasOwn(options, "url") ? options.url : this._view.polymorphicUrl(record);
-      if (url != null && url !== false) this.xml.link({ rel: "alternate", type: type, href: url });
+      if (url != null && url !== false) this._xml.link({ rel: "alternate", type: type, href: url });
 
-      return block(new AtomBuilder(this.xml));
+      return block(new AtomBuilder(this._xml));
     });
   }
 }

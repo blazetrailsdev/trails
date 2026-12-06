@@ -6,8 +6,9 @@ import type { Range } from "@blazetrails/ruby-compat/range";
 import { TextField } from "./text-field.js";
 
 export class NumberField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
 
     let range = hashDelete(options, "in");
     if (range == null || range === false) range = hashDelete(options, "within");
@@ -15,7 +16,7 @@ export class NumberField extends TextField {
       Object.assign(options, { min: (range as Range).min(), max: (range as Range).max() });
     }
 
-    this.options = options;
+    this._options = options;
     return super.render();
   }
 }

@@ -37,11 +37,11 @@ export class Builder {
   object: unknown;
   text: unknown;
   value: unknown;
-  protected templateObject: CollectionTemplateObject;
-  protected objectName: unknown;
-  protected methodName: unknown;
+  protected _templateObject: CollectionTemplateObject;
+  protected _objectName: unknown;
+  protected _methodName: unknown;
   protected _sanitizedAttributeName: string;
-  protected inputHtmlOptions: Record<string, unknown>;
+  protected _inputHtmlOptions: Record<string, unknown>;
 
   constructor(
     templateObject: CollectionTemplateObject,
@@ -53,27 +53,28 @@ export class Builder {
     value: unknown,
     inputHtmlOptions: Record<string, unknown>,
   ) {
-    this.templateObject = templateObject;
-    this.objectName = objectName;
-    this.methodName = methodName;
+    this._templateObject = templateObject;
+    this._objectName = objectName;
+    this._methodName = methodName;
     this.object = object;
     this._sanitizedAttributeName = sanitizedAttributeName;
     this.text = text;
     this.value = value;
-    this.inputHtmlOptions = inputHtmlOptions;
+    this._inputHtmlOptions = inputHtmlOptions;
   }
 
+  /** @missingRailsName inputHtmlOptions — PERMANENT */
   label(labelHtmlOptions: Record<string, unknown> = {}, block?: () => unknown): SafeBuffer {
     const htmlOptions = {
-      ...slice(this.inputHtmlOptions, "index", "namespace"),
+      ...slice(this._inputHtmlOptions, "index", "namespace"),
       ...labelHtmlOptions,
     };
-    if (this.inputHtmlOptions["id"] != null && this.inputHtmlOptions["id"] !== false) {
-      htmlOptions["for"] ??= this.inputHtmlOptions["id"];
+    if (this._inputHtmlOptions["id"] != null && this._inputHtmlOptions["id"] !== false) {
+      htmlOptions["for"] ??= this._inputHtmlOptions["id"];
     }
 
-    return this.templateObject.label(
-      this.objectName,
+    return this._templateObject.label(
+      this._objectName,
       this._sanitizedAttributeName,
       this.text,
       htmlOptions,
@@ -85,20 +86,20 @@ export class Builder {
 interface CollectionHelpersHost {
   object: unknown;
   /** @internal */
-  templateObject: CollectionTemplateObject;
+  _templateObject: CollectionTemplateObject;
   /** @internal */
-  objectName: string;
+  _objectName: string;
   /** @internal */
-  methodName: string;
-  options: Record<string, unknown>;
+  _methodName: string;
+  _options: Record<string, unknown>;
   /** @internal */
-  collection: Iterable<unknown>;
+  _collection: Iterable<unknown>;
   /** @internal */
-  valueMethod: unknown;
+  _valueMethod: unknown;
   /** @internal */
-  textMethod: unknown;
+  _textMethod: unknown;
   /** @internal */
-  htmlOptions: Record<string, unknown>;
+  _htmlOptions: Record<string, unknown>;
   sanitizedMethodName(): string;
   sanitizedValue(value: unknown): string;
   tagName(multiple?: unknown, index?: unknown): string;
@@ -140,9 +141,9 @@ export const CollectionHelpers = defineModule(
       htmlOptions: Record<string, unknown>,
     ): Builder {
       return new builderClass(
-        this.templateObject,
-        this.objectName,
-        this.methodName,
+        this._templateObject,
+        this._objectName,
+        this._methodName,
         item,
         this.sanitizeAttributeName(value),
         text,
@@ -157,10 +158,10 @@ export const CollectionHelpers = defineModule(
       item: unknown,
       value: unknown,
     ): Record<string, unknown> {
-      const htmlOptions = { ...this.htmlOptions };
+      const htmlOptions = { ...this._htmlOptions };
 
       for (const option of ["checked", "selected", "disabled", "readonly"]) {
-        const currentValue = this.options[option];
+        const currentValue = this._options[option];
         if (currentValue == null) continue;
 
         const accept = rbObjRespondTo(currentValue, "call")
@@ -190,6 +191,8 @@ export const CollectionHelpers = defineModule(
      * @missingRailsArgs join — PERMANENT
      * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
      * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @missingRailsName valueMethod — PERMANENT
+     * @missingRailsName textMethod — PERMANENT
      */
     renderCollection(
       this: CollectionHelpersHost,
@@ -200,9 +203,9 @@ export const CollectionHelpers = defineModule(
         defaultHtmlOptions: Record<string, unknown>,
       ) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const rendered = globalThis.Array.from(this.collection, (item) => {
-        const value = this.valueForCollection(item, this.valueMethod);
-        const text = this.valueForCollection(item, this.textMethod);
+      const rendered = globalThis.Array.from(this._collection, (item) => {
+        const value = this.valueForCollection(item, this._valueMethod);
+        const text = this.valueForCollection(item, this._textMethod);
         const defaultHtmlOptions = this.defaultHtmlOptionsForCollection(item, value);
         const additionalHtmlOptions = this.optionHtmlAttributes(item);
 
@@ -218,13 +221,14 @@ export const CollectionHelpers = defineModule(
      * @internal
      * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
      * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @missingRailsName options — PERMANENT
      */
     renderCollectionFor(
       this: CollectionHelpersHost,
       builderClass: typeof Builder,
       block?: (builder: Builder) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const options = stringifyKeys(this.options);
+      const options = stringifyKeys(this._options);
       const renderedCollection = this.renderCollection((item, value, text, defaultHtmlOptions) => {
         const builder = this.instantiateBuilder(
           builderClass,
@@ -235,7 +239,7 @@ export const CollectionHelpers = defineModule(
         );
 
         if (block) {
-          return this.templateObject.capture(block, builder);
+          return this._templateObject.capture(block, builder);
         } else {
           return this.renderComponent(builder);
         }
@@ -257,16 +261,16 @@ export const CollectionHelpers = defineModule(
 
     /** @internal */
     hiddenField(this: CollectionHelpersHost): SafeBuffer {
-      const hiddenName = rtest(this.htmlOptions["name"])
-        ? this.htmlOptions["name"]
+      const hiddenName = rtest(this._htmlOptions["name"])
+        ? this._htmlOptions["name"]
         : this.hiddenFieldName();
-      const options = { id: null, form: this.htmlOptions["form"] };
-      return this.templateObject.hiddenFieldTag(hiddenName, "", options);
+      const options = { id: null, form: this._htmlOptions["form"] };
+      return this._templateObject.hiddenFieldTag(hiddenName, "", options);
     },
 
     /** @internal */
     hiddenFieldName(this: CollectionHelpersHost): string {
-      return `${this.tagName(false, this.options["index"])}`;
+      return `${this.tagName(false, this._options["index"])}`;
     },
   },
 );

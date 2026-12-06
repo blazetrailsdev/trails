@@ -9,12 +9,12 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/grouped_collection_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class GroupedCollectionSelect extends Base {
-  private collection: unknown;
-  private groupMethod: unknown;
-  private groupLabelMethod: unknown;
-  private optionKeyMethod: unknown;
-  private optionValueMethod: unknown;
-  private htmlOptions: Record<string, unknown>;
+  private _collection: unknown;
+  private _groupMethod: unknown;
+  private _groupLabelMethod: unknown;
+  private _optionKeyMethod: unknown;
+  private _optionValueMethod: unknown;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -29,35 +29,44 @@ export class GroupedCollectionSelect extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.collection = collection;
-    this.groupMethod = groupMethod;
-    this.groupLabelMethod = groupLabelMethod;
-    this.optionKeyMethod = optionKeyMethod;
-    this.optionValueMethod = optionValueMethod;
-    this.htmlOptions = htmlOptions;
+    this._collection = collection;
+    this._groupMethod = groupMethod;
+    this._groupLabelMethod = groupLabelMethod;
+    this._optionKeyMethod = optionKeyMethod;
+    this._optionValueMethod = optionValueMethod;
+    this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   * @missingRailsName collection — PERMANENT
+   * @missingRailsName groupMethod — PERMANENT
+   * @missingRailsName groupLabelMethod — PERMANENT
+   * @missingRailsName optionKeyMethod — PERMANENT
+   * @missingRailsName optionValueMethod — PERMANENT
+   */
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(
-        this.options,
+        this._options,
         "selected",
         rbBlock(() => this.value()),
       ),
-      disabled: this.options["disabled"],
+      disabled: this._options["disabled"],
     };
 
     return this.selectContentTag(
       this.optionGroupsFromCollectionForSelect(
-        this.collection,
-        this.groupMethod,
-        this.groupLabelMethod,
-        this.optionKeyMethod,
-        this.optionValueMethod,
+        this._collection,
+        this._groupMethod,
+        this._groupLabelMethod,
+        this._optionKeyMethod,
+        this._optionValueMethod,
         optionTagsOptions,
       ),
-      this.options,
-      this.htmlOptions,
+      this._options,
+      this._htmlOptions,
     );
   }
 }

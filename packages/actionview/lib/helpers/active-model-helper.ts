@@ -16,8 +16,8 @@ export interface ActiveModelInstanceTag {
 
 type Host = ActiveModelInstanceTag & {
   _activeModelObject?: unknown;
-  methodName: string;
-  templateObject: unknown;
+  _methodName: string;
+  _templateObject: unknown;
   isObjectHasErrors(): boolean;
   isSelectMarkupHelper(type: string): boolean;
   isTagGenerateErrors(options: Record<string, unknown>): boolean;
@@ -51,7 +51,7 @@ function tag(
 function errorWrapping(this: Host, htmlTag: unknown): unknown {
   if (this.isObjectHasErrors()) {
     return ActionView.Base.fieldErrorProc.call(
-      this.templateObject as InstanceType<typeof ActionView.Base>,
+      this._templateObject as InstanceType<typeof ActionView.Base>,
       htmlTag,
       this,
     );
@@ -62,7 +62,7 @@ function errorWrapping(this: Host, htmlTag: unknown): unknown {
 
 function errorMessage(this: Host): unknown {
   return (this.object as { errors: { get(attribute: string): unknown } }).errors.get(
-    this.methodName,
+    this._methodName,
   );
 }
 

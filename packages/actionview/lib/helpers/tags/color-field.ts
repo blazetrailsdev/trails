@@ -4,12 +4,13 @@ import { stringifyKeys } from "@blazetrails/activesupport";
 import { TextField } from "./text-field.js";
 
 export class ColorField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
     if (options["value"] == null || options["value"] === false) {
       options["value"] = this.validateColorString(this.value());
     }
-    this.options = options;
+    this._options = options;
     return super.render();
   }
 

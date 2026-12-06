@@ -10,8 +10,8 @@ import { Checkable } from "./checkable.js";
 
 export class CheckBox extends Base {
   declare protected isInputChecked: (options: Record<string, unknown>) => boolean;
-  private checkedValue: unknown;
-  private uncheckedValue: unknown;
+  private _checkedValue: unknown;
+  private _uncheckedValue: unknown;
 
   constructor(
     objectName: unknown,
@@ -22,18 +22,22 @@ export class CheckBox extends Base {
     options: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.checkedValue = checkedValue;
-    this.uncheckedValue = uncheckedValue;
+    this._checkedValue = checkedValue;
+    this._uncheckedValue = uncheckedValue;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName checkedValue — PERMANENT
+   */
   override render(): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
     options["type"] = "checkbox";
-    options["value"] = this.checkedValue;
+    options["value"] = this._checkedValue;
     if (this.isInputChecked(options)) options["checked"] = "checked";
 
     if (options["multiple"] != null && options["multiple"] !== false) {
-      this.addDefaultNameAndFieldForValue(this.checkedValue, options);
+      this.addDefaultNameAndFieldForValue(this._checkedValue, options);
       delete options["multiple"];
     } else {
       this.addDefaultNameAndField(options);
@@ -50,27 +54,28 @@ export class CheckBox extends Base {
     }
   }
 
+  /** @missingRailsName checkedValue — PERMANENT */
   private isChecked(value: unknown): boolean {
     if (typeof value === "boolean") {
-      return value === (this.checkedValue != null && this.checkedValue !== false);
+      return value === (this._checkedValue != null && this._checkedValue !== false);
     } else if (value == null) {
       return false;
     } else if (typeof value === "string") {
-      return value === this.checkedValue;
+      return value === this._checkedValue;
     } else if (rbObjRespondTo(value, "isInclude")) {
-      return rtest(rbFSend(value, "isInclude", this.checkedValue));
+      return rtest(rbFSend(value, "isInclude", this._checkedValue));
     } else {
-      return toI(value) === toI(this.checkedValue);
+      return toI(value) === toI(this._checkedValue);
     }
   }
 
   private hiddenFieldForCheckbox(options: Record<string, unknown>): SafeBuffer {
-    return this.uncheckedValue != null && this.uncheckedValue !== false
+    return this._uncheckedValue != null && this._uncheckedValue !== false
       ? (this.tag(
           "input",
           Object.assign(slice(options, "name", "disabled", "form"), {
             type: "hidden",
-            value: this.uncheckedValue,
+            value: this._uncheckedValue,
             autocomplete: "off",
           }),
         ) as SafeBuffer)

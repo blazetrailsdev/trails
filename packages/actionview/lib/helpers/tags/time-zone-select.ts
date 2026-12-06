@@ -10,7 +10,7 @@ import { SelectRenderer } from "./select-renderer.js";
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/time_zone_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class TimeZoneSelect extends Base {
   private _priorityZones: unknown;
-  private htmlOptions: Record<string, unknown>;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -22,19 +22,23 @@ export class TimeZoneSelect extends Base {
   ) {
     super(objectName, methodName, templateObject, options);
     this._priorityZones = priorityZones;
-    this.htmlOptions = htmlOptions;
+    this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   */
   override render(): unknown {
     const value = this.value();
     return this.selectContentTag(
       this.timeZoneOptionsForSelect(
-        rtest(value) ? value : this.options["default"],
+        rtest(value) ? value : this._options["default"],
         this._priorityZones,
-        rtest(this.options["model"]) ? this.options["model"] : TimeZone,
+        rtest(this._options["model"]) ? this._options["model"] : TimeZone,
       ),
-      this.options,
-      this.htmlOptions,
+      this._options,
+      this._htmlOptions,
     );
   }
 }

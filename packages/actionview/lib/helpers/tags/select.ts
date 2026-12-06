@@ -11,8 +11,8 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/select.rb:7-8); the class/interface merge is how the mixins surface on the type side.
 export class Select extends Base {
-  private choices: unknown;
-  private htmlOptions: Record<string, unknown>;
+  private _choices: unknown;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -31,45 +31,48 @@ export class Select extends Base {
         })
       : choices;
     if (selectChoices instanceof Range) selectChoices = selectChoices.toA();
-    this.choices = selectChoices;
+    this._choices = selectChoices;
 
-    this.htmlOptions = htmlOptions;
+    this._htmlOptions = htmlOptions;
   }
 
   /**
    * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
    * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName choices — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
    */
   override render(): unknown {
-    if (this.choices instanceof Promise) {
-      return this.choices.then((choices) => {
-        this.choices = choices;
+    if (this._choices instanceof Promise) {
+      return this._choices.then((choices) => {
+        this._choices = choices;
         return this.render();
       });
     }
     const optionTagsOptions = {
       selected: fetch(
-        this.options,
+        this._options,
         "selected",
         rbBlock(() => (this.value() == null ? "" : this.value())),
       ),
-      disabled: this.options["disabled"],
+      disabled: this._options["disabled"],
     };
 
     const optionTags = this.isGroupedChoices()
-      ? this.groupedOptionsForSelect(this.choices, optionTagsOptions)
-      : this.optionsForSelect(this.choices, optionTagsOptions);
+      ? this.groupedOptionsForSelect(this._choices, optionTagsOptions)
+      : this.optionsForSelect(this._choices, optionTagsOptions);
 
-    return this.selectContentTag(optionTags, this.options, this.htmlOptions);
+    return this.selectContentTag(optionTags, this._options, this._htmlOptions);
   }
 
   /** @internal */
   private isGroupedChoices(): boolean {
-    if (isBlank(this.choices)) return false;
+    if (isBlank(this._choices)) return false;
     const head =
-      (isPlainObject(this.choices)
-        ? Object.entries(this.choices)
-        : (this.choices as unknown[]))[0] ?? null;
+      (isPlainObject(this._choices)
+        ? Object.entries(this._choices)
+        : (this._choices as unknown[]))[0] ?? null;
     return rbObjRespondTo(head, "second") && Array.isArray(rbFSend(head, "second"));
   }
 }

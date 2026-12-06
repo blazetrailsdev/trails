@@ -13,10 +13,10 @@ import { Translator } from "./translator.js";
 
 export class LabelBuilder {
   readonly object: unknown;
-  private templateObject: unknown;
-  private objectName: string;
-  private methodName: string;
-  private tagValue: unknown;
+  private _templateObject: unknown;
+  private _objectName: string;
+  private _methodName: string;
+  private _tagValue: unknown;
 
   constructor(
     templateObject: unknown,
@@ -25,23 +25,27 @@ export class LabelBuilder {
     object: unknown,
     tagValue: unknown,
   ) {
-    this.templateObject = templateObject;
-    this.objectName = objectName;
-    this.methodName = methodName;
+    this._templateObject = templateObject;
+    this._objectName = objectName;
+    this._methodName = methodName;
     this.object = object;
-    this.tagValue = tagValue;
+    this._tagValue = tagValue;
   }
 
+  /**
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
+   */
   translation(): unknown {
-    const methodAndValue = isPresent(this.tagValue)
-      ? `${this.methodName}.${this.tagValue}`
-      : this.methodName;
+    const methodAndValue = isPresent(this._tagValue)
+      ? `${this._methodName}.${this._tagValue}`
+      : this._methodName;
 
     let content: unknown;
-    content ??= new Translator(this.object, this.objectName, methodAndValue, {
+    content ??= new Translator(this.object, this._objectName, methodAndValue, {
       scope: "helpers.label",
     }).translate();
-    content ??= humanize(this.methodName);
+    content ??= humanize(this._methodName);
 
     return content;
   }
@@ -81,9 +85,13 @@ export class Label extends Base {
   /**
    * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
    * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName templateObject — PERMANENT
+   * @missingRailsName objectName — PERMANENT
+   * @missingRailsName methodName — PERMANENT
    */
   override render(block?: (builder: LabelBuilder) => unknown): unknown {
-    const options = stringifyKeys(this.options);
+    const options = stringifyKeys(this._options);
     const tagValue = hashDelete(options, "value");
 
     this.addDefaultNameAndFieldForValue(tagValue, options, "for");
@@ -92,16 +100,16 @@ export class Label extends Base {
     delete options["namespace"];
 
     const builder = new LabelBuilder(
-      this.templateObject,
-      this.objectName,
-      this.methodName,
+      this._templateObject,
+      this._objectName,
+      this._methodName,
       this.object,
       tagValue,
     );
 
     let content: unknown;
     if (block !== undefined) {
-      content = this.templateObject.capture(block, builder);
+      content = this._templateObject.capture(block, builder);
     } else if (isPresent(this._content)) {
       content = this._content instanceof SafeBuffer ? this._content : String(this._content);
     } else {

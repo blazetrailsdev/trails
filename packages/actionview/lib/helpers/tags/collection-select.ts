@@ -9,10 +9,10 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/collection_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class CollectionSelect extends Base {
-  private collection: unknown;
-  private valueMethod: unknown;
-  private textMethod: unknown;
-  private htmlOptions: Record<string, unknown>;
+  private _collection: unknown;
+  private _valueMethod: unknown;
+  private _textMethod: unknown;
+  private _htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -25,31 +25,38 @@ export class CollectionSelect extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this.collection = collection;
-    this.valueMethod = valueMethod;
-    this.textMethod = textMethod;
-    this.htmlOptions = htmlOptions;
+    this._collection = collection;
+    this._valueMethod = valueMethod;
+    this._textMethod = textMethod;
+    this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   * @missingRailsName collection — PERMANENT
+   * @missingRailsName valueMethod — PERMANENT
+   * @missingRailsName textMethod — PERMANENT
+   */
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(
-        this.options,
+        this._options,
         "selected",
         rbBlock(() => this.value()),
       ),
-      disabled: this.options["disabled"],
+      disabled: this._options["disabled"],
     };
 
     return this.selectContentTag(
       this.optionsFromCollectionForSelect(
-        this.collection,
-        this.valueMethod,
-        this.textMethod,
+        this._collection,
+        this._valueMethod,
+        this._textMethod,
         optionTagsOptions,
       ),
-      this.options,
-      this.htmlOptions,
+      this._options,
+      this._htmlOptions,
     );
   }
 }
