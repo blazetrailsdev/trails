@@ -3385,6 +3385,27 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Own.prototype, "name=")).toBe(false);
   });
 
+  it("fills the absent setter beside an includer's own getter", () => {
+    const mod = reopened();
+    class Own {
+      written: unknown = null;
+      get title(): string {
+        return "own";
+      }
+    }
+    include(Own, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "mod",
+      set(this: Own, v: unknown) {
+        this.written = v;
+      },
+    });
+    const k = new Own() as Own & { title: unknown };
+    expect(k.title).toBe("own");
+    k.title = "x";
+    expect(k.written).toBe("x");
+  });
+
   it("answers the later-included module's method whichever defines it last", () => {
     const b = reopened();
     const a = reopened();

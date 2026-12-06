@@ -388,8 +388,17 @@ export function rbModDefineMethod(
         (!writeThroughCopies.has(ownHalf as object) || includedNearer(proto, { [half]: ownHalf }))
       );
     };
+    // vendor/ruby/v3.3.11/vm_method.c:1146), so a class-own half stays and the
+    const fillsAbsentHalf =
+      own?.configurable === true &&
+      !("value" in own) &&
+      !("value" in descriptor) &&
+      (["get", "set"] as const).some(
+        (half) => !present(half) && typeof descriptor[half] === "function",
+      );
     if (
       own &&
+      !fillsAbsentHalf &&
       ("value" in own ||
       "value" in descriptor ||
       (["get", "set"] as const).some(
