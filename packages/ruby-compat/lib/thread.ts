@@ -283,7 +283,11 @@ export class Thread<R = unknown> {
     if (this.#error) throw this.#error.raised;
     const value = this.#value as unknown;
     if (value && typeof (value as PromiseLike<unknown>).then === "function") {
-      const joined = Promise.race([value as PromiseLike<unknown>, this.#killed]).then(() => this);
+      const adapter = getAsyncContext();
+      const raced = Promise.race([value as PromiseLike<unknown>, this.#killed]);
+      const joined = Promise.resolve(adapter.blocking ? adapter.blocking(raced) : raced).then(
+        () => this,
+      );
       if (limit == null) return joined;
       let timer: ReturnType<typeof setTimeout>;
       const expired = new Promise<null>((resolve) => {

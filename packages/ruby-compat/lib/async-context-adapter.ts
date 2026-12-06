@@ -11,6 +11,8 @@ export interface AsyncContextAdapter {
   turn?<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R>;
   /** @noRailsEquivalent PERMANENT */
   fork?<R>(fn: () => R): R;
+  /** @noRailsEquivalent PERMANENT */
+  blocking?<R>(wait: PromiseLike<R>): PromiseLike<R>;
 }
 
 type NodeAsyncHooks = {
@@ -55,24 +57,55 @@ function createFallbackAdapter(): AsyncContextAdapter {
   const snapshot = () => new Map([...seated].map((cell) => [cell, cell.current]));
   let forking = false;
   let turns: Promise<unknown> = Promise.resolve();
+  const turnCell = newCell();
+  const blocked = new Set<unknown>();
+  const queued = new Map<unknown, Array<() => void>>();
   return {
     snapshot(): unknown {
       return tc39AsyncContext() ? undefined : snapshot();
     },
     turn<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R> {
       if (tc39AsyncContext()) return (async () => fn())();
+      const parent = (seat as Map<Cell, unknown> | undefined)?.get(turnCell);
+      const token = {};
       const run = async () => {
         const before = snapshot();
         seatAll(seat as Map<Cell, unknown> | undefined);
+        turnCell.current = token;
         try {
           return await fn();
         } finally {
           seatAll(before);
         }
       };
-      const result = turns.then(run, run);
-      turns = result;
+      if (parent !== undefined && blocked.has(parent)) return run();
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const start = () => {
+        const waiting = queued.get(parent);
+        if (waiting?.includes(release)) waiting.splice(waiting.indexOf(release), 1);
+        release();
+      };
+      if (parent !== undefined) {
+        const waiting = queued.get(parent) ?? [];
+        waiting.push(start);
+        queued.set(parent, waiting);
+      }
+      const result = Promise.race([turns, released]).then(run, run);
+      turns = turns.then(
+        () => result,
+        () => result,
+      );
       return result;
+    },
+    blocking<R>(wait: PromiseLike<R>): PromiseLike<R> {
+      const current = turnCell.current;
+      if (tc39AsyncContext() || current === undefined || blocked.has(current)) return wait;
+      blocked.add(current);
+      for (const start of queued.get(current)?.splice(0) ?? []) start();
+      queued.delete(current);
+      const unblock = () => blocked.delete(current);
+      return Promise.resolve(wait).finally(unblock);
     },
     fork<R>(fn: () => R): R {
       if (tc39AsyncContext()) return fn();

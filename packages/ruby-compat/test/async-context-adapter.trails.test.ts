@@ -157,5 +157,25 @@ describe("fallback AsyncContextAdapter", () => {
       expect(taskThread).not.toBe(Thread.main);
       pool.shutdown();
     });
+
+    it("a turn that joins a thread waiting on a turn behind it runs that turn nested", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const order: string[] = [];
+      await adapter.turn!(undefined, async () => {
+        const worker = ctx.run("task", () => {
+          const seat = adapter.snapshot!();
+          return new Thread(() =>
+            adapter.turn!(seat, async () => {
+              await tick();
+              order.push(`task:${ctx.getStore()}`);
+            }),
+          );
+        });
+        await worker.join();
+        order.push("request");
+      });
+      expect(order).toEqual(["task:task", "request"]);
+    });
   });
 });
