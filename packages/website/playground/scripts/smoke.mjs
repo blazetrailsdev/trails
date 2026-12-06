@@ -91,9 +91,7 @@ const type = (text) =>
   }, text);
 const session = () =>
   page.evaluate(() =>
-    new URL(document.querySelector("#runtime-holder iframe:last-child").src).searchParams.get(
-      "session",
-    ),
+    new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session"),
   );
 const answerPath = async (path) => {
   await page.locator("#path-dialog input[name=path]").fill(path);
@@ -104,9 +102,8 @@ const confirmAndReboot = async () => {
   await page.locator("#confirm-dialog-ok").click();
   await page.waitForFunction(
     (b) =>
-      new URL(document.querySelector("#runtime-holder iframe:last-child").src).searchParams.get(
-        "session",
-      ) !== b,
+      new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session") !==
+      b,
     before,
     { timeout: 120_000 },
   );
@@ -491,7 +488,7 @@ try {
     const rebooted = async (before, timeout = 120_000) => {
       await page.waitForFunction(
         (b) =>
-          new URL(document.querySelector("#runtime-holder iframe:last-child").src).searchParams.get(
+          new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
             "session",
           ) !== b,
         before,
@@ -675,7 +672,7 @@ try {
     await running();
     await see("h1", "Edited posts");
 
-    const runtimeSqlite = `document.querySelector("#runtime-holder iframe:last-child").contentWindow.__expoSqlite`;
+    const runtimeSqlite = `document.querySelector("#runtime-holder iframe").contentWindow.__expoSqlite`;
     const legacyFiles = (marker) =>
       page.evaluate(
         `(async () => {

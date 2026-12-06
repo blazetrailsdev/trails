@@ -126,16 +126,29 @@ const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(): void {
   if (!wide.matches) return;
-  if (!checker) {
-    checker = new Worker(new URL("./type-check.worker.ts", import.meta.url), { type: "module" });
-    checker.onmessage = (event: MessageEvent<Problem[]>) => {
-      typeWarnings = event.data;
-      renderProblems();
-    };
-    checker.onerror = (e) => log("warn", `The type checker stopped: ${e.message}`);
-  }
+  checker ??= startChecker();
   clearTimeout(checkTimer);
   checkTimer = setTimeout(() => checker!.postMessage({ checker: typeCheckUrl, files }), 300);
+}
+
+/**
+ * A type-check worker that answers once and is replaced: each check builds a
+ * new TypeScript checker over the framework's declarations, and WebKit keeps
+ * the old ones until the worker ends, so a long-lived worker grows by hundreds
+ * of megabytes an edit until the tab runs out of memory.
+ */
+function startChecker(): Worker {
+  const worker = new Worker(new URL("./type-check.worker.ts", import.meta.url), {
+    type: "module",
+  });
+  worker.onmessage = (event: MessageEvent<Problem[]>) => {
+    typeWarnings = event.data;
+    renderProblems();
+    worker.terminate();
+    if (checker === worker) checker = startChecker();
+  };
+  worker.onerror = (e) => log("warn", `The type checker stopped: ${e.message}`);
+  return worker;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -969,11 +982,7 @@ function boot(): void {
   setStatus("Starting…");
   for (const [, fail] of answers) fail({ error: "the app restarted" });
   answers.clear();
-  const old = runtime;
-  if (old) {
-    old.addEventListener("load", () => old.remove(), { once: true });
-    old.src = "about:blank";
-  }
+  runtime?.remove();
   runtime = document.createElement("iframe");
   runtime.src = `${import.meta.env.BASE_URL}runtime.html?tab=${tabId}&session=${session}`;
   $("runtime-holder").append(runtime);
