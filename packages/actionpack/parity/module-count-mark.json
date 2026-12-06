@@ -1,8 +1,8 @@
 {
   "actionpack": {
-    "newModule": 6,
+    "newModule": 4,
     "superMethod": 6,
-    "moduleImport": 3,
+    "moduleImport": 2,
     "extendsModule": 0
   }
 }

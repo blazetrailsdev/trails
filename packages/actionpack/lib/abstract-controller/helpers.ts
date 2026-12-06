@@ -13,8 +13,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import {
   include,
+  defineModule,
   isModuleIncluded,
-  Module,
   rbCModule,
   constDefined,
   constSet,
@@ -29,6 +29,8 @@ import {
   rbModSingletonP,
   rbObjIvarDefined,
   rbObjIvarGet,
+  rbObjIvarSet,
+  rbObjClass,
 } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -57,10 +59,6 @@ export interface HelpersClass extends HelpersClassMethods {
 type HelperArgument = HelperMethodsModule | string | HelperArgument[];
 
 export type HelperMethodNameList = string | HelperMethodNameList[];
-
-export interface HelpersHost {
-  constructor: { _helpers: HelperMethodsModule };
-}
 
 export function modulesForHelpers(
   modulesOrHelperPrefixes: HelperArgument[],
@@ -230,51 +228,51 @@ function inherited(this: HelpersClass, klass: HelpersClass): void {
   if (!isAnonymous(klass)) klass.defaultHelperModuleBang();
 }
 
-export const ClassMethods = new Module((mod) => {
-  mod.attrWriter("_helpers");
-
-  mod.include(Resolution);
-
-  mod.defineMethod("helperMethod", helperMethod);
-  mod.defineMethod("helper", helper);
-  mod.defineMethod("clearHelpers", clearHelpers);
-  mod.defineMethod("_helpersForModification", _helpersForModification);
-  mod.defineMethod("defineHelpersModule", defineHelpersModule);
-  mod.defineMethod("defaultHelperModuleBang", defaultHelperModuleBang);
-});
+export const ClassMethods = {
+  helperMethod,
+  helper,
+  clearHelpers,
+  _helpersForModification,
+  defineHelpersModule,
+  defaultHelperModuleBang,
+  set _helpers(value: HelperMethodsModule | null) {
+    rbObjIvarSet(this, "@_helpers", value);
+  },
+};
+include(ClassMethods, Resolution);
 
 /** @inventedArm if — PERMANENT */
-export const Helpers = new Module((mod) => {
-  extend(mod, Concern);
-
-  Concern.included.call(mod, null, function (this: HelpersClass) {
-    classAttribute.call(this, "_helperMethods", { default: [] });
-
-    rbDeclareIvar({ prototype: this }, "@_helpers", "__helpers");
-    Object.defineProperty(this, "_helpers", {
-      configurable: true,
-      get(this: HelpersClass) {
-        if (!rbObjIvarDefined(this, "@_helpers") && !rbModSingletonP(this)) {
-          inherited.call(rbClassSuperclass(this)!, this);
-        }
-        if (rbObjIvarGet(this, "@_helpers") != null) {
-          return rbObjIvarGet(this, "@_helpers");
-        } else {
-          return rbClassSuperclass(this)!._helpers;
-        }
-      },
-      set: ClassMethods.instanceMethod("_helpers")!.set,
-    });
-
-    this._helpers = this.defineHelpersModule(this);
-  });
-}).include({
+export const Helpers = defineModule({
   get _helpers(): HelperMethodsModule {
-    return (this as HelpersHost).constructor._helpers;
+    return (rbObjClass(this) as ReturnType<typeof rbObjClass> & Pick<HelpersClass, "_helpers">)
+      ._helpers;
   },
-}) as Module<{ readonly _helpers: HelperMethodsModule }> & {
+  ClassMethods,
+}) as {
+  readonly _helpers: HelperMethodsModule;
   ClassMethods: typeof ClassMethods;
 } & typeof Resolution;
-Helpers.ClassMethods = ClassMethods;
+extend(Helpers, Concern);
+
+Concern.included.call(Helpers, null, function (this: HelpersClass) {
+  classAttribute.call(this, "_helperMethods", { default: [] });
+
+  rbDeclareIvar({ prototype: this }, "@_helpers", "__helpers");
+  Object.defineProperty(this, "_helpers", {
+    configurable: true,
+    get(this: HelpersClass) {
+      if (!rbObjIvarDefined(this, "@_helpers") && !rbModSingletonP(this)) {
+        inherited.call(rbClassSuperclass(this)!, this);
+      }
+      if (rbObjIvarGet(this, "@_helpers") != null) {
+        return rbObjIvarGet(this, "@_helpers");
+      } else {
+        return rbClassSuperclass(this)!._helpers;
+      }
+    },
+  });
+
+  this._helpers = this.defineHelpersModule(this);
+});
 
 extend(Helpers, Resolution);

@@ -61,6 +61,7 @@ export {
 } from "./caching/fragments.js";
 export {
   _helpersForModification,
+  ClassMethods as HelpersModuleClassMethods,
   clearHelpers,
   defaultHelperModuleBang,
   helper,
@@ -70,7 +71,6 @@ export {
   type HelperMethodNameList,
   type HelperMethodsModule,
   type HelpersClassMethods,
-  type HelpersHost,
 } from "./helpers.js";
 export { Trailties } from "./trailties/routes-helpers.js";
 export {
