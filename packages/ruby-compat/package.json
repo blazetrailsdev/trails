@@ -2,7 +2,7 @@
   "name": "@blazetrails/ruby-compat",
   "version": "0.1.0-alpha0.8",
   "description": "Ruby core/stdlib primitives that trails calls but Rails does not define: a leaf package with no workspace dependencies",
-  "license": "MIT",
+  "license": "MIT AND (BSD-2-Clause OR Ruby)",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/ruby-compat"
