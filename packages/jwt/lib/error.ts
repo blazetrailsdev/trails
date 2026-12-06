@@ -25,7 +25,25 @@ export class UnsupportedEcdsaCurve extends IncorrectAlgorithm {}
 
 export class ClaimValidationError extends TokenError {}
 
+export class ExpiredSignature extends ClaimValidationError {}
+
+export class ImmatureSignature extends ClaimValidationError {}
+
+export class InvalidIssuerError extends ClaimValidationError {}
+
+export class InvalidIatError extends ClaimValidationError {}
+
+export class InvalidAudError extends ClaimValidationError {}
+
+export class InvalidSubError extends ClaimValidationError {}
+
+export class InvalidCritError extends ClaimValidationError {}
+
+export class InvalidJtiError extends ClaimValidationError {}
+
 export class InvalidPayload extends ClaimValidationError {}
+
+export class MissingRequiredClaim extends ClaimValidationError {}
 
 JWTSeat.Base64DecodeError = Base64DecodeError;
 JWTSeat.ClaimValidationError = ClaimValidationError;
@@ -33,7 +51,16 @@ JWTSeat.DecodeError = DecodeError;
 JWTSeat.EncodeError = EncodeError;
 JWTSeat.Error = Error;
 JWTSeat.IncorrectAlgorithm = IncorrectAlgorithm;
+JWTSeat.ExpiredSignature = ExpiredSignature;
+JWTSeat.ImmatureSignature = ImmatureSignature;
+JWTSeat.InvalidIssuerError = InvalidIssuerError;
+JWTSeat.InvalidIatError = InvalidIatError;
+JWTSeat.InvalidAudError = InvalidAudError;
+JWTSeat.InvalidSubError = InvalidSubError;
+JWTSeat.InvalidCritError = InvalidCritError;
+JWTSeat.InvalidJtiError = InvalidJtiError;
 JWTSeat.InvalidPayload = InvalidPayload;
+JWTSeat.MissingRequiredClaim = MissingRequiredClaim;
 JWTSeat.MalformedTokenError = MalformedTokenError;
 JWTSeat.SignatureError = SignatureError;
 JWTSeat.TokenError = TokenError;
