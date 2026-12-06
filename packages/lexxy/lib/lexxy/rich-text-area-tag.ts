@@ -61,7 +61,7 @@ export class TagHelper {
     if (rbObjRespondTo(value, "body")) {
       const html = (value as { readonly bodyBeforeTypeCast: unknown }).bodyBeforeTypeCast;
       if (isPresent(html)) {
-        if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace")) {
+        if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace=")) {
           this.prefixPartialPathWithControllerNamespace = false;
         }
         return Fragment.wrap(html).replace(
@@ -77,7 +77,8 @@ export class TagHelper {
                 "content",
                 JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
               );
-              if (node.get("content-type") == null)
+              const contentType: unknown = node.get("content-type");
+              if (contentType == null || contentType === false)
                 node.set("content-type", String(attachment.contentType));
             }
             return node;
