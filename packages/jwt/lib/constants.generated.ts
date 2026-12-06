@@ -30,23 +30,16 @@ import * as m27 from "./jwa/signer-context.js";
 import * as m28 from "./jwa/signing-algorithm.js";
 import * as m29 from "./jwa/unsupported.js";
 import * as m30 from "./jwa/verifier-context.js";
-import * as m31 from "./jwk/ec.js";
-import * as m32 from "./jwk/hmac.js";
-import * as m33 from "./jwk/key-base.js";
-import * as m34 from "./jwk/kid-as-key-digest.js";
-import * as m35 from "./jwk/thumbprint.js";
-import * as m36 from "./token.js";
-import * as m37 from "./version.js";
+import * as m31 from "./jwk.js";
+import * as m32 from "./jwk/ec.js";
+import * as m33 from "./jwk/hmac.js";
+import * as m34 from "./jwk/key-base.js";
+import * as m35 from "./jwk/kid-as-key-digest.js";
+import * as m36 from "./jwk/thumbprint.js";
+import * as m37 from "./token.js";
+import * as m38 from "./version.js";
 
 defineConstants([
-  [() => m17, "JwkConfiguration", "Configuration::JwkConfiguration"],
-  [() => m19, "JWKError", "Error::JWKError"],
-  [() => m19, "UnsupportedKeyType", "Error::UnsupportedKeyType"],
-  [() => m31, "EC", "Jwk::Ec::EC"],
-  [() => m32, "HMAC", "Jwk::Hmac::HMAC"],
-  [() => m33, "KeyBase", "Jwk::KeyBase"],
-  [() => m34, "KidAsKeyDigest", "Jwk::KidAsKeyDigest"],
-  [() => m35, "Thumbprint", "Jwk::Thumbprint"],
   [() => m0, "Base64", "JWT::Base64"],
   [() => m19, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
@@ -68,6 +61,7 @@ defineConstants([
   [() => m14, "Configuration", "JWT::Configuration"],
   [() => m15, "Container", "JWT::Configuration::Container"],
   [() => m16, "DecodeConfiguration", "JWT::Configuration::DecodeConfiguration"],
+  [() => m17, "JwkConfiguration", "JWT::Configuration::JwkConfiguration"],
   [() => m19, "DecodeError", "JWT::DecodeError"],
   [() => m18, "Encode", "JWT::Encode"],
   [() => m19, "EncodeError", "JWT::EncodeError"],
@@ -94,13 +88,21 @@ defineConstants([
   [() => m28, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],
   [() => m29, "Unsupported", "JWT::JWA::Unsupported"],
   [() => m30, "VerifierContext", "JWT::JWA::VerifierContext"],
+  [() => m31, "JWK", "JWT::JWK"],
+  [() => m32, "EC", "JWT::JWK::EC"],
+  [() => m33, "HMAC", "JWT::JWK::HMAC"],
+  [() => m34, "KeyBase", "JWT::JWK::KeyBase"],
+  [() => m35, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
+  [() => m36, "Thumbprint", "JWT::JWK::Thumbprint"],
+  [() => m19, "JWKError", "JWT::JWKError"],
   [() => m19, "MalformedTokenError", "JWT::MalformedTokenError"],
   [() => m19, "MissingRequiredClaim", "JWT::MissingRequiredClaim"],
   [() => m19, "SignatureError", "JWT::SignatureError"],
-  [() => m36, "Token", "JWT::Token"],
+  [() => m37, "Token", "JWT::Token"],
   [() => m19, "TokenError", "JWT::TokenError"],
   [() => m19, "UnsupportedEcdsaCurve", "JWT::UnsupportedEcdsaCurve"],
+  [() => m19, "UnsupportedKeyType", "JWT::UnsupportedKeyType"],
   [() => m19, "VerificationError", "JWT::VerificationError"],
   [() => m19, "VerificationKeyError", "JWT::VerificationKeyError"],
-  [() => m37, "VERSION", "JWT::VERSION"],
+  [() => m38, "VERSION", "JWT::VERSION"],
 ]);
