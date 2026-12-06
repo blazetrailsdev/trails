@@ -25,13 +25,16 @@ if (dyBoot.__arDyBootDbConfig !== undefined) {
     await connect();
     dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
   }
+  const leaks: string[] = [];
   for (const pool of Base.connectionHandler.connectionPoolList("all")) {
     const leaked = pool.isActiveConnection();
     if (!leaked?.isTransactionOpen()) continue;
-    const openTransactions = leaked.openTransactions();
+    leaks.push(`${leaked.openTransactions()} open transaction(s) on ${pool.dbConfig.name}`);
     while (leaked.isTransactionOpen()) await leaked.rollbackTransaction();
+  }
+  if (leaks.length > 0) {
     throw new RuntimeError(
-      `${dyBoot.__arDyPreviousFile ?? "unknown file"} left ${openTransactions} open transaction(s) on ${pool.dbConfig.name}`,
+      `${dyBoot.__arDyPreviousFile ?? "unknown file"} left ${leaks.join(", ")}`,
     );
   }
   const { adapterSpecificTables, stampCanonicalSchema } =
