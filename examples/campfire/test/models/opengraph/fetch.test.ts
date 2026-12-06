@@ -18,11 +18,16 @@ function stubGetaddresses(host: string, ...answers: string[][]) {
   });
 }
 
-function interruptConnections(tag: string, accept: (host: string, port: number) => boolean) {
-  return vi.spyOn(TCPSocket, "open").mockImplementation(async (host: string, port: number) => {
-    if (accept(host, port)) throw new Thrown(tag);
-    throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);
-  });
+function interruptConnections(
+  tag: string,
+  accept: (host: string, port: number | bigint) => boolean,
+) {
+  return vi
+    .spyOn(TCPSocket, "open")
+    .mockImplementation(async (host: string, port: number | bigint) => {
+      if (accept(host, port)) throw new Thrown(tag);
+      throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);
+    });
 }
 
 const largeBodyContent = () => "x".repeat(Fetch.MAX_BODY_SIZE + 1);
