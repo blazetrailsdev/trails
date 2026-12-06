@@ -81,7 +81,7 @@
   "globalid": {
     "tarball": {
       "value": 16507,
-      "reason": "generated NOTICE carries upstream license text (RFC 0278 papers)"
+      "reason": "ruby-compat barrel imports moved to longer subpath specifiers (RFC 0192); generated NOTICE carries upstream license text (RFC 0278 papers)"
     },
     "unpacked": {
       "value": 69735,
