@@ -175,6 +175,9 @@ export function apiComparePackageRoots(): PackageRoots[] {
  */
 export const APP_PACKAGE_ROOTS: Record<string, string> = {
   campfire: "examples/campfire",
+  "platform-agent": "examples/campfire/packages/platform-agent",
+  surfguard: "examples/campfire/packages/surfguard",
+  useragent: "examples/campfire/packages/useragent",
 };
 
 export function packageRootDir(pkg: string): string {

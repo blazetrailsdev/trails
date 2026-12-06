@@ -243,7 +243,7 @@ importers:
         version: link:../../packages/nokogiri
       '@blazetrails/platform-agent':
         specifier: workspace:*
-        version: link:../../packages/platform-agent
+        version: link:packages/platform-agent
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../../packages/rack
@@ -276,7 +276,7 @@ importers:
         version: link:../../packages/stimulus
       '@blazetrails/surfguard':
         specifier: workspace:*
-        version: link:../../packages/surfguard
+        version: link:packages/surfguard
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../../packages/trailties
@@ -285,7 +285,7 @@ importers:
         version: link:../../packages/turbo
       '@blazetrails/useragent':
         specifier: workspace:*
-        version: link:../../packages/useragent
+        version: link:packages/useragent
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../../packages/vite-trails
@@ -329,6 +329,42 @@ importers:
       vitest:
         specifier: ^3.0.0
         version: 3.2.4(@types/node@25.3.5)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.4.0))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
+
+  examples/campfire/packages/platform-agent:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../../../../packages/activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../../../packages/ruby-compat
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../useragent
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../../../packages/vitest-matchers
+
+  examples/campfire/packages/surfguard:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../../../packages/ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../../../packages/vitest-matchers
+
+  examples/campfire/packages/useragent:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../../../packages/ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../../../packages/vitest-matchers
 
   examples/chatter:
     dependencies:
@@ -1945,22 +1981,6 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
-  packages/platform-agent:
-    dependencies:
-      '@blazetrails/activesupport':
-        specifier: workspace:*
-        version: link:../activesupport
-      '@blazetrails/ruby-compat':
-        specifier: workspace:*
-        version: link:../ruby-compat
-      '@blazetrails/useragent':
-        specifier: workspace:*
-        version: link:../useragent
-    devDependencies:
-      '@blazetrails/vitest-matchers':
-        specifier: workspace:*
-        version: link:../vitest-matchers
-
   packages/raabro:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2325,16 +2345,6 @@ importers:
         specifier: 25.3.5
         version: 25.3.5
 
-  packages/surfguard:
-    dependencies:
-      '@blazetrails/ruby-compat':
-        specifier: workspace:*
-        version: link:../ruby-compat
-    devDependencies:
-      '@blazetrails/vitest-matchers':
-        specifier: workspace:*
-        version: link:../vitest-matchers
-
   packages/thor:
     dependencies:
       '@blazetrails/did-you-mean':
@@ -2636,16 +2646,6 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
-
-  packages/useragent:
-    dependencies:
-      '@blazetrails/ruby-compat':
-        specifier: workspace:*
-        version: link:../ruby-compat
-    devDependencies:
-      '@blazetrails/vitest-matchers':
-        specifier: workspace:*
-        version: link:../vitest-matchers
 
   packages/vite-assets:
     dependencies:
@@ -3017,7 +3017,7 @@ importers:
         version: link:../../packages/pg
       '@blazetrails/platform-agent':
         specifier: workspace:*
-        version: link:../../packages/platform-agent
+        version: link:../../examples/campfire/packages/platform-agent
       '@blazetrails/raabro':
         specifier: workspace:*
         version: link:../../packages/raabro
@@ -3071,7 +3071,7 @@ importers:
         version: link:../../packages/stimulus
       '@blazetrails/surfguard':
         specifier: workspace:*
-        version: link:../../packages/surfguard
+        version: link:../../examples/campfire/packages/surfguard
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../../packages/thor
@@ -3098,7 +3098,7 @@ importers:
         version: link:../../packages/tzinfo
       '@blazetrails/useragent':
         specifier: workspace:*
-        version: link:../../packages/useragent
+        version: link:../../examples/campfire/packages/useragent
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets

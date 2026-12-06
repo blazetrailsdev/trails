@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/surfguard"
+    "directory": "examples/campfire/packages/surfguard"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/surfguard#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/examples/campfire/packages/surfguard#readme",
   "type": "module",
   "main": "dist/surfguard.js",
   "types": "dist/surfguard.d.ts",

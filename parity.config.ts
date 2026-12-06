@@ -94,9 +94,9 @@ export default defineParityConfig({
     { name: "geared-pagination", tsRoot: "packages/geared-pagination/lib", testRoot: "packages/geared-pagination/test/" },
     { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },
     { name: "lexxy", tsRoot: "packages/lexxy/lib", testRoot: "packages/lexxy/test/" },
-    { name: "surfguard", tsRoot: "packages/surfguard/lib", testRoot: "packages/surfguard/test/" },
-    { name: "platform-agent", tsRoot: "packages/platform-agent/lib", testRoot: "packages/platform-agent/test/" },
-    { name: "useragent", tsRoot: "packages/useragent/lib", testRoot: "packages/useragent/test/" },
+    { name: "surfguard", tsRoot: "examples/campfire/packages/surfguard/lib", testRoot: "examples/campfire/packages/surfguard/test/" },
+    { name: "platform-agent", tsRoot: "examples/campfire/packages/platform-agent/lib", testRoot: "examples/campfire/packages/platform-agent/test/" },
+    { name: "useragent", tsRoot: "examples/campfire/packages/useragent/lib", testRoot: "examples/campfire/packages/useragent/test/" },
     { name: "campfire", tsRoot: "examples/campfire/app" },
   ],
   conventions: {

@@ -273,11 +273,13 @@ export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
  * `tsRoot` sits under: where its `package.json` and `tsconfig.json` are.
  */
 export function packageDir(pkg: ParityPackage): string {
-  const [top, dir] = pkg.tsRoot.split("/");
+  const [top, dir, sub, subDir] = pkg.tsRoot.split("/");
   if ((top !== "packages" && top !== "examples") || dir === undefined || dir === "")
     throw new Error(
       `${pkg.name}: tsRoot ${pkg.tsRoot} is not under packages/<dir>/ or examples/<app>/`,
     );
+  if (top === "examples" && sub === "packages" && subDir !== undefined && subDir !== "")
+    return `${top}/${dir}/${sub}/${subDir}`;
   return `${top}/${dir}`;
 }
 

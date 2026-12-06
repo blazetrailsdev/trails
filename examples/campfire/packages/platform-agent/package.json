@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/platform-agent"
+    "directory": "examples/campfire/packages/platform-agent"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/platform-agent#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/examples/campfire/packages/platform-agent#readme",
   "type": "module",
   "main": "dist/platform-agent.js",
   "types": "dist/platform-agent.d.ts",

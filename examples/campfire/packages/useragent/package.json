@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/useragent"
+    "directory": "examples/campfire/packages/useragent"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/useragent#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/examples/campfire/packages/useragent#readme",
   "type": "module",
   "main": "dist/user-agent.js",
   "types": "dist/user-agent.d.ts",

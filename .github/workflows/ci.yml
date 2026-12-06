@@ -147,7 +147,7 @@ jobs:
           # never ran — #6980 closed a story cited in
           # connection-adapters/column.ts, and the red surfaced a push later
           # on main against an unrelated diff (#6989).
-          UNIT_TESTS_PKGS_RE='^(packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
+          UNIT_TESTS_PKGS_RE='^(packages/|examples/[^/]+/packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
           WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
           # Files that make a scoped ESLint run unsound, so the whole tree is
           # linted instead. Three classes, all "the changed file is an INPUT to
@@ -1145,14 +1145,14 @@ jobs:
           packages/marcel
           packages/web-push
           packages/jwt
-          packages/surfguard
+          examples/campfire/packages/surfguard
           packages/addressable
-          packages/platform-agent
+          examples/campfire/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
-          packages/useragent
+          examples/campfire/packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1460,14 +1460,14 @@ jobs:
           packages/marcel
           packages/web-push
           packages/jwt
-          packages/surfguard
+          examples/campfire/packages/surfguard
           packages/addressable
-          packages/platform-agent
+          examples/campfire/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
-          packages/useragent
+          examples/campfire/packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
