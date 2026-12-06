@@ -105,7 +105,7 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           VERBOSE: "1"
           TRACE_DIR: ${{ runner.temp }}/traces
-      - if: failure()
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: smoke-console-${{ matrix.browser }}

@@ -969,7 +969,11 @@ function boot(): void {
   setStatus("Starting…");
   for (const [, fail] of answers) fail({ error: "the app restarted" });
   answers.clear();
-  runtime?.remove();
+  const old = runtime;
+  if (old) {
+    old.addEventListener("load", () => old.remove(), { once: true });
+    old.src = "about:blank";
+  }
   runtime = document.createElement("iframe");
   runtime.src = `${import.meta.env.BASE_URL}runtime.html?tab=${tabId}&session=${session}`;
   $("runtime-holder").append(runtime);
