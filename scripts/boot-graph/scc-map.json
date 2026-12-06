@@ -1,7 +1,7 @@
 {
   "sccs": [
     {
-      "size": 34,
+      "size": 35,
       "modules": [
         "array.js",
         "base64.js",
@@ -36,7 +36,8 @@
         "string/sub.js",
         "string/support.js",
         "string/tr.js",
-        "thread.js"
+        "thread.js",
+        "unicode-normalize/normalize.js"
       ]
     },
     {
