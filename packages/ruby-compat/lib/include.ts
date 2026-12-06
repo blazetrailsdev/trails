@@ -2578,10 +2578,12 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
   const seated: PropertyDescriptorMap = {};
+  const replaced: [string, PropertyDescriptor | undefined, PropertyDescriptor][] = [];
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
     if (descriptor && (typeof mod === "function" || descriptor.enumerable)) {
+      replaced.push([key, Object.getOwnPropertyDescriptor(klass.prototype, key), descriptor]);
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
@@ -2592,6 +2594,40 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   Object.defineProperties(klass.prototype, seated);
+  _prependIntoIncluders(klass, replaced);
+}
+
+/**
+ * The subclass walk of `rb_prepend_module` (vendor/ruby/v3.3.11/class.c:1429-1477):
+ * a module just prepended to the reopenable `klass` reaches every includer
+ * whose own member is still `klass`'s previous copy, and that copy is what its
+ * `super` reaches.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _prependIntoIncluders(
+  klass: AnyClass,
+  replaced: [string, PropertyDescriptor | undefined, PropertyDescriptor][],
+): void {
+  for (const proto of _reopenableIncluders(klass)) {
+    if (proto === klass.prototype) continue;
+    const seats: PropertyDescriptorMap = {};
+    const defined: PropertyDescriptorMap = {};
+    for (const [key, previous, descriptor] of replaced) {
+      const own = Object.getOwnPropertyDescriptor(proto, key);
+      if (own !== undefined) {
+        if (previous === undefined) continue;
+        if (own.value !== previous.value || own.get !== previous.get || own.set !== previous.set) {
+          continue;
+        }
+      }
+      rbSeatSuper(proto, key, descriptor.value, seats);
+      defined[key] = { ...descriptor, enumerable: false };
+    }
+    Object.defineProperties(proto, seats);
+    Object.defineProperties(proto, defined);
+  }
 }
 
 /**
