@@ -2533,6 +2533,8 @@ jobs:
         run: pnpm mail:parsers --check
       - name: tzinfo-data generator freshness check
         run: pnpm vitest run scripts/generate-tzinfo-data.test.ts
+      - name: unicode-normalize tables generator freshness check
+        run: pnpm vitest run scripts/generate-unicode-normalize-tables.test.ts
       - name: Ruby extraction inputs
         id: ruby-extraction-key
         run: |

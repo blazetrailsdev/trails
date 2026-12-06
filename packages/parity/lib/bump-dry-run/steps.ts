@@ -149,6 +149,11 @@ export const NOT_EXERCISED: {
     reason: "reads the vendored tzinfo tree, not the Rails ref",
   },
   {
+    name: "unicode-normalize tables generator freshness check",
+    covers: ["scripts/generate-unicode-normalize-tables.test.ts"],
+    reason: "reads the vendored Ruby tree, not the Rails ref",
+  },
+  {
     name: "Missing-call reasons gate",
     covers: ["packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts"],
     reason: "TS-side only",

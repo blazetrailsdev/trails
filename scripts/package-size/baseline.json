@@ -106,15 +106,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1092804,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1103736,
+      "reason": "glibc 2.39's s_sin.c, branred.c and sincostab.c ported so sin/cos match MRI bit for bit (trails#11179), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 5411207,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 5450340,
+      "reason": "glibc 2.39's s_sin.c, branred.c and sincostab.c ported so sin/cos match MRI bit for bit (trails#11179), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
-      "value": 660
+      "value": 675,
+      "reason": "glibc 2.39's s_sin.c, branred.c and sincostab.c ported so sin/cos match MRI bit for bit (trails#11179)"
     }
   },
   "bundle:Base": {
