@@ -15,7 +15,7 @@
     "test": "vitest run",
     "docs:typedoc": "pnpm -w exec tsc --build tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs",
     "docs:dev": "pnpm run docs:typedoc && vitepress dev docs",
-    "docs:build": "pnpm run docs:typedoc && vitepress build docs",
+    "docs:build": "pnpm run docs:typedoc && NODE_OPTIONS=--max-old-space-size=8192 vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "playground:templates": "pnpm --filter @blazetrails/trailties run build:templates",
     "playground:dev": "pnpm run playground:templates && cd playground && vite",
