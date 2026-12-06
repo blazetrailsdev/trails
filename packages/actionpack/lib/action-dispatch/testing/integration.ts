@@ -749,10 +749,13 @@ export class IntegrationTest<App = RoutesApp> extends TestCase {
   declare _app?: App | null;
 
   get app(): App {
-    return (rbCallSuper(
+    const app = rbCallSuper(
       this,
       Object.getOwnPropertyDescriptor(IntegrationTest.prototype, "app")!.get!,
-    ) ?? (this.constructor as typeof IntegrationTest).app) as App;
+    );
+    return (
+      app != null && app !== false ? app : (this.constructor as typeof IntegrationTest).app
+    ) as App;
   }
 
   set app(value: unknown) {

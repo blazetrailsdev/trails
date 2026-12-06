@@ -83,6 +83,16 @@ describe("Integration::RequestHelpers#follow_redirect!", () => {
   });
 });
 
+describe("IntegrationTest#app", () => {
+  it("reads Runner's attr_reader :app through super, else the class's app", ({ task }) => {
+    const test = new IntegrationTest(task.name);
+    expect(test.app).toBe(IntegrationTest.app);
+    const app = async () => [200, {}, []];
+    test.app = app;
+    expect(test.app).toBe(app);
+  });
+});
+
 describe("RoutingAssertions#method_missing", () => {
   it("forwards a named route helper to the controller, and nothing else", ({ task }) => {
     const test = new IntegrationTest(task.name) as IntegrationTest & {
