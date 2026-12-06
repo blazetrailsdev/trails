@@ -1,23 +1,38 @@
 import "<%= "../".repeat(this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
-import { ActionMailer } from "@blazetrails/actionmailer";
+import { describe, expect, it } from "vitest";
+import { ActionMailer, type MessageDelivery } from "@blazetrails/actionmailer";
+<% const owner = this.className().split("::").slice(0, -1).join("::"); -%>
+<% if (owner !== "") { -%>
+import { constGet } from "@blazetrails/ruby-compat/variable";
+<% } -%>
+import { constSet } from "@blazetrails/ruby-compat/include";
+<% if (owner === "") { -%>
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% } -%>
 import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(this.classPathParts.length + 2) %>app/mailers/<%= this.classPathParts.map((p) => p + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
 
+<% this.moduleNamespacing(() => { -%>
 export class <%= this.className().split("::").pop() %>MailerTest extends ActionMailer.TestCase {
+  static {
+    constSet(<%= owner === "" ? "TopLevel" : `constGet(Object, "${owner}") as object` %>, "<%= this.className().split("::").pop() %>MailerTest", this);
+  }
+}
+<% }) -%>
+
+describe("<%= this.className() %>MailerTest", () => {
 <% this.actions.forEach((action, index) => { -%>
 <% if (index !== 0) { -%>
 
 <% } -%>
-  // test("<%= action %>", () => {
-  //   const mail = <%= this.className().split("::").pop() %>Mailer.<%= action %>();
-  //   assertEqual(<%= JSON.stringify(ActiveSupport.Inflector.humanize(action)) %>, mail.subject);
-  //   assertEqual(["to@example.org"], mail.to);
-  //   assertEqual(["from@example.com"], mail.from);
-  //   assertMatch("Hi", mail.body.encoded);
-  // });
+  it("<%= action %>", async () => {
+    const mail = await (<%= this.className().split("::").pop() %>Mailer as unknown as Record<string, () => MessageDelivery>).<%= action %>().message();
+    expect(mail.subject()).toBe(<%= JSON.stringify(ActiveSupport.Inflector.humanize(action)) %>);
+    expect(Array.from(mail.to() as string[])).toEqual(["to@example.org"]);
+    expect(Array.from(mail.from() as string[])).toEqual(["from@example.com"]);
+    expect(mail.body().encoded()).toMatch("Hi");
+  });
 <% }); -%>
 <% if (this.actions.length === 0) { -%>
-  // test("the truth", () => {
-  //   assert(true);
-  // });
+  it.todo("the truth");
 <% } -%>
-}
+});

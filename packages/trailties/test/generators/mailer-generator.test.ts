@@ -76,8 +76,8 @@ describe("MailerGeneratorTest", () => {
     await t.runGenerator();
     await t.assertFile("test/mailers/notifier-mailer.test.ts", (test) => {
       expect(test).toMatch(/class NotifierMailerTest extends ActionMailer\.TestCase/);
-      expect(test).toMatch(/test\("foo"/);
-      expect(test).toMatch(/test\("bar"/);
+      expect(test).toMatch(/it\("foo"/);
+      expect(test).toMatch(/it\("bar"/);
     });
     await t.assertFile("test/mailers/previews/notifier-mailer-preview.ts", async (preview) => {
       expect(preview).toMatch(
