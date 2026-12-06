@@ -1,8 +1,8 @@
-import { rbCModule } from "@blazetrails/ruby-compat/include";
-import type { ModuleEvalOwner } from "./code-generator.js";
+import { isModuleCarrier } from "@blazetrails/ruby-compat/include";
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { defineAccessorHalf, rbModName } from "@blazetrails/ruby-compat/object";
+import { defineAccessorHalf, rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DescendantsTracker, type AnyClass } from "./descendants-tracker.js";
 import { constantize } from "./inflector.js";
 import { Delegation, type DelegateOptions } from "./delegation.js";
@@ -47,14 +47,6 @@ export interface MattrOptions {
 
 type MattrTarget = Record<string, unknown> & { prototype?: object };
 
-const VALID_ATTR_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*[!?]?$/;
-
-function assertValidAttrName(name: string): void {
-  if (!VALID_ATTR_NAME.test(name)) {
-    throw new Error(`Invalid attribute name: ${name}`);
-  }
-}
-
 function setMattrDefault(
   target: MattrTarget,
   name: string,
@@ -90,8 +82,8 @@ export function mattrReader(
     if (instanceReader && instanceAccessor) {
       const definition = (methodTable: object) =>
         defineAccessorHalf(methodTable, sym, { get: () => target[sym] });
-      if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, this)) {
-        (this as ModuleEvalOwner).moduleEval(definition);
+      if (isModuleCarrier(this)) {
+        this.moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }
@@ -132,8 +124,8 @@ export function mattrWriter(
             target[sym] = val;
           },
         });
-      if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, this)) {
-        (this as ModuleEvalOwner).moduleEval(definition);
+      if (isModuleCarrier(this)) {
+        this.moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }
@@ -173,11 +165,9 @@ export function getAttrInternalNamingFormat(): string {
 
 export function setAttrInternalNamingFormat(format: string): void {
   if (format.startsWith("@")) {
-    throw new Error("invalid attribute storage format");
-  }
-  const count = (format.match(/%s/g) || []).length;
-  if (count !== 1) {
-    throw new Error("naming format must contain exactly one %s placeholder");
+    throw new ArgumentError(
+      `Setting \`attr_internal_naming_format\` with a \`@\` prefix is not supported. You can simply replace ${rbInspect(format)} by ${rbInspect(format.slice(1))}.`,
+    );
   }
   _attrInternalNamingFormat = format;
 }
@@ -189,7 +179,6 @@ function internalStorageKey(name: string): string {
 export function attrInternalReader(this: object, ...attrs: string[]): void {
   const target = this;
   for (const name of attrs) {
-    assertValidAttrName(name);
     const storageKey = internalStorageKey(name);
     defineAccessorHalf(target, name, {
       get(this: Record<string, unknown>) {
@@ -202,7 +191,6 @@ export function attrInternalReader(this: object, ...attrs: string[]): void {
 export function attrInternalWriter(this: object, ...attrs: string[]): void {
   const target = this;
   for (const name of attrs) {
-    assertValidAttrName(name);
     const storageKey = internalStorageKey(name);
     defineAccessorHalf(target, name, {
       set(this: Record<string, unknown>, value: unknown) {
