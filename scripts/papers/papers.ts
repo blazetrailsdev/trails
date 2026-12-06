@@ -1,16 +1,3 @@
-/**
- * `pnpm papers` (RFC 0278): derives, for every published workspace package,
- * its `NOTICE`, the SPDX expression its `package.json` `license` must hold,
- * and the licenses of its full runtime dependency closure, and checks them
- * against what is committed. `--write` regenerates the NOTICEs, the `license`
- * and `files` fields, `papers.lock.json` and the "Third-party ports" table in
- * `LICENSES.md`; the license policy is never written, only checked.
- *
- * A change is reported up the chain: `papers.lock.json` records every node of
- * every closure with its edges, so a node whose license, upstreams or
- * dependencies changed is reported together with every published package
- * whose closure, old or new, contains it.
- */
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 
 import type { UpstreamSource } from "../../vendor/sources.js";
@@ -232,11 +219,6 @@ async function resolveDep(from: string, dep: string): Promise<string | null> {
 
 type GraphNode = LockNode & { optional: string[] };
 
-/**
- * Walks the runtime closure from a package directory: `dependencies` always,
- * `optionalDependencies` where installed. Optional edges are policy-checked
- * but not recorded, since which of them is installed depends on the platform.
- */
 async function walk(
   start: string,
   graph: Map<string, GraphNode>,

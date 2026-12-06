@@ -44,7 +44,6 @@ beforeEach(async () => {
   const cache = join(fs.cwd(), "node_modules", ".cache");
   await fs.mkdir!(cache, { recursive: true });
   root = await fs.mkdtemp!(join(cache, "papers-"));
-  // app depends on lib only through the workspace; lib depends on dep.
   await put("packages/app/package.json", {
     name: "app",
     version: "1.0.0",
