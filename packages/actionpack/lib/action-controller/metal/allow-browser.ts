@@ -133,7 +133,10 @@ export class BrowserBlocker {
 
   /** @internal */
   isVersionBelowMinimumRequired(): boolean {
-    if (this.minimumBrowserVersionForBrowser()) {
+    if (
+      this.minimumBrowserVersionForBrowser() != null &&
+      this.minimumBrowserVersionForBrowser() !== false
+    ) {
       return this.parsedUserAgent()
         .version()!
         .lessThan(new Version(String(this.minimumBrowserVersionForBrowser())));

@@ -68,6 +68,11 @@ describe("BrowserBlocker", () => {
   });
 
   describe("isUserAgentVersionReported", () => {
+    it("returns false when the parsed user agent reports no version", () => {
+      const b = new BrowserBlocker(request("Mozilla"), { versions: "modern" });
+      expect(b.isUserAgentVersionReported()).toBe(false);
+    });
+
     it("returns false when the user-agent header is empty", () => {
       const b = new BrowserBlocker(request(""), { versions: "modern" });
       expect(b.isUserAgentVersionReported()).toBe(false);
