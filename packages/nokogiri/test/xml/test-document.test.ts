@@ -632,7 +632,7 @@ describe("TestDocument", () => {
       expect(doc.encoding).toBe("UTF-8");
     });
 
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`initialize` on an allocated receiver).
+    // BLOCKED: nokogiri-document-allocate-uninitialized-raises
     it.skip("encoding set on uninitialized document raises without crashing", () => {
       const doc = Object.create(XmlDocument.prototype) as XmlDocument;
 
