@@ -21,7 +21,12 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
-import { packageDir, packageRegisterDir, packageRubyNamespaces, type ParityConfig } from "../config.js";
+import {
+  packageDir,
+  packageRegisterDir,
+  packageRubyNamespaces,
+  type ParityConfig,
+} from "../config.js";
 import { ROOT_DIR } from "./config.js";
 
 export function serializeBaseline(value: unknown): string {
