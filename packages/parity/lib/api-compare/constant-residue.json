@@ -1072,6 +1072,7 @@
       "version.ts::VERSION": "JWT::VERSION"
     }
   },
+  "lexxy": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "libxml-ruby": {
     "rows": 9,
     "excluded": [],
