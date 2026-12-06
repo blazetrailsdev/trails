@@ -10,22 +10,19 @@ import { fixtures } from "../support/use-fixtures.js";
 
 let originalHandler: ConnectionHandler;
 
-async function resetConnection() {
-  await Base.defaultConnectionHandler.clearAllConnectionsBang();
-  Base.defaultConnectionHandler = new ConnectionHandler();
+function resetConnection() {
+  originalHandler = Base.connectionHandler;
+  Base.connectionHandler = new ConnectionHandler();
 }
 
 async function restoreConnection() {
-  await Base.defaultConnectionHandler.clearAllConnectionsBang();
-  Base.defaultConnectionHandler = originalHandler;
+  await Base.connectionHandler.clearAllConnectionsBang();
+  Base.connectionHandler = originalHandler;
 }
 
 describe("Base.establishConnection", () => {
   fixtures({}, { useTransactionalTests: false });
-  beforeEach(() => {
-    originalHandler = Base.defaultConnectionHandler;
-    return resetConnection();
-  });
+  beforeEach(() => resetConnection());
   afterEach(() => restoreConnection());
 
   it("creates a PostgresAdapter from a postgres:// URL", async () => {
@@ -109,10 +106,7 @@ describe("Base.establishConnection", () => {
 
 describe("Base.adapter without establishConnection", () => {
   fixtures({}, { useTransactionalTests: false });
-  beforeEach(() => {
-    originalHandler = Base.defaultConnectionHandler;
-    return resetConnection();
-  });
+  beforeEach(() => resetConnection());
   afterEach(() => restoreConnection());
 
   it("throws when no connection is established", async () => {
