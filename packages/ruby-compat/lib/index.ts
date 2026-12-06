@@ -517,6 +517,7 @@ export {
   type StringReceiver,
   type StringInstance,
 } from "./string/method-table.js";
+export { UnicodeNormalize } from "./unicode-normalize/normalize.js";
 export { Struct, isStruct, type StructInstance } from "./struct.js";
 export { MatchData } from "./match-data.js";
 export { StringScanner } from "./string-scanner.js";

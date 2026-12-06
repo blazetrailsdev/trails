@@ -5,7 +5,7 @@ import { IndexError } from "../index-error.js";
 import { format } from "../kernel-format.js";
 import { NilClass } from "../nil-class.js";
 import { NoMethodError } from "../no-method-error.js";
-import { rbCString, rbObjClassname, rtest } from "../object.js";
+import { rbCString, rbObjClassname, rtest, TopLevel } from "../object.js";
 import { Range } from "../range.js";
 import { rbEqual, rbEql } from "../rb-equal.js";
 import { EncodingError } from "../encoding-error.js";
@@ -53,7 +53,6 @@ import {
   strGsub,
 } from "./sub.js";
 import { succ } from "./succ.js";
-import { rbRequireUnicodeNormalize, UnicodeNormalize } from "../unicode-normalize/normalize.js";
 import {
   bang,
   blockArg,
@@ -696,8 +695,9 @@ let UnicodeNormalizeRequired = false;
 
 /** `unicode_normalize_common` (`vendor/ruby/v3.3.11/string.c:11384`). */
 function unicodeNormalizeCommon(argv: unknown[], str: string, id: "normalize" | "isNormalized") {
+  const UnicodeNormalize = TopLevel.UnicodeNormalize!;
   if (!UnicodeNormalizeRequired) {
-    rbRequireUnicodeNormalize();
+    UnicodeNormalize.rbRequire();
     UnicodeNormalizeRequired = true;
   }
   checkArity(argv.length, 0, 1);
