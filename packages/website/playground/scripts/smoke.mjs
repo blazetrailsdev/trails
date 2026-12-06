@@ -478,82 +478,74 @@ try {
   await answered("await Tag.count()", /^0$/);
   console.log("bin/trails generate model wrote a model and a migration, and the migration ran");
 
-  if (engine === "webkit") {
-    console.log(
-      "skipped on webkit: the Action Cable step (playground-webkit-hangs-restarting-action-cable-app)",
+  await page.locator("#generate").click();
+  await dialog.locator("[name=search]").fill("scaffold");
+  await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
+  await dialog.locator("[data-arg=name]").fill("Note");
+  await dialog.locator("[data-arg=attributes]").fill("body:string");
+  const rebooted = async (before, timeout = 120_000) => {
+    await page.waitForFunction(
+      (b) =>
+        new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
+          "session",
+        ) !== b,
+      before,
+      { timeout },
     );
-  } else {
-    await page.locator("#generate").click();
-    await dialog.locator("[name=search]").fill("scaffold");
-    await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
-    await dialog.locator("[data-arg=name]").fill("Note");
-    await dialog.locator("[data-arg=attributes]").fill("body:string");
-    const rebooted = async (before, timeout = 120_000) => {
-      await page.waitForFunction(
-        (b) =>
-          new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get(
-            "session",
-          ) !== b,
-        before,
-        { timeout },
-      );
-      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
-    };
-    let before = await session();
-    await dialog.locator("button[value=run]").click();
-    const file = (path) => page.locator(`#tree .file[title="${path}"]`);
-    await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
-    await rebooted(before);
-    await page.locator("#autorun").uncheck();
-    before = await session();
-    await page.locator("#new-file").click();
-    await answerPath("/config/cable.ts");
-    await file("/config/cable.ts").waitFor();
-    await rebooted(before);
-    await type('export default {\n  development: { adapter: "async" },\n};\n');
-    await file("/config/application.ts").click();
-    await type(
-      (await source())
-        .replace(
-          'import "@blazetrails/trailties/trails";',
-          'import "@blazetrails/trailties/trails";\nimport "@blazetrails/actioncable/engine";\nimport "@blazetrails/trailties/trailties/active-job";\nimport "@blazetrails/turbo/engine";',
-        )
-        .replace(
-          "this.config.hosts.push(location.hostname);",
-          'this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];\n    this.config.activeJob.queueAdapter = "inline";',
-        ),
-    );
-    await file("/app/models/note.ts").click();
-    await type(
-      (await source()).replace(
-        /(export class Note extends ApplicationRecord \{)/,
-        "$1\n  static {\n    this.broadcasts();\n  }",
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
+  };
+  let before = await session();
+  await dialog.locator("button[value=run]").click();
+  const file = (path) => page.locator(`#tree .file[title="${path}"]`);
+  await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
+  await rebooted(before);
+  await page.locator("#autorun").uncheck();
+  before = await session();
+  await page.locator("#new-file").click();
+  await answerPath("/config/cable.ts");
+  await file("/config/cable.ts").waitFor();
+  await rebooted(before);
+  await type('export default {\n  development: { adapter: "async" },\n};\n');
+  await file("/config/application.ts").click();
+  await type(
+    (await source())
+      .replace(
+        'import "@blazetrails/trailties/trails";',
+        'import "@blazetrails/trailties/trails";\nimport "@blazetrails/actioncable/engine";\nimport "@blazetrails/trailties/trailties/active-job";\nimport "@blazetrails/turbo/engine";',
+      )
+      .replace(
+        "this.config.hosts.push(location.hostname);",
+        'this.config.hosts.push(location.hostname);\n    this.config.actionCable.allowedRequestOrigins = [location.origin];\n    this.config.activeJob.queueAdapter = "inline";',
       ),
-    );
-    await file("/app/views/notes/index.html.tse").click();
-    await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
-    before = await session();
-    await page.locator("#run").click();
-    await rebooted(before, 180_000);
-    await page.locator("#autorun").check();
-    await page.locator("#url").fill("/notes");
-    await page.locator("#url").press("Enter");
-    await see("h1", "Notes");
-    await frame
-      .locator("turbo-cable-stream-source[connected]")
-      .waitFor({ state: "attached", timeout: 30_000 });
-    const preview = new URL(await page.locator("#preview").getAttribute("src"), url);
-    const sender = await context.newPage();
-    await sender.goto(new URL("new", `${preview.href.replace(/\/$/, "")}/`).href);
-    await sender.locator("input[name='note[body]']").fill("Sent from a second tab");
-    await sender.locator("input[type=submit]").click();
-    await sender.locator("body", { hasText: "Note was successfully created." }).waitFor();
-    await sender.close();
-    await see("#notes", "Sent from a second tab");
-    console.log(
-      "a turboStreamFrom page appended a note created in a second tab, over Action Cable",
-    );
-  }
+  );
+  await file("/app/models/note.ts").click();
+  await type(
+    (await source()).replace(
+      /(export class Note extends ApplicationRecord \{)/,
+      "$1\n  static {\n    this.broadcasts();\n  }",
+    ),
+  );
+  await file("/app/views/notes/index.html.tse").click();
+  await type(`<%= turboStreamFrom("notes") %>\n${await source()}`);
+  before = await session();
+  await page.locator("#run").click();
+  await rebooted(before, 180_000);
+  await page.locator("#autorun").check();
+  await page.locator("#url").fill("/notes");
+  await page.locator("#url").press("Enter");
+  await see("h1", "Notes");
+  await frame
+    .locator("turbo-cable-stream-source[connected]")
+    .waitFor({ state: "attached", timeout: 30_000 });
+  const preview = new URL(await page.locator("#preview").getAttribute("src"), url);
+  const sender = await context.newPage();
+  await sender.goto(new URL("new", `${preview.href.replace(/\/$/, "")}/`).href);
+  await sender.locator("input[name='note[body]']").fill("Sent from a second tab");
+  await sender.locator("input[type=submit]").click();
+  await sender.locator("body", { hasText: "Note was successfully created." }).waitFor();
+  await sender.close();
+  await see("#notes", "Sent from a second tab");
+  console.log("a turboStreamFrom page appended a note created in a second tab, over Action Cable");
 
   if (starterRequests.length)
     throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);

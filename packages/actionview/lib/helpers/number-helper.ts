@@ -1,3 +1,4 @@
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import type { Rational } from "@blazetrails/ruby-compat/rational";
 import {
@@ -43,11 +44,13 @@ export function numberToPhone(
   options: NumberHelperOptions = {},
 ): SafeBuffer | null {
   if (number == null) return null;
-  const { raise: raiseOnInvalid, ...rest } = options;
-  if (raiseOnInvalid) parseFloat(number, true);
-  const opts: Record<string, unknown> = { ...rest };
-  if (opts.delimiter instanceof SafeBuffer) opts.delimiter = opts.delimiter.toString();
-  return htmlEscape(ActiveSupportNumberHelper.numberToPhone(asArg(number), opts));
+  options = { ...options };
+  if (hashDelete(options, "raise")) parseFloat(number, true);
+  if (options.delimiter instanceof SafeBuffer) options.delimiter = options.delimiter.toString();
+  if (number instanceof SafeBuffer) number = number.toString();
+  return htmlEscape(
+    ActiveSupportNumberHelper.numberToPhone(number, options as Record<string, unknown>),
+  );
 }
 
 export function numberToCurrency(number: NumberLike, options: NumberHelperOptions = {}) {

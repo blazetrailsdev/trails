@@ -532,7 +532,6 @@ export {
   included,
   extended,
   isModuleIncluded,
-  Module,
   defineModule,
   moduleVisibility,
   publicInstanceMethods,

@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
 import { load, register, resolve } from "../../../lib/connection-adapters.js";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { AdapterNotFound } from "../../../lib/errors.js";
 import "../../../lib/connection-handling.js";
+import { ConnectionAdapters } from "../../../lib/namespaces.js";
 
 const adaptersPath = new URL("../../support/trails-test-adapters.ts", import.meta.url).href;
 const deplessPath = new URL("../../support/trails-depless-adapter.ts", import.meta.url).href;
@@ -11,6 +12,22 @@ const brokenPath = new URL("../../support/trails-broken-adapter.ts", import.meta
 
 describe("DatabaseConfigurations", () => {
   describe("HashConfigTrailsTest", () => {
+    afterEach(() => {
+      for (const name of [
+        "trails_broken_adapter",
+        "trails_depless_adapter",
+        "trails_inspect_adapter",
+        "trails_memo_adapter",
+        "trails_mispathed_adapter",
+        "trails_nameless_adapter",
+        "trails_refixed_adapter",
+        "trails_unloaded_adapter",
+        "trails_unpackaged_adapter",
+      ]) {
+        ConnectionAdapters.adapters.delete(name);
+      }
+    });
+
     it("adapter_class raises AdapterNotFound when no adapter is configured", () => {
       const config = new HashConfig("default_env", "primary", {});
       expect(() => config.adapterClass()).toThrow(AdapterNotFound);

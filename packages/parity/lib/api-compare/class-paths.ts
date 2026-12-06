@@ -41,6 +41,7 @@ import {
   packageSrcDir,
 } from "./config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
+import { libEntryFilesManifest } from "../../../../vendor/sources.js";
 
 export const description =
   "write the per-package framework constant tables (--check verifies them)";
@@ -515,6 +516,22 @@ async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<s
   return out;
 }
 
+async function skeletonFile(
+  srcRoot: string,
+  subDir: string,
+  pkg: string,
+  rubyFile: string,
+  name: string,
+): Promise<string> {
+  const tsFile = rubyFileToTs(rubyFile, pkg);
+  const entry = libEntryFilesManifest()[pkg];
+  if (entry === undefined || path.basename(entry) !== rubyFile) return tsFile;
+  const source = await fs
+    .readFile(path.join(srcRoot, subDir, "namespaces.ts"), "utf8")
+    .catch(() => null);
+  return source !== null && isExported(source, name) ? "namespaces.ts" : tsFile;
+}
+
 export async function collectClassPaths(only?: string): Promise<Map<string, ClassPathEntry[]>> {
   const ruby = await readJson<Manifest>("rails-api.json");
   const ts = await readJson<Manifest>("ts-api.json");
@@ -565,7 +582,11 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
           tsCls = { file: barrel, name: rubyShort };
         }
         const fallback = tsCls === undefined && kind === "modules";
-        if (fallback) tsCls = { file: tsFile, name: rubyShort };
+        if (fallback)
+          tsCls = {
+            file: await skeletonFile(srcRoot, subDir, pkg, info.file, rubyShort),
+            name: rubyShort,
+          };
         if (!tsCls?.file || rubyPath === tsCls.name) continue;
         if (kind === "modules" && tsCls.name !== rubyShort) continue;
         const file = path.join(subDir, tsCls.file);
@@ -1221,10 +1242,13 @@ async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => 
     if ((PACKAGE_DIR_OVERRIDES[pkg] ?? pkg) !== dir) continue;
     const subDir = path.relative(path.join(packageDirPath(dir), "lib"), packageSrcDir(pkg));
     const tsFile = (rubyFile: string) => path.join(subDir, rubyFileToTs(rubyFile, pkg));
+    const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
     for (const [fqn, info] of Object.entries(rubyPkg.modules ?? {})) {
       if (!info.file) continue;
-      reopened.set(renameTokens(fqn), tsFile(info.file));
-      defined.add(`${tsFile(info.file)}::${renameTokens(fqn).split("::").at(-1)}`);
+      const short = renameTokens(fqn).split("::").at(-1)!;
+      const home = path.join(subDir, await skeletonFile(srcRoot, subDir, pkg, info.file, short));
+      reopened.set(renameTokens(fqn), home);
+      defined.add(`${home}::${short}`);
     }
     const reopenedFrom = await dependencyDefinitions(dir, ruby!);
     for (const [fqn, info] of Object.entries(rubyPkg.classes ?? {})) {

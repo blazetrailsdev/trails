@@ -119,6 +119,7 @@ let runtime: HTMLIFrameElement | null = null;
 let problems: Problem[] = [];
 let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
+let typeChecking = false;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
@@ -126,16 +127,33 @@ const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(): void {
   if (!wide.matches) return;
-  if (!checker) {
-    checker = new Worker(new URL("./type-check.worker.ts", import.meta.url), { type: "module" });
-    checker.onmessage = (event: MessageEvent<Problem[]>) => {
-      typeWarnings = event.data;
-      renderProblems();
-    };
-    checker.onerror = (e) => log("warn", `The type checker stopped: ${e.message}`);
-  }
+  typeChecking = true;
   clearTimeout(checkTimer);
-  checkTimer = setTimeout(() => checker!.postMessage({ checker: typeCheckUrl, files }), 300);
+  checkTimer = setTimeout(() => {
+    checker?.terminate();
+    checker = startChecker();
+    checker.postMessage({ checker: typeCheckUrl, files });
+  }, 300);
+}
+
+function startChecker(): Worker {
+  const worker = new Worker(new URL("./type-check.worker.ts", import.meta.url), {
+    type: "module",
+  });
+  const stop = () => {
+    worker.terminate();
+    if (checker === worker) checker = null;
+  };
+  worker.onmessage = (event: MessageEvent<Problem[]>) => {
+    typeWarnings = event.data;
+    renderProblems();
+    stop();
+  };
+  worker.onerror = (e) => {
+    log("warn", `The type checker stopped: ${e.message}`);
+    stop();
+  };
+  return worker;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -337,7 +355,7 @@ function write(changes: Record<string, string | null>): void {
   }
   pending = { ...pending, ...changes };
   flushWrites();
-  if (checker) checkTypes();
+  if (typeChecking) checkTypes();
 }
 
 function flushWrites(): void {
@@ -422,7 +440,7 @@ async function loadEditor(): Promise<void> {
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
-  if (wide.matches && !checker) checkTypes();
+  if (wide.matches && !typeChecking) checkTypes();
 }
 wide.addEventListener("change", onWiden);
 
@@ -528,7 +546,7 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
       if (written[path] === null) delete files[path];
       else files[path] = written[path];
     }
-    if (checker) checkTypes();
+    if (typeChecking) checkTypes();
     const added = paths.filter((p) => written[p] !== null);
     open(
       added.find((p) => p.startsWith("/app/")) ??
@@ -907,7 +925,7 @@ addEventListener("message", (event: MessageEvent) => {
       listening = true;
       mirrored = true;
       mirror(data.files!);
-      if (checker) checkTypes();
+      if (typeChecking) checkTypes();
       {
         const wanted = current || data.open || "";
         open(wanted in files ? wanted : Object.keys(files).sort()[0]);
@@ -952,7 +970,7 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "booted":
       overlay.hidden = true;
-      if (!checker) checkTypes();
+      if (!typeChecking) checkTypes();
       navigate(previewLocation() ?? (urlInput.value || "/"));
       break;
   }

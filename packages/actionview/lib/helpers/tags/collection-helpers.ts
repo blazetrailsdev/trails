@@ -63,6 +63,7 @@ export class Builder {
     this._inputHtmlOptions = inputHtmlOptions;
   }
 
+  /** @missingRailsName inputHtmlOptions — PERMANENT */
   label(labelHtmlOptions: Record<string, unknown> = {}, block?: () => unknown): SafeBuffer {
     const htmlOptions = {
       ...slice(this._inputHtmlOptions, "index", "namespace"),
@@ -190,6 +191,8 @@ export const CollectionHelpers = defineModule(
      * @missingRailsArgs join — PERMANENT
      * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
      * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @missingRailsName valueMethod — PERMANENT
+     * @missingRailsName textMethod — PERMANENT
      */
     renderCollection(
       this: CollectionHelpersHost,
@@ -218,6 +221,7 @@ export const CollectionHelpers = defineModule(
      * @internal
      * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
      * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @missingRailsName options — PERMANENT
      */
     renderCollectionFor(
       this: CollectionHelpersHost,

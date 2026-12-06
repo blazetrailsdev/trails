@@ -7,6 +7,7 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { TextField } from "./text-field.js";
 
 export class DatetimeField extends TextField {
+  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
     const options = stringifyKeys(this._options);
     options["value"] = this.datetimeValue(

@@ -922,12 +922,10 @@ export class FormBuilder {
     if (isPlainObject(value) || value instanceof Hash) {
       [value, options] = [null, value as Record<string, unknown>];
     } else if (typeof value === "string" && value.startsWith(":")) {
+      value = value.slice(1);
       [value, options] = [
         null,
-        Object.assign(
-          { name: this.fieldName(value.slice(1)), id: this.fieldId(value.slice(1)) },
-          options,
-        ),
+        Object.assign({ name: this.fieldName(value), id: this.fieldId(value) }, options),
       ];
     }
     if (value == null || value === false) value = this.submitDefaultValue();

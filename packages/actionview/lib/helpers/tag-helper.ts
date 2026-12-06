@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import {
   SafeBuffer,
   htmlSafe,
@@ -148,8 +149,8 @@ export function tag(
     return tagBuilder.call(this);
   }
   ensureValidHtml5TagName(name);
-  const esc = escape !== undefined ? escape : true;
-  const opts = options ? (tagBuilder.call(this).tagOptions(options, esc) ?? "") : "";
+  if (escape === undefined) escape = true;
+  const opts = options ? (tagBuilder.call(this).tagOptions(options, escape) ?? "") : "";
   const suffix = open ? ">" : " />";
   return htmlSafe(`<${name}${opts}${suffix}`);
 }
@@ -183,7 +184,7 @@ export function contentTag(
   block?: () => unknown,
 ): SafeBuffer | Promise<SafeBuffer> {
   ensureValidHtml5TagName(name);
-  const esc = escape !== undefined ? escape : true;
+  if (escape === undefined) escape = true;
 
   if (block) {
     if (isPlainObject(contentOrOptionsWithBlock) || contentOrOptionsWithBlock instanceof Hash) {
@@ -195,35 +196,30 @@ export function contentTag(
         contentTag.call(this, name, contentOrOptionsWithBlock, options, escape, () => content),
       );
     }
-    return tagBuilder.call(this).contentTagString(name, content, options, esc);
+    return tagBuilder.call(this).contentTagString(name, content, options, escape);
   }
 
-  return tagBuilder.call(this).contentTagString(name, contentOrOptionsWithBlock, options, esc);
+  return tagBuilder.call(this).contentTagString(name, contentOrOptionsWithBlock, options, escape);
 }
 
 export function tokenList(...args: unknown[]): SafeBuffer {
-  const tokens = buildTagValues(...args)
-    .flatMap((value) => {
-      const unescaped = String(value)
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'");
-      return unescaped.split(/\s+/);
-    })
-    .filter((v) => v !== "");
+  const tokens = [
+    ...new Set(
+      buildTagValues(...args)
+        .flatMap((value) => {
+          const unescaped = String(value)
+            .replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'");
+          return unescaped.split(/\s+/);
+        })
+        .filter((v) => v !== ""),
+    ),
+  ];
 
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const t of tokens) {
-    if (!seen.has(t)) {
-      seen.add(t);
-      unique.push(t);
-    }
-  }
-
-  return safeJoin(unique, " ");
+  return safeJoin(tokens, " ");
 }
 
 export const classNames = tokenList;
@@ -596,9 +592,13 @@ export class TagBuilder {
     this.viewContext = viewContext;
   }
 
-  attributes(attributes: Record<string, unknown> | null | undefined): SafeBuffer {
+  attributes(
+    attributes: Record<string, unknown> | Hash<unknown, unknown> | null | undefined,
+  ): SafeBuffer {
     if (!attributes) return htmlSafe("");
-    const result = (this.tagOptions(attributes) ?? "").trim();
+    const result = (
+      this.tagOptions(toH<Hash<unknown, unknown> | Record<string, unknown>>(attributes)) ?? ""
+    ).trim();
     return htmlSafe(result);
   }
 
@@ -613,19 +613,12 @@ export class TagBuilder {
     opts?: { escape?: boolean; block?: TagBlock },
   ): SafeBuffer | Promise<SafeBuffer> {
     const escape = opts?.escape !== false;
-    let actualContent: unknown = content;
     if (opts?.block)
-      actualContent = capture.call(
-        this.viewContext,
-        opts.block as (...args: unknown[]) => unknown,
-        this,
-      );
-    if (actualContent instanceof Promise) {
-      return actualContent.then((actualContent) =>
-        this.tagString(name, actualContent, options, { escape }),
-      );
+      content = capture.call(this.viewContext, opts.block as (...args: unknown[]) => unknown, this);
+    if (content instanceof Promise) {
+      return content.then((content) => this.tagString(name, content, options, { escape }));
     }
-    return this.contentTagString(name, actualContent, options, escape);
+    return this.contentTagString(name, content, options, escape);
   }
 
   selfClosingTagString(

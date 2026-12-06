@@ -39,6 +39,9 @@ export class Select extends Base {
   /**
    * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
    * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName choices — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
    */
   override render(): unknown {
     if (this._choices instanceof Promise) {

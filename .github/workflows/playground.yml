@@ -27,7 +27,12 @@ jobs:
       - id: pick
         run: |
           set -euo pipefail
-          echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
+          if files=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
+            ! grep -qE '^(packages/website/|\.github/workflows/playground\.yml$)' <<<"$files"; then
+            echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["chromium","webkit"]' >> "$GITHUB_OUTPUT"
+          fi
 
   smoke:
     name: Playground smoke (${{ matrix.browser }})

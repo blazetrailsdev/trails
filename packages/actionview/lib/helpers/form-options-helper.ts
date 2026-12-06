@@ -126,7 +126,8 @@ export function optionsForSelect(
 ): SafeBuffer | string {
   if (typeof container === "string" || container instanceof SafeBuffer) return container;
 
-  const [selectedValues, disabled] = extractSelectedAndDisabled(selected).map((r) =>
+  let disabled: unknown;
+  [selected, disabled] = extractSelectedAndDisabled(selected).map((r) =>
     Array(r).map(rbObjAsString),
   );
 
@@ -137,7 +138,7 @@ export function optionsForSelect(
         const [text, value] = optionTextAndValue(element).map(rbObjAsString);
 
         if (!rtest(htmlAttributes["selected"]))
-          htmlAttributes["selected"] = isOptionValueSelected(value, selectedValues);
+          htmlAttributes["selected"] = isOptionValueSelected(value, selected);
         if (!rtest(htmlAttributes["disabled"]))
           htmlAttributes["disabled"] = rtest(disabled) && isOptionValueSelected(value, disabled);
         htmlAttributes["value"] = value;
@@ -160,9 +161,10 @@ export function optionsFromCollectionForSelect(
     valueForCollection(element, valueMethod),
     optionHtmlAttributes(element),
   ]);
-  const [selectedItems, disabled] = extractSelectedAndDisabled(selected);
+  let disabled: unknown;
+  [selected, disabled] = extractSelectedAndDisabled(selected);
   const selectDeselect = {
-    selected: extractValuesFromCollection(collection, valueMethod, selectedItems),
+    selected: extractValuesFromCollection(collection, valueMethod, selected),
     disabled: extractValuesFromCollection(collection, valueMethod, disabled),
   };
 

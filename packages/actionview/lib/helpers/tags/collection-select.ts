@@ -31,6 +31,13 @@ export class CollectionSelect extends Base {
     this._htmlOptions = htmlOptions;
   }
 
+  /**
+   * @missingRailsName options — PERMANENT
+   * @missingRailsName htmlOptions — PERMANENT
+   * @missingRailsName collection — PERMANENT
+   * @missingRailsName valueMethod — PERMANENT
+   * @missingRailsName textMethod — PERMANENT
+   */
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(

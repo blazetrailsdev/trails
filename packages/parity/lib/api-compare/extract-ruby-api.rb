@@ -1163,6 +1163,10 @@ class ApiExtractor
 
     return if node[0] == :command_call && record_boot_mixin(node[1], cmd_name, args)
 
+    if cmd_name == "autoload" && node[0] == :command && (target = @modules[current_fqn]) && !target[:first_method_file]
+      target[:file] = @current_file
+    end
+
     return if node[0] == :command && walk_literal_string_eval(cmd_name, args)
 
     # Zeitwerk's `internal def foo` (zeitwerk/internal.rb:6-11) is `private`
