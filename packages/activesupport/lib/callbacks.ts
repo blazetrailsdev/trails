@@ -781,7 +781,7 @@ export class CallbackSequence {
   }
 
   /**
-   * @perf 10us — PERMANENT
+   * @perf 1000ns — PERMANENT
    * @inventedArm if — PERMANENT
    */
   invokeBefore(arg: Environment): void | Promise<void> {
