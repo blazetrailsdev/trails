@@ -1,4 +1,5 @@
 import * as playwright from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, preview } from "vite";
 
 let server;
@@ -57,7 +58,38 @@ if (process.env.REGEXP_MODIFIERS === "off") {
   });
   console.log("regexp modifier groups: rejected, as Safari before 26 does");
 }
+const failures = process.env.FAILURE_DIR;
+if (failures) await context.tracing.start({ screenshots: true, snapshots: true });
+const bounded = async (promise, what, ms = 30_000) => {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${what} did not settle in ${ms}ms`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 const page = await context.newPage();
+for (const [prototype, what] of [
+  [Object.getPrototypeOf(page), "page.evaluate"],
+  [Object.getPrototypeOf(page.locator("body")), "locator.evaluate"],
+]) {
+  for (const name of ["evaluate", "evaluateAll"]) {
+    const method = prototype[name];
+    if (!method) continue;
+    prototype[name] = function (...args) {
+      return bounded(method.apply(this, args), what.replace("evaluate", name));
+    };
+  }
+}
+const consoleMessages = [];
+context.on("console", (m) =>
+  consoleMessages.push(`[${m.type()}] ${m.location().url || "?"}: ${m.text()}`),
+);
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 const mailerRequests = [];
 const infoRequests = [];
@@ -110,6 +142,7 @@ const confirmAndReboot = async () => {
 };
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
+let failed = true;
 try {
   await page.goto(url);
   await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null, null, {
@@ -874,6 +907,7 @@ try {
     await bare.close();
   }
   console.log("a browser without working service workers is told so");
+  failed = false;
 } finally {
   console.log(
     "--- console ---\n" +
@@ -882,6 +916,15 @@ try {
         .innerText({ timeout: 5000 })
         .catch(() => "")),
   );
-  await browser.close();
+  if (failures && failed) {
+    await mkdir(failures, { recursive: true });
+    await writeFile(`${failures}/console-${engine}.log`, consoleMessages.join("\n") + "\n");
+    await bounded(
+      context.tracing.stop({ path: `${failures}/trace-${engine}.zip` }),
+      "tracing.stop",
+      60_000,
+    ).catch((e) => console.error("could not write the trace:", e.message));
+  }
+  await bounded(browser.close(), "browser.close").catch((e) => console.error(e.message));
   await server?.close();
 }
