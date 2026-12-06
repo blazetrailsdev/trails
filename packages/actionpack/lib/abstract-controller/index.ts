@@ -61,6 +61,7 @@ export {
 } from "./caching/fragments.js";
 export {
   _helpersForModification,
+  ClassMethods as HelpersModuleClassMethods,
   clearHelpers,
   defaultHelperModuleBang,
   helper,

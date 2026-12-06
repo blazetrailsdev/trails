@@ -228,7 +228,7 @@ function inherited(this: HelpersClass, klass: HelpersClass): void {
   if (!isAnonymous(klass)) klass.defaultHelperModuleBang();
 }
 
-const ClassMethods = {
+export const ClassMethods = {
   helperMethod,
   helper,
   clearHelpers,

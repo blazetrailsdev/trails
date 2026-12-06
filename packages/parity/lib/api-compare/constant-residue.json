@@ -79,7 +79,6 @@
     ],
     "unwalked": [
       "abstract-controller/collector.ts::Collector",
-      "abstract-controller/helpers.ts::ClassMethods",
       "abstract-controller/helpers.ts::Helpers",
       "abstract-controller/trailties/routes-helpers.ts::RoutesHelpers",
       "action-controller/metal/http-authentication.ts::HttpAuthentication",
