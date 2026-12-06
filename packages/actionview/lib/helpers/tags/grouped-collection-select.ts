@@ -9,12 +9,12 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/grouped_collection_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class GroupedCollectionSelect extends Base {
-  private _collection: unknown;
-  private _groupMethod: unknown;
-  private _groupLabelMethod: unknown;
-  private _optionKeyMethod: unknown;
-  private _optionValueMethod: unknown;
-  private _htmlOptions: Record<string, unknown>;
+  private collection: unknown;
+  private groupMethod: unknown;
+  private groupLabelMethod: unknown;
+  private optionKeyMethod: unknown;
+  private optionValueMethod: unknown;
+  private htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -29,35 +29,35 @@ export class GroupedCollectionSelect extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this._collection = collection;
-    this._groupMethod = groupMethod;
-    this._groupLabelMethod = groupLabelMethod;
-    this._optionKeyMethod = optionKeyMethod;
-    this._optionValueMethod = optionValueMethod;
-    this._htmlOptions = htmlOptions;
+    this.collection = collection;
+    this.groupMethod = groupMethod;
+    this.groupLabelMethod = groupLabelMethod;
+    this.optionKeyMethod = optionKeyMethod;
+    this.optionValueMethod = optionValueMethod;
+    this.htmlOptions = htmlOptions;
   }
 
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(
-        this._options,
+        this.options,
         "selected",
         rbBlock(() => this.value()),
       ),
-      disabled: this._options["disabled"],
+      disabled: this.options["disabled"],
     };
 
     return this.selectContentTag(
       this.optionGroupsFromCollectionForSelect(
-        this._collection,
-        this._groupMethod,
-        this._groupLabelMethod,
-        this._optionKeyMethod,
-        this._optionValueMethod,
+        this.collection,
+        this.groupMethod,
+        this.groupLabelMethod,
+        this.optionKeyMethod,
+        this.optionValueMethod,
         optionTagsOptions,
       ),
-      this._options,
-      this._htmlOptions,
+      this.options,
+      this.htmlOptions,
     );
   }
 }

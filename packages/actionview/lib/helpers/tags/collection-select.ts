@@ -9,10 +9,10 @@ import { SelectRenderer } from "./select-renderer.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/collection_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class CollectionSelect extends Base {
-  private _collection: unknown;
-  private _valueMethod: unknown;
-  private _textMethod: unknown;
-  private _htmlOptions: Record<string, unknown>;
+  private collection: unknown;
+  private valueMethod: unknown;
+  private textMethod: unknown;
+  private htmlOptions: Record<string, unknown>;
 
   constructor(
     objectName: unknown,
@@ -25,31 +25,31 @@ export class CollectionSelect extends Base {
     htmlOptions: Record<string, unknown>,
   ) {
     super(objectName, methodName, templateObject, options);
-    this._collection = collection;
-    this._valueMethod = valueMethod;
-    this._textMethod = textMethod;
-    this._htmlOptions = htmlOptions;
+    this.collection = collection;
+    this.valueMethod = valueMethod;
+    this.textMethod = textMethod;
+    this.htmlOptions = htmlOptions;
   }
 
   override render(): unknown {
     const optionTagsOptions = {
       selected: fetch(
-        this._options,
+        this.options,
         "selected",
         rbBlock(() => this.value()),
       ),
-      disabled: this._options["disabled"],
+      disabled: this.options["disabled"],
     };
 
     return this.selectContentTag(
       this.optionsFromCollectionForSelect(
-        this._collection,
-        this._valueMethod,
-        this._textMethod,
+        this.collection,
+        this.valueMethod,
+        this.textMethod,
         optionTagsOptions,
       ),
-      this._options,
-      this._htmlOptions,
+      this.options,
+      this.htmlOptions,
     );
   }
 }

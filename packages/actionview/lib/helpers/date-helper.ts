@@ -130,8 +130,7 @@ export function timeAgoInWords(
   fromTime: Exclude<DistanceOfTimeInput, number>,
   options: DistanceOfTimeOptions = {},
 ): string {
-  // boundary: "now" sentinel — JS Date is the canonical wall-clock source here.
-  return distanceOfTimeInWords(fromTime, new Date(), options);
+  return distanceOfTimeInWords(fromTime, Time.now(), options);
 }
 
 export const distanceOfTimeInWordsToNow = timeAgoInWords;
@@ -447,7 +446,7 @@ export class DateTimeSelector {
           this.contentTag("option", this.monthName(monthNumber), options).plus("\n").toString(),
         );
       }
-      return this.buildSelect("month", htmlSafe(monthOptions.join("")));
+      return this.buildSelect("month", monthOptions.join(""));
     }
   }
 
@@ -662,7 +661,7 @@ export class DateTimeSelector {
   }
 
   /** @internal */
-  private buildSelect(type: DateType, selectOptionsAsHtml: SafeBuffer): SafeBuffer {
+  private buildSelect(type: DateType, selectOptionsAsHtml: SafeBuffer | string): SafeBuffer {
     const selectOptions: Record<string, unknown> = Object.assign(
       { id: this.inputIdFromType(type), name: this.inputNameFromType(type) },
       this._htmlOptions,

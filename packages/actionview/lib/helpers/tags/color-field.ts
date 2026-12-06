@@ -5,11 +5,11 @@ import { TextField } from "./text-field.js";
 
 export class ColorField extends TextField {
   override render(): unknown {
-    const options = stringifyKeys(this._options);
+    const options = stringifyKeys(this.options);
     if (options["value"] == null || options["value"] === false) {
       options["value"] = this.validateColorString(this.value());
     }
-    this._options = options;
+    this.options = options;
     return super.render();
   }
 

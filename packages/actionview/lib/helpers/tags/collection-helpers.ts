@@ -37,11 +37,11 @@ export class Builder {
   object: unknown;
   text: unknown;
   value: unknown;
-  protected _templateObject: CollectionTemplateObject;
-  protected _objectName: unknown;
-  protected _methodName: unknown;
+  protected templateObject: CollectionTemplateObject;
+  protected objectName: unknown;
+  protected methodName: unknown;
   protected _sanitizedAttributeName: string;
-  protected _inputHtmlOptions: Record<string, unknown>;
+  protected inputHtmlOptions: Record<string, unknown>;
 
   constructor(
     templateObject: CollectionTemplateObject,
@@ -53,27 +53,27 @@ export class Builder {
     value: unknown,
     inputHtmlOptions: Record<string, unknown>,
   ) {
-    this._templateObject = templateObject;
-    this._objectName = objectName;
-    this._methodName = methodName;
+    this.templateObject = templateObject;
+    this.objectName = objectName;
+    this.methodName = methodName;
     this.object = object;
     this._sanitizedAttributeName = sanitizedAttributeName;
     this.text = text;
     this.value = value;
-    this._inputHtmlOptions = inputHtmlOptions;
+    this.inputHtmlOptions = inputHtmlOptions;
   }
 
   label(labelHtmlOptions: Record<string, unknown> = {}, block?: () => unknown): SafeBuffer {
     const htmlOptions = {
-      ...slice(this._inputHtmlOptions, "index", "namespace"),
+      ...slice(this.inputHtmlOptions, "index", "namespace"),
       ...labelHtmlOptions,
     };
-    if (this._inputHtmlOptions["id"] != null && this._inputHtmlOptions["id"] !== false) {
-      htmlOptions["for"] ??= this._inputHtmlOptions["id"];
+    if (this.inputHtmlOptions["id"] != null && this.inputHtmlOptions["id"] !== false) {
+      htmlOptions["for"] ??= this.inputHtmlOptions["id"];
     }
 
-    return this._templateObject.label(
-      this._objectName,
+    return this.templateObject.label(
+      this.objectName,
       this._sanitizedAttributeName,
       this.text,
       htmlOptions,
@@ -85,20 +85,20 @@ export class Builder {
 interface CollectionHelpersHost {
   object: unknown;
   /** @internal */
-  _templateObject: CollectionTemplateObject;
+  templateObject: CollectionTemplateObject;
   /** @internal */
-  _objectName: string;
+  objectName: string;
   /** @internal */
-  _methodName: string;
-  _options: Record<string, unknown>;
+  methodName: string;
+  options: Record<string, unknown>;
   /** @internal */
-  _collection: Iterable<unknown>;
+  collection: Iterable<unknown>;
   /** @internal */
-  _valueMethod: unknown;
+  valueMethod: unknown;
   /** @internal */
-  _textMethod: unknown;
+  textMethod: unknown;
   /** @internal */
-  _htmlOptions: Record<string, unknown>;
+  htmlOptions: Record<string, unknown>;
   sanitizedMethodName(): string;
   sanitizedValue(value: unknown): string;
   tagName(multiple?: unknown, index?: unknown): string;
@@ -140,9 +140,9 @@ export const CollectionHelpers = defineModule(
       htmlOptions: Record<string, unknown>,
     ): Builder {
       return new builderClass(
-        this._templateObject,
-        this._objectName,
-        this._methodName,
+        this.templateObject,
+        this.objectName,
+        this.methodName,
         item,
         this.sanitizeAttributeName(value),
         text,
@@ -157,10 +157,10 @@ export const CollectionHelpers = defineModule(
       item: unknown,
       value: unknown,
     ): Record<string, unknown> {
-      const htmlOptions = { ...this._htmlOptions };
+      const htmlOptions = { ...this.htmlOptions };
 
       for (const option of ["checked", "selected", "disabled", "readonly"]) {
-        const currentValue = this._options[option];
+        const currentValue = this.options[option];
         if (currentValue == null) continue;
 
         const accept = rbObjRespondTo(currentValue, "call")
@@ -200,9 +200,9 @@ export const CollectionHelpers = defineModule(
         defaultHtmlOptions: Record<string, unknown>,
       ) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const rendered = globalThis.Array.from(this._collection, (item) => {
-        const value = this.valueForCollection(item, this._valueMethod);
-        const text = this.valueForCollection(item, this._textMethod);
+      const rendered = globalThis.Array.from(this.collection, (item) => {
+        const value = this.valueForCollection(item, this.valueMethod);
+        const text = this.valueForCollection(item, this.textMethod);
         const defaultHtmlOptions = this.defaultHtmlOptionsForCollection(item, value);
         const additionalHtmlOptions = this.optionHtmlAttributes(item);
 
@@ -224,7 +224,7 @@ export const CollectionHelpers = defineModule(
       builderClass: typeof Builder,
       block?: (builder: Builder) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const options = stringifyKeys(this._options);
+      const options = stringifyKeys(this.options);
       const renderedCollection = this.renderCollection((item, value, text, defaultHtmlOptions) => {
         const builder = this.instantiateBuilder(
           builderClass,
@@ -235,7 +235,7 @@ export const CollectionHelpers = defineModule(
         );
 
         if (block) {
-          return this._templateObject.capture(block, builder);
+          return this.templateObject.capture(block, builder);
         } else {
           return this.renderComponent(builder);
         }
@@ -257,16 +257,16 @@ export const CollectionHelpers = defineModule(
 
     /** @internal */
     hiddenField(this: CollectionHelpersHost): SafeBuffer {
-      const hiddenName = rtest(this._htmlOptions["name"])
-        ? this._htmlOptions["name"]
+      const hiddenName = rtest(this.htmlOptions["name"])
+        ? this.htmlOptions["name"]
         : this.hiddenFieldName();
-      const options = { id: null, form: this._htmlOptions["form"] };
-      return this._templateObject.hiddenFieldTag(hiddenName, "", options);
+      const options = { id: null, form: this.htmlOptions["form"] };
+      return this.templateObject.hiddenFieldTag(hiddenName, "", options);
     },
 
     /** @internal */
     hiddenFieldName(this: CollectionHelpersHost): string {
-      return `${this.tagName(false, this._options["index"])}`;
+      return `${this.tagName(false, this.options["index"])}`;
     },
   },
 );

@@ -5,7 +5,7 @@ import { TextField } from "./text-field.js";
 
 export class SearchField extends TextField {
   override render(): unknown {
-    const options = stringifyKeys(this._options);
+    const options = stringifyKeys(this.options);
 
     if (options["autosave"] != null && options["autosave"] !== false) {
       if (options["autosave"] === true) {
@@ -21,7 +21,7 @@ export class SearchField extends TextField {
       if (!Object.hasOwn(options, "incremental")) options["incremental"] = true;
     }
 
-    this._options = options;
+    this.options = options;
     return super.render();
   }
 }

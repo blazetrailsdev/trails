@@ -19,25 +19,25 @@ export class TextField extends Base {
   ) {
     super(objectName, methodName, templateObject, options);
 
-    const tagValue = this._options["placeholder"];
+    const tagValue = this.options["placeholder"];
     if (tagValue != null && tagValue !== false) {
       const isSymbol = typeof tagValue === "string" && tagValue.startsWith(":");
       let placeholder: unknown = typeof tagValue === "string" && !isSymbol ? tagValue : null;
       const methodAndValue =
         tagValue === true
-          ? this._methodName
-          : `${this._methodName}.${isSymbol ? tagValue.slice(1) : tagValue}`;
+          ? this.methodName
+          : `${this.methodName}.${isSymbol ? tagValue.slice(1) : tagValue}`;
 
-      placeholder ??= new Translator(this.object, this._objectName, methodAndValue, {
+      placeholder ??= new Translator(this.object, this.objectName, methodAndValue, {
         scope: "helpers.placeholder",
       }).translate();
-      placeholder ??= humanize(this._methodName);
-      this._options["placeholder"] = placeholder;
+      placeholder ??= humanize(this.methodName);
+      this.options["placeholder"] = placeholder;
     }
   }
 
   override render(): unknown {
-    const options = stringifyKeys(this._options);
+    const options = stringifyKeys(this.options);
     if (!Object.hasOwn(options, "size")) options["size"] = options["maxlength"];
     if (options["type"] == null || options["type"] === false) options["type"] = this.fieldType();
     if (this.fieldType() !== "file") {
