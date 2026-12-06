@@ -10,7 +10,7 @@ import {
 } from "@blazetrails/activesupport";
 import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
 import { File } from "@blazetrails/ruby-compat/file";
-import { Module, constSet } from "@blazetrails/ruby-compat/include";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbObjMethods } from "@blazetrails/ruby-compat/method";
 import type { RackResponse } from "@blazetrails/rack";
 import { TemplateError } from "@blazetrails/actionview";
@@ -241,12 +241,12 @@ describe("HelperTest", () => {
 
   it("default helpers only", () => {
     expect(
-      (rbModAncestors(JustMeController._helpers) as Module[])
+      rbModAncestors(JustMeController._helpers)
         .filter((mod) => !isAnonymous(mod as { name: string }))
         .map((mod) => rbModToS(mod as never)),
     ).toEqual(["JustMeHelper"]);
     expect(
-      (rbModAncestors(MeTooController._helpers) as Module[])
+      rbModAncestors(MeTooController._helpers)
         .filter((mod) => !isAnonymous(mod as { name: string }))
         .map((mod) => rbModToS(mod as never)),
     ).toEqual(["MeTooController::HelperMethods", "MeTooHelper", "JustMeHelper"]);

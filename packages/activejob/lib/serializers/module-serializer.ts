@@ -1,6 +1,6 @@
 import { constantize } from "@blazetrails/activesupport";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
-import { Module } from "@blazetrails/ruby-compat/include";
+import { rbCModule } from "@blazetrails/ruby-compat/include";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveJob, Serializers } from "../namespaces.js";
 import { ObjectSerializer } from "./object-serializer.js";
@@ -17,8 +17,8 @@ export class ModuleSerializer extends ObjectSerializer {
   }
 
   /** @internal */
-  protected klass(): typeof Module {
-    return Module;
+  protected klass(): typeof rbCModule {
+    return rbCModule;
   }
 }
 Serializers.ModuleSerializer = ModuleSerializer;

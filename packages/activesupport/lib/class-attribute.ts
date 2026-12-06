@@ -1,4 +1,4 @@
-import { Module, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbCModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import {
   CLASS_METHOD_TABLE,
@@ -38,7 +38,7 @@ export namespace ClassAttribute {
   ): void {
     if (rbModSingletonP(owner)) {
       const attachedObject = rbClassAttachedObject(owner);
-      if (rbObjIsKindOf(attachedObject, Module)) {
+      if (rbObjIsKindOf(attachedObject, rbCModule)) {
         redefineMethod(owner.prototype, namespacedName, true, () => value);
       } else {
         redefineMethod(owner.prototype, name, false, () => value);
