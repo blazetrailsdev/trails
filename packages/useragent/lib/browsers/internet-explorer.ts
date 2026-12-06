@@ -1,7 +1,8 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { OperatingSystems } from "../operating-systems.js";
-import { UserAgent } from "../user-agent.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type { UserAgent } from "../user-agent.js";
 import { Version } from "../version.js";
 import { Base } from "./base.js";
 
@@ -38,7 +39,7 @@ export class InternetExplorer extends Base {
 
   tridentVersion(): Version | null {
     const trident = this.application()!.comment!.find((c) => c.includes("Trident/"));
-    if (trident) {
+    if (trident != null) {
       const tridentVersion = Object.hasOwn(InternetExplorer.TRIDENT_ENGINES, trident)
         ? InternetExplorer.TRIDENT_ENGINES[trident]
         : trident;
@@ -66,7 +67,7 @@ export class InternetExplorer extends Base {
     const cfComment = comment.find((c) => c.includes("chromeframe/"));
     if (cfComment) {
       const i = cfComment.indexOf("/");
-      return new UserAgent(cfComment.slice(0, i), cfComment.slice(i + 1));
+      return new TopLevel.UserAgent!(cfComment.slice(0, i), cfComment.slice(i + 1));
     }
     return null;
   }

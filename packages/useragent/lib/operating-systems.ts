@@ -31,7 +31,6 @@ export const OperatingSystems = {
     );
   },
 
-  /** @internal */
   normalizeChromeOs(os: string | null | undefined): string | null {
     const m = os?.match(/CrOS\s([^\s]+)\s(\d+(\.\d+)*)/);
     if (m) {
@@ -45,7 +44,6 @@ export const OperatingSystems = {
     return null;
   },
 
-  /** @internal */
   normalizeIos(os: string | null | undefined): string | null {
     const m = os?.match(IOS_VERSION_REGEX);
     if (m) {
@@ -59,7 +57,6 @@ export const OperatingSystems = {
     return null;
   },
 
-  /** @internal */
   normalizeMacOsX(os: string | null | undefined): string | null {
     const m = os?.match(/(?:Intel|PPC) Mac OS X\s*([0-9_.]+)?/);
     if (m) {

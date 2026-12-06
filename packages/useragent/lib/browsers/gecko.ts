@@ -1,6 +1,5 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { OperatingSystems } from "../operating-systems.js";
-import { Browsers } from "../browsers.js";
 import type { Version } from "../version.js";
 import { Base } from "./base.js";
 
@@ -44,8 +43,9 @@ export class Gecko extends Base {
   security(): string {
     const key = this.application()!.comment![1];
     return (
-      (key != null && Object.hasOwn(Browsers.Security, key) ? Browsers.Security[key] : null) ??
-      "strong"
+      (key != null && Object.hasOwn(BrowsersSeat.Security, key)
+        ? BrowsersSeat.Security[key]
+        : null) ?? "strong"
     );
   }
 

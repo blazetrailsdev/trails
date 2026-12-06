@@ -1,12 +1,7 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
-import { Browsers } from "../browsers.js";
 import { OperatingSystems } from "../operating-systems.js";
 import { Version } from "../version.js";
 import { Base } from "./base.js";
-
-function security(key: string | undefined): string | null {
-  return key != null && Object.hasOwn(Browsers.Security, key) ? Browsers.Security[key] : null;
-}
 
 export class Opera extends Base {
   static isExtend(agent: Base): boolean {
@@ -33,7 +28,8 @@ export class Opera extends Base {
             .comment!.find((c) => /Opera Mini/.test(c))!
             .match(/Opera Mini\/([\d.]+)/)?.[1] ?? null,
         );
-      } catch {
+      } catch (e) {
+        if (!(e instanceof TypeError)) throw e;
         return new Version();
       }
     } else if ((product = this.detectProduct("Version"))) {
@@ -61,11 +57,20 @@ export class Opera extends Base {
     if (comment == null) {
       return "strong";
     } else if (this.isMacintosh()) {
-      return security(comment[2]);
+      const key = comment[2];
+      return key != null && Object.hasOwn(BrowsersSeat.Security, key)
+        ? BrowsersSeat.Security[key]
+        : null;
     } else if (this.isMini()) {
-      return security(comment.at(-2));
+      const key = comment.at(-2);
+      return key != null && Object.hasOwn(BrowsersSeat.Security, key)
+        ? BrowsersSeat.Security[key]
+        : null;
     } else {
-      return security(comment[1]);
+      const key = comment[1];
+      return key != null && Object.hasOwn(BrowsersSeat.Security, key)
+        ? BrowsersSeat.Security[key]
+        : null;
     }
   }
 

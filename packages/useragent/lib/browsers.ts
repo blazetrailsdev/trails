@@ -8,8 +8,6 @@ import { Webkit } from "./browsers/webkit.js";
 
 export type BrowserClass = { new (array: Base): Base; isExtend(agent: Base): unknown };
 
-let ALL: readonly BrowserClass[] | undefined;
-
 import { Browsers as BrowsersSeat } from "./namespaces.js";
 
 export const Browsers = Object.defineProperties(
@@ -21,9 +19,7 @@ export const Browsers = Object.defineProperties(
       I: "weak",
     }),
 
-    get ALL(): readonly BrowserClass[] {
-      return (ALL ??= Object.freeze([Edge, InternetExplorer, Opera, Chrome, Webkit, Gecko]));
-    },
+    ALL: Object.freeze([Edge, InternetExplorer, Opera, Chrome, Webkit, Gecko]),
 
     all(): readonly BrowserClass[] {
       return Browsers.ALL;

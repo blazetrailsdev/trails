@@ -1,7 +1,7 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
-import { Browsers } from "../browsers.js";
 import { OperatingSystems } from "../operating-systems.js";
-import { UserAgent } from "../user-agent.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type { UserAgent } from "../user-agent.js";
 import { Version } from "../version.js";
 import { Base } from "./base.js";
 
@@ -113,14 +113,16 @@ export class Webkit extends Base {
     ) {
       return productMatch;
     } else if ((commentMatch = this.detectCommentMatch(Webkit.WEBKIT_VERSION_REGEXP))) {
-      return new UserAgent(commentMatch.groups!.webkit, commentMatch.groups!.version);
+      return new TopLevel.UserAgent!(commentMatch.groups!.webkit, commentMatch.groups!.version);
     }
     return null;
   }
 
   security(): string | null {
     const key = this.application()!.comment![1];
-    return key != null && Object.hasOwn(Browsers.Security, key) ? Browsers.Security[key] : null;
+    return key != null && Object.hasOwn(BrowsersSeat.Security, key)
+      ? BrowsersSeat.Security[key]
+      : null;
   }
 
   override os(): string | null {

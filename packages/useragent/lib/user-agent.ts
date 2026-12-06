@@ -1,6 +1,10 @@
-import { ArgumentError, constSet, TopLevel } from "@blazetrails/ruby-compat";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { OperatingSystems } from "./operating-systems.js";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Base } from "./browsers/base.js";
 import { Browsers } from "./browsers.js";
@@ -19,7 +23,7 @@ export class UserAgent {
   static readonly DEFAULT_USER_AGENT = "Mozilla/4.0 (compatible)";
 
   static parse(string: string | null | undefined): Base {
-    if (string == null || string.trim() === "") {
+    if (string == null || strip(string) === "") {
       string = UserAgent.DEFAULT_USER_AGENT;
     }
 
@@ -27,7 +31,7 @@ export class UserAgent {
     let m: RegExpMatchArray | null;
     while ((m = String(string).match(UserAgent.MATCHER))) {
       agents.push(new this(m[1], m[2], m[4] ?? null));
-      string = string.slice(m[0].length).trim();
+      string = strip(string.slice(m[0].length));
     }
     return Browsers.extend(agents);
   }
@@ -77,7 +81,7 @@ export class UserAgent {
     return (
       this.product === other.product &&
       this.version.equals(other.version) &&
-      JSON.stringify(this.comment) === JSON.stringify(other.comment)
+      rbEqual(this.comment, other.comment)
     );
   }
 
@@ -87,11 +91,11 @@ export class UserAgent {
 
   /** @noRailsEquivalent PERMANENT */
   toStr(): string {
-    if (this.product && !this.version.isNil() && this.comment) {
+    if (this.product != null && !this.version.isNil() && this.comment != null) {
       return `${this.product}/${this.version} (${this.comment.join("; ")})`;
-    } else if (this.product && !this.version.isNil()) {
+    } else if (this.product != null && !this.version.isNil()) {
       return `${this.product}/${this.version}`;
-    } else if (this.product && this.comment) {
+    } else if (this.product != null && this.comment != null) {
       return `${this.product} (${this.comment.join("; ")})`;
     } else {
       return this.product;

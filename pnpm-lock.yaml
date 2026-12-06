@@ -2916,6 +2916,9 @@ importers:
       '@blazetrails/tzinfo':
         specifier: workspace:*
         version: link:../../packages/tzinfo
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../../packages/useragent
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets

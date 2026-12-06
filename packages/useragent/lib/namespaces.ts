@@ -1,3 +1,4 @@
+import type * as UserAgentGenerated from "./user-agent.js";
 import type * as BaseGenerated from "./browsers/base.js";
 import type * as ChromeGenerated from "./browsers/chrome.js";
 import type * as EdgeGenerated from "./browsers/edge.js";
@@ -7,6 +8,7 @@ import type * as OperaGenerated from "./browsers/opera.js";
 import type * as WebkitGenerated from "./browsers/webkit.js";
 
 export const Browsers = { name: "UserAgent::Browsers" } as { name: string } & {
+  Security: Readonly<Record<string, string>>;
   Base: typeof BaseGenerated.Base;
   Chrome: typeof ChromeGenerated.Chrome;
   Edge: typeof EdgeGenerated.Edge;
@@ -15,3 +17,9 @@ export const Browsers = { name: "UserAgent::Browsers" } as { name: string } & {
   Opera: typeof OperaGenerated.Opera;
   Webkit: typeof WebkitGenerated.Webkit;
 };
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    UserAgent?: typeof UserAgentGenerated.UserAgent;
+  }
+}

@@ -1,5 +1,5 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
-import { NoMethodError } from "@blazetrails/ruby-compat";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { basicObjRespondTo, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Comparable } from "../comparable.js";
@@ -82,7 +82,7 @@ export class Base extends Array<UserAgent> {
     return this.detectProduct(symbol) ? true : basicObjRespondTo(this, symbol);
   }
 
-  methodMissing(method: string): UserAgent {
+  methodMissing(method: string, ..._args: unknown[]): UserAgent {
     const product = this.detectProduct(method);
     if (product) return product;
     throw new NoMethodError(
