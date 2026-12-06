@@ -1076,6 +1076,12 @@
       "version.ts::VERSION": "JWT::VERSION"
     }
   },
+  "lexxy": {
+    "rows": 4,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "lexxy/rich-text-area-tag.ts::TagHelper": "Lexxy::TagHelper" }
+  },
   "libxml-ruby": {
     "rows": 9,
     "excluded": [],
