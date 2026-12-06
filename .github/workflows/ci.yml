@@ -167,7 +167,7 @@ jobs:
           # diff never touched.
           LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
           LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-onigmo-ctype|vendor/|docs/ruby-ts-conventions\.md$)'
+          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-onigmo-ctype|scripts/generate-unicode-normalize-tables|vendor/|docs/ruby-ts-conventions\.md$)'
           is_additive_registration() {
             local f="$1" body
             body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
