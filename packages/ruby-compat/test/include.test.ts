@@ -3406,6 +3406,50 @@ describe("include() of a reopenable module", () => {
     expect(k.written).toBe("x");
   });
 
+  it("fills the absent getter beside an includer's own setter", () => {
+    const mod = reopened();
+    class Own {
+      written: unknown = null;
+      set title(v: unknown) {
+        this.written = `own ${rbCallSuper(this, setter, v) as string}`;
+      }
+    }
+    const setter = Object.getOwnPropertyDescriptor(Own.prototype, "title")!.set!;
+    include(Own, mod);
+    rbModDefineMethod(mod, "title", {
+      get: () => "mod",
+      set: (v: unknown) => `mod ${String(v)}`,
+    });
+    const k = new Own() as Own & { title: unknown };
+    expect(k.title).toBe("mod");
+    k.title = "x";
+    expect(k.written).toBe("own mod x");
+  });
+
+  it("keeps a non-configurable own accessor whole", () => {
+    const mod = reopened();
+    class Own {}
+    Object.defineProperty(Own.prototype, "title", { get: () => "own", configurable: false });
+    include(Own, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    const desc = Object.getOwnPropertyDescriptor(Own.prototype, "title")!;
+    expect(desc.get!()).toBe("own");
+    expect(desc.set).toBeUndefined();
+  });
+
+  it("keeps an enumerable own accessor enumerable when filling its absent half", () => {
+    const mod = reopened();
+    class Own {}
+    Object.defineProperty(Own.prototype, "title", {
+      get: () => "own",
+      configurable: true,
+      enumerable: true,
+    });
+    include(Own, mod);
+    rbModDefineMethod(mod, "title", { get: () => "mod", set: () => undefined });
+    expect(Object.getOwnPropertyDescriptor(Own.prototype, "title")!.enumerable).toBe(true);
+  });
+
   it("answers the later-included module's method whichever defines it last", () => {
     const b = reopened();
     const a = reopened();
