@@ -1,0 +1,59 @@
+<turbo-frame id="<%= domId(this.message, "edit") %>">
+  <div class="message__body position-relative" data-controller="scroll-into-view">
+    <div class="message__body-content message__body-content--editing gap">
+      <% if ((await this.message.contentType()).isAttachment()) { %>
+        <%= await messageAttachmentPresentation(this.message) %>
+
+        <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
+          <%= buttonTag({ class: "btn btn--negative center margin-block-end", type: "submit",
+                form: domId(this.message, "delete_form"), data: { turboConfirm: "Are you sure you want to delete this message?" } }, () => { %>
+            <%= imageTag("trash.svg", { aria: { hidden: "true" } }) %>
+            <span class="for-screen-reader">Delete message</span>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="composer--edit composer--rich-text">
+          <%= await formWith({ model: this.message, url: roomMessagePath(this.room, this.message), id: domId(this.message, "form"), data: {
+                controller: "form", action: "lexxy:file-accept->form#preventAttachment keydown.esc->form#cancel keydown.ctrl+enter->form#submit:prevent keydown.meta+enter->form#submit:prevent" } }, async (form) => { %>
+            <div class="full-width input input--actor min-width fill-white">
+              <%= await form.richTextArea("body", {
+                    value: await editableBody(this.message),
+                    rows: 1,
+                    class: "input lexxy-content",
+                    aria: { multiline: "true", label: "Edit message" },
+                    autofocus: true,
+                    "permitted-attachment-types": "application/vnd.campfire.mention application/vnd.actiontext.opengraph-embed",
+                    data: { action: richTextDataActions() } }, () => { %>
+                <%= mentionPromptTag(this.room) %>
+              <% }) %>
+            </div>
+
+            <%= linkTo("Close editor and discard changes", roomMessagePath(this.room, this.message), { data: { formTarget: "cancel" }, hidden: true }) %>
+
+            <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
+              <%= buttonTag({ type: "submit", class: "btn btn--reversed" }, () => { %>
+                <%= imageTag("check.svg", { aria: { hidden: "true" } }) %>
+                <span class="for-screen-reader">Save changes</span>
+              <% }) %>
+
+              <%= buttonTag({ class: "btn btn--negative", type: "submit", form: domId(this.message, "delete_form"),
+                      data: { turboConfirm: "Are you sure you want to delete this message?" } }, () => { %>
+                <%= imageTag("trash.svg", { aria: { hidden: "true" } }) %>
+                <span class="for-screen-reader">Delete message</span>
+              <% }) %>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="message__actions flex flex-wrap">
+      <%= linkTo(roomMessagePath(this.room, this.message), { class: "message__action-btn message__edit-close-btn txt-small btn btn--borderless" }, null, () => { %>
+        <%= imageTag("remove.svg", { class: "colorize--black", aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Close editor and discard changes</span>
+      <% }) %>
+    </div>
+
+    <%= await formWith({ url: roomMessagePath(await this.message.room, this.message), method: "delete", id: domId(this.message, "delete_form"), data: { turboFrame: domId(this.message, "edit") } }) %>
+  </div>
+</turbo-frame>
