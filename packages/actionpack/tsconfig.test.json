@@ -22,6 +22,7 @@
     { "path": "../rack" },
     { "path": "../rackup" },
     { "path": "../rack-session" },
+    { "path": "../useragent" },
     { "path": "../rack-test" },
     { "path": "../nokogiri" },
     { "path": "../trailties" }
