@@ -38,8 +38,6 @@ export const description =
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_GATE = "promise-count";
-const LEGACY_MARK_FILE = "packages/parity/lib/promise-count-mark.json";
-
 export const RULES = [
   "@typescript-eslint/no-floating-promises",
   "blazetrails/constructor-creates-no-promise",
@@ -164,31 +162,27 @@ export function packageMajor(mark: Counts): Record<string, Record<string, number
 }
 
 /**
- * The mark committed at `ref`: its per-package mark files, else the pre-move
- * `packages/parity/lib/promise-count-mark.json`, else null; any other git failure throws.
+ * The mark committed at `ref`: its per-package mark files, else null; any other git
+ * failure throws.
  */
 async function markAt(ref: string): Promise<Counts | null> {
   const files = (await git(["ls-tree", "-r", "--name-only", ref, "--", "packages", "parity"]))
     .split("\n")
-    .filter((f) => f !== LEGACY_MARK_FILE && path.basename(f) === `${MARK_GATE}-mark.json`);
-  if (files.length > 0) {
-    const byPackage: Record<string, Record<string, number>> = {};
-    for (const file of files) {
-      const rows = JSON.parse(await git(["show", `${ref}:${file}`])) as Record<
-        string,
-        Record<string, number>
-      >;
-      for (const [pkg, row] of Object.entries(rows)) {
-        if (Object.hasOwn(byPackage, pkg))
-          throw new Error(`${ref}:${file}: ${MARK_GATE} mark ${pkg} is held twice`);
-        byPackage[pkg] = row;
-      }
+    .filter((f) => path.basename(f) === `${MARK_GATE}-mark.json`);
+  if (files.length === 0) return null;
+  const byPackage: Record<string, Record<string, number>> = {};
+  for (const file of files) {
+    const rows = JSON.parse(await git(["show", `${ref}:${file}`])) as Record<
+      string,
+      Record<string, number>
+    >;
+    for (const [pkg, row] of Object.entries(rows)) {
+      if (Object.hasOwn(byPackage, pkg))
+        throw new Error(`${ref}:${file}: ${MARK_GATE} mark ${pkg} is held twice`);
+      byPackage[pkg] = row;
     }
-    return ruleMajor(byPackage);
   }
-  const listed = await git(["ls-tree", "--name-only", ref, "--", LEGACY_MARK_FILE]);
-  if (listed.trim() === "") return null;
-  return JSON.parse(await git(["show", `${ref}:${LEGACY_MARK_FILE}`])) as Counts;
+  return ruleMajor(byPackage);
 }
 
 /** One package's findings, linted in this process. */
