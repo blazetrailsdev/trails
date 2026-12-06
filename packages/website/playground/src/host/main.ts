@@ -131,12 +131,6 @@ function checkTypes(): void {
   checkTimer = setTimeout(() => checker!.postMessage({ checker: typeCheckUrl, files }), 300);
 }
 
-/**
- * A type-check worker that answers once and is replaced: each check builds a
- * new TypeScript checker over the framework's declarations, and WebKit keeps
- * the old ones until the worker ends, so a long-lived worker grows by hundreds
- * of megabytes an edit until the tab runs out of memory.
- */
 function startChecker(): Worker {
   const worker = new Worker(new URL("./type-check.worker.ts", import.meta.url), {
     type: "module",
