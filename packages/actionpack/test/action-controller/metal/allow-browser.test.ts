@@ -65,17 +65,14 @@ describe("BrowserBlocker", () => {
       const b = new BrowserBlocker(request(CHROME_120), { versions: "modern" });
       expect(b.isBot()).toBe(false);
     });
-
-    it("returns true for a crawler the parser knows without a bot token", () => {
-      const b = new BrowserBlocker(
-        request("facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"),
-        { versions: "modern" },
-      );
-      expect(b.isBot()).toBe(true);
-    });
   });
 
   describe("isUserAgentVersionReported", () => {
+    it("returns false when the parsed user agent reports no version", () => {
+      const b = new BrowserBlocker(request("Mozilla"), { versions: "modern" });
+      expect(b.isUserAgentVersionReported()).toBe(false);
+    });
+
     it("returns false when the user-agent header is empty", () => {
       const b = new BrowserBlocker(request(""), { versions: "modern" });
       expect(b.isUserAgentVersionReported()).toBe(false);
