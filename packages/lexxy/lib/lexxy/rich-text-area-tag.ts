@@ -21,8 +21,6 @@ interface TagHelperHost {
   prefixPartialPathWithControllerNamespace?: boolean;
 }
 
-const blank = (v: unknown): boolean => v == null || v === false;
-
 export class TagHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -38,17 +36,17 @@ export class TagHelper {
     options = { ...options };
 
     value = await this.renderCustomAttachmentsIn(value);
-    if (rbObjRespondTo(value, "toStr")) value = (value as { toStr(): string }).toStr();
+    if (rbObjRespondTo(value, "toStr")) value = String(value);
 
-    if (blank(options["name"])) options["name"] = name;
-    if (blank(options["value"])) options["value"] = value;
-    if (blank(options["class"])) options["class"] = "lexxy-content";
-    if (blank(options["data"])) options["data"] = {};
+    if (options["name"] == null || options["name"] === false) options["name"] = name;
+    if (options["value"] == null || options["value"] === false) options["value"] = value;
+    if (options["class"] == null || options["class"] === false) options["class"] = "lexxy-content";
+    if (options["data"] == null || options["data"] === false) options["data"] = {};
     const data = options["data"] as Options;
-    if (blank(data["direct_upload_url"])) {
+    if (data["direct_upload_url"] == null || data["direct_upload_url"] === false) {
       data["direct_upload_url"] = this.mainApp.trailsDirectUploadsUrl();
     }
-    if (blank(data["blob_url_template"])) {
+    if (data["blob_url_template"] == null || data["blob_url_template"] === false) {
       data["blob_url_template"] = this.mainApp.trailsServiceBlobUrl("::signed_id", "::filename");
     }
 
@@ -63,28 +61,25 @@ export class TagHelper {
     if (rbObjRespondTo(value, "body")) {
       const html = (value as { readonly bodyBeforeTypeCast: unknown }).bodyBeforeTypeCast;
       if (isPresent(html)) {
-        if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace")) {
+        if (rbObjRespondTo(this, "prefixPartialPathWithControllerNamespace=")) {
           this.prefixPartialPathWithControllerNamespace = false;
         }
-        return Fragment.wrap(html).replace(
-          (Attachment as unknown as { tagName: string }).tagName,
-          async (node: Html5Node) => {
-            if (!isPresent(node.get("url"))) {
-              const attachment = await (
-                Attachment as unknown as {
-                  fromNode(node: Html5Node): Promise<{ contentType: unknown }>;
-                }
-              ).fromNode(node);
+        return Fragment.wrap(html).replace(Attachment.tagName, async (node: Html5Node) => {
+          if (!isPresent(node.get("url"))) {
+            const attachment = await Attachment.fromNode(node);
+            node.set(
+              "content",
+              JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
+            );
+            const contentType: unknown = node.get("content-type");
+            if (contentType == null || contentType === false)
               node.set(
-                "content",
-                JSON.stringify(String(await this.renderActionTextAttachment(attachment))),
+                "content-type",
+                String((attachment as unknown as { contentType: unknown }).contentType),
               );
-              if (blank(node.get("content-type")))
-                node.set("content-type", String(attachment.contentType));
-            }
-            return node;
-          },
-        );
+          }
+          return node;
+        });
       }
       return null;
     } else {

@@ -28,11 +28,13 @@ export class ActionTextTag {
     const options = { ...this._options };
 
     this.addDefaultNameAndId(options);
-    if ((options["input"] == null || options["input"] === false) && this.object != null) {
-      options["input"] = this._templateObject.domId(
-        this.object,
-        [options["id"], "trix_input"].filter((x) => x != null).join("_"),
-      );
+    if (this.object != null) {
+      if (options["input"] == null || options["input"] === false) {
+        options["input"] = this._templateObject.domId(
+          this.object,
+          [options["id"], "trix_input"].filter((x) => x != null).join("_"),
+        );
+      }
     }
     const htmlTag = await this._templateObject.lexxyRichTextareaTag(
       hashDelete(options, "name"),
@@ -45,5 +47,11 @@ export class ActionTextTag {
       this._block,
     );
     return this.errorWrapping(htmlTag);
+  }
+}
+
+declare module "@blazetrails/actiontext/app/helpers/action-text/tag-helper.js" {
+  interface ActionText {
+    lexxyRender(): Promise<unknown>;
   }
 }

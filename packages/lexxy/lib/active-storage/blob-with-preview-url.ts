@@ -1,13 +1,10 @@
+import { Current } from "@blazetrails/activestorage";
 import { TopLevel } from "@blazetrails/activesupport";
 import { rbCallSuper } from "@blazetrails/ruby-compat";
 
 interface BlobHost {
   isPreviewable(): boolean;
   preview(transformations: Record<string, unknown>): unknown;
-}
-
-interface Current {
-  urlOptions: Record<string, unknown>;
 }
 
 const PREVIEW_SIZE = Object.freeze([1024, 768]);
@@ -25,13 +22,11 @@ export const BlobWithPreviewUrl = {
           routes(): { urlHelpers(): { trailsRepresentationPath(...a: unknown[]): unknown } };
         };
       };
-      const current = (TopLevel as unknown as { ActiveStorage: { Current: Current } }).ActiveStorage
-        .Current;
       json["url"] = trails.application
         .routes()
         .urlHelpers()
         .trailsRepresentationPath(this.preview({ resizeToLimit: [...PREVIEW_SIZE] }), {
-          ...current.urlOptions,
+          ...(Current.urlOptions as Record<string, unknown>),
           onlyPath: true,
         });
     }

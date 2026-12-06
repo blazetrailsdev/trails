@@ -38,13 +38,17 @@
     "@blazetrails/actiontext": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activestorage": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@37signals/lexxy": "0.9.24"
   },
   "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*"
   },

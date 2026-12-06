@@ -5,6 +5,12 @@ export interface AsyncContext<T> {
 
 export interface AsyncContextAdapter {
   create<T>(): AsyncContext<T>;
+  /** @noRailsEquivalent PERMANENT */
+  snapshot?(): unknown;
+  /** @noRailsEquivalent PERMANENT */
+  turn?<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R>;
+  /** @noRailsEquivalent PERMANENT */
+  fork?<R>(fn: () => R): R;
 }
 
 type NodeAsyncHooks = {
@@ -24,9 +30,64 @@ type AsyncContextNamespace = {
 };
 
 function createFallbackAdapter(): AsyncContextAdapter {
+  const tc39AsyncContext = () =>
+    (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
+  type Cell = { current: unknown };
+  const seated = new Set<Cell>();
+  const newCell = (): Cell => {
+    let value: unknown;
+    const cell: Cell = {
+      get current() {
+        return value;
+      },
+      set current(store) {
+        value = store;
+        if (store === undefined) seated.delete(cell);
+        else seated.add(cell);
+      },
+    };
+    return cell;
+  };
+  const seatAll = (seat: Map<Cell, unknown> | undefined) => {
+    for (const cell of [...seated]) if (!seat?.has(cell)) cell.current = undefined;
+    if (seat) for (const [cell, store] of seat) cell.current = store;
+  };
+  const snapshot = () => new Map([...seated].map((cell) => [cell, cell.current]));
+  let forking = false;
+  let turns: Promise<unknown> = Promise.resolve();
   return {
+    snapshot(): unknown {
+      return tc39AsyncContext() ? undefined : snapshot();
+    },
+    turn<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R> {
+      if (tc39AsyncContext()) return (async () => fn())();
+      const run = async () => {
+        const before = snapshot();
+        seatAll(seat as Map<Cell, unknown> | undefined);
+        try {
+          return await fn();
+        } finally {
+          seatAll(before);
+        }
+      };
+      const result = turns.then(run, run);
+      turns = result;
+      return result;
+    },
+    fork<R>(fn: () => R): R {
+      if (tc39AsyncContext()) return fn();
+      const seat = snapshot();
+      const outer = forking;
+      forking = true;
+      try {
+        return fn();
+      } finally {
+        forking = outer;
+        seatAll(seat);
+      }
+    },
     create<T>(): AsyncContext<T> {
-      const tc39 = (globalThis as { AsyncContext?: AsyncContextNamespace }).AsyncContext;
+      const tc39 = tc39AsyncContext();
       if (tc39) {
         const variable = new tc39.Variable<T>();
         return {
@@ -34,25 +95,32 @@ function createFallbackAdapter(): AsyncContextAdapter {
           run: (store, fn) => variable.run(store, fn),
         };
       }
+      const cell = newCell() as { current: T | undefined };
       const restore = (store: T, prev: T | undefined) => {
-        const interleaved = current !== store;
-        current = interleaved ? undefined : prev;
+        const interleaved = cell.current !== store;
+        cell.current = interleaved ? undefined : prev;
         if (interleaved) {
           throw new Error(
             "Overlapping async context scopes are not supported without AsyncLocalStorage or AsyncContext.",
           );
         }
       };
-      let current: T | undefined;
       return {
         getStore(): T | undefined {
-          return current;
+          return cell.current;
         },
         run<R>(store: T, fn: () => R): R {
-          const prev = current;
-          current = store;
+          const prev = cell.current;
+          cell.current = store;
           try {
             const result = fn();
+            if (
+              forking &&
+              result &&
+              typeof (result as unknown as Promise<unknown>).then === "function"
+            ) {
+              return result;
+            }
             if (result && typeof (result as unknown as Promise<unknown>).then === "function") {
               return (result as unknown as Promise<unknown>).then(
                 (val) => {
@@ -65,10 +133,10 @@ function createFallbackAdapter(): AsyncContextAdapter {
                 },
               ) as unknown as R;
             }
-            current = prev;
+            cell.current = prev;
             return result;
           } catch (e) {
-            current = prev;
+            cell.current = prev;
             throw e;
           }
         },

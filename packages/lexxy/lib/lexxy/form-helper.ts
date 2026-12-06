@@ -1,5 +1,6 @@
 import { classModule } from "@blazetrails/ruby-compat";
-import { Tags } from "@blazetrails/actionview/namespaces.js";
+import { ActionText as TagsActionText } from "@blazetrails/actiontext/app/helpers/action-text/tag-helper.js";
+import "./action-text-tag.js";
 
 type Options = Record<string, unknown>;
 
@@ -13,12 +14,7 @@ export class FormHelper {
     options: Options = {},
     block?: () => unknown,
   ): Promise<unknown> {
-    const ActionText = (
-      Tags as unknown as {
-        ActionText: new (...args: unknown[]) => { lexxyRender(): Promise<unknown> };
-      }
-    ).ActionText;
-    return new ActionText(objectName, method, this, options, block).lexxyRender();
+    return new TagsActionText(objectName, method, this, options, block).lexxyRender();
   }
 
   declare lexxyRichTextArea: FormHelper["lexxyRichTextarea"];

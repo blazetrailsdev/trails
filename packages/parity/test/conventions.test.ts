@@ -246,10 +246,10 @@ describe("PROTOCOL_DEFINITION_NAMES", () => {
   const enrolled = [...PROTOCOL_DEFINITION_ENROLLED_PACKAGES][0];
 
   it("is scored per definition in an enrolled package only", () => {
-    expect(PROTOCOL_DEFINITION_ENROLLED_PACKAGES.has("date")).toBe(false);
+    expect(PROTOCOL_DEFINITION_ENROLLED_PACKAGES.has("website")).toBe(false);
     for (const name of PROTOCOL_DEFINITION_NAMES) {
       expect(rubyMethodToTs(name)).toBeNull();
-      expect(rubyMethodToTs(name, undefined, "date")).toBeNull();
+      expect(rubyMethodToTs(name, undefined, "website")).toBeNull();
       expect(rubyMethodToTs(name, undefined, enrolled)).toEqual(rubyMethodToTsIgnoringSkip(name));
     }
     expect(rubyMethodToTs("clone", undefined, enrolled)).toBeNull();
@@ -289,10 +289,10 @@ describe("PROTOCOL_DEFINITION_NAMES", () => {
 
 describe("rubyCallToTs", () => {
   it("maps a call to a protocol name in an enrolled package only", () => {
-    expect(PROTOCOL_CALL_ENROLLED_PACKAGES.has("actioncable")).toBe(false);
+    expect(PROTOCOL_CALL_ENROLLED_PACKAGES.has("website")).toBe(false);
     for (const name of PROTOCOL_DEFINITION_NAMES) {
       expect(rubyCallToTs(name, undefined)).toBeNull();
-      expect(rubyCallToTs(name, "actioncable")).toBeNull();
+      expect(rubyCallToTs(name, "website")).toBeNull();
       expect(rubyCallToTs(name, "arel")).toEqual(rubyMethodToTsIgnoringSkip(name));
     }
     expect(rubyCallToTs("clone", "arel")).toBeNull();
