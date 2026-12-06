@@ -269,7 +269,6 @@ Concern.included.call(Helpers, null, function (this: HelpersClass) {
         return rbClassSuperclass(this)!._helpers;
       }
     },
-    set: Object.getOwnPropertyDescriptor(ClassMethods, "_helpers")!.set,
   });
 
   this._helpers = this.defineHelpersModule(this);
