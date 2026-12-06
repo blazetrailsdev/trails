@@ -6,18 +6,22 @@ import { Mysql2Adapter } from "../../lib/connection-adapters/mysql2-adapter.js";
 import { ConnectionHandler } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { join } from "path";
 import { tmpdir } from "os";
+import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { fixtures } from "../support/use-fixtures.js";
 
-let originalHandler: ConnectionHandler;
+let originalHandler: ConnectionHandler | undefined;
 
 function resetConnection() {
-  originalHandler = Base.connectionHandler;
+  originalHandler = IsolatedExecutionState.get<ConnectionHandler>(
+    "active_record_connection_handler",
+  );
   Base.connectionHandler = new ConnectionHandler();
 }
 
 async function restoreConnection() {
   await Base.connectionHandler.clearAllConnectionsBang();
-  Base.connectionHandler = originalHandler;
+  if (originalHandler) Base.connectionHandler = originalHandler;
+  else IsolatedExecutionState.delete("active_record_connection_handler");
 }
 
 describe("Base.establishConnection", () => {

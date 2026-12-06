@@ -13,8 +13,18 @@ const brokenPath = new URL("../../support/trails-broken-adapter.ts", import.meta
 describe("DatabaseConfigurations", () => {
   describe("HashConfigTrailsTest", () => {
     afterEach(() => {
-      for (const name of [...ConnectionAdapters.adapters.keys()]) {
-        if (name.startsWith("trails_")) ConnectionAdapters.adapters.delete(name);
+      for (const name of [
+        "trails_broken_adapter",
+        "trails_depless_adapter",
+        "trails_inspect_adapter",
+        "trails_memo_adapter",
+        "trails_mispathed_adapter",
+        "trails_nameless_adapter",
+        "trails_refixed_adapter",
+        "trails_unloaded_adapter",
+        "trails_unpackaged_adapter",
+      ]) {
+        ConnectionAdapters.adapters.delete(name);
       }
     });
 
