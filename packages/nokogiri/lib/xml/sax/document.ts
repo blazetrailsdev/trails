@@ -1,6 +1,6 @@
 import { SAX } from "../../namespaces.js";
 
-export class SaxDocument {
+export class Document {
   startDocument(): void {}
   endDocument(): void {}
   startElement(_name: string, _attrs: ReadonlyArray<[string, string]>): void {}
@@ -10,4 +10,4 @@ export class SaxDocument {
   error(_message: string): void {}
 }
 
-SAX.Document = SaxDocument;
+SAX.Document = Document;
