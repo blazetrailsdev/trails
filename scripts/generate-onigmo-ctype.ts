@@ -12,7 +12,7 @@
  * assigned after 15.0 is unprintable to MRI and is escaped.
  *
  * `generate-onigmo-ctype.test.ts` runs this script and asserts it still
- * produces the committed module, skipping where `vendor/ruby` is absent.
+ * produces the committed module.
  *
  * Run with `pnpm tsx scripts/generate-onigmo-ctype.ts > packages/ruby-compat/lib/onigmo-ctype.ts`.
  */
@@ -198,6 +198,7 @@ export async function generate(): Promise<string> {
     " * `onig_is_in_code_range` (`vendor/ruby/v3.3.11/regcomp.c:6120`): a binary search",
     " * of a ctype's [first, last] pairs.",
     " *",
+    " * @nativeForm none",
     " * @noRailsEquivalent PERMANENT",
     " */",
     "export function onigIsInCodeRange(data: readonly number[], code: number): boolean {",
