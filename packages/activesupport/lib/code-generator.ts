@@ -1,6 +1,6 @@
 import { NameError } from "./core-ext/name-error.js";
 import { block as rbBlock, eachValue, fetch } from "@blazetrails/ruby-compat/hash";
-import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbClearMethodCache, rbCModule } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
@@ -70,7 +70,7 @@ export class MethodSet {
         Object.defineProperty(target, as, instanceMethod);
       }
     };
-    if (typeof (owner as Partial<ModuleEvalOwner>).moduleEval === "function")
+    if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, owner))
       (owner as ModuleEvalOwner).moduleEval((mod) => defineMethods(mod));
     else if (!("prototype" in owner)) {
       for (const [as, instanceMethod] of instanceMethods) {
@@ -133,7 +133,7 @@ export class CodeGenerator {
     });
 
     if (this.sources.length !== 0) {
-      if (typeof (this.owner as Partial<ModuleEvalOwner>).moduleEval === "function") {
+      if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, this.owner)) {
         (this.owner as ModuleEvalOwner).moduleEval((mod) => {
           for (const source of this.sources) source(mod);
         });

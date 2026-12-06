@@ -1,3 +1,4 @@
+import { rbCModule } from "@blazetrails/ruby-compat/include";
 import type { ModuleEvalOwner } from "./code-generator.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
@@ -87,9 +88,9 @@ export namespace Delegation {
     methods: string[],
     options: DelegateOptions = {},
   ): string[] {
-    if (typeof (owner as Partial<ModuleEvalOwner>).moduleEval === "function") {
+    if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, owner)) {
       const located = { ...options, location: options.location ?? callerLocations(1, 1)[0] };
-      return (owner as unknown as ModuleEvalOwner).moduleEval((mod) =>
+      return (owner as Partial<ModuleEvalOwner>).moduleEval!((mod) =>
         generate(mod, methods, located),
       );
     }
@@ -143,10 +144,9 @@ export namespace Delegation {
     let receiverClass: unknown;
     if (as != null) {
       explicitReceiver = true;
-      receiverClass =
-        typeof (as as Partial<ModuleEvalOwner>).moduleEval === "function"
-          ? (as as ModuleEvalOwner).moduleEval((mod) => mod)
-          : (as as abstract new (...args: never[]) => object).prototype;
+      receiverClass = Object.prototype.isPrototypeOf.call(rbCModule.prototype, as)
+        ? (as as ModuleEvalOwner).moduleEval((mod) => mod)
+        : (as as abstract new (...args: never[]) => object).prototype;
     } else if (typeof to !== "string") {
       receiverClass = to;
     } else if (receiver === "self.class") {
@@ -474,7 +474,6 @@ export namespace Delegation {
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-
 defineConstants([
   [() => Delegation, null, "ActiveSupport::Delegation"],
   [() => DelegationError, null, "ActiveSupport::DelegationError"],
