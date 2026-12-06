@@ -16,7 +16,10 @@ import { Required } from "./required.js";
 import { Subject } from "./subject.js";
 
 type Options = Record<string, unknown>;
-type VerifierBuilder = (options: Options) => { verifyBang(o: { context: never }): unknown };
+type Context = { payload: unknown; header: unknown };
+type VerifierBuilder = (options: Options) => {
+  verifyBang(o: { context: Context }): unknown;
+};
 
 const VERIFIERS: Readonly<Record<string, VerifierBuilder>> = Object.freeze({
   exp: (options: Options) =>
@@ -80,7 +83,9 @@ export const Verifier = {
         throw new ArgumentError(`${verifier} not a valid claim verifier`);
       }),
     );
-    verifierBuilder(options ?? {}).verifyBang({ context: context as never });
+    verifierBuilder(options ?? {}).verifyBang({
+      context: context as Context,
+    });
   },
 };
 

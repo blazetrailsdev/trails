@@ -1,5 +1,6 @@
 import { Claims as JWTClaimsSeat } from "../namespaces.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
 import { InvalidIatError } from "../error.js";
@@ -7,8 +8,8 @@ import { InvalidIatError } from "../error.js";
 export class IssuedAt {
   private _leeway: number;
 
-  constructor({ leeway = 0 }: { leeway?: number | null } = {}) {
-    this._leeway = leeway ?? 0;
+  constructor({ leeway = 0 }: { leeway?: number | false | null } = {}) {
+    this._leeway = rtest(leeway) ? leeway : 0;
   }
 
   verifyBang({ context }: { context: { payload: unknown }; [arg: string]: unknown }): void {

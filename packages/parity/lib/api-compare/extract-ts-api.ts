@@ -4974,25 +4974,19 @@ export function structConstants(sourceFile: ts.SourceFile, file: string): ClassI
     for (const decl of stmt.declarationList.declarations) {
       if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
       const call = unwrapAssertions(decl.initializer);
-      const members =
-        ts.isCallExpression(call) &&
-        call.arguments.length > 0 &&
-        ts.isObjectLiteralExpression(call.arguments[call.arguments.length - 1])
-          ? call.arguments.slice(0, -1)
-          : ts.isCallExpression(call)
-            ? call.arguments
-            : [];
       if (
         !ts.isCallExpression(call) ||
         !ts.isPropertyAccessExpression(call.expression) ||
         !ts.isIdentifier(call.expression.expression) ||
         call.expression.expression.text !== "Struct" ||
-        call.expression.name.text !== "new" ||
-        members.length === 0 ||
-        !members.every(ts.isStringLiteralLike)
+        call.expression.name.text !== "new"
       ) {
         continue;
       }
+      const last = call.arguments[call.arguments.length - 1];
+      const members =
+        last && ts.isObjectLiteralExpression(last) ? call.arguments.slice(0, -1) : call.arguments;
+      if (members.length === 0 || !members.every(ts.isStringLiteralLike)) continue;
       const line = sourceFile.getLineAndCharacterOfPosition(decl.getStart()).line + 1;
       const names = members.map((a) => (a as ts.StringLiteralLike).text);
       out.push({

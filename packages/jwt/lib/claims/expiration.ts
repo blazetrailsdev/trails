@@ -1,5 +1,6 @@
 import { Claims as JWTClaimsSeat } from "../namespaces.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { isFinite, toI } from "@blazetrails/ruby-compat/numeric";
 import { ExpiredSignature, InvalidPayload } from "../error.js";
@@ -7,8 +8,8 @@ import { ExpiredSignature, InvalidPayload } from "../error.js";
 export class Expiration {
   private _leeway: number;
 
-  constructor({ leeway }: { leeway: number | null | undefined }) {
-    this._leeway = leeway ?? 0;
+  constructor({ leeway }: { leeway: number | false | null | undefined }) {
+    this._leeway = rtest(leeway) ? leeway : 0;
   }
 
   verifyBang({ context }: { context: { payload: unknown }; [arg: string]: unknown }): void {
