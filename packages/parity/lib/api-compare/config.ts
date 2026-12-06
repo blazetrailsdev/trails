@@ -166,8 +166,8 @@ export function apiComparePackageRoots(): PackageRoots[] {
     return {
       dir,
       srcDir: packageSrcDir(pkg),
-      distDir: path.join(ROOT_DIR, "packages", dir, "dist"),
-      configPath: path.join(ROOT_DIR, "packages", dir, "tsconfig.json"),
+      distDir: path.join(packageDirPath(dir), "dist"),
+      configPath: path.join(packageDirPath(dir), "tsconfig.json"),
     };
   });
 }
