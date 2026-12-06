@@ -38,6 +38,7 @@
     "@blazetrails/actiontext": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activestorage": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/html-sanitizer": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
@@ -48,7 +49,6 @@
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
-    "@blazetrails/activestorage": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*"
   },

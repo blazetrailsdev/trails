@@ -13,7 +13,7 @@ interface RemoteVideoAttributes {
 
 export class RemoteVideo {
   static fromNode(node: Node): RemoteVideo | null {
-    if (node.get("url") && RemoteVideo.isContentTypeIsVideo(node.get("content-type"))) {
+    if (node.get("url") != null && RemoteVideo.isContentTypeIsVideo(node.get("content-type"))) {
       return new this(RemoteVideo.attributesFromNode(node));
     }
     return null;
@@ -50,7 +50,7 @@ export class RemoteVideo {
   }
 
   attachablePlainTextRepresentation(caption: string | null): string {
-    return `[${caption || this.filename || "Video"}]`;
+    return `[${caption ?? this.filename ?? "Video"}]`;
   }
 
   toPartialPath(): string {

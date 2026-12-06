@@ -1590,6 +1590,9 @@ importers:
       '@blazetrails/activemodel':
         specifier: workspace:*
         version: link:../activemodel
+      '@blazetrails/activestorage':
+        specifier: workspace:*
+        version: link:../activestorage
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -1612,9 +1615,6 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
-      '@blazetrails/activestorage':
-        specifier: workspace:*
-        version: link:../activestorage
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
