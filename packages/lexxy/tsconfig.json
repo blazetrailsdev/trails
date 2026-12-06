@@ -12,6 +12,7 @@
     { "path": "../activemodel" },
     { "path": "../actionview" },
     { "path": "../actiontext" },
+    { "path": "../activestorage" },
     { "path": "../html-sanitizer" },
     { "path": "../nokogiri" },
     { "path": "../trailties" }
