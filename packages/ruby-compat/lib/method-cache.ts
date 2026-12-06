@@ -282,6 +282,11 @@ export function _reopenableIncluders(mod: object): object[] {
  * `include()` copied the module's `mid` onto the class's prototype, that copy
  * is what `super` reaches, and `mid` becomes the class's own.
  *
+ * An includer's own accessor keeps its own half and takes the module's other
+ * half, as Ruby keeps `title` and `title=` as separate method entries
+ * (`rb_add_method`, vendor/ruby/v3.3.11/vm_method.c:1224). A non-configurable
+ * own property cannot be redefined, and is kept whole.
+ *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -397,8 +402,16 @@ export function rbModDefineMethod(
         (!writeThroughCopies.has(ownHalf as object) || includedNearer(proto, { [half]: ownHalf }))
       );
     };
+    const fillsAbsentHalf =
+      own?.configurable === true &&
+      !("value" in own) &&
+      !("value" in descriptor) &&
+      (["get", "set"] as const).some(
+        (half) => !present(half) && typeof descriptor[half] === "function",
+      );
     if (
       own &&
+      !fillsAbsentHalf &&
       ("value" in own ||
       "value" in descriptor ||
       (["get", "set"] as const).some(
@@ -427,7 +440,9 @@ export function rbModDefineMethod(
       Object.defineProperties(proto, below);
       continue;
     }
-    const seats: PropertyDescriptorMap = { [mid]: { ...descriptor, enumerable: false } };
+    const seats: PropertyDescriptorMap = {
+      [mid]: { ...descriptor, enumerable: fillsAbsentHalf && own.enumerable === true },
+    };
     const kept = new Set<"get" | "set">();
     for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
       if (!keeps(half)) continue;
@@ -480,7 +495,7 @@ export function rbModDefineMethod(
 
 /**
  * The halves {@link isAbsentHalf} answers for: a method entry absent from a
- * table (`rb_add_method`, vendor/ruby/v3.3.11/vm_method.c:1146).
+ * table (`rb_add_method`, vendor/ruby/v3.3.11/vm_method.c:1224).
  *
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -490,7 +505,7 @@ export const ABSENT_HALVES = new WeakSet<object>();
 /**
  * Whether `half` is the getter or setter `defineAccessorHalf` seats for
  * a method the table does not define. Ruby keeps `x` and `x=` as two method
- * entries (`rb_add_method`, `vendor/ruby/v3.3.11/vm_method.c:1146`), so a table
+ * entries (`rb_add_method`, `vendor/ruby/v3.3.11/vm_method.c:1224`), so a table
  * with only one of them leaves the other to the next table in the ancestry;
  * every method lookup reads such a half as no entry and keeps walking.
  *

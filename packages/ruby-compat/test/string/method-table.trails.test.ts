@@ -953,6 +953,18 @@ describe("STRING_METHOD_TABLE", () => {
       ["é", "unicodeNormalize", [], { res: { s: "é" }, recv: { s: "é" } }],
       ["é", "unicodeNormalize", [":nfd"], { res: { s: "é" }, recv: { s: "é" } }],
       [
+        "\u1FB4\u1AD7",
+        "unicodeNormalize",
+        [":nfd"],
+        { res: { s: "\u03B1\u0301\u0345\u1AD7" }, recv: { s: "\u1FB4\u1AD7" } },
+      ],
+      [
+        "a",
+        "unicodeNormalize",
+        [null],
+        { err: "ArgumentError", msg: "Invalid normalization form ." },
+      ],
+      [
         "a",
         "unicodeNormalize",
         [":nfq"],
@@ -963,7 +975,15 @@ describe("STRING_METHOD_TABLE", () => {
   });
 
   it("String#unicode_normalized? answers as MRI does", () => {
-    const rows: Row[] = [["é", "isUnicodeNormalized", [], { res: false, recv: { s: "é" } }]];
+    const rows: Row[] = [
+      ["é", "isUnicodeNormalized", [], { res: false, recv: { s: "é" } }],
+      [
+        "\u03B1\u0301\u0345\u1AD7",
+        "isUnicodeNormalized",
+        [":nfd"],
+        { res: true, recv: { s: "\u03B1\u0301\u0345\u1AD7" } },
+      ],
+    ];
     for (const [recv, method, args, want] of rows) expect(send(recv, method, args)).toEqual(want);
   });
 

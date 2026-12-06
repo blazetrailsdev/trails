@@ -1303,7 +1303,7 @@ function absentHalf(id: string, write: boolean): (this: object, value?: unknown)
 /**
  * Seats one half of the accessor `name` on `target`, the JS spelling of adding
  * the method entry `name` or `name=` to a method table (`rb_add_method`,
- * `vendor/ruby/v3.3.11/vm_method.c:1146`). A JS accessor is one descriptor, so
+ * `vendor/ruby/v3.3.11/vm_method.c:1224`). A JS accessor is one descriptor, so
  * the half not given keeps `target`'s own, and where `target` has none it
  * defers to the next table up the prototype chain, as Ruby's method search
  * does for an entry the table lacks. `enumerable` is set on a plain-object

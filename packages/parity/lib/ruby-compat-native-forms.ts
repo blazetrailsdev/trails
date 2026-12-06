@@ -13,7 +13,6 @@ export const description =
   "write eslint/ruby-compat-native-required.json from the @nativeForm tags";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
-const INDEX = `${ROOT}packages/ruby-compat/lib/index.ts`;
 const REQUIRED = `${ROOT}eslint/ruby-compat-native-required.json`;
 const CANDIDATES = `${ROOT}eslint/ruby-compat-native-candidates.json`;
 const LIB = `${ROOT}packages/ruby-compat/lib/`;
@@ -63,9 +62,10 @@ function tagText(decl: ts.Declaration): string | undefined {
  * `@nativeForm` tag, or the `lib/`-relative file of its declaration where it
  * has none.
  */
-export function exportedForms(): Map<string, NativeForm | string | typeof ORPHANED> {
+export function exportedForms(lib = LIB): Map<string, NativeForm | string | typeof ORPHANED> {
+  const INDEX = `${lib}index.ts`;
   const program = ts.createProgram(
-    [INDEX, ...ts.sys.readDirectory(LIB, [".ts"]).filter((f) => !f.endsWith(".test.ts"))],
+    [INDEX, ...ts.sys.readDirectory(lib, [".ts"]).filter((f) => !f.endsWith(".test.ts"))],
     { allowJs: false, noEmit: true },
   );
   const checker = program.getTypeChecker();
@@ -84,27 +84,39 @@ export function exportedForms(): Map<string, NativeForm | string | typeof ORPHAN
     forms.set(
       sym.name,
       text === undefined
-        ? decls[0].getSourceFile().fileName.slice(LIB.length)
+        ? decls[0].getSourceFile().fileName.slice(lib.length)
         : parseNativeForm(sym.name, text),
     );
   }
   for (const file of program.getSourceFiles()) {
-    if (!file.fileName.startsWith(LIB)) continue;
-    for (const stmt of file.statements) {
-      const decls = ts.isFunctionDeclaration(stmt)
-        ? [stmt]
-        : ts.isVariableStatement(stmt)
-          ? stmt.declarationList.declarations
-          : [];
-      for (const d of decls) {
+    if (!file.fileName.startsWith(lib)) continue;
+    const visit = (node: ts.Node): void => {
+      if (TAGGABLE.some((is) => is(node))) {
+        const d = node as ts.NamedDeclaration;
         const text = tagText(d);
-        if (text === undefined || text.trim() === "none" || reached.has(d)) continue;
-        forms.set(`${d.name?.getText() ?? "?"} (${file.fileName.slice(LIB.length)})`, ORPHANED);
+        if (text !== undefined && text.trim() !== "none" && !reached.has(d)) {
+          forms.set(`${d.name?.getText() ?? "?"} (${file.fileName.slice(lib.length)})`, ORPHANED);
+        }
       }
-    }
+      ts.forEachChild(node, visit);
+    };
+    ts.forEachChild(file, visit);
   }
   return forms;
 }
+
+const TAGGABLE: ((node: ts.Node) => boolean)[] = [
+  ts.isFunctionDeclaration,
+  ts.isVariableDeclaration,
+  ts.isMethodDeclaration,
+  ts.isPropertyDeclaration,
+  ts.isGetAccessorDeclaration,
+  ts.isSetAccessorDeclaration,
+  ts.isPropertyAssignment,
+  ts.isShorthandPropertyAssignment,
+  ts.isMethodSignature,
+  ts.isPropertySignature,
+];
 
 function render(rows: [string, NativeRow][]): string {
   const sorted = rows.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -114,7 +126,7 @@ function render(rows: [string, NativeRow][]): string {
 /**
  * The two files' contents as the tags write them, and the untagged exports.
  */
-export function nativeFormFiles(): {
+export function nativeFormFiles(lib = LIB): {
   required: string;
   candidates: string;
   untagged: string[];
@@ -124,7 +136,7 @@ export function nativeFormFiles(): {
   const candidates: [string, NativeRow][] = [];
   const untagged: string[] = [];
   const orphaned: string[] = [];
-  for (const [name, form] of exportedForms()) {
+  for (const [name, form] of exportedForms(lib)) {
     if (form === ORPHANED) orphaned.push(name);
     else if (typeof form === "string") {
       untagged.push(`${name} (${form})`);

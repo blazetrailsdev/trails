@@ -106,12 +106,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1044531,
-      "reason": "URI::FTP, File, MailTo, WS, WSS, LDAP and LDAPS scheme classes (lib/uri/*.rb, trails#11170), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1092804,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 5165372,
-      "reason": "@nativeForm JSDoc tag on every ruby-compat export, emitted into the .d.ts files (trails#11166), over the Unicode 15.0 grapheme ranges, ArithmeticSequence and BigDecimal arithmetic (trails#11164), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 5411207,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 660
@@ -119,12 +119,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4482019,
-      "reason": "libxml2-wasm 0.7.2 (diagnostic levels, trails#11006) embeds its wasm as a binary string that esbuild escapes: its share is 1345947 and the bundle 4482019, while gzip fell to 1286998"
+      "value": 4707236,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "gzip": {
-      "value": 1319157,
-      "reason": "main measured 1317153 here at 7e7df88e08; OpenSSL::PKey::RSA (jwt-rsa-ps-port) adds 2004"
+      "value": 1341212,
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     }
   }
 }
