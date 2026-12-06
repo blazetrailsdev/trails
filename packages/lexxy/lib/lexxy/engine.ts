@@ -12,7 +12,7 @@ import {
   rbClearMethodCache,
   rbObjSingletonClass,
 } from "@blazetrails/ruby-compat";
-import { rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { BlobWithPreviewUrl } from "../active-storage/blob-with-preview-url.js";
@@ -27,17 +27,6 @@ import { TagHelper } from "./rich-text-area-tag.js";
 declare module "@blazetrails/trailties/trailtie/configuration" {
   interface Configuration {
     lexxy: OrderedOptions & { overrideActionTextDefaults?: boolean };
-  }
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _prependReopenable(target: { prototype: object }, mod: { prototype: object }): void {
-  const methods = mod.prototype as Record<string, (...args: never[]) => unknown>;
-  for (const name of Object.getOwnPropertyNames(methods)) {
-    if (name !== "constructor") rbModDefineMethod(target, name, methods[name]);
   }
 }
 
@@ -68,7 +57,7 @@ export class Engine extends TrailsEngine {
       this.initializer("lexxy.initialize", (app: Application) => {
         app.config.toPrepare(() => {
           prepend(ActionText.TagHelper!, TagHelper);
-          _prependReopenable(ActionViewFormHelper, FormHelper);
+          prepend(ActionViewFormHelper, FormHelper);
           prepend(ActionViewFormBuilder, FormBuilder);
           prepend(
             (Tags as unknown as { ActionText: { prototype: object } }).ActionText,
