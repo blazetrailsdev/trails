@@ -225,7 +225,10 @@ export class Thread<R = unknown> {
     this.status = "run";
     _locations.set(this, _creationFrame(new.target));
     try {
-      this.#value = currentSlot().run(this, () => block(...args));
+      const slot = currentSlot();
+      const start = () => slot.run(this, () => block(...args));
+      const adapter = getAsyncContext();
+      this.#value = adapter.fork ? adapter.fork(start) : start();
     } catch (error) {
       this.#error = { raised: error };
       this.status = "dead";
