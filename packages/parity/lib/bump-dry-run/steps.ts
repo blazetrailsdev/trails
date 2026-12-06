@@ -154,6 +154,11 @@ export const NOT_EXERCISED: {
     reason: "reads the vendored Ruby tree, not the Rails ref",
   },
   {
+    name: "onigmo ctype generator freshness check",
+    covers: ["scripts/generate-onigmo-ctype.test.ts"],
+    reason: "reads the vendored Ruby tree, not the Rails ref",
+  },
+  {
     name: "Missing-call reasons gate",
     covers: ["packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts"],
     reason: "TS-side only",
