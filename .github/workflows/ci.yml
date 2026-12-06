@@ -1132,6 +1132,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick
@@ -1444,6 +1445,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/useragent
           packages/image-processing
           packages/listen
           packages/mini-magick

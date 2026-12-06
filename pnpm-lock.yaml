@@ -2463,6 +2463,16 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
 
+  packages/useragent:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/vite-assets:
     dependencies:
       '@blazetrails/activesupport':
@@ -2906,6 +2916,9 @@ importers:
       '@blazetrails/tzinfo':
         specifier: workspace:*
         version: link:../../packages/tzinfo
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../../packages/useragent
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets

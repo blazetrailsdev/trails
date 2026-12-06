@@ -46,6 +46,7 @@
   "trailties",
   "tse-compiler",
   "turbo",
+  "useragent",
   "vite-assets",
   "vite-trails",
   "vitest-matchers"

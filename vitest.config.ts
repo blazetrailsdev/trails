@@ -482,6 +482,7 @@ const alias = {
   "@blazetrails/builder": path.resolve(__dirname, "packages/builder/lib/builder.ts"),
   "@blazetrails/jbuilder/": path.resolve(__dirname, "packages/jbuilder/lib") + "/",
   "@blazetrails/lexxy/": path.resolve(__dirname, "packages/lexxy/lib") + "/",
+  "@blazetrails/useragent/": path.resolve(__dirname, "packages/useragent/lib") + "/",
   "@blazetrails/jwt/": path.resolve(__dirname, "packages/jwt/lib") + "/",
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
@@ -605,6 +606,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jbuilder$/,
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/useragent$/,
+    replacement: path.resolve(__dirname, "packages/useragent/lib/user-agent.ts"),
   },
   {
     find: /^@blazetrails\/lexxy$/,

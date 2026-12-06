@@ -1344,6 +1344,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "useragent",
+    origin: {
+      type: "git",
+      url: "https://github.com/gshutler/useragent.git",
+      ref: "v0.16.11",
+    },
+    packages: [
+      {
+        name: "useragent",
+        libPath: "lib/user_agent",
+        libEntryFile: "lib/user_agent.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "vite_ruby",
     origin: {
       type: "git",
