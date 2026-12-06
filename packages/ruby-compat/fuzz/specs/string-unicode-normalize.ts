@@ -7,7 +7,7 @@ export default defineSpec({
   ts: (s: string, form: string) => rbStrSend(s, "unicodeNormalize", `:${form}`),
   rb: "->(s, form) { s = s.dup; [s.unicode_normalize(form.to_sym), s] }",
   args: [
-    gen.string(),
+    gen.oneOf(gen.string(), gen.string({ charset: "any" })),
     gen.constant(...["nfc", "nfd", "nfkc", "nfkd"].map((v) => ({ t: "str" as const, v }))),
   ],
 });
