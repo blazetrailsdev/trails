@@ -637,6 +637,114 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     expect(() => constGet(TopLevel, "Tasks")).toThrow(NameError);
   });
 
+  it("config.autoload_lib adds lib to the expected paths (nil ignore)", async () => {
+    await mkdir(join(appPath, "lib", "tasks"), { recursive: true });
+    await writeFile(join(appPath, "lib", "x.ts"), "export const X = true;\n");
+    await writeFile(join(appPath, "lib", "tasks", "x.ts"), "export const X = true;\n");
+
+    const application = await app("development");
+    application.config.autoloadLib({ ignore: null });
+    await application.initializeBang();
+    onTestFinished(() => application.autoloaders.main.unload());
+
+    const config = Trails.application!.config;
+    expect(config.autoloadPaths).toContain(`${appPath}/lib`);
+    expect(config.eagerLoadPaths).toContain(`${appPath}/lib`);
+
+    expect(constGet(TopLevel, "X")).toBeTruthy();
+    expect(constGet(TopLevel, "Tasks::X")).toBeTruthy();
+  });
+
+  it("config.autoload_lib_once adds lib to the expected paths (array ignore)", async () => {
+    await mkdir(join(appPath, "lib", "tasks"), { recursive: true });
+    await writeFile(join(appPath, "lib", "x.ts"), "export const X = true;\n");
+    await writeFile(join(appPath, "lib", "tasks", "x.ts"), "export const X = true;\n");
+    await mkdir(join(appPath, "lib", "generators"), { recursive: true });
+    await writeFile(join(appPath, "lib", "generators", "x.ts"), "export const X = true;\n");
+    const application = await app("development");
+    application.config.autoloadLibOnce({ ignore: ["tasks", "generators"] });
+    await application.initializeBang();
+    onTestFinished(() => {
+      for (const name of ["X", "Tasks", "Generators"]) {
+        if (Object.hasOwn(TopLevel, name)) rbModRemoveConst(TopLevel, name);
+      }
+    });
+
+    const config = Trails.application!.config;
+    expect(config.autoloadOncePaths).toContain(`${appPath}/lib`);
+    expect(config.eagerLoadPaths).toContain(`${appPath}/lib`);
+
+    expect(constGet(TopLevel, "X")).toBeTruthy();
+    expect(() => constGet(TopLevel, "Tasks")).toThrow(NameError);
+    expect(() => constGet(TopLevel, "Generators")).toThrow(NameError);
+  });
+
+  it("config.autoload_lib_once adds lib to the expected paths (empty array ignore)", async () => {
+    await mkdir(join(appPath, "lib", "tasks"), { recursive: true });
+    await writeFile(join(appPath, "lib", "x.ts"), "export const X = true;\n");
+    await writeFile(join(appPath, "lib", "tasks", "x.ts"), "export const X = true;\n");
+
+    const application = await app("development");
+    application.config.autoloadLibOnce({ ignore: [] });
+    await application.initializeBang();
+    onTestFinished(() => {
+      for (const name of ["X", "Tasks", "Generators"]) {
+        if (Object.hasOwn(TopLevel, name)) rbModRemoveConst(TopLevel, name);
+      }
+    });
+
+    const config = Trails.application!.config;
+    expect(config.autoloadOncePaths).toContain(`${appPath}/lib`);
+    expect(config.eagerLoadPaths).toContain(`${appPath}/lib`);
+
+    expect(constGet(TopLevel, "X")).toBeTruthy();
+    expect(constGet(TopLevel, "Tasks::X")).toBeTruthy();
+  });
+
+  it("config.autoload_lib_once adds lib to the expected paths (scalar ignore)", async () => {
+    await mkdir(join(appPath, "lib", "tasks"), { recursive: true });
+    await writeFile(join(appPath, "lib", "x.ts"), "export const X = true;\n");
+    await writeFile(join(appPath, "lib", "tasks", "x.ts"), "export const X = true;\n");
+
+    const application = await app("development");
+    application.config.autoloadLibOnce({ ignore: "tasks" });
+    await application.initializeBang();
+    onTestFinished(() => {
+      for (const name of ["X", "Tasks", "Generators"]) {
+        if (Object.hasOwn(TopLevel, name)) rbModRemoveConst(TopLevel, name);
+      }
+    });
+
+    const config = Trails.application!.config;
+    expect(config.autoloadOncePaths).toContain(`${appPath}/lib`);
+    expect(config.eagerLoadPaths).toContain(`${appPath}/lib`);
+
+    expect(constGet(TopLevel, "X")).toBeTruthy();
+    expect(() => constGet(TopLevel, "Tasks")).toThrow(NameError);
+  });
+
+  it("config.autoload_lib_once adds lib to the expected paths (nil ignore)", async () => {
+    await mkdir(join(appPath, "lib", "tasks"), { recursive: true });
+    await writeFile(join(appPath, "lib", "x.ts"), "export const X = true;\n");
+    await writeFile(join(appPath, "lib", "tasks", "x.ts"), "export const X = true;\n");
+
+    const application = await app("development");
+    application.config.autoloadLibOnce({ ignore: null });
+    await application.initializeBang();
+    onTestFinished(() => {
+      for (const name of ["X", "Tasks", "Generators"]) {
+        if (Object.hasOwn(TopLevel, name)) rbModRemoveConst(TopLevel, name);
+      }
+    });
+
+    const config = Trails.application!.config;
+    expect(config.autoloadOncePaths).toContain(`${appPath}/lib`);
+    expect(config.eagerLoadPaths).toContain(`${appPath}/lib`);
+
+    expect(constGet(TopLevel, "X")).toBeTruthy();
+    expect(constGet(TopLevel, "Tasks::X")).toBeTruthy();
+  });
+
   it("Trails.env falls back to development if TRAILS_ENV is blank and RACK_ENV is nil", async () => {
     await envHelpers.withTrailsEnv("", () => {
       expect(Trails.env.toString()).toBe("development");
@@ -3773,6 +3881,53 @@ ${POSTS_ROUTES}
     await app("production");
 
     expect(ActionController.Base._wrapperOptions.format).toEqual([":json"]);
+  });
+
+  it("In development mode, config.active_record.query_log_tags_enabled is true by default", async () => {
+    await restoreDefaultConfig();
+
+    await app("development");
+
+    expect(Trails.application!.config.activeRecord.queryLogTagsEnabled).toBeTruthy();
+  });
+
+  for (const env of ["development", "production"]) {
+    it(`active job adapter is async in ${env}`, async () => {
+      await app(env);
+      expect(Trails.application!.config.activeJob.queueAdapter).toBe("async");
+      const adapter = ActiveJob.Base.queueAdapter;
+      expect(adapter).toBeInstanceOf(ActiveJob.QueueAdapters.AsyncAdapter);
+    });
+
+    it(`active job adapter can be overridden in ${env} via application.rb`, async () => {
+      await t.addToConfig(`this.config.activeJob.queueAdapter = "inline";`);
+      await app(env);
+      expect(Trails.application!.config.activeJob.queueAdapter).toBe("inline");
+      const adapter = ActiveJob.Base.queueAdapter;
+      expect(adapter).toBeInstanceOf(ActiveJob.QueueAdapters.InlineAdapter);
+    });
+
+    it(`active job adapter can be overridden in ${env} via environment config`, async () => {
+      await t.appFile(
+        `config/environments/${env}.ts`,
+        `import { Trails } from "@blazetrails/trailties";
+Trails.application!.configure(function () {
+  this.config.activeJob.queueAdapter = "inline";
+});
+`,
+      );
+      await app(env);
+      expect(Trails.application!.config.activeJob.queueAdapter).toBe("inline");
+      const adapter = ActiveJob.Base.queueAdapter;
+      expect(adapter).toBeInstanceOf(ActiveJob.QueueAdapters.InlineAdapter);
+    });
+  }
+
+  it("active job adapter is `:test` in test environment", async () => {
+    await app("test");
+    expect(Trails.application!.config.activeJob.queueAdapter).toBe("test");
+    const adapter = ActiveJob.Base.queueAdapter;
+    expect(adapter).toBeInstanceOf(ActiveJob.QueueAdapters.TestAdapter);
   });
 
   it("ParamsWrapper can be changed from the default in the initializer that was created prior to Rails 7", async () => {

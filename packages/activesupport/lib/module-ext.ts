@@ -1,5 +1,6 @@
+import { rbCModule } from "@blazetrails/ruby-compat/include";
+import type { ModuleEvalOwner } from "./code-generator.js";
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { Module } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { defineAccessorHalf, rbModName } from "@blazetrails/ruby-compat/object";
 import { DescendantsTracker, type AnyClass } from "./descendants-tracker.js";
@@ -89,8 +90,8 @@ export function mattrReader(
     if (instanceReader && instanceAccessor) {
       const definition = (methodTable: object) =>
         defineAccessorHalf(methodTable, sym, { get: () => target[sym] });
-      if (this instanceof Module) {
-        this.moduleEval(definition);
+      if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, this)) {
+        (this as ModuleEvalOwner).moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }
@@ -131,8 +132,8 @@ export function mattrWriter(
             target[sym] = val;
           },
         });
-      if (this instanceof Module) {
-        this.moduleEval(definition);
+      if (Object.prototype.isPrototypeOf.call(rbCModule.prototype, this)) {
+        (this as ModuleEvalOwner).moduleEval(definition);
       } else if (target.prototype) {
         definition(target.prototype);
       }
