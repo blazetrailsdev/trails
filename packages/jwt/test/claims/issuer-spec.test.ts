@@ -8,7 +8,7 @@ describe("JWT::Claims::Issuer", () => {
 
   describe("when expected issuer is a string that matches the payload", () => {
     it("passes validation", () => {
-      expect(() => verifyBang("ruby-jwt-gem")).not.toThrow();
+      verifyBang("ruby-jwt-gem");
     });
   });
 
@@ -32,7 +32,7 @@ describe("JWT::Claims::Issuer", () => {
 
   describe("when expected issuer is an array that matches the payload", () => {
     it("passes validation", () => {
-      expect(() => verifyBang(["first", "ruby-jwt-gem", "third"])).not.toThrow();
+      verifyBang(["first", "ruby-jwt-gem", "third"]);
     });
   });
 
@@ -56,7 +56,7 @@ describe("JWT::Claims::Issuer", () => {
 
   describe("when issuer is given as a RegExp", () => {
     it("passes validation", () => {
-      expect(() => verifyBang(/^(first|ruby-jwt-gem|third)$/)).not.toThrow();
+      verifyBang(/^(first|ruby-jwt-gem|third)$/);
     });
   });
 
@@ -80,7 +80,7 @@ describe("JWT::Claims::Issuer", () => {
 
   describe("when issuer is given as a Proc", () => {
     it("passes validation", () => {
-      expect(() => verifyBang((iss: string) => iss.startsWith("ruby"))).not.toThrow();
+      verifyBang((iss: string) => iss.startsWith("ruby"));
     });
   });
 
@@ -106,7 +106,7 @@ describe("JWT::Claims::Issuer", () => {
     }
 
     it("passes validation", () => {
-      expect(() => verifyBang(issuerStartWithRuby)).not.toThrow();
+      verifyBang(issuerStartWithRuby);
     });
   });
 });

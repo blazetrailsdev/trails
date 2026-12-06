@@ -17,7 +17,7 @@ describe("JWT::Claims::Expiration", () => {
 
   describe("when token is expired but some leeway is defined", () => {
     it("passes validation", () => {
-      expect(() => verifyBang({ exp: now() - 5 }, 10)).not.toThrow();
+      verifyBang({ exp: now() - 5 }, 10);
     });
   });
 
@@ -29,7 +29,7 @@ describe("JWT::Claims::Expiration", () => {
 
   describe("when token is not a Hash", () => {
     it("passes validation", () => {
-      expect(() => verifyBang("beautyexperts_nbf_iat")).not.toThrow();
+      verifyBang("beautyexperts_nbf_iat");
     });
   });
 

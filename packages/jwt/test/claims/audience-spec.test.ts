@@ -23,31 +23,31 @@ describe("JWT::Claims::Audience", () => {
 
     describe("when single audience is required", () => {
       it("passes validation", () => {
-        expect(() => verifyBang(scalarAud, { aud: scalarAud })).not.toThrow();
+        verifyBang(scalarAud, { aud: scalarAud });
       });
     });
 
     describe("when any value in payload matches a single expected", () => {
       it("passes validation", () => {
-        expect(() => verifyBang(arrayAud[0], { aud: arrayAud })).not.toThrow();
+        verifyBang(arrayAud[0], { aud: arrayAud });
       });
     });
 
     describe("when an array with any value matching the one in the options", () => {
       it("passes validation", () => {
-        expect(() => verifyBang(arrayAud[0], { aud: arrayAud })).not.toThrow();
+        verifyBang(arrayAud[0], { aud: arrayAud });
       });
     });
 
     describe("when an array with any value matching all in the options", () => {
       it("passes validation", () => {
-        expect(() => verifyBang(arrayAud, { aud: arrayAud })).not.toThrow();
+        verifyBang(arrayAud, { aud: arrayAud });
       });
     });
 
     describe("when a singular audience payload matching any value in the options array", () => {
       it("passes validation", () => {
-        expect(() => verifyBang(arrayAud, { aud: scalarAud })).not.toThrow();
+        verifyBang(arrayAud, { aud: scalarAud });
       });
     });
   });

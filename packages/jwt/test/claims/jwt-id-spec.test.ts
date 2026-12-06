@@ -9,7 +9,7 @@ describe("JWT::Claims::JwtId", () => {
 
   describe("when payload contains a jti", () => {
     it("passes validation", () => {
-      expect(() => verifyBang()).not.toThrow();
+      verifyBang();
     });
   });
 
@@ -41,13 +41,13 @@ describe("JWT::Claims::JwtId", () => {
 
   describe("when jti validator is a proc returning true", () => {
     it("passes validation", () => {
-      expect(() => verifyBang({ jti }, (_jti: unknown) => true)).not.toThrow();
+      verifyBang({ jti }, (_jti: unknown) => true);
     });
   });
 
   describe("when jti validator has 2 args", () => {
     it("passes validation", () => {
-      expect(() => verifyBang({ jti }, (_jti: unknown, _pl: unknown) => true)).not.toThrow();
+      verifyBang({ jti }, (_jti: unknown, _pl: unknown) => true);
     });
 
     it("the second arg is the payload", () => {

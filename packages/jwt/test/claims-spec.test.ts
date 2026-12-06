@@ -27,7 +27,7 @@ describe("JWT::Claims", () => {
         expect(() => Claims.verifyPayloadBang(payload, { iat: {} })).toThrow(
           new InvalidIatError("Invalid iat"),
         );
-        expect(() => Claims.verifyPayloadBang(payload, { iat: { leeway: 1000 } })).not.toThrow();
+        Claims.verifyPayloadBang(payload, { iat: { leeway: 1000 } });
       });
     });
 
@@ -35,11 +35,11 @@ describe("JWT::Claims", () => {
       const payload = () => ({ exp: now() - 10, pay: "load" });
 
       it("verifies the exp", () => {
-        expect(() => Claims.verifyPayloadBang(payload(), { required: ["exp"] })).not.toThrow();
+        Claims.verifyPayloadBang(payload(), { required: ["exp"] });
         expect(() => Claims.verifyPayloadBang(payload(), { exp: {} })).toThrow(
           new ExpiredSignature("Signature has expired"),
         );
-        expect(() => Claims.verifyPayloadBang(payload(), { exp: { leeway: 1000 } })).not.toThrow();
+        Claims.verifyPayloadBang(payload(), { exp: { leeway: 1000 } });
       });
 
       describe("when claims given as symbol", () => {
@@ -119,7 +119,7 @@ describe("JWT::Claims", () => {
 
       describe("when claim is valid", () => {
         it("returns empty array", () => {
-          expect(Claims.payloadErrors(payload(), { exp: { leeway: 1000 } })).toEqual([]);
+          expect(Claims.payloadErrors(payload(), { exp: { leeway: 1000 } })).toBeEmpty();
         });
       });
 

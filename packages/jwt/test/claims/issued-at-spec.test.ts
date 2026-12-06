@@ -16,13 +16,13 @@ describe("JWT::Claims::IssuedAt", () => {
 
   describe("when iat is now", () => {
     it("passes validation", () => {
-      expect(() => verifyBang({ iat: Date.now() / 1000 })).not.toThrow();
+      verifyBang({ iat: Date.now() / 1000 });
     });
   });
 
   describe("when iat is now as a integer", () => {
     it("passes validation", () => {
-      expect(() => verifyBang({ iat: Math.floor(Date.now() / 1000) })).not.toThrow();
+      verifyBang({ iat: Math.floor(Date.now() / 1000) });
     });
   });
 
@@ -35,7 +35,7 @@ describe("JWT::Claims::IssuedAt", () => {
     describe("when a leeway covering the drift is given", () => {
       it("passes validation", () => {
         stubNow(1_609_459_200.5);
-        expect(() => verifyBang({ iat: 1_609_459_201 }, { leeway: 1 })).not.toThrow();
+        verifyBang({ iat: 1_609_459_201 }, { leeway: 1 });
       });
     });
 
@@ -52,7 +52,7 @@ describe("JWT::Claims::IssuedAt", () => {
       describe("when iat is exactly now", () => {
         it("passes validation", () => {
           stubNow(1_609_459_200);
-          expect(() => verifyBang({ iat: 1_609_459_200 })).not.toThrow();
+          verifyBang({ iat: 1_609_459_200 });
         });
       });
 
@@ -68,7 +68,7 @@ describe("JWT::Claims::IssuedAt", () => {
       describe("when iat is exactly at the end of the leeway window", () => {
         it("passes validation", () => {
           stubNow(1_609_459_200);
-          expect(() => verifyBang({ iat: 1_609_459_230 }, { leeway: 30 })).not.toThrow();
+          verifyBang({ iat: 1_609_459_230 }, { leeway: 30 });
         });
       });
 
@@ -101,7 +101,7 @@ describe("JWT::Claims::IssuedAt", () => {
 
   describe("when payload is a string containing iat", () => {
     it("passes validation", () => {
-      expect(() => verifyBang("beautyexperts_nbf_iat")).not.toThrow();
+      verifyBang("beautyexperts_nbf_iat");
     });
   });
 });

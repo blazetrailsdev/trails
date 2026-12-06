@@ -40,6 +40,12 @@ function aNumericDateClaim(claim: string, subject: (claims: unknown) => unknown)
       expect(() => subject({ [claim]: new Date() })).toThrow(InvalidPayload);
     });
   });
+
+  describe(`when ${claim} payload is a string`, () => {
+    it("raises error", () => {
+      expect(() => subject({ [claim]: "1" })).toThrow(InvalidPayload);
+    });
+  });
 }
 
 describe("JWT::Claims::Numeric", () => {

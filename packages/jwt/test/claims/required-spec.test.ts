@@ -24,9 +24,7 @@ describe("JWT::Claims::Required", () => {
 
   describe("when payload has the required claims", () => {
     it("passes validation", () => {
-      expect(() =>
-        verifyBang(["exp", "custom_claim"], { exp: "exp", custom_claim: true }),
-      ).not.toThrow();
+      verifyBang(["exp", "custom_claim"], { exp: "exp", custom_claim: true });
     });
   });
 });
