@@ -2,6 +2,7 @@ import { ArgumentError } from "./argument-error.js";
 import { Concurrent } from "./concurrent/map.js";
 import { constSet } from "./include.js";
 import { StandardError } from "./standard-error.js";
+import { getAsyncContext } from "./async-context-adapter.js";
 import { Thread } from "./thread.js";
 
 type FallbackPolicy = "abort" | "discard" | "caller_runs";
@@ -191,9 +192,12 @@ export class ThreadPoolExecutor {
 
   private _runWorker(first: () => unknown): void {
     new Thread(async () => {
+      const adapter = getAsyncContext();
+      const seat = adapter.snapshot?.();
       let task: (() => unknown) | undefined = first;
       while (task) {
-        await (async () => task())().catch(() => null);
+        const run = task;
+        await (adapter.turn ? adapter.turn(seat, run) : (async () => run())()).catch(() => null);
         this.completedTaskCount += 1;
         task = this._queue.shift() ?? (await this._nextTask());
       }

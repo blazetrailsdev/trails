@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { asyncContextAdapterConfig, getAsyncContext } from "../lib/async-context-adapter.js";
+import { Thread } from "../lib/thread.js";
+import { ThreadPoolExecutor } from "../lib/thread-pool-executor.js";
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -84,6 +86,76 @@ describe("fallback AsyncContextAdapter", () => {
         expect(ctx.getStore()).toBe("outer");
       });
       expect(ctx.getStore()).toBeUndefined();
+    });
+
+    it("a forked async flow does not leak its store into the caller", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      let forked!: Promise<unknown>;
+      await ctx.run("request", async () => {
+        forked = adapter.fork!(() => ctx.run("thread", () => tick(5)));
+        expect(ctx.getStore()).toBe("request");
+        await tick(10);
+        expect(ctx.getStore()).toBe("request");
+      });
+      await forked;
+      expect(ctx.getStore()).toBeUndefined();
+    });
+
+    it("runs turns one at a time, each with the stores it was requested with", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const idle = adapter.snapshot!();
+      const job = ctx.run("job", () => adapter.snapshot!());
+      const seen: Array<[string, string | undefined]> = [];
+      const flow = (name: string, seat: unknown) =>
+        adapter.turn!(seat, async () => {
+          seen.push([name, ctx.getStore()]);
+          await ctx.run(`${name}-inner`, () => tick(5));
+          seen.push([name, ctx.getStore()]);
+        });
+      await Promise.all([flow("request", idle), flow("job", job)]);
+      expect(seen).toEqual([
+        ["request", undefined],
+        ["request", undefined],
+        ["job", "job"],
+        ["job", "job"],
+      ]);
+      expect(ctx.getStore()).toBeUndefined();
+    });
+
+    it("Thread.new inside a scope leaves the caller's Thread.current seated", async () => {
+      const ctx = getAsyncContext().create<string>();
+      await ctx.run("request", async () => {
+        const thread = new Thread(() => tick(5));
+        expect(Thread.current()).toBe(Thread.main);
+        expect(ctx.getStore()).toBe("request");
+        await thread.join();
+      });
+    });
+
+    it("a pool task waits for the request's turn and runs on its own thread", async () => {
+      const adapter = getAsyncContext();
+      const pool = new ThreadPoolExecutor({ minThreads: 0, maxThreads: 1, maxQueue: 0 });
+      const order: string[] = [];
+      let taskThread: unknown;
+      let done!: () => void;
+      const finished = new Promise<void>((resolve) => (done = resolve));
+      await adapter.turn!(undefined, async () => {
+        pool.post(async () => {
+          order.push("task");
+          await tick();
+          taskThread = Thread.current();
+          done();
+        });
+        await tick(5);
+        order.push("request");
+        expect(Thread.current()).toBe(Thread.main);
+      });
+      await finished;
+      expect(order).toEqual(["request", "task"]);
+      expect(taskThread).not.toBe(Thread.main);
+      pool.shutdown();
     });
   });
 });
