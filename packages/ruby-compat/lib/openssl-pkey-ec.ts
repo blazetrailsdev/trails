@@ -19,6 +19,13 @@ export class PKeyError extends StandardError {}
  */
 export class ECError extends PKeyError {}
 
+/**
+ * `OpenSSL::PKey::EC::Point::Error` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1602`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class PointError extends StandardError {}
+
 interface Curve {
   name: string;
   p: bigint;
@@ -28,6 +35,7 @@ interface Curve {
   gx: bigint;
   gy: bigint;
   bytes: number;
+  bits: number;
 }
 
 const CURVES: Record<string, Curve> = {
@@ -40,6 +48,7 @@ const CURVES: Record<string, Curve> = {
     gx: 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,
     gy: 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n,
     bytes: 32,
+    bits: 256,
   },
   secp384r1: {
     name: "secp384r1",
@@ -50,6 +59,40 @@ const CURVES: Record<string, Curve> = {
     gx: 0xaa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7n,
     gy: 0x3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5fn,
     bytes: 48,
+    bits: 384,
+  },
+  secp521r1: {
+    name: "secp521r1",
+    p: (1n << 521n) - 1n,
+    a: (1n << 521n) - 4n,
+    b: 0x51953eb9618e1c9a1f929a21a0b68540eea2da725b99b315f3b8b489918ef109e156193951ec7e937b1652c0bd3bb1bf073573df883d2c34f1ef451fd46b503f00n,
+    n: 0x1fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa51868783bf2f966b7fcc0148f709a5d03bb5c9b8899c47aebb6fb71e91386409n,
+    gx: 0xc6858e06b70404e9cd9e3ecb662395b4429c648139053fb521f828af606b4d3dbaa14b5e77efe75928fe1dc127a2ffa8de3348b3c1856a429bf97e7e31c2e5bd66n,
+    gy: 0x11839296a789a3bc0045c8a5fb42c7d1bd998f54449579b446817afbd17273e662c97ee72995ef42640c550b9013fad0761353c7086a272c24088be94769fd16650n,
+    bytes: 66,
+    bits: 521,
+  },
+  secp256k1: {
+    name: "secp256k1",
+    p: 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn,
+    a: 0n,
+    b: 7n,
+    n: 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n,
+    gx: 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n,
+    gy: 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n,
+    bytes: 32,
+    bits: 256,
+  },
+  prime239v2: {
+    name: "prime239v2",
+    p: 0x7fffffffffffffffffffffff7fffffffffff8000000000007fffffffffffn,
+    a: 0x7fffffffffffffffffffffff7fffffffffff8000000000007ffffffffffcn,
+    b: 0x617fab6832576cbbfed50d99f0249c3fee58b94ba0038c7ae84c8c832f2cn,
+    n: 0x7fffffffffffffffffffffff800000cfa7e8594377d414c03821bc582063n,
+    gx: 0x38af09d98727705120c921bb5e9e26296a3cdcf2f35757a0eafd87b830e7n,
+    gy: 0x5b0125e4dbea0ec7206da0fc01d9b081329fb555de6ef460237dff8be4ban,
+    bytes: 30,
+    bits: 239,
   },
 };
 const ALIASES: Record<string, string> = { secp256r1: "prime256v1", "P-256": "prime256v1" };
@@ -149,11 +192,11 @@ export function _fixed(n: bigint, len: number): Uint8Array {
 function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
   if (bytes.length === 1 && bytes[0] === 0) return null;
   if (bytes[0] !== 4 || bytes.length !== 1 + 2 * c.bytes) {
-    throw new ECError("EC_POINT_oct2point: invalid encoding");
+    throw new PointError("EC_POINT_oct2point: invalid encoding");
   }
   const P = { x: _toInt(bytes.subarray(1, 1 + c.bytes)), y: _toInt(bytes.subarray(1 + c.bytes)) };
   if (_mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) !== 0n) {
-    throw new ECError("EC_POINT_oct2point: point is not on curve");
+    throw new PointError("EC_POINT_oct2point: point is not on curve");
   }
   return P;
 }
@@ -241,7 +284,7 @@ export class Group {
    * @noRailsEquivalent PERMANENT
    */
   get degree(): number {
-    return this._curve.bytes * 8;
+    return this._curve.bits;
   }
 
   /**
@@ -270,6 +313,8 @@ export class Group {
  * @noRailsEquivalent PERMANENT
  */
 export class Point {
+  static readonly Error = PointError;
+
   /** @noRailsEquivalent PERMANENT */
   readonly group: Group;
   /**
