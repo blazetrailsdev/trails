@@ -1593,6 +1593,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/html-sanitizer':
+        specifier: workspace:*
+        version: link:../html-sanitizer
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
