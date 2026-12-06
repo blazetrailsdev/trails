@@ -16,7 +16,9 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import { Module } from "@blazetrails/ruby-compat/include";
+import type { rbCModule } from "@blazetrails/ruby-compat/include";
+
+type RbModule = InstanceType<typeof rbCModule>;
 import { constantize, safeConstantize } from "./inflector.js";
 import { callerLocations, type CallerLocation } from "./deprecation.js";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -39,7 +41,7 @@ export interface DelegateOptions {
   allowNil?: boolean | null;
   nilable?: boolean | null;
   private?: boolean | null;
-  as?: Module | (abstract new (...args: never[]) => object) | null;
+  as?: RbModule | (abstract new (...args: never[]) => object) | null;
   signature?: string | null;
 }
 
@@ -87,9 +89,9 @@ export namespace Delegation {
     methods: string[],
     options: DelegateOptions = {},
   ): string[] {
-    if (owner instanceof Module) {
+    if ("moduleEval" in owner) {
       const located = { ...options, location: options.location ?? callerLocations(1, 1)[0] };
-      return owner.moduleEval((mod) => generate(mod, methods, located));
+      return (owner as unknown as RbModule).moduleEval((mod) => generate(mod, methods, located));
     }
     const { to = null, prefix = null, allowNil = null, as = null, signature = null } = options;
     let location = options.location ?? null;
@@ -141,7 +143,7 @@ export namespace Delegation {
     let receiverClass: unknown;
     if (as != null) {
       explicitReceiver = true;
-      receiverClass = as instanceof Module ? as.moduleEval((mod) => mod) : as.prototype;
+      receiverClass = "moduleEval" in as ? as.moduleEval((mod) => mod) : as.prototype;
     } else if (typeof to !== "string") {
       receiverClass = to;
     } else if (receiver === "self.class") {
