@@ -81,13 +81,7 @@ function createFallbackAdapter(): AsyncContextAdapter {
       };
       const runNested = () => {
         const chain = (nested.get(parent) ?? Promise.resolve()).then(run, run);
-        nested.set(
-          parent,
-          chain.then(
-            () => undefined,
-            () => undefined,
-          ),
-        );
+        nested.set(parent, Promise.allSettled([chain]));
         return chain;
       };
       if (parent !== undefined && blocked.has(parent)) return runNested();
@@ -98,22 +92,12 @@ function createFallbackAdapter(): AsyncContextAdapter {
         waiting.add(start);
         queued.set(parent, waiting);
       }
-      const inOrder = turns.then(
-        () => false,
-        () => false,
-      );
+      const inOrder = Promise.allSettled([turns]).then(() => false);
       const result = Promise.race([inOrder, released]).then((early) => {
         queued.get(parent)?.delete(start);
         return early ? runNested() : run();
       });
-      const settled = result.then(
-        () => undefined,
-        () => undefined,
-      );
-      turns = turns.then(
-        () => settled,
-        () => settled,
-      );
+      turns = Promise.allSettled([turns, result]);
       return result;
     },
     blocking<R>(wait: PromiseLike<R>): PromiseLike<R> {
