@@ -282,6 +282,11 @@ export function _reopenableIncluders(mod: object): object[] {
  * `include()` copied the module's `mid` onto the class's prototype, that copy
  * is what `super` reaches, and `mid` becomes the class's own.
  *
+ * An includer's own accessor keeps its own half and takes the module's other
+ * half, as Ruby keeps `title` and `title=` as separate method entries
+ * (`rb_add_method`, vendor/ruby/v3.3.11/vm_method.c:1146). A non-configurable
+ * own property cannot be redefined, and is kept whole.
+ *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
@@ -388,7 +393,6 @@ export function rbModDefineMethod(
         (!writeThroughCopies.has(ownHalf as object) || includedNearer(proto, { [half]: ownHalf }))
       );
     };
-    // vendor/ruby/v3.3.11/vm_method.c:1146), so a class-own half stays and the
     const fillsAbsentHalf =
       own?.configurable === true &&
       !("value" in own) &&
