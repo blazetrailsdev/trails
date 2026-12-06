@@ -32,7 +32,7 @@ export class AuthCramMD5 extends Authenticator {
   static readonly CRAM_BUFSIZE = 64;
 
   cramSecret(secret: string | Uint8Array, mask: number): Uint8Array {
-    secret = new TextEncoder().encode(secret as string);
+    if (typeof secret === "string") secret = new TextEncoder().encode(secret);
     if (secret.length > AuthCramMD5.CRAM_BUFSIZE) secret = this.digestClass.MD5.digest(secret);
     const buf = new Uint8Array(AuthCramMD5.CRAM_BUFSIZE);
     buf.set(secret);

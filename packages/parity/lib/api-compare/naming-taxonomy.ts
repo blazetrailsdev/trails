@@ -104,7 +104,8 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     reason:
       "Ruby `owner.instance_exec(&block)` (belongs_to_association.rb:47) is trails' " +
       "`block(this.owner)` — the block is a plain function and the receiver its argument, so " +
-      "the recorder sees `instance_exec` against `block`. Same for a Ruby block passed as a " +
+      "the recorder sees `instance_exec` against `block`; where the block takes no argument " +
+      "it is `proc.call(this)` (`instance_exec(&@queue_name)`, active_job/queue_name.rb:63). Same for a Ruby block passed as a " +
       "trailing `{ }` (`model_class.unscoped { yield }`, locator.rb:223) where trails passes " +
       "the callback as an argument. Scoped to the cited Ruby call sites " +
       "(BLOCK_IDIOM_RUBY_REFS), never to the TS spelling alone.",
@@ -216,6 +217,20 @@ export const BLOCK_IDIOM_RUBY_REFS = new Set(["instance_exec", "instanceExec", "
 export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "valueForDatabase"]);
 
 /**
+ * Duration settings handed to a Float sink whose callee calls `to_f` itself,
+ * which the TS spells `.toF()` at the call site:
+ *
+ *   - `processHeartbeatInterval` — solid_queue/processes/registrable.rb:41
+ *   - `processAliveThreshold`    — solid_queue/supervisor/maintenance.rb:11
+ *   - `shutdownTimeout`          — solid_queue/worker.rb:62
+ */
+export const DURATION_TO_F_RUBY_REFS = new Set([
+  "processHeartbeatInterval",
+  "processAliveThreshold",
+  "shutdownTimeout",
+]);
+
+/**
  * Ruby reads CLAUDE.md ratifies as an awaited load, keyed by the Ruby
  * identifier and valued by the module seat the load fills.
  *
@@ -249,10 +264,8 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   httpdate: ["toUTCString"],
   inject: ["reduce"],
   /** `__FILE__` is the module's own path, `decodeURIComponent(new URL(import.meta.url).pathname)`. */
-  __FILE__: ["decodeURIComponent", "fileURLToPath"],
+  __FILE__: ["decodeURIComponent"],
   inspect: ["toString", "inspectError"],
-  /** `instance_exec(&proc)` runs the proc with `self` rebound: `proc.call(self)` (active_job/queue_name.rb:63). */
-  instance_exec: ["call"],
   last: ["at", "pop"],
   length: ["size"],
   /** CLAUDE.md's native table: `h.merge!(other)` on a plain object is `Object.assign(h, other)`. */
@@ -497,7 +510,7 @@ export function classifyPair(
   if (
     tsRef === "toS" ||
     tsRef === "toString" ||
-    tsRef === "toF" ||
+    (tsRef === "toF" && DURATION_TO_F_RUBY_REFS.has(rubyRef)) ||
     rubyRef === "toS" ||
     rubyRef === "to_s"
   ) {
@@ -514,7 +527,12 @@ export function classifyPair(
   if (tsRef === "call" && isThisTypedFunction(rubyRef, thisTypedFunctions, conventions)) {
     return "module-mixin-call";
   }
-  if (tsRef === "block" && BLOCK_IDIOM_RUBY_REFS.has(rubyRef)) return "block-idiom";
+  if (
+    (tsRef === "block" || (tsRef === "call" && rubyRef === "instanceExec")) &&
+    BLOCK_IDIOM_RUBY_REFS.has(rubyRef)
+  ) {
+    return "block-idiom";
+  }
   const ivar = rubyRef.startsWith("@");
   const bare = ivar ? rubyRef.slice(1) : rubyRef;
   const converted = rubyMethodToTsIgnoringSkip(bare, undefined, conventions);
