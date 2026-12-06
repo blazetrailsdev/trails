@@ -281,6 +281,7 @@ export type { Bytes, FsAdapter, FsDirent, FsStatResult, PathAdapter } from "./fs
 export {
   Module,
   rbCModule,
+  isModuleCarrier,
   constDefined,
   constSet,
   defineModule,

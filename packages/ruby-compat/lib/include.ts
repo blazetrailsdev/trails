@@ -2854,6 +2854,14 @@ classpaths.set(rbMComparable, { path: "Comparable", permanent: true });
  * @noRailsEquivalent PERMANENT
  */
 export const rbCModule = Module;
+
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function isModuleCarrier(obj: unknown): obj is Module {
+  return Object.prototype.isPrototypeOf.call(Module.prototype, obj as object);
+}
 Object.setPrototypeOf(rbCClass, Module);
 Object.setPrototypeOf(rbCClass.prototype, Module.prototype);
 
