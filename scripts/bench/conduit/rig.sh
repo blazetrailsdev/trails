@@ -74,7 +74,7 @@ for side in old new; do
 done
 rm -rf ~/results/release
 CHALLENGE_DIR=~/tdsc OLD_DIR=~/trails-old NEW_DIR=~/trails-new OUT=~/results/release \
-  ROUNDS=$4 VUS=$5 DURATION=$6 BENCH_RELEASE=$7 bash ~/trails-new/scripts/bench/conduit/paired.sh
+  ROUNDS=$4 VUS=$5 DURATION=$6 BENCH_RELEASE=${7:-} bash ~/trails-new/scripts/bench/conduit/paired.sh
 REMOTE
 scp -q -r -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" -i "$key" \
   "ubuntu@$host:results/release/." "$OUT/"
