@@ -139,6 +139,10 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "activesupport",
         libPath: "activesupport/lib/active_support",
+        // `ActiveSupport.test_order`, `cache_format_version` and
+        // `to_time_preserves_timezone` are defined here and ported in
+        // `packages/activesupport/lib/active-support.ts`.
+        libEntryFile: "activesupport/lib/active_support.rb",
         testPath: "activesupport/test",
       },
       {
