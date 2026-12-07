@@ -101,8 +101,6 @@
       "action-dispatch/routing/route-set.ts::MountedHelpers",
       "action-dispatch/system-testing/test-helpers/screenshot-helper.ts::ScreenshotHelper",
       "action-dispatch/testing/assertions.ts::Assertions",
-      "action-dispatch/testing/integration.ts::RequestHelpers",
-      "action-dispatch/testing/integration.ts::Runner",
       "action-pack/gem-version.ts::VERSION"
     ],
     "residue": {
