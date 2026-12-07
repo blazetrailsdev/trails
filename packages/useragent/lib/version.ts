@@ -1,15 +1,14 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import {
-  greaterThan,
-  greaterThanOrEqual,
-  isBetween,
-  lessThan,
-  lessThanOrEqual,
-} from "@blazetrails/ruby-compat/comparable";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { Comparable } from "@blazetrails/ruby-compat/comparable";
 import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 type Sequence = number | string;
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+export interface Version extends Included<typeof Comparable> {}
+
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Version {
   private _str!: string;
   private _nil!: boolean;
@@ -116,10 +115,6 @@ export class Version {
   inspect(): string {
     return `#<${rbObjClassname(this)} ${this.toString()}>`;
   }
-
-  lessThan = lessThan;
-  lessThanOrEqual = lessThanOrEqual;
-  greaterThan = greaterThan;
-  greaterThanOrEqual = greaterThanOrEqual;
-  isBetween = isBetween;
 }
+
+include(Version, Comparable);

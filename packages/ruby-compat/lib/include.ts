@@ -48,6 +48,9 @@ import { classModule } from "./class-module.js";
 import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
+import { Comparable } from "./comparable.js";
+import { rbEqual } from "./rb-equal.js";
+import { Complex } from "./complex.js";
 import { Hash } from "./hash.js";
 import { TypeError } from "./type-error.js";
 import { FrozenError } from "./frozen-error.js";
@@ -77,6 +80,7 @@ import {
   isAbsentHalf,
   defineAccessorHalf,
   rbModName,
+  rbModUndefMethod,
   rbModToS,
   rbObjClassname,
   UNDEF_METHOD_TABLES,
@@ -2863,7 +2867,7 @@ Kernel.rand = kernelRand;
 Kernel.srand = kernelSrand;
 
 // `rb_mComparable` (`vendor/ruby/v3.3.11/compar.c:315`).
-const rbMComparable = {};
+const rbMComparable = Comparable;
 classpaths.set(rbMComparable, { path: "Comparable", permanent: true });
 
 /**
@@ -2886,7 +2890,23 @@ rbDefineAllocFunc(Rational, (klass) => new klass(0, 1));
 rbDefineAllocFunc(Hash, (klass) => new klass());
 rbSetClassPathString(Rational.compatible, Rational, "compatible");
 include(rbCNumeric, rbMComparable);
+rbModUndefMethod(
+  Complex,
+  "greaterThan",
+  "greaterThanOrEqual",
+  "lessThan",
+  "lessThanOrEqual",
+  "isBetween",
+  "clamp",
+);
 include(rbCString, rbMComparable);
+Object.defineProperty(rbCString.prototype, "equals", {
+  value(this: object, other: unknown): boolean {
+    return rbEqual(String(this), other);
+  },
+  writable: true,
+  configurable: true,
+});
 include(rbCTime, rbMComparable);
 include(rbCDate, rbMComparable);
 include(Hash, Enumerable);
