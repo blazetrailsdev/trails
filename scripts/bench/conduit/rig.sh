@@ -34,13 +34,17 @@ ami="$(aws ec2 describe-images --owners 099720109477 \
   --query 'sort_by(Images,&CreationDate)[-1].ImageId' --output text)"
 [ "$ami" != None ] || { echo "no noble amd64 gp3 AMI found" >&2; exit 1; }
 market=()
-[ "$MARKET" != spot ] || market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
+spot_tags=()
+if [ "$MARKET" = spot ]; then
+  market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
+  spot_tags=("$(tags spot-instances-request)")
+fi
 id="$(aws ec2 run-instances --image-id "$ami" --instance-type "$INSTANCE_TYPE" --key-name "$name" \
   --security-group-ids "$sg" "${market[@]}" --instance-initiated-shutdown-behavior terminate \
   --metadata-options HttpTokens=required \
   --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=40,VolumeType=gp3,DeleteOnTermination=true}' \
   --user-data "$(sed "s|__TRAILS_REPO__|$REPO|" "$here/rig/user-data.sh")" \
-  --tag-specifications "$(tags instance)" "$(tags volume)" "$(tags spot-instances-request)" \
+  --tag-specifications "$(tags instance)" "$(tags volume)" "${spot_tags[@]}" \
   --query 'Instances[0].InstanceId' --output text)"
 aws ec2 wait instance-status-ok --instance-ids "$id"
 host="$(aws ec2 describe-instances --instance-ids "$id" \

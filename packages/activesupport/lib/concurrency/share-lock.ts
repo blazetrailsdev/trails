@@ -35,7 +35,7 @@ export class ShareLock {
   private exclusiveThread: Thread | null;
   private exclusiveDepth: number;
 
-  rawState<T>(block: (data: Map<Thread, ShareLockThreadInfo>) => T): Promise<T> {
+  rawState<T>(block: (data: Map<Thread, ShareLockThreadInfo>) => T): T | Promise<T> {
     return this.synchronize(() => {
       let threads = [
         ...new Set([...this.sleeping.keys(), ...this._sharing.keys(), ...this.waiting.keys()]),
@@ -76,7 +76,9 @@ export class ShareLock {
     purpose = null,
     compatible = [],
     noWait = false,
-  }: { purpose?: Purpose; compatible?: Compatible; noWait?: boolean } = {}): Promise<boolean> {
+  }: { purpose?: Purpose; compatible?: Compatible; noWait?: boolean } = {}):
+    | boolean
+    | Promise<boolean> {
     return this.synchronize(async () => {
       if (this.exclusiveThread !== Thread.current()) {
         if (this.isBusyForExclusive(purpose)) {
@@ -95,7 +97,7 @@ export class ShareLock {
     });
   }
 
-  stopExclusive({ compatible = [] }: { compatible?: Compatible } = {}): Promise<void> {
+  stopExclusive({ compatible = [] }: { compatible?: Compatible } = {}): void | Promise<void> {
     return this.synchronize(async () => {
       if (this.exclusiveThread !== Thread.current()) throw new RuntimeError("invalid unlock");
 
@@ -116,7 +118,7 @@ export class ShareLock {
     });
   }
 
-  startSharing(): Promise<void> {
+  startSharing(): void | Promise<void> {
     return this.synchronize(async () => {
       if (
         (this._sharing.get(Thread.current()) ?? 0) > 0 ||
@@ -131,7 +133,7 @@ export class ShareLock {
     });
   }
 
-  stopSharing(): Promise<void> {
+  stopSharing(): void | Promise<void> {
     return this.synchronize(() => {
       if ((this._sharing.get(Thread.current()) ?? 0) > 1) {
         this._sharing.set(Thread.current(), this._sharing.get(Thread.current())! - 1);

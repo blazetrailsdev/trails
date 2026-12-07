@@ -25,18 +25,35 @@ export const LoadInterlockAwareMonitorMixin = {
     );
   },
 
-  synchronize<T>(this: LoadInterlockAwareMonitorHost, block: () => T | Promise<T>): Promise<T> {
-    return Thread.handleInterrupt(EXCEPTION_NEVER, async () => {
+  synchronize<T>(this: LoadInterlockAwareMonitorHost, block: () => T | Promise<T>): T | Promise<T> {
+    return Thread.handleInterrupt(EXCEPTION_NEVER, () => {
+      const held = (): T | Promise<T> => {
+        let result: T | Promise<T>;
+        try {
+          result = Thread.handleInterrupt(EXCEPTION_IMMEDIATE, () =>
+            (synchronize<T>).call(this, block),
+          );
+        } catch (error) {
+          this.monExit();
+          throw error;
+        }
+        if (!(result instanceof Promise)) {
+          this.monExit();
+          return result;
+        }
+        return result.then(
+          (value) => {
+            this.monExit();
+            return value;
+          },
+          (error: unknown) => {
+            this.monExit();
+            throw error;
+          },
+        );
+      };
       const entered = this.monEnter();
-      if (entered instanceof Promise) await entered;
-
-      try {
-        return (await Thread.handleInterrupt(EXCEPTION_IMMEDIATE, () =>
-          synchronize.call(this, block),
-        )) as T;
-      } finally {
-        this.monExit();
-      }
+      return entered instanceof Promise ? entered.then(held) : held();
     });
   },
 };
