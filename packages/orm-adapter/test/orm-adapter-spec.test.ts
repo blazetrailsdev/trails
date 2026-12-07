@@ -1,0 +1,18 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { Base, OrmAdapter } from "../lib/index.js";
+
+describe("OrmAdapter", () => {
+  describe("when a new adapter is created (by inheriting form OrmAdapter::Base)", () => {
+    const adapter = class extends Base {};
+    new adapter(Object);
+
+    afterEach(() => {
+      const adapters = OrmAdapter.adapters();
+      adapters.splice(adapters.indexOf(adapter), 1);
+    });
+
+    it("adapters", () => {
+      expect(OrmAdapter.adapters()).toContain(adapter);
+    });
+  });
+});

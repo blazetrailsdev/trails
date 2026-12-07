@@ -1291,6 +1291,16 @@
       "xml/xpath/syntax-error.ts::SyntaxError": "Nokogiri::XML::XPath::SyntaxError"
     }
   },
+  "orm-adapter": {
+    "rows": 3,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "base.ts::Base": "OrmAdapter::Base",
+      "base.ts::NotSupportedError": "OrmAdapter::NotSupportedError",
+      "to-adapter.ts::ToAdapter": "OrmAdapter::ToAdapter"
+    }
+  },
   "pg": {
     "rows": 35,
     "excluded": ["pg.ts::Constants"],

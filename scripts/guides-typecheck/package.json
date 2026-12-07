@@ -71,6 +71,7 @@
     "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/geared-pagination": "workspace:*",
     "@blazetrails/addressable": "workspace:*",
+    "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/web-push": "workspace:*",
     "@blazetrails/chunky-png": "workspace:*",
