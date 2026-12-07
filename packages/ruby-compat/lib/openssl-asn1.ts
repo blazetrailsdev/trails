@@ -1,12 +1,12 @@
 import { BN } from "./openssl-bn.js";
-import { StandardError } from "./standard-error.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::ASN1::ASN1Error` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1548`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class ASN1Error extends StandardError {}
+export class ASN1Error extends OpenSSLError {}
 
 type TagClass = "UNIVERSAL" | "CONTEXT_SPECIFIC" | "APPLICATION" | "PRIVATE";
 type Tagging = "EXPLICIT" | "IMPLICIT" | null;

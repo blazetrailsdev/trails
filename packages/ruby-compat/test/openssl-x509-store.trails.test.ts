@@ -155,6 +155,10 @@ describe("OpenSSL::X509::Store", () => {
       "crlDistributionPoints = @s: error in extension (name=crlDistributionPoints, value=@s)",
     );
     expect(() => ef.createExtension("crlDistributionPoints", "URI:")).toThrow(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "constructor:x")).toThrow(
+      X509.ExtensionError,
+    );
+    expect(new X509.ExtensionError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
     expect(() => ef.createExtension("crlDistributionPoints", "foo:x", true)).toThrow(
       "crlDistributionPoints = critical,foo:x: error in extension (name=crlDistributionPoints, value=foo:x)",
     );
@@ -174,6 +178,13 @@ describe("OpenSSL::X509::Store", () => {
       "error in line 1: missing equal sign (HERE-->o = xline 1)",
     );
     expect(() => OpenSSL.Config.parse('k = "v"\n')).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse("a = `x`\n")).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse(".include /path\n")).toThrow(NotImplementedError);
+    expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
+    expect(new OpenSSL.Config().sections).toEqual([]);
+    expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
+      "no implicit conversion of nil into String",
+    );
     expect(new OpenSSL.Config().getValue("a", "b")).toBeNull();
     expect(new OpenSSL.ConfigError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
   });

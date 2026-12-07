@@ -1,13 +1,13 @@
 import { getCrypto } from "./crypto-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
-import { StandardError } from "./standard-error.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::KDF::KDFError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_kdf.c:302`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class KDFError extends StandardError {}
+export class KDFError extends OpenSSLError {}
 
 /**
  * @internal

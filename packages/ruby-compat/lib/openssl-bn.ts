@@ -1,12 +1,12 @@
 import { ArgumentError } from "./argument-error.js";
-import { StandardError } from "./standard-error.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::BNError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_bn.c:1216`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class BNError extends StandardError {}
+export class BNError extends OpenSSLError {}
 
 /**
  * @internal
