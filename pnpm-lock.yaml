@@ -1062,6 +1062,9 @@ importers:
       '@blazetrails/tsc-core':
         specifier: workspace:*
         version: link:../tsc-core
+      typescript:
+        specifier: 7.1.1-rc
+        version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
     devDependencies:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
@@ -1072,9 +1075,6 @@ importers:
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
-      typescript:
-        specifier: 7.1.1-rc
-        version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
       typescript-5:
         specifier: npm:typescript@5.9.3
         version: typescript@5.9.3
@@ -2342,6 +2342,9 @@ importers:
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../zeitwerk
+      typescript:
+        specifier: 7.1.1-rc
+        version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
       vite:
         specifier: ^7.0.0
         version: 7.3.1(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
@@ -2379,9 +2382,6 @@ importers:
       '@types/node':
         specifier: 25.3.5
         version: 25.3.5
-      typescript:
-        specifier: 7.1.1-rc
-        version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
 
   packages/tsc-core:
     dependencies:

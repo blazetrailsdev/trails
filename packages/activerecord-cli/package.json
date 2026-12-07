@@ -53,11 +53,11 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/thor": "workspace:*",
-    "@blazetrails/tsc-core": "workspace:*"
+    "@blazetrails/tsc-core": "workspace:*",
+    "typescript": "7.1.1-rc"
   },
   "peerDependencies": {
-    "@blazetrails/trails-tsc": "workspace:*",
-    "typescript": ">=7.1.1-rc <8"
+    "@blazetrails/trails-tsc": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@blazetrails/trails-tsc": {
@@ -68,7 +68,6 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/tse-compiler": "workspace:*",
     "@types/node": "25.3.5",
-    "typescript": "7.1.1-rc",
     "typescript-5": "npm:typescript@5.9.3"
   },
   "engines": {

@@ -899,16 +899,16 @@ No real publish runs until RFC 0100's publish-shape stories land:
 - **TypeScript 7.1** for the workspace, pinned to `7.1.1-rc`, the release
   candidate CI builds with. The pin moves to `~7.1.x` when 7.1 is final on
   npm. The packages that touch the compiler API import `typescript/sync`,
-  `typescript/ast` and `typescript/fs`, and take it as a peer:
+  `typescript/ast` and `typescript/fs`, and depend on it directly, because a
+  generated app's own `typescript` is 5.x and cannot satisfy a 7.x peer:
 
 | package                         | `typescript`                                    | why                                                                                                               |
 | ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@blazetrails/trailties`        | optional peer, `>=7.1.1-rc <8`                  | `./template-builder/testing`'s `parseTs()`, `trails notes` and the test runner's line filter load it lazily.      |
-| `@blazetrails/activerecord-cli` | peer, `>=7.1.1-rc <8`                           | the `trails-tsc` typecheck bin and `ar`'s tsconfig merge run on the 7.1 API.                                      |
+| `@blazetrails/trailties`        | dependency, `7.1.1-rc`                          | `trails test`, `trails build`, `trails notes` and `./template-builder/testing` load the compiler API.             |
+| `@blazetrails/activerecord-cli` | dependency, `7.1.1-rc`                          | the `trails-tsc` typecheck bin and `ar`'s tsconfig merge run on the 7.1 API.                                      |
 | `@blazetrails/trails-tsc`       | dependency, `typescript-5@npm:typescript@5.9.3` | it drives a programmatic `--build` and hosts a language-service plugin, neither of which TypeScript 7 offers yet. |
 
-For `trailties` the peer is optional. Its runtime does not need the compiler,
-only the subpath named above does. `trails-tsc`'s 5.9.3 is an
+`trails-tsc`'s 5.9.3 is an
 alias, so it never collides with a project's own `typescript`. Both retire when
 TypeScript 7 ships a programmatic build API (RFC `0125-typescript-7-ground-floor`
 in the tasks repo).
