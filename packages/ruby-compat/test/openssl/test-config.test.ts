@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { OpenSSL } from "../../lib/openssl.js";
+import { TypeError } from "../../lib/type-error.js";
 
 describe("OpenSSL::TestConfig", () => {
   let it_: InstanceType<typeof OpenSSL.Config>;
@@ -19,6 +20,7 @@ certs                =                  ./certs
     expect(it_.getValue("ca", "no such key")).toBeNull();
     expect(it_.getValue("no such section", "no such key")).toBeNull();
     expect(it_.getValue("", "HOME")).toBe(".");
+    expect(() => it_.getValue(null as unknown as string, "HOME")).toThrow(TypeError);
     expect(it_.getValue("unknown", "HOME")).toBe(".");
   });
 

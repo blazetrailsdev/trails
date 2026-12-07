@@ -2065,12 +2065,16 @@ export class Extension {
   }
 }
 
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl.c:1129` */
+export class OpenSSLError extends StandardError {}
+
 /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:437` */
-export class ConfigError extends StandardError {}
+export class ConfigError extends OpenSSLError {}
 
 /**
  * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`): the
- * `[section]` / `name = value` lines NCONF reads.
+ * `[section]` / `name = value` lines NCONF reads. Quoting, escapes, `$var`
+ * expansion and `section::name` keys raise `NotImplementedError`.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -2079,31 +2083,39 @@ export class Config {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  readonly _sections = new Map<string, Record<string, string>>();
+  readonly _sections = new Map<string, Record<string, string>>([["default", {}]]);
 
   /** `config_s_parse` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91`). */
   static parse(str: string): Config {
     const config = new Config();
     let section = "default";
-    config._sections.set(section, {});
     str.split("\n").forEach((raw, i) => {
+      const n = i + 1;
+      if (/["'\\$]/.test(raw)) throw new NotImplementedError(`unsupported config syntax: ${raw}`);
       const line = raw.replace(/#.*/, "").trim();
       if (line === "") return;
-      const header = /^\[\s*([^\]\s]+)\s*\]$/.exec(line);
-      if (header) {
-        section = header[1];
+      if (line.startsWith("[")) {
+        const close = line.indexOf("]");
+        if (close < 0)
+          throw new ConfigError(`error in line ${n}: missing close square bracket (line ${n})`);
+        section = line.slice(1, close).trim();
         if (!config._sections.has(section)) config._sections.set(section, {});
         return;
       }
-      const eq = line.indexOf("=");
-      if (eq < 0) throw new ConfigError(`error in line ${i + 1}: missing equal sign`);
-      config._sections.get(section)![line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+      const name = /^[A-Za-z0-9_.;!%]+/.exec(line)?.[0] ?? "";
+      const rest = line.slice(name.length).trimStart();
+      if (rest.startsWith("::")) throw new NotImplementedError(`unsupported config syntax: ${raw}`);
+      if (!rest.startsWith("="))
+        throw new ConfigError(`error in line ${n}: missing equal sign (HERE-->${rest}line ${n})`);
+      config._sections.get(section)![name] = rest.slice(1).trim();
     });
     return config;
   }
 
   /** `config_get_value` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201`). */
   getValue(section: string, key: string): string | null {
+    if (typeof section !== "string")
+      throw new RbTypeError(`no implicit conversion of ${rbObjClassname(section)} into String`);
     const values = this._sections.get(section === "" ? "default" : section);
     if (values && Object.hasOwn(values, key)) return values[key];
     const defaults = this._sections.get("default")!;
@@ -2116,10 +2128,12 @@ export class Config {
   }
 
   /** `config_get_sections` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:264`). */
-  sections(): string[] {
+  get sections(): string[] {
     return [...this._sections.keys()];
   }
 }
+
+const CRL_DP_GENERAL_NAME_TAGS: Record<string, number> = { email: 0x81, DNS: 0x82, URI: 0x86 };
 
 /**
  * `OpenSSL::X509::ExtensionFactory` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:219-329`),
@@ -2163,15 +2177,24 @@ export class ExtensionFactory {
         );
         break;
       case "crlDistributionPoints": {
-        const nval: [string, string][] = value.startsWith("@")
-          ? Object.entries(this.config?.get(value.slice(1)) ?? {})
-          : items.map((item) => item.split(":", 2) as [string, string]);
+        const error = new ExtensionError(
+          `crlDistributionPoints = ${critical ? "critical," : ""}${value}: error in extension (name=crlDistributionPoints, value=${value})`,
+        );
+        const section = value.startsWith("@") ? this.config?._sections.get(value.slice(1)) : null;
+        if (value.startsWith("@") && section == null) throw error;
+        const nval: [string, string][] = section
+          ? Object.entries(section)
+          : items.map((item) => {
+              const colon = item.indexOf(":");
+              return [item.slice(0, colon).trim(), colon < 0 ? "" : item.slice(colon + 1).trim()];
+            });
+        if (nval.length === 0) throw error;
         der = _der(
           0x30,
-          ...nval.map(([name, uri]) => {
-            if (name.split(".")[0] !== "URI")
-              throw new ArgumentError(`unsupported crlDistributionPoints name: ${name}`);
-            return _der(0x30, _der(0xa0, _der(0xa0, _der(0x86, _utf8(uri)))));
+          ...nval.map(([name, gen]) => {
+            const tag = CRL_DP_GENERAL_NAME_TAGS[name.split(".")[0]];
+            if (tag === undefined || gen === "") throw error;
+            return _der(0x30, _der(0xa0, _der(0xa0, _der(tag, _utf8(gen)))));
           }),
         );
         break;
@@ -2478,6 +2501,7 @@ export const OpenSSL = {
   Cipher,
   Config,
   ConfigError,
+  OpenSSLError,
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2999-3000 */
   SSL: {
     VERIFY_NONE: 0,

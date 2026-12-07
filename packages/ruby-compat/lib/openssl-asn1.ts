@@ -225,7 +225,7 @@ export class Constructive extends Primitive {
 }
 
 /**
- * `OpenSSL::ASN1::Integer` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1813`).
+ * `OpenSSL::ASN1::Integer` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1814`).
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -238,7 +238,7 @@ export class ASN1Integer extends Primitive {
 }
 
 /**
- * `OpenSSL::ASN1::Enumerated` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1814`).
+ * `OpenSSL::ASN1::Enumerated` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1815`).
  *
  * @noRailsEquivalent PERMANENT
  */

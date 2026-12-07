@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OpenSSL } from "../lib/openssl.js";
+import { NotImplementedError } from "../lib/not-implemented-error.js";
 
 const X509 = OpenSSL.X509;
 const HOUR = 3600 * 1000;
@@ -140,6 +141,41 @@ describe("OpenSSL::X509::Store", () => {
     const ctx = new X509.StoreContext(store([root], [crl]), new X509.Certificate(cert.toDer()));
     expect(ctx.verify()).toBe(false);
     expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
+  });
+
+  it("builds an inline crlDistributionPoints value and raises ExtensionError for an empty one", () => {
+    const ef = new X509.ExtensionFactory();
+    expect(hex(ef.createExtension("crlDistributionPoints", "URI : http://a/c")._value)).toBe(
+      "30123010a00ea00c860a687474703a2f2f612f63",
+    );
+    expect(hex(ef.createExtension("crlDistributionPoints", "DNS:x", true)._value)).toBe(
+      "30093007a005a003820178",
+    );
+    expect(() => ef.createExtension("crlDistributionPoints", "@s")).toThrow(
+      "crlDistributionPoints = @s: error in extension (name=crlDistributionPoints, value=@s)",
+    );
+    expect(() => ef.createExtension("crlDistributionPoints", "URI:")).toThrow(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "foo:x", true)).toThrow(
+      "crlDistributionPoints = critical,foo:x: error in extension (name=crlDistributionPoints, value=foo:x)",
+    );
+    ef.config = OpenSSL.Config.parse("[e]\n");
+    expect(() => ef.createExtension("crlDistributionPoints", "@e")).toThrow(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "@missing")).toThrow(
+      X509.ExtensionError,
+    );
+  });
+
+  it("parses Config section headers and raises ConfigError on malformed lines", () => {
+    expect(OpenSSL.Config.parse("[a  b]\nx=1\n").sections).toEqual(["default", "a  b"]);
+    expect(() => OpenSSL.Config.parse("[third\n")).toThrow(
+      "error in line 1: missing close square bracket (line 1)",
+    );
+    expect(() => OpenSSL.Config.parse("f o = x\n")).toThrow(
+      "error in line 1: missing equal sign (HERE-->o = xline 1)",
+    );
+    expect(() => OpenSSL.Config.parse('k = "v"\n')).toThrow(NotImplementedError);
+    expect(new OpenSSL.Config().getValue("a", "b")).toBeNull();
+    expect(new OpenSSL.ConfigError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
   });
 
   it("reports a missing root", () => {
