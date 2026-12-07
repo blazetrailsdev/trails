@@ -248,6 +248,7 @@ describe("vendor/sources.ts", () => {
       "jwt",
       "web-push",
       "jbuilder",
+      "responders",
       "geared-pagination",
     ]);
     expect(apiComparePackages()).toContain("i18n");
@@ -469,6 +470,7 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rails-html-sanitizer",
         "rake",
+        "responders",
         "chunky-png",
         "rqrcode",
         "rqrcode-core",
@@ -564,6 +566,7 @@ describe("vendor/sources.ts", () => {
         "rails-html-sanitizer",
         "rails-dom-testing",
         "rake",
+        "responders",
         "chunky-png",
         "rqrcode",
         "rqrcode-core",

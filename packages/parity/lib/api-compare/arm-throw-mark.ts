@@ -78,6 +78,7 @@ export const GATED_PACKAGES = [
   "trailties",
   "useragent",
   "warden",
+  "responders",
 ] as const;
 
 export interface PackageMark {

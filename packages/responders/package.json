@@ -1,0 +1,58 @@
+{
+  "name": "@blazetrails/responders",
+  "version": "0.1.0-alpha0.8",
+  "description": "A set of responders for Trails, mirroring the responders gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/responders"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/responders#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/activemodel": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "responders",
+      "ref": "v3.2.1",
+      "sha": "615011b9354f7e3ccaeb8b94e15c58828d980fbe"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
