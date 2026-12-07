@@ -251,11 +251,11 @@ export class Cluster {
   restart(): Promise<void> {
     return (this.#restarting ??= (async () => {
       try {
+        for (const thread of this.#background.splice(0)) thread.kill();
         await this.events.fireBeforeRestart();
         const old = this.workers.splice(0);
         await Promise.all(old.map((worker) => this.stopWorker(worker!)));
         if (this.stopping) return;
-        for (const thread of this.#background.splice(0)) thread.kill();
         await this.events.fireAfterStopped();
         this.events = new Events();
         const configFiles = this.options.configFiles ?? [];
